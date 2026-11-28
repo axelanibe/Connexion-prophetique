@@ -11,6 +11,7 @@ import 'package:connexion_prophetique/nouveau/carte_publication.dart';
 import 'package:connexion_prophetique/nouveau/coquille.dart';
 import 'package:connexion_prophetique/nouveau/modeles_connexion.dart';
 import 'package:connexion_prophetique/nouveau/page_connexion.dart';
+import 'package:connexion_prophetique/nouveau/page_notifications_connexion.dart';
 
 // Données de test seulement.
 PublicationConnexion _pub({
@@ -858,6 +859,75 @@ void main() {
       await tester.pumpAndSettle();
       expect(service.lus, 1);
       expect(find.text('Publication'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'notifications : appels identiques regroupés avec compteur, marge Tout marquer lu',
+        (tester) async {
+      // Données de test seulement. Cinq appels du même auteur
+      // le même jour, un autre auteur le même jour, et le même
+      // auteur la veille, pour prouver que le regroupement ne
+      // passe jamais d'un jour à l'autre.
+      final maintenant = DateTime.now();
+      final jour =
+          DateTime(maintenant.year, maintenant.month, maintenant.day);
+      final service = _FauxService();
+      service.notifications = [
+        NotificationConnexion(
+            id: 'b1',
+            type: 'appel_entrant',
+            titre: 'Appel entrant',
+            message: 'Autre Appelant vous appelle',
+            lienType: 'appel',
+            lienId: 'appel-autre',
+            creeLe: jour.add(const Duration(hours: 11))),
+        for (var i = 0; i < 5; i++)
+          NotificationConnexion(
+              id: 'a$i',
+              type: 'appel_entrant',
+              titre: 'Appel entrant',
+              message: 'Test Appelant vous appelle',
+              lienType: 'appel',
+              lienId: 'appel$i',
+              creeLe: jour.add(Duration(hours: 10, minutes: 4 - i))),
+        NotificationConnexion(
+            id: 'a-hier',
+            type: 'appel_entrant',
+            titre: 'Appel entrant',
+            message: 'Test Appelant vous appelle',
+            lienType: 'appel',
+            lienId: 'appel-hier',
+            creeLe: jour
+                .subtract(const Duration(days: 1))
+                .add(const Duration(hours: 10))),
+      ];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PageNotificationsConnexion(service: service),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Aujourd’hui'), findsOneWidget);
+      expect(find.text('Hier'), findsOneWidget);
+      // Cinq appels identiques du même jour : une seule ligne,
+      // avec le compteur, plus la ligne de la veille.
+      expect(find.textContaining('Test Appelant vous appelle'),
+          findsNWidgets(2));
+      expect(find.textContaining(', 5 fois'), findsOneWidget);
+      // Autre auteur, même jour : sa propre ligne, sans compteur.
+      expect(find.textContaining('Autre Appelant vous appelle'),
+          findsOneWidget);
+      // Marge de 16 px à droite de Tout marquer lu.
+      expect(
+          find.byWidgetPredicate((w) =>
+              w is Padding &&
+              w.padding == const EdgeInsets.only(right: 16)),
+          findsOneWidget);
+      // Toucher la ligne groupée marque les 5 notifications lues.
+      await tester.tap(find.textContaining(', 5 fois'));
+      await tester.pumpAndSettle();
+      expect(service.lus, 5);
       expect(tester.takeException(), isNull);
     });
 

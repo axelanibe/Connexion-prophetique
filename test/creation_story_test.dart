@@ -17,6 +17,8 @@ class _ClientPublieFaux extends ApiClient {
   List<int>? derniersOctets;
   String? dernierNom;
   String? dernierType;
+  String? dernierVersetTexte;
+  String? dernierVersetReference;
   int appels = 0;
 
   @override
@@ -28,11 +30,15 @@ class _ClientPublieFaux extends ApiClient {
     required String filename,
     required String type,
     String? etablissementId,
+    String? versetTexte,
+    String? versetReference,
   }) async {
     appels++;
     derniersOctets = bytes;
     dernierNom = filename;
     dernierType = type;
+    dernierVersetTexte = versetTexte;
+    dernierVersetReference = versetReference;
     return {'ok': true};
   }
 }
@@ -50,6 +56,8 @@ class _ClientErreurServeur extends ApiClient {
     required String filename,
     required String type,
     String? etablissementId,
+    String? versetTexte,
+    String? versetReference,
   }) async {
     throw ApiException(message);
   }
@@ -84,6 +92,31 @@ class _EnregistreurFaux implements EnregistreurAudio {
         mime: 'audio/webm',
         dureeMs: 5000,
       );
+
+  @override
+  Future<void> annuler() async {}
+
+  @override
+  Future<void> liberer() async {}
+}
+
+/// Enregistreur qui échoue au démarrage, micro refusé ou
+/// encodeur refusé : la page doit afficher un message clair.
+class _EnregistreurEchec implements EnregistreurAudio {
+  @override
+  Stream<double> get niveaux => const Stream<double>.empty();
+
+  @override
+  Future<bool> demarrer() async => false;
+
+  @override
+  Future<void> mettreEnPause() async {}
+
+  @override
+  Future<void> reprendre() async {}
+
+  @override
+  Future<SonEnregistre?> arreter() async => null;
 
   @override
   Future<void> annuler() async {}
@@ -127,6 +160,58 @@ void main() {
       final compressee = await compresserPhotoStory(octets);
       final decodee = img.decodeImage(compressee)!;
       expect(decodee.width, 800);
+    });
+  });
+
+  group('marquerAudioM4a, piège 415', () {
+    Uint8List mp4(String marque) {
+      final octets = Uint8List(32);
+      octets.setRange(4, 8, 'ftyp'.codeUnits);
+      octets.setRange(8, 12, marque.codeUnits);
+      return octets;
+    }
+
+    test('marque mp42 de Chrome devient M4A', () {
+      final corriges = marquerAudioM4a(mp4('mp42'));
+      expect(String.fromCharCodes(corriges.sublist(8, 12)), 'M4A ');
+    });
+
+    test('marque isom devient M4A', () {
+      final corriges = marquerAudioM4a(mp4('isom'));
+      expect(String.fromCharCodes(corriges.sublist(8, 12)), 'M4A ');
+    });
+
+    test('marque M4A déjà bonne, octets inchangés', () {
+      final entree = mp4('M4A ');
+      expect(marquerAudioM4a(entree), entree);
+    });
+
+    test('webm jamais touché, jamais étiqueté MP4', () {
+      final webm = Uint8List.fromList([0x1A, 0x45, 0xDF, 0xA3, 1, 2, 3]);
+      expect(marquerAudioM4a(webm), webm);
+      expect(mimeDepuisOctets(webm), 'audio/webm');
+    });
+  });
+
+  group('recadrerPhotoStory', () {
+    test('recadre une photo paysage en carré, centré', () {
+      final large = img.Image(width: 2000, height: 1500);
+      img.fill(large, color: img.ColorRgb8(11, 31, 58));
+      final octets = Uint8List.fromList(img.encodeJpg(large, quality: 95));
+      final recadree = recadrerPhotoStory(octets, 1);
+      final decodee = img.decodeImage(recadree)!;
+      expect(decodee.width, 1500);
+      expect(decodee.height, 1500);
+    });
+
+    test('garde le format d’origine quand le ratio convient', () {
+      final carree = img.Image(width: 800, height: 800);
+      img.fill(carree, color: img.ColorRgb8(212, 167, 44));
+      final octets = Uint8List.fromList(img.encodeJpg(carree, quality: 95));
+      final recadree = recadrerPhotoStory(octets, 1);
+      final decodee = img.decodeImage(recadree)!;
+      expect(decodee.width, 800);
+      expect(decodee.height, 800);
     });
   });
 
@@ -293,6 +378,59 @@ void main() {
       expect(client.dernierType, 'audio');
       expect(client.dernierNom, 'story-audio.webm');
       expect(client.derniersOctets, [0x1A, 0x45, 0xDF, 0xA3]);
+    });
+
+    testWidgets('audio : échec d’enregistrement, message clair affiché', (tester) async {
+      final client = _ClientPublieFaux();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CreationStoryPage(
+            client: client,
+            chargeur: _ChargeurFaux([]),
+            surWeb: false,
+            enregistreur: _EnregistreurEchec(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Enregistrer un audio'));
+      await tester.pumpAndSettle();
+      expect(find.text('Microphone indisponible. Autorise le micro puis réessaie.'), findsOneWidget);
+      expect(find.textContaining('Arrêter'), findsNothing);
+      expect(client.appels, 0);
+    });
+
+    testWidgets('verset : texte et référence envoyés à la publication', (tester) async {
+      final client = _ClientPublieFaux();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CreationStoryPage(
+            client: client,
+            chargeur: _ChargeurFaux([]),
+            surWeb: false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Texte'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ajouter un verset'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, 'Texte du verset'), 'L’Éternel est mon berger, je ne manque de rien.');
+      await tester.enterText(find.widgetWithText(TextField, 'Référence'), 'Psaume 23, 1');
+      await tester.tap(find.text('Enregistrer'));
+      await tester.pumpAndSettle();
+      expect(find.text('Psaume 23, 1'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, 'Shalom à tous');
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Publier la story'));
+        await Future<void>.delayed(const Duration(seconds: 2));
+      });
+      await tester.pumpAndSettle();
+      expect(client.appels, 1);
+      expect(client.dernierVersetTexte, 'L’Éternel est mon berger, je ne manque de rien.');
+      expect(client.dernierVersetReference, 'Psaume 23, 1');
     });
 
     testWidgets('galerie refusée : message affiché, sans grille', (tester) async {

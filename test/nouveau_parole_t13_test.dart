@@ -484,7 +484,7 @@ void main() {
       await _pomper(tester, service);
       await tester.tap(find.text('Explorer'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.favorite).first);
+      await tester.tap(find.byTooltip('Enregistrer').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Playlists'));
       await tester.pumpAndSettle();

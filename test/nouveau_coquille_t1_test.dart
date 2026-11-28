@@ -119,15 +119,43 @@ void main() {
       }
     });
 
+    // Le tiroir défile, Paramètres est sous la ligne de
+    // flottaison à 844 px : défiler avant de toucher.
+    Future<void> ouvrirParametres(WidgetTester tester) async {
+      await tester.scrollUntilVisible(
+        find.byIcon(LucideIcons.settings),
+        100,
+        scrollable: find
+            .descendant(
+              of: find.byType(Drawer),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.tap(find.byIcon(LucideIcons.settings));
+      await tester.pumpAndSettle();
+    }
+
+    // « Supprimer son compte » est en bas de la page : défiler
+    // avant de toucher, sinon le toucher rate hors écran.
+    Future<void> toucherSupprimer(WidgetTester tester) async {
+      await tester.scrollUntilVisible(
+        find.text('Supprimer son compte'),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Supprimer son compte'));
+      await tester.pumpAndSettle();
+    }
+
     testWidgets('Paramètres : suppression en deux temps', (tester) async {
       var suppressions = 0;
       await _pomper(tester, onSupprimer: () => suppressions++);
       await _ouvrirTiroir(tester);
-      await tester.tap(find.byIcon(LucideIcons.settings));
+      await ouvrirParametres(tester);
       await tester.pumpAndSettle();
       expect(find.text('Supprimer son compte'), findsOneWidget);
-      await tester.tap(find.text('Supprimer son compte'));
-      await tester.pumpAndSettle();
+      await toucherSupprimer(tester);
       expect(find.text('Supprimer ton compte ?'), findsOneWidget);
       expect(suppressions, 0);
       await tester.tap(find.text('Continuer'));
@@ -143,10 +171,8 @@ void main() {
       var suppressions = 0;
       await _pomper(tester, onSupprimer: () => suppressions++);
       await _ouvrirTiroir(tester);
-      await tester.tap(find.byIcon(LucideIcons.settings));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Supprimer son compte'));
-      await tester.pumpAndSettle();
+      await ouvrirParametres(tester);
+      await toucherSupprimer(tester);
       await tester.tap(find.text('Annuler'));
       await tester.pumpAndSettle();
       expect(find.text('Supprimer ton compte ?'), findsNothing);

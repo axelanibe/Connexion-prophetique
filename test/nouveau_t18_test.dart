@@ -107,9 +107,6 @@ class FauxServiceT18 implements ServiceT18 {
   Future<void> chargerTableauDeBord() async {}
 
   @override
-  bool chiffresEnEchec = false;
-
-  @override
   ComptabiliteAdmin? comptabilite;
 
   @override
@@ -746,10 +743,30 @@ class FauxServiceT18 implements ServiceT18 {
   Future<void> chargerSuivisScolaires({
     String? etablissementId,
     String? anneeScolaire,
+    bool bureauSeulement = false,
   }) async {}
 
   @override
   Future<bool> creerSuiviScolaire(Map<String, dynamic> corps) async => true;
+
+  @override
+  Future<bool> modifierSuiviScolaire(
+          String id, Map<String, dynamic> corps) async =>
+      true;
+
+  @override
+  Future<List<MatiereScolaire>> chargerMatieresSuivi(String suiviId) async =>
+      const [];
+
+  @override
+  Future<bool> enregistrerMatiereSuivi(
+          String suiviId, Map<String, dynamic> corps) async =>
+      true;
+
+  @override
+  Future<bool> retirerMatiereSuivi(
+          String suiviId, String matiereId) async =>
+      true;
 
   @override
   List<PlanningResponsable> plannings = const [];
