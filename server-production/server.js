@@ -49,7 +49,7 @@ import { pipeline } from 'node:stream/promises';
 import { waveUrl, verifyWaveSignature, hasDuplicatePendingAmount } from './src/wave.js';
 import { listeMoyens, prestataireDisponible, idPrestataireValide, libellePrestataire, creerPaiementPrestataire, verifierPaiementPrestataire, referenceWebhook } from './src/prestataires_paiement.js';
 import { envoyerSujetPriere, envoyerCodeReinitialisation, envoyerCodeVerification, envoyerAnniversaire, envoyerCertificatParEmail, envoyerAttestationParEmail, envoyerRecuParEmail, envoyerCarteParEmail, envoyerMessageContact, smtpConfigure } from './src/email.js';
-import { ipClientCalculee, rafraichirPlagesCloudflare } from './src/ip_cloudflare.js';
+import { ipClientCalculee, pairCloudflare, rafraichirPlagesCloudflare } from './src/ip_cloudflare.js';
 import { genererSecret2fa, urlOtpAuth, verifierCodeTotp, chiffrerSecret2fa, dechiffrerSecret2fa } from './src/double_authentification.js';
 import { tauxChangePlausible } from './src/taux_paypal.js';
 import { validerMessageContact } from './src/contact.js';
@@ -75,6 +75,7 @@ import { genererCartePdf } from './src/generer_carte_pdf.js';
 import { signatureValide } from './src/certificats.js';
 import { SQL_CONVERSATIONS_LISTE, SQL_PARTICIPANTS_CONVERSATION, formaterConversationListe, TAILLE_MAX_MESSAGE_VOCAL_OCTETS, cleMessageVocal, validerMessageVocal, libelleMessageVocal, formaterMessageAudio, estTypeEvenementGroupe, SQL_GROUPE_EVENEMENT, SQL_CREER_GROUPE_EVENEMENT, SQL_AJOUTER_INSCRITS_GROUPE, SQL_FAVORI_BASCULER, ephemereValide, conversationEphemereAutorisee, dateExpirationEphemere, notificationNouveauMessage, SQL_MESSAGES_EPHEMERES_EXPIRES, planifierPurgeMessagesEphemeres, peutModifierMessage, peutSupprimerMessage, masquerMessageSupprime, MOTIFS_AIDE, STATUTS_AIDE, motifAideValide, statutAideValide, titreDemandeAide, libelleStatutAide, peutEnvoyerDansAide, peutRouvrirAide, peutChangerStatutAide, formaterDemandeAide } from './src/messagerie.js';
 import { registerCertificatRoutes } from './src/routes_certificats.js';
+import { registerComptaRoutes } from './src/compta.js';
 // Appels audio et vidéo, 16 nov. 2026 : constantes et aides pures,
 // registre des sockets de signalisation.
 import {
@@ -101,9 +102,13 @@ import {
   configR2,
   cleStory,
   cleR2Valide,
+  cleReponseStoryAudio,
   dateExpirationStory,
+  mp4AudioSeul,
   validerPublication,
   validerEnregistrementStory,
+  validerReponseAudio,
+  validerVersetStory,
   trouverDoublonRecent,
   urlSigneeR2,
   urlMediaStory,
@@ -111,6 +116,7 @@ import {
   lireObjetR2,
   supprimerObjetR2,
   formaterStoryPublique,
+  formaterReponseStoryAudio,
 } from './src/stories.js';
 
 // Témoignages, 17 nov. 2026 : aides pures, sans accès base,
@@ -227,6 +233,16 @@ import {
   validerStatutEntraide,
   formaterEntraide,
 } from './src/entraide.js';
+import {
+  validerDemandeAide,
+  validerStatutAide,
+  formaterDemandeAide as formaterDemandeAidePrivee,
+} from './src/demandes_aide.js';
+import {
+  validerDemandeAdministrative,
+  validerStatutDemarche,
+  formaterDemandeAdministrative,
+} from './src/demandes_administratives.js';
 
 // Présence au culte, tranches 2 à 5, 21 nov. 2026 : temps forts
 // du camp, J'aime et commentaires, Mon mur, verset en storie
@@ -585,22 +601,29 @@ if (process.argv[2] === 'create-admin') {
 }
 
 // ───────────────────────── Serveur ─────────────────────────
-// trustProxy: 1, 1er nov. 2026, CORRIGÉ le 21 nov. 2026 : dans
-// Fastify 5, un nombre ne fait rien, la fonction de confiance
-// refuse tout, donc req.ip reste l'adresse du pair immédiat
-// (le répartiteur Render), la même pour tout le monde. La
-// limite globale de 120/min était donc partagée par tous les
-// utilisateurs, et la tempête du 21 nov. la saturait. L'adresse
-// réelle vient de CF-Connecting-IP, posée par Cloudflare
-// (devant Render). C-1, 22 nov. 2026 : on ne fait confiance à
-// cet en-tête que si le pair est une IP Cloudflare publiée, voir
-// ipClient ci-dessous et src/ip_cloudflare.js ; sinon, repli sur
-// req.ip. `true` reste exclu, un client forgerait
-// X-Forwarded-For pour contourner les limites.
+// trustProxy en fonction, 28 nov. 2026 : dans Fastify 5, un
+// nombre ne fait rien, la fonction de confiance refuse tout,
+// donc req.ip restait l'adresse du pair immédiat (le
+// répartiteur Render), la même pour tout le monde. La limite
+// globale de 120/min était donc partagée par tous les
+// utilisateurs, et la tempête du 21 nov. la saturait. La
+// fonction fait confiance au pair immédiat, puis à chaque
+// adresse Cloudflare publiée : derrière la chaîne, req.ip
+// vaut la vraie adresse du client. Un appel direct avec un
+// X-Forwarded-For forgé obtient cette adresse comme clé de
+// limite, il ne peut que s'offrir un nouveau compteur, pas
+// usurper un autre utilisateur, l'authentification reste par
+// jeton. L'adresse réelle vient aussi de CF-Connecting-IP,
+// posée par Cloudflare (devant Render). C-1, 22 nov. 2026 :
+// on ne fait confiance à cet en-tête que si le pair est une
+// IP Cloudflare publiée, voir ipClient ci-dessous et
+// src/ip_cloudflare.js ; sinon, repli sur req.ip. `true`
+// reste exclu, un client forgerait X-Forwarded-For pour
+// contourner les limites.
 // H-4, 22 nov. 2026 : le journal ne consigne jamais req.url en
 // clair, l'URL du WebSocket y porterait ?jeton= ; l'en-tête
 // Authorization est masqué aussi.
-const app = Fastify({ logger: { redact: ['req.url', 'req.headers.authorization'] }, trustProxy: 1, bodyLimit: 1_048_576 });
+const app = Fastify({ logger: { redact: ['req.url', 'req.headers.authorization'] }, trustProxy: (adresse, i) => i === 0 || pairCloudflare(adresse), bodyLimit: 1_048_576 });
 
 // On garde le corps brut : indispensable à la signature du webhook Wave.
 app.addContentTypeParser('application/json', { parseAs: 'string' }, (req, body, done) => {
@@ -918,6 +941,14 @@ registerCertificatRoutes(app, {
   envoyerCertificat,
   publicBaseUrl: CFG.publicBaseUrl,
   certSecret: CERT_SECRET,
+});
+
+// Module Comptabilité, lot serveur 28 nov. 2026 : routes /compta,
+// tables compta_* créées dans les migrations au démarrage.
+// Étend la Comptabilité actuelle, ne la remplace pas.
+registerComptaRoutes(app, {
+  z, q, tx, guard, audit, httpError, membreG,
+  genererXlsx, genererPdfExport, notifierMembre,
 });
 
 // ───────────────────────── Authentification ─────────────────────────
@@ -1300,7 +1331,15 @@ app.post('/auth/deconnexion', async (req) => {
 // MO-1, 22 nov. 2026 : déconnexion de tous les appareils, tous
 // les jetons de renouvellement de l'utilisateur sont révoqués.
 app.post('/auth/deconnecter-tous', { preHandler: membreG }, async (req) => {
-  await q('UPDATE jetons_rafraichissement SET revoque = true WHERE utilisateur_id = $1 AND NOT revoque', [req.user.sub]);
+  // Point 2, 28 nov. 2026 : l'appareil en main reste connecté.
+  // Le client envoie son jeton de rafraîchissement en cours,
+  // jamais stocké en clair ici, seule son empreinte est gardée.
+  const { garder_jeton: garder } = z.object({ garder_jeton: z.string().min(16).max(200).optional() }).parse(req.body ?? {});
+  if (garder) {
+    await q('UPDATE jetons_rafraichissement SET revoque = true WHERE utilisateur_id = $1 AND NOT revoque AND empreinte <> $2', [req.user.sub, sha256(garder)]);
+  } else {
+    await q('UPDATE jetons_rafraichissement SET revoque = true WHERE utilisateur_id = $1 AND NOT revoque', [req.user.sub]);
+  }
   return { ok: true };
 });
 
@@ -2302,6 +2341,8 @@ app.get('/admin/tableau-de-bord', { preHandler: contenuG }, async (req) => {
 // dans les détails du journal d'audit. Aucune route de
 // suppression : une fiche erronée se corrige par modification.
 const SCOLAIRE_CLASSES = ['CP1', 'CP2', 'CE1', 'CE2', 'CM1', 'CM2', '6e', '5e', '4e', '3e', '2nde', '1ère', 'Terminale', 'Université', 'Formation professionnelle', 'Autre'];
+// Séries de Côte d'Ivoire, 9 points, point 4, 28 nov. 2026.
+const SCOLAIRE_SERIES = ['A1', 'A2', 'C', 'D', 'E', 'F1', 'F2', 'F3', 'G1', 'G2'];
 const SCOLAIRE_SELECT = `SELECT s.*, COALESCE(m.nom_complet, pe.nom_complet) AS membre_nom, m.matricule, COALESCE(m.fonction, pe.fonction) AS membre_fonction, e.nom AS etablissement, CASE WHEN s.moyenne_t1 IS NOT NULL AND s.moyenne_t2 IS NOT NULL AND s.moyenne_t3 IS NOT NULL THEN ROUND((s.moyenne_t1 + s.moyenne_t2 + s.moyenne_t3) / 3, 2) ELSE NULL END AS moyenne_annuelle FROM suivis_scolaires s LEFT JOIN membres m ON m.id = s.membre_id LEFT JOIN personnes_externes pe ON pe.id = s.personne_externe_id LEFT JOIN etablissements e ON e.id = s.etablissement_id`;
 
 async function suiviScolaireParId(id) {
@@ -2321,6 +2362,8 @@ const suiviScolaireCorps = z.object({
   personne_externe_id: z.string().uuid().optional().nullable(),
   classe: z.enum(SCOLAIRE_CLASSES),
   classe_libre: z.string().trim().max(100).transform(texteMajuscules).optional().nullable(),
+  serie: z.enum(SCOLAIRE_SERIES).optional().nullable(),
+  rang: z.number().int().min(1).max(9999).optional().nullable(),
   annee_scolaire: z.string().trim().min(4).max(20),
   moyenne_t1: z.number().min(0).max(20).optional().nullable(),
   moyenne_t2: z.number().min(0).max(20).optional().nullable(),
@@ -2375,11 +2418,11 @@ app.post('/admin/suivis-scolaires', { preHandler: contenuG }, async (req, reply)
   const examen = b.examen === true;
   const conflit = b.membre_id ? '(membre_id, annee_scolaire)' : '(personne_externe_id, annee_scolaire)';
   const row = (await q(
-    `INSERT INTO suivis_scolaires (membre_id, personne_externe_id, etablissement_id, classe, classe_libre, annee_scolaire, moyenne_t1, moyenne_t2, moyenne_t3, examen, type_examen, resultat_examen, cree_par, modifie_par)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13)
-     ON CONFLICT ${conflit} DO UPDATE SET etablissement_id = EXCLUDED.etablissement_id, classe = EXCLUDED.classe, classe_libre = EXCLUDED.classe_libre, moyenne_t1 = EXCLUDED.moyenne_t1, moyenne_t2 = EXCLUDED.moyenne_t2, moyenne_t3 = EXCLUDED.moyenne_t3, examen = EXCLUDED.examen, type_examen = EXCLUDED.type_examen, resultat_examen = EXCLUDED.resultat_examen, modifie_par = EXCLUDED.modifie_par, modifie_le = now()
+    `INSERT INTO suivis_scolaires (membre_id, personne_externe_id, etablissement_id, classe, classe_libre, serie, rang, annee_scolaire, moyenne_t1, moyenne_t2, moyenne_t3, examen, type_examen, resultat_examen, cree_par, modifie_par)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15)
+     ON CONFLICT ${conflit} DO UPDATE SET etablissement_id = EXCLUDED.etablissement_id, classe = EXCLUDED.classe, classe_libre = EXCLUDED.classe_libre, serie = EXCLUDED.serie, rang = EXCLUDED.rang, moyenne_t1 = EXCLUDED.moyenne_t1, moyenne_t2 = EXCLUDED.moyenne_t2, moyenne_t3 = EXCLUDED.moyenne_t3, examen = EXCLUDED.examen, type_examen = EXCLUDED.type_examen, resultat_examen = EXCLUDED.resultat_examen, modifie_par = EXCLUDED.modifie_par, modifie_le = now()
      RETURNING id`,
-    [b.membre_id ?? null, b.personne_externe_id ?? null, etablissementId, b.classe, b.classe === 'Autre' ? (b.classe_libre ?? null) : null, b.annee_scolaire, b.moyenne_t1 ?? null, b.moyenne_t2 ?? null, b.moyenne_t3 ?? null, examen, examen ? (b.type_examen ?? null) : null, examen ? (b.resultat_examen ?? null) : null, req.user.sub],
+    [b.membre_id ?? null, b.personne_externe_id ?? null, etablissementId, b.classe, b.classe === 'Autre' ? (b.classe_libre ?? null) : null, b.serie ?? null, b.rang ?? null, b.annee_scolaire, b.moyenne_t1 ?? null, b.moyenne_t2 ?? null, b.moyenne_t3 ?? null, examen, examen ? (b.type_examen ?? null) : null, examen ? (b.resultat_examen ?? null) : null, req.user.sub],
   )).rows[0];
   const complet = await suiviScolaireParId(row.id);
   await audit(pool, req, 'suivi_scolaire.enregistre', 'suivis_scolaires', row.id, { membre_id: b.membre_id ?? null, personne_externe_id: b.personne_externe_id ?? null, annee_scolaire: b.annee_scolaire, etablissement_id: etablissementId });
@@ -2424,8 +2467,8 @@ app.put('/admin/suivis-scolaires/:id', { preHandler: contenuG }, async (req) => 
   }
   const examen = b.examen === true;
   await q(
-    `UPDATE suivis_scolaires SET etablissement_id = $1, classe = $2, classe_libre = $3, annee_scolaire = $4, moyenne_t1 = $5, moyenne_t2 = $6, moyenne_t3 = $7, examen = $8, type_examen = $9, resultat_examen = $10, modifie_par = $11, modifie_le = now() WHERE id = $12`,
-    [etablissementId, b.classe, b.classe === 'Autre' ? (b.classe_libre ?? null) : null, b.annee_scolaire, b.moyenne_t1 ?? null, b.moyenne_t2 ?? null, b.moyenne_t3 ?? null, examen, examen ? (b.type_examen ?? null) : null, examen ? (b.resultat_examen ?? null) : null, req.user.sub, id],
+    `UPDATE suivis_scolaires SET etablissement_id = $1, classe = $2, classe_libre = $3, serie = $4, rang = $5, annee_scolaire = $6, moyenne_t1 = $7, moyenne_t2 = $8, moyenne_t3 = $9, examen = $10, type_examen = $11, resultat_examen = $12, modifie_par = $13, modifie_le = now() WHERE id = $14`,
+    [etablissementId, b.classe, b.classe === 'Autre' ? (b.classe_libre ?? null) : null, b.serie ?? null, b.rang ?? null, b.annee_scolaire, b.moyenne_t1 ?? null, b.moyenne_t2 ?? null, b.moyenne_t3 ?? null, examen, examen ? (b.type_examen ?? null) : null, examen ? (b.resultat_examen ?? null) : null, req.user.sub, id],
   );
   await audit(pool, req, 'suivi_scolaire.modifie', 'suivis_scolaires', id, { membre_id: b.membre_id ?? null, personne_externe_id: b.personne_externe_id ?? null, annee_scolaire: b.annee_scolaire, etablissement_id: etablissementId });
   if (b.membre_id) {
@@ -2437,7 +2480,77 @@ app.put('/admin/suivis-scolaires/:id', { preHandler: contenuG }, async (req) => 
 
 app.get('/moi/suivis-scolaires', { preHandler: membreG }, async (req) => {
   if (!req.user.mid) throw httpError(404, 'Profil introuvable.');
-  return (await q(`${SCOLAIRE_SELECT} WHERE s.membre_id = $1 ORDER BY s.annee_scolaire DESC`, [req.user.mid])).rows;
+  // 9 points, point 4, 28 nov. 2026 : le parent voit aussi les
+  // bulletins de ses enfants, lien validé seulement.
+  const propres = (await q(`${SCOLAIRE_SELECT} WHERE s.membre_id = $1 ORDER BY s.annee_scolaire DESC`, [req.user.mid])).rows;
+  const enfants = (await q(
+    `${SCOLAIRE_SELECT} WHERE s.membre_id IN (SELECT enfant_membre_id FROM liens_parent_enfant WHERE parent_membre_id = $1 AND statut = 'valide') ORDER BY s.annee_scolaire DESC`,
+    [req.user.mid],
+  )).rows;
+  return [
+    ...propres.map((r) => ({ ...r, est_enfant: false })),
+    ...enfants.map((r) => ({ ...r, est_enfant: true })),
+  ];
+});
+
+// ───────────────────────── Résultats par matière ─────────────────────────
+// 9 points, point 4, 28 nov. 2026 : moyennes par matière, avec
+// coefficient, pour le bulletin. La moyenne générale pondérée
+// et le rang vivent sur le suivi. Notification automatique à
+// l'enfant et au parent à chaque enregistrement, comme pour les
+// moyennes trimestrielles.
+app.post('/admin/suivis-scolaires/:id/matieres', { preHandler: contenuG }, async (req, reply) => {
+  exigerFonctionAdmin(req, 'responsable');
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  const b = z.object({
+    matiere: z.string().trim().min(1).max(100),
+    moyenne: z.number().min(0).max(20),
+    coefficient: z.number().min(0.5).max(10).optional().nullable(),
+    rang: z.number().int().min(1).max(9999).optional().nullable(),
+  }).parse(req.body ?? {});
+  const suivi = suiviScolaireControle(await suiviScolaireParId(id), req);
+  if (suivi.membre_id) await exigerNomination(req, 'suivi.ecrire', { membreId: suivi.membre_id });
+  const row = (await q(
+    `INSERT INTO resultats_matieres (suivi_id, matiere, moyenne, coefficient, rang)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (suivi_id, matiere) DO UPDATE SET moyenne = EXCLUDED.moyenne, coefficient = EXCLUDED.coefficient, rang = EXCLUDED.rang, modifie_le = now()
+     RETURNING id, suivi_id, matiere, moyenne, coefficient, rang, cree_le, modifie_le`,
+    [id, b.matiere, b.moyenne, b.coefficient ?? 1, b.rang ?? null],
+  )).rows[0];
+  await audit(pool, req, 'suivi_scolaire.matiere', 'resultats_matieres', row.id, { suivi_id: id, matiere: b.matiere });
+  if (suivi.membre_id) {
+    await notifierMembre(suivi.membre_id, 'moyenne', 'Vos moyennes ont été mises à jour', `Vos moyennes pour l'année scolaire ${suivi.annee_scolaire} ont été mises à jour.`, 'suivi_scolaire', id);
+    await notifierParentsEnfant(suivi.membre_id, 'moyenne_enfant', `Les moyennes de ${prenomDe(suivi.membre_nom)} ont été mises à jour`, `Les moyennes de ${prenomDe(suivi.membre_nom)} pour l'année scolaire ${suivi.annee_scolaire} ont été mises à jour.`, 'suivi_scolaire', id);
+  }
+  return reply.code(201).send(row);
+});
+
+app.get('/admin/suivis-scolaires/:id/matieres', { preHandler: contenuG }, async (req) => {
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  const suivi = suiviScolaireControle(await suiviScolaireParId(id), req);
+  await exigerNomination(req, 'suivi.lire', { membreId: suivi.membre_id });
+  return (await q(`SELECT id, suivi_id, matiere, moyenne, coefficient, rang, cree_le, modifie_le FROM resultats_matieres WHERE suivi_id = $1 ORDER BY matiere`, [id])).rows;
+});
+
+app.get('/moi/suivis-scolaires/:id/matieres', { preHandler: membreG }, async (req) => {
+  if (!req.user.mid) throw httpError(404, 'Profil introuvable.');
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  const suivi = await suiviScolaireParId(id);
+  if (!suivi) throw httpError(404, 'Suivi introuvable.');
+  const estParent = (await q(`SELECT 1 FROM liens_parent_enfant WHERE parent_membre_id = $1 AND enfant_membre_id = $2 AND statut = 'valide'`, [req.user.mid, suivi.membre_id])).rows.length > 0;
+  if (suivi.membre_id !== req.user.mid && !estParent) throw httpError(403, 'Accès refusé.');
+  return (await q(`SELECT id, suivi_id, matiere, moyenne, coefficient, rang, cree_le, modifie_le FROM resultats_matieres WHERE suivi_id = $1 ORDER BY matiere`, [id])).rows;
+});
+
+app.delete('/admin/suivis-scolaires/:id/matieres/:matiereId', { preHandler: contenuG }, async (req) => {
+  exigerFonctionAdmin(req, 'responsable');
+  const { id, matiereId } = z.object({ id: z.string().uuid(), matiereId: z.string().uuid() }).parse(req.params);
+  const suivi = suiviScolaireControle(await suiviScolaireParId(id), req);
+  if (suivi.membre_id) await exigerNomination(req, 'suivi.ecrire', { membreId: suivi.membre_id });
+  const supprime = (await q(`DELETE FROM resultats_matieres WHERE id = $1 AND suivi_id = $2 RETURNING id`, [matiereId, id])).rows[0];
+  if (!supprime) throw httpError(404, 'Matière introuvable.');
+  await audit(pool, req, 'suivi_scolaire.matiere_supprimee', 'resultats_matieres', matiereId, { suivi_id: id });
+  return { supprime: true };
 });
 
 // ───────────────────────── Attestations, 2 nov. 2026,
@@ -3132,6 +3245,37 @@ app.put('/admin/materiels/:id', { preHandler: contenuG }, async (req) => {
 // l'appliquer qu'aux fichiers de documents.
 app.get('/fichiers/:id', async (req, reply) => {
   const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  // Justificatif comptable, RG12 : le fichier est servi
+  // seulement à un rôle comptable, administrateur général,
+  // comptable, auditeur ou responsable de son département.
+  // Un responsable hors de son département ne le voit pas.
+  // Sans ce contrôle, un justificatif PDF restait soit
+  // inaccessible, soit ouvert à qui connaissait son id.
+  const compta = (await q(
+    'SELECT departement_id FROM compta_transactions WHERE justificatif_fichier_id = $1 LIMIT 1', [id],
+  )).rows[0] ?? null;
+  if (compta) {
+    try {
+      await req.jwtVerify();
+    } catch {
+      return reply.code(401).send({ erreur: 'Authentification requise.' });
+    }
+    const ligne = (await q(
+      'SELECT role FROM utilisateurs WHERE id = $1', [req.user.sub],
+    )).rows[0];
+    let autorise = ligne?.role === 'admin_general';
+    if (!autorise && req.user.mid) {
+      const role = (await q(
+        'SELECT role, departement_id FROM compta_roles WHERE membre_id = $1', [req.user.mid],
+      )).rows[0];
+      if (role && ['comptable', 'auditeur', 'responsable_departement'].includes(role.role)) {
+        autorise = role.role !== 'responsable_departement'
+          || compta.departement_id == null
+          || role.departement_id === compta.departement_id;
+      }
+    }
+    if (!autorise) throw httpError(404, 'Fichier introuvable.');
+  }
   const docs = (await q('SELECT etablissement_id FROM documents WHERE fichier_id = $1', [id])).rows;
   if (docs.length) {
     try {
@@ -3148,7 +3292,12 @@ app.get('/fichiers/:id', async (req, reply) => {
     }
   }
   const f = (await q('SELECT cle_stockage, type_mime_reel, donnees FROM fichiers WHERE id = $1 AND verifie', [id])).rows[0];
-  if (!f || !/^(image|audio)\//.test(f.type_mime_reel)) throw httpError(404, 'Fichier introuvable.');
+  // Images et audios comme avant, y compris sans document qui
+  // les référence. PDF seulement pour un justificatif
+  // comptable, contrôlé ci-dessus, jamais en accès libre.
+  if (!f || !/^(image|audio)\//.test(f.type_mime_reel)) {
+    if (!f || f.type_mime_reel !== 'application/pdf' || !compta) throw httpError(404, 'Fichier introuvable.');
+  }
   reply.header('Cache-Control', 'private, max-age=86400');
   if (f.donnees) return sendBuffer(req, reply, f.donnees, f.type_mime_reel);
   return sendFile(req, reply, f.cle_stockage, f.type_mime_reel);
@@ -3195,11 +3344,18 @@ async function notifierMembre(membreId, type, titre, message, lienType, lienId, 
     const prenom = prenomDe(m?.nom_complet);
     const titreFinal = prenom ? titre.replaceAll('{prenom}', prenom) : (titreSansPrenom ?? titre);
     const messageFinal = prenom ? message.replaceAll('{prenom}', prenom) : (messageSansPrenom ?? message);
-    await q(
-      `INSERT INTO notifications (membre_id, type, titre, message, lien_type, lien_id) VALUES ($1,$2,$3,$4,$5,$6)`,
-      [membreId, type, titreFinal, messageFinal, lienType ?? null, lienId ?? null],
-    );
-    await taillerNotifications();
+    // Option sansInsertion, 28 nov. 2026 : déduplication des
+    // appels manqués, la cloche garde une seule ligne quand
+    // une notification non lue du même appelant existe déjà.
+    // L'insertion seule est sautée, la poussée part quand
+    // même, pour que le téléphone sonne à chaque appel.
+    if (options.sansInsertion !== true) {
+      await q(
+        `INSERT INTO notifications (membre_id, type, titre, message, lien_type, lien_id) VALUES ($1,$2,$3,$4,$5,$6)`,
+        [membreId, type, titreFinal, messageFinal, lienType ?? null, lienId ?? null],
+      );
+      await taillerNotifications();
+    }
     // Poussée Android, au mieux, pour ce seul membre, avec le
     // texte personnalisé déjà calculé. Jamais de prière ici, les
     // poussées ne portent que les types de la cloche.
@@ -4413,6 +4569,37 @@ app.post('/evenements/:id/inscription', { preHandler: membreG }, async (req, rep
   const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
   const ev = (await q('SELECT id, nom, type, est_kairos, tarif_fcfa FROM evenements WHERE id = $1 AND publie', [id])).rows[0];
   if (!ev) throw httpError(404, 'Camp introuvable.');
+  // Inscription du camp, 9 points, point 5, 28 nov. 2026 :
+  // formulaire en 3 étapes, 1 à 10 participants, hébergement,
+  // repas et transport, 5 sections KAIROS et consentement.
+  // Le formulaire envoie toujours consentement à vrai ; un
+  // appel sans formulaire, comme l'ancien bouton direct,
+  // reste accepté sans consentement.
+  const formulaire = z.object({
+    participants: z.number().int().min(1).max(10).optional(),
+    hebergement: z.enum(['sans', 'dortoir']).optional(),
+    repas: z.enum(['sans', 'pension']).optional(),
+    transport: z.enum(['propres_moyens', 'car']).optional(),
+    consentement: z.boolean().optional(),
+    age: z.number().int().min(0).max(120).optional().nullable(),
+    sexe: z.enum(['Femme', 'Homme']).optional().nullable(),
+    telephone: z.string().trim().max(40).optional().nullable(),
+    email: z.string().trim().max(200).optional().nullable(),
+    residence: z.string().trim().max(200).optional().nullable(),
+    niveau_etude: z.string().trim().max(200).optional().nullable(),
+    profession: z.string().trim().max(200).optional().nullable(),
+    structure_appartenance: z.string().trim().max(200).optional().nullable(),
+    antecedents_medicaux: z.enum(['Oui', 'Non', 'Ne souhaite pas répondre']).optional().nullable(),
+    precisions_medicales: z.string().trim().max(1000).optional().nullable(),
+    allergies: z.string().trim().max(500).optional().nullable(),
+    besoins_medicaux: z.string().trim().max(500).optional().nullable(),
+    contact_urgence_nom: z.string().trim().max(200).optional().nullable(),
+    contact_urgence_lien: z.string().trim().max(50).optional().nullable(),
+    contact_urgence_telephone: z.string().trim().max(40).optional().nullable(),
+    observations: z.string().trim().max(1000).optional().nullable(),
+  }).parse(req.body ?? {});
+  const aUnChamp = Object.values(formulaire).some((v) => v !== undefined && v !== null);
+  if (aUnChamp && formulaire.consentement !== true) throw httpError(400, 'Le consentement est requis.');
   // Paiement du camp en 6 fois, 31 oct. 2026 : une inscription
   // créée pour un camp au tarif supérieur à 0 exige les 6
   // versements, et son pass reste masqué jusque-là. Une inscription
@@ -4428,6 +4615,34 @@ app.post('/evenements/:id/inscription', { preHandler: membreG }, async (req, rep
       [id, req.user.mid, (ev.tarif_fcfa ?? 0) > 0],
     )
   ).rows[0];
+  // Options et champs KAIROS sur l'inscription, nouvelle ou
+  // déjà existante : une nouvelle inscription du même membre
+  // met à jour ses choix au lieu de créer un doublon.
+  await q(
+    `UPDATE inscriptions SET
+       participants = COALESCE($3, participants),
+       hebergement = COALESCE($4, hebergement),
+       repas = COALESCE($5, repas),
+       transport = COALESCE($6, transport),
+       age = COALESCE($7, age), sexe = COALESCE($8, sexe),
+       telephone = COALESCE($9, telephone), email = COALESCE($10, email),
+       residence = COALESCE($11, residence),
+       niveau_etude = COALESCE($12, niveau_etude),
+       profession = COALESCE($13, profession),
+       structure_appartenance = COALESCE($14, structure_appartenance),
+       antecedents_medicaux = COALESCE($15, antecedents_medicaux),
+       precisions_medicales = COALESCE($16, precisions_medicales),
+       allergies = COALESCE($17, allergies),
+       besoins_medicaux = COALESCE($18, besoins_medicaux),
+       contact_urgence_nom = COALESCE($19, contact_urgence_nom),
+       contact_urgence_lien = COALESCE($20, contact_urgence_lien),
+       contact_urgence_telephone = COALESCE($21, contact_urgence_telephone),
+       observations = COALESCE($22, observations)
+     WHERE evenement_id = $1 AND membre_id = $2`,
+    [id, req.user.mid, formulaire.participants ?? null, formulaire.hebergement ?? null, formulaire.repas ?? null, formulaire.transport ?? null, formulaire.age ?? null, formulaire.sexe ?? null, formulaire.telephone ?? null, formulaire.email ?? null, formulaire.residence ?? null, formulaire.niveau_etude ?? null, formulaire.profession ?? null, formulaire.structure_appartenance ?? null, formulaire.antecedents_medicaux ?? null, formulaire.precisions_medicales ?? null, formulaire.allergies ?? null, formulaire.besoins_medicaux ?? null, formulaire.contact_urgence_nom ?? null, formulaire.contact_urgence_lien ?? null, formulaire.contact_urgence_telephone ?? null, formulaire.observations ?? null],
+  );
+  const inscriptionLue = (await q('SELECT participants FROM inscriptions WHERE evenement_id = $1 AND membre_id = $2', [id, req.user.mid])).rows[0];
+  const nbParticipants = inscriptionLue?.participants ?? 1;
   // Groupe automatique de camp ou de retraite, 18 nov. 2026 :
   // une nouvelle inscription ouvre le groupe de l'événement
   // et y fait entrer la personne inscrite.
@@ -4444,7 +4659,7 @@ app.post('/evenements/:id/inscription', { preHandler: membreG }, async (req, rep
     // la cloche tant que le solde reste (voir
     // entretenirRappelsCamp).
     if (r.nouveau) {
-      const tarif = ev.tarif_fcfa ?? 0;
+      const tarif = (ev.tarif_fcfa ?? 0) * nbParticipants;
       await notifierMembre(
         req.user.mid,
         'camp_rappel',
@@ -4458,7 +4673,7 @@ app.post('/evenements/:id/inscription', { preHandler: membreG }, async (req, rep
     }
   }
   // Camp National Kairos : le pass est aussi le badge (nom, matricule, QR), visible tout de suite.
-  return reply.code(201).send({ evenement: ev.nom, badge: ev.est_kairos, code_pass: r.code_pass, inscrit_le: r.inscrit_le, versements, ...m });
+  return reply.code(201).send({ evenement: ev.nom, badge: ev.est_kairos, code_pass: r.code_pass, inscrit_le: r.inscrit_le, versements, participants: nbParticipants, total_fcfa: (ev.tarif_fcfa ?? 0) * nbParticipants, ...m });
 });
 
 app.get('/moi/inscriptions', { preHandler: membreG }, async (req) =>
@@ -7306,11 +7521,17 @@ app.get('/admin/inscriptions', { preHandler: contenuG }, async (req) => {
   const inclureSans = req.user.role === 'admin_etablissement';
   return (
     await q(
-      `SELECT e.nom AS camp, COALESCE(m.nom_complet, pe.nom_complet) AS nom_complet, m.matricule, i.inscrit_le, i.contact_parent,
+      `SELECT i.id, e.nom AS camp, COALESCE(m.nom_complet, pe.nom_complet) AS nom_complet, m.matricule, i.inscrit_le, i.contact_parent,
+              i.participants, i.hebergement, i.repas, i.transport,
               i.badge_numero, i.age, i.sexe, i.telephone, i.email, i.residence, i.niveau_etude, i.profession, i.structure_appartenance,
               i.antecedents_medicaux, i.precisions_medicales, i.allergies, i.besoins_medicaux,
               i.contact_urgence_nom, i.contact_urgence_lien, i.contact_urgence_telephone, i.observations,
               CASE WHEN e.est_kairos AND i.badge_numero IS NOT NULL THEN 'KP' || COALESCE(EXTRACT(YEAR FROM e.date_debut), EXTRACT(YEAR FROM CURRENT_DATE))::int::text || '-' || LPAD(i.badge_numero::text, 4, '0') END AS badge_id,
+              (SELECT COUNT(DISTINCT numero_versement) FROM paiements WHERE (CASE WHEN beneficiaire_contact IS NOT NULL THEN beneficiaire_id ELSE membre_id END) = COALESCE(i.membre_id, i.personne_externe_id) AND evenement_id = i.evenement_id AND type = 'camp' AND statut = 'confirme')::int AS versements_valides,
+              (SELECT COALESCE(SUM(montant_fcfa), 0) FROM paiements WHERE (CASE WHEN beneficiaire_contact IS NOT NULL THEN beneficiaire_id ELSE membre_id END) = COALESCE(i.membre_id, i.personne_externe_id) AND evenement_id = i.evenement_id AND type = 'camp' AND statut = 'confirme')::int AS montant_paye,
+              GREATEST(0, e.tarif_fcfa - (SELECT COALESCE(SUM(montant_fcfa), 0) FROM paiements WHERE (CASE WHEN beneficiaire_contact IS NOT NULL THEN beneficiaire_id ELSE membre_id END) = COALESCE(i.membre_id, i.personne_externe_id) AND evenement_id = i.evenement_id AND type = 'camp' AND statut = 'confirme'))::int AS montant_restant,
+              (SELECT CASE WHEN COUNT(DISTINCT numero_versement) >= 6 THEN NULL ELSE COUNT(DISTINCT numero_versement) + 1 END FROM paiements WHERE (CASE WHEN beneficiaire_contact IS NOT NULL THEN beneficiaire_id ELSE membre_id END) = COALESCE(i.membre_id, i.personne_externe_id) AND evenement_id = i.evenement_id AND type = 'camp' AND statut = 'confirme')::int AS prochain_versement_numero,
+              (SELECT CASE WHEN COUNT(DISTINCT numero_versement) >= 6 THEN NULL WHEN COUNT(DISTINCT numero_versement) + 1 >= 6 THEN e.tarif_fcfa - 5 * FLOOR(e.tarif_fcfa / 6) ELSE FLOOR(e.tarif_fcfa / 6) END FROM paiements WHERE (CASE WHEN beneficiaire_contact IS NOT NULL THEN beneficiaire_id ELSE membre_id END) = COALESCE(i.membre_id, i.personne_externe_id) AND evenement_id = i.evenement_id AND type = 'camp' AND statut = 'confirme')::int AS prochain_versement_montant,
               (NOT i.versements_requis OR (SELECT COALESCE(SUM(montant_fcfa), 0) FROM paiements WHERE (CASE WHEN beneficiaire_contact IS NOT NULL THEN beneficiaire_id ELSE membre_id END) = COALESCE(i.membre_id, i.personne_externe_id) AND evenement_id = i.evenement_id AND type = 'camp' AND statut = 'confirme') >= e.tarif_fcfa) AS pass_visible
        FROM inscriptions i LEFT JOIN membres m ON m.id = i.membre_id LEFT JOIN personnes_externes pe ON pe.id = i.personne_externe_id JOIN evenements e ON e.id = i.evenement_id
        WHERE i.evenement_id = $1 AND ($2::uuid IS NULL OR COALESCE(m.etablissement_id, pe.etablissement_id) = $2 OR ($3::boolean AND COALESCE(m.etablissement_id, pe.etablissement_id) IS NULL))
@@ -7318,6 +7539,93 @@ app.get('/admin/inscriptions', { preHandler: contenuG }, async (req) => {
       [evenementId, perimetre, inclureSans],
     )
   ).rows;
+});
+
+// Modifier une inscription de camp, 9 points, point 5, 28 nov. 2026 :
+// participants, hébergement, repas, transport et champs KAIROS.
+// Même garde et périmètre que la liste, audit tracé.
+app.patch('/admin/inscriptions/:id', { preHandler: contenuG }, async (req) => {
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  const corps = z.object({
+    participants: z.number().int().min(1).max(10).optional(),
+    hebergement: z.enum(['sans', 'dortoir']).optional(),
+    repas: z.enum(['sans', 'pension']).optional(),
+    transport: z.enum(['propres_moyens', 'car']).optional(),
+    contact_parent: z.string().trim().max(200).optional().nullable(),
+    age: z.number().int().min(0).max(120).optional().nullable(),
+    sexe: z.enum(['Femme', 'Homme']).optional().nullable(),
+    telephone: z.string().trim().max(40).optional().nullable(),
+    email: z.string().trim().max(200).optional().nullable(),
+    residence: z.string().trim().max(200).optional().nullable(),
+    niveau_etude: z.string().trim().max(200).optional().nullable(),
+    profession: z.string().trim().max(200).optional().nullable(),
+    structure_appartenance: z.string().trim().max(200).optional().nullable(),
+    antecedents_medicaux: z.enum(['Oui', 'Non', 'Ne souhaite pas répondre']).optional().nullable(),
+    precisions_medicales: z.string().trim().max(1000).optional().nullable(),
+    allergies: z.string().trim().max(500).optional().nullable(),
+    besoins_medicaux: z.string().trim().max(500).optional().nullable(),
+    contact_urgence_nom: z.string().trim().max(200).optional().nullable(),
+    contact_urgence_lien: z.string().trim().max(50).optional().nullable(),
+    contact_urgence_telephone: z.string().trim().max(40).optional().nullable(),
+    observations: z.string().trim().max(1000).optional().nullable(),
+  }).parse(req.body ?? {});
+  const ligne = (await q(
+    `SELECT i.id, i.evenement_id, COALESCE(m.etablissement_id, pe.etablissement_id) AS etablissement_id, COALESCE(m.nom_complet, pe.nom_complet) AS nom_complet
+     FROM inscriptions i LEFT JOIN membres m ON m.id = i.membre_id LEFT JOIN personnes_externes pe ON pe.id = i.personne_externe_id WHERE i.id = $1`,
+    [id],
+  )).rows[0];
+  if (!ligne) throw httpError(404, 'Inscription introuvable.');
+  await exigerNomination(req, 'camp.inscriptions', { evenementId: ligne.evenement_id, obligatoire: true });
+  if (req.user.role === 'admin_etablissement' && ligne.etablissement_id != null && ligne.etablissement_id !== req.user.eid) throw httpError(403, 'Accès refusé à cet établissement.');
+  await tx(async (c) => {
+    await audit(c, req, 'camp.inscription_modifiee', 'inscriptions', id, { nom_complet: ligne.nom_complet, evenement_id: ligne.evenement_id, ...corps });
+    await c.query(
+      `UPDATE inscriptions SET
+         participants = COALESCE($2, participants),
+         hebergement = COALESCE($3, hebergement),
+         repas = COALESCE($4, repas),
+         transport = COALESCE($5, transport),
+         contact_parent = COALESCE($6, contact_parent),
+         age = COALESCE($7, age), sexe = COALESCE($8, sexe),
+         telephone = COALESCE($9, telephone), email = COALESCE($10, email),
+         residence = COALESCE($11, residence),
+         niveau_etude = COALESCE($12, niveau_etude),
+         profession = COALESCE($13, profession),
+         structure_appartenance = COALESCE($14, structure_appartenance),
+         antecedents_medicaux = COALESCE($15, antecedents_medicaux),
+         precisions_medicales = COALESCE($16, precisions_medicales),
+         allergies = COALESCE($17, allergies),
+         besoins_medicaux = COALESCE($18, besoins_medicaux),
+         contact_urgence_nom = COALESCE($19, contact_urgence_nom),
+         contact_urgence_lien = COALESCE($20, contact_urgence_lien),
+         contact_urgence_telephone = COALESCE($21, contact_urgence_telephone),
+         observations = COALESCE($22, observations)
+       WHERE id = $1`,
+      [id, corps.participants ?? null, corps.hebergement ?? null, corps.repas ?? null, corps.transport ?? null, corps.contact_parent ?? null, corps.age ?? null, corps.sexe ?? null, corps.telephone ?? null, corps.email ?? null, corps.residence ?? null, corps.niveau_etude ?? null, corps.profession ?? null, corps.structure_appartenance ?? null, corps.antecedents_medicaux ?? null, corps.precisions_medicales ?? null, corps.allergies ?? null, corps.besoins_medicaux ?? null, corps.contact_urgence_nom ?? null, corps.contact_urgence_lien ?? null, corps.contact_urgence_telephone ?? null, corps.observations ?? null],
+    );
+  });
+  return { modifiee: true };
+});
+
+// Retirer une inscription de camp, 9 points, point 5 :
+// même garde et périmètre que la liste, audit tracé.
+// Les paiements déjà faits restent en base, ils sont
+// rattachés au camp, pas à l'inscription.
+app.delete('/admin/inscriptions/:id', { preHandler: contenuG }, async (req) => {
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  const ligne = (await q(
+    `SELECT i.id, i.evenement_id, COALESCE(m.etablissement_id, pe.etablissement_id) AS etablissement_id, COALESCE(m.nom_complet, pe.nom_complet) AS nom_complet
+     FROM inscriptions i LEFT JOIN membres m ON m.id = i.membre_id LEFT JOIN personnes_externes pe ON pe.id = i.personne_externe_id WHERE i.id = $1`,
+    [id],
+  )).rows[0];
+  if (!ligne) throw httpError(404, 'Inscription introuvable.');
+  await exigerNomination(req, 'camp.inscriptions', { evenementId: ligne.evenement_id, obligatoire: true });
+  if (req.user.role === 'admin_etablissement' && ligne.etablissement_id != null && ligne.etablissement_id !== req.user.eid) throw httpError(403, 'Accès refusé à cet établissement.');
+  await tx(async (c) => {
+    await audit(c, req, 'camp.inscription_retiree', 'inscriptions', id, { nom_complet: ligne.nom_complet, evenement_id: ligne.evenement_id });
+    await c.query('DELETE FROM inscriptions WHERE id = $1', [id]);
+  });
+  return { retiree: true };
 });
 
 // Inscription au camp par un administrateur, correctif global
@@ -9234,7 +9542,7 @@ app.get('/stories', { preHandler: membreG }, async (req) => {
   const config = configR2();
   if (!config) return { stories: [], r2: false };
   const lignes = (await q(
-    `SELECT s.id, s.type, s.cle_r2, s.cree_le, s.expire_le,
+    `SELECT s.id, s.type, s.cle_r2, s.cree_le, s.expire_le, s.verset_texte, s.verset_reference,
             m.nom_complet AS auteur_nom, e.nom AS etablissement_nom
      FROM stories s
      LEFT JOIN membres m ON m.id = s.auteur_id
@@ -9303,27 +9611,54 @@ app.post('/stories', { preHandler: membreG }, async (req, reply) => {
     ? (typeof req.query.etablissement_id === 'string' && UUID_RE.test(req.query.etablissement_id) ? req.query.etablissement_id : null)
     : req.user.eid;
   if (req.user.role === 'admin_etablissement' && !etablissementId) throw httpError(403, 'Accès refusé.');
-  const part = await req.file();
-  if (!part) throw httpError(400, 'Aucun média reçu.');
-  const max = type === 'photo' ? TAILLE_MAX_PHOTO_OCTETS : type === 'audio' ? TAILLE_MAX_AUDIO_OCTETS : TAILLE_MAX_VIDEO_OCTETS;
+  // Texte et média arrivent dans le même envoi multipart : le
+  // verset, texte et référence, avant ou après le fichier,
+  // l'ordre ne compte pas, on lit toutes les parties, comme
+  // pour les témoignages. Les mêmes champs en requête restent
+  // acceptés, pour un client qui ne les met pas en multipart.
   // Lecture en mémoire, avec plafond : une story est courte,
   // jamais un gros fichier. Le flux est coupé dès le dépassement.
-  const morceaux = [];
-  let taille = 0;
-  for await (const morceau of part.file) {
-    taille += morceau.length;
-    if (taille > max) throw httpError(413, 'Média trop volumineux.');
-    morceaux.push(morceau);
+  let versetTexte = typeof req.query.verset_texte === 'string' ? req.query.verset_texte.trim() : null;
+  let versetReference = typeof req.query.verset_reference === 'string' ? req.query.verset_reference.trim() : null;
+  const max = type === 'photo' ? TAILLE_MAX_PHOTO_OCTETS : type === 'audio' ? TAILLE_MAX_AUDIO_OCTETS : TAILLE_MAX_VIDEO_OCTETS;
+  let octets = null;
+  for await (const partie of req.parts()) {
+    if (partie.type === 'field') {
+      if (partie.fieldname === 'verset_texte' && typeof partie.value === 'string') versetTexte = partie.value.trim();
+      if (partie.fieldname === 'verset_reference' && typeof partie.value === 'string') versetReference = partie.value.trim();
+      continue;
+    }
+    if (partie.type !== 'file') continue;
+    if (octets != null) {
+      for await (const _ of partie.file) { /* un seul média, on vide le reste */ }
+      continue;
+    }
+    const morceaux = [];
+    let taille = 0;
+    for await (const morceau of partie.file) {
+      taille += morceau.length;
+      if (taille > max) throw httpError(413, 'Média trop volumineux.');
+      morceaux.push(morceau);
+    }
+    octets = Buffer.concat(morceaux);
   }
-  const octets = Buffer.concat(morceaux);
+  if (octets == null) throw httpError(400, 'Aucun média reçu.');
   if (octets.length === 0) throw httpError(400, 'Média vide.');
+  if (versetTexte === '') versetTexte = null;
+  if (versetReference === '') versetReference = null;
+  const refusVerset = validerVersetStory({ versetTexte, versetReference });
+  if (refusVerset) throw httpError(refusVerset.statut, refusVerset.message);
   // Le type est lu dans les octets, jamais d'après le nom ou
   // l'en-tête envoyé, comme pour /admin/fichiers.
   const ft = await fileTypeFromBuffer(octets);
   if (!ft) throw httpError(415, 'Type de média non autorisé.');
-  const refus = validerPublication({ type, mime: ft.mime, tailleOctets: octets.length });
+  const refus = validerPublication({ type, mime: ft.mime, tailleOctets: octets.length, octets });
   if (refus) throw httpError(refus.statut, refus.message);
-  const cle = cleStory(type, ft.mime);
+  // Piège 415, 28 nov. 2026 : un MP4 audio seul est lu comme
+  // video/mp4 par file-type, on le range en audio/mp4, pour
+  // que la lecture et le dédoublonnage le voient en audio.
+  const mimeReel = type === 'audio' && ft.mime === 'video/mp4' && mp4AudioSeul(octets) ? 'audio/mp4' : ft.mime;
+  const cle = cleStory(type, mimeReel);
   const expireLe = dateExpirationStory();
   // Validation du dossier complet avant l'envoi R2 et
   // l'enregistrement, réécriture 22 nov. 2026, expert : une story
@@ -9333,10 +9668,13 @@ app.post('/stories', { preHandler: membreG }, async (req, reply) => {
   const refusEnregistrement = validerEnregistrementStory({
     type,
     cle,
-    mime: ft.mime,
+    mime: mimeReel,
     tailleOctets: octets.length,
     etablissementId,
     expireLe,
+    versetTexte,
+    versetReference,
+    octets,
   });
   if (refusEnregistrement) throw httpError(refusEnregistrement.statut, refusEnregistrement.message);
   const noms = (await q(
@@ -9353,13 +9691,13 @@ app.post('/stories', { preHandler: membreG }, async (req, reply) => {
   // deux lignes. Rien n'est envoyé vers R2 quand c'est un doublon.
   if (req.user.mid != null) {
     const recents = (await q(
-      `SELECT id, type, cle_r2, cree_le, expire_le, auteur_id, type_mime, taille_octets
+      `SELECT id, type, cle_r2, cree_le, expire_le, auteur_id, type_mime, taille_octets, verset_texte, verset_reference
        FROM stories WHERE auteur_id = $1 AND cree_le > now() - interval '60 seconds'
        ORDER BY cree_le DESC`,
       [req.user.mid],
     )).rows;
     const doublon = trouverDoublonRecent(
-      { auteurId: req.user.mid, type, mime: ft.mime, tailleOctets: octets.length },
+      { auteurId: req.user.mid, type, mime: mimeReel, tailleOctets: octets.length },
       recents,
     );
     if (doublon) {
@@ -9369,11 +9707,11 @@ app.post('/stories', { preHandler: membreG }, async (req, reply) => {
       ));
     }
   }
-  await envoyerObjetR2(config, cle, octets, ft.mime);
+  await envoyerObjetR2(config, cle, octets, mimeReel);
   const cree = (await q(
-    `INSERT INTO stories (auteur_id, etablissement_id, type, cle_r2, type_mime, taille_octets, expire_le)
-     VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, type, cree_le, expire_le`,
-    [req.user.mid ?? null, etablissementId, type, cle, ft.mime, octets.length, expireLe],
+    `INSERT INTO stories (auteur_id, etablissement_id, type, cle_r2, type_mime, taille_octets, expire_le, verset_texte, verset_reference)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id, type, cree_le, expire_le, verset_texte, verset_reference`,
+    [req.user.mid ?? null, etablissementId, type, cle, mimeReel, octets.length, expireLe, versetTexte, versetReference],
   )).rows[0];
   return reply.code(201).send(formaterStoryPublique(
     { ...cree, auteur_nom: noms?.auteur_nom ?? '', etablissement_nom: noms?.etablissement_nom ?? '' },
@@ -9394,8 +9732,187 @@ app.delete('/stories/:id', { preHandler: membreG }, async (req) => {
   if (req.user.role === 'membre' && ligne.auteur_id !== req.user.mid) throw httpError(404, 'Story introuvable.');
   const config = configR2();
   if (config) await supprimerObjetR2(config, ligne.cle_r2);
+  // Sans trace, comme la purge : les prières et les réponses
+  // audio partent avec la story, objets R2 compris.
+  if (config) {
+    const reponses = (await q(`SELECT cle_r2 FROM reponses_story_audio WHERE story_id = $1`, [id])).rows;
+    for (const reponse of reponses) await supprimerObjetR2(config, reponse.cle_r2);
+  }
+  await q(`DELETE FROM reponses_story_audio WHERE story_id = $1`, [id]);
+  await q(`DELETE FROM prieres_story WHERE story_id = $1`, [id]);
   await q(`DELETE FROM stories WHERE id = $1`, [id]);
   return { ok: true };
+});
+
+// ───────────────────────── Prier avec l'auteur, réponses audio ─────────────────────────
+// 28 nov. 2026, innovations de la story : prier avec l'auteur,
+// un enregistrement par membre et par story, compteur partagé
+// mis en cache, sans écriture en base lors d'une simple lecture.
+// Réponse audio de prière privée, 30 secondes au plus, visible
+// seulement par l'auteur de la story, avec une notification
+// privée par la cloche, sans poussée sur le téléphone.
+
+// Compteur de prières par story, en mémoire seulement, comme
+// les autres caches courts du serveur : une lecture partagée
+// ne touche pas la base quand le compteur est frais. La prière
+// elle-même invalide l'entrée, la lecture suivante recompte.
+const compteursPrieresStory = new Map();
+const DUREE_CACHE_PRIERES_STORY_MS = 60 * 1000;
+
+async function compteurPrieresStory(storyId) {
+  const frais = compteursPrieresStory.get(storyId);
+  if (frais && frais.expireLe > Date.now()) return frais.nombre;
+  const ligne = (await q(`SELECT COUNT(*) AS nombre FROM prieres_story WHERE story_id = $1`, [storyId])).rows[0];
+  const nombre = Number(ligne?.nombre ?? 0);
+  compteursPrieresStory.set(storyId, { nombre, expireLe: Date.now() + DUREE_CACHE_PRIERES_STORY_MS });
+  return nombre;
+}
+
+app.post('/stories/:id/prier', { preHandler: membreG }, async (req, reply) => {
+  const id = req.params.id;
+  if (!UUID_RE.test(id ?? '')) throw httpError(404, 'Story introuvable.');
+  if (!req.user.mid) throw httpError(403, 'Il faut une fiche membre pour prier.');
+  const ligne = (await q(`SELECT id FROM stories WHERE id = $1 AND expire_le > now()`, [id])).rows[0];
+  if (!ligne) throw httpError(404, 'Story introuvable.');
+  // Idempotent : la clé primaire (story_id, membre_id) ne
+  // laisse qu'un enregistrement par membre, une répétition ne
+  // crée rien et ne rend jamais d'erreur.
+  await q(
+    `INSERT INTO prieres_story (story_id, membre_id) VALUES ($1,$2)
+     ON CONFLICT (story_id, membre_id) DO NOTHING`,
+    [id, req.user.mid],
+  );
+  compteursPrieresStory.delete(id);
+  const compteur = await compteurPrieresStory(id);
+  return reply.code(200).send({ story_id: id, compteur, ai_je_prie: true });
+});
+
+app.get('/stories/:id/prieres', { preHandler: membreG }, async (req, reply) => {
+  const id = req.params.id;
+  if (!UUID_RE.test(id ?? '')) throw httpError(404, 'Story introuvable.');
+  const ligne = (await q(`SELECT id FROM stories WHERE id = $1 AND expire_le > now()`, [id])).rows[0];
+  if (!ligne) throw httpError(404, 'Story introuvable.');
+  // Lecture seule : le compteur vient du cache quand il est
+  // frais, sinon d'un comptage, jamais d'une écriture en base.
+  const compteur = await compteurPrieresStory(id);
+  let aiJePrie = false;
+  if (req.user.mid != null) {
+    const mienne = (await q(
+      `SELECT 1 FROM prieres_story WHERE story_id = $1 AND membre_id = $2`,
+      [id, req.user.mid],
+    )).rows[0];
+    aiJePrie = Boolean(mienne);
+  }
+  reply.header('Cache-Control', 'private, max-age=60');
+  return { story_id: id, compteur, ai_je_prie: aiJePrie };
+});
+
+app.post('/stories/:id/reponse-audio', { preHandler: membreG }, async (req, reply) => {
+  const id = req.params.id;
+  if (!UUID_RE.test(id ?? '')) throw httpError(404, 'Story introuvable.');
+  if (!req.user.mid) throw httpError(403, 'Il faut une fiche membre pour répondre en audio.');
+  const ligne = (await q(`SELECT id, auteur_id FROM stories WHERE id = $1 AND expire_le > now()`, [id])).rows[0];
+  if (!ligne) throw httpError(404, 'Story introuvable.');
+  const config = configR2();
+  if (!config) throw httpError(503, 'Les stories sont désactivées pour le moment.');
+  // Durée annoncée par le client dans le même envoi multipart,
+  // 30 secondes au plus, comme pour les pièces jointes audio
+  // de la messagerie. Lecture en mémoire, avec plafond de 10 Mo.
+  let dureeS = null;
+  let octets = null;
+  for await (const partie of req.parts()) {
+    if (partie.type === 'field') {
+      if (partie.fieldname === 'duree_s' && typeof partie.value === 'string') dureeS = Number.parseInt(partie.value, 10);
+      continue;
+    }
+    if (partie.type !== 'file') continue;
+    if (octets != null) {
+      for await (const _ of partie.file) { /* un seul audio, on vide le reste */ }
+      continue;
+    }
+    const morceaux = [];
+    let taille = 0;
+    for await (const morceau of partie.file) {
+      taille += morceau.length;
+      if (taille > TAILLE_MAX_AUDIO_OCTETS) throw httpError(413, 'Média trop volumineux.');
+      morceaux.push(morceau);
+    }
+    octets = Buffer.concat(morceaux);
+  }
+  if (octets == null) throw httpError(400, 'Aucun audio reçu.');
+  if (octets.length === 0) throw httpError(400, 'Audio vide.');
+  const ft = await fileTypeFromBuffer(octets);
+  if (!ft) throw httpError(415, 'Type de média non autorisé.');
+  const refus = validerReponseAudio({ mime: ft.mime, tailleOctets: octets.length, dureeS, octets });
+  if (refus) throw httpError(refus.statut, refus.message);
+  const mimeReel = ft.mime === 'video/mp4' && mp4AudioSeul(octets) ? 'audio/mp4' : ft.mime;
+  const cle = cleReponseStoryAudio(mimeReel);
+  await envoyerObjetR2(config, cle, octets, mimeReel);
+  const cree = (await q(
+    `INSERT INTO reponses_story_audio (story_id, auteur_id, cle_r2, type_mime, duree_s)
+     VALUES ($1,$2,$3,$4,$5) RETURNING id, story_id, duree_s, cree_le`,
+    [id, req.user.mid, cle, mimeReel, dureeS],
+  )).rows[0];
+  // Notification privée pour l'auteur de la story, par la
+  // cloche seulement, sans poussée : une prière reçue se lit
+  // dans l'application, elle ne dérange pas sur le téléphone.
+  // Pas de notification quand l'auteur répond à sa propre story.
+  if (ligne.auteur_id != null && ligne.auteur_id !== req.user.mid) {
+    await notifierClocheSeule(
+      ligne.auteur_id,
+      'story_reponse_audio',
+      'Réponse audio à votre story',
+      'Bonjour {prenom}, un membre vous a envoyé une réponse audio de prière sur votre story.',
+      'story',
+      id,
+      'Réponse audio à votre story',
+      'Un membre vous a envoyé une réponse audio de prière sur votre story.',
+    );
+  }
+  return reply.code(201).send({ id: cree.id, story_id: cree.story_id, duree_s: cree.duree_s, cree_le: cree.cree_le });
+});
+
+// Lecture des réponses audio, auteur de la story seulement :
+// 404 dans tous les cas, sans révéler si la story existe ou
+// si une réponse existe pour quelqu'un d'autre.
+app.get('/stories/:id/reponses-audio', { preHandler: membreG }, async (req) => {
+  const id = req.params.id;
+  if (!UUID_RE.test(id ?? '')) throw httpError(404, 'Story introuvable.');
+  const ligne = (await q(`SELECT id, auteur_id FROM stories WHERE id = $1 AND expire_le > now()`, [id])).rows[0];
+  if (!ligne || ligne.auteur_id !== req.user.mid) throw httpError(404, 'Story introuvable.');
+  const lignes = (await q(
+    `SELECT r.id, r.story_id, r.duree_s, r.cree_le, m.nom_complet AS auteur_nom
+     FROM reponses_story_audio r
+     LEFT JOIN membres m ON m.id = r.auteur_id
+     WHERE r.story_id = $1 ORDER BY r.cree_le ASC`,
+    [id],
+  )).rows;
+  return {
+    story_id: id,
+    reponses: lignes.map((r) => formaterReponseStoryAudio(r, `${CFG.publicBaseUrl}/stories/reponses/${r.id}/media`)),
+  };
+});
+
+app.get('/stories/reponses/:id/media', { preHandler: membreG }, async (req, reply) => {
+  const id = req.params.id;
+  if (!UUID_RE.test(id ?? '')) throw httpError(404, 'Réponse introuvable.');
+  const ligne = (await q(
+    `SELECT r.cle_r2, r.type_mime, s.auteur_id
+     FROM reponses_story_audio r JOIN stories s ON s.id = r.story_id
+     WHERE r.id = $1 AND s.expire_le > now()`,
+    [id],
+  )).rows[0];
+  if (!ligne || ligne.auteur_id !== req.user.mid) throw httpError(404, 'Réponse introuvable.');
+  const config = configR2();
+  if (!config || !cleR2Valide(ligne.cle_r2)) throw httpError(404, 'Réponse introuvable.');
+  let octets;
+  try {
+    octets = await lireObjetR2(config, ligne.cle_r2);
+  } catch {
+    throw httpError(502, 'Média indisponible.');
+  }
+  reply.header('Cache-Control', 'private, max-age=600');
+  return sendBuffer(req, reply, octets, ligne.type_mime);
 });
 
 // ───────────────────────── Témoignages ─────────────────────────
@@ -11118,6 +11635,217 @@ app.patch('/entraide/:id', { preHandler: membreG }, async (req) => {
   )).rows[0];
   const auteur = (await q(`SELECT nom_complet AS auteur_nom FROM membres WHERE id = $1`, [req.user.mid])).rows[0];
   return { entraide: formaterEntraide({ ...mis, auteur_nom: auteur?.auteur_nom ?? '' }, req.user.mid) };
+});
+
+// ───────────────────────── Demandes d'aide privées ─────────────────────────
+// 9 points, point 3, 28 nov. 2026 : la V2 rend l'aide privée à
+// la structure. Une demande va à la structure seulement, rien
+// de public, visible seulement par le membre et la structure.
+// Le membre voit ses demandes, la structure voit toutes les
+// demandes de son périmètre.
+app.post('/moi/demandes-aide', { preHandler: membreG }, async (req, reply) => {
+  if (!req.user.mid) throw httpError(403, 'Il faut une fiche membre pour demander une aide.');
+  const refus = validerDemandeAide(req.body ?? {});
+  if (refus) throw httpError(refus.statut, refus.message);
+  const b = req.body;
+  const cree = (await q(
+    `INSERT INTO demandes_aide (membre_id, motif, description)
+     VALUES ($1, $2, $3)
+     RETURNING id, membre_id, motif, description, statut, reponse, cree_le, modifie_le`,
+    [req.user.mid, b.motif.trim(), b.description.trim()],
+  )).rows[0];
+  const auteur = (await q(`SELECT nom_complet AS auteur_nom FROM membres WHERE id = $1`, [req.user.mid])).rows[0];
+  return reply.code(201).send({ demande: formaterDemandeAidePrivee({ ...cree, auteur_nom: auteur?.auteur_nom ?? '' }) });
+});
+
+app.get('/moi/demandes-aide', { preHandler: membreG }, async (req) => {
+  if (!req.user.mid) throw httpError(403, 'Il faut une fiche membre pour voir ses demandes.');
+  const lignes = (await q(
+    `SELECT d.id, d.membre_id, d.motif, d.description, d.statut, d.reponse, d.cree_le, d.modifie_le,
+            m.nom_complet AS auteur_nom
+     FROM demandes_aide d LEFT JOIN membres m ON m.id = d.membre_id
+     WHERE d.membre_id = $1 ORDER BY d.cree_le DESC`,
+    [req.user.mid],
+  )).rows;
+  return { demandes: lignes.map((l) => formaterDemandeAidePrivee(l)) };
+});
+
+app.get('/admin/demandes-aide', { preHandler: contenuG }, async (req) => {
+  const perimetre = req.user.role === 'admin_etablissement' ? req.user.eid : null;
+  const lignes = (await q(
+    `SELECT d.id, d.membre_id, d.motif, d.description, d.statut, d.reponse, d.cree_le, d.modifie_le,
+            m.nom_complet AS auteur_nom, m.matricule, e.nom AS etablissement
+     FROM demandes_aide d LEFT JOIN membres m ON m.id = d.membre_id LEFT JOIN etablissements e ON e.id = m.etablissement_id
+     WHERE ($1::uuid IS NULL OR m.etablissement_id = $1)
+     ORDER BY d.cree_le DESC`,
+    [perimetre],
+  )).rows;
+  return { demandes: lignes.map((l) => formaterDemandeAidePrivee(l)) };
+});
+
+app.patch('/admin/demandes-aide/:id', { preHandler: contenuG }, async (req) => {
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  const { statut, reponse } = z.object({
+    statut: z.string().optional(),
+    reponse: z.string().max(2000).optional(),
+  }).parse(req.body ?? {});
+  if (statut != null) {
+    const refus = validerStatutAide({ statut });
+    if (refus) throw httpError(refus.statut, refus.message);
+  }
+  const ligne = (await q(`SELECT id, membre_id, statut FROM demandes_aide WHERE id = $1`, [id])).rows[0];
+  if (!ligne) throw httpError(404, 'Demande introuvable.');
+  const mis = (await q(
+    `UPDATE demandes_aide SET statut = COALESCE($1, statut), reponse = COALESCE($2, reponse), modifie_le = now() WHERE id = $3
+     RETURNING id, membre_id, motif, description, statut, reponse, cree_le, modifie_le`,
+    [statut ?? null, reponse != null ? reponse.trim() : null, id],
+  )).rows[0];
+  await audit(pool, req, 'aide.statut', 'demandes_aide', id, { statut: mis.statut });
+  if (statut != null && statut !== ligne.statut) {
+    await notifierMembre(ligne.membre_id, 'aide_statut', 'Votre demande d’aide avance', `Votre demande d’aide est ${mis.statut}.`, 'demande_aide', id);
+  }
+  const auteur = (await q(`SELECT nom_complet AS auteur_nom FROM membres WHERE id = $1`, [ligne.membre_id])).rows[0];
+  return { demande: formaterDemandeAidePrivee({ ...mis, auteur_nom: auteur?.auteur_nom ?? '' }) };
+});
+
+// ───────────────────────── Démarches administratives ─────────────────────────
+// 9 points, point 8, 28 nov. 2026 : 4 démarches, pièces à
+// fournir écrites avant de commencer, dépôt avec pièces jointes,
+// suivi Reçue, En cours, Terminée. Les demandes restent privées,
+// visibles seulement par le membre et la structure. Les pièces
+// sont gardées dans la base, comme la photo de profil, sinon
+// elles disparaissent au premier redéploiement.
+const TAILLE_MAX_PIECE_DEMARCHE_OCTETS = 5 * 1024 * 1024;
+const NOMBRE_MAX_PIECES_DEMARCHE = 3;
+
+app.post('/moi/demandes-administratives', { preHandler: membreG }, async (req, reply) => {
+  if (!req.user.mid) throw httpError(403, 'Il faut une fiche membre pour faire une démarche.');
+  const champs = {};
+  const fichiers = [];
+  for await (const partie of req.parts()) {
+    if (partie.type === 'field') {
+      if (typeof partie.value === 'string') champs[partie.fieldname] = partie.value;
+      continue;
+    }
+    if (partie.type !== 'file') continue;
+    if (fichiers.length >= NOMBRE_MAX_PIECES_DEMARCHE) {
+      for await (const _ of partie.file) { /* pièces en trop, on vide le reste */ }
+      continue;
+    }
+    const morceaux = [];
+    let taille = 0;
+    for await (const morceau of partie.file) {
+      taille += morceau.length;
+      if (taille > TAILLE_MAX_PIECE_DEMARCHE_OCTETS) throw httpError(413, 'Pièce trop volumineuse : 5 Mo au plus.');
+      morceaux.push(morceau);
+    }
+    const octets = Buffer.concat(morceaux);
+    if (octets.length === 0) throw httpError(400, 'Pièce vide.');
+    fichiers.push({ nom: (partie.filename || 'pièce').slice(0, 200), octets });
+  }
+  const corps = {
+    type: (champs.type ?? '').trim(),
+    objet: (champs.objet ?? '').trim(),
+    description: (champs.description ?? '').trim(),
+    date_debut: (champs.date_debut ?? '').trim() || null,
+    date_fin: (champs.date_fin ?? '').trim() || null,
+  };
+  const refus = validerDemandeAdministrative(corps);
+  if (refus) throw httpError(refus.statut, refus.message);
+  const cree = await tx(async (c) => {
+    const r = (await c.query(
+      `INSERT INTO demandes_administratives (membre_id, type, objet, description, urgente, date_debut, date_fin, pieces)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, '[]'::jsonb)
+       RETURNING id, membre_id, type, objet, description, statut, reponse, urgente, date_debut, date_fin, pieces, cree_le, modifie_le`,
+      [req.user.mid, corps.type, corps.objet, corps.description, champs.urgente === '1', corps.date_debut || null, corps.date_fin || null],
+    )).rows[0];
+    const pieces = [];
+    for (const f of fichiers) {
+      const ft = await fileTypeFromBuffer(f.octets);
+      if (!ft) throw httpError(415, 'Type de pièce non autorisé.');
+      const cle = `demarches/${crypto.randomUUID()}.${ft.ext}`;
+      const fichier = (await c.query(
+        `INSERT INTO fichiers (cle_stockage, nom_original, type_mime_reel, taille_octets, sha256, verifie, donnees)
+         VALUES ($1,$2,$3,$4,$5,true,$6) RETURNING id, nom_original, type_mime_reel, taille_octets`,
+        [cle, f.nom, ft.mime, f.octets.length, sha256(f.octets), f.octets],
+      )).rows[0];
+      pieces.push({ fichier_id: fichier.id, nom: fichier.nom_original, mime: fichier.type_mime_reel, taille_octets: fichier.taille_octets });
+    }
+    if (pieces.length > 0) {
+      await c.query(`UPDATE demandes_administratives SET pieces = $1::jsonb WHERE id = $2`, [JSON.stringify(pieces), r.id]);
+      r.pieces = pieces;
+    }
+    await audit(c, req, 'demarche.deposee', 'demandes_administratives', r.id, { type: corps.type });
+    return r;
+  });
+  const auteur = (await q(`SELECT nom_complet AS auteur_nom FROM membres WHERE id = $1`, [req.user.mid])).rows[0];
+  return reply.code(201).send({ demande: formaterDemandeAdministrative({ ...cree, auteur_nom: auteur?.auteur_nom ?? '' }) });
+});
+
+app.get('/moi/demandes-administratives', { preHandler: membreG }, async (req) => {
+  if (!req.user.mid) throw httpError(403, 'Il faut une fiche membre pour voir ses demandes.');
+  const lignes = (await q(
+    `SELECT d.id, d.membre_id, d.type, d.objet, d.description, d.statut, d.reponse, d.urgente, d.date_debut, d.date_fin, d.pieces, d.cree_le, d.modifie_le,
+            m.nom_complet AS auteur_nom
+     FROM demandes_administratives d LEFT JOIN membres m ON m.id = d.membre_id
+     WHERE d.membre_id = $1 ORDER BY d.cree_le DESC`,
+    [req.user.mid],
+  )).rows;
+  return { demandes: lignes.map((l) => formaterDemandeAdministrative(l)) };
+});
+
+app.get('/admin/demandes-administratives', { preHandler: contenuG }, async (req) => {
+  const perimetre = req.user.role === 'admin_etablissement' ? req.user.eid : null;
+  const lignes = (await q(
+    `SELECT d.id, d.membre_id, d.type, d.objet, d.description, d.statut, d.reponse, d.urgente, d.date_debut, d.date_fin, d.pieces, d.cree_le, d.modifie_le,
+            m.nom_complet AS auteur_nom, m.matricule, e.nom AS etablissement
+     FROM demandes_administratives d LEFT JOIN membres m ON m.id = d.membre_id LEFT JOIN etablissements e ON e.id = m.etablissement_id
+     WHERE ($1::uuid IS NULL OR m.etablissement_id = $1)
+     ORDER BY d.cree_le DESC`,
+    [perimetre],
+  )).rows;
+  return { demandes: lignes.map((l) => formaterDemandeAdministrative(l)) };
+});
+
+app.patch('/admin/demandes-administratives/:id', { preHandler: contenuG }, async (req) => {
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  const { statut, reponse } = z.object({
+    statut: z.string().optional(),
+    reponse: z.string().max(2000).optional(),
+  }).parse(req.body ?? {});
+  if (statut != null) {
+    const refus = validerStatutDemarche({ statut });
+    if (refus) throw httpError(refus.statut, refus.message);
+  }
+  const ligne = (await q(`SELECT id, membre_id, statut FROM demandes_administratives WHERE id = $1`, [id])).rows[0];
+  if (!ligne) throw httpError(404, 'Demande introuvable.');
+  const mis = (await q(
+    `UPDATE demandes_administratives SET statut = COALESCE($1, statut), reponse = COALESCE($2, reponse), modifie_le = now() WHERE id = $3
+     RETURNING id, membre_id, type, objet, description, statut, reponse, urgente, date_debut, date_fin, pieces, cree_le, modifie_le`,
+    [statut ?? null, reponse != null ? reponse.trim() : null, id],
+  )).rows[0];
+  await audit(pool, req, 'demarche.statut', 'demandes_administratives', id, { statut: mis.statut });
+  if (statut != null && statut !== ligne.statut) {
+    await notifierMembre(ligne.membre_id, 'demarche_statut', 'Votre démarche avance', `Votre démarche est ${mis.statut}.`, 'demande_administrative', id);
+  }
+  const auteur = (await q(`SELECT nom_complet AS auteur_nom FROM membres WHERE id = $1`, [ligne.membre_id])).rows[0];
+  return { demande: formaterDemandeAdministrative({ ...mis, auteur_nom: auteur?.auteur_nom ?? '' }) };
+});
+
+// Pièce jointe d'une démarche, pour son auteur ou la structure.
+app.get('/demandes-administratives/:id/pieces/:fichierId', { preHandler: membreG }, async (req, reply) => {
+  const { id, fichierId } = z.object({ id: z.string().uuid(), fichierId: z.string().uuid() }).parse(req.params);
+  const ligne = (await q(`SELECT membre_id, pieces FROM demandes_administratives WHERE id = $1`, [id])).rows[0];
+  if (!ligne) throw httpError(404, 'Demande introuvable.');
+  const estAdmin = req.user.role === 'admin_general' || req.user.role === 'admin_etablissement';
+  if (ligne.membre_id !== req.user.mid && !estAdmin) throw httpError(403, 'Accès refusé.');
+  const pieces = Array.isArray(ligne.pieces) ? ligne.pieces : [];
+  if (!pieces.some((p) => p.fichier_id === fichierId)) throw httpError(404, 'Pièce introuvable.');
+  const f = (await q(`SELECT cle_stockage, nom_original, type_mime_reel, donnees FROM fichiers WHERE id = $1`, [fichierId])).rows[0];
+  if (!f || !f.donnees) throw httpError(404, 'Pièce introuvable.');
+  reply.header('Content-Type', f.type_mime_reel || 'application/octet-stream');
+  reply.header('Content-Disposition', `attachment; filename="${nomFichierSur(f.nom_original)}"`);
+  return reply.send(f.donnees);
 });
 
 // ───────────────────────── Présence au culte, tranches 2 à 5 ─────────────────────────
@@ -12961,6 +13689,22 @@ app.post('/messagerie/conversations/:id/appels', { preHandler: membreG }, async 
   // gestionnaire d'arrière-plan, même téléphone verrouillé.
   if (!autre.muted_until || new Date(autre.muted_until) <= new Date()) {
     const appelant = (await q(`SELECT nom_complet FROM membres WHERE id = $1`, [mid])).rows[0];
+    // Déduplication, 28 nov. 2026 : si une notification
+    // d'appel manqué non lue du même appelant existe déjà
+    // pour cet appelé, la cloche garde une seule ligne.
+    // Manqué veut dire terminé ou expiré sans réponse, un
+    // appel répondu ne bloque jamais la ligne suivante, et
+    // une notification déjà lue non plus. La poussée part
+    // quand même, pour que le téléphone sonne à chaque appel.
+    const dejaManque = (
+      await q(
+        `SELECT 1 FROM notifications n JOIN appels a ON a.id = n.lien_id
+          WHERE n.membre_id = $1 AND n.type = 'appel_entrant' AND n.lien_type = 'appel'
+            AND NOT n.lue AND a.appelant_id = $2
+            AND a.statut IN ('termine', 'expire') AND a.repondu_le IS NULL LIMIT 1`,
+        [autre.member_id, mid],
+      )
+    ).rows[0];
     await notifierMembre(
       autre.member_id,
       'appel_entrant',
@@ -12976,7 +13720,7 @@ app.post('/messagerie/conversations/:id/appels', { preHandler: membreG }, async 
         appelant_nom: appelant?.nom_complet ?? '',
         type_appel: b.type,
       },
-      { donneesSeules: true },
+      { donneesSeules: true, sansInsertion: Boolean(dejaManque) },
     );
   }
   return reply.code(201).send({ ...appel, appele_id: autre.member_id, appele_nom: autre.nom_complet });
@@ -13744,7 +14488,7 @@ try {
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     auteur_id uuid,
     etablissement_id uuid,
-    type text NOT NULL CHECK (type IN ('photo', 'video')),
+    type text NOT NULL CHECK (type IN ('photo', 'video', 'audio')),
     cle_r2 text NOT NULL,
     type_mime text NOT NULL,
     taille_octets integer NOT NULL CHECK (taille_octets > 0),
@@ -13753,6 +14497,36 @@ try {
   )`);
   await q(`CREATE INDEX IF NOT EXISTS ix_stories_actives ON stories (expire_le DESC)`);
 } catch (e) { app.log.warn({ err: e, migration: 'CREATE TABLE IF NOT EXISTS stories' }, 'Échec de migration — poursuite du démarrage'); }
+
+// Stories, 28 nov. 2026, innovations : le type audio, bloqué
+// jusque-là par la contrainte de la table, le verset lu à voix
+// haute sur la ligne, sans nouvelle table, la table des prières
+// avec l'auteur, un enregistrement par membre et par story, et
+// la table des réponses audio de prière, privées, visibles
+// seulement par l'auteur de la story. Migrations idempotentes,
+// rejouables sans effet, comme les autres ici.
+try {
+  await q(`ALTER TABLE stories DROP CONSTRAINT IF EXISTS stories_type_check`);
+  await q(`ALTER TABLE stories ADD CONSTRAINT stories_type_check CHECK (type IN ('photo', 'video', 'audio'))`);
+  await q(`ALTER TABLE stories ADD COLUMN IF NOT EXISTS verset_texte text`);
+  await q(`ALTER TABLE stories ADD COLUMN IF NOT EXISTS verset_reference text`);
+  await q(`CREATE TABLE IF NOT EXISTS prieres_story (
+    story_id uuid NOT NULL,
+    membre_id uuid NOT NULL,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (story_id, membre_id)
+  )`);
+  await q(`CREATE TABLE IF NOT EXISTS reponses_story_audio (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    story_id uuid NOT NULL,
+    auteur_id uuid,
+    cle_r2 text NOT NULL,
+    type_mime text NOT NULL,
+    duree_s integer NOT NULL CHECK (duree_s > 0 AND duree_s <= 30),
+    cree_le timestamptz NOT NULL DEFAULT now()
+  )`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_reponses_story_audio_story ON reponses_story_audio (story_id, cree_le ASC)`);
+} catch (e) { app.log.warn({ err: e, migration: 'stories prieres et reponses audio' }, 'Échec de migration — poursuite du démarrage'); }
 
 // Témoignages vidéo, 17 nov. 2026 : publication par le membre,
 // modération par le Bureau, seuls les témoignages approuvés sont
@@ -14043,6 +14817,48 @@ try {
   await q(`CREATE INDEX IF NOT EXISTS ix_entraide_membre ON entraide (membre_id, cree_le DESC)`);
 } catch (e) { app.log.warn({ err: e, migration: 'CREATE TABLE IF NOT EXISTS entraide' }, 'Échec de migration — poursuite du démarrage'); }
 
+// Demandes d'aide privées à la structure, 9 points, point 3,
+// 28 nov. 2026 : rien de public, visibles seulement par le
+// membre et la structure.
+try {
+  await q(`CREATE TABLE IF NOT EXISTS demandes_aide (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    membre_id uuid NOT NULL REFERENCES membres(id) ON DELETE CASCADE,
+    motif text NOT NULL,
+    description text NOT NULL DEFAULT '',
+    statut text NOT NULL DEFAULT 'reçue' CHECK (statut IN ('reçue', 'en cours', 'terminée', 'refusée')),
+    reponse text NOT NULL DEFAULT '',
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    modifie_le timestamptz NOT NULL DEFAULT now()
+  )`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_demandes_aide_membre ON demandes_aide (membre_id, cree_le DESC)`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_demandes_aide_statut ON demandes_aide (statut, cree_le DESC)`);
+} catch (e) { app.log.warn({ err: e, migration: 'CREATE TABLE IF NOT EXISTS demandes_aide' }, 'Échec de migration — poursuite du démarrage'); }
+
+
+// Démarches administratives, 9 points, point 8, 28 nov. 2026 :
+// 4 démarches, pièces jointes gardées dans la table fichiers,
+// suivi Reçue, En cours, Terminée.
+try {
+  await q(`CREATE TABLE IF NOT EXISTS demandes_administratives (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    membre_id uuid NOT NULL REFERENCES membres(id) ON DELETE CASCADE,
+    type text NOT NULL CHECK (type IN ('attestation_membre', 'certificat_etablissement', 'absence', 'autre_secretariat')),
+    objet text NOT NULL,
+    description text NOT NULL DEFAULT '',
+    statut text NOT NULL DEFAULT 'reçue' CHECK (statut IN ('reçue', 'en cours', 'terminée')),
+    reponse text NOT NULL DEFAULT '',
+    urgente boolean NOT NULL DEFAULT false,
+    date_debut date,
+    date_fin date,
+    pieces jsonb NOT NULL DEFAULT '[]'::jsonb,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    modifie_le timestamptz NOT NULL DEFAULT now()
+  )`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_demandes_admin_membre ON demandes_administratives (membre_id, cree_le DESC)`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_demandes_admin_statut ON demandes_administratives (statut, cree_le DESC)`);
+} catch (e) { app.log.warn({ err: e, migration: 'CREATE TABLE IF NOT EXISTS demandes_administratives' }, 'Échec de migration — poursuite du démarrage'); }
+
 // Temps forts du camp, J'aime et commentaires, 21 nov. 2026,
 // tranches 2 et 3 de la présence au culte : un temps fort est
 // publié par la structure sur la page d'un camp ; un J'aime est
@@ -14178,7 +14994,11 @@ await q(`ALTER TABLE inscriptions
   ADD COLUMN IF NOT EXISTS contact_urgence_lien text,
   ADD COLUMN IF NOT EXISTS contact_urgence_telephone text,
   ADD COLUMN IF NOT EXISTS observations text,
-  ADD COLUMN IF NOT EXISTS badge_numero int`);
+  ADD COLUMN IF NOT EXISTS badge_numero int,
+  ADD COLUMN IF NOT EXISTS participants int NOT NULL DEFAULT 1 CHECK (participants >= 1 AND participants <= 10),
+  ADD COLUMN IF NOT EXISTS hebergement text NOT NULL DEFAULT 'sans' CHECK (hebergement IN ('sans', 'dortoir')),
+  ADD COLUMN IF NOT EXISTS repas text NOT NULL DEFAULT 'sans' CHECK (repas IN ('sans', 'pension')),
+  ADD COLUMN IF NOT EXISTS transport text NOT NULL DEFAULT 'propres_moyens' CHECK (transport IN ('propres_moyens', 'car'))`);
 await q(`UPDATE inscriptions i SET badge_numero = s.rn FROM (
   SELECT id, ROW_NUMBER() OVER (PARTITION BY evenement_id ORDER BY inscrit_le NULLS LAST, id) AS rn FROM inscriptions
 ) s WHERE s.id = i.id AND i.badge_numero IS NULL`);
@@ -14271,6 +15091,25 @@ try {
   )`);
   await q(`CREATE INDEX IF NOT EXISTS ix_suivis_etab_annee ON suivis_scolaires (etablissement_id, annee_scolaire)`);
 } catch (e) { app.log.warn({ err: e, migration: 'CREATE TABLE IF NOT EXISTS suivis_scolaires' }, 'Échec de migration — poursuite du démarrage'); }
+
+// Résultats par matière, 9 points, point 4, 28 nov. 2026 :
+// moyennes par matière avec coefficient, pour le bulletin.
+try {
+  await q(`ALTER TABLE suivis_scolaires ADD COLUMN IF NOT EXISTS serie text`);
+  await q(`ALTER TABLE suivis_scolaires ADD COLUMN IF NOT EXISTS rang integer`);
+  await q(`CREATE TABLE IF NOT EXISTS resultats_matieres (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    suivi_id uuid NOT NULL REFERENCES suivis_scolaires(id) ON DELETE CASCADE,
+    matiere text NOT NULL,
+    moyenne numeric(4, 2) NOT NULL CHECK (moyenne >= 0 AND moyenne <= 20),
+    coefficient numeric(4, 2) NOT NULL DEFAULT 1 CHECK (coefficient > 0),
+    rang integer,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    modifie_le timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT uq_resultats_matieres_suivi UNIQUE (suivi_id, matiere)
+  )`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_resultats_matieres_suivi ON resultats_matieres (suivi_id)`);
+} catch (e) { app.log.warn({ err: e, migration: 'resultats_matieres et colonnes serie rang' }, 'Échec de migration — poursuite du démarrage'); }
 
 // Attestations, 2 nov. 2026, tranche 3 : une ligne par délivrance,
 // jamais de suppression, une erreur se corrige par une nouvelle
@@ -14573,6 +15412,14 @@ async function purgerStoriesExpirees() {
     const config = configR2();
     for (const ligne of expirees) {
       if (config) await supprimerObjetR2(config, ligne.cle_r2);
+      // Sans trace, 28 nov. 2026 : les réponses audio partent
+      // avec la story, objets R2 compris, puis les prières.
+      if (config) {
+        const reponses = (await q(`SELECT cle_r2 FROM reponses_story_audio WHERE story_id = $1`, [ligne.id])).rows;
+        for (const reponse of reponses) await supprimerObjetR2(config, reponse.cle_r2);
+      }
+      await q(`DELETE FROM reponses_story_audio WHERE story_id = $1`, [ligne.id]);
+      await q(`DELETE FROM prieres_story WHERE story_id = $1`, [ligne.id]);
       await q(`DELETE FROM stories WHERE id = $1`, [ligne.id]);
     }
     app.log.info({ supprimes: expirees.length }, 'Purge des stories expirées');
@@ -14582,6 +15429,28 @@ async function purgerStoriesExpirees() {
 }
 await purgerStoriesExpirees();
 setInterval(purgerStoriesExpirees, 60 * 60 * 1000).unref();
+
+// Paiements refusés, 9 points, point 6, 28 nov. 2026 :
+// suppression automatique après 72 heures, partout,
+// y compris dans le journal d'audit, comme décidé le
+// 3 nov. 2026. Tâche de fond, une fois au démarrage puis
+// toutes les heures, jamais sur une lecture.
+async function purgerPaiementsRefuses() {
+  try {
+    const lignes = (await q(
+      `SELECT id FROM paiements WHERE statut = 'refuse' AND cree_le < now() - interval '72 hours'`,
+    )).rows;
+    if (!lignes.length) return;
+    const ids = lignes.map((l) => l.id);
+    await q(`DELETE FROM journal_audit WHERE entite = 'paiements' AND entite_id = ANY($1::uuid[])`, [ids]);
+    await q(`DELETE FROM paiements WHERE id = ANY($1::uuid[])`, [ids]);
+    app.log.info({ supprimes: lignes.length }, 'Purge des paiements refusés de plus de 72 heures');
+  } catch (e) {
+    app.log.warn({ err: e }, 'Échec de la purge des paiements refusés');
+  }
+}
+await purgerPaiementsRefuses();
+setInterval(purgerPaiementsRefuses, 60 * 60 * 1000).unref();
 
 // Actualités programmées, carte 160, 23 nov. 2026 : la
 // notification ne passe plus par la lecture des membres (GET
@@ -15295,5 +16164,230 @@ try {
   await q(`ALTER TABLE inscriptions ALTER COLUMN membre_id DROP NOT NULL`);
   await q(`CREATE UNIQUE INDEX IF NOT EXISTS ix_inscriptions_externe ON inscriptions (evenement_id, personne_externe_id) WHERE personne_externe_id IS NOT NULL`);
 } catch (e) { app.log.warn({ err: e, migration: 'personnes externes colonnes' }, 'Échec de migration — poursuite du démarrage'); }
+
+// Module Comptabilité, lot serveur 28 nov. 2026, base 12e72a9 :
+// tables préfixées compta_, montants en unités mineures
+// entières (bigint), devise de référence CAD, devise par
+// défaut XOF, Eco prêt en réglage, inactif. Le module étend la
+// Comptabilité actuelle, il ne la remplace pas : paiements et
+// dons restent tels quels, RG10. Le plan comptable OBNL semé
+// ici doit être validé pour le Canada et la Côte d'Ivoire
+// avant production. Aucune écriture en base lors d'une lecture.
+try {
+  await q(`CREATE SEQUENCE IF NOT EXISTS compta_seq_ref`);
+  await q(`CREATE TABLE IF NOT EXISTS compta_departements (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    nom text NOT NULL UNIQUE,
+    responsable_id uuid REFERENCES membres(id) ON DELETE SET NULL,
+    actif boolean NOT NULL DEFAULT true,
+    cree_le timestamptz NOT NULL DEFAULT now()
+  )`);
+  await q(`CREATE TABLE IF NOT EXISTS compta_comptes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    code text NOT NULL UNIQUE,
+    libelle text NOT NULL,
+    type text NOT NULL CHECK (type IN ('banque','caisse','mobile_money','autre')),
+    devise text NOT NULL DEFAULT 'XOF',
+    solde_initial_minor bigint NOT NULL DEFAULT 0,
+    actif boolean NOT NULL DEFAULT true,
+    cree_le timestamptz NOT NULL DEFAULT now()
+  )`);
+  await q(`CREATE TABLE IF NOT EXISTS compta_plan (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    code text NOT NULL UNIQUE,
+    libelle text NOT NULL,
+    type text NOT NULL CHECK (type IN ('actif','passif','fonds','produit','charge')),
+    parent_code text,
+    actif boolean NOT NULL DEFAULT true,
+    cree_le timestamptz NOT NULL DEFAULT now()
+  )`);
+  await q(`CREATE TABLE IF NOT EXISTS compta_taux (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    devise_source text NOT NULL,
+    devise_cible text NOT NULL DEFAULT 'CAD',
+    taux_million integer CHECK (taux_million IS NULL OR taux_million > 0),
+    date_taux date NOT NULL DEFAULT CURRENT_DATE,
+    actif boolean NOT NULL DEFAULT true,
+    cree_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    cree_le timestamptz NOT NULL DEFAULT now()
+  )`);
+  await q(`CREATE TABLE IF NOT EXISTS compta_transactions (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    reference text NOT NULL UNIQUE,
+    type text NOT NULL CHECK (type IN ('recette','depense','transfert')),
+    libelle text NOT NULL,
+    categorie text NOT NULL,
+    montant_minor bigint NOT NULL CHECK (montant_minor > 0),
+    devise text NOT NULL DEFAULT 'XOF',
+    taux_million integer NOT NULL CHECK (taux_million > 0),
+    montant_ref_minor bigint NOT NULL,
+    date_operation date NOT NULL,
+    departement_id uuid REFERENCES compta_departements(id) ON DELETE SET NULL,
+    activite text,
+    compte_id uuid REFERENCES compta_comptes(id) ON DELETE SET NULL,
+    compte_cible_id uuid REFERENCES compta_comptes(id) ON DELETE SET NULL,
+    beneficiaire text,
+    demandeur_id uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    statut text NOT NULL DEFAULT 'en_attente'
+      CHECK (statut IN ('en_attente','validee_1','validee_2','a_payer','payee','comptabilisee','rejetee')),
+    motif_rejet text,
+    justificatif_fichier_id uuid REFERENCES fichiers(id) ON DELETE SET NULL,
+    cree_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    modifie_le timestamptz NOT NULL DEFAULT now()
+  )`);
+  await q(`CREATE TABLE IF NOT EXISTS compta_validations (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    transaction_id uuid NOT NULL REFERENCES compta_transactions(id) ON DELETE CASCADE,
+    etape integer NOT NULL CHECK (etape IN (1,2)),
+    valideur_id uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    decision text NOT NULL CHECK (decision IN ('validee','rejetee')),
+    motif text,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT uq_compta_validations_etape UNIQUE (transaction_id, etape)
+  )`);
+  await q(`CREATE TABLE IF NOT EXISTS compta_budgets (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    nom text NOT NULL,
+    type text NOT NULL CHECK (type IN ('annuel','mensuel','departement','activite')),
+    departement_id uuid REFERENCES compta_departements(id) ON DELETE SET NULL,
+    activite text,
+    annee integer NOT NULL CHECK (annee BETWEEN 2000 AND 2100),
+    mois integer CHECK (mois IS NULL OR mois BETWEEN 1 AND 12),
+    montant_minor bigint NOT NULL CHECK (montant_minor > 0),
+    devise text NOT NULL DEFAULT 'XOF',
+    seuils integer[] NOT NULL DEFAULT ARRAY[70,90,100],
+    cree_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    cree_le timestamptz NOT NULL DEFAULT now()
+  )`);
+  await q(`CREATE TABLE IF NOT EXISTS compta_ecritures (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    reference text NOT NULL UNIQUE,
+    date_ecriture date NOT NULL,
+    libelle text NOT NULL,
+    journal text NOT NULL CHECK (journal IN ('recettes','depenses','banque','caisse','od')),
+    devise text NOT NULL DEFAULT 'XOF',
+    statut text NOT NULL DEFAULT 'comptabilisee' CHECK (statut IN ('comptabilisee','extournee')),
+    transaction_id uuid REFERENCES compta_transactions(id) ON DELETE SET NULL,
+    periode text NOT NULL,
+    cree_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    cree_le timestamptz NOT NULL DEFAULT now()
+  )`);
+  await q(`CREATE TABLE IF NOT EXISTS compta_lignes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    ecriture_id uuid NOT NULL REFERENCES compta_ecritures(id) ON DELETE CASCADE,
+    compte_code text NOT NULL,
+    libelle text NOT NULL,
+    debit_minor bigint NOT NULL DEFAULT 0 CHECK (debit_minor >= 0),
+    credit_minor bigint NOT NULL DEFAULT 0 CHECK (credit_minor >= 0)
+  )`);
+  await q(`CREATE TABLE IF NOT EXISTS compta_periodes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    annee integer NOT NULL CHECK (annee BETWEEN 2000 AND 2100),
+    mois integer NOT NULL CHECK (mois BETWEEN 1 AND 12),
+    statut text NOT NULL DEFAULT 'ouverte' CHECK (statut IN ('ouverte','cloturee')),
+    cloturee_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    cloturee_le timestamptz,
+    CONSTRAINT uq_compta_periodes UNIQUE (annee, mois)
+  )`);
+  await q(`CREATE TABLE IF NOT EXISTS compta_audit (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    acteur_id uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    action text NOT NULL,
+    objet_type text NOT NULL,
+    objet_id uuid,
+    avant jsonb,
+    apres jsonb,
+    justification text,
+    cree_le timestamptz NOT NULL DEFAULT now()
+  )`);
+  await q(`CREATE TABLE IF NOT EXISTS compta_rapprochements (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    compte_id uuid NOT NULL REFERENCES compta_comptes(id) ON DELETE CASCADE,
+    date_import date NOT NULL DEFAULT CURRENT_DATE,
+    total_lignes integer NOT NULL DEFAULT 0,
+    pointees integer NOT NULL DEFAULT 0,
+    statut text NOT NULL DEFAULT 'en_cours' CHECK (statut IN ('en_cours','termine')),
+    cree_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    cree_le timestamptz NOT NULL DEFAULT now()
+  )`);
+  await q(`CREATE TABLE IF NOT EXISTS compta_rapprochement_lignes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    rapprochement_id uuid NOT NULL REFERENCES compta_rapprochements(id) ON DELETE CASCADE,
+    date_mouvement date NOT NULL,
+    libelle text NOT NULL,
+    montant_minor bigint NOT NULL,
+    transaction_id uuid REFERENCES compta_transactions(id) ON DELETE SET NULL,
+    pointe boolean NOT NULL DEFAULT false
+  )`);
+  await q(`CREATE TABLE IF NOT EXISTS compta_parametres (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    devise_defaut text NOT NULL DEFAULT 'XOF',
+    devise_reference text NOT NULL DEFAULT 'CAD',
+    eco_actif boolean NOT NULL DEFAULT false,
+    seuils integer[] NOT NULL DEFAULT ARRAY[70,90,100],
+    exercice integer NOT NULL DEFAULT 2026
+  )`);
+  await q(`CREATE TABLE IF NOT EXISTS compta_roles (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    membre_id uuid NOT NULL UNIQUE REFERENCES membres(id) ON DELETE CASCADE,
+    role text NOT NULL CHECK (role IN ('comptable','auditeur','responsable_departement')),
+    departement_id uuid REFERENCES compta_departements(id) ON DELETE SET NULL,
+    cree_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    cree_le timestamptz NOT NULL DEFAULT now()
+  )`);
+  // Correctifs 28 nov. 2026 : date du taux conservée sur la
+  // transaction, RG07, et déduplication des alertes budget,
+  // une ligne par budget, seuil et période.
+  await q(`ALTER TABLE compta_transactions ADD COLUMN IF NOT EXISTS date_taux date`);
+  await q(`CREATE TABLE IF NOT EXISTS compta_alertes_budget (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    budget_id uuid NOT NULL REFERENCES compta_budgets(id) ON DELETE CASCADE,
+    seuil integer NOT NULL,
+    periode text NOT NULL,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT uq_compta_alertes_budget UNIQUE (budget_id, seuil, periode)
+  )`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_compta_transactions_statut ON compta_transactions (statut, date_operation DESC)`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_compta_transactions_dept ON compta_transactions (departement_id, date_operation DESC)`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_compta_lignes_compte ON compta_lignes (compte_code)`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_compta_ecritures_periode ON compta_ecritures (periode, journal)`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_compta_audit_objet ON compta_audit (objet_type, cree_le DESC)`);
+  // Graines : départements du cahier, comptes, plan OBNL, taux
+  // d'exemple, paramètres, périodes ouvertes 2026-11 et 2026-12.
+  await q(`INSERT INTO compta_departements (nom) VALUES
+    ('Administration générale'), ('Évangélisation'), ('Intercession'), ('Formation biblique'),
+    ('Communication'), ('Événementiel'), ('Action sociale'), ('Jeunesse')
+    ON CONFLICT (nom) DO NOTHING`);
+  await q(`INSERT INTO compta_comptes (code, libelle, type, devise, solde_initial_minor) VALUES
+    ('BANQUE', 'Banque principale', 'banque', 'XOF', 0),
+    ('CAISSE', 'Caisse', 'caisse', 'XOF', 0),
+    ('MOMO', 'Mobile Money', 'mobile_money', 'XOF', 0),
+    ('CAD-CA', 'Compte Canada CAD', 'banque', 'CAD', 0)
+    ON CONFLICT (code) DO NOTHING`);
+  await q(`INSERT INTO compta_plan (code, libelle, type) VALUES
+    ('100', 'Fonds associatifs', 'fonds'), ('110', 'Report à nouveau', 'fonds'),
+    ('512', 'Banque', 'actif'), ('530', 'Caisse', 'actif'),
+    ('606', 'Achats et charges', 'charge'), ('613', 'Locations', 'charge'),
+    ('625', 'Déplacements et transport', 'charge'), ('626', 'Communication', 'charge'),
+    ('656', 'Pertes de change', 'charge'), ('658', 'Aides sociales', 'charge'),
+    ('706', 'Cotisations', 'produit'), ('754', 'Dons reçus', 'produit'),
+    ('756', 'Gains de change', 'produit'), ('758', 'Autres produits', 'produit')
+    ON CONFLICT (code) DO NOTHING`);
+  await q(`INSERT INTO compta_taux (devise_source, devise_cible, taux_million, date_taux)
+    SELECT 'XOF', 'CAD', 2198, '2026-11-01'
+    WHERE NOT EXISTS (SELECT 1 FROM compta_taux WHERE devise_source = 'XOF' AND devise_cible = 'CAD')`);
+  await q(`INSERT INTO compta_taux (devise_source, devise_cible, taux_million, date_taux)
+    SELECT 'USD', 'CAD', 1400000, '2026-11-01'
+    WHERE NOT EXISTS (SELECT 1 FROM compta_taux WHERE devise_source = 'USD' AND devise_cible = 'CAD')`);
+  await q(`INSERT INTO compta_taux (devise_source, devise_cible, taux_million, date_taux, actif)
+    SELECT 'ECO', 'CAD', NULL, '2026-11-01', false
+    WHERE NOT EXISTS (SELECT 1 FROM compta_taux WHERE devise_source = 'ECO' AND devise_cible = 'CAD')`);
+  await q(`INSERT INTO compta_parametres (devise_defaut, devise_reference, eco_actif, seuils, exercice)
+    SELECT 'XOF', 'CAD', false, ARRAY[70,90,100], 2026
+    WHERE NOT EXISTS (SELECT 1 FROM compta_parametres)`);
+  await q(`INSERT INTO compta_periodes (annee, mois, statut) VALUES (2026, 11, 'ouverte'), (2026, 12, 'ouverte')
+    ON CONFLICT (annee, mois) DO NOTHING`);
+} catch (e) { app.log.warn({ err: e, migration: 'compta' }, 'Échec de migration — poursuite du démarrage'); }
 
 app.listen({ port: CFG.port, host: '0.0.0.0' });
