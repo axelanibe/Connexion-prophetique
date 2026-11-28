@@ -215,7 +215,7 @@ class BadgeCampVisuel extends StatelessWidget {
                     color: PaletteNouvelle.bleuNuit,
                     width: 1.5,
                   ),
-                  color: const Color(0xFFF4F6F9),
+                  color: const Color(0xFFF5F6FA),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: photo == null

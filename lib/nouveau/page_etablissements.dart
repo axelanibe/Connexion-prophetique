@@ -8,6 +8,7 @@ import 'modeles_profil.dart';
 import 'modeles_t18.dart';
 import 'palette.dart';
 import 'service_t18.dart';
+import 'grille.dart';
 
 /// Page « Nos établissements ».
 class PageEtablissements extends StatefulWidget {
@@ -130,9 +131,9 @@ class _PageEtablissementsState extends State<PageEtablissements> {
                   physics: const NeverScrollableScrollPhysics(),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
-                    mainAxisSpacing: 12,
-                    crossAxisSpacing: 12,
-                    childAspectRatio: 300 / 280,
+                    mainAxisSpacing: Grille.tuile,
+                    crossAxisSpacing: Grille.tuile,
+                    mainAxisExtent: 280,
                   ),
                   itemCount: etablissements.length,
                   itemBuilder: (context, index) => _CarteEtablissement(

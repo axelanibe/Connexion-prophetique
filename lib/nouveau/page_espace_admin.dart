@@ -8,7 +8,9 @@ import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../api.dart';
 import '../notif_settings.dart';
 import '../print_doc.dart';
 import '../push_notifications.dart';
@@ -17,10 +19,13 @@ import 'modeles_t14.dart';
 import 'modeles_t18.dart';
 import 'modeles_t9.dart';
 import 'page_chronogramme.dart';
+import 'page_compta_accueil.dart';
 import 'page_scanner_presence.dart';
 import 'palette.dart';
+import 'service_compta.dart';
 import 'service_t14.dart';
 import 'service_t18.dart';
+import 'grille.dart';
 
 void _message(BuildContext context, String texte) {
   ScaffoldMessenger.of(context).showSnackBar(
@@ -497,11 +502,21 @@ class PageComptabiliteAdmin extends StatefulWidget {
 class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin> {
   var _charge = false;
   String? _filtreStatut;
+  final _recherche = TextEditingController();
+  var _filtreRecherche = '';
+  Map<String, dynamic>? _objectif;
+  List<PaiementAdmin> _refuses = [];
 
   @override
   void initState() {
     super.initState();
     _charger();
+  }
+
+  @override
+  void dispose() {
+    _recherche.dispose();
+    super.dispose();
   }
 
   Future<void> _charger() async {
@@ -512,7 +527,105 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin> {
     await widget.service.chargerPaiementsEnAttente();
     await widget.service.chargerTotauxPaiements();
     await widget.service.chargerPaiementsTous(statut: _filtreStatut);
+    try {
+      _objectif = await api.getObjectifDon();
+    } catch (_) {
+      _objectif = null;
+    }
+    try {
+      final lignes = await api.fetchAdminPayments(statut: 'refuse');
+      _refuses = [for (final l in lignes) PaiementAdmin.depuisJson(l)];
+    } catch (_) {
+      _refuses = [];
+    }
     if (mounted) setState(() => _charge = true);
+  }
+
+  List<PaiementAdmin> get _historiqueVisible {
+    final saisie = _filtreRecherche.trim().toLowerCase();
+    final tous = widget.service.paiementsTous;
+    if (saisie.isEmpty) return tous;
+    return tous
+        .where((p) =>
+            p.libelle.toLowerCase().contains(saisie) ||
+            p.nomMembre.toLowerCase().contains(saisie) ||
+            p.reference.toLowerCase().contains(saisie))
+        .toList();
+  }
+
+  /// Objectif de don, 9 points, point 6 : création ou
+  /// modification par la structure, la jauge se met à jour.
+  Future<void> _modifierObjectif() async {
+    final libelle =
+        TextEditingController(text: (_objectif?['libelle'] ?? '').toString());
+    final cible = TextEditingController(
+      text: (_objectif?['cible_fcfa'] as num?)?.toString() ?? '',
+    );
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Objectif de don'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: libelle,
+              decoration: const InputDecoration(
+                labelText: 'Libellé',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: cible,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Objectif en FCFA',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Enregistrer'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final montant = int.tryParse(cible.text.trim());
+    if (libelle.text.trim().isEmpty || montant == null || montant <= 0) {
+      _message(context, 'Indiquez un libellé et un objectif en FCFA.');
+      return;
+    }
+    try {
+      final id = (_objectif?['id'] ?? '').toString();
+      if (id.isEmpty) {
+        await api.creerObjectifDon(libelle.text.trim(), montant);
+      } else {
+        await api.modifierObjectifDon(id, libelle.text.trim(), montant);
+      }
+      _message(context, 'Objectif enregistré.');
+      _charger();
+    } on ApiException catch (e) {
+      _message(context, e.message);
+    }
+  }
+
+  /// Export CSV de la comptabilité, 9 points, point 6.
+  Future<void> _exporterCsv() async {
+    await downloadBytesFile(
+      'comptabilite.csv',
+      utf8.encode(widget.service.exporterPaiementsCsv()),
+      'text/csv',
+    );
+    if (mounted) _message(context, 'Export fait.');
   }
 
   /// Flux financier du mois, correction de suivi 27 nov. 2026 :
@@ -644,7 +757,98 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin> {
               child: ListView(
                 padding: EdgeInsets.fromLTRB(20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
                 children: [
+                  // Module Comptabilité, 28 nov. 2026 : entrée vers
+                  // la Comptabilité complète, sans doublon avec
+                  // l'existant, qui reste en place ci-dessous.
+                  FilledButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => PageComptaAccueil(
+                            service: ServiceComptaReel()),
+                      ),
+                    ),
+                    icon: const Icon(LucideIcons.landmark, size: 18),
+                    label: const Text('Comptabilité complète'),
+                  ),
+                  const SizedBox(height: 8),
                   ..._fluxFinancier(service, compta),
+                  // Vue d'ensemble, 9 points, point 6 : trois
+                  // chiffres seulement, entrées du mois, sorties
+                  // du mois et solde.
+                  if (compta != null) ...[
+                    const _TitreBloc('Vue d’ensemble'),
+                    GrilleChiffresAdmin(
+                      chiffres: [
+                        ChiffreAdmin(
+                          libelle: 'Entrées du mois',
+                          valeur: formaterFcfa(
+                            (compta.totaux['entrees'] as num?)?.toInt() ?? 0,
+                          ),
+                        ),
+                        ChiffreAdmin(
+                          libelle: 'Sorties du mois',
+                          valeur: formaterFcfa(
+                            (compta.totaux['depenses'] as num?)?.toInt() ?? 0,
+                          ),
+                        ),
+                        ChiffreAdmin(
+                          libelle: 'Solde',
+                          valeur: formaterFcfa(
+                            (compta.totaux['solde'] as num?)?.toInt() ?? 0,
+                          ),
+                        ),
+                      ],
+                      onOuvrir: (_) {},
+                    ),
+                  ],
+                  const _TitreBloc('Dons'),
+                  if (_objectif == null || _objectif?['actif'] != true)
+                    _Ligne(
+                      titre: 'Aucun objectif de don.',
+                      trailing: FilledButton(
+                        onPressed: _modifierObjectif,
+                        child: const Text('Créer'),
+                      ),
+                    )
+                  else ...[
+                    _Ligne(
+                      titre: (_objectif?['libelle'] ?? '').toString(),
+                      sousTitre:
+                          '${formaterFcfa((_objectif?['collecte_fcfa'] as num?)?.toInt() ?? 0)} collectés sur ${formaterFcfa((_objectif?['cible_fcfa'] as num?)?.toInt() ?? 0)} · ${(_objectif?['pourcentage'] as num?)?.toInt() ?? 0} %',
+                      trailing: TextButton(
+                        onPressed: _modifierObjectif,
+                        child: const Text('Modifier'),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: LinearProgressIndicator(
+                        value: (((_objectif?['pourcentage'] as num?)?.toDouble() ?? 0) / 100).clamp(0, 1),
+                        backgroundColor: Colors.black12,
+                        color: PaletteNouvelle.or,
+                        minHeight: 8,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ],
+                  const _TitreBloc('Refusés'),
+                  const Text(
+                    'Supprimés automatiquement après 72 heures.',
+                    style: TextStyle(color: Colors.black54, fontSize: 13),
+                  ),
+                  const SizedBox(height: 8),
+                  if (_refuses.isEmpty)
+                    const _Vide('Aucun paiement refusé.')
+                  else
+                    for (final p in _refuses)
+                      _Ligne(
+                        titre: '${p.libelle} · ${formaterFcfa(p.montantFcfa)}',
+                        sousTitre: [
+                          p.libelleStatut,
+                          if (p.nomMembre.isNotEmpty) p.nomMembre,
+                          if (p.creeLe != null) afficherDate(p.creeLe!),
+                        ].join(' · '),
+                      ),
                   const _TitreBloc('À valider'),
                   if (service.paiementsEnAttente.isEmpty)
                     const _Vide('Aucun paiement en attente.')
@@ -663,7 +867,7 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin> {
                           child: const Text('Valider'),
                         ),
                       ),
-                  const _TitreBloc('Totaux'),
+                  const _TitreBloc('Chiffres'),
                   _Ligne(
                     titre: 'Confirmé',
                     sousTitre: formaterFcfa(
@@ -688,6 +892,23 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin> {
                         ),
                   ],
                   const _TitreBloc('Historique'),
+                  // Recherche dans les transactions, 9 points,
+                  // point 6 : libellé, membre ou référence.
+                  TextField(
+                    controller: _recherche,
+                    decoration: InputDecoration(
+                      hintText: 'Rechercher une transaction…',
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                      suffixIcon: const Icon(Icons.search),
+                    ),
+                    onChanged: (v) => setState(() => _filtreRecherche = v),
+                  ),
+                  const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
                     children: [
@@ -708,19 +929,26 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  if (service.paiementsTous.isEmpty)
+                  if (_historiqueVisible.isEmpty)
                     const _Vide('Aucun paiement dans cet état.')
                   else
-                    for (final p in service.paiementsTous)
+                    for (final p in _historiqueVisible)
                       _Ligne(
                         titre: '${p.libelle} · ${formaterFcfa(p.montantFcfa)}',
                         sousTitre: [
                           p.libelleStatut,
                           if (p.nomMembre.isNotEmpty) p.nomMembre,
                           if (p.reference.isNotEmpty) p.reference,
+                          if (p.creeLe != null) afficherDate(p.creeLe!),
                         ].join(' · '),
                       ),
                   const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    onPressed: _exporterCsv,
+                    icon: const Icon(Icons.file_download_outlined),
+                    label: const Text('Exporter la comptabilité (CSV)'),
+                  ),
+                  const SizedBox(height: 8),
                   FilledButton.icon(
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute(
@@ -827,9 +1055,9 @@ class GrilleChiffresAdmin extends StatelessWidget {
       physics: const NeverScrollableScrollPhysics(),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-        childAspectRatio: 1.8,
+        mainAxisSpacing: Grille.tuile,
+        crossAxisSpacing: Grille.tuile,
+        mainAxisExtent: Grille.hauteurChiffre,
       ),
       itemCount: chiffres.length,
       itemBuilder: (context, index) {
@@ -1618,6 +1846,261 @@ class _PageInscriptionsCampState extends State<PageInscriptionsCamp> {
     if (inscrit == true && mounted) _charger();
   }
 
+  /// Modifier une inscription, 9 points, point 5 :
+  /// participants, hébergement, repas, transport, contact
+  /// d'urgence et observations. Le serveur vérifie la garde.
+  Future<void> _modifierInscription(InscriptionCampAdmin i) async {
+    var participants = i.participants;
+    String hebergement = i.hebergement;
+    String repas = i.repas;
+    String transport = i.transport;
+    final urgenceNom =
+        TextEditingController(text: i.contactUrgenceNom);
+    final urgenceTelephone =
+        TextEditingController(text: i.contactUrgenceTelephone);
+    final observations = TextEditingController(text: i.observations);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setEtat) => AlertDialog(
+          title: Text('Modifier, ${i.nomComplet}'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<int>(
+                  value: participants,
+                  decoration: const InputDecoration(
+                    labelText: 'Participants',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: [
+                    for (var n = 1; n <= 10; n++)
+                      DropdownMenuItem(value: n, child: Text('$n')),
+                  ],
+                  onChanged: (v) =>
+                      setEtat(() => participants = v ?? participants),
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  value: hebergement,
+                  decoration: const InputDecoration(
+                    labelText: 'Hébergement',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'sans',
+                      child: Text('Sans hébergement'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'dortoir',
+                      child: Text('Dortoir collectif'),
+                    ),
+                  ],
+                  onChanged: (v) =>
+                      setEtat(() => hebergement = v ?? hebergement),
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  value: repas,
+                  decoration: const InputDecoration(
+                    labelText: 'Repas',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'sans', child: Text('Sans repas')),
+                    DropdownMenuItem(
+                      value: 'pension',
+                      child: Text('Pension complète'),
+                    ),
+                  ],
+                  onChanged: (v) => setEtat(() => repas = v ?? repas),
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  value: transport,
+                  decoration: const InputDecoration(
+                    labelText: 'Transport',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'propres_moyens',
+                      child: Text('Par ses propres moyens'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'car',
+                      child: Text('Car de la structure'),
+                    ),
+                  ],
+                  onChanged: (v) =>
+                      setEtat(() => transport = v ?? transport),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: urgenceNom,
+                  decoration: const InputDecoration(
+                    labelText: 'Contact d’urgence, nom',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: urgenceTelephone,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    labelText: 'Contact d’urgence, téléphone',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: observations,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Observations',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Enregistrer'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await api.modifierInscriptionCamp(i.id, {
+        'participants': participants,
+        'hebergement': hebergement,
+        'repas': repas,
+        'transport': transport,
+        'contact_urgence_nom': urgenceNom.text.trim(),
+        'contact_urgence_telephone': urgenceTelephone.text.trim(),
+        'observations': observations.text.trim(),
+      });
+      _message(context, 'Inscription modifiée.');
+      _charger();
+    } on ApiException catch (e) {
+      _message(context, e.message);
+    }
+  }
+
+  /// Retirer une inscription, 9 points, point 5 : dialogue
+  /// de confirmation, les paiements déjà faits restent.
+  Future<void> _retirerInscription(InscriptionCampAdmin i) async {
+    final ok = await _confirmer(
+      context,
+      'Retirer cette inscription',
+      'Retirer ${i.nomComplet} de ce camp ? Les paiements déjà faits restent en base.',
+    );
+    if (!ok || !mounted) return;
+    try {
+      await api.retirerInscriptionCamp(i.id);
+      _message(context, 'Inscription retirée.');
+      _charger();
+    } on ApiException catch (e) {
+      _message(context, e.message);
+    }
+  }
+
+  /// Détail des versements par membre, 9 points, point 6 :
+  /// validés sur 6, payé, restant, versement suivant et
+  /// montant suivant, pass.
+  Future<void> _detailInscription(InscriptionCampAdmin i) async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(i.nomComplet),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Participants : ${i.participants}'),
+            Text(
+              'Hébergement : ${i.hebergement == 'dortoir' ? 'Dortoir collectif' : 'Sans hébergement'}',
+            ),
+            Text('Repas : ${i.repas == 'pension' ? 'Pension complète' : 'Sans repas'}'),
+            Text(
+              'Transport : ${i.transport == 'car' ? 'Car de la structure' : 'Par ses propres moyens'}',
+            ),
+            if (i.badgeId.isNotEmpty) Text('Badge : ${i.badgeId}'),
+            const Divider(),
+            Text('Versements validés : ${i.versementsValides} sur 6'),
+            Text('Payé : ${formaterFcfa(i.montantPaye)}'),
+            Text('Restant : ${formaterFcfa(i.montantRestant)}'),
+            if (i.prochainVersementNumero != null)
+              Text(
+                'Versement suivant : ${i.prochainVersementNumero}, ${formaterFcfa(i.prochainVersementMontant ?? 0)}',
+              )
+            else
+              const Text('Versement suivant : aucun, total payé'),
+            Text(i.passVisible ? 'Pass visible.' : 'Pass masqué.'),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Fermer'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Export CSV des inscriptions du camp, 9 points, point 6.
+  Future<void> _exporterInscriptionsCsv() async {
+    final lignes = widget.service.inscriptionsCamp;
+    final csv = construireCsv(
+      const [
+        'Membre',
+        'Matricule',
+        'Badge',
+        'Participants',
+        'Hébergement',
+        'Repas',
+        'Transport',
+        'Versements validés',
+        'Payé',
+        'Restant',
+        'Pass visible',
+      ],
+      [
+        for (final i in lignes)
+          [
+            i.nomComplet,
+            i.matricule,
+            i.badgeId,
+            i.participants,
+            i.hebergement,
+            i.repas,
+            i.transport,
+            '${i.versementsValides} sur 6',
+            i.montantPaye,
+            i.montantRestant,
+            i.passVisible ? 'Oui' : 'Non',
+          ],
+      ],
+    );
+    await downloadBytesFile(
+      'inscriptions-camp.csv',
+      utf8.encode(csv),
+      'text/csv',
+    );
+    if (mounted) _message(context, 'Export fait.');
+  }
+
   @override
   Widget build(BuildContext context) {
     final service = widget.service;
@@ -1677,6 +2160,14 @@ class _PageInscriptionsCampState extends State<PageInscriptionsCamp> {
                   sousTitre: '${suivi.passDebloques}',
                 ),
                 const _TitreBloc('Inscrits'),
+                OutlinedButton.icon(
+                  onPressed: service.inscriptionsCamp.isEmpty
+                      ? null
+                      : _exporterInscriptionsCsv,
+                  icon: const Icon(Icons.file_download_outlined),
+                  label: const Text('Exporter CSV'),
+                ),
+                const SizedBox(height: 8),
                 if (service.inscriptionsCamp.isEmpty)
                   const _Vide('Aucune inscription pour ce camp.')
                 else
@@ -1690,7 +2181,29 @@ class _PageInscriptionsCampState extends State<PageInscriptionsCamp> {
                         if (i.passVisible) 'Pass visible',
                         if (i.contactParent.isNotEmpty)
                           'Parent : ${i.contactParent}',
+                        '${i.versementsValides} sur 6 versements, '
+                            'payé ${formaterFcfa(i.montantPaye)}, '
+                            'reste ${formaterFcfa(i.montantRestant)}',
                       ].join(' · '),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: 'Modifier',
+                            icon: const Icon(Icons.edit_outlined),
+                            onPressed: () => _modifierInscription(i),
+                          ),
+                          IconButton(
+                            tooltip: 'Retirer',
+                            icon: const Icon(
+                              Icons.delete_outline,
+                              color: Colors.red,
+                            ),
+                            onPressed: () => _retirerInscription(i),
+                          ),
+                        ],
+                      ),
+                      onTap: () => _detailInscription(i),
                     ),
               ],
             ),
@@ -3668,7 +4181,14 @@ class _PageLiensAdminState extends State<PageLiensAdmin> {
   }
 }
 
-/// Département scolaire.
+/// Département scolaire, point 4, 28 nov. 2026 : version du
+/// 25 novembre, avec un plus. Filtre établissement, interrupteur
+/// Membres du Bureau seulement, Exporter CSV, compteur et pastille
+/// À accompagner, modification au toucher, classe libre Autre,
+/// séries de Côte d'Ivoire, import des résultats, moyennes par
+/// matière, rang et moyenne générale dans la feuille Matières.
+/// La suppression n'existe pas côté serveur, une fiche erronée
+/// se corrige par modification.
 class PageDepartementScolaire extends StatefulWidget {
   const PageDepartementScolaire({super.key, required this.service});
   final ServiceT18 service;
@@ -3680,6 +4200,10 @@ class PageDepartementScolaire extends StatefulWidget {
 
 class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
   var _charge = false;
+  final _recherche = TextEditingController();
+  var _filtreRecherche = '';
+  String? _etablissementId;
+  var _bureauSeulement = false;
 
   @override
   void initState() {
@@ -3687,9 +4211,19 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
     _charger();
   }
 
+  @override
+  void dispose() {
+    _recherche.dispose();
+    super.dispose();
+  }
+
   Future<void> _charger() async {
-    await widget.service.chargerSuivisScolaires();
+    await widget.service.chargerSuivisScolaires(
+      etablissementId: _etablissementId,
+      bureauSeulement: _bureauSeulement,
+    );
     await widget.service.chargerMembresAdmin();
+    await widget.service.chargerEtablissements();
     if (mounted) setState(() => _charge = true);
   }
 
@@ -3700,24 +4234,192 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
     return v;
   }
 
-  Future<void> _creer() async {
-    final personne = await _choisirPersonne(context, widget.service);
-    if (personne == null) return;
-    String classe = '6e';
-    final annee = TextEditingController(
-      text: '${DateTime.now().year}-${DateTime.now().year + 1}',
+  List<SuiviScolaire> get _visibles {
+    final saisie = _filtreRecherche.trim().toLowerCase();
+    final tous = widget.service.suivisScolaires;
+    if (saisie.isEmpty) return tous;
+    return tous
+        .where((s) =>
+            s.membreNom.toLowerCase().contains(saisie) ||
+            s.matricule.toLowerCase().contains(saisie))
+        .toList();
+  }
+
+  Future<void> _exporterCsv() async {
+    final lignes = _visibles;
+    final csv = construireCsv(
+      const [
+        'Membre',
+        'Matricule',
+        'Établissement',
+        'Classe',
+        'Année scolaire',
+        'Trimestre 1',
+        'Trimestre 2',
+        'Trimestre 3',
+        'Moyenne annuelle',
+        'Série',
+        'Rang',
+        'Examen',
+        'Type d’examen',
+        'Résultat',
+      ],
+      [
+        for (final s in lignes)
+          [
+            s.membreNom,
+            s.matricule,
+            s.etablissement,
+            s.classeAffichee,
+            s.anneeScolaire,
+            s.moyenneT1,
+            s.moyenneT2,
+            s.moyenneT3,
+            s.moyenneAnnuelle,
+            s.serie,
+            s.rang,
+            s.examen ? 'Oui' : 'Non',
+            s.typeExamen,
+            s.resultatExamen,
+          ],
+      ],
     );
-    final t1 = TextEditingController();
-    final t2 = TextEditingController();
-    final t3 = TextEditingController();
-    var examen = false;
-    String typeExamen = 'bepc';
-    String resultat = 'admis';
+    await downloadBytesFile(
+      'suivis-scolaires.csv',
+      utf8.encode(csv),
+      'text/csv',
+    );
+    if (mounted) _message(context, 'Export fait.');
+  }
+
+  /// Import des résultats, colonnes attendues, dans l'ordre :
+  /// matricule, classe, année scolaire, T1, T2, T3, série, rang.
+  /// Une ligne sans matricule connu ou sans classe valide est
+  /// ignorée, sans rien écraser d'autre.
+  Future<void> _importerCsv() async {
+    final choix = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['csv'],
+      withData: true,
+    );
+    final octets = choix?.files.single.bytes;
+    if (octets == null) return;
+    final lignes = utf8
+        .decode(octets)
+        .split(RegExp(r'\r?\n'))
+        .where((l) => l.trim().isNotEmpty)
+        .toList();
+    if (lignes.length < 2) {
+      _message(context, 'Fichier vide ou sans ligne de données.');
+      return;
+    }
+    var importes = 0;
+    var ignores = 0;
+    final parMatricule = {
+      for (final m in widget.service.membresAdmin) m.matricule: m,
+    };
+    for (var i = 1; i < lignes.length; i++) {
+      final cellules = _decouperCsv(lignes[i]);
+      if (cellules.length < 3) {
+        ignores++;
+        continue;
+      }
+      final membre = parMatricule[cellules[0].trim()];
+      final classe = cellules[1].trim();
+      final annee = cellules[2].trim();
+      if (membre == null ||
+          !classesScolaires.contains(classe) ||
+          annee.isEmpty) {
+        ignores++;
+        continue;
+      }
+      final ok = await widget.service.creerSuiviScolaire({
+        'membre_id': membre.id,
+        'classe': classe,
+        'annee_scolaire': annee,
+        'moyenne_t1': _moyenne(cellules.length > 3 ? cellules[3] : ''),
+        'moyenne_t2': _moyenne(cellules.length > 4 ? cellules[4] : ''),
+        'moyenne_t3': _moyenne(cellules.length > 5 ? cellules[5] : ''),
+        if (cellules.length > 6 &&
+            seriesCoteIvoire.contains(cellules[6].trim()))
+          'serie': cellules[6].trim(),
+        if (cellules.length > 7)
+          'rang': int.tryParse(cellules[7].trim()),
+      });
+      if (ok) {
+        importes++;
+      } else {
+        ignores++;
+      }
+    }
+    await _charger();
+    if (mounted) {
+      _message(context, '$importes suivi(s) importé(s), $ignores ignoré(s).');
+    }
+  }
+
+  List<String> _decouperCsv(String ligne) {
+    final cellules = <String>[];
+    final tampon = StringBuffer();
+    var entreGuillemets = false;
+    for (var i = 0; i < ligne.length; i++) {
+      final c = ligne[i];
+      if (c == '"') {
+        if (entreGuillemets &&
+            i + 1 < ligne.length &&
+            ligne[i + 1] == '"') {
+          tampon.write('"');
+          i++;
+        } else {
+          entreGuillemets = !entreGuillemets;
+        }
+      } else if (c == ',' && !entreGuillemets) {
+        cellules.add(tampon.toString());
+        tampon.clear();
+      } else {
+        tampon.write(c);
+      }
+    }
+    cellules.add(tampon.toString());
+    return cellules;
+  }
+
+  /// Formulaire de suivi, création ou modification : classe,
+  /// classe libre quand Autre, série pour 2nde, 1ère et
+  /// Terminale, année, T1, T2, T3, rang, examen.
+  Future<void> _formulaireSuivi({
+    SuiviScolaire? existant,
+    PersonneChoisie? personne,
+  }) async {
+    final nom = existant?.membreNom ?? personne?.nom ?? '';
+    String classe = existant?.classe ?? '6e';
+    final classeLibre =
+        TextEditingController(text: existant?.classeLibre ?? '');
+    String serie = existant?.serie ?? '';
+    final annee = TextEditingController(
+      text: existant?.anneeScolaire ??
+          '${DateTime.now().year}-${DateTime.now().year + 1}',
+    );
+    final t1 = TextEditingController(
+      text: existant?.moyenneT1?.toString() ?? '',
+    );
+    final t2 = TextEditingController(
+      text: existant?.moyenneT2?.toString() ?? '',
+    );
+    final t3 = TextEditingController(
+      text: existant?.moyenneT3?.toString() ?? '',
+    );
+    final rang = TextEditingController(
+      text: existant?.rang?.toString() ?? '',
+    );
+    var examen = existant?.examen ?? false;
+    String typeExamen = existant?.typeExamen ?? 'bepc';
+    String resultat = existant?.resultatExamen ?? 'admis';
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setEtat) => AlertDialog(
-          title: Text('Suivi de ${personne.nom}'),
+          title: Text('Suivi de $nom'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -3734,6 +4436,33 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
                   ],
                   onChanged: (v) => setEtat(() => classe = v ?? classe),
                 ),
+                if (classe == 'Autre') ...[
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: classeLibre,
+                    decoration: const InputDecoration(
+                      labelText: 'Classe libre',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+                if (classe == '2nde' ||
+                    classe == '1ère' ||
+                    classe == 'Terminale') ...[
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    value: serie.isEmpty ? null : serie,
+                    decoration: const InputDecoration(
+                      labelText: 'Série (Côte d’Ivoire)',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: [
+                      for (final s in seriesCoteIvoire)
+                        DropdownMenuItem(value: s, child: Text(s)),
+                    ],
+                    onChanged: (v) => setEtat(() => serie = v ?? ''),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 TextField(
                   controller: annee,
@@ -3755,7 +4484,8 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
                           padding: const EdgeInsets.only(right: 6),
                           child: TextField(
                             controller: controle,
-                            keyboardType: const TextInputType.numberWithOptions(
+                            keyboardType:
+                                const TextInputType.numberWithOptions(
                               decimal: true,
                             ),
                             decoration: InputDecoration(
@@ -3766,6 +4496,15 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
                         ),
                       ),
                   ],
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: rang,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Rang dans la classe (facultatif)',
+                    border: OutlineInputBorder(),
+                  ),
                 ),
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
@@ -3821,59 +4560,421 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
         ),
       ),
     );
-    if (ok != true) return;
-    final cree = await widget.service.creerSuiviScolaire({
-      if (!personne.externe) 'membre_id': personne.id,
-      if (personne.externe) 'personne_externe_id': personne.id,
+    if (ok != true || !mounted) return;
+    if (classe == 'Autre' && classeLibre.text.trim().isEmpty) {
+      _message(context, 'Indiquez la classe libre.');
+      return;
+    }
+    final corps = <String, dynamic>{
+      if (existant == null && personne != null && !personne.externe)
+        'membre_id': personne.id,
+      if (existant == null && personne != null && personne.externe)
+        'personne_externe_id': personne.id,
+      if (existant != null && existant.membreId.isNotEmpty)
+        'membre_id': existant.membreId,
+      if (existant != null && existant.personneExterneId.isNotEmpty)
+        'personne_externe_id': existant.personneExterneId,
       'classe': classe,
+      if (classe == 'Autre') 'classe_libre': classeLibre.text.trim(),
+      if (serie.isNotEmpty) 'serie': serie,
       'annee_scolaire': annee.text.trim(),
       'moyenne_t1': _moyenne(t1.text),
       'moyenne_t2': _moyenne(t2.text),
       'moyenne_t3': _moyenne(t3.text),
+      'rang': int.tryParse(rang.text.trim()),
       'examen': examen,
       if (examen) 'type_examen': typeExamen,
       if (examen) 'resultat_examen': resultat,
-    });
+    };
+    final reussi = existant == null
+        ? await widget.service.creerSuiviScolaire(corps)
+        : await widget.service.modifierSuiviScolaire(existant.id, corps);
     if (!mounted) return;
     _message(
-        context, cree ? 'Suivi enregistré.' : 'Enregistrement impossible.');
-    if (cree) setState(() {});
+      context,
+      reussi ? 'Suivi enregistré.' : 'Enregistrement impossible.',
+    );
+    if (reussi) _charger();
+  }
+
+  Future<void> _creer() async {
+    final personne = await _choisirPersonne(context, widget.service);
+    if (personne == null) return;
+    await _formulaireSuivi(personne: personne);
+  }
+
+  Future<void> _ouvrirMatieres(SuiviScolaire suivi) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) => _FeuilleMatieres(
+        service: widget.service,
+        suivi: suivi,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final suivis = widget.service.suivisScolaires;
+    final suivis = _visibles;
+    final aAccompagner =
+        widget.service.suivisScolaires.where((s) => s.aAccompagner).length;
     return PageAdmin(
       titre: 'Département scolaire',
       enfant: !_charge
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                16,
+                20,
+                32 + MediaQuery.paddingOf(context).bottom,
+              ),
               children: [
-                FilledButton.icon(
-                  onPressed: _creer,
-                  icon: const Icon(Icons.school_outlined),
-                  label: const Text('Nouveau suivi'),
+                TextField(
+                  controller: _recherche,
+                  decoration: InputDecoration(
+                    hintText: 'Rechercher un élève…',
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                    suffixIcon: const Icon(Icons.search),
+                  ),
+                  onChanged: (v) => setState(() => _filtreRecherche = v),
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  value: _etablissementId,
+                  decoration: const InputDecoration(
+                    labelText: 'Établissement',
+                    border: OutlineInputBorder(),
+                    filled: true,
+                    fillColor: Colors.white,
+                  ),
+                  items: [
+                    const DropdownMenuItem(
+                      value: null,
+                      child: Text('Tous les établissements'),
+                    ),
+                    for (final e in widget.service.etablissements)
+                      DropdownMenuItem(value: e.id, child: Text(e.nom)),
+                  ],
+                  onChanged: (v) {
+                    _etablissementId = v;
+                    _charger();
+                  },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Membres du Bureau seulement'),
+                  value: _bureauSeulement,
+                  onChanged: (v) {
+                    _bureauSeulement = v;
+                    _charger();
+                  },
+                ),
+                if (aAccompagner > 0) ...[
+                  Text(
+                    '$aAccompagner suivi(s) à accompagner, avec une moyenne en dessous de 10 sur 20.',
+                    style: const TextStyle(
+                      color: Color(0xFFB45309),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: _creer,
+                        icon: const Icon(Icons.school_outlined),
+                        label: const Text('Nouveau suivi'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _exporterCsv,
+                        icon: const Icon(Icons.file_download_outlined),
+                        label: const Text('Exporter CSV'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _importerCsv,
+                        icon: const Icon(Icons.file_upload_outlined),
+                        label: const Text('Importer CSV'),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 12),
                 if (suivis.isEmpty)
                   const _Vide('Aucun suivi scolaire.')
                 else
                   for (final s in suivis)
-                    _Ligne(
-                      titre: s.membreNom,
-                      sousTitre: [
-                        s.classe,
-                        s.anneeScolaire,
-                        if (s.moyenneAnnuelle != null)
-                          'Moyenne annuelle : ${s.moyenneAnnuelle}',
-                        if (s.examen)
-                          'Examen ${s.typeExamen} : ${s.resultatExamen}',
-                        if (s.estExterne) 'Hors système',
-                      ].join(' · '),
+                    Card(
+                      color: Colors.white,
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: ListTile(
+                        title: Text(s.membreNom),
+                        subtitle: Text(
+                          [
+                            s.classeAffichee,
+                            if (s.serie.isNotEmpty) 'Série ${s.serie}',
+                            s.anneeScolaire,
+                            if (s.moyenneAnnuelle != null)
+                              'Moyenne annuelle : ${s.moyenneAnnuelle}',
+                            if (s.rang != null) 'Rang : ${s.rang}',
+                            if (s.examen)
+                              'Examen ${s.typeExamen} : ${s.resultatExamen}',
+                            if (s.estExterne) 'Hors système',
+                          ].join(' · '),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (s.aAccompagner)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFEF3C7),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: const Text(
+                                  'À accompagner',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFFB45309),
+                                  ),
+                                ),
+                              ),
+                            IconButton(
+                              tooltip: 'Matières et bulletin',
+                              icon: const Icon(
+                                Icons.article_outlined,
+                                color: PaletteNouvelle.bleuNuit,
+                              ),
+                              onPressed: () => _ouvrirMatieres(s),
+                            ),
+                          ],
+                        ),
+                        onTap: () =>
+                            _formulaireSuivi(existant: s),
+                      ),
                     ),
               ],
             ),
+    );
+  }
+}
+
+/// Feuille des moyennes par matière d'un suivi, point 4 :
+/// ajout d'une matière, moyenne générale pondérée, rang.
+/// La notification part côté serveur à chaque enregistrement.
+class _FeuilleMatieres extends StatefulWidget {
+  const _FeuilleMatieres({required this.service, required this.suivi});
+  final ServiceT18 service;
+  final SuiviScolaire suivi;
+
+  @override
+  State<_FeuilleMatieres> createState() => _FeuilleMatieresState();
+}
+
+class _FeuilleMatieresState extends State<_FeuilleMatieres> {
+  var _charge = false;
+  List<MatiereScolaire> _matieres = [];
+  final _matiere = TextEditingController();
+  final _moyenne = TextEditingController();
+  final _coefficient = TextEditingController(text: '1');
+
+  @override
+  void initState() {
+    super.initState();
+    _charger();
+  }
+
+  @override
+  void dispose() {
+    _matiere.dispose();
+    _moyenne.dispose();
+    _coefficient.dispose();
+    super.dispose();
+  }
+
+  Future<void> _charger() async {
+    final matieres =
+        await widget.service.chargerMatieresSuivi(widget.suivi.id);
+    if (mounted) {
+      setState(() {
+        _matieres = matieres;
+        _charge = true;
+      });
+    }
+  }
+
+  double? get _moyenneGenerale {
+    if (_matieres.isEmpty) return null;
+    var somme = 0.0;
+    var coefficients = 0.0;
+    for (final m in _matieres) {
+      somme += m.moyenne * m.coefficient;
+      coefficients += m.coefficient;
+    }
+    if (coefficients == 0) return null;
+    return somme / coefficients;
+  }
+
+  Future<void> _ajouter() async {
+    final moyenne = double.tryParse(
+      _moyenne.text.trim().replaceAll(',', '.'),
+    );
+    if (_matiere.text.trim().isEmpty || moyenne == null || moyenne < 0 || moyenne > 20) {
+      _message(context, 'Indiquez la matière et une moyenne de 0 à 20.');
+      return;
+    }
+    final coefficient =
+        double.tryParse(_coefficient.text.trim().replaceAll(',', '.')) ?? 1;
+    final ok = await widget.service.enregistrerMatiereSuivi(
+      widget.suivi.id,
+      {
+        'matiere': _matiere.text.trim(),
+        'moyenne': moyenne,
+        'coefficient': coefficient,
+      },
+    );
+    if (!mounted) return;
+    _message(context, ok ? 'Matière enregistrée.' : 'Enregistrement impossible.');
+    if (ok) {
+      _matiere.clear();
+      _moyenne.clear();
+      _coefficient.text = '1';
+      _charger();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final generale = _moyenneGenerale;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        16 + MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Matières, ${widget.suivi.membreNom}',
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            [
+              widget.suivi.classeAffichee,
+              widget.suivi.anneeScolaire,
+              if (generale != null)
+                'Moyenne générale : ${generale.toStringAsFixed(2)}',
+              if (widget.suivi.rang != null) 'Rang : ${widget.suivi.rang}',
+            ].join(' · '),
+            style: const TextStyle(color: Colors.black54),
+          ),
+          const SizedBox(height: 12),
+          if (!_charge)
+            const Center(child: CircularProgressIndicator())
+          else if (_matieres.isEmpty)
+            const _Vide('Aucune moyenne par matière.')
+          else
+            for (final m in _matieres)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(m.matiere),
+                subtitle: Text(
+                  'Moyenne ${m.moyenne} · Coefficient ${m.coefficient}',
+                ),
+                trailing: IconButton(
+                  icon: const Icon(Icons.delete_outline, color: Colors.red),
+                  onPressed: () async {
+                    final ok = await widget.service.retirerMatiereSuivi(
+                      widget.suivi.id,
+                      m.id,
+                    );
+                    if (mounted) {
+                      _message(
+                        context,
+                        ok ? 'Matière retirée.' : 'Retrait impossible.',
+                      );
+                      if (ok) _charger();
+                    }
+                  },
+                ),
+              ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: TextField(
+                  controller: _matiere,
+                  decoration: const InputDecoration(
+                    labelText: 'Matière',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  controller: _moyenne,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Moyenne',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  controller: _coefficient,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Coef.',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: _ajouter,
+              child: const Text('Ajouter la matière'),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

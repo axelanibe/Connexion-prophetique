@@ -6,7 +6,9 @@
 // change jamais, la carte déjà validée reste valide. Routes
 // déjà dans lib/api.dart, aucun ajout serveur.
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../api.dart';
 import '../app_models.dart';
 import 'modeles_profil.dart' show afficherDate;
 import 'modeles_t14.dart';
@@ -148,6 +150,76 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
   /// Carte du membre, correction de suivi 27 nov. 2026 :
   /// la carte du membre, avec ses vraies données, depuis
   /// sa fiche. L'état vient de son adhésion.
+  /// Contacter le membre, 9 points, point 7 : appel ou
+  /// e-mail, selon ce qui est renseigné sur sa fiche.
+  Future<void> _contacter(MembreAdmin detail) async {
+    final choix = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('Contacter ${detail.nomComplet}'),
+        content: const Text('Choisissez le moyen de contact.'),
+        actions: [
+          if (detail.telephone.isNotEmpty)
+            TextButton(
+              onPressed: () => Navigator.pop(c, 'tel'),
+              child: const Text('Appeler'),
+            ),
+          if (detail.email.isNotEmpty)
+            TextButton(
+              onPressed: () => Navigator.pop(c, 'mail'),
+              child: const Text('E-mail'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, ''),
+            child: const Text('Annuler'),
+          ),
+        ],
+      ),
+    );
+    if (choix == 'tel') {
+      await launchUrl(Uri.parse('tel:${detail.telephone}'));
+    } else if (choix == 'mail') {
+      await launchUrl(Uri.parse('mailto:${detail.email}'));
+    }
+  }
+
+  /// Supprimer ce compte, 9 points, point 7 : admin général
+  /// seulement, suppression définitive, les paiements et les
+  /// traces restent sous Compte supprimé, le matricule n'est
+  /// jamais réutilisé. Le serveur refuse la suppression du
+  /// dernier administrateur général et de son propre compte.
+  Future<void> _supprimer(MembreAdmin detail) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('Supprimer ${detail.nomComplet} ?'),
+        content: const Text(
+          'Suppression définitive du compte. Les paiements et les traces restent sous Compte supprimé, le matricule ne sera jamais réutilisé.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Supprimer définitivement'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await api.supprimerMembre(widget.membreId);
+      if (!mounted) return;
+      _toast('Compte supprimé.');
+      Navigator.of(context).pop();
+    } on ApiException catch (e) {
+      _toast(e.message);
+    }
+  }
+
   void _voirCarte(MembreAdmin detail) {
     final membre = Member(
       detail.nomComplet,
@@ -328,8 +400,30 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
                           icon: const Icon(Icons.badge_outlined),
                           label: const Text('Voir la carte'),
                         ),
+                        if (detail.telephone.isNotEmpty ||
+                            detail.email.isNotEmpty)
+                          OutlinedButton.icon(
+                            onPressed: () => _contacter(detail),
+                            icon: const Icon(Icons.call_outlined),
+                            label: const Text('Contacter le membre'),
+                          ),
                       ],
                     ),
+                    if (api.role == 'admin_general') ...[
+                      const SizedBox(height: 24),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.red,
+                            side: const BorderSide(color: Colors.red),
+                          ),
+                          onPressed: () => _supprimer(detail),
+                          icon: const Icon(Icons.delete_forever_outlined),
+                          label: const Text('Supprimer ce compte'),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
     );
