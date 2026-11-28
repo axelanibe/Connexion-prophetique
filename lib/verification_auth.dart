@@ -15,7 +15,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'api.dart';
 import 'i18n.dart';
 
-const _bleuNuit = Color(0xFF0F1C2E);
+const _bleuNuit = Color(0xFF0B1F3A);
 
 void _message(BuildContext context, String texte) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texte)));

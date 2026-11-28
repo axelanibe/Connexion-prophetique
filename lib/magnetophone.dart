@@ -18,7 +18,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:record/record.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -73,6 +72,23 @@ String mimeDepuisOctets(Uint8List octets, {String defaut = 'audio/mp4'}) {
     return 'audio/ogg';
   }
   return defaut;
+}
+
+/// Marque M4A d'un audio AAC en MP4 : file-type, utilisé par le
+/// serveur, ne lit comme audio que les marques M4A et M4B. Chrome
+/// et Android écrivent mp42 ou isom, lus comme vidéo et refusés
+/// en 415 quand le type attendu est audio. Le fichier est bien
+/// un AAC dans un conteneur MP4, la marque M4A est donc exacte,
+/// et la lecture n'en dépend pas. Les autres formats passent
+/// tels quels, un webm ne devient jamais un MP4.
+Uint8List marquerAudioM4a(Uint8List octets) {
+  if (octets.length < 12) return octets;
+  if (String.fromCharCodes(octets.sublist(4, 8)) != 'ftyp') return octets;
+  final marque = String.fromCharCodes(octets.sublist(8, 12));
+  if (marque == 'M4A ' || marque == 'M4B ') return octets;
+  final corriges = Uint8List.fromList(octets);
+  corriges.setRange(8, 12, 'M4A '.codeUnits);
+  return corriges;
 }
 
 /// Extension du type réel, pour le fichier local et le partage.
@@ -190,33 +206,82 @@ class EnregistreurAudioRecord implements EnregistreurAudio {
   final _chrono = Stopwatch();
   bool _enPause = false;
 
+  /// Message clair du dernier échec de démarrage, en français,
+  /// lu par les pages qui lancent l'enregistrement. Null quand
+  /// le dernier démarrage a réussi.
+  String? derniereErreur;
+
+  /// Encodeur du dernier démarrage : AAC quand il est accepté,
+  /// opus sinon. Sert au nom du fichier temporaire.
+  AudioEncoder _encodeur = AudioEncoder.aacLc;
+
   @override
   Stream<double> get niveaux => _niveauxCtrl.stream;
 
   @override
   Future<bool> demarrer() async {
-    final autorisation = await Permission.microphone.request();
-    if (!autorisation.isGranted) return false;
-    final rec = AudioRecorder();
-    if (!await rec.hasPermission()) return false;
-    _rec = rec;
-    _enPause = false;
-    _chrono.reset();
-    _chrono.start();
-    _abonnement = rec
-        .onAmplitudeChanged(const Duration(milliseconds: 100))
-        .listen((a) {
-      final niveau = ((a.current + 60) / 60).clamp(0.0, 1.0);
-      if (!_niveauxCtrl.isClosed) _niveauxCtrl.add(niveau);
-    });
-    final chemin = kIsWeb ? 'magnetophone.webm' : await _cheminTemporaire();
-    await rec.start(const RecordConfig(), path: chemin);
-    return true;
+    derniereErreur = null;
+    try {
+      final rec = AudioRecorder();
+      // Une seule demande du micro : record la fait lui-même,
+      // une deuxième demande ouvrait une deuxième fenêtre du
+      // navigateur. Sur le web, hasPermission appelle getUserMedia.
+      if (!await rec.hasPermission()) {
+        derniereErreur =
+            tr('Microphone refusé. Autorise le micro puis réessaie.');
+        return false;
+      }
+      _rec = rec;
+      _enPause = false;
+      _chrono.reset();
+      _chrono.start();
+      // AAC dans MP4 d'abord, sur toutes les plateformes quand
+      // l'encodeur est accepté. Webm en dernier recours seulement,
+      // jamais étiqueté audio/mp4 ensuite.
+      var aacOk = false;
+      try {
+        aacOk = await rec.isEncoderSupported(AudioEncoder.aacLc);
+      } catch (_) {
+        aacOk = false;
+      }
+      _encodeur = aacOk ? AudioEncoder.aacLc : AudioEncoder.opus;
+      final extension = _encodeur == AudioEncoder.aacLc ? 'm4a' : 'webm';
+      final chemin = kIsWeb
+          ? 'magnetophone.$extension'
+          : await _cheminTemporaire(extension);
+      await rec.start(RecordConfig(encoder: _encodeur), path: chemin);
+      // L'erreur d'encodeur était avalée sans rien dire, le
+      // minuteur tournait sans rien enregistrer : on vérifie que
+      // l'enregistrement tourne vraiment.
+      if (!await rec.isRecording()) {
+        throw StateError('enregistrement non démarré');
+      }
+      _abonnement = rec
+          .onAmplitudeChanged(const Duration(milliseconds: 100))
+          .listen((a) {
+        final niveau = ((a.current + 60) / 60).clamp(0.0, 1.0);
+        if (!_niveauxCtrl.isClosed) _niveauxCtrl.add(niveau);
+      });
+      return true;
+    } catch (_) {
+      try {
+        await _abonnement?.cancel();
+      } catch (_) {}
+      _abonnement = null;
+      try {
+        await _rec?.cancel();
+      } catch (_) {}
+      _rec = null;
+      _chrono.stop();
+      derniereErreur ??= tr(
+          'Enregistrement impossible. Vérifie le micro et le navigateur puis réessaie.');
+      return false;
+    }
   }
 
-  Future<String> _cheminTemporaire() async {
+  Future<String> _cheminTemporaire(String extension) async {
     final temp = await getTemporaryDirectory();
-    return '${temp.path}/magnetophone-${nouvelIdEnregistrement()}.m4a';
+    return '${temp.path}/magnetophone-${nouvelIdEnregistrement()}.$extension';
   }
 
   @override
@@ -246,8 +311,11 @@ class EnregistreurAudioRecord implements EnregistreurAudio {
     _abonnement = null;
     _rec = null;
     if (chemin == null || chemin.isEmpty) return null;
-    final octets = await lireOctetsTemporaires(chemin);
-    if (octets.isEmpty) return null;
+    final octetsBruts = await lireOctetsTemporaires(chemin);
+    if (octetsBruts.isEmpty) return null;
+    // Marque M4A quand le fichier est un MP4 audio, sinon le
+    // serveur le lit comme vidéo et refuse en 415.
+    final octets = marquerAudioM4a(octetsBruts);
     return SonEnregistre(
       octets: octets,
       mime: mimeDepuisOctets(octets),
@@ -464,6 +532,10 @@ class LecteurAudio extends StatefulWidget {
   /// Appelé quand la lecture arrive à sa fin.
   final VoidCallback? onTermine;
 
+  /// Appelé à chaque position, avec la durée totale, pour la
+  /// barre de progression de la visionneuse de story.
+  final void Function(Duration position, Duration total)? onPosition;
+
   /// Vrai pour lancer la lecture dès l'affichage, comme
   /// dans le lecteur de story.
   final bool lectureAuto;
@@ -476,6 +548,7 @@ class LecteurAudio extends StatefulWidget {
     required this.couleur,
     required this.couleurTexte,
     this.onTermine,
+    this.onPosition,
     this.lectureAuto = false,
   });
 
@@ -534,6 +607,7 @@ class _LecteurAudioState extends State<LecteurAudio> {
       _lecteur = lecteur;
       _abonnementPosition = lecteur.positionStream.listen((p) {
         if (mounted) setState(() => _position = p);
+        widget.onPosition?.call(p, _total);
       });
       _abonnementEtat = lecteur.playerStateStream.listen((etat) {
         if (!mounted) return;
@@ -692,10 +766,20 @@ class _MagnetophonePageState extends State<MagnetophonePage> {
   }
 
   Future<void> _demarrer() async {
-    final ok = await _enregistreur.demarrer();
+    bool ok;
+    try {
+      ok = await _enregistreur.demarrer();
+    } catch (_) {
+      ok = false;
+    }
     if (!mounted) return;
     if (!ok) {
-      toast(context, tr('Autorise le micro pour enregistrer.'));
+      final enregistreur = _enregistreur;
+      final message = enregistreur is EnregistreurAudioRecord
+          ? enregistreur.derniereErreur
+          : null;
+      toast(context,
+          message ?? tr('Autorise le micro pour enregistrer.'));
       return;
     }
     _niveauxDirect = [];

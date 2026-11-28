@@ -4,8 +4,20 @@
 // en anglais, via BibleService, et ne passent jamais par tr(). Les noms
 // propres, matricules, montants FCFA et noms d'établissements ne sont
 // pas traduits. currentLang est synchronisé par AppState.setLang.
+import 'package:flutter/foundation.dart';
+
 String currentLang = 'fr';
-void setCurrentLang(String v) { if (v == 'fr' || v == 'en') currentLang = v; }
+
+/// Notifie le changement de langue, pour reconstruire
+/// l'application sans redémarrage. Point 2, 28 nov. 2026.
+final ValueNotifier<String> langueNotifier = ValueNotifier('fr');
+
+void setCurrentLang(String v) {
+  if (v == 'fr' || v == 'en') {
+    currentLang = v;
+    langueNotifier.value = v;
+  }
+}
 bool get isEn => currentLang == 'en';
 String tr(String frText) {
   if (!isEn) return frText;

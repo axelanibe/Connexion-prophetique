@@ -160,7 +160,7 @@ Future<int?> choisirIndicatif(
   return showModalBottomSheet<int>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: const Color(0xFFF4F6F9),
+    backgroundColor: const Color(0xFFF5F6FA),
     shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
     builder: (ctx) => StatefulBuilder(builder: (ctx, setS) {
@@ -174,7 +174,7 @@ Future<int?> choisirIndicatif(
             Text(tr('Indicatif'),
                 style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
-                    color: const Color(0xFF0F1C2E))),
+                    color: const Color(0xFF0B1F3A))),
             const SizedBox(height: 8),
             TextField(
               decoration: InputDecoration(
@@ -198,11 +198,11 @@ Future<int?> choisirIndicatif(
                               style: const TextStyle(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFF0F1C2E),
+                                  color: Color(0xFF0B1F3A),
                                   letterSpacing: 0.2)),
                           trailing: i == actuel
                               ? const Icon(Icons.check,
-                                  color: Color(0xFFB47B17))
+                                  color: Color(0xFF8A6A12))
                               : null,
                           onTap: () => Navigator.pop(ctx, i),
                         ),

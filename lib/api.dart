@@ -38,6 +38,14 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+/// Pièce jointe d'une démarche administrative, point 8,
+/// 28 nov. 2026 : nom et octets lus par le sélecteur de fichier.
+class PieceJointeDemarche {
+  const PieceJointeDemarche({required this.nom, required this.octets});
+  final String nom;
+  final List<int> octets;
+}
+
 class ApiClient {
   ApiClient({http.Client? client}) : _client = client ?? http.Client() {
     _authSession = AuthSession(
@@ -1025,11 +1033,15 @@ class ApiClient {
   /// Publication d'une story par la structure, POST /stories en
   /// multipart (photo compressée côté application, vidéo courte
   /// telle quelle). Réservé aux administrateurs côté serveur.
+  /// Verset facultatif, texte et référence, stockés sur la story
+  /// pour la lecture à voix haute dans la visionneuse.
   Future<Map<String, dynamic>> publierStory(
       {required List<int> bytes,
       required String filename,
       required String type,
-      String? etablissementId}) async {
+      String? etablissementId,
+      String? versetTexte,
+      String? versetReference}) async {
     Future<http.StreamedResponse> send(String? token) async {
       final req = http.MultipartRequest(
         'POST',
@@ -1037,6 +1049,12 @@ class ApiClient {
             '$kApiBaseUrl/stories?type=$type${etablissementId == null ? '' : '&etablissement_id=$etablissementId'}'),
       );
       if (token != null) req.headers['Authorization'] = 'Bearer $token';
+      if (versetTexte != null && versetTexte.trim().isNotEmpty) {
+        req.fields['verset_texte'] = versetTexte.trim();
+      }
+      if (versetReference != null && versetReference.trim().isNotEmpty) {
+        req.fields['verset_reference'] = versetReference.trim();
+      }
       req.files.add(
           http.MultipartFile.fromBytes('fichier', bytes, filename: filename));
       return req.send().timeout(const Duration(seconds: 120));
@@ -1059,6 +1077,59 @@ class ApiClient {
   /// Suppression d'une story par la structure, DELETE /stories/:id.
   Future<Map<String, dynamic>> supprimerStory(String id) =>
       _delete('/stories/$id');
+
+  /// Prier avec l'auteur d'une story, POST /stories/:id/prier.
+  /// Idempotent : une seule prière par membre et par story. Rend
+  /// le compteur et ai_je_prie.
+  Future<Map<String, dynamic>> prierStory(String id) =>
+      _post('/stories/$id/prier', {});
+
+  /// Prières d'une story, GET /stories/:id/prieres : compteur et
+  /// ai_je_prie. Lecture seule, sans écriture en base. Ne lève
+  /// jamais, la visionneuse montre le bouton sans compteur quand
+  /// la lecture échoue.
+  Future<Map<String, dynamic>> prieresStory(String id) async {
+    try {
+      final data = await _get('/stories/$id/prieres');
+      if (data is Map<String, dynamic>) return data;
+      return const {};
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  /// Réponse audio de prière privée, POST /stories/:id/reponse-audio
+  /// en multipart, 30 s au plus, remise seulement à l'auteur de
+  /// la story, jamais publique.
+  Future<Map<String, dynamic>> repondreAudioStory({
+    required String id,
+    required List<int> bytes,
+    required String filename,
+  }) async {
+    Future<http.StreamedResponse> send(String? token) async {
+      final req = http.MultipartRequest(
+        'POST',
+        Uri.parse('$kApiBaseUrl/stories/$id/reponse-audio'),
+      );
+      if (token != null) req.headers['Authorization'] = 'Bearer $token';
+      req.files.add(
+          http.MultipartFile.fromBytes('fichier', bytes, filename: filename));
+      return req.send().timeout(const Duration(seconds: 120));
+    }
+
+    var res = await send(_accessToken);
+    if (res.statusCode == 401 &&
+        _refreshToken != null &&
+        await refreshAccess()) {
+      res = await send(_accessToken);
+    }
+    final body = await res.stream.bytesToString();
+    if (res.statusCode < 200 || res.statusCode >= 300)
+      throw _error(res.statusCode, body, entetes: res.headers);
+    final data = jsonDecode(body);
+    if (data is Map<String, dynamic>) return data;
+    return {'data': data};
+  }
 
   /// Témoignages vidéo, 17 nov. 2026 : fil des témoignages approuvés,
   /// mes témoignages avec leur statut, et la file de modération pour
@@ -1848,6 +1919,135 @@ class ApiClient {
           String id, String statut) =>
       _patch('/entraide/$id', {'statut': statut});
 
+  /// Demandes d'aide privées à la structure, 9 points, point 3,
+  /// 28 nov. 2026 : la V2 rend l'aide privée, rien de public.
+  /// La route renvoie {demandes: [...]}, comme /entraide.
+  Future<List<Map<String, dynamic>>> fetchMesDemandesAide() async {
+    final data = await _get('/moi/demandes-aide');
+    if (data is Map<String, dynamic> && data['demandes'] is List) {
+      return (data['demandes'] as List).cast<Map<String, dynamic>>();
+    }
+    return const [];
+  }
+
+  Future<Map<String, dynamic>> demanderAide(
+          String motif, String description) =>
+      _post('/moi/demandes-aide', {'motif': motif, 'description': description});
+
+  Future<List<Map<String, dynamic>>> fetchDemandesAideAdmin() async {
+    final data = await _get('/admin/demandes-aide');
+    if (data is Map<String, dynamic> && data['demandes'] is List) {
+      return (data['demandes'] as List).cast<Map<String, dynamic>>();
+    }
+    return const [];
+  }
+
+  Future<Map<String, dynamic>> modifierStatutDemandeAide(
+    String id,
+    String statut, {
+    String? reponse,
+  }) =>
+      _patch('/admin/demandes-aide/$id', {
+        'statut': statut,
+        if (reponse != null) 'reponse': reponse,
+      });
+
+  /// Démarches administratives, 9 points, point 8, 28 nov. 2026.
+  /// Dépôt multipart, comme le témoignage : champs texte et
+  /// pièces jointes, 3 au plus, 5 Mo chacune côté serveur.
+  Future<Map<String, dynamic>> creerDemandeAdministrative({
+    required String type,
+    required String objet,
+    required String description,
+    bool urgente = false,
+    String? dateDebut,
+    String? dateFin,
+    List<PieceJointeDemarche> pieces = const [],
+  }) async {
+    Future<http.StreamedResponse> send(String? token) async {
+      final req = http.MultipartRequest(
+        'POST',
+        Uri.parse('$kApiBaseUrl/moi/demandes-administratives'),
+      );
+      if (token != null) req.headers['Authorization'] = 'Bearer $token';
+      req.fields['type'] = type;
+      req.fields['objet'] = objet;
+      req.fields['description'] = description;
+      req.fields['urgente'] = urgente ? '1' : '0';
+      if (dateDebut != null) req.fields['date_debut'] = dateDebut;
+      if (dateFin != null) req.fields['date_fin'] = dateFin;
+      for (final piece in pieces) {
+        req.files.add(http.MultipartFile.fromBytes(
+          'fichier',
+          piece.octets,
+          filename: piece.nom,
+        ));
+      }
+      return req.send().timeout(const Duration(seconds: 120));
+    }
+
+    var res = await send(_accessToken);
+    if (res.statusCode == 401 &&
+        _refreshToken != null &&
+        await refreshAccess()) {
+      res = await send(_accessToken);
+    }
+    final body = await res.stream.bytesToString();
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw _error(res.statusCode, body, entetes: res.headers);
+    }
+    final data = jsonDecode(body);
+    if (data is Map<String, dynamic>) return data;
+    return {'data': data};
+  }
+
+  Future<List<Map<String, dynamic>>> fetchMesDemandesAdministratives() async {
+    final data = await _get('/moi/demandes-administratives');
+    if (data is Map<String, dynamic> && data['demandes'] is List) {
+      return (data['demandes'] as List).cast<Map<String, dynamic>>();
+    }
+    return const [];
+  }
+
+  Future<List<Map<String, dynamic>>>
+      fetchDemandesAdministrativesAdmin() async {
+    final data = await _get('/admin/demandes-administratives');
+    if (data is Map<String, dynamic> && data['demandes'] is List) {
+      return (data['demandes'] as List).cast<Map<String, dynamic>>();
+    }
+    return const [];
+  }
+
+  Future<Map<String, dynamic>> modifierStatutDemandeAdministrative(
+    String id,
+    String statut, {
+    String? reponse,
+  }) =>
+      _patch('/admin/demandes-administratives/$id', {
+        'statut': statut,
+        if (reponse != null) 'reponse': reponse,
+      });
+
+  /// Octets d'une pièce jointe d'une démarche, pour son auteur
+  /// ou la structure.
+  Future<List<int>> telechargerPieceDemarche(
+      String demandeId, String fichierId) async {
+    final res = await _sendWithRefresh(
+      (headers) => _client
+          .get(
+            Uri.parse(
+              '$kApiBaseUrl/demandes-administratives/$demandeId/pieces/$fichierId',
+            ),
+            headers: headers,
+          )
+          .timeout(const Duration(seconds: 45)),
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw _error(res.statusCode, res.body, entetes: res.headers);
+    }
+    return res.bodyBytes;
+  }
+
   /// Supprimer un chapitre du replay, DELETE
   /// /admin/cultes-direct/:id/chapitres/:chapitreId.
   Future<Map<String, dynamic>> supprimerChapitreCulte(
@@ -1979,8 +2179,11 @@ class ApiClient {
     return data as Map<String, dynamic>;
   }
 
-  Future<Map<String, dynamic>> registerForEvent(String evenementId) async {
-    return _post('/evenements/$evenementId/inscription', {});
+  Future<Map<String, dynamic>> registerForEvent(
+    String evenementId, [
+    Map<String, dynamic>? corps,
+  ]) async {
+    return _post('/evenements/$evenementId/inscription', corps ?? {});
   }
 
   /// Facture PDF d'un paiement confirmé, côté serveur (octets PDF).
@@ -3010,6 +3213,15 @@ class ApiClient {
           String evenementId) =>
       _list('/admin/inscriptions?evenement_id=$evenementId');
 
+  /// Modifier ou retirer une inscription de camp, 9 points,
+  /// point 5, 28 nov. 2026, administrateurs seulement.
+  Future<Map<String, dynamic>> modifierInscriptionCamp(
+          String id, Map<String, dynamic> corps) =>
+      _patch('/admin/inscriptions/$id', corps);
+
+  Future<void> retirerInscriptionCamp(String id) =>
+      _delete('/admin/inscriptions/$id');
+
   /// Personnes hors système, correctif global 27 nov. 2026 :
   /// fiche personne sans compte application.
   Future<List<Map<String, dynamic>>> fetchPersonnesExternes() =>
@@ -3357,6 +3569,433 @@ class ApiClient {
     };
   }
 
+  // ---------------------------------------------------------------
+  // Module Comptabilité, 28 nov. 2026, lot client Flutter.
+  // Contrat /compta, montants en unités mineures entières.
+  // Les routes sont construites en parallèle côté serveur : si
+  // une route diffère à l'arrivée, l'écart est noté dans le
+  // rapport de lot, jamais deviné ici. Rejeu 401 par
+  // _sendWithRefresh, comme les autres appels authentifiés.
+  // ---------------------------------------------------------------
+
+  /// Envoi multipart /compta avec rejeu 401, même modèle que
+  /// uploadImage : champs texte plus un fichier en octets.
+  Future<Map<String, dynamic>> _postComptaMultipart(
+    String path,
+    Map<String, String> champs, {
+    List<int>? fichierOctets,
+    String? fichierNom,
+    String champFichier = 'justificatif',
+  }) async {
+    Future<http.StreamedResponse> send(String? token) async {
+      final req =
+          http.MultipartRequest('POST', Uri.parse('$kApiBaseUrl$path'));
+      if (token != null) req.headers['Authorization'] = 'Bearer $token';
+      req.fields.addAll(champs);
+      if (fichierOctets != null) {
+        req.files.add(http.MultipartFile.fromBytes(
+            champFichier, fichierOctets,
+            filename: fichierNom ?? 'justificatif'));
+      }
+      return req.send().timeout(const Duration(seconds: 120));
+    }
+
+    var res = await send(_accessToken);
+    if (res.statusCode == 401 &&
+        _refreshToken != null &&
+        await refreshAccess()) {
+      res = await send(_accessToken);
+    }
+    final body = await res.stream.bytesToString();
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw _error(res.statusCode, body, entetes: res.headers);
+    }
+    final data = jsonDecode(body);
+    if (data is Map<String, dynamic>) return data;
+    return {'data': data};
+  }
+
+  /// Octets d'un rapport /compta, GET avec rejeu 401, même
+  /// modèle que telechargerExport.
+  Future<List<int>> _getComptaOctets(String path) async {
+    final res = await _sendWithRefresh(
+      (headers) => _client
+          .get(Uri.parse('$kApiBaseUrl$path'), headers: headers)
+          .timeout(const Duration(seconds: 120)),
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw _error(res.statusCode, res.body, entetes: res.headers);
+    }
+    return res.bodyBytes;
+  }
+
+  String _comptaQuery(Map<String, String?> params) {
+    final remplis = <String, String>{};
+    params.forEach((k, v) {
+      if (v != null && v.isNotEmpty) remplis[k] = v;
+    });
+    if (remplis.isEmpty) return '';
+    return '?${remplis.entries.map((e) => '${e.key}=${Uri.encodeQueryComponent(e.value)}').join('&')}';
+  }
+
+  /// Liste /compta : le serveur enveloppe, {budgets: [...]},
+  /// {comptes: [...]}, {transactions: [...], total}, jamais
+  /// une liste nue. _list renverrait [] à chaque fois.
+  Future<List<Map<String, dynamic>>> _listCompta(
+      String path, String cle) async {
+    final data = await _get(path);
+    if (data is Map<String, dynamic>) {
+      final inner = data[cle];
+      if (inner is List) {
+        return inner
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      }
+    }
+    if (data is List) {
+      return data
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    }
+    return const [];
+  }
+
+  Future<Map<String, dynamic>> fetchComptaTableauDeBord(
+      {String? periode, String? departementId, String? deviseAffichage}) async {
+    final query = _comptaQuery({
+      'periode': periode,
+      'departement_id': departementId,
+      'devise_affichage': deviseAffichage,
+    });
+    final data = await _get('/compta/tableau-de-bord$query');
+    if (data is Map<String, dynamic>) return data;
+    return const {};
+  }
+
+  Future<Map<String, dynamic>> fetchComptaTransactions(
+      {String? recherche,
+      String? type,
+      String? statut,
+      String? devise,
+      String? departementId,
+      String? periode,
+      int page = 1,
+      int limite = 50}) async {
+    final query = _comptaQuery({
+      'recherche': recherche,
+      'type': type,
+      'statut': statut,
+      'devise': devise,
+      'departement_id': departementId,
+      'periode': periode,
+      'page': '$page',
+      'limite': '$limite',
+    });
+    final data = await _get('/compta/transactions$query');
+    if (data is Map<String, dynamic>) return data;
+    return const {'items': [], 'total': 0};
+  }
+
+  Future<Map<String, dynamic>> fetchComptaTransaction(String id) async {
+    final data = await _get('/compta/transactions/$id');
+    if (data is Map<String, dynamic>) return data;
+    return const {};
+  }
+
+  Future<Map<String, dynamic>> creerComptaRecette({
+    required int montantMinor,
+    required String devise,
+    required String categorie,
+    required String dateOperation,
+    String? departementId,
+    String? activite,
+    String? compteId,
+    required String libelle,
+    List<int>? justificatifOctets,
+    String? justificatifNom,
+  }) =>
+      _postComptaMultipart('/compta/recettes', {
+        'montant_minor': '$montantMinor',
+        'devise': devise,
+        'categorie': categorie,
+        'date_operation': dateOperation,
+        if (departementId != null && departementId.isNotEmpty)
+          'departement_id': departementId,
+        if (activite != null && activite.isNotEmpty) 'activite': activite,
+        if (compteId != null && compteId.isNotEmpty) 'compte_id': compteId,
+        'libelle': libelle,
+      },
+          fichierOctets: justificatifOctets,
+          fichierNom: justificatifNom);
+
+  Future<Map<String, dynamic>> creerComptaDepense({
+    required int montantMinor,
+    required String devise,
+    required String categorie,
+    required String dateOperation,
+    String? departementId,
+    String? activite,
+    String? compteId,
+    required String libelle,
+    String? beneficiaire,
+    required List<int> justificatifOctets,
+    required String justificatifNom,
+  }) =>
+      _postComptaMultipart('/compta/depenses', {
+        'montant_minor': '$montantMinor',
+        'devise': devise,
+        'categorie': categorie,
+        'date_operation': dateOperation,
+        if (departementId != null && departementId.isNotEmpty)
+          'departement_id': departementId,
+        if (activite != null && activite.isNotEmpty) 'activite': activite,
+        if (compteId != null && compteId.isNotEmpty) 'compte_id': compteId,
+        'libelle': libelle,
+        if (beneficiaire != null && beneficiaire.isNotEmpty)
+          'beneficiaire': beneficiaire,
+      },
+          fichierOctets: justificatifOctets,
+          fichierNom: justificatifNom);
+
+  Future<Map<String, dynamic>> validerComptaTransaction(
+          String id, int etape) =>
+      _post('/compta/transactions/$id/valider-$etape', {});
+
+  Future<Map<String, dynamic>> rejeterComptaTransaction(
+          String id, String motif) =>
+      _post('/compta/transactions/$id/rejeter', {'motif': motif});
+
+  Future<Map<String, dynamic>> payerComptaTransaction(String id) =>
+      _post('/compta/transactions/$id/payer', {});
+
+  Future<Map<String, dynamic>> creerComptaTransfert({
+    required String compteSourceId,
+    required String compteCibleId,
+    required int montantMinor,
+    required String devise,
+    required String libelle,
+  }) =>
+      _post('/compta/transferts', {
+        'compte_source_id': compteSourceId,
+        'compte_cible_id': compteCibleId,
+        'montant_minor': montantMinor,
+        'devise': devise,
+        'libelle': libelle,
+      });
+
+  Future<List<Map<String, dynamic>>> fetchComptaBudgets(
+          {String? periode, String? departementId}) =>
+      _listCompta(
+          '/compta/budgets${_comptaQuery({
+            'periode': periode,
+            'departement_id': departementId,
+          })}',
+          'budgets');
+
+  Future<Map<String, dynamic>> fetchComptaBudget(String id) async {
+    final data = await _get('/compta/budgets/$id');
+    if (data is Map<String, dynamic>) return data;
+    return const {};
+  }
+
+  Future<Map<String, dynamic>> creerComptaBudget(
+          Map<String, dynamic> corps) =>
+      _post('/compta/budgets', corps);
+
+  Future<Map<String, dynamic>> modifierComptaBudget(
+          String id, Map<String, dynamic> corps) =>
+      _patch('/compta/budgets/$id', corps);
+
+  Future<List<Map<String, dynamic>>> fetchComptaDepartements() =>
+      _listCompta('/compta/departements', 'departements');
+
+  Future<Map<String, dynamic>> fetchComptaDepartement(String id) async {
+    final data = await _get('/compta/departements/$id');
+    if (data is Map<String, dynamic>) return data;
+    return const {};
+  }
+
+  Future<List<Map<String, dynamic>>> fetchComptaComptes() =>
+      _listCompta('/compta/comptes', 'comptes');
+
+  Future<Map<String, dynamic>> fetchComptaCompte(String id) async {
+    final data = await _get('/compta/comptes/$id');
+    if (data is Map<String, dynamic>) return data;
+    return const {};
+  }
+
+  Future<Map<String, dynamic>> creerComptaCompte(
+          Map<String, dynamic> corps) =>
+      _post('/compta/comptes', corps);
+
+  Future<Map<String, dynamic>> rapprocherComptaCompte(
+    String compteId, {
+    required List<int> csvOctets,
+    required String csvNom,
+  }) =>
+      _postComptaMultipart('/compta/comptes/$compteId/rapprochement', {},
+          fichierOctets: csvOctets,
+          fichierNom: csvNom,
+          champFichier: 'releve');
+
+  Future<Map<String, dynamic>> fetchComptaRapprochement(String id) async {
+    final data = await _get('/compta/rapprochements/$id');
+    if (data is Map<String, dynamic>) return data;
+    return const {};
+  }
+
+  Future<Map<String, dynamic>> pointerComptaRapprochement(
+          String id, Map<String, dynamic> corps) =>
+      _post('/compta/rapprochements/$id/pointer', corps);
+
+  Future<List<Map<String, dynamic>>> fetchComptaJournal(
+          {String? journal, String? periode, int page = 1}) =>
+      _listCompta(
+          '/compta/journal${_comptaQuery({
+            'journal': journal,
+            'periode': periode,
+            'page': '$page',
+          })}',
+          'ecritures');
+
+  Future<List<Map<String, dynamic>>> fetchComptaGrandLivre(
+          {String? compteCode, String? periode}) =>
+      _listCompta(
+          '/compta/grand-livre${_comptaQuery({
+            'compte_code': compteCode,
+            'periode': periode,
+          })}',
+          'comptes');
+
+  Future<Map<String, dynamic>> fetchComptaBalance({String? periode}) async {
+    final data =
+        await _get('/compta/balance${_comptaQuery({'periode': periode})}');
+    if (data is Map<String, dynamic>) return data;
+    return const {};
+  }
+
+  Future<List<Map<String, dynamic>>> fetchComptaPlan() =>
+      _listCompta('/compta/plan', 'plan');
+
+  Future<Map<String, dynamic>> creerComptaPlan(
+          Map<String, dynamic> corps) =>
+      _post('/compta/plan', corps);
+
+  Future<Map<String, dynamic>> modifierComptaPlan(
+          String id, Map<String, dynamic> corps) =>
+      _patch('/compta/plan/$id', corps);
+
+  Future<Map<String, dynamic>> creerComptaEcriture(
+          Map<String, dynamic> corps) =>
+      _post('/compta/ecritures', corps);
+
+  Future<Map<String, dynamic>> extournerComptaEcriture(
+          String id, String motif) =>
+      _post('/compta/ecritures/$id/extourner', {'motif': motif});
+
+  Future<Map<String, dynamic>> fetchComptaEtat(
+    String nom, {
+    String? exercice,
+    String? periode,
+    String? devise,
+  }) async {
+    final query = _comptaQuery({
+      'exercice': exercice,
+      'periode': periode,
+      'devise': devise,
+    });
+    final data = await _get('/compta/etats/$nom$query');
+    if (data is Map<String, dynamic>) return data;
+    return const {};
+  }
+
+  Future<List<int>> telechargerComptaRapport(
+    String type, {
+    String? periode,
+    String? departementId,
+    String? activite,
+    String? devise,
+    String format = 'pdf',
+  }) =>
+      _getComptaOctets('/compta/rapports/$type${_comptaQuery({
+            'periode': periode,
+            'departement_id': departementId,
+            'activite': activite,
+            'devise': devise,
+            'format': format,
+          })}');
+
+  /// Devises : {devise_defaut, devise_reference, taux: [...]},
+  /// pas une liste. Le service construit la table.
+  Future<Map<String, dynamic>> fetchComptaDevises() async {
+    final data = await _get('/compta/devises');
+    if (data is Map<String, dynamic>) return data;
+    return const {};
+  }
+
+  Future<Map<String, dynamic>> creerComptaTaux(
+          Map<String, dynamic> corps) =>
+      _post('/compta/devises/taux', corps);
+
+  Future<Map<String, dynamic>> convertirCompta({
+    required int montantMinor,
+    required String deviseOrigine,
+    required String deviseCible,
+  }) async {
+    final data = await _get('/compta/devises/convertir${_comptaQuery({
+          'montant_minor': '$montantMinor',
+          'depuis': deviseOrigine,
+          'vers': deviseCible,
+        })}');
+    if (data is Map<String, dynamic>) return data;
+    return const {};
+  }
+
+  Future<List<Map<String, dynamic>>> fetchComptaAudit(
+          {String? periode, int page = 1}) =>
+      _listCompta(
+          '/compta/audit${_comptaQuery({
+            'periode': periode,
+            'page': '$page',
+          })}',
+          'audit');
+
+  Future<Map<String, dynamic>> fetchComptaParametres() async {
+    final data = await _get('/compta/parametres');
+    if (data is Map<String, dynamic>) return data;
+    return const {};
+  }
+
+  Future<Map<String, dynamic>> modifierComptaParametres(
+          Map<String, dynamic> corps) =>
+      _patch('/compta/parametres', corps);
+
+  Future<Map<String, dynamic>> cloturerComptaPeriode(String id) =>
+      _post('/compta/periodes/$id/cloturer', {});
+
+  Future<Map<String, dynamic>> creerComptaSoldesInitiaux(
+          Map<String, dynamic> corps) =>
+      _post('/compta/soldes-initiaux', corps);
+
+  Future<Map<String, dynamic>> importerComptaHistorique({
+    required List<int> csvOctets,
+    required String csvNom,
+  }) =>
+      _postComptaMultipart('/compta/import-historique', {},
+          fichierOctets: csvOctets, fichierNom: csvNom, champFichier: 'fichier');
+
+  Future<List<Map<String, dynamic>>> fetchComptaRoles() =>
+      _listCompta('/compta/roles', 'roles');
+
+  Future<Map<String, dynamic>> creerComptaRole(
+          Map<String, dynamic> corps) =>
+      _post('/compta/roles', corps);
+
+  Future<Map<String, dynamic>> supprimerComptaRole(String id) =>
+      _delete('/compta/roles/$id');
+
   /// Tableau de bord administrateur, correction de suivi
   /// 27 nov. 2026 : UNE seule lecture groupée, les 6 chiffres
   /// et la comptabilité du mois en cours, au lieu des 6 lectures
@@ -3411,6 +4050,22 @@ class ApiClient {
 
   Future<List<Map<String, dynamic>>> fetchMesSuivisScolaires() =>
       _list('/moi/suivis-scolaires');
+
+  /// Moyennes par matière d'un suivi, point 4, 28 nov. 2026.
+  Future<List<Map<String, dynamic>>> fetchMatieresSuivi(String suiviId) =>
+      _list('/admin/suivis-scolaires/$suiviId/matieres');
+
+  Future<List<Map<String, dynamic>>> fetchMesMatieresSuivi(
+          String suiviId) =>
+      _list('/moi/suivis-scolaires/$suiviId/matieres');
+
+  Future<Map<String, dynamic>> enregistrerMatiereSuivi(
+          String suiviId, Map<String, dynamic> corps) =>
+      _post('/admin/suivis-scolaires/$suiviId/matieres', corps);
+
+  Future<Map<String, dynamic>> retirerMatiereSuivi(
+          String suiviId, String matiereId) =>
+      _delete('/admin/suivis-scolaires/$suiviId/matieres/$matiereId');
   // Carte 126 tranche 6, 11 nov. 2026 : nominations actives du
   // membre, pour la rubrique « Mes responsabilités ».
   Future<List<Map<String, dynamic>>> fetchMesNominations() =>
@@ -3858,11 +4513,6 @@ class ApiClient {
   }) =>
       _post('/aide/demandes', {'motif': motif, 'message': message});
 
-  /// Mes demandes d'aide, statut et motif, la plus récente
-  /// d'abord.
-  Future<List<Map<String, dynamic>>> fetchMesDemandesAide() =>
-      _list('/aide/mes-demandes');
-
   /// File des demandes, pour le Bureau. Filtre par statut,
   /// ouvert, en cours ou résolu.
   Future<List<Map<String, dynamic>>> fetchFileAide({String? statut}) {
@@ -4048,11 +4698,14 @@ class ApiClient {
   }
 
   /// Déconnexion de tous les appareils, MO-1, 22 nov. 2026 :
-  /// révoque toutes les sessions du compte côté serveur, puis
-  /// l'appelant déconnecte aussi localement. Une erreur serveur
+  /// révoque toutes les sessions du compte côté serveur, sauf
+  /// celle de cet appareil, gardée par son jeton de
+  /// rafraîchissement, point 2, 28 nov. 2026. Une erreur serveur
   /// remonte à l'appelant, qui choisit d'afficher ou non.
   Future<void> deconnecterTous() async {
-    await _post('/auth/deconnecter-tous', {});
+    await _post('/auth/deconnecter-tous', {
+      if (_refreshToken != null) 'garder_jeton': _refreshToken,
+    });
   }
 }
 

@@ -33,6 +33,8 @@ import 'notifications.dart';
 import 'nouveau/cache_contenus.dart';
 import 'nouveau/page_abonnement.dart';
 import 'nouveau/racine.dart';
+import 'nouveau/reglages_appareil.dart';
+import 'nouveau/reglage_theme.dart';
 import 'nouveau/service_t9.dart';
 import 'push_notifications.dart';
 import 'responsive.dart';
@@ -108,7 +110,9 @@ Future<void> main() async {
     textSize.load(), // taille du texte de lecture, conservée sur l'appareil
     notifSettings.load(), // réglages des notifications par catégorie, sur l'appareil
     choixSons.charger(), // choix des sons, gardés sur l'appareil seulement
+    reglagesAppareil.load(), // son, vibration et sons dans l'application
     configService.load(), // version minimale en cache, repli hors ligne
+    reglageTheme.charger(), // thème clair ou sombre, gardé sur l'appareil
   ]);
   // Rôle administrateur, 22 nov. 2026 : dérivé du jeton restauré,
   // sans appel réseau, pour que l'entrée Espace structure soit
@@ -989,7 +993,8 @@ class ConnexionProphetiqueApp extends StatelessWidget {
         // Config de version, 16 nov. 2026 : la reconstruction suit
         // aussi configService, pour afficher l'écran de mise à jour
         // obligatoire dès que la synchronisation le déclenche.
-        listenable: Listenable.merge([textSize, app, configService]),
+        listenable: Listenable.merge(
+            [textSize, app, configService, langueNotifier]),
         // Responsive global, 4 nov. 2026 : base 360 px, adaptation
         // texte minimale. Les largeurs fixes existantes ne sont pas
         // converties, seuls les nouveaux widgets UX utilisent .h/.w,
@@ -1611,7 +1616,7 @@ class OuverturePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const bleu = Color(0xFF0F1C2E);
+    const bleu = Color(0xFF0B1F3A);
     final size = MediaQuery.of(context).size;
     final photoHeight = size.height * 0.55;
     // Pastille CP responsive, 1er nov. 2026 : 21 % de la largeur,
@@ -1636,7 +1641,7 @@ class OuverturePage extends StatelessWidget {
             // la photo en largeur ne remplit pas tout le cadre de
             // 55 %, le haut restant est du ciel, comme la maquette.
             Positioned.fill(
-              child: Container(color: const Color(0xFFF4F6F9)),
+              child: Container(color: const Color(0xFFF5F6FA)),
             ),
             // Photo de la maquette, 1er nov. 2026 : largeur
             // complète, jamais de coupe latérale, le texte reste
@@ -1704,7 +1709,7 @@ class OuverturePage extends StatelessWidget {
                           gradient: const LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: [Color(0xFF0F1C2E), Color(0xFF0F1C2E)],
+                            colors: [Color(0xFF0B1F3A), Color(0xFF0B1F3A)],
                           ),
                           borderRadius: BorderRadius.circular(hauteurBouton / 2),
                         ),
@@ -1801,7 +1806,7 @@ class _VagueOuverturePainter extends CustomPainter {
       ..close();
     final bluePaint = Paint()
       ..shader = const LinearGradient(
-        colors: [Color(0xFF0F1C2E), Color(0xFF0F1C2E)],
+        colors: [Color(0xFF0B1F3A), Color(0xFF0B1F3A)],
       ).createShader(Rect.fromLTWH(0, 0, w, h));
     canvas.drawPath(bluePath, bluePaint);
     // Bande or du bord supérieur, ondulée comme la maquette.
@@ -1813,7 +1818,7 @@ class _VagueOuverturePainter extends CustomPainter {
       ..quadraticBezierTo(w * 0.80, 0.68 * h, w * 0.55, 0.44 * h)
       ..quadraticBezierTo(w * 0.28, 0.10 * h, 0, 0.46 * h)
       ..close();
-    canvas.drawPath(goldPath, Paint()..color = const Color(0xFFE5C158));
+    canvas.drawPath(goldPath, Paint()..color = const Color(0xFFD4A72C));
     // Blanc du panneau sous le ruban.
     final whitePath = Path()
       ..moveTo(0, 0.86 * h)
@@ -1841,7 +1846,7 @@ class _SwooshHautPainter extends CustomPainter {
       ..lineTo(w * 0.80, 0)
       ..quadraticBezierTo(w * 0.66, h * 0.55, 0, h)
       ..close();
-    canvas.drawPath(bluePath, Paint()..color = const Color(0xFF0F1C2E));
+    canvas.drawPath(bluePath, Paint()..color = const Color(0xFF0B1F3A));
   }
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
@@ -1856,7 +1861,7 @@ class _ArcHautPainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
     final arcPaint = Paint()
-      ..color = const Color(0xFFE5C158)
+      ..color = const Color(0xFFD4A72C)
       ..style = PaintingStyle.stroke
       ..strokeWidth = h * 0.08
       ..strokeCap = StrokeCap.round;
@@ -1887,7 +1892,7 @@ class _DecorBasPainter extends CustomPainter {
       ).createShader(Rect.fromLTWH(0, h - 30, w, 30));
     canvas.drawRect(Rect.fromLTWH(0, h - 30, w, 30), veilPaint);
     final bluePaint = Paint()
-      ..color = const Color(0xFF0F1C2E)
+      ..color = const Color(0xFF0B1F3A)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 12
       ..strokeCap = StrokeCap.round;
@@ -2675,7 +2680,7 @@ String nomCompletMajuscules(String nom) {
   return nom.trim().replaceAll(RegExp(r'\s+'), ' ').toUpperCase();
 }
 
-// Profil : l'or foncé 0xFFB47B17 est conservé ici, exception palette
+// Profil : l'or foncé 0xFF8A6A12, palette de la maquette, sans exception
 // du 5 nov. 2026, comme pour Modifier mes infos.
 class _ProfilePageState extends State<ProfilePage> {
   @override
@@ -2875,7 +2880,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         for (final f in filtered)
                           ListTile(
                             title: Text(f, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Cp.navy, letterSpacing: 0.2)),
-                            trailing: f == _fonctionChoisie ? const Icon(Icons.check, color: const Color(0xFFB47B17)) : null,
+                            trailing: f == _fonctionChoisie ? const Icon(Icons.check, color: const Color(0xFF8A6A12)) : null,
                             onTap: () => Navigator.pop(ctx, f),
                           ),
                       ]),
@@ -3237,10 +3242,10 @@ class _ProfilePageState extends State<ProfilePage> {
         // fonction dans la liste retire aussi ce choix.
         Card(
           child: ListTile(
-            leading: const Icon(Icons.workspace_premium_outlined, color: const Color(0xFFB47B17)),
+            leading: const Icon(Icons.workspace_premium_outlined, color: const Color(0xFF8A6A12)),
             title: Text(tr('Devenir partenaire'), style: TextStyle(fontWeight: _fonctionChoisie == 'Plateforme' ? FontWeight.w800 : FontWeight.w600, color: Cp.navy)),
             subtitle: Text(tr('Publier vos enseignements, 100 000 FCFA par an, validation par la structure.')),
-            trailing: _fonctionChoisie == 'Plateforme' ? const Icon(Icons.check_circle_outlined, color: const Color(0xFFB47B17)) : null,
+            trailing: _fonctionChoisie == 'Plateforme' ? const Icon(Icons.check_circle_outlined, color: const Color(0xFF8A6A12)) : null,
             onTap: () => setState(() => _fonctionChoisie = _fonctionChoisie == 'Plateforme' ? null : 'Plateforme'),
           ),
         ),

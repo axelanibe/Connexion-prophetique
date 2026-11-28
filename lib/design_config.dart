@@ -85,10 +85,10 @@ class DesignConfig {
   });
 
   factory DesignConfig.defaults() => DesignConfig(
-        bleuNuit: const Color(0xFF0F1C2E),
-        or: const Color(0xFFE5C158),
-        orFonce: const Color(0xFFB47B17),
-        fond: const Color(0xFFF4F6F9),
+        bleuNuit: const Color(0xFF0B1F3A),
+        or: const Color(0xFFD4A72C),
+        orFonce: const Color(0xFF8A6A12),
+        fond: const Color(0xFFF5F6FA),
         titreVieSpirituelle: 'Ma vie spirituelle',
         titreExplorer: 'Explorer',
         titreDecouvrir: 'Découvrir',

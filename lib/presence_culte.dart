@@ -23,10 +23,10 @@ import 'api.dart';
 import 'i18n.dart';
 
 // Palette de l'application, mêmes valeurs que HomeWeb.
-const _nuit = Color(0xFF0F1C2E);
-const _fond = Color(0xFFF4F6F9);
+const _nuit = Color(0xFF0B1F3A);
+const _fond = Color(0xFFF5F6FA);
 const _grisTexte = Color(0xFF5E687C);
-const _or = Color(0xFFE5C158);
+const _or = Color(0xFFD4A72C);
 const _rouge = Color(0xFFE11D48);
 
 /// Cibles d'un J'aime ou d'un commentaire.

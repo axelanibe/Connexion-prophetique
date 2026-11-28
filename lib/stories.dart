@@ -14,17 +14,19 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 
 import 'api.dart';
+import 'audio.dart';
 import 'creation_story.dart';
 import 'i18n.dart';
 import 'magnetophone.dart';
 import 'temoignages.dart';
 
 // Palette de l'application, mêmes valeurs que HomeWeb.
-const _nuit = Color(0xFF0F1C2E);
-const _or = Color(0xFFE5C158);
+const _nuit = Color(0xFF0B1F3A);
+const _or = Color(0xFFD4A72C);
 const _grisTexte = Color(0xFF5E687C);
 
 /// Durée d'affichage d'une photo dans le lecteur : 5 secondes,
@@ -39,6 +41,8 @@ class Story {
     this.auteurNom = '',
     this.etablissementNom = '',
     this.expireLe,
+    this.versetTexte = '',
+    this.versetReference = '',
   });
 
   factory Story.fromJson(Map<String, dynamic> j) => Story(
@@ -48,6 +52,8 @@ class Story {
         auteurNom: (j['auteur_nom'] ?? '').toString(),
         etablissementNom: (j['etablissement_nom'] ?? '').toString(),
         expireLe: j['expire_le'] == null ? null : DateTime.tryParse(j['expire_le'].toString()),
+        versetTexte: (j['verset_texte'] ?? '').toString(),
+        versetReference: (j['verset_reference'] ?? '').toString(),
       );
 
   final String id;
@@ -56,6 +62,14 @@ class Story {
   final String auteurNom;
   final String etablissementNom;
   final DateTime? expireLe;
+
+  /// Verset joint à la story, texte et référence, pour la
+  /// lecture à voix haute. Vides quand la story n'en a pas.
+  final String versetTexte;
+  final String versetReference;
+
+  /// Vrai quand un verset est joint à la story.
+  bool get aVerset => versetTexte.trim().isNotEmpty;
 
   bool get estVideo => type == 'video';
 
@@ -67,6 +81,33 @@ class Story {
   /// Prénom de l'auteur, pour le libellé sous le cercle.
   String get prenomAuteur => auteurNom.isEmpty ? '' : auteurNom.split(' ').first;
 }
+
+/// Compteur de prières lu dans la réponse du serveur, GET
+/// /stories/:id/prieres ou POST /stories/:id/prier. Null quand
+/// la réponse ne le donne pas.
+int? compteurPrieresDepuis(Map<String, dynamic> data) {
+  final valeur = data['compteur'] ?? data['prieres'] ?? data['nombre'];
+  return (valeur as num?)?.toInt();
+}
+
+/// Vrai quand le serveur dit que le membre a déjà prié pour
+/// cette story.
+bool aiJePrieDepuis(Map<String, dynamic> data) {
+  final valeur = data['ai_je_prie'] ?? data['aiJePrie'];
+  return valeur == true;
+}
+
+/// Durée maximale d'une réponse audio de prière privée : 30 s.
+const dureeMaxReponseAudioStory = Duration(seconds: 30);
+
+/// Réponse audio de prière valable pour l'envoi : des octets,
+/// une durée réelle, 30 s au plus. Le minuteur de la feuille
+/// arrête à 30 s, ce garde-fou refuse un son trop long quand
+/// même.
+bool reponseAudioStoryValide(SonEnregistre son) =>
+    son.octets.isNotEmpty &&
+    son.dureeMs > 0 &&
+    son.dureeMs <= dureeMaxReponseAudioStory.inMilliseconds;
 
 /// La bande ne s'affiche que s'il y a des stories à voir ou
 /// un bouton de publication pour la structure. Sans story et
@@ -367,10 +408,19 @@ class _CercleStory extends StatelessWidget {
 /// vérifie le périmètre (un administrateur d'établissement ne
 /// supprime que ses stories).
 class StoryViewerPage extends StatefulWidget {
-  const StoryViewerPage({super.key, required this.stories, required this.index, required this.client});
+  const StoryViewerPage(
+      {super.key,
+      required this.stories,
+      required this.index,
+      required this.client,
+      this.enregistreurReponse});
   final List<Story> stories;
   final int index;
   final ApiClient client;
+
+  /// Enregistreur de la réponse audio injecté pour les tests,
+  /// celui de la plateforme sinon.
+  final EnregistreurAudio? enregistreurReponse;
 
   @override
   State<StoryViewerPage> createState() => _StoryViewerPageState();
@@ -380,18 +430,43 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
   late final PageController _controleur;
   late int _courant;
 
+  /// Progression de la story courante, 0 à 1, nourrie par la
+  /// vue : animation de 5 s pour une photo, position de lecture
+  /// pour une vidéo ou un audio.
+  final _progression = ValueNotifier<double>(0);
+
+  /// Vrai pendant la lecture du verset ou la réponse audio : la
+  /// story courante se met en pause, puis reprend.
+  bool _pause = false;
+
+  /// Lecture du verset en cours, pour le bouton Écouter.
+  bool _lectureVerset = false;
+
+  /// Prières de la story courante : compteur et déjà prié.
+  int? _compteurPrieres;
+  bool _aiJePrie = false;
+
+  /// Numéro de la lecture des prières en cours : une lecture
+  /// plus ancienne qui revient après un changement de story est
+  /// ignorée.
+  int _generationPrieres = 0;
+
   bool get _peutSupprimer =>
       widget.client.role == 'admin_general' || widget.client.role == 'admin_etablissement';
+
+  Story get _storyCourante => widget.stories[_courant];
 
   @override
   void initState() {
     super.initState();
     _courant = widget.index.clamp(0, widget.stories.length - 1);
     _controleur = PageController(initialPage: _courant);
+    _chargerPrieres();
   }
 
   @override
   void dispose() {
+    _progression.dispose();
     _controleur.dispose();
     super.dispose();
   }
@@ -402,6 +477,111 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
       return;
     }
     _controleur.animateToPage(index, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+  }
+
+  void _surChangementPage(int index) {
+    setState(() {
+      _courant = index;
+      _progression.value = 0;
+      _compteurPrieres = null;
+      _aiJePrie = false;
+    });
+    _chargerPrieres();
+  }
+
+  /// Prières de la story courante : état local d'abord, une
+  /// seule prière par membre et par story, puis lecture du
+  /// compteur côté serveur. Une lecture seule, sans écriture
+  /// en base.
+  Future<void> _chargerPrieres() async {
+    final generation = ++_generationPrieres;
+    final story = _storyCourante;
+    final prefs = await SharedPreferences.getInstance();
+    final local = prefs.getBool('story_prie_${story.id}') ?? false;
+    final data = await widget.client.prieresStory(story.id);
+    if (!mounted || generation != _generationPrieres) return;
+    final aiJePrie = local || aiJePrieDepuis(data);
+    if (aiJePrie && !local) {
+      unawaited(prefs.setBool('story_prie_${story.id}', true));
+    }
+    setState(() {
+      _aiJePrie = aiJePrie;
+      _compteurPrieres = compteurPrieresDepuis(data);
+    });
+  }
+
+  /// Prier avec l'auteur, une seule fois par membre et par
+  /// story. L'état local bloque le deuxième appui, le serveur
+  /// est idempotent. Le compteur vient de sa réponse.
+  Future<void> _prier() async {
+    if (_aiJePrie) return;
+    final story = _storyCourante;
+    try {
+      final data = await widget.client.prierStory(story.id);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('story_prie_${story.id}', true);
+      if (!mounted) return;
+      setState(() {
+        _aiJePrie = true;
+        _compteurPrieres =
+            compteurPrieresDepuis(data) ?? ((_compteurPrieres ?? 0) + 1);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('Impossible d’enregistrer ta prière.'))));
+    }
+  }
+
+  /// Verset lu à voix haute, synthèse de l'appareil, le verset
+  /// reste affiché pendant la lecture. La story se met en pause
+  /// et reprend à la fin. Un deuxième appui arrête la lecture.
+  Future<void> _ecouterVerset() async {
+    final story = _storyCourante;
+    if (!story.aVerset) return;
+    if (_lectureVerset) {
+      await verseTts.stop();
+      return;
+    }
+    setState(() {
+      _lectureVerset = true;
+      _pause = true;
+    });
+    final texte = story.versetReference.trim().isEmpty
+        ? story.versetTexte
+        : '${story.versetTexte} ${story.versetReference}';
+    final ok = await verseTts.speak(texte, isEn ? 'en' : 'fr');
+    if (!mounted) return;
+    setState(() {
+      _lectureVerset = false;
+      _pause = false;
+    });
+    if (!ok) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(audioFailureMessage())));
+    }
+  }
+
+  /// Réponse audio de prière privée, 30 s au plus, remise
+  /// seulement à l'auteur. La story se met en pause pendant
+  /// l'enregistrement et reprend à la fermeture.
+  Future<void> _repondreAudio() async {
+    setState(() => _pause = true);
+    final envoye = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (c) => _FeuilleReponseAudio(
+        storyId: _storyCourante.id,
+        client: widget.client,
+        enregistreur: widget.enregistreurReponse,
+      ),
+    );
+    if (!mounted) return;
+    setState(() => _pause = false);
+    if (envoye == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('Réponse envoyée à l’auteur.'))));
+    }
   }
 
   Future<void> _supprimer() async {
@@ -431,7 +611,7 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
 
   @override
   Widget build(BuildContext context) {
-    final story = widget.stories[_courant];
+    final story = _storyCourante;
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
@@ -440,11 +620,17 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
             PageView.builder(
               controller: _controleur,
               itemCount: widget.stories.length,
-              onPageChanged: (i) => setState(() => _courant = i),
+              onPageChanged: _surChangementPage,
               itemBuilder: (context, index) => _StoryVue(
-                key: ValueKey(widget.stories[index].id),
+                key: ValueKey(
+                    '${widget.stories[index].id}:${index == _courant}:${_pause}'),
                 story: widget.stories[index],
+                actif: index == _courant,
+                pause: _pause,
                 onTermine: () => _allerA(index + 1),
+                onProgression: (v) {
+                  if (index == _courant) _progression.value = v;
+                },
               ),
             ),
             // Toucher à gauche pour revenir, à droite pour avancer.
@@ -460,27 +646,27 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
               right: 12,
               child: Row(
                 children: [
-                  // Segments de progression : vus, en cours, à venir.
+                  // Segments de progression : vus, en cours animé,
+                  // à venir.
                   Expanded(
-                    child: Row(
-                      children: [
-                        for (var i = 0; i < widget.stories.length; i++) ...[
-                          if (i > 0) const SizedBox(width: 4),
-                          Expanded(
-                            child: Container(
-                              height: 3,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(2),
-                                color: i < _courant
-                                    ? Colors.white
+                    child: ValueListenableBuilder<double>(
+                      valueListenable: _progression,
+                      builder: (_, progression, __) => Row(
+                        children: [
+                          for (var i = 0; i < widget.stories.length; i++) ...[
+                            if (i > 0) const SizedBox(width: 4),
+                            Expanded(
+                              child: _SegmentProgression(
+                                remplissage: i < _courant
+                                    ? 1
                                     : i == _courant
-                                        ? Colors.white.withValues(alpha: 0.6)
-                                        : Colors.white.withValues(alpha: 0.3),
+                                        ? progression
+                                        : 0,
                               ),
                             ),
-                          ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -514,6 +700,94 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
                 ],
               ),
             ),
+            // Verset et actions, en bas : écouter le verset, prier
+            // avec l'auteur, répondre en audio. Pas de sélecteur
+            // de réactions, seulement ces trois boutons.
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 16,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (story.aVerset) ...[
+                    Text(
+                      '« ${story.versetTexte.trim()} »',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        shadows: [Shadow(blurRadius: 6, color: Colors.black54)],
+                      ),
+                    ),
+                    if (story.versetReference.trim().isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        story.versetReference.trim().toUpperCase(),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: _or,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: _ecouterVerset,
+                      icon: Icon(_lectureVerset ? Icons.stop : Icons.volume_up),
+                      label: Text(_lectureVerset
+                          ? tr('Arrêter la lecture')
+                          : tr('Écouter le verset')),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: _or,
+                        foregroundColor: _nuit,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _aiJePrie ? null : _prier,
+                          icon: const Icon(Icons.favorite_outline, size: 20),
+                          label: Text(
+                            _aiJePrie
+                                ? tr('Tu as prié${_compteurPrieres == null ? '' : ' · $_compteurPrieres'}')
+                                : tr('Prier avec l’auteur${_compteurPrieres == null ? '' : ' · $_compteurPrieres'}'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Colors.white70),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _repondreAudio,
+                          icon: const Icon(Icons.mic_outlined, size: 20),
+                          label: Text(
+                            tr('Répondre en audio'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Colors.white70),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -521,20 +795,71 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
   }
 }
 
+/// Un segment de la barre de progression : fond atténué, partie
+/// lue en blanc plein, largeur selon le remplissage, 0 à 1.
+class _SegmentProgression extends StatelessWidget {
+  const _SegmentProgression({required this.remplissage});
+  final double remplissage;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 3,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(2),
+        color: Colors.white.withValues(alpha: 0.3),
+      ),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: FractionallySizedBox(
+          widthFactor: remplissage.clamp(0.0, 1.0),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(2),
+              color: Colors.white,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Une story dans le lecteur : photo 5 secondes, vidéo lue
-/// jusqu'à sa fin, puis passage à la suivante.
+/// jusqu'à sa fin, puis passage à la suivante. Seule la story
+/// courante joue et avance, les voisines attendent. En pause,
+/// pendant la lecture du verset ou la réponse audio, rien ne
+/// joue et rien n'avance.
 class _StoryVue extends StatefulWidget {
-  const _StoryVue({super.key, required this.story, required this.onTermine});
+  const _StoryVue({
+    super.key,
+    required this.story,
+    required this.onTermine,
+    this.onProgression,
+    this.actif = true,
+    this.pause = false,
+  });
   final Story story;
   final VoidCallback onTermine;
+
+  /// Progression 0 à 1, pour la barre du lecteur.
+  final ValueChanged<double>? onProgression;
+
+  /// Vrai pour la story affichée, faux pour les voisines.
+  final bool actif;
+
+  /// Vrai pendant la lecture du verset ou la réponse audio.
+  final bool pause;
 
   @override
   State<_StoryVue> createState() => _StoryVueState();
 }
 
-class _StoryVueState extends State<_StoryVue> {
+class _StoryVueState extends State<_StoryVue>
+    with SingleTickerProviderStateMixin {
   Timer? _minuteur;
   Timer? _minuteurInitVideo;
+  AnimationController? _animationPhoto;
   VideoPlayerController? _controleurVideo;
   bool _erreurVideo = false;
 
@@ -551,6 +876,10 @@ class _StoryVueState extends State<_StoryVue> {
   @override
   void initState() {
     super.initState();
+    if (widget.actif && !widget.pause) _demarrer();
+  }
+
+  void _demarrer() {
     if (widget.story.estVideo) {
       // Délai d'initialisation, réécriture 22 nov. 2026 : une
       // vidéo dont l'adresse ne répond pas ne bloque jamais le
@@ -584,16 +913,31 @@ class _StoryVueState extends State<_StoryVue> {
         if (mounted) widget.onTermine();
       });
     } else {
-      _minuteur = Timer(dureeStoryPhoto, () {
-        if (mounted) widget.onTermine();
-      });
+      // Photo : la progression anime le segment, puis avance.
+      _animationPhoto = AnimationController(
+        vsync: this,
+        duration: dureeStoryPhoto,
+      )
+        ..addListener(() => widget.onProgression?.call(_animationPhoto!.value))
+        ..addStatusListener((etat) {
+          if (etat == AnimationStatus.completed && mounted) {
+            widget.onTermine();
+          }
+        })
+        ..forward();
     }
   }
 
   void _surveillerVideo() {
     final controleur = _controleurVideo;
     if (controleur == null || !controleur.value.isInitialized) return;
-    if (controleur.value.position >= controleur.value.duration && controleur.value.duration != Duration.zero) {
+    final duree = controleur.value.duration;
+    if (duree != Duration.zero) {
+      widget.onProgression?.call(
+          (controleur.value.position.inMilliseconds / duree.inMilliseconds)
+              .clamp(0.0, 1.0));
+    }
+    if (controleur.value.position >= duree && duree != Duration.zero) {
       controleur.removeListener(_surveillerVideo);
       widget.onTermine();
     }
@@ -603,6 +947,7 @@ class _StoryVueState extends State<_StoryVue> {
   void dispose() {
     _minuteur?.cancel();
     _minuteurInitVideo?.cancel();
+    _animationPhoto?.dispose();
     _controleurVideo?.removeListener(_surveillerVideo);
     _controleurVideo?.dispose();
     super.dispose();
@@ -630,8 +975,15 @@ class _StoryVueState extends State<_StoryVue> {
                 duree: Duration.zero,
                 couleur: Colors.white,
                 couleurTexte: Colors.white70,
-                lectureAuto: true,
+                lectureAuto: widget.actif && !widget.pause,
                 onTermine: widget.onTermine,
+                onPosition: (position, total) {
+                  if (total > Duration.zero) {
+                    widget.onProgression?.call(
+                        (position.inMilliseconds / total.inMilliseconds)
+                            .clamp(0.0, 1.0));
+                  }
+                },
               ),
             ],
           ),
@@ -670,6 +1022,273 @@ class _StoryVueState extends State<_StoryVue> {
           progression == null ? enfant : const Center(child: CircularProgressIndicator(color: Colors.white)),
       errorBuilder: (_, __, ___) => const Center(
         child: Icon(Icons.broken_image_outlined, color: Colors.white54, size: 48),
+      ),
+    );
+  }
+}
+
+/// Réponse audio de prière privée, 30 s au plus, remise
+/// seulement à l'auteur de la story, jamais publique.
+/// Enregistrement avec forme d'onde et durée, réécoute avant
+/// envoi, arrêt automatique à 30 s.
+class _FeuilleReponseAudio extends StatefulWidget {
+  const _FeuilleReponseAudio({
+    required this.storyId,
+    required this.client,
+    this.enregistreur,
+  });
+
+  final String storyId;
+  final ApiClient client;
+  final EnregistreurAudio? enregistreur;
+
+  @override
+  State<_FeuilleReponseAudio> createState() => _FeuilleReponseAudioState();
+}
+
+class _FeuilleReponseAudioState extends State<_FeuilleReponseAudio> {
+  EnregistreurAudio? _enregistreur;
+  SonEnregistre? _son;
+  bool _enregistrement = false;
+  bool _envoiEnCours = false;
+  Timer? _chrono;
+  final _chronoMesure = Stopwatch();
+  Duration _duree = Duration.zero;
+  List<double> _niveaux = [];
+  StreamSubscription<double>? _abonnementNiveaux;
+  String? _message;
+
+  @override
+  void dispose() {
+    _chrono?.cancel();
+    _abonnementNiveaux?.cancel();
+    _enregistreur?.liberer();
+    super.dispose();
+  }
+
+  Future<void> _basculerEnregistrement() async {
+    if (_enregistrement) {
+      await _arreter();
+      return;
+    }
+    final enregistreur =
+        widget.enregistreur ?? EnregistreurAudioRecord();
+    _enregistreur = enregistreur;
+    bool demarre;
+    try {
+      demarre = await enregistreur.demarrer();
+    } catch (_) {
+      demarre = false;
+    }
+    if (!demarre || !mounted) {
+      final concret = enregistreur is EnregistreurAudioRecord
+          ? enregistreur.derniereErreur
+          : null;
+      setState(() => _message = concret ??
+          tr('Microphone indisponible. Autorise le micro puis réessaie.'));
+      return;
+    }
+    _niveaux = [];
+    _abonnementNiveaux = enregistreur.niveaux.listen((niveau) {
+      _niveaux.add(niveau);
+      if (_niveaux.length > 600) {
+        _niveaux.removeRange(0, _niveaux.length - 600);
+      }
+      if (mounted) setState(() {});
+    });
+    _chronoMesure.reset();
+    _chronoMesure.start();
+    _chrono = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      if (_chronoMesure.elapsed >= dureeMaxReponseAudioStory) {
+        _arreter();
+        return;
+      }
+      setState(() => _duree = _chronoMesure.elapsed);
+    });
+    setState(() {
+      _enregistrement = true;
+      _duree = Duration.zero;
+      _son = null;
+      _message = null;
+    });
+  }
+
+  Future<void> _arreter() async {
+    _chrono?.cancel();
+    _chrono = null;
+    _chronoMesure.stop();
+    final son = await _enregistreur?.arreter();
+    _abonnementNiveaux?.cancel();
+    _abonnementNiveaux = null;
+    if (!mounted) return;
+    setState(() {
+      _enregistrement = false;
+      _duree = Duration.zero;
+      _niveaux = [];
+      if (son != null) _son = son;
+    });
+    if (son == null) {
+      setState(() => _message = tr('Enregistrement impossible. Réessaie.'));
+    }
+  }
+
+  Future<void> _envoyer() async {
+    final son = _son;
+    if (son == null || _envoiEnCours) return;
+    if (!reponseAudioStoryValide(son)) {
+      setState(() => _message = tr('Ta réponse dépasse 30 s. Enregistre une réponse plus courte.'));
+      return;
+    }
+    setState(() {
+      _envoiEnCours = true;
+      _message = null;
+    });
+    try {
+      await widget.client.repondreAudioStory(
+        id: widget.storyId,
+        bytes: son.octets,
+        filename: 'reponse-audio.${extensionDepuisMime(son.mime)}',
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _envoiEnCours = false);
+      setState(() => _message = e is ApiException
+          ? e.message
+          : tr('Impossible d’envoyer ta réponse.'));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final son = _son;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 16,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              tr('Répondre en audio'),
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              tr('30 s au plus. Seul l’auteur l’entendra.'),
+              style: const TextStyle(color: _grisTexte, fontSize: 13),
+            ),
+            const SizedBox(height: 16),
+            if (_enregistrement) ...[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: const BoxDecoration(
+                      color: Colors.red,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    formaterDureeMagnetophone(_duree),
+                    style: const TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              FormeOnde(niveaux: _niveaux, couleur: _nuit, hauteur: 48),
+              const SizedBox(height: 16),
+            ] else if (son != null) ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF4F6F9),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: LecteurAudio(
+                  chargerSource: () async => AudioSource.uri(
+                    Uri.dataFromBytes(son.octets, mimeType: son.mime),
+                  ),
+                  duree: Duration(milliseconds: son.dureeMs),
+                  couleur: _nuit,
+                  couleurTexte: _grisTexte,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: () => setState(() => _son = null),
+                icon: const Icon(Icons.delete_outlined),
+                label: Text(tr('Retirer l’audio')),
+              ),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 48,
+                    child: OutlinedButton.icon(
+                      onPressed: _envoiEnCours ? null : _basculerEnregistrement,
+                      icon: Icon(_enregistrement
+                          ? Icons.stop_circle_outlined
+                          : Icons.mic_outlined),
+                      label: Text(_enregistrement
+                          ? tr('Arrêter')
+                          : tr('Enregistrer')),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: SizedBox(
+                    height: 48,
+                    child: ElevatedButton(
+                      onPressed:
+                          son != null && !_envoiEnCours ? _envoyer : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _or,
+                        foregroundColor: _nuit,
+                      ),
+                      child: _envoiEnCours
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                color: _nuit,
+                                strokeWidth: 2.5,
+                              ),
+                            )
+                          : Text(
+                              tr('Envoyer'),
+                              style: const TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (_message != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                _message!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.red, fontSize: 13),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

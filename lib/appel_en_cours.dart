@@ -424,7 +424,7 @@ class BarreAppelEnCours extends StatelessWidget {
                   const Text(
                     'Revenir',
                     style: TextStyle(
-                      color: Color(0xFFE5C158),
+                      color: Color(0xFFD4A72C),
                       fontWeight: FontWeight.w800,
                       fontSize: 14,
                     ),
@@ -432,7 +432,7 @@ class BarreAppelEnCours extends StatelessWidget {
                   const SizedBox(width: 4),
                   const Icon(
                     Icons.keyboard_arrow_up,
-                    color: Color(0xFFE5C158),
+                    color: Color(0xFFD4A72C),
                     size: 20,
                   ),
                 ],

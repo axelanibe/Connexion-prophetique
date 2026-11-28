@@ -59,6 +59,7 @@ import 'api.dart';
 import 'appel_en_cours.dart';
 import 'choix_sons.dart';
 import 'notif_settings.dart';
+import 'nouveau/reglages_appareil.dart';
 import 'stockage_auth.dart';
 
 /// Clé de l'acceptation d'appel persistée à froid, carte 164 :
@@ -274,6 +275,34 @@ Future<void> recreerCanalMessages(String ressourceSon) async {
   } catch (_) {}
 }
 
+/// Recrée le canal général des notifications avec le son et
+/// la vibration du moment, point 2, 28 nov. 2026 : le changement
+/// agit tout de suite sur Android, comme le canal des messages.
+/// Un canal déjà créé ne se met jamais à jour, il faut le
+/// supprimer puis le recréer. Un échec ne bloque jamais la suite.
+Future<void> recreerCanalNotifications() async {
+  try {
+    final plugin = FlutterLocalNotificationsPlugin();
+    const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+    await plugin.initialize(const InitializationSettings(android: androidInit));
+    final android = plugin
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>();
+    if (android == null) return;
+    await android.deleteNotificationChannel('push_connexion');
+    await android.createNotificationChannel(
+      AndroidNotificationChannel(
+        'push_connexion',
+        'Notifications poussées',
+        description: 'Notifications poussées de CONNEXION PROPHÉTIQUE',
+        importance: Importance.high,
+        playSound: reglagesAppareil.sonNotifications,
+        enableVibration: reglagesAppareil.vibration,
+      ),
+    );
+  } catch (_) {}
+}
+
 /// Gestionnaire d'arrière-plan, obligatoirement en haut niveau, pour
 /// les messages de données seuls. Les messages avec champ
 /// notification sont affichés par Android lui-même quand
@@ -369,6 +398,9 @@ Future<void> pushBackgroundHandler(RemoteMessage message) async {
           estMessage ? 'Messages' : 'Notifications poussées',
           importance: Importance.high,
           priority: Priority.high,
+          // Point 2, 28 nov. 2026 : son et vibration du moment.
+          playSound: reglagesAppareil.sonNotifications,
+          enableVibration: reglagesAppareil.vibration,
         ),
       ),
       payload: jsonEncode(message.data),
@@ -528,13 +560,14 @@ class PushNotifications {
           .resolvePlatformSpecificImplementation<
               AndroidFlutterLocalNotificationsPlugin>()
           ?.createNotificationChannel(
-            const AndroidNotificationChannel(
+            AndroidNotificationChannel(
               'push_connexion',
               'Notifications poussées',
               description:
                   'Notifications poussées de CONNEXION PROPHÉTIQUE',
               importance: Importance.high,
-              playSound: true,
+              playSound: reglagesAppareil.sonNotifications,
+              enableVibration: reglagesAppareil.vibration,
             ),
           );
     } catch (_) {
