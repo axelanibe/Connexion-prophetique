@@ -558,4 +558,37 @@ test('appel : sonnerie expirée et en cours ancien ne bloquent plus', async () =
   await post(`/messagerie/appels/${apresEnCours.data.id}/signaux`, { type: 'annule', contenu: {} }, comptes.jetonC);
 });
 
+test('appel : appels manqués du même appelant, une seule notification dans la cloche', async () => {
+  // Paire neuve, C appelle A : A n'a jamais été appelé avant,
+  // sa cloche ne porte donc aucune notification d'appel.
+  const conv = await post('/messagerie/conversations', { type: 'directe', participant_member_ids: [comptes.a.membreId] }, comptes.jetonC);
+  assert.equal(conv.statut, 201, `conversation directe C vers A : ${JSON.stringify(conv.data)}`);
+  const compterAppelsEntrants = async () => {
+    const cloche = await get('/notifications', comptes.jetonA);
+    assert.equal(cloche.statut, 200);
+    return cloche.data.notifications.filter((n) => n.type === 'appel_entrant' && n.lien_type === 'appel');
+  };
+  const appelerEtRefuser = async () => {
+    const cree = await post(`/messagerie/conversations/${conv.data.id}/appels`, { type: 'audio' }, comptes.jetonC);
+    assert.equal(cree.statut, 201, `appel créé, le téléphone sonne quand même : ${JSON.stringify(cree.data)}`);
+    const refuse = await post(`/messagerie/appels/${cree.data.id}/signaux`, { type: 'refuse', contenu: {} }, comptes.jetonA);
+    assert.equal(refuse.statut, 201, 'appel refusé, donc manqué');
+  };
+  await appelerEtRefuser();
+  let notifs = await compterAppelsEntrants();
+  assert.equal(notifs.length, 1, 'premier appel manqué : une notification');
+  assert.equal(notifs[0].lue, false, 'notification non lue');
+  // Deuxième appel manqué du même appelant : la cloche ne
+  // gagne pas de ligne, l'appel est bien créé, 201.
+  await appelerEtRefuser();
+  notifs = await compterAppelsEntrants();
+  assert.equal(notifs.length, 1, 'deuxième appel manqué du même appelant : toujours une seule notification');
+  // Une fois lue, un nouvel appel manqué rouvre une ligne.
+  const lue = await post(`/notifications/${notifs[0].id}/lue`, {}, comptes.jetonA);
+  assert.equal(lue.statut, 200, 'notification marquée lue');
+  await appelerEtRefuser();
+  notifs = await compterAppelsEntrants();
+  assert.equal(notifs.length, 2, 'après lecture, nouvel appel manqué : une deuxième notification');
+});
+
 }

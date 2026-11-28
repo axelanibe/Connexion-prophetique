@@ -15,6 +15,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fileTypeFromBuffer } from 'file-type';
 
 import {
   DUREE_STORY_HEURES,
@@ -22,6 +23,9 @@ import {
   TAILLE_MAX_PHOTO_OCTETS,
   TAILLE_MAX_VIDEO_OCTETS,
   TAILLE_MAX_AUDIO_OCTETS,
+  DUREE_MAX_REPONSE_AUDIO_S,
+  LONGUEUR_MAX_VERSET_TEXTE,
+  LONGUEUR_MAX_VERSET_REFERENCE,
   TYPES_STORY,
   MIMES_PHOTO,
   MIMES_VIDEO,
@@ -31,19 +35,24 @@ import {
   hoteR2,
   cleStory,
   cleR2Valide,
+  cleReponseStoryAudio,
   DELAI_ENVOI_R2_MS,
   DELAI_SUPPRESSION_R2_MS,
   DELAI_LECTURE_R2_MS,
   dateExpirationStory,
   storyExpiree,
+  mp4AudioSeul,
   validerPublication,
   validerEnregistrementStory,
+  validerReponseAudio,
+  validerVersetStory,
   trouverDoublonRecent,
   urlSigneeR2,
   lireObjetR2,
   urlMediaStory,
   entetesSignesR2,
   formaterStoryPublique,
+  formaterReponseStoryAudio,
 } from '../src/stories.js';
 
 const CONFIG = {
@@ -266,6 +275,8 @@ test('formaterStoryPublique : seulement l’adresse signée, jamais la clé R2',
     url: 'https://exemple/abc?sig=1',
     auteur_nom: 'ANIBE AXEL',
     etablissement_nom: 'Céleste',
+    verset_texte: null,
+    verset_reference: null,
     cree_le: '2026-11-17T12:00:00.000Z',
     expire_le: '2026-11-18T12:00:00.000Z',
   });
@@ -326,4 +337,257 @@ test('câblage, carte 153 : GET /stories renvoie l’adresse API, la route media
   assert.ok(serveur.includes('urlMediaStory(CFG.publicBaseUrl, doublon.id)'), 'le doublon renvoie l’adresse API');
   assert.ok(serveur.includes('urlMediaStory(CFG.publicBaseUrl, cree.id)'), 'la création renvoie l’adresse API');
   assert.ok(serveur.includes('lireObjetR2(config, ligne.cle_r2)'), 'la route media lit R2 côté serveur');
+});
+
+// ── Piège 415, 28 nov. 2026 ──────────────────────────────────
+// Vrais fichiers MP4 construits à la main, boîte par boîte :
+// ftyp avec la marque, moov avec une piste par trak, chaque
+// piste avec son type dans hdlr, soun pour le son, vide pour
+// l'image. Aucun vrai son dedans, seule la structure compte
+// pour file-type et pour la lecture des pistes.
+function boiteMp4(type, contenu) {
+  const tete = Buffer.alloc(8);
+  tete.writeUInt32BE(contenu.length + 8, 0);
+  tete.write(type, 4, 'latin1');
+  return Buffer.concat([tete, contenu]);
+}
+function ftypMp4(marque) {
+  const contenu = Buffer.alloc(16);
+  contenu.write(marque, 0, 'latin1');
+  contenu.writeUInt32BE(0, 4);
+  contenu.write('isom', 8, 'latin1');
+  contenu.write('iso2', 12, 'latin1');
+  return boiteMp4('ftyp', contenu);
+}
+function hdlrMp4(typePiste) {
+  const contenu = Buffer.alloc(24);
+  contenu.write(typePiste, 8, 'latin1');
+  return boiteMp4('hdlr', contenu);
+}
+function trakMp4(typePiste) {
+  return boiteMp4('trak', boiteMp4('mdia', hdlrMp4(typePiste)));
+}
+function mp4Test(marque, pistes) {
+  return Buffer.concat([
+    ftypMp4(marque),
+    boiteMp4('moov', Buffer.concat(pistes.map(trakMp4))),
+  ]);
+}
+const MP4_AUDIO_ISOM = mp4Test('isom', ['soun']);
+const MP4_AUDIO_M4A = mp4Test('M4A ', ['soun']);
+const MP4_VIDEO_ISOM = mp4Test('isom', ['soun', 'vide']);
+const MP4_VIDEO_AVC1 = mp4Test('avc1', ['vide']);
+
+test('piège 415 : file-type version 20 lit isom en vidéo et M4A en audio', async () => {
+  const isom = await fileTypeFromBuffer(MP4_AUDIO_ISOM);
+  assert.equal(isom?.mime, 'video/mp4');
+  const m4a = await fileTypeFromBuffer(MP4_AUDIO_M4A);
+  assert.equal(m4a?.mime, 'audio/x-m4a');
+  const avc1 = await fileTypeFromBuffer(MP4_VIDEO_AVC1);
+  assert.equal(avc1?.mime, 'video/mp4');
+});
+
+test('mp4AudioSeul : vrai pour un audio seul, faux dès qu’une piste vidéo est là', () => {
+  assert.equal(mp4AudioSeul(MP4_AUDIO_ISOM), true);
+  assert.equal(mp4AudioSeul(MP4_AUDIO_M4A), true);
+  assert.equal(mp4AudioSeul(mp4Test('isom', ['soun', 'soun'])), true);
+  assert.equal(mp4AudioSeul(MP4_VIDEO_ISOM), false);
+  assert.equal(mp4AudioSeul(MP4_VIDEO_AVC1), false);
+  assert.equal(mp4AudioSeul(ftypMp4('isom')), false);
+  assert.equal(mp4AudioSeul(Buffer.alloc(0)), false);
+  assert.equal(mp4AudioSeul(Buffer.concat([ftypMp4('isom'), Buffer.from([0, 0, 0, 20, 109, 111, 111, 118])])), false);
+  assert.equal(mp4AudioSeul(null), false);
+  assert.equal(mp4AudioSeul('pas un tampon'), false);
+});
+
+test('validerPublication audio : MP4 audio seul accepté, MP4 avec vidéo refusé', () => {
+  assert.equal(
+    validerPublication({ type: 'audio', mime: 'video/mp4', tailleOctets: 1000, octets: MP4_AUDIO_ISOM }),
+    null,
+  );
+  assert.equal(
+    validerPublication({ type: 'audio', mime: 'video/mp4', tailleOctets: 1000, octets: MP4_AUDIO_M4A }),
+    null,
+  );
+  assert.deepEqual(
+    validerPublication({ type: 'audio', mime: 'video/mp4', tailleOctets: 1000, octets: MP4_VIDEO_ISOM }),
+    { statut: 415, message: 'Type de média non autorisé.' },
+  );
+  assert.deepEqual(
+    validerPublication({ type: 'audio', mime: 'video/mp4', tailleOctets: 1000, octets: MP4_VIDEO_AVC1 }),
+    { statut: 415, message: 'Type de média non autorisé.' },
+  );
+  assert.deepEqual(
+    validerPublication({ type: 'audio', mime: 'video/mp4', tailleOctets: 1000 }),
+    { statut: 415, message: 'Type de média non autorisé.' },
+  );
+  assert.equal(
+    validerPublication({ type: 'audio', mime: 'audio/mp4', tailleOctets: 10 * 1024 * 1024 }),
+    null,
+  );
+  assert.deepEqual(
+    validerPublication({ type: 'audio', mime: 'video/mp4', tailleOctets: 10 * 1024 * 1024 + 1, octets: MP4_AUDIO_ISOM }),
+    { statut: 413, message: 'Média trop volumineux.' },
+  );
+  assert.deepEqual(
+    validerPublication({ type: 'video', mime: 'video/mp4', tailleOctets: 1000, octets: MP4_VIDEO_ISOM }),
+    null,
+  );
+  assert.deepEqual(
+    validerPublication({ type: 'photo', mime: 'video/mp4', tailleOctets: 1000, octets: MP4_AUDIO_ISOM }),
+    { statut: 415, message: 'Type de média non autorisé.' },
+  );
+});
+
+// ── Verset sur la story, 28 nov. 2026 ────────────────────────
+test('validerVersetStory : facultatif, limites de longueur seulement', () => {
+  assert.equal(validerVersetStory({ versetTexte: null, versetReference: null }), null);
+  assert.equal(validerVersetStory({ versetTexte: 'Parole.', versetReference: 'Jean 3, 16' }), null);
+  assert.deepEqual(
+    validerVersetStory({ versetTexte: 'x'.repeat(LONGUEUR_MAX_VERSET_TEXTE + 1), versetReference: null }),
+    { statut: 400, message: 'Texte du verset trop long.' },
+  );
+  assert.deepEqual(
+    validerVersetStory({ versetTexte: null, versetReference: 'x'.repeat(LONGUEUR_MAX_VERSET_REFERENCE + 1) }),
+    { statut: 400, message: 'Référence du verset trop longue.' },
+  );
+  assert.equal(LONGUEUR_MAX_VERSET_TEXTE, 500);
+  assert.equal(LONGUEUR_MAX_VERSET_REFERENCE, 80);
+});
+
+test('validerEnregistrementStory : verset trop long refusé, verset bon accepté', () => {
+  const bon = {
+    type: 'audio',
+    cle: 'stories/abc.mp4',
+    mime: 'audio/mp4',
+    tailleOctets: 1000,
+    etablissementId: null,
+    expireLe: new Date(Date.now() + 24 * 60 * 60 * 1000),
+    versetTexte: 'Parole.',
+    versetReference: 'Jean 3, 16',
+  };
+  assert.equal(validerEnregistrementStory(bon), null);
+  assert.equal(validerEnregistrementStory({ ...bon, versetTexte: 'x'.repeat(501) }).statut, 400);
+  assert.equal(validerEnregistrementStory({ ...bon, versetReference: 'x'.repeat(81) }).statut, 400);
+  assert.equal(
+    validerEnregistrementStory({ ...bon, mime: 'video/mp4', octets: MP4_AUDIO_ISOM }),
+    null,
+  );
+  assert.equal(validerEnregistrementStory({ ...bon, mime: 'video/mp4', octets: MP4_VIDEO_ISOM }).statut, 415);
+});
+
+test('formaterStoryPublique : verset présent ou null, jamais la clé R2', () => {
+  const ligne = {
+    id: '11111111-1111-1111-1111-111111111111',
+    type: 'audio',
+    cle_r2: 'stories/abc.mp4',
+    cree_le: new Date('2026-11-17T12:00:00.000Z'),
+    expire_le: new Date('2026-11-18T12:00:00.000Z'),
+    auteur_nom: 'ANIBE AXEL',
+    etablissement_nom: 'Céleste',
+    verset_texte: 'Parole.',
+    verset_reference: 'Jean 3, 16',
+  };
+  const forme = formaterStoryPublique(ligne, 'https://exemple/abc?sig=1');
+  assert.equal(forme.verset_texte, 'Parole.');
+  assert.equal(forme.verset_reference, 'Jean 3, 16');
+  assert.equal('cle_r2' in forme, false);
+  const sansVerset = formaterStoryPublique({ ...ligne, verset_texte: undefined, verset_reference: undefined }, 'https://exemple/abc?sig=1');
+  assert.equal(sansVerset.verset_texte, null);
+  assert.equal(sansVerset.verset_reference, null);
+});
+
+// ── Réponse audio de prière, 28 nov. 2026 ────────────────────
+test('validerReponseAudio : 30 s et 10 Mo au plus, mêmes règles de type que les stories audio', () => {
+  assert.equal(DUREE_MAX_REPONSE_AUDIO_S, 30);
+  assert.equal(validerReponseAudio({ mime: 'audio/mp4', tailleOctets: 1000, dureeS: 30 }), null);
+  assert.equal(validerReponseAudio({ mime: 'audio/mpeg', tailleOctets: 1000, dureeS: 1 }), null);
+  assert.equal(
+    validerReponseAudio({ mime: 'video/mp4', tailleOctets: 1000, dureeS: 12, octets: MP4_AUDIO_ISOM }),
+    null,
+  );
+  assert.deepEqual(
+    validerReponseAudio({ mime: 'audio/mp4', tailleOctets: 1000, dureeS: 31 }),
+    { statut: 400, message: 'Durée de la réponse audio invalide, 30 secondes au plus.' },
+  );
+  assert.deepEqual(
+    validerReponseAudio({ mime: 'audio/mp4', tailleOctets: 1000, dureeS: 0 }).statut,
+    400,
+  );
+  assert.deepEqual(
+    validerReponseAudio({ mime: 'audio/mp4', tailleOctets: 1000, dureeS: 'vingt' }).statut,
+    400,
+  );
+  assert.deepEqual(
+    validerReponseAudio({ mime: 'audio/mp4', tailleOctets: 1000, dureeS: null }).statut,
+    400,
+  );
+  assert.deepEqual(
+    validerReponseAudio({ mime: 'video/mp4', tailleOctets: 1000, dureeS: 12, octets: MP4_VIDEO_ISOM }),
+    { statut: 415, message: 'Type de média non autorisé.' },
+  );
+  assert.deepEqual(
+    validerReponseAudio({ mime: 'image/jpeg', tailleOctets: 1000, dureeS: 12 }),
+    { statut: 415, message: 'Type de média non autorisé.' },
+  );
+  assert.deepEqual(
+    validerReponseAudio({ mime: 'audio/mp4', tailleOctets: 10 * 1024 * 1024 + 1, dureeS: 12 }),
+    { statut: 413, message: 'Média trop volumineux.' },
+  );
+});
+
+test('cleReponseStoryAudio : dossier stories/reponses, extension du type réel, unique', () => {
+  assert.match(cleReponseStoryAudio('audio/mp4'), /^stories\/reponses\/[0-9a-f-]{36}\.mp4$/);
+  assert.equal(cleReponseStoryAudio('audio/mpeg').endsWith('.mp3'), true);
+  assert.equal(cleReponseStoryAudio('video/webm').endsWith('.webm'), true);
+  assert.equal(cleR2Valide(cleReponseStoryAudio('audio/mp4')), true);
+  assert.notEqual(cleReponseStoryAudio('audio/mp4'), cleReponseStoryAudio('audio/mp4'));
+});
+
+test('formaterReponseStoryAudio : seulement l’adresse API, jamais la clé R2', () => {
+  const ligne = {
+    id: '22222222-2222-2222-2222-222222222222',
+    story_id: '11111111-1111-1111-1111-111111111111',
+    auteur_nom: 'ANIBE AXEL',
+    duree_s: 12,
+    cree_le: new Date('2026-11-28T12:00:00.000Z'),
+    cle_r2: 'stories/reponses/abc.mp4',
+  };
+  const forme = formaterReponseStoryAudio(ligne, 'https://exemple/rep?sig=1');
+  assert.equal(forme.url, 'https://exemple/rep?sig=1');
+  assert.equal(forme.duree_s, 12);
+  assert.equal(forme.auteur_nom, 'ANIBE AXEL');
+  assert.equal('cle_r2' in forme, false);
+});
+
+// ── Câblage des nouvelles routes, 28 nov. 2026 ───────────────
+test('câblage prières et réponses audio : routes, tables, idempotence, lecture sans écriture', () => {
+  const dossier = path.dirname(fileURLToPath(import.meta.url));
+  const serveur = fs.readFileSync(path.join(dossier, '..', 'server.js'), 'utf8');
+  assert.ok(serveur.includes("app.post('/stories/:id/prier'"), 'la route prier existe');
+  assert.ok(serveur.includes("app.get('/stories/:id/prieres'"), 'la route prieres existe');
+  assert.ok(serveur.includes("app.post('/stories/:id/reponse-audio'"), 'la route reponse audio existe');
+  assert.ok(serveur.includes("app.get('/stories/:id/reponses-audio'"), 'la liste des réponses existe');
+  assert.ok(serveur.includes("app.get('/stories/reponses/:id/media'"), 'la lecture d’une réponse existe');
+  assert.ok(serveur.includes('ON CONFLICT (story_id, membre_id) DO NOTHING'), 'la prière est idempotente');
+  assert.ok(serveur.includes('CREATE TABLE IF NOT EXISTS prieres_story'), 'la table prieres_story existe');
+  assert.ok(serveur.includes('PRIMARY KEY (story_id, membre_id)'), 'un enregistrement par membre et par story');
+  assert.ok(serveur.includes('CREATE TABLE IF NOT EXISTS reponses_story_audio'), 'la table reponses_story_audio existe');
+  assert.ok(serveur.includes("CHECK (type IN ('photo', 'video', 'audio'))"), 'le type audio est autorisé en base');
+  assert.ok(serveur.includes('verset_texte'), 'le verset est stocké sur la story');
+  assert.ok(serveur.includes('verset_reference'), 'la référence du verset est stockée sur la story');
+  assert.ok(serveur.includes('compteursPrieresStory'), 'le compteur des prières est mis en cache');
+  assert.ok(serveur.includes("'story_reponse_audio'"), 'la notification de réponse audio existe');
+  assert.ok(serveur.includes('notifierClocheSeule('), 'la notification passe par le mécanisme existant');
+  // La lecture des prières ne fait que lire : aucun INSERT
+  // dans le bloc de la route GET /stories/:id/prieres.
+  const debut = serveur.indexOf("app.get('/stories/:id/prieres'");
+  const fin = serveur.indexOf("app.post('/stories/:id/reponse-audio'", debut);
+  assert.ok(debut > 0 && fin > debut, 'les deux routes se suivent');
+  assert.equal(serveur.slice(debut, fin).includes('INSERT INTO'), false);
+  // La réponse audio et sa lecture sont réservées à l'auteur
+  // de la story : 404 dans les autres cas.
+  const debutReponses = serveur.indexOf("app.get('/stories/:id/reponses-audio'");
+  const finReponses = serveur.indexOf("app.get('/stories/reponses/:id/media'", debutReponses);
+  assert.ok(serveur.slice(debutReponses, finReponses).includes('ligne.auteur_id !== req.user.mid'), 'la liste est réservée à l’auteur');
 });

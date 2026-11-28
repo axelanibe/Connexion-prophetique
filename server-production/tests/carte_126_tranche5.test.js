@@ -59,7 +59,10 @@ test('Carte 126 T5, suivi : gardes non strictes, point ouvert', () => {
   // Correctif global, 27 nov. 2026 : dix, plus l'inscription
   // au camp par un administrateur (phase 3) et l'export des
   // inscriptions (phase 4), mêmes gardes de camp.
-  assert.equal(serveur.split('obligatoire: true').length - 1, 10, 'obligatoire vrai sur les routes de camp, le suivi des versements et les fiches santé');
+  // 9 points, 28 nov. 2026 : douze, plus la modification et
+  // le retrait d'une inscription de camp (point 5), mêmes
+  // gardes de camp.
+  assert.equal(serveur.split('obligatoire: true').length - 1, 12, 'obligatoire vrai sur les routes de camp, le suivi des versements et les fiches santé');
 });
 
 test('Carte 126 T5, suivi : pas de règle de membre effectif, le membre est direct', () => {

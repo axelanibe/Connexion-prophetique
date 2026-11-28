@@ -134,3 +134,26 @@ test('B-13 : create-admin par variable d’environnement, jamais en argument', a
   const absent = (await client.query("SELECT id FROM utilisateurs WHERE lower(email) = lower($1)", [emailArg])).rows[0];
   assert.equal(absent, undefined, 'aucun compte n’est créé par la forme en argument');
 });
+
+// ── Tirets En chiffres, 28 nov. 2026 : trustProxy ────────────
+// Derrière la chaîne Cloudflare, req.ip vaut l'adresse du
+// client, donc le limiteur global de 120/min est par
+// utilisateur, pas partagé par tous. Preuve par le limiteur :
+// on épuise le compteur d'un client A derrière la chaîne, un
+// client B derrière la même chaîne passe encore. Sans le
+// correctif, req.ip vaut le pair immédiat pour tous, et B se
+// fait 429 aussi.
+test('trustProxy : derrière Cloudflare, req.ip vaut l’adresse du client', async () => {
+  const cf = '173.245.48.10';
+  const a = { 'x-forwarded-for': `203.0.113.7, ${cf}` };
+  const b = { 'x-forwarded-for': `198.51.100.9, ${cf}` };
+  let limite = false;
+  for (let i = 0; i < 130; i++) {
+    const r = await fetch(`${BASE}/sante`, { headers: a });
+    if (r.status === 429) { limite = true; break; }
+    assert.equal(r.status, 200);
+  }
+  assert.equal(limite, true, 'le compteur du client A finit par limiter en 429');
+  const rB = await fetch(`${BASE}/sante`, { headers: b });
+  assert.equal(rB.status, 200, 'le client B garde son propre compteur');
+});
