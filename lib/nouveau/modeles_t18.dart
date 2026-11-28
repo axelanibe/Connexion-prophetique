@@ -254,6 +254,7 @@ class EvenementAdmin {
 /// sort que par cette liste administrateur.
 class InscriptionCampAdmin {
   const InscriptionCampAdmin({
+    this.id = '',
     required this.nomComplet,
     required this.matricule,
     this.inscritLe,
@@ -261,6 +262,15 @@ class InscriptionCampAdmin {
     this.contactParent = '',
     this.badgeId = '',
     this.badgeNumero = 0,
+    this.participants = 1,
+    this.hebergement = 'sans',
+    this.repas = 'sans',
+    this.transport = 'propres_moyens',
+    this.versementsValides = 0,
+    this.montantPaye = 0,
+    this.montantRestant = 0,
+    this.prochainVersementNumero,
+    this.prochainVersementMontant,
     this.age,
     this.sexe = '',
     this.telephone = '',
@@ -278,6 +288,7 @@ class InscriptionCampAdmin {
     this.contactUrgenceTelephone = '',
     this.observations = '',
   });
+  final String id;
   final String nomComplet;
   final String matricule;
   final DateTime? inscritLe;
@@ -285,6 +296,15 @@ class InscriptionCampAdmin {
   final String contactParent;
   final String badgeId;
   final int badgeNumero;
+  final int participants;
+  final String hebergement;
+  final String repas;
+  final String transport;
+  final int versementsValides;
+  final int montantPaye;
+  final int montantRestant;
+  final int? prochainVersementNumero;
+  final int? prochainVersementMontant;
   final int? age;
   final String sexe;
   final String telephone;
@@ -304,6 +324,7 @@ class InscriptionCampAdmin {
 
   factory InscriptionCampAdmin.depuisJson(Map<String, dynamic> j) =>
       InscriptionCampAdmin(
+        id: (j['id'] ?? '').toString(),
         nomComplet: (j['nom_complet'] ?? '').toString(),
         matricule: (j['matricule'] ?? '').toString(),
         inscritLe: DateTime.tryParse((j['inscrit_le'] ?? '').toString()),
@@ -311,6 +332,17 @@ class InscriptionCampAdmin {
         contactParent: (j['contact_parent'] ?? '').toString(),
         badgeId: (j['badge_id'] ?? '').toString(),
         badgeNumero: (j['badge_numero'] as num?)?.toInt() ?? 0,
+        participants: (j['participants'] as num?)?.toInt() ?? 1,
+        hebergement: (j['hebergement'] ?? 'sans').toString(),
+        repas: (j['repas'] ?? 'sans').toString(),
+        transport: (j['transport'] ?? 'propres_moyens').toString(),
+        versementsValides: (j['versements_valides'] as num?)?.toInt() ?? 0,
+        montantPaye: (j['montant_paye'] as num?)?.toInt() ?? 0,
+        montantRestant: (j['montant_restant'] as num?)?.toInt() ?? 0,
+        prochainVersementNumero:
+            (j['prochain_versement_numero'] as num?)?.toInt(),
+        prochainVersementMontant:
+            (j['prochain_versement_montant'] as num?)?.toInt(),
         age: (j['age'] as num?)?.toInt(),
         sexe: (j['sexe'] ?? '').toString(),
         telephone: (j['telephone'] ?? '').toString(),
@@ -970,6 +1002,20 @@ const classesScolaires = [
   'Autre',
 ];
 
+/// Séries de Côte d'Ivoire, 9 points, point 4, 28 nov. 2026.
+const seriesCoteIvoire = [
+  'A1',
+  'A2',
+  'C',
+  'D',
+  'E',
+  'F1',
+  'F2',
+  'F3',
+  'G1',
+  'G2',
+];
+
 /// Un suivi scolaire, GET /admin/suivis-scolaires.
 class SuiviScolaire {
   const SuiviScolaire({
@@ -979,7 +1025,11 @@ class SuiviScolaire {
     required this.membreNom,
     required this.matricule,
     this.etablissement = '',
+    this.etablissementId = '',
     this.classe = '',
+    this.classeLibre = '',
+    this.serie = '',
+    this.rang,
     required this.anneeScolaire,
     this.moyenneT1,
     this.moyenneT2,
@@ -988,6 +1038,7 @@ class SuiviScolaire {
     this.examen = false,
     this.typeExamen = '',
     this.resultatExamen = '',
+    this.estEnfant = false,
   });
   final String id;
   final String membreId;
@@ -995,7 +1046,11 @@ class SuiviScolaire {
   final String membreNom;
   final String matricule;
   final String etablissement;
+  final String etablissementId;
   final String classe;
+  final String classeLibre;
+  final String serie;
+  final int? rang;
   final String anneeScolaire;
   final double? moyenneT1;
   final double? moyenneT2;
@@ -1005,8 +1060,20 @@ class SuiviScolaire {
   final String typeExamen;
   final String resultatExamen;
 
+  /// Vrai quand le suivi est celui d'un enfant du membre, vu
+  /// par le parent, route /moi.
+  final bool estEnfant;
+
   /// Vrai quand le suivi porte sur une personne hors système.
   bool get estExterne => personneExterneId.isNotEmpty;
+
+  /// Classe affichée : la classe libre quand la classe est Autre.
+  String get classeAffichee =>
+      classe == 'Autre' && classeLibre.isNotEmpty ? classeLibre : classe;
+
+  /// À accompagner : moyenne annuelle en dessous de 10 sur 20.
+  bool get aAccompagner =>
+      moyenneAnnuelle != null && moyenneAnnuelle! < 10;
 
   factory SuiviScolaire.depuisJson(Map<String, dynamic> j) => SuiviScolaire(
         id: (j['id'] ?? '').toString(),
@@ -1015,7 +1082,11 @@ class SuiviScolaire {
         membreNom: (j['membre_nom'] ?? '').toString(),
         matricule: (j['matricule'] ?? '').toString(),
         etablissement: (j['etablissement'] ?? '').toString(),
+        etablissementId: (j['etablissement_id'] ?? '').toString(),
         classe: (j['classe'] ?? '').toString(),
+        classeLibre: (j['classe_libre'] ?? '').toString(),
+        serie: (j['serie'] ?? '').toString(),
+        rang: (j['rang'] as num?)?.toInt(),
         anneeScolaire: (j['annee_scolaire'] ?? '').toString(),
         moyenneT1: (j['moyenne_t1'] as num?)?.toDouble(),
         moyenneT2: (j['moyenne_t2'] as num?)?.toDouble(),
@@ -1024,6 +1095,32 @@ class SuiviScolaire {
         examen: j['examen'] == true,
         typeExamen: (j['type_examen'] ?? '').toString(),
         resultatExamen: (j['resultat_examen'] ?? '').toString(),
+        estEnfant: j['est_enfant'] == true,
+      );
+}
+
+/// Une moyenne par matière, pour le bulletin, point 4.
+class MatiereScolaire {
+  const MatiereScolaire({
+    required this.id,
+    required this.matiere,
+    required this.moyenne,
+    this.coefficient = 1,
+    this.rang,
+  });
+  final String id;
+  final String matiere;
+  final double moyenne;
+  final double coefficient;
+  final int? rang;
+
+  factory MatiereScolaire.depuisJson(Map<String, dynamic> j) =>
+      MatiereScolaire(
+        id: (j['id'] ?? '').toString(),
+        matiere: (j['matiere'] ?? '').toString(),
+        moyenne: (j['moyenne'] as num?)?.toDouble() ?? 0,
+        coefficient: (j['coefficient'] as num?)?.toDouble() ?? 1,
+        rang: (j['rang'] as num?)?.toInt(),
       );
 }
 

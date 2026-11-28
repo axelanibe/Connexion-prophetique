@@ -14,6 +14,7 @@ import 'package:video_player/video_player.dart';
 
 import '../api.dart' show kApiBaseUrl;
 import '../magnetophone.dart';
+import 'icones_exactes.dart';
 import 'modeles_connexion.dart';
 import 'palette.dart';
 
@@ -210,12 +211,12 @@ class CartePublicationConnexion extends StatelessWidget {
                 tooltip: p.enregistre
                     ? 'Retirer des enregistrements'
                     : 'Enregistrer',
-                icon: Icon(
-                  p.enregistre ? LucideIcons.bookmark : LucideIcons.bookmark,
-                  color: p.enregistre
-                      ? PaletteNouvelle.orFonce
-                      : PaletteNouvelle.bleuNuit,
-                ),
+                icon: p.enregistre
+                    ? const IconeMarquePagePlein(taille: 24)
+                    : const Icon(
+                        LucideIcons.bookmark,
+                        color: PaletteNouvelle.bleuNuit,
+                      ),
                 onPressed: onEnregistrer,
               ),
               PopupMenuButton<String>(
@@ -464,7 +465,7 @@ class _TuileAudio extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFFF4F6F9),
+        color: const Color(0xFFF5F6FA),
         borderRadius: BorderRadius.circular(12),
       ),
       child: LecteurAudio(

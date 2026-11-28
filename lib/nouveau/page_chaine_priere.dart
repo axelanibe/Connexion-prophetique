@@ -4,6 +4,7 @@
 // les 3 temps sont les créneaux d'une heure 5 h, 12 h et 21 h.
 import 'package:flutter/material.dart';
 
+import 'anneau_priere.dart';
 import 'modeles_t9.dart';
 import 'palette.dart';
 import 'service_t9.dart';
@@ -26,6 +27,7 @@ class PageChainePriere extends StatefulWidget {
 class _PageChainePriereState extends State<PageChainePriere> {
   var _charge = false;
   var _enCours = false;
+  int? _heureChoisie;
 
   @override
   void initState() {
@@ -84,30 +86,75 @@ class _PageChainePriereState extends State<PageChainePriere> {
         Text(
           _jourTexte(DateTime.now()),
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.w800,
-            color: PaletteNouvelle.bleuNuit,
+            color: CouleursTheme.encre(context),
           ),
         ),
         Text(
           '$couverts temps couverts sur 3',
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.grey, fontSize: 14),
+          style: TextStyle(color: CouleursTheme.doux(context), fontSize: 14),
         ),
+        const SizedBox(height: 12),
+        if (s.creneaux.length == 24)
+          Center(
+            child: AnneauPriere(
+              creneaux: s.creneaux,
+              heureChoisie: _heureChoisie,
+              onChoisir: (heure) => setState(() => _heureChoisie = heure),
+            ),
+          ),
+        if (_heureChoisie != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            'Créneau choisi, ${libelleCreneau(_heureChoisie!)}. Il reste à le prendre.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: CouleursTheme.doux(context), fontSize: 13),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: _enCours
+                  ? null
+                  : () async {
+                      final heure = _heureChoisie!;
+                      final ok = await s.engagerCreneau(
+                        heure,
+                        deplacer: monCreneau != null,
+                      );
+                      if (!mounted) return;
+                      if (ok) {
+                        setState(() => _heureChoisie = null);
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Impossible pour le moment.'),
+                          ),
+                        );
+                      }
+                    },
+              child: Text(
+                monCreneau != null ? 'Déplacer ici' : 'Prendre ce créneau',
+              ),
+            ),
+          ),
+        ],
         if (monTemps != null) ...[
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: PaletteNouvelle.or.withValues(alpha: 0.15),
+              color: CouleursTheme.fondDoux(context),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.favorite,
-                  color: PaletteNouvelle.orFonce,
+                  color: CouleursTheme.orTexte(context),
                   size: 20,
                 ),
                 const SizedBox(width: 8),
@@ -167,15 +214,17 @@ class _TuileTemps extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
-      color: estMien ? const Color(0xFFFFF7E0) : Colors.white,
+      color: estMien
+          ? CouleursTheme.fondDoux(context)
+          : CouleursTheme.carte(context),
       child: ListTile(
         leading: Icon(
           creneau.estLibre ? Icons.schedule_outlined : Icons.favorite,
           color: estMien
-              ? PaletteNouvelle.orFonce
+              ? CouleursTheme.orTexte(context)
               : creneau.estLibre
-                  ? Colors.grey
-                  : PaletteNouvelle.bleuNuit,
+                  ? CouleursTheme.doux(context)
+                  : CouleursTheme.encre(context),
         ),
         title: Text('$nom, ${libelleCreneau(creneau.heure)}'),
         subtitle: Text(

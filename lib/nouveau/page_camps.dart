@@ -14,6 +14,7 @@ import '../api.dart';
 import 'modeles_t9.dart';
 import 'page_accueil.dart' show ActiviteAVenir;
 import 'page_chronogramme.dart';
+import 'page_inscription_camp.dart';
 import 'page_verification_paiement.dart';
 import 'paiement_carte.dart'
     show choisirMoyenPaiementFeuille, fcfa, ouvrirUrlPaiement;
@@ -90,6 +91,9 @@ class _PageCampsState extends State<PageCamps> {
     );
   }
 
+  /// Inscription au camp, 9 points, point 5 : le bouton
+  /// ouvre le formulaire en 3 étapes au lieu du POST
+  /// direct. Offrir ce camp reste un dialogue à part.
   Future<void> _sinscrire(ActiviteAVenir activite) async {
     if (_occupe) return;
     if (!api.isConnected) {
@@ -100,22 +104,17 @@ class _PageCampsState extends State<PageCamps> {
       _dire('Inscription impossible pour le moment.');
       return;
     }
-    setState(() => _occupe = true);
-    try {
-      await api.registerForEvent(activite.evenementId);
-      await widget.service.chargerGalerie();
-      if (!mounted) return;
-      setState(() => _occupe = false);
-      _dire('Inscription notée.');
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() => _occupe = false);
-      _dire(e.message);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _occupe = false);
-      _dire('Serveur injoignable. Inscription non enregistrée.');
-    }
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PageInscriptionCamp(
+          activite: activite,
+          onInscrit: () => widget.service.chargerGalerie(),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    await widget.service.chargerGalerie();
+    setState(() {});
   }
 
   /// Paiement d'un versement de camp, même circuit que la

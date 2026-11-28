@@ -16,6 +16,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../stories.dart' show StoriesStrip;
 import 'activites_venir.dart';
 import 'carte_quiz.dart';
+import 'grille.dart';
 import 'palette.dart';
 
 /// Verset de la Prière du jour, fourni par l'application.
@@ -121,6 +122,7 @@ class PageAccueil extends StatelessWidget {
     this.enEcoute = false,
     this.onEcouter,
     this.onPartager,
+    this.onVoirCarte,
     this.onOuvrirBible,
     this.quiz,
     this.onRepondre,
@@ -130,6 +132,7 @@ class PageAccueil extends StatelessWidget {
     this.onTemoignages,
     this.onCotisations,
     this.onParoleVivante,
+    this.onDonEntraide,
     this.cotisationChargee = false,
     this.cotisationPayee = false,
     this.cotisationEnAttente = false,
@@ -153,6 +156,9 @@ class PageAccueil extends StatelessWidget {
   final VoidCallback? onEcouter;
   final VoidCallback? onPartager;
 
+  /// Ouvre la carte image du verset, plein écran.
+  final VoidCallback? onVoirCarte;
+
   /// Ouvre Philippiens 4 dans la Bible.
   final VoidCallback? onOuvrirBible;
 
@@ -167,6 +173,9 @@ class PageAccueil extends StatelessWidget {
   final VoidCallback? onTemoignages;
   final VoidCallback? onCotisations;
   final VoidCallback? onParoleVivante;
+
+  /// Tuile Don et entraide, point 3, 28 nov. 2026.
+  final VoidCallback? onDonEntraide;
 
   /// Cotisation du mois en cours, T20 : chargée par la racine
   /// depuis l'historique des paiements, la carte ne s'affiche
@@ -196,67 +205,81 @@ class PageAccueil extends StatelessWidget {
     final verset = versetPriere;
     final quizActuel = quiz;
     final aVenir = activites.where((a) => !a.terminee).toList();
-    return ListView(
-      padding: EdgeInsets.fromLTRB(16, 16, 16, 24 + MediaQuery.paddingOf(context).bottom),
-      children: [
-        _BarreRecherche(onSearch: onSearch),
-        const SizedBox(height: 12),
-        bandeStories ?? const StoriesStrip(),
-        if (verset != null) ...[
-          _CartePriere(
-            verset: verset,
-            enEcoute: enEcoute,
-            onEcouter: onEcouter,
-            onPartager: onPartager,
-            onOuvrirBible: onOuvrirBible,
-          ),
-          const SizedBox(height: 24),
-        ],
-        if (quizActuel != null) ...[
-          CarteQuizAccueil(
-            quiz: quizActuel,
-            onRepondre: onRepondre,
-            onQuestionSuivante: onQuestionSuivante,
-            onRecommencer: onRecommencerQuiz,
-            estAdmin: quizEstAdmin,
-            onAjouterQuestion: onAjouterQuestionQuiz,
-            onGererQuestions: onGererQuestionsQuiz,
-          ),
-          const SizedBox(height: 24),
-        ],
-        const _TitreSection('Accès rapides'),
-        const SizedBox(height: 12),
-        _AccesRapides(
-          onStructure: onStructure,
-          onTemoignages: onTemoignages,
-          onCotisations: onCotisations,
-          onParoleVivante: onParoleVivante,
+    // Point 1, 28 nov. 2026 : grille unique, largeur plafonnée
+    // et centrée sur grand écran, écarts de section 16 px,
+    // titre et contenu 8 px, bas de page 16 px.
+    return ContenuCentre(
+      enfant: ListView(
+        padding: EdgeInsets.fromLTRB(
+          Grille.margePage,
+          Grille.margePage,
+          Grille.margePage,
+          Grille.basPage + MediaQuery.paddingOf(context).bottom,
         ),
-        // Correction de suivi, 27 nov. 2026 : quand la
-        // cotisation est payée, rien ne s'affiche. Le rappel
-        // ne part que par notification, quand elle n'est pas
-        // payée.
-        if (cotisationChargee && !cotisationPayee) ...[
-          const SizedBox(height: 12),
-          _CarteCotisation(
-            payee: cotisationPayee,
-            enAttente: cotisationEnAttente,
-            onPayer: onPayerCotisation,
+        children: [
+          _BarreRecherche(onSearch: onSearch),
+          const SizedBox(height: Grille.tuile),
+          bandeStories ?? const StoriesStrip(),
+          if (verset != null) ...[
+            _CartePriere(
+              verset: verset,
+              enEcoute: enEcoute,
+              onEcouter: onEcouter,
+              onPartager: onPartager,
+              onVoirCarte: onVoirCarte,
+              onOuvrirBible: onOuvrirBible,
+            ),
+            const SizedBox(height: Grille.section),
+          ],
+          if (quizActuel != null) ...[
+            CarteQuizAccueil(
+              quiz: quizActuel,
+              onRepondre: onRepondre,
+              onQuestionSuivante: onQuestionSuivante,
+              onRecommencer: onRecommencerQuiz,
+              estAdmin: quizEstAdmin,
+              onAjouterQuestion: onAjouterQuestionQuiz,
+              onGererQuestions: onGererQuestionsQuiz,
+            ),
+            const SizedBox(height: Grille.section),
+          ],
+          const _TitreSection('Accès rapides'),
+          const SizedBox(height: Grille.titreContenu),
+          _AccesRapides(
+            onStructure: onStructure,
+            onTemoignages: onTemoignages,
+            onCotisations: onCotisations,
+            onParoleVivante: onParoleVivante,
+            onDonEntraide: onDonEntraide,
           ),
+          // Correction de suivi, 27 nov. 2026 : quand la
+          // cotisation est payée, rien ne s'affiche. Le rappel
+          // ne part que par notification, quand elle n'est pas
+          // payée.
+          if (cotisationChargee && !cotisationPayee) ...[
+            const SizedBox(height: Grille.tuile),
+            _CarteCotisation(
+              payee: cotisationPayee,
+              enAttente: cotisationEnAttente,
+              onPayer: onPayerCotisation,
+            ),
+          ],
+          if (aVenir.isNotEmpty) ...[
+            // Point 9, 28 nov. 2026 : l'écart entre Accès
+            // rapides et Activités à venir passe de 36 px à 16 px.
+            const SizedBox(height: Grille.section),
+            _TitreSection('Activités à venir',
+                action: onVoirCamps == null
+                    ? null
+                    : TextButton(
+                        onPressed: onVoirCamps,
+                        child: const Text('Voir tout'),
+                      )),
+            const SizedBox(height: Grille.titreContenu),
+            ActivitesAVenir(activites: aVenir),
+          ],
         ],
-        if (aVenir.isNotEmpty) ...[
-          const SizedBox(height: 24),
-          _TitreSection('Activités à venir',
-              action: onVoirCamps == null
-                  ? null
-                  : TextButton(
-                      onPressed: onVoirCamps,
-                      child: const Text('Voir tout'),
-                    )),
-          const SizedBox(height: 12),
-          ActivitesAVenir(activites: aVenir),
-        ],
-      ],
+      ),
     );
   }
 }
@@ -275,8 +298,8 @@ class _TitreSection extends StatelessWidget {
       children: [
         Text(
           titre,
-          style: const TextStyle(
-            color: PaletteNouvelle.bleuNuit,
+          style: TextStyle(
+            color: CouleursTheme.encre(context),
             fontSize: 17,
             fontWeight: FontWeight.w800,
           ),
@@ -310,7 +333,7 @@ class _BarreRecherche extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       borderRadius: BorderRadius.circular(24),
       child: InkWell(
         borderRadius: BorderRadius.circular(24),
@@ -319,12 +342,15 @@ class _BarreRecherche extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFFE3E7EE)),
+            border: Border.all(color: CouleursTheme.ligne(context)),
           ),
-          child: const Row(children: [
-            Icon(LucideIcons.search, color: PaletteNouvelle.orFonce, size: 20),
-            SizedBox(width: 8),
-            Text('Rechercher…', style: TextStyle(color: Colors.grey, fontSize: 14)),
+          child: Row(children: [
+            Icon(LucideIcons.search,
+                color: CouleursTheme.orTexte(context), size: 20),
+            const SizedBox(width: 8),
+            Text('Rechercher…',
+                style: TextStyle(
+                    color: CouleursTheme.doux(context), fontSize: 14)),
           ]),
         ),
       ),
@@ -341,25 +367,24 @@ class _CartePriere extends StatelessWidget {
     required this.enEcoute,
     this.onEcouter,
     this.onPartager,
+    this.onVoirCarte,
     this.onOuvrirBible,
   });
   final VersetPriere verset;
   final bool enEcoute;
   final VoidCallback? onEcouter;
   final VoidCallback? onPartager;
+  final VoidCallback? onVoirCarte;
   final VoidCallback? onOuvrirBible;
-
-  /// Crème doré de la seconde partie de la carte.
-  static const _creme = Color(0xFFFAF3DC);
 
   @override
   Widget build(BuildContext context) {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: CouleursTheme.carte(context),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE3E7EE)),
+        border: Border.all(color: CouleursTheme.ligne(context)),
         boxShadow: [
           BoxShadow(
             color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.07),
@@ -376,10 +401,10 @@ class _CartePriere extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'PRIÈRE DU JOUR',
                   style: TextStyle(
-                    color: PaletteNouvelle.orFonce,
+                    color: CouleursTheme.orTexte(context),
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.5,
@@ -388,11 +413,11 @@ class _CartePriere extends StatelessWidget {
                 const SizedBox(height: 10),
                 Text(
                   verset.texte,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Public Sans',
                     fontFamilyFallback: ['Georgia', 'serif'],
                     fontStyle: FontStyle.italic,
-                    color: PaletteNouvelle.bleuNuit,
+                    color: CouleursTheme.encre(context),
                     fontSize: 17,
                     height: 1.4,
                   ),
@@ -406,19 +431,33 @@ class _CartePriere extends StatelessWidget {
                   ),
                   child: Text(
                     verset.reference,
-                    style: const TextStyle(
-                      color: PaletteNouvelle.orFonce,
+                    style: TextStyle(
+                      color: CouleursTheme.orTexte(context),
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
+                if (onVoirCarte != null) ...[
+                  const SizedBox(height: 8),
+                  GestureDetector(
+                    onTap: onVoirCarte,
+                    child: Text(
+                      'Voir la carte du verset',
+                      style: TextStyle(
+                        color: CouleursTheme.orTexte(context),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
           Container(height: 1, color: PaletteNouvelle.or.withValues(alpha: 0.35)),
           Container(
-            color: _creme,
+            color: CouleursTheme.fondDoux(context),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             child: Row(
               children: [
@@ -430,11 +469,11 @@ class _CartePriere extends StatelessWidget {
                     icon: Icon(
                       enEcoute ? LucideIcons.square : LucideIcons.headphones,
                       size: 16,
-                      color: PaletteNouvelle.bleuNuit,
+                      color: CouleursTheme.encre(context),
                     ),
                     label: Text(
                       enEcoute ? 'Arrêter' : 'Écouter',
-                      style: const TextStyle(color: PaletteNouvelle.bleuNuit, fontSize: 12, fontWeight: FontWeight.w700),
+                      style: TextStyle(color: CouleursTheme.encre(context), fontSize: 12, fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
@@ -443,10 +482,10 @@ class _CartePriere extends StatelessWidget {
                   child: TextButton.icon(
                     onPressed: onPartager,
                     style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
-                    icon: const Icon(LucideIcons.share2, size: 16, color: PaletteNouvelle.bleuNuit),
-                    label: const Text(
+                    icon: Icon(LucideIcons.share2, size: 16, color: CouleursTheme.encre(context)),
+                    label: Text(
                       'Partager',
-                      style: TextStyle(color: PaletteNouvelle.bleuNuit, fontSize: 12, fontWeight: FontWeight.w700),
+                      style: TextStyle(color: CouleursTheme.encre(context), fontSize: 12, fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
@@ -455,7 +494,7 @@ class _CartePriere extends StatelessWidget {
                   child: TextButton(
                     onPressed: onOuvrirBible,
                     style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Flexible(
@@ -463,11 +502,11 @@ class _CartePriere extends StatelessWidget {
                             'Ouvrir dans la Bible',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: PaletteNouvelle.bleuNuit, fontSize: 12, fontWeight: FontWeight.w700),
+                            style: TextStyle(color: CouleursTheme.encre(context), fontSize: 12, fontWeight: FontWeight.w700),
                           ),
                         ),
-                        SizedBox(width: 4),
-                        Icon(LucideIcons.arrowRight, size: 16, color: PaletteNouvelle.bleuNuit),
+                        const SizedBox(width: 4),
+                        Icon(LucideIcons.arrowRight, size: 16, color: CouleursTheme.encre(context)),
                       ],
                     ),
                   ),
@@ -482,20 +521,23 @@ class _CartePriere extends StatelessWidget {
 }
 
 /// Accès rapides, T20, design exact de la maquette : grille
-/// 2 colonnes, écart 11 px, chaque tuile est une carte blanche
-/// individuelle, bordure #e3e8f0, rayon 18 px, icône 44 px à
-/// gauche sur fond pastel, libellé 14,5 px gras à droite.
+/// 2 colonnes, chaque tuile est une carte blanche individuelle,
+/// bordure #e3e8f0, rayon 18 px, icône 44 px à gauche sur fond
+/// pastel, libellé 14,5 px gras à droite. Point 1, 28 nov.
+/// 2026 : écart 8 px, hauteur fixe 76 px, jamais un ratio.
 class _AccesRapides extends StatelessWidget {
   const _AccesRapides({
     this.onStructure,
     this.onTemoignages,
     this.onCotisations,
     this.onParoleVivante,
+    this.onDonEntraide,
   });
   final VoidCallback? onStructure;
   final VoidCallback? onTemoignages;
   final VoidCallback? onCotisations;
   final VoidCallback? onParoleVivante;
+  final VoidCallback? onDonEntraide;
 
   @override
   Widget build(BuildContext context) {
@@ -524,36 +566,43 @@ class _AccesRapides extends StatelessWidget {
         Color(0xFFFDF3D3),
         Color(0xFF8A6410),
       ),
+      const _TuileAcces(
+        LucideIcons.heartHandshake,
+        'Don et entraide',
+        Color(0xFFFDF3D3),
+        Color(0xFF8A6410),
+      ),
     ];
     final rappels = <VoidCallback?>[
       onStructure,
       onTemoignages,
       onCotisations,
       onParoleVivante,
+      onDonEntraide,
     ];
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
-        mainAxisSpacing: 11,
-        crossAxisSpacing: 11,
-        childAspectRatio: 2.35,
+        mainAxisSpacing: Grille.tuile,
+        crossAxisSpacing: Grille.tuile,
+        mainAxisExtent: Grille.hauteurTuileAcces,
       ),
       itemCount: tuiles.length,
       itemBuilder: (context, i) {
         final tuile = tuiles[i];
         return Material(
-          color: Colors.white,
+          color: CouleursTheme.carte(context),
           borderRadius: BorderRadius.circular(18),
           child: InkWell(
             borderRadius: BorderRadius.circular(18),
             onTap: rappels[i],
             child: Container(
-              padding: const EdgeInsets.fromLTRB(15, 14, 14, 14),
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0xFFE3E8F0)),
+                border: Border.all(color: CouleursTheme.ligne(context)),
                 boxShadow: [
                   BoxShadow(
                     color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.045),
@@ -577,8 +626,8 @@ class _AccesRapides extends StatelessWidget {
                   Expanded(
                     child: Text(
                       tuile.libelle,
-                      style: const TextStyle(
-                        color: Color(0xFF14202F),
+                      style: TextStyle(
+                        color: CouleursTheme.encre(context),
                         fontSize: 14.5,
                         fontWeight: FontWeight.w700,
                       ),
@@ -633,9 +682,9 @@ class _CarteCotisation extends StatelessWidget {
             ? 'Cotisation de $moisAnnee : en attente de validation.'
             : 'Cotisation de $moisAnnee : 1 000 FCFA à régler.';
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(Grille.carte),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: CouleursTheme.carte(context),
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: PaletteNouvelle.or),
         boxShadow: [
@@ -661,7 +710,7 @@ class _CarteCotisation extends StatelessWidget {
                   payee ? LucideIcons.circleCheck : LucideIcons.wallet,
                   color: payee
                       ? const Color(0xFF14713A)
-                      : PaletteNouvelle.orFonce,
+                      : CouleursTheme.orTexte(context),
                   size: 20,
                 ),
               ),
@@ -669,10 +718,10 @@ class _CarteCotisation extends StatelessWidget {
               Expanded(
                 child: Text(
                   texte,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: PaletteNouvelle.bleuNuit,
+                    color: CouleursTheme.encre(context),
                   ),
                 ),
               ),

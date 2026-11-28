@@ -24,6 +24,7 @@ import '../parcours_bible.dart';
 import 'modeles_bible.dart';
 import 'palette.dart';
 import 'service_bible.dart';
+import 'grille.dart';
 
 enum _Vue {
   accueil,
@@ -388,30 +389,36 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
         ],
         const SizedBox(height: 20),
         if (_reprise != null) _carteReprise(),
-        GridView.count(
-          crossAxisCount: 2,
+        GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: 2.2,
-          children: [
-            _tuileGrille(LucideIcons.search, 'Recherche', _Vue.recherche,
-                onOuvrir: null),
-            _tuileGrille(
-                LucideIcons.bookOpen, 'Dictionnaire', _Vue.dictionnaire,
-                onOuvrir: null),
-            _tuileGrille(LucideIcons.sparkle, 'Favoris', _Vue.favoris,
-                pastille: _favoris.length, onOuvrir: () => _chargerFavoris()),
-            _tuileGrille(LucideIcons.calendar, 'Plan de lecture', _Vue.plan,
-                onOuvrir: () => _chargerPlan()),
-            _tuileGrille(LucideIcons.settings, 'Réglages', _Vue.reglages,
-                onOuvrir: null),
-            _tuileGrille(LucideIcons.listOrdered, 'Chapitres', _Vue.chapitres,
-                onOuvrir: () {
-              if (_reprise != null) _livre = _reprise!.book;
-            }),
-          ],
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: Grille.tuile,
+            crossAxisSpacing: Grille.tuile,
+            mainAxisExtent: Grille.hauteurTuileLigne,
+          ),
+          itemCount: 6,
+          itemBuilder: (context, index) => switch (index) {
+            0 => _tuileGrille(LucideIcons.search, 'Recherche', _Vue.recherche,
+                  onOuvrir: null),
+            1 => _tuileGrille(
+                  LucideIcons.bookOpen, 'Dictionnaire', _Vue.dictionnaire,
+                  onOuvrir: null),
+            2 => _tuileGrille(LucideIcons.sparkle, 'Favoris', _Vue.favoris,
+                  pastille: _favoris.length,
+                  onOuvrir: () => _chargerFavoris()),
+            3 => _tuileGrille(
+                  LucideIcons.calendar, 'Plan de lecture', _Vue.plan,
+                  onOuvrir: () => _chargerPlan()),
+            4 => _tuileGrille(LucideIcons.settings, 'Réglages', _Vue.reglages,
+                  onOuvrir: null),
+            _ => _tuileGrille(
+                  LucideIcons.listOrdered, 'Chapitres', _Vue.chapitres,
+                  onOuvrir: () {
+                if (_reprise != null) _livre = _reprise!.book;
+              }),
+          },
         ),
       ],
     );

@@ -14,12 +14,16 @@
 // nuit, mention Échanges confidentiels. La pastille IA reste
 // telle que validée : si Axel choisit le chatbox, elle sera
 // retirée plus tard, pas dans cette tranche.
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'modeles_assistant.dart';
 import 'palette.dart';
 import 'service_assistant.dart';
+import 'grille.dart';
+import 'veille_reseau.dart';
 
 /// Gris perle des bulles de l'assistant, maquette.
 const _grisPerle = Color(0xFFF1F2F6);
@@ -49,43 +53,83 @@ Future<void> ouvrirAssistant(
 }
 
 /// Bouton flottant Assistant CP, pastille bleu nuit avec point
-/// vert, à poser dans la coquille à la bascule T11.
+/// de connexion, à poser dans la coquille à la bascule T11.
+/// Hauteur 48 px comme la maquette. Icône exacte de la
+/// maquette, tête souriante, ligne 2311 du fichier
+/// maquette-tiroir-messagerie-et-assistant-cp/index.html,
+/// rangée ici en chaîne comme la bulle Messagerie dans
+/// coquille.dart, jamais recopiée en dur dans le widget.
+const _svgAssistant =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a4 4 0 0 1 4 4c2.4.4 4 2.3 4 4.7V15a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-3.3C4 9.3 5.6 7.4 8 7a4 4 0 0 1 4-4z"/><circle cx="9" cy="12.5" r=".6" fill="currentColor"/><circle cx="15" cy="12.5" r=".6" fill="currentColor"/><path d="M9.5 16h5"/></svg>';
+
 class BoutonFlottantAssistant extends StatelessWidget {
-  const BoutonFlottantAssistant({super.key, required this.onPressed});
+  const BoutonFlottantAssistant({super.key, required this.onPressed, this.enLigne});
   final VoidCallback onPressed;
+
+  /// État de connexion lu par la pastille. Sans lui, la
+  /// veille partagée sert : vert quand le réseau est présent,
+  /// rouge quand il est perdu. Paramètre pour les tests.
+  final ValueListenable<bool>? enLigne;
 
   @override
   Widget build(BuildContext context) {
+    final source = enLigne ?? VeilleReseau.partage.enLigne;
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        FloatingActionButton.extended(
-          key: const ValueKey('fabAssistant'),
-          tooltip: 'Assistant CP',
-          backgroundColor: PaletteNouvelle.bleuNuit,
-          onPressed: onPressed,
-          icon: const Icon(LucideIcons.bot,
-              color: PaletteNouvelle.or, size: 20),
-          label: const Text(
-            'Assistant CP',
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
+        // Le FAB étendu fait 56 px par défaut en Material 3,
+        // la maquette en demande 48 : contrainte par le thème.
+        Theme(
+          data: Theme.of(context).copyWith(
+            floatingActionButtonTheme:
+                const FloatingActionButtonThemeData(
+              extendedSizeConstraints:
+                  BoxConstraints.tightFor(height: 48),
+            ),
+          ),
+          child: FloatingActionButton.extended(
+            key: const ValueKey('fabAssistant'),
+            tooltip: 'Assistant CP',
+            backgroundColor: PaletteNouvelle.bleuNuit,
+            onPressed: onPressed,
+            icon: SvgPicture.string(
+              _svgAssistant,
+              width: 21,
+              height: 21,
+              colorFilter: const ColorFilter.mode(
+                PaletteNouvelle.or,
+                BlendMode.srcIn,
+              ),
+            ),
+            label: const Text(
+              'Assistant CP',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ),
-        Positioned(
-          top: -3,
-          right: -3,
-          child: Container(
-            width: 12,
-            height: 12,
-            decoration: BoxDecoration(
-              color: Colors.green,
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 2),
-            ),
-          ),
+        ValueListenableBuilder<bool>(
+          valueListenable: source,
+          builder: (context, enLigne, _) {
+            return Positioned(
+              top: -3,
+              right: -3,
+              child: Container(
+                key: const ValueKey('pastilleAssistant'),
+                width: 12,
+                height: 12,
+                decoration: BoxDecoration(
+                  color: enLigne
+                      ? Colors.green
+                      : PaletteNouvelle.rougeBadge,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2),
+                ),
+              ),
+            );
+          },
         ),
       ],
     );
@@ -499,9 +543,9 @@ class _GrilleSujets extends StatelessWidget {
           physics: const NeverScrollableScrollPhysics(),
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 2,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            childAspectRatio: 2.4,
+            crossAxisSpacing: Grille.tuile,
+            mainAxisSpacing: Grille.tuile,
+            mainAxisExtent: Grille.hauteurTuileLigne,
           ),
           itemCount: sujetsFrequentsAssistant.length,
           itemBuilder: (_, i) {

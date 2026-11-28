@@ -21,6 +21,8 @@ import 'page_neutre.dart';
 import 'page_parametres.dart';
 import 'page_plus.dart';
 import 'palette.dart';
+import 'reglage_theme.dart';
+import 'theme_sombre.dart';
 import 'tiroir.dart';
 import 'veille_reseau.dart';
 
@@ -71,6 +73,9 @@ class NouvelleCoquille extends StatefulWidget {
     this.paroleVivante,
     this.elections,
     this.camps,
+    this.donEntraide,
+    this.demarche,
+    this.resultatsScolaires,
     this.etatCarte,
   });
   final Member? membre;
@@ -153,6 +158,11 @@ class NouvelleCoquille extends StatefulWidget {
   /// Page Camps, tranche T20.
   final Widget? camps;
 
+  /// Pages des 9 points, 28 nov. 2026.
+  final Widget? donEntraide;
+  final Widget? demarche;
+  final Widget? resultatsScolaires;
+
   /// Bouton flottant, T11 : l'Assistant, présent sur toutes
   /// les pages de la coquille.
   final Widget? boutonFlottant;
@@ -173,11 +183,18 @@ class NouvelleCoquilleState extends State<NouvelleCoquille> {
   DestinationNouvelle? _destination;
   late final VeilleReseau _veille;
 
+  /// Bouton Assistant visible, sauf pendant le défilement :
+  /// caché dès qu'un défilement commence, montré à nouveau
+  /// 300 ms après sa fin.
+  bool _boutonVisible = true;
+  Timer? _minuteurBouton;
+
   /// Retour à l'accueil, quel que soit l'onglet ou la destination.
   void allerAccueil() {
     setState(() {
       _onglet = 0;
       _destination = null;
+      _montrerBouton();
     });
   }
 
@@ -187,6 +204,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille> {
     setState(() {
       _onglet = index;
       _destination = null;
+      _montrerBouton();
       if (_onglets[index] == DestinationNouvelle.bible) _cleBible++;
     });
   }
@@ -206,9 +224,36 @@ class NouvelleCoquilleState extends State<NouvelleCoquille> {
 
   @override
   void dispose() {
+    _minuteurBouton?.cancel();
     _veille.enLigne.removeListener(_surChangementLigne);
     unawaited(_veille.arreter());
     super.dispose();
+  }
+
+  /// Défilement : le bouton Assistant se cache dès que le
+  /// défilement commence, et revient 300 ms après sa fin.
+  /// La navigation montre le bouton tout de suite, pour ne
+  /// jamais le laisser caché sur une page qui n'a pas défilé.
+  bool _surDefilement(ScrollNotification notification) {
+    if (notification is ScrollStartNotification ||
+        notification is ScrollUpdateNotification) {
+      _minuteurBouton?.cancel();
+      if (_boutonVisible) setState(() => _boutonVisible = false);
+    } else if (notification is ScrollEndNotification) {
+      _minuteurBouton?.cancel();
+      _minuteurBouton = Timer(
+        const Duration(milliseconds: 300),
+        () {
+          if (mounted) setState(() => _boutonVisible = true);
+        },
+      );
+    }
+    return false;
+  }
+
+  void _montrerBouton() {
+    _minuteurBouton?.cancel();
+    _boutonVisible = true;
   }
 
   /// Toast transitoire à la perte du réseau seulement, jamais
@@ -245,17 +290,22 @@ class NouvelleCoquilleState extends State<NouvelleCoquille> {
     setState(() {
       _onglet = 0;
       _destination = null;
+      _montrerBouton();
     });
   }
 
   void _ouvrir(DestinationNouvelle destination) {
-    setState(() => _destination = destination);
+    setState(() {
+      _destination = destination;
+      _montrerBouton();
+    });
   }
 
   void _choisirOnglet(int index) {
     setState(() {
       _onglet = index;
       _destination = null;
+      _montrerBouton();
       if (_onglets[index] == DestinationNouvelle.bible) _cleBible++;
     });
   }
@@ -308,6 +358,13 @@ class NouvelleCoquilleState extends State<NouvelleCoquille> {
       DestinationNouvelle.elections when widget.elections != null =>
         widget.elections!,
       DestinationNouvelle.camps when widget.camps != null => widget.camps!,
+      DestinationNouvelle.donEntraide when widget.donEntraide != null =>
+        widget.donEntraide!,
+      DestinationNouvelle.demarche when widget.demarche != null =>
+        widget.demarche!,
+      DestinationNouvelle.resultatsScolaires
+          when widget.resultatsScolaires != null =>
+        widget.resultatsScolaires!,
       _ => PageNeutre(destination.titre),
     };
   }
@@ -350,6 +407,20 @@ class NouvelleCoquilleState extends State<NouvelleCoquille> {
       _destination == DestinationNouvelle.paroleVivante &&
       widget.paroleVivante != null;
 
+  /// Écrans convertis au mode sombre, lot design : l'accueil
+  /// et les pages du lot, paramètres, chaîne de prière et
+  /// opportunité. Les autres écrans restent clairs, leurs
+  /// couleurs codées en dur ne suivent pas encore le thème.
+  bool get _destinationConvertie {
+    final destination = _destination;
+    if (destination != null) {
+      return destination == DestinationNouvelle.parametres ||
+          destination == DestinationNouvelle.chainePriere ||
+          destination == DestinationNouvelle.opportunite;
+    }
+    return _onglets[_onglet] == DestinationNouvelle.accueil;
+  }
+
   @override
   Widget build(BuildContext context) {
     final surPage = _destination != null;
@@ -370,29 +441,47 @@ class NouvelleCoquilleState extends State<NouvelleCoquille> {
           _allerAccueil();
         }
       },
-      child: Scaffold(
-        backgroundColor: PaletteNouvelle.papier,
-        drawer: TiroirNouveau(
-          membre: widget.membre,
-          onNaviguer: _ouvrir,
-          onDeconnexion: widget.onDeconnexion,
-          etatCarte: widget.etatCarte,
-        ),
+      child: ValueListenableBuilder<ThemeMode>(
+        valueListenable: reglageTheme.mode,
+        builder: (context, _, __) {
+          final sombre = reglageTheme.sombreEffectif;
+          final sombrePage = sombre && _destinationConvertie;
+          final corps = sombrePage
+              ? Theme(data: buildThemeSombre(), child: _corps)
+              : _corps;
+          final tiroir = TiroirNouveau(
+            membre: widget.membre,
+            onNaviguer: _ouvrir,
+            onDeconnexion: widget.onDeconnexion,
+            etatCarte: widget.etatCarte,
+          );
+          return Scaffold(
+            backgroundColor: sombrePage
+                ? PaletteNouvelle.fondSombre
+                : PaletteNouvelle.papier,
+            drawer: sombre
+                ? Theme(data: buildThemeSombre(), child: tiroir)
+                : tiroir,
         appBar: pleinEcran
             ? null
             : AppBar(
-                backgroundColor: Colors.white,
+                backgroundColor:
+                    sombre ? PaletteNouvelle.fondSombre : Colors.white,
                 elevation: 1,
                 leading: surPage
                     ? IconButton(
-                        icon: const Icon(LucideIcons.chevronLeft,
-                            color: PaletteNouvelle.bleuNuit),
+                        icon: Icon(LucideIcons.chevronLeft,
+                            color: sombre
+                                ? PaletteNouvelle.encreSombre
+                                : PaletteNouvelle.bleuNuit),
                         onPressed: () => setState(() => _destination = null),
                       )
                     : Builder(
                         builder: (ctx) => IconButton(
-                          icon: const Icon(LucideIcons.menu,
-                              color: PaletteNouvelle.bleuNuit),
+                          icon: Icon(LucideIcons.menu,
+                              color: sombre
+                                  ? PaletteNouvelle.encreSombre
+                                  : PaletteNouvelle.bleuNuit),
                           onPressed: () => Scaffold.of(ctx).openDrawer(),
                         ),
                       ),
@@ -426,11 +515,13 @@ class NouvelleCoquilleState extends State<NouvelleCoquille> {
                           child: Text(
                             'CONNEXION PROPHÉTIQUE',
                             maxLines: 1,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: 'Cinzel',
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
-                              color: PaletteNouvelle.bleuNuit,
+                              color: sombre
+                                  ? PaletteNouvelle.encreSombre
+                                  : PaletteNouvelle.bleuNuit,
                             ),
                           ),
                         ),
@@ -441,6 +532,9 @@ class NouvelleCoquilleState extends State<NouvelleCoquille> {
                 actions: [
                   _BoutonMessagerie(
                     nonLus: widget.nonLus,
+                    couleur: sombre
+                        ? PaletteNouvelle.encreSombre
+                        : PaletteNouvelle.bleuNuit,
                     onTap: () {
                       if (widget.onMessagerie != null) {
                         widget.onMessagerie!();
@@ -456,8 +550,11 @@ class NouvelleCoquilleState extends State<NouvelleCoquille> {
                         const BoxConstraints(minWidth: 36, minHeight: 36),
                     style: IconButton.styleFrom(
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                    icon: const Icon(LucideIcons.bell,
-                        color: PaletteNouvelle.bleuNuit, size: 22),
+                    icon: Icon(LucideIcons.bell,
+                        color: sombre
+                            ? PaletteNouvelle.encreSombre
+                            : PaletteNouvelle.bleuNuit,
+                        size: 22),
                     onPressed: () => _ouvrir(DestinationNouvelle.notifications),
                   ),
                   Padding(
@@ -478,29 +575,51 @@ class NouvelleCoquilleState extends State<NouvelleCoquille> {
         // défilement et ne disparaît que derrière la barre du
         // bas elle-même. Parole vivante est plein écran, sans
         // barre ni bouton flottant, elle n'en a pas besoin.
-        body: _pleinEcranParole
-            ? _corps
-            : MediaQuery(
-                data: MediaQuery.of(context).copyWith(
-                  padding: MediaQuery.of(context).padding.copyWith(
-                        bottom: MediaQuery.of(context).padding.bottom +
-                            margeBasseCoquille,
-                      ),
+        // Le NotificationListener cache le bouton Assistant
+        // pendant le défilement, il le montre 300 ms après.
+        body: NotificationListener<ScrollNotification>(
+          onNotification: _surDefilement,
+          child: _pleinEcranParole
+              ? corps
+              : MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    padding: MediaQuery.of(context).padding.copyWith(
+                          bottom: MediaQuery.of(context).padding.bottom +
+                              margeBasseCoquille,
+                        ),
+                  ),
+                  child: corps,
                 ),
-                child: _corps,
-              ),
+        ),
         // Sur Parole vivante le bouton flottant Assistant est
         // masqué : il recouvrirait le mini-lecteur, tranche T13.
-        floatingActionButton: _pleinEcranParole ? null : widget.boutonFlottant,
+        // Ailleurs, il s'efface en fondu pendant le défilement
+        // et n'intercepte plus les touchers quand il est caché.
+        floatingActionButton: _pleinEcranParole || widget.boutonFlottant == null
+            ? null
+            : IgnorePointer(
+                key: const ValueKey('toucherBoutonAssistant'),
+                ignoring: !_boutonVisible,
+                child: AnimatedOpacity(
+                  key: const ValueKey('opaciteBoutonAssistant'),
+                  opacity: _boutonVisible ? 1 : 0,
+                  duration: const Duration(milliseconds: 300),
+                  child: widget.boutonFlottant,
+                ),
+              ),
         bottomNavigationBar: pleinEcran
             ? null
             : BottomNavigationBar(
                 currentIndex: _onglet,
                 onTap: _choisirOnglet,
                 type: BottomNavigationBarType.fixed,
-                backgroundColor: Colors.white,
-                selectedItemColor: PaletteNouvelle.bleuNuit,
-                unselectedItemColor: Colors.grey,
+                backgroundColor:
+                    sombre ? PaletteNouvelle.fondSombre : Colors.white,
+                selectedItemColor: sombre
+                    ? PaletteNouvelle.or
+                    : PaletteNouvelle.bleuNuit,
+                unselectedItemColor:
+                    sombre ? PaletteNouvelle.douxSombre : Colors.grey,
                 selectedFontSize: 11,
                 unselectedFontSize: 11,
                 items: [
@@ -511,6 +630,8 @@ class NouvelleCoquilleState extends State<NouvelleCoquille> {
                     ),
                 ],
               ),
+          );
+        },
       ),
     );
   }
@@ -529,9 +650,17 @@ const _svgMessagerie =
 /// maquette, masquée à 0, 99+ au-delà de 99. Importer l'ancienne
 /// entraînerait tout l'ancien écran, la logique est reprise ici.
 class _BoutonMessagerie extends StatelessWidget {
-  const _BoutonMessagerie({required this.onTap, this.nonLus});
+  const _BoutonMessagerie({
+    required this.onTap,
+    this.nonLus,
+    this.couleur = PaletteNouvelle.bleuNuit,
+  });
   final VoidCallback onTap;
   final ValueListenable<int>? nonLus;
+
+  /// Couleur de la bulle, bleu nuit en clair, encre en sombre.
+  /// Le dessin de la bulle ne change jamais.
+  final Color couleur;
 
   @override
   Widget build(BuildContext context) {
@@ -546,8 +675,8 @@ class _BoutonMessagerie extends StatelessWidget {
         _svgMessagerie,
         width: 22,
         height: 22,
-        colorFilter: const ColorFilter.mode(
-          PaletteNouvelle.bleuNuit,
+        colorFilter: ColorFilter.mode(
+          couleur,
           BlendMode.srcIn,
         ),
       ),

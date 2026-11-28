@@ -32,7 +32,10 @@ enum DestinationNouvelle {
   cotisations('Cotisations'),
   paroleVivante('Parole vivante'),
   elections('Élections'),
-  camps('Camps');
+  camps('Camps'),
+  donEntraide('Don et entraide'),
+  demarche('Démarche administrative'),
+  resultatsScolaires('Mes résultats scolaires');
 
   const DestinationNouvelle(this.titre);
   final String titre;
