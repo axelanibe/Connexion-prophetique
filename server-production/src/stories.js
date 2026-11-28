@@ -40,6 +40,19 @@ export const TAILLE_MAX_PHOTO_OCTETS = 5 * 1024 * 1024;
 export const TAILLE_MAX_VIDEO_OCTETS = 25 * 1024 * 1024;
 export const TAILLE_MAX_AUDIO_OCTETS = 10 * 1024 * 1024;
 
+/// Réponse audio de prière privée, 28 nov. 2026 : 30 secondes
+/// au plus, même plafond de 10 Mo et mêmes règles de type que
+/// les stories audio. La durée vient du client, comme pour les
+/// pièces jointes audio de la messagerie.
+export const DUREE_MAX_REPONSE_AUDIO_S = 30;
+
+/// Verset lu à voix haute, 28 nov. 2026 : texte et référence
+/// facultatifs sur la ligne de la story, sans nouvelle table.
+/// La référence garde la même limite que celle des questions
+/// de quiz, 80 caractères.
+export const LONGUEUR_MAX_VERSET_TEXTE = 500;
+export const LONGUEUR_MAX_VERSET_REFERENCE = 80;
+
 /// Délais des appels R2, réécriture 22 nov. 2026 : un envoi ou
 /// une suppression ne doit jamais bloquer une requête
 /// indéfiniment. Sans réponse dans ce délai, l'appel échoue et
@@ -116,6 +129,86 @@ export function cleR2Valide(cle) {
   return typeof cle === 'string' && cle.startsWith('stories/') && cle.length > 'stories/'.length;
 }
 
+/// Clé d'objet d'une réponse audio de prière, 28 nov. 2026 :
+/// dossier séparé sous stories, même compartiment privé, jamais
+/// publique. L'extension suit le type réel, comme les stories.
+export function cleReponseStoryAudio(mime) {
+  const ext = EXTENSION_MIME[mime] ?? 'mp4';
+  return `stories/reponses/${crypto.randomUUID()}.${ext}`;
+}
+
+/// Lecture des boîtes d'un conteneur MP4, sans décodeur : une
+/// boîte est une taille sur 4 octets, un type sur 4 lettres,
+/// puis son contenu. Taille 1 veut dire taille sur 8 octets,
+/// taille 0 veut dire jusqu'à la fin du parent. Faux dès que
+/// la structure est cassée, jamais une lecture hors limites.
+function lireBoitesMp4(octets, debut, fin) {
+  const boites = [];
+  let p = debut;
+  while (p + 8 <= fin) {
+    let taille = octets.readUInt32BE(p);
+    let tete = 8;
+    if (taille === 1) {
+      if (p + 16 > fin) return null;
+      const grande = octets.readBigUInt64BE(p + 8);
+      if (grande > BigInt(fin - p) || grande < 16n) return null;
+      taille = Number(grande);
+      tete = 16;
+    } else if (taille === 0) {
+      taille = fin - p;
+    }
+    if (taille < tete || p + taille > fin) return null;
+    boites.push({ type: octets.toString('latin1', p + 4, p + 8), contenuDebut: p + tete, contenuFin: p + taille });
+    p += taille;
+  }
+  if (p !== fin) return null;
+  return boites;
+}
+
+/// Vrai quand le MP4 ne contient que des pistes sonores, 28 nov.
+/// 2026, piège 415 : file-type lit comme video/mp4 tout MP4
+/// dont la marque n'est pas M4A ou M4B, même un audio seul.
+/// On lit donc moov, puis chaque trak, puis mdia et hdlr, et on
+/// n'accepte que si chaque piste porte le type soun. Une piste
+/// vidéo, une piste sans type lisible, ou un moov absent, et
+/// c'est faux : la vidéo reste refusée pour un type audio.
+export function mp4AudioSeul(octets) {
+  if (!Buffer.isBuffer(octets) || octets.length < 8) return false;
+  const haut = lireBoitesMp4(octets, 0, octets.length);
+  if (!haut) return false;
+  const moov = haut.find((b) => b.type === 'moov');
+  if (!moov) return false;
+  const dansMoov = lireBoitesMp4(octets, moov.contenuDebut, moov.contenuFin);
+  if (!dansMoov) return false;
+  const pistes = dansMoov.filter((b) => b.type === 'trak');
+  if (pistes.length === 0) return false;
+  for (const piste of pistes) {
+    const dansPiste = lireBoitesMp4(octets, piste.contenuDebut, piste.contenuFin);
+    if (!dansPiste) return false;
+    const mdia = dansPiste.find((b) => b.type === 'mdia');
+    if (!mdia) return false;
+    const dansMdia = lireBoitesMp4(octets, mdia.contenuDebut, mdia.contenuFin);
+    if (!dansMdia) return false;
+    const hdlr = dansMdia.find((b) => b.type === 'hdlr');
+    if (!hdlr) return false;
+    if (hdlr.contenuFin - hdlr.contenuDebut < 12) return false;
+    const typePiste = octets.toString('latin1', hdlr.contenuDebut + 8, hdlr.contenuDebut + 12);
+    if (typePiste !== 'soun') return false;
+  }
+  return true;
+}
+
+/// Vrai quand le type réel convient pour le type déclaré.
+/// Règle audio, 28 nov. 2026 : les types audio directs, ou
+/// video/mp4 quand le MP4 ne contient que du son. Sans les
+/// octets, un video/mp4 audio reste refusé, on ne devine pas.
+function mimeAcceptePourType(type, mime, octets) {
+  const { mimes } = mimesEtPlafond(type);
+  if (mimes.includes(mime)) return true;
+  if (type === 'audio' && mime === 'video/mp4' && mp4AudioSeul(octets)) return true;
+  return false;
+}
+
 /// Date d'expiration d'une story créée maintenant : 24 heures.
 export function dateExpirationStory(creeLe = new Date()) {
   return new Date(creeLe.getTime() + DUREE_STORY_HEURES * 60 * 60 * 1000);
@@ -136,13 +229,43 @@ function mimesEtPlafond(type) {
 /// Refus de publication, null quand tout est bon. Le type réel
 /// est vérifié par l'appelant dans les octets, jamais d'après
 /// le nom ou l'en-tête envoyé : ici, seulement la cohérence
-/// entre le type déclaré, le type réel et la taille.
-export function validerPublication({ type, mime, tailleOctets }) {
+/// entre le type déclaré, le type réel et la taille. Pour un
+/// audio en video/mp4, les octets tranchent, voir mp4AudioSeul.
+export function validerPublication({ type, mime, tailleOctets, octets }) {
   if (!TYPES_STORY.includes(type)) return { statut: 400, message: 'Type de story invalide.' };
-  const { mimes, max } = mimesEtPlafond(type);
-  if (!mimes.includes(mime)) return { statut: 415, message: 'Type de média non autorisé.' };
+  const { max } = mimesEtPlafond(type);
+  if (!mimeAcceptePourType(type, mime, octets)) return { statut: 415, message: 'Type de média non autorisé.' };
   if (!Number.isInteger(tailleOctets) || tailleOctets <= 0 || tailleOctets > max) {
     return { statut: 413, message: 'Média trop volumineux.' };
+  }
+  return null;
+}
+
+/// Refus d'une réponse audio de prière, null quand tout est
+/// bon, 28 nov. 2026 : 30 secondes au plus, 10 Mo au plus,
+/// mêmes règles de type que les stories audio, piège 415
+/// compris. La durée vient du client, comme pour les pièces
+/// jointes audio de la messagerie.
+export function validerReponseAudio({ mime, tailleOctets, dureeS, octets }) {
+  if (!Number.isInteger(dureeS) || dureeS < 1 || dureeS > DUREE_MAX_REPONSE_AUDIO_S) {
+    return { statut: 400, message: 'Durée de la réponse audio invalide, 30 secondes au plus.' };
+  }
+  if (!mimeAcceptePourType('audio', mime, octets)) return { statut: 415, message: 'Type de média non autorisé.' };
+  if (!Number.isInteger(tailleOctets) || tailleOctets <= 0 || tailleOctets > TAILLE_MAX_AUDIO_OCTETS) {
+    return { statut: 413, message: 'Média trop volumineux.' };
+  }
+  return null;
+}
+
+/// Refus de verset sur une story, null quand tout est bon,
+/// 28 nov. 2026 : texte et référence facultatifs, limites de
+/// longueur seulement, jamais de texte inventé côté serveur.
+export function validerVersetStory({ versetTexte, versetReference }) {
+  if (versetTexte != null && (typeof versetTexte !== 'string' || versetTexte.length > LONGUEUR_MAX_VERSET_TEXTE)) {
+    return { statut: 400, message: 'Texte du verset trop long.' };
+  }
+  if (versetReference != null && (typeof versetReference !== 'string' || versetReference.length > LONGUEUR_MAX_VERSET_REFERENCE)) {
+    return { statut: 400, message: 'Référence du verset trop longue.' };
   }
   return null;
 }
@@ -153,14 +276,16 @@ export function validerPublication({ type, mime, tailleOctets }) {
 /// présents, types corrects, valeurs cohérentes. Une story
 /// invalide est refusée à la publication avec un message clair,
 /// jamais acceptée puis subie par tous les clients.
-export function validerEnregistrementStory({ type, cle, mime, tailleOctets, etablissementId, expireLe }) {
+export function validerEnregistrementStory({ type, cle, mime, tailleOctets, etablissementId, expireLe, versetTexte, versetReference, octets }) {
   if (!TYPES_STORY.includes(type)) return { statut: 400, message: 'Type de story invalide.' };
   if (!cleR2Valide(cle)) return { statut: 400, message: 'Clé de média invalide.' };
-  const { mimes, max } = mimesEtPlafond(type);
-  if (!mimes.includes(mime)) return { statut: 415, message: 'Type de média non autorisé.' };
+  const { max } = mimesEtPlafond(type);
+  if (!mimeAcceptePourType(type, mime, octets)) return { statut: 415, message: 'Type de média non autorisé.' };
   if (!Number.isInteger(tailleOctets) || tailleOctets <= 0 || tailleOctets > max) {
     return { statut: 413, message: 'Média trop volumineux.' };
   }
+  const refusVerset = validerVersetStory({ versetTexte, versetReference });
+  if (refusVerset) return refusVerset;
   if (etablissementId != null && typeof etablissementId !== 'string') {
     return { statut: 400, message: 'Établissement invalide.' };
   }
@@ -349,7 +474,8 @@ export function urlMediaStory(baseUrl, id) {
 
 /// Forme publique d'une story : l'application ne reçoit que
 /// l'adresse de lecture par l'API, jamais la clé R2 ni
-/// l'auteur sous forme d'identifiant.
+/// l'auteur sous forme d'identifiant. Le verset, quand il est
+/// présent, part avec la story, 28 nov. 2026.
 export function formaterStoryPublique(ligne, url) {
   return {
     id: ligne.id,
@@ -357,7 +483,24 @@ export function formaterStoryPublique(ligne, url) {
     url,
     auteur_nom: ligne.auteur_nom ?? '',
     etablissement_nom: ligne.etablissement_nom ?? '',
+    verset_texte: ligne.verset_texte ?? null,
+    verset_reference: ligne.verset_reference ?? null,
     cree_le: ligne.cree_le instanceof Date ? ligne.cree_le.toISOString() : ligne.cree_le,
     expire_le: ligne.expire_le instanceof Date ? ligne.expire_le.toISOString() : ligne.expire_le,
+  };
+}
+
+/// Forme d'une réponse audio de prière, 28 nov. 2026 : visible
+/// seulement par l'auteur de la story, jamais publique. Le nom
+/// de l'auteur de la réponse part avec, pour que l'auteur de
+/// la story sache qui a prié, sans jamais l'adresse R2 directe.
+export function formaterReponseStoryAudio(ligne, url) {
+  return {
+    id: ligne.id,
+    story_id: ligne.story_id,
+    auteur_nom: ligne.auteur_nom ?? '',
+    duree_s: ligne.duree_s,
+    cree_le: ligne.cree_le instanceof Date ? ligne.cree_le.toISOString() : ligne.cree_le,
+    url,
   };
 }
