@@ -4,11 +4,17 @@
 // Nos établissements, et l'entrée Espace structure, réservée
 // aux administrateurs. L'Espace structure affiche les 6 chiffres
 // de la maquette, les 3 actions, puis les entrées des lots 1 et 2.
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
+import '../app_models.dart';
+import 'grille.dart';
 import 'modeles_t14.dart';
+import 'modeles_t15.dart';
 import 'modeles_t18.dart';
 import 'modeles_t9.dart';
+import 'page_carte.dart';
 import 'page_espace_admin.dart';
 import 'page_etablissements.dart';
 import '../print_doc.dart';
@@ -1079,27 +1085,6 @@ class _PageEspaceStructureState extends State<PageEspaceStructure> {
               chiffres: serviceT18.chiffres,
               onOuvrir: _ouvrirChiffre,
             ),
-            // Salve 28 nov. 2026 : quand la lecture échoue, les
-            // chiffres restent des tirets sans rien pour réessayer.
-            // La cause des tirets ne s'établit pas dans le code :
-            // la lecture est un appel unique, sans boucle, les
-            // rafales de 401 des journaux viennent du sondage des
-            // appels entrants toutes les 10 secondes, pas du
-            // tableau de bord. Le bouton réessaie la lecture.
-            if (serviceT18.chiffresEnEchec) ...[
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: () async {
-                    await serviceT18.chargerTableauDeBord();
-                    if (mounted) setState(() {});
-                  },
-                  icon: const Icon(Icons.refresh_outlined),
-                  label: const Text('Réessayer'),
-                ),
-              ),
-            ],
             const SizedBox(height: 16),
             // Salve 28 nov. 2026 : « Valider les paiements »
             // ouvrait la même page que « Comptabilité », la
@@ -1373,6 +1358,50 @@ class _PageGererMembresState extends State<PageGererMembres> {
     await downloadBytesFile('membres.pdf', octets, 'application/pdf');
   }
 
+  /// Exporter les fiches, 9 points, point 7 : 9 colonnes,
+  /// Nom, Matricule, Téléphone, E-mail, Établissement,
+  /// Fonction, Inscrit le, Valide jusqu'au, Cotisation.
+  Future<void> _exporterFiches() async {
+    await widget.serviceT14.chargerMembresAdmin();
+    final csv = construireCsv(
+      const [
+        'Nom',
+        'Matricule',
+        'Téléphone',
+        'E-mail',
+        'Établissement',
+        'Fonction',
+        'Inscrit le',
+        'Valide jusqu’au',
+        'Cotisation',
+      ],
+      [
+        for (final m in widget.serviceT14.membresAdmin)
+          [
+            m.nomComplet,
+            m.matricule,
+            m.telephone,
+            m.email,
+            m.etablissement,
+            m.fonction,
+            m.inscritLe,
+            m.valideJusqua,
+            m.cotisationStatut,
+          ],
+      ],
+    );
+    await downloadBytesFile(
+      'fiches-membres.csv',
+      utf8.encode(csv),
+      'text/csv',
+    );
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Export fait.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return PageAdmin(
@@ -1380,13 +1409,44 @@ class _PageGererMembresState extends State<PageGererMembres> {
       enfant: ListView(
         padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
         children: [
-          Align(
-            alignment: Alignment.centerRight,
-            child: OutlinedButton.icon(
-              onPressed: _occupe ? null : _imprimer,
-              icon: const Icon(Icons.print_outlined),
-              label: Text(_occupe ? 'Impression…' : 'Imprimer la liste'),
-            ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.end,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => PageToutesLesCartes(
+                      service: widget.serviceT14,
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.badge_outlined),
+                label: const Text('Toutes les cartes'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _exporterFiches,
+                icon: const Icon(Icons.file_download_outlined),
+                label: const Text('Exporter les fiches'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => PageFichesImprimables(
+                      service: widget.serviceT14,
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.print_outlined),
+                label: const Text('Fiches imprimables'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _occupe ? null : _imprimer,
+                icon: const Icon(Icons.print_outlined),
+                label: Text(_occupe ? 'Impression…' : 'Imprimer la liste'),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           SectionMembresAdmin(service: widget.serviceT14),
@@ -1410,6 +1470,8 @@ class _SectionMembresAdminState extends State<SectionMembresAdmin> {
   var _charge = false;
   final _recherche = TextEditingController();
   var _filtre = '';
+  String? _etablissementId;
+  String? _fonction;
 
   @override
   void initState() {
@@ -1425,12 +1487,21 @@ class _SectionMembresAdminState extends State<SectionMembresAdmin> {
 
   Future<void> _charger() async {
     await widget.service.chargerMembresAdmin();
+    await widget.service.chargerEtablissements();
     if (mounted) setState(() => _charge = true);
   }
 
   List<MembreAdmin> get _visibles {
     final saisie = _filtre.trim().toLowerCase();
-    final tous = widget.service.membresAdmin;
+    var tous = widget.service.membresAdmin;
+    if (_etablissementId != null) {
+      tous = tous
+          .where((m) => m.etablissementId == _etablissementId)
+          .toList();
+    }
+    if (_fonction != null) {
+      tous = tous.where((m) => m.fonction == _fonction).toList();
+    }
     if (saisie.isEmpty) return tous;
     return tous
         .where((m) =>
@@ -1452,6 +1523,11 @@ class _SectionMembresAdminState extends State<SectionMembresAdmin> {
       return const _Vide('La liste des membres n’est pas accessible.');
     }
     final visibles = _visibles;
+    final fonctions = <String>{
+      for (final m in widget.service.membresAdmin)
+        if (m.fonction.isNotEmpty) m.fonction,
+    }.toList()
+      ..sort();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1468,6 +1544,52 @@ class _SectionMembresAdminState extends State<SectionMembresAdmin> {
             suffixIcon: const Icon(Icons.search),
           ),
           onChanged: (v) => setState(() => _filtre = v),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: DropdownButtonFormField<String>(
+                value: _etablissementId,
+                decoration: const InputDecoration(
+                  labelText: 'Établissement',
+                  border: OutlineInputBorder(),
+                  filled: true,
+                  fillColor: Colors.white,
+                ),
+                items: [
+                  const DropdownMenuItem(
+                    value: null,
+                    child: Text('Tous'),
+                  ),
+                  for (final e in widget.service.etablissements)
+                    DropdownMenuItem(value: e.id, child: Text(e.nom)),
+                ],
+                onChanged: (v) => setState(() => _etablissementId = v),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: DropdownButtonFormField<String>(
+                value: _fonction,
+                decoration: const InputDecoration(
+                  labelText: 'Fonction',
+                  border: OutlineInputBorder(),
+                  filled: true,
+                  fillColor: Colors.white,
+                ),
+                items: [
+                  const DropdownMenuItem(
+                    value: null,
+                    child: Text('Toutes'),
+                  ),
+                  for (final f in fonctions)
+                    DropdownMenuItem(value: f, child: Text(f)),
+                ],
+                onChanged: (v) => setState(() => _fonction = v),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 8),
         if (visibles.isEmpty)
@@ -1500,6 +1622,208 @@ class _SectionMembresAdminState extends State<SectionMembresAdmin> {
               ),
             ),
       ],
+    );
+  }
+}
+
+/// Toutes les cartes des membres, 9 points, point 7 :
+/// la carte de chaque membre, toucher une carte ouvre sa fiche.
+class PageToutesLesCartes extends StatefulWidget {
+  const PageToutesLesCartes({super.key, required this.service});
+  final ServiceT14 service;
+
+  @override
+  State<PageToutesLesCartes> createState() => _PageToutesLesCartesState();
+}
+
+class _PageToutesLesCartesState extends State<PageToutesLesCartes> {
+  var _charge = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _charger();
+  }
+
+  Future<void> _charger() async {
+    await widget.service.chargerMembresAdmin();
+    if (mounted) setState(() => _charge = true);
+  }
+
+  Member _membreDe(MembreAdmin m) => Member(
+        m.nomComplet,
+        m.matricule,
+        m.etablissement,
+        DateTime.tryParse(m.inscritLe) ?? DateTime.now(),
+        fonction: m.fonction,
+        photoData: m.photo ?? '',
+        validUntilOverride: DateTime.tryParse(m.valideJusqua),
+        telephone: m.telephone,
+        email: m.email,
+        statutAdhesion: m.statutAdhesion,
+      );
+
+  EtatCarte _etatDe(MembreAdmin m) => switch (m.statutAdhesion) {
+        'validee' => EtatCarte.validee,
+        'en_attente' => EtatCarte.enAttente,
+        _ => EtatCarte.verrouillee,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final membres = widget.service.membresAdmin;
+    return PageAdmin(
+      titre: 'Toutes les cartes',
+      enfant: !_charge
+          ? const Center(child: CircularProgressIndicator())
+          : membres.isEmpty
+              ? const _Vide('Aucun membre.')
+              : ListView(
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    12,
+                    16,
+                    24 + MediaQuery.paddingOf(context).bottom,
+                  ),
+                  children: [
+                    for (final m in membres)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: InkWell(
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => PageFicheMembreAdmin(
+                                service: widget.service,
+                                membreId: m.id,
+                                nomInitial: m.nomComplet,
+                              ),
+                            ),
+                          ),
+                          child: CartePremium(
+                            membre: _membreDe(m),
+                            etat: _etatDe(m),
+                            apercuDebloque: false,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+    );
+  }
+}
+
+/// Fiches imprimables, 9 points, point 7 : une fiche par
+/// membre, profil, carte, cotisation, avec un bouton pour
+/// ouvrir le document à imprimer.
+class PageFichesImprimables extends StatefulWidget {
+  const PageFichesImprimables({super.key, required this.service});
+  final ServiceT14 service;
+
+  @override
+  State<PageFichesImprimables> createState() =>
+      _PageFichesImprimablesState();
+}
+
+class _PageFichesImprimablesState extends State<PageFichesImprimables> {
+  var _charge = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _charger();
+  }
+
+  Future<void> _charger() async {
+    await widget.service.chargerMembresAdmin();
+    if (mounted) setState(() => _charge = true);
+  }
+
+  String _e(String v) => v
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;');
+
+  Future<void> _imprimer() async {
+    final membres = widget.service.membresAdmin;
+    final tampon = StringBuffer(
+      '<html><head><meta charset="utf-8"><style>'
+      'body{font-family:sans-serif;color:#0B1F3A}'
+      'h1{font-size:18px}h2{font-size:15px;margin:24px 0 4px}'
+      'p{margin:2px 0;font-size:13px}'
+      '.fiche{page-break-inside:avoid}</style></head><body>'
+      '<h1>Fiches des membres, CONNEXION PROPHÉTIQUE</h1>',
+    );
+    for (final m in membres) {
+      tampon.write('<div class="fiche"><h2>${_e(m.nomComplet)}</h2>'
+          '<p>Matricule : ${_e(m.matricule)}</p>'
+          '<p>Établissement : ${_e(m.etablissement)}</p>'
+          '<p>Fonction : ${_e(m.fonction)}</p>'
+          '<p>Téléphone : ${_e(m.telephone)}</p>'
+          '<p>E-mail : ${_e(m.email)}</p>'
+          '<p>Inscrit le : ${_e(m.inscritLe)}</p>'
+          '<p>Valide jusqu’au : ${_e(m.valideJusqua)}</p>'
+          '<p>Cotisation : ${_e(m.libelleCotisation)}</p></div>');
+    }
+    tampon.write('</body></html>');
+    await openPrintDocument('fiches-membres.html', tampon.toString());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final membres = widget.service.membresAdmin;
+    return PageAdmin(
+      titre: 'Fiches imprimables',
+      enfant: !_charge
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                12,
+                16,
+                24 + MediaQuery.paddingOf(context).bottom,
+              ),
+              children: [
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton.icon(
+                    onPressed: membres.isEmpty ? null : _imprimer,
+                    icon: const Icon(Icons.print_outlined),
+                    label: const Text('Imprimer les fiches'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (membres.isEmpty)
+                  const _Vide('Aucun membre.')
+                else
+                  for (final m in membres)
+                    Card(
+                      color: Colors.white,
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: ListTile(
+                        title: Text(m.nomComplet),
+                        subtitle: Text([
+                          m.matricule,
+                          if (m.etablissement.isNotEmpty) m.etablissement,
+                          if (m.fonction.isNotEmpty) m.fonction,
+                          m.libelleCotisation,
+                        ].join(' · ')),
+                        trailing: const Icon(
+                          Icons.chevron_right,
+                          color: Colors.grey,
+                        ),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => PageFicheMembreAdmin(
+                              service: widget.service,
+                              membreId: m.id,
+                              nomInitial: m.nomComplet,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+              ],
+            ),
     );
   }
 }

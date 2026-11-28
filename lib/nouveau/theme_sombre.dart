@@ -1,0 +1,114 @@
+// Thème sombre, lot design, 28 nov. 2026. Maquette design :
+// fond bleu nuit profond, cartes bleu nuit clair, encre
+// claire, or pour les titres actifs et les actions. Il ne
+// s'applique qu'aux écrans convertis, par la coquille, les
+// autres écrans restent clairs en attendant leur conversion.
+import 'package:flutter/material.dart';
+
+import '../ux_global.dart';
+import 'palette.dart';
+
+/// Thème sombre, lot design, 28 nov. 2026, maquette design :
+/// fond bleu nuit profond, cartes bleu nuit clair, encre
+/// claire, or pour les titres actifs et les actions. Il ne
+/// s'applique qu'aux écrans convertis, par la coquille, les
+/// autres écrans restent clairs en attendant leur conversion.
+ThemeData buildThemeSombre() {
+  const fond = Color(0xFF0A141F);
+  const carte = Color(0xFF122335);
+  const encre = Color(0xFFEDF1F5);
+  const doux = Color(0xFFA7B4C0);
+  const ligne = Color(0xFF24384E);
+  const or = PaletteNouvelle.or;
+  final scheme = ColorScheme(
+    brightness: Brightness.dark,
+    primary: PaletteNouvelle.bleuNuit,
+    onPrimary: Colors.white,
+    secondary: or,
+    onSecondary: PaletteNouvelle.bleuNuit,
+    error: const Color(0xFFB3261E),
+    onError: Colors.white,
+    surface: fond,
+    onSurface: encre,
+  );
+  final textTheme = TextTheme(
+    displaySmall: Ux.title(size: 28, weight: FontWeight.w900, height: 1.2, color: encre),
+    titleLarge: Ux.title(size: 22, height: 1.25, color: encre),
+    titleMedium: Ux.title(size: 16, height: 1.3, color: encre),
+    bodyMedium: Ux.body(size: 14, height: 1.45, color: encre),
+    bodySmall: Ux.body(size: 12, height: 1.4, color: doux),
+    labelLarge: Ux.body(size: 14, weight: FontWeight.w700, color: encre),
+  );
+  return ThemeData(
+    useMaterial3: true,
+    colorScheme: scheme,
+    brightness: Brightness.dark,
+    splashColor: or.withValues(alpha: 0.15),
+    highlightColor: Colors.transparent,
+    scaffoldBackgroundColor: fond,
+    textTheme: textTheme,
+    appBarTheme: AppBarTheme(
+      backgroundColor: fond,
+      foregroundColor: encre,
+      elevation: 0,
+      centerTitle: false,
+      titleTextStyle: Ux.title(size: 18, color: encre),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      height: 68,
+      backgroundColor: fond,
+      indicatorColor: or,
+      iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
+          color: s.contains(WidgetState.selected) ? PaletteNouvelle.bleuNuit : doux, size: 24)),
+      labelTextStyle: WidgetStateProperty.resolveWith((s) {
+        final sel = s.contains(WidgetState.selected);
+        return TextStyle(
+            fontSize: 12,
+            fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
+            color: sel ? or : doux);
+      }),
+    ),
+    cardTheme: CardThemeData(
+      color: carte,
+      elevation: 2,
+      shadowColor: Colors.black.withValues(alpha: 0.3),
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: ligne),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+    ),
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {
+      TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
+      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.windows: FadeUpwardsPageTransitionsBuilder(),
+      TargetPlatform.macOS: FadeUpwardsPageTransitionsBuilder(),
+      TargetPlatform.linux: FadeUpwardsPageTransitionsBuilder(),
+    }),
+    dividerTheme: const DividerThemeData(color: ligne, space: 1, thickness: 1),
+    tabBarTheme: const TabBarThemeData(
+      labelColor: or,
+      unselectedLabelColor: doux,
+      indicatorColor: or,
+    ),
+  );
+}
+

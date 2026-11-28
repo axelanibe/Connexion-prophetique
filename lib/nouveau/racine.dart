@@ -34,13 +34,17 @@ import 'page_assistant.dart';
 import 'page_bible.dart';
 import 'page_camps.dart';
 import 'page_carte.dart';
+import 'page_carte_verset.dart';
 import 'page_chaine_priere.dart';
 import 'page_connexion.dart';
 import 'page_detail_connexion.dart';
 import 'page_notifications_connexion.dart';
 import 'page_profil_connexion.dart';
 import 'page_cotisations.dart';
+import 'page_demarche.dart';
+import 'page_don_entraide.dart';
 import 'page_croissance.dart';
+import 'page_resultats_scolaires.dart';
 import 'page_documents.dart';
 import 'page_fonctions.dart';
 import 'page_galerie.dart';
@@ -402,6 +406,18 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     await partagerVerset(context, verset);
   }
 
+  /// Carte image du verset, plein écran, maquette design.
+  void _ouvrirCarteVerset() {
+    final verset = _versetPriere;
+    if (verset == null) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PageCarteVerset(verset: verset),
+      ),
+    );
+  }
+
   /// Quiz de l'accueil : quiz du jour, une question après
   /// l'autre, puis le score, puis le quiz suivant.
   QuizAccueil get _quizAccueil {
@@ -532,6 +548,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
         enEcoute: _enEcoute,
         onEcouter: _ecouterPriere,
         onPartager: _partagerPriere,
+        onVoirCarte: _ouvrirCarteVerset,
         onOuvrirBible: () {
           setState(() {
             _bibleLivre = 49;
@@ -554,6 +571,8 @@ class _RacineNouvelleState extends State<RacineNouvelle>
             _ouvrirDestination(DestinationNouvelle.cotisations),
         onParoleVivante: () =>
             _ouvrirDestination(DestinationNouvelle.paroleVivante),
+        onDonEntraide: () =>
+            _ouvrirDestination(DestinationNouvelle.donEntraide),
         cotisationChargee: _etatCotisation.chargee,
         cotisationPayee: _etatCotisation.payee,
         cotisationEnAttente: _etatCotisation.enAttente,
@@ -723,6 +742,9 @@ class _RacineNouvelleState extends State<RacineNouvelle>
         onInitialConsomme: () => _campOuvertId = null,
         onVoirBadge: () => _ouvrirDestination(DestinationNouvelle.galerie),
       ),
+      donEntraide: const PageDonEntraide(),
+      demarche: const PageDemarches(),
+      resultatsScolaires: const PageMesResultatsScolaires(),
     );
   }
 }

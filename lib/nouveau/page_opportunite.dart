@@ -7,6 +7,8 @@
 import 'package:flutter/material.dart';
 
 import '../app_models.dart' show kPaysResidence;
+import 'etat_vide.dart';
+import 'icones_exactes.dart';
 import 'modeles_t9.dart';
 import 'palette.dart';
 import 'service_t9.dart';
@@ -68,11 +70,11 @@ class _PageOpportuniteState extends State<PageOpportunite> {
         DropdownButtonFormField<String>(
           value: _paysFiltre,
           isExpanded: true,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'Pays',
             filled: true,
-            fillColor: Colors.white,
-            border: OutlineInputBorder(borderSide: BorderSide.none),
+            fillColor: CouleursTheme.carte(context),
+            border: const OutlineInputBorder(borderSide: BorderSide.none),
           ),
           items: [
             if (pays.isNotEmpty)
@@ -87,11 +89,11 @@ class _PageOpportuniteState extends State<PageOpportunite> {
         DropdownButtonFormField<String>(
           value: _typeFiltre,
           isExpanded: true,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'Type',
             filled: true,
-            fillColor: Colors.white,
-            border: OutlineInputBorder(borderSide: BorderSide.none),
+            fillColor: CouleursTheme.carte(context),
+            border: const OutlineInputBorder(borderSide: BorderSide.none),
           ),
           items: [
             const DropdownMenuItem(value: 'tous', child: Text('Tous')),
@@ -102,15 +104,13 @@ class _PageOpportuniteState extends State<PageOpportunite> {
         ),
         const SizedBox(height: 12),
         if (visibles.isEmpty)
-          const Card(
-            color: Colors.white,
-            child: ListTile(
-              leading: Icon(Icons.assignment_outlined,
-                  color: PaletteNouvelle.bleuNuit),
-              title: Text(
-                'Aucune offre publiée pour le moment. La structure publie les offres depuis le Bureau, elles apparaissent ici selon votre pays.',
-              ),
+          EtatVide(
+            icone: IconeLoupeHorloge(
+              taille: 28,
+              couleur: CouleursTheme.orTexte(context),
             ),
+            texte:
+                'Aucune offre publiée pour le moment. La structure publie les offres depuis le Bureau, elles apparaissent ici selon votre pays.',
           )
         else
           for (final o in visibles) _TuileOffre(o),
@@ -130,11 +130,11 @@ class _TuileOffre extends StatelessWidget {
       if (offre.pays.isNotEmpty) offre.pays,
     ].join(', ');
     return Card(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
-        leading: const Icon(Icons.assignment_outlined,
-            color: PaletteNouvelle.bleuNuit),
+        leading: Icon(Icons.assignment_outlined,
+            color: CouleursTheme.encre(context)),
         title: Text(offre.titre),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

@@ -26,11 +26,6 @@ abstract class ServiceT18 {
   /// en cours en un seul appel.
   Future<void> chargerTableauDeBord();
 
-  /// Vrai quand la dernière lecture du tableau de bord a
-  /// échoué, salve 28 nov. 2026 : la page affiche alors un
-  /// bouton de réessai au lieu de tirets muets.
-  bool get chiffresEnEchec;
-
   ComptabiliteAdmin? get comptabilite;
   Future<void> chargerComptabilite({String? mois, String? etablissementId});
 
@@ -299,8 +294,15 @@ abstract class ServiceT18 {
   Future<void> chargerSuivisScolaires({
     String? etablissementId,
     String? anneeScolaire,
+    bool bureauSeulement = false,
   });
   Future<bool> creerSuiviScolaire(Map<String, dynamic> corps);
+  Future<bool> modifierSuiviScolaire(
+      String id, Map<String, dynamic> corps);
+  Future<List<MatiereScolaire>> chargerMatieresSuivi(String suiviId);
+  Future<bool> enregistrerMatiereSuivi(
+      String suiviId, Map<String, dynamic> corps);
+  Future<bool> retirerMatiereSuivi(String suiviId, String matiereId);
 
   List<PlanningResponsable> get plannings;
   Future<void> chargerPlannings({String? mois, String? etablissementId});
@@ -378,9 +380,7 @@ class ServiceT18Reel implements ServiceT18 {
       if (compta is Map<String, dynamic>) {
         comptabilite = ComptabiliteAdmin.depuisJson(compta);
       }
-      chiffresEnEchec = false;
     } catch (_) {
-      chiffresEnEchec = true;
       if (chiffres.isEmpty) {
         chiffres = [
           for (final libelle in libellesChiffres)
@@ -389,10 +389,6 @@ class ServiceT18Reel implements ServiceT18 {
       }
     }
   }
-
-  /// Vrai quand la dernière lecture du tableau de bord a échoué.
-  @override
-  bool chiffresEnEchec = false;
 
   @override
   ComptabiliteAdmin? comptabilite;
@@ -1664,11 +1660,13 @@ class ServiceT18Reel implements ServiceT18 {
   Future<void> chargerSuivisScolaires({
     String? etablissementId,
     String? anneeScolaire,
+    bool bureauSeulement = false,
   }) async {
     try {
       final lignes = await _api.fetchSuivisScolaires(
         etablissementId: etablissementId,
         anneeScolaire: anneeScolaire,
+        bureauSeulement: bureauSeulement,
       );
       suivisScolaires = [
         for (final l in lignes) SuiviScolaire.depuisJson(l),
@@ -1683,6 +1681,49 @@ class ServiceT18Reel implements ServiceT18 {
     try {
       await _api.createSuiviScolaire(corps);
       await chargerSuivisScolaires();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> modifierSuiviScolaire(
+      String id, Map<String, dynamic> corps) async {
+    try {
+      await _api.updateSuiviScolaire(id, corps);
+      await chargerSuivisScolaires();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<List<MatiereScolaire>> chargerMatieresSuivi(String suiviId) async {
+    try {
+      final lignes = await _api.fetchMatieresSuivi(suiviId);
+      return [for (final l in lignes) MatiereScolaire.depuisJson(l)];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  @override
+  Future<bool> enregistrerMatiereSuivi(
+      String suiviId, Map<String, dynamic> corps) async {
+    try {
+      await _api.enregistrerMatiereSuivi(suiviId, corps);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> retirerMatiereSuivi(String suiviId, String matiereId) async {
+    try {
+      await _api.retirerMatiereSuivi(suiviId, matiereId);
       return true;
     } catch (_) {
       return false;

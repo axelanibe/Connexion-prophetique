@@ -12,12 +12,15 @@ import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'icones_exactes.dart';
 import 'modeles_parole.dart';
 import 'page_lecteur_parole.dart';
 import 'palette.dart';
 import 'service_parole.dart';
 import 'veille_reseau.dart';
+import 'grille.dart';
 
 const _grisFond = Color(0xFFF0F3F7);
 const _grisTexte = Color(0xFF5A6577);
@@ -531,39 +534,42 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                 fontWeight: FontWeight.w700,
                 color: PaletteNouvelle.bleuNuit)),
         const SizedBox(height: 12),
-        GridView.count(
-          crossAxisCount: 2,
+        GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: 1.9,
-          children: [
-            _tuileDecouvrir(
-              Icons.headphones_outlined,
-              'Enseignements',
-              '${audios.where((a) => a.categorie == 'Enseignement').length} audios',
-              () => _allerExplorer(FiltreParole.enseignement),
-            ),
-            _tuileDecouvrir(
-              Icons.mic_outlined,
-              'Podcasts',
-              '${audios.where((a) => a.categorie == 'Podcast').length} audios',
-              () => _allerExplorer(FiltreParole.podcast),
-            ),
-            _tuileDecouvrir(
-              Icons.music_note_outlined,
-              'Musique',
-              '${audios.where((a) => a.categorie == 'Musique').length} audios',
-              () => _allerExplorer(FiltreParole.musique),
-            ),
-            _tuileDecouvrir(
-              Icons.people_outlined,
-              'Orateurs',
-              '${orateursAudios(audios).length} orateur${orateursAudios(audios).length > 1 ? 's' : ''}',
-              () => _allerExplorer(FiltreParole.orateurs),
-            ),
-          ],
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: Grille.tuile,
+            crossAxisSpacing: Grille.tuile,
+            mainAxisExtent: 112,
+          ),
+          itemCount: 4,
+          itemBuilder: (context, index) => switch (index) {
+            0 => _tuileDecouvrir(
+                  Icons.headphones_outlined,
+                  'Enseignements',
+                  '${audios.where((a) => a.categorie == 'Enseignement').length} audios',
+                  () => _allerExplorer(FiltreParole.enseignement),
+                ),
+            1 => _tuileDecouvrir(
+                  Icons.mic_outlined,
+                  'Podcasts',
+                  '${audios.where((a) => a.categorie == 'Podcast').length} audios',
+                  () => _allerExplorer(FiltreParole.podcast),
+                ),
+            2 => _tuileDecouvrir(
+                  Icons.music_note_outlined,
+                  'Musique',
+                  '${audios.where((a) => a.categorie == 'Musique').length} audios',
+                  () => _allerExplorer(FiltreParole.musique),
+                ),
+            _ => _tuileDecouvrir(
+                  Icons.people_outlined,
+                  'Orateurs',
+                  '${orateursAudios(audios).length} orateur${orateursAudios(audios).length > 1 ? 's' : ''}',
+                  () => _allerExplorer(FiltreParole.orateurs),
+                ),
+          },
         ),
         const SizedBox(height: 24),
         Row(
@@ -857,16 +863,18 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
             style: TextStyle(fontSize: 13, color: _grisTexte)),
       );
     }
-    return GridView.count(
-      crossAxisCount: 2,
+    final entrees = orateurs.entries.toList();
+    return GridView.builder(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-      mainAxisSpacing: 12,
-      crossAxisSpacing: 12,
-      childAspectRatio: 0.85,
-      children: [
-        for (final entree in orateurs.entries)
-          _carteOrateur(entree.key, entree.value),
-      ],
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: Grille.tuile,
+        crossAxisSpacing: Grille.tuile,
+        mainAxisExtent: 180,
+      ),
+      itemCount: entrees.length,
+      itemBuilder: (context, index) =>
+          _carteOrateur(entrees[index].key, entrees[index].value),
     );
   }
 
@@ -1146,17 +1154,18 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
           const Text('Aucune playlist. Créez-en une avec le bouton Nouvelle.',
               style: TextStyle(fontSize: 13, color: _grisTexte))
         else
-          GridView.count(
-            crossAxisCount: 2,
+          GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio: 1.35,
-            children: [
-              for (final playlist in personnelles)
-                _cartePlaylistPersonnelle(playlist),
-            ],
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: Grille.tuile,
+              crossAxisSpacing: Grille.tuile,
+              mainAxisExtent: 140,
+            ),
+            itemCount: personnelles.length,
+            itemBuilder: (context, index) =>
+                _cartePlaylistPersonnelle(personnelles[index]),
           ),
         const SizedBox(height: 24),
         const Text('Sélections Connexion Prophétique',
@@ -1933,8 +1942,12 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
               ),
             ),
             IconButton(
-              icon: Icon(Icons.favorite,
-                  color: favori ? PaletteNouvelle.or : _grisTexte),
+              tooltip: favori
+                  ? 'Retirer des enregistrements'
+                  : 'Enregistrer',
+              icon: favori
+                  ? const IconeMarquePagePlein(taille: 24)
+                  : const Icon(LucideIcons.bookmark, color: _grisTexte),
               onPressed: () async {
                 await _service.basculerFavori(audio);
                 if (mounted) setState(() {});

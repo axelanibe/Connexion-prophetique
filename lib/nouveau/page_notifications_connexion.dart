@@ -76,14 +76,21 @@ class _PageNotificationsConnexionState
     };
   }
 
-  Future<void> _ouvrir(NotificationConnexion n) async {
-    try {
-      await widget.service.marquerNotificationLue(n.id);
-    } catch (_) {}
+  /// Ouvre la ligne, ou le groupe de lignes identiques :
+  /// toutes les notifications du groupe sont marquées lues,
+  /// puis le lien de la plus récente est ouvert.
+  Future<void> _ouvrir(_GroupeNotifications groupe) async {
+    final n = groupe.representative;
+    for (final membre in groupe.membres) {
+      try {
+        await widget.service.marquerNotificationLue(membre.id);
+      } catch (_) {}
+    }
     if (!mounted) return;
+    final ids = groupe.membres.map((m) => m.id).toSet();
     setState(() {
       _notifications = _notifications
-          .map((x) => x.id == n.id
+          .map((x) => ids.contains(x.id)
               ? NotificationConnexion(
                   id: x.id,
                   type: x.type,
@@ -226,9 +233,53 @@ class _PageNotificationsConnexionState
   @override
   Widget build(BuildContext context) {
     final filtrees = _filtrees;
-    final groupes = <String, List<NotificationConnexion>>{};
+    // Regroupement des identiques, 28 nov. 2026 : même type,
+    // même titre, même message, même jour, une seule ligne
+    // avec un compteur. Le titre et le message portent le nom
+    // affiché de l'auteur, la notification n'a pas de champ
+    // auteur. Le lien ne fait pas partie de la clé, chaque
+    // appel a son propre identifiant. Le regroupement par date
+    // est gardé, Aujourd'hui, Hier, puis la date.
+    final groupes = <_GroupeNotifications>[];
     for (final n in filtrees) {
-      groupes.putIfAbsent(_groupeDate(n.creeLe), () => []).add(n);
+      final cle =
+          '${_groupeDate(n.creeLe)}\n${n.type}\n${n.titre}\n${n.message}';
+      final index = groupes.indexWhere((g) => g.cle == cle);
+      if (index >= 0) {
+        groupes[index].membres.add(n);
+      } else {
+        groupes.add(_GroupeNotifications(cle, [n]));
+      }
+    }
+    final lignes = <Widget>[];
+    String? dateCourante;
+    for (final groupe in groupes) {
+      final date = _groupeDate(groupe.representative.creeLe);
+      if (date != dateCourante) {
+        dateCourante = date;
+        lignes.add(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text(
+              date,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: Colors.black54,
+              ),
+            ),
+          ),
+        );
+      }
+      lignes.add(
+        _LigneNotification(
+          notification: groupe.representative,
+          heure: _heureRelative(groupe.representative.creeLe),
+          compte: groupe.compte,
+          nonLue: groupe.nonLue,
+          onTap: () => _ouvrir(groupe),
+        ),
+      );
     }
     return Scaffold(
       backgroundColor: PaletteNouvelle.papier,
@@ -246,10 +297,13 @@ class _PageNotificationsConnexionState
               color: PaletteNouvelle.bleuNuit, fontWeight: FontWeight.w800),
         ),
         actions: [
-          TextButton(
-            onPressed: _toutMarquerLu,
-            child: const Text('Tout marquer lu',
-                style: TextStyle(color: PaletteNouvelle.bleuNuit)),
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: TextButton(
+              onPressed: _toutMarquerLu,
+              child: const Text('Tout marquer lu',
+                  style: TextStyle(color: PaletteNouvelle.bleuNuit)),
+            ),
           ),
         ],
       ),
@@ -321,28 +375,7 @@ class _PageNotificationsConnexionState
                         : ListView(
                             padding:
                                 EdgeInsets.fromLTRB(0, 8, 0, 24 + MediaQuery.paddingOf(context).bottom),
-                            children: [
-                              for (final entree in groupes.entries) ...[
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                      16, 12, 16, 4),
-                                  child: Text(
-                                    entree.key,
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.black54,
-                                    ),
-                                  ),
-                                ),
-                                for (final n in entree.value)
-                                  _LigneNotification(
-                                    notification: n,
-                                    heure: _heureRelative(n.creeLe),
-                                    onTap: () => _ouvrir(n),
-                                  ),
-                              ],
-                            ],
+                            children: lignes,
                           ),
           ),
         ],
@@ -351,19 +384,39 @@ class _PageNotificationsConnexionState
   }
 }
 
+/// Groupe de notifications identiques : même type, même
+/// titre, même message, même jour. La plus récente
+/// représente le groupe, avec son heure et son lien.
+class _GroupeNotifications {
+  _GroupeNotifications(this.cle, this.membres);
+  final String cle;
+  final List<NotificationConnexion> membres;
+
+  NotificationConnexion get representative => membres.first;
+  int get compte => membres.length;
+  bool get nonLue => membres.any((n) => !n.lue);
+}
+
 /// Ligne de notification, standard des grands réseaux :
 /// avatar avec initiales, nom en gras et action, heure
 /// relative, pastille or quand non lue, fond blanc, gris
-/// clair quand lue.
+/// clair quand lue. Quand la ligne regroupe plusieurs
+/// notifications identiques, le compteur est ajouté au
+/// texte, par exemple « Appel entrant ANIBE vous appelle,
+/// 5 fois ».
 class _LigneNotification extends StatelessWidget {
-  const _LigneNotification({
+  _LigneNotification({
     required this.notification,
     required this.heure,
     required this.onTap,
-  });
+    this.compte = 1,
+    bool? nonLue,
+  }) : nonLue = nonLue ?? !notification.lue;
   final NotificationConnexion notification;
   final String heure;
   final VoidCallback onTap;
+  final int compte;
+  final bool nonLue;
 
   String _initiales(String titre) {
     final mots = titre
@@ -382,7 +435,7 @@ class _LigneNotification extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Container(
-        color: n.lue ? const Color(0xFFFBFBFC) : Colors.white,
+        color: nonLue ? Colors.white : const Color(0xFFFBFBFC),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -420,6 +473,14 @@ class _LigneNotification extends StatelessWidget {
                         ),
                         if (n.message.isNotEmpty)
                           TextSpan(text: ' ${n.message}'),
+                        if (compte > 1)
+                          TextSpan(
+                            text: ', $compte fois',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: PaletteNouvelle.bleuNuit,
+                            ),
+                          ),
                       ],
                     ),
                     style: const TextStyle(fontSize: 14, height: 1.45),
@@ -437,7 +498,7 @@ class _LigneNotification extends StatelessWidget {
                 ],
               ),
             ),
-            if (!n.lue)
+            if (nonLue)
               Container(
                 width: 9,
                 height: 9,

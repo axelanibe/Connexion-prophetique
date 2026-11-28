@@ -24,6 +24,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api.dart';
 import 'page_verification_paiement.dart';
 import 'palette.dart';
+import 'grille.dart';
 
 /// Montant unique de la carte de membre, imposé par le serveur.
 const int kMontantCarteFcfa = 1000;
@@ -309,24 +310,27 @@ class _FeuillePaiementCarteState extends State<_FeuillePaiementCarte> {
               ),
             ),
             const SizedBox(height: 8),
-            GridView.count(
-              crossAxisCount: 2,
+            GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: 2.4,
-              children: [
-                for (final moyen in _moyens)
-                  _TuileMoyen(
-                    moyen: moyen,
-                    choisi: moyen.id == _choisi,
-                    onTap: () => setState(() {
-                      _choisi = moyen.id;
-                      _messageBientot = false;
-                    }),
-                  ),
-              ],
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: Grille.tuile,
+                crossAxisSpacing: Grille.tuile,
+                mainAxisExtent: Grille.hauteurTuileLigne,
+              ),
+              itemCount: _moyens.length,
+              itemBuilder: (context, index) {
+                final moyen = _moyens[index];
+                return _TuileMoyen(
+                  moyen: moyen,
+                  choisi: moyen.id == _choisi,
+                  onTap: () => setState(() {
+                    _choisi = moyen.id;
+                    _messageBientot = false;
+                  }),
+                );
+              },
             ),
             if (_messageBientot) ...[
               const SizedBox(height: 12),

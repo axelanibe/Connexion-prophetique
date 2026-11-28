@@ -23,6 +23,8 @@ const _entreesPlus = [
   _EntreePlus('Espace structure', LucideIcons.shield, DestinationNouvelle.espaceStructure,
       sousTitre: 'Administrateurs'),
   _EntreePlus('Mes présences', LucideIcons.circleCheck, DestinationNouvelle.presences),
+  _EntreePlus('Démarche administrative', LucideIcons.fileText, DestinationNouvelle.demarche,
+      sousTitre: 'Absences, autorisations et requêtes'),
   _EntreePlus('Aide et contact', LucideIcons.helpCircle, DestinationNouvelle.aide),
   _EntreePlus('Mes documents', LucideIcons.fileDown, DestinationNouvelle.documents),
 ];

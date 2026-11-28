@@ -13,6 +13,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../app_models.dart' show Member;
 import 'avatar_membre.dart';
 import 'destinations.dart';
+import 'icones_exactes.dart';
 import 'modeles_t15.dart';
 import 'palette.dart';
 
@@ -54,23 +55,34 @@ class BadgeCarteEnAttente extends StatelessWidget {
 }
 
 class _Entree {
-  const _Entree(this.titre, this.icone, this.destination);
+  const _Entree(this.titre, this.icone, this.destination, {this.iconeWidget});
   final String titre;
   final IconData icone;
   final DestinationNouvelle destination;
+
+  /// Icône exacte de la maquette, prioritaire sur [icone].
+  final Widget? iconeWidget;
 }
 
 const _entreesMonEspace = [
   _Entree('Mon profil', LucideIcons.user, DestinationNouvelle.profil),
   _Entree('Journal personnel', LucideIcons.bookOpen, DestinationNouvelle.journal),
-  _Entree('Opportunité', LucideIcons.search, DestinationNouvelle.opportunite),
+  _Entree(
+    'Opportunité',
+    LucideIcons.search,
+    DestinationNouvelle.opportunite,
+    iconeWidget: IconeLoupeHorloge(taille: 24),
+  ),
   _Entree('Suivi', LucideIcons.heart, DestinationNouvelle.suivi),
+  _Entree('Démarche administrative', LucideIcons.fileText, DestinationNouvelle.demarche),
+  _Entree('Mes résultats scolaires', LucideIcons.graduationCap, DestinationNouvelle.resultatsScolaires),
 ];
 
 const _entreesQuotidien = [
   _Entree('Méditation', LucideIcons.sun, DestinationNouvelle.meditation),
   _Entree('Chaîne de prière', LucideIcons.link, DestinationNouvelle.chainePriere),
   _Entree('Élections', LucideIcons.vote, DestinationNouvelle.elections),
+  _Entree('Don et entraide', LucideIcons.heartHandshake, DestinationNouvelle.donEntraide),
 ];
 
 const _entreesBas = [
@@ -120,11 +132,12 @@ class _TiroirNouveauState extends State<TiroirNouveau> {
     final rechercheActive = _recherche.trim().isNotEmpty;
     return Drawer(
       width: math.min(largeur * 0.7, 272),
-      backgroundColor: Colors.white,
+      backgroundColor: CouleursTheme.carte(context),
       shape: const RoundedRectangleBorder(),
-      child: ListView(
-        padding: EdgeInsets.zero,
-        children: [
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
           _CarteMembre(
             membre: widget.membre,
             onTap: () => _aller(DestinationNouvelle.carte),
@@ -135,9 +148,10 @@ class _TiroirNouveauState extends State<TiroirNouveau> {
             child: TextField(
               decoration: InputDecoration(
                 hintText: 'Rechercher…',
-                prefixIcon: const Icon(LucideIcons.search, color: Colors.grey),
+                prefixIcon: Icon(LucideIcons.search,
+                    color: CouleursTheme.doux(context)),
                 filled: true,
-                fillColor: PaletteNouvelle.papier,
+                fillColor: CouleursTheme.fond(context),
                 contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(20),
@@ -159,14 +173,16 @@ class _TiroirNouveauState extends State<TiroirNouveau> {
           ],
           const Divider(height: 1),
           ListTile(
-            leading: const Icon(LucideIcons.logOut, color: PaletteNouvelle.bleuNuit),
+            leading: Icon(LucideIcons.logOut,
+                color: CouleursTheme.encre(context)),
             title: const Text('Se déconnecter'),
             onTap: () {
               Navigator.of(context).pop();
               widget.onDeconnexion?.call();
             },
           ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -182,10 +198,10 @@ class _TitreGroupe extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
       child: Text(
         titre,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w700,
-          color: Colors.grey,
+          color: CouleursTheme.doux(context),
         ),
       ),
     );
@@ -200,7 +216,8 @@ class _TuileEntree extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: Icon(entree.icone, color: PaletteNouvelle.bleuNuit),
+      leading: entree.iconeWidget ??
+          Icon(entree.icone, color: CouleursTheme.encre(context)),
       title: Text(entree.titre),
       onTap: onTap,
     );

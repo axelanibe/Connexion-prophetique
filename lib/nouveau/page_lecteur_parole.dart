@@ -6,7 +6,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'etat_vide.dart';
+import 'icones_exactes.dart';
 import 'modeles_parole.dart';
 import 'page_parole.dart';
 import 'palette.dart';
@@ -114,11 +117,19 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
                       IconButton(
-                        icon: Icon(Icons.favorite,
-                            color: _service.estFavori(piste)
-                                ? PaletteNouvelle.or
-                                : Colors.white.withOpacity(0.6),
-                            size: 26),
+                        tooltip: _service.estFavori(piste)
+                            ? 'Retirer des enregistrements'
+                            : 'Enregistrer',
+                        icon: _service.estFavori(piste)
+                            ? const IconeMarquePagePlein(
+                                taille: 26,
+                                couleur: PaletteNouvelle.or,
+                              )
+                            : Icon(
+                                LucideIcons.bookmark,
+                                color: Colors.white.withOpacity(0.6),
+                                size: 26,
+                              ),
                         onPressed: () async {
                           await _service.basculerFavori(piste);
                           if (mounted) setState(() {});
@@ -265,7 +276,7 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                       dureeConnue == null &&
                               _service.pisteCourante?.dureeTexte != null
                           ? _service.pisteCourante!.dureeTexte!
-                          : formaterDuree(totale),
+                          : '-${formaterDuree(totale - pos)}',
                       style: TextStyle(
                           fontSize: 12,
                           color: Colors.white.withOpacity(0.75))),
@@ -366,8 +377,11 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                     color: PaletteNouvelle.bleuNuit)),
             const SizedBox(height: 12),
             if (file.isEmpty)
-              const Text('File d’attente vide.',
-                  style: TextStyle(fontSize: 13, color: Colors.grey))
+              const EtatVide(
+                icone: Icon(Icons.queue_music,
+                    color: PaletteNouvelle.or, size: 28),
+                texte: 'File d’attente vide.',
+              )
             else
               SizedBox(
                 height: 300,

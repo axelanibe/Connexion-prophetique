@@ -4,7 +4,6 @@
 // texte. Le texte du verset vient de la Bible, jamais
 // recopié en dur ; la version est Louis Segond 1910, comme
 // la Bible de l'application.
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -13,6 +12,38 @@ import 'package:share_plus/share_plus.dart';
 
 import 'page_accueil.dart' show VersetPriere;
 import 'palette.dart';
+
+/// Partage de la carte image du verset, en un toucher :
+/// la carte visuelle est capturée en PNG et partagée avec
+/// son texte et sa référence. Vrai si le partage s'est
+/// ouvert, faux sinon. Réutilisé par la carte plein écran
+/// et par le dialogue de partage, même capture, même texte.
+Future<bool> partagerImageVersetCapturee(
+  BuildContext context,
+  VersetPriere verset,
+  GlobalKey cleFrontiere,
+) async {
+  final frontiere =
+      cleFrontiere.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+  if (frontiere == null) return false;
+  try {
+    final image = await frontiere.toImage(pixelRatio: 3);
+    final octets = await image.toByteData(format: ui.ImageByteFormat.png);
+    final png = octets?.buffer.asUint8List();
+    if (png == null || png.isEmpty) return false;
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [
+          XFile.fromData(png, name: 'verset.png', mimeType: 'image/png'),
+        ],
+        text: '${verset.reference} (LSG 1910) — CONNEXION PROPHETIQUE',
+      ),
+    );
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
 
 /// Aperçu du verset en image, avec partage et téléchargement.
 /// Le contexte doit rester celui de l'écran qui appelle, pour
@@ -46,35 +77,16 @@ class _DialoguePartageVersetState
     );
   }
 
-  Future<Uint8List?> _capturer() async {
-    final frontiere = _cleFrontiere.currentContext?.findRenderObject()
-        as RenderRepaintBoundary?;
-    if (frontiere == null) return null;
-    final image = await frontiere.toImage(pixelRatio: 3);
-    final octets = await image.toByteData(format: ui.ImageByteFormat.png);
-    return octets?.buffer.asUint8List();
-  }
-
   Future<void> _partagerImage() async {
     if (_occupe) return;
     setState(() => _occupe = true);
     try {
-      final png = await _capturer();
-      if (png == null || png.isEmpty) {
-        if (mounted) _dire('Impossible de créer l’image du verset.');
-        return;
-      }
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [
-            XFile.fromData(png, name: 'verset.png', mimeType: 'image/png'),
-          ],
-          text:
-              '${widget.verset.reference} (LSG 1910) — CONNEXION PROPHETIQUE',
-        ),
+      final ok = await partagerImageVersetCapturee(
+        context,
+        widget.verset,
+        _cleFrontiere,
       );
-    } catch (_) {
-      if (mounted) _dire('Impossible de partager l’image du verset.');
+      if (!ok && mounted) _dire('Impossible de partager l’image du verset.');
     } finally {
       if (mounted) setState(() => _occupe = false);
     }
