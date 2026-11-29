@@ -139,6 +139,63 @@ export function formaterMessageAudio(ligne, url) {
   return { ...ligne, audio_url: url, duree_secondes: ligne.duree_secondes ?? null };
 }
 
+// ── Pièces jointes, 28 nov. 2026 ──────────────────────────────
+// Une pièce jointe est un message de type 'image' ou 'file',
+// son contenu est le nom du fichier, le fichier voyage en
+// pièce jointe (table message_attachments, clé R2 sous
+// messages-fichiers/), jamais dans le contenu. Taille 10 Mo au
+// plus, comme le vocal. Le type réel est lu dans les octets,
+// jamais d'après le nom ou l'en-tête envoyé, comme pour les
+// stories et les vocaux.
+
+/// Taille maximale d'une pièce jointe : 10 Mo.
+export const TAILLE_MAX_MESSAGE_FICHIER_OCTETS = 10 * 1024 * 1024;
+
+/// Types acceptés, lus dans les octets par file-type : images,
+/// PDF et documents Word.
+export const MIMES_FICHIER = Object.freeze([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+]);
+
+const EXTENSION_MIME_FICHIER = Object.freeze({
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'application/pdf': 'pdf',
+  'application/msword': 'doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
+    'docx',
+});
+
+/// Clé d'objet dans le compartiment : dossier messages-fichiers,
+/// identifiant aléatoire, extension du type réel. Aucune donnée
+/// membre dans la clé, rien qui permette de deviner le contenu.
+export function cleMessageFichier(mime) {
+  const ext = EXTENSION_MIME_FICHIER[mime] ?? 'bin';
+  return `messages-fichiers/${crypto.randomUUID()}.${ext}`;
+}
+
+/// Refus d'une pièce jointe, null quand tout est bon.
+export function validerMessageFichier({ mime, tailleOctets }) {
+  if (!MIMES_FICHIER.includes(mime)) return { statut: 415, message: 'Type de fichier non autorisé.' };
+  if (!Number.isInteger(tailleOctets) || tailleOctets <= 0 || tailleOctets > TAILLE_MAX_MESSAGE_FICHIER_OCTETS) {
+    return { statut: 413, message: 'Fichier trop volumineux.' };
+  }
+  return null;
+}
+
+/// Forme publique d'un message avec pièce jointe : la ligne,
+/// plus le lien signé temporaire vers le fichier, jamais la
+/// clé R2.
+export function formaterMessageFichier(ligne, url) {
+  return { ...ligne, fichier_url: url };
+}
+
 // ── Groupes automatiques de camp et de retraite, 18 nov. 2026 ─
 // Quand une personne s'inscrit à un camp ou une retraite, le
 // serveur crée un groupe Messagerie au nom de l'événement s'il
