@@ -99,6 +99,40 @@ class _FauxMessagerieSalve implements ServiceMessagerie {
       );
 
   @override
+  Future<MessageMessagerie> envoyerMessageVocal(
+    String conversationId, {
+    required List<int> octets,
+    required String nomFichier,
+    required int dureeSecondes,
+  }) async =>
+      MessageMessagerie(
+        id: 'm-vocal',
+        conversationId: conversationId,
+        senderId: 'moi',
+        content: 'Message vocal · 0:08',
+        type: 'audio',
+        createdAt: DateTime(2026, 11, 26, 9, 30),
+        dureeSecondes: dureeSecondes,
+      );
+
+  @override
+  Future<MessageMessagerie> envoyerMessageFichier(
+    String conversationId, {
+    required List<int> octets,
+    required String nomFichier,
+  }) async =>
+      MessageMessagerie(
+        id: 'm-fichier',
+        conversationId: conversationId,
+        senderId: 'moi',
+        content: nomFichier,
+        type: 'file',
+        createdAt: DateTime(2026, 11, 26, 9, 30),
+        fichierMime: 'application/pdf',
+        tailleOctets: octets.length,
+      );
+
+  @override
   Future<void> marquerLue(String conversationId) async {}
 
   @override
@@ -208,8 +242,11 @@ void main() {
           id: 'e1',
           titre: 'Élection du Bureau',
           poste: 'Président',
-          dateDebut: DateTime(2026, 11, 27),
-          dateFin: DateTime(2026, 11, 29),
+          // Dates relatives à aujourd'hui, 29 nov. 2026 : des
+          // dates fixes expiraient le lendemain de l'écriture
+          // du test, et les boutons Voter disparaissaient.
+          dateDebut: DateTime.now().subtract(const Duration(days: 1)),
+          dateFin: DateTime.now().add(const Duration(days: 1)),
           candidats: const [
             CandidatMembre(id: 'c1', nom: 'Awa Diallo', voix: 3),
             CandidatMembre(id: 'c2', nom: 'Jean Aka', voix: 1),

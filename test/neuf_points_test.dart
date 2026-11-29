@@ -25,7 +25,9 @@ void main() {
       expect(Grille.basPage, 16);
       expect(Grille.largeurMax, 720);
       expect(Grille.hauteurTuileAcces, 76);
-      expect(Grille.hauteurChiffre, 96);
+      // Hauteur libre des cartes En chiffres, 28 nov. 2026 :
+      // une hauteur fixe de 64 coupait le libellé sur deux
+      // lignes, la carte prend la hauteur de son contenu.
       expect(Grille.hauteurTuileLigne, 76);
     });
 
@@ -94,6 +96,40 @@ void main() {
       expect(matiere.matiere, 'Mathématiques');
       expect(matiere.moyenne, 14);
       expect(matiere.coefficient, 3);
+    });
+
+    test('absence, date, motif et justification', () {
+      final absence = AbsenceScolaire.depuisJson({
+        'id': 'a1',
+        'date_absence': '2026-11-27',
+        'motif': 'Malade',
+        'justifiee': true,
+      });
+      expect(absence.dateAbsence, DateTime(2026, 11, 27));
+      expect(absence.motif, 'Malade');
+      expect(absence.justifiee, isTrue);
+    });
+
+    test('note de devoir et interrogation, sur 20', () {
+      final devoir = NoteDevoir.depuisJson({
+        'id': 'n1',
+        'matiere': 'Mathématiques',
+        'type': 'devoir',
+        'note': 14.5,
+        'date_note': '2026-11-26',
+        'coefficient': 2,
+      });
+      expect(devoir.libelleType, 'Devoir');
+      expect(devoir.note, 14.5);
+      final interrogation = NoteDevoir.depuisJson({
+        'id': 'n2',
+        'matiere': 'Français',
+        'type': 'interrogation',
+        'note': 12,
+        'date_note': '2026-11-25',
+      });
+      expect(interrogation.libelleType, 'Interrogation');
+      expect(interrogation.coefficient, 1);
     });
   });
 

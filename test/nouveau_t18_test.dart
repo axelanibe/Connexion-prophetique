@@ -155,7 +155,15 @@ class FauxServiceT18 implements ServiceT18 {
     required String titre,
     required String texte,
     String? etablissementId,
+    String? imageId,
     DateTime? programmeeLe,
+    String? categorie,
+    bool? epingle,
+    bool? brouillon,
+    String? audience,
+    DateTime? dateEvenement,
+    String? lieuEvenement,
+    bool? notifier,
   }) async =>
       true;
 
@@ -190,6 +198,7 @@ class FauxServiceT18 implements ServiceT18 {
     String? texte,
     DateTime? programmeeLe,
     bool annulerProgrammation = false,
+    bool? brouillon,
   }) async =>
       true;
 
@@ -769,6 +778,33 @@ class FauxServiceT18 implements ServiceT18 {
       true;
 
   @override
+  Future<List<AbsenceScolaire>> chargerAbsencesSuivi(String suiviId) async =>
+      const [];
+
+  @override
+  Future<bool> enregistrerAbsenceSuivi(
+          String suiviId, Map<String, dynamic> corps) async =>
+      true;
+
+  @override
+  Future<bool> retirerAbsenceSuivi(
+          String suiviId, String absenceId) async =>
+      true;
+
+  @override
+  Future<List<NoteDevoir>> chargerNotesSuivi(String suiviId) async =>
+      const [];
+
+  @override
+  Future<bool> enregistrerNoteSuivi(
+          String suiviId, Map<String, dynamic> corps) async =>
+      true;
+
+  @override
+  Future<bool> retirerNoteSuivi(String suiviId, String noteId) async =>
+      true;
+
+  @override
   List<PlanningResponsable> plannings = const [];
 
   @override
@@ -931,7 +967,13 @@ void main() {
       expect(find.text('Valider les paiements'), findsNothing);
       await voir(tester, 'Comptabilité');
       await voir(tester, 'Gérer les membres');
-      await voir(tester, 'Publier une actualité');
+      // Point 7, salve 28 nov. 2026 : une seule entrée
+      // Actualités, le bouton Publier vit dans la liste.
+      expect(find.text('Publier une actualité'), findsNothing);
+      await voir(tester, 'Actualités');
+      await tester.tap(find.text('Actualités'));
+      await tester.pumpAndSettle();
+      expect(find.text('Publier une actualité'), findsOneWidget);
     });
 
     testWidgets('entrées Quotidien et Gouvernance et réglages', (tester) async {

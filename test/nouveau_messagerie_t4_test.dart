@@ -190,6 +190,46 @@ class _FauxServiceMessagerie implements ServiceMessagerie {
   }
 
   @override
+  Future<MessageMessagerie> envoyerMessageVocal(
+    String conversationId, {
+    required List<int> octets,
+    required String nomFichier,
+    required int dureeSecondes,
+  }) async {
+    final message = MessageMessagerie(
+      id: 'm-vocal',
+      conversationId: conversationId,
+      senderId: 'moi',
+      content: 'Message vocal · 0:08',
+      type: 'audio',
+      createdAt: DateTime(2026, 11, 26, 9, 30),
+      dureeSecondes: dureeSecondes,
+    );
+    messages.add(message);
+    return message;
+  }
+
+  @override
+  Future<MessageMessagerie> envoyerMessageFichier(
+    String conversationId, {
+    required List<int> octets,
+    required String nomFichier,
+  }) async {
+    final message = MessageMessagerie(
+      id: 'm-fichier',
+      conversationId: conversationId,
+      senderId: 'moi',
+      content: nomFichier,
+      type: 'file',
+      createdAt: DateTime(2026, 11, 26, 9, 30),
+      fichierMime: 'application/pdf',
+      tailleOctets: octets.length,
+    );
+    messages.add(message);
+    return message;
+  }
+
+  @override
   Future<void> marquerLue(String conversationId) async {
     lus.add(conversationId);
   }
@@ -352,6 +392,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Message de test.'), findsOneWidget);
     expect(service.lus, contains('c-a'));
+    // Pièces jointes et vocal, 28 nov. 2026 : trombone et micro
+    // dans la barre, en plus de l'envoi.
+    expect(find.byKey(const ValueKey('boutonPieceJointe')), findsOneWidget);
+    expect(find.byKey(const ValueKey('boutonMicroVocal')), findsOneWidget);
+  });
+
+  test('MessageMessagerie lit la pièce jointe du serveur', () {
+    final m = MessageMessagerie.fromJson({
+      'id': 'm-f',
+      'conversation_id': 'c-a',
+      'sender_id': 'autre-a',
+      'content': 'Document.pdf',
+      'type': 'file',
+      'created_at': '2026-11-28T09:00:00.000Z',
+      'fichier_url': 'https://r2.test/fichier?x=1',
+      'fichier_mime': 'application/pdf',
+      'taille_octets': 123456,
+    });
+    expect(m.fichierUrl, 'https://r2.test/fichier?x=1');
+    expect(m.fichierMime, 'application/pdf');
+    expect(m.tailleOctets, 123456);
+  });
+
+  test('MessageMessagerie lit le vocal du serveur', () {
+    final m = MessageMessagerie.fromJson({
+      'id': 'm-v',
+      'conversation_id': 'c-a',
+      'sender_id': 'autre-a',
+      'content': 'Message vocal · 0:08',
+      'type': 'audio',
+      'created_at': '2026-11-28T09:00:00.000Z',
+      'audio_url': 'https://r2.test/vocal?x=1',
+      'duree_secondes': 8,
+    });
+    expect(m.audioUrl, 'https://r2.test/vocal?x=1');
+    expect(m.dureeSecondes, 8);
   });
 
   testWidgets('T4 : discussion de la structure, réponses désactivées',

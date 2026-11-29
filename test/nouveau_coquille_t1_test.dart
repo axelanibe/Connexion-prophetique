@@ -134,6 +134,11 @@ void main() {
       );
       await tester.tap(find.byIcon(LucideIcons.settings));
       await tester.pumpAndSettle();
+      // « Supprimer son compte » est dans l'onglet Sécurité,
+      // item 6 : trois onglets, Apparence, Notifications,
+      // Sécurité.
+      await tester.tap(find.text('Sécurité'));
+      await tester.pumpAndSettle();
     }
 
     // « Supprimer son compte » est en bas de la page : défiler

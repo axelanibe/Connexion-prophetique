@@ -84,7 +84,7 @@ class _FauxApiCompta extends ApiClient {
 
 void main() {
   test('rapprochement : les lignes du serveur sont gardées', () async {
-    final service = ServiceComptaReel(api: _FauxApiCompta());
+    final service = ServiceComptaReel(client: _FauxApiCompta());
     final rapprochement = await service.rapprochement('r1');
     expect(rapprochement.total, 2);
     expect(rapprochement.mouvements.length, 2);
@@ -93,7 +93,7 @@ void main() {
   });
 
   test('compte : sorties sans les demandes en attente', () async {
-    final service = ServiceComptaReel(api: _FauxApiCompta());
+    final service = ServiceComptaReel(client: _FauxApiCompta());
     final compte = await service.compte('c1');
     expect(compte.entreesMinor, 50000);
     expect(compte.sortiesMinor, 30000);

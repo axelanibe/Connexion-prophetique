@@ -72,7 +72,7 @@ void main() {
   });
 
   test('compte : totaux serveur préférés aux mouvements', () async {
-    final service = ServiceComptaReel(api: _FauxApiTotaux());
+    final service = ServiceComptaReel(client: _FauxApiTotaux());
     final compte = await service.compte('c1');
     // Les mouvements ne portent que 50 000, le serveur
     // annonce 5 200 000 : ce sont les totaux complets.

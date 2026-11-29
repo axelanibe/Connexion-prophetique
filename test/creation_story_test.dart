@@ -17,6 +17,7 @@ class _ClientPublieFaux extends ApiClient {
   List<int>? derniersOctets;
   String? dernierNom;
   String? dernierType;
+  String? dernierContentType;
   String? dernierVersetTexte;
   String? dernierVersetReference;
   int appels = 0;
@@ -29,6 +30,7 @@ class _ClientPublieFaux extends ApiClient {
     required List<int> bytes,
     required String filename,
     required String type,
+    String? contentType,
     String? etablissementId,
     String? versetTexte,
     String? versetReference,
@@ -37,6 +39,7 @@ class _ClientPublieFaux extends ApiClient {
     derniersOctets = bytes;
     dernierNom = filename;
     dernierType = type;
+    dernierContentType = contentType;
     dernierVersetTexte = versetTexte;
     dernierVersetReference = versetReference;
     return {'ok': true};
@@ -55,6 +58,7 @@ class _ClientErreurServeur extends ApiClient {
     required List<int> bytes,
     required String filename,
     required String type,
+    String? contentType,
     String? etablissementId,
     String? versetTexte,
     String? versetReference,
@@ -215,8 +219,49 @@ void main() {
     });
   });
 
+  group('recadrage par pincement, maquette story', () {
+    test('sans pincement, toute la photo est visible : pas de zone', () {
+      final zone = calculerZoneRecadrageStory(
+        tailleBoite: const Size(400, 400),
+        tailleImage: const Size(400, 400),
+        transformation: Matrix4.identity(),
+      );
+      expect(zone, isNull);
+    });
+
+    test('zoom 2 centré : la zone est le quart central', () {
+      final transformation = Matrix4.identity()
+        ..translate(200.0, 200.0)
+        ..scale(2.0)
+        ..translate(-200.0, -200.0);
+      final zone = calculerZoneRecadrageStory(
+        tailleBoite: const Size(400, 400),
+        tailleImage: const Size(400, 400),
+        transformation: transformation,
+      );
+      expect(zone, isNotNull);
+      expect(zone!.left, closeTo(100, 0.5));
+      expect(zone.top, closeTo(100, 0.5));
+      expect(zone.width, closeTo(200, 0.5));
+      expect(zone.height, closeTo(200, 0.5));
+    });
+
+    test('recadrerPhotoStoryZone découpe la zone en pixels', () {
+      final photo = img.Image(width: 100, height: 50);
+      img.fill(photo, color: img.ColorRgb8(11, 31, 58));
+      final octets = Uint8List.fromList(img.encodeJpg(photo, quality: 95));
+      final recadree = recadrerPhotoStoryZone(
+        octets,
+        const Rect.fromLTWH(10, 10, 20, 20),
+      );
+      final decodee = img.decodeImage(recadree)!;
+      expect(decodee.width, 20);
+      expect(decodee.height, 20);
+    });
+  });
+
   group('CreationStoryPage, modes', () {
-    testWidgets('affiche les deux cartes de mode', (tester) async {
+    testWidgets('affiche les quatre segments', (tester) async {
       final client = _ClientPublieFaux();
       await tester.pumpWidget(
         MaterialApp(
@@ -229,10 +274,11 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Créer une story'), findsOneWidget);
-      expect(find.text('Photo ou vidéo'), findsOneWidget);
       expect(find.text('Texte'), findsOneWidget);
-      expect(find.text('Photo'), findsNothing);
-      expect(find.text('Vidéo'), findsNothing);
+      expect(find.text('Photo/Vidéo'), findsOneWidget);
+      expect(find.text('Audio'), findsOneWidget);
+      expect(find.text('Verset'), findsOneWidget);
+      expect(find.text('Photo ou vidéo'), findsNothing);
       expect(find.text('Aucune photo ou vidéo.'), findsOneWidget);
     });
 
@@ -273,7 +319,7 @@ void main() {
       // asynchrone réelle dans les tests, sinon pumpAndSettle
       // n'aboutit jamais.
       await tester.runAsync(() async {
-        await tester.tap(find.text('Publier la story'));
+        await tester.tap(find.text('Publier'));
         await Future<void>.delayed(const Duration(seconds: 2));
       });
       await tester.pumpAndSettle();
@@ -297,7 +343,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Texte'));
       await tester.pumpAndSettle();
-      final bouton = tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Publier la story'));
+      final bouton = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Publier'));
       expect(bouton.onPressed, isNull);
       expect(client.appels, 0);
     });
@@ -320,7 +366,7 @@ void main() {
       expect(find.byType(GridView), findsOneWidget);
       await tester.tap(find.byType(Image).first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Publier la story'));
+      await tester.tap(find.text('Publier'));
       await tester.pumpAndSettle();
       expect(client.appels, 1);
       expect(client.dernierType, 'photo');
@@ -344,7 +390,7 @@ void main() {
       await tester.tap(find.byType(Image).first);
       await tester.pumpAndSettle();
       expect(find.text('0:30'), findsOneWidget);
-      await tester.tap(find.text('Publier la story'));
+      await tester.tap(find.text('Publier'));
       await tester.pumpAndSettle();
       expect(client.appels, 1);
       expect(client.dernierType, 'video');
@@ -365,6 +411,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Audio'));
+      await tester.pumpAndSettle();
       expect(find.text('Enregistrer un audio'), findsOneWidget);
       await tester.tap(find.text('Enregistrer un audio'));
       await tester.pumpAndSettle();
@@ -372,11 +420,12 @@ void main() {
       await tester.tap(find.textContaining('Arrêter'));
       await tester.pumpAndSettle();
       expect(find.text('Retirer l’audio'), findsOneWidget);
-      await tester.tap(find.text('Publier la story'));
+      await tester.tap(find.text('Publier'));
       await tester.pumpAndSettle();
       expect(client.appels, 1);
       expect(client.dernierType, 'audio');
       expect(client.dernierNom, 'story-audio.webm');
+      expect(client.dernierContentType, 'audio/webm');
       expect(client.derniersOctets, [0x1A, 0x45, 0xDF, 0xA3]);
     });
 
@@ -392,6 +441,8 @@ void main() {
           ),
         ),
       );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Audio'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Enregistrer un audio'));
       await tester.pumpAndSettle();
@@ -414,7 +465,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Texte'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Ajouter un verset'));
+      await tester.tap(find.text('+ Référence'));
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, 'Texte du verset'), 'L’Éternel est mon berger, je ne manque de rien.');
       await tester.enterText(find.widgetWithText(TextField, 'Référence'), 'Psaume 23, 1');
@@ -424,11 +475,45 @@ void main() {
       await tester.enterText(find.byType(TextField).first, 'Shalom à tous');
       await tester.pumpAndSettle();
       await tester.runAsync(() async {
-        await tester.tap(find.text('Publier la story'));
+        await tester.tap(find.text('Publier'));
         await Future<void>.delayed(const Duration(seconds: 2));
       });
       await tester.pumpAndSettle();
       expect(client.appels, 1);
+      expect(client.dernierVersetTexte, 'L’Éternel est mon berger, je ne manque de rien.');
+      expect(client.dernierVersetReference, 'Psaume 23, 1');
+    });
+
+    testWidgets('segment Verset : publie une image PNG du verset', (tester) async {
+      final client = _ClientPublieFaux();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CreationStoryPage(
+            client: client,
+            chargeur: _ChargeurFaux([]),
+            surWeb: false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Verset'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ajouter un verset'), findsOneWidget);
+      await tester.tap(find.text('Ajouter un verset'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, 'Texte du verset'), 'L’Éternel est mon berger, je ne manque de rien.');
+      await tester.enterText(find.widgetWithText(TextField, 'Référence'), 'Psaume 23, 1');
+      await tester.tap(find.text('Enregistrer'));
+      await tester.pumpAndSettle();
+      expect(find.text('Psaume 23, 1'), findsOneWidget);
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Publier'));
+        await Future<void>.delayed(const Duration(seconds: 2));
+      });
+      await tester.pumpAndSettle();
+      expect(client.appels, 1);
+      expect(client.dernierType, 'photo');
+      expect(client.dernierNom, 'story-verset.png');
       expect(client.dernierVersetTexte, 'L’Éternel est mon berger, je ne manque de rien.');
       expect(client.dernierVersetReference, 'Psaume 23, 1');
     });
@@ -466,7 +551,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byType(Image).first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Publier la story'));
+      await tester.tap(find.text('Publier'));
       await tester.pumpAndSettle();
       expect(find.text('Les stories sont désactivées pour le moment.'), findsOneWidget);
       expect(find.text('Impossible de publier la story.'), findsNothing);
