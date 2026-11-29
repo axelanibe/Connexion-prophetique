@@ -129,8 +129,10 @@ test('Carte 126 T7, S7 contournement : inventaire des gardes, lectures propres, 
   // inscriptions (phase 4). 9 points, 28 nov. 2026 :
   // vingt-huit, plus la modification et le retrait d'une
   // inscription de camp (point 5, deux gardes) et les trois
-  // gardes des matières scolaires (point 4).
-  assert.equal(serveur.split('await exigerNomination(').length - 1, 28, 'vingt-huit gardes, aucune perdue');
+  // gardes des matières scolaires (point 4). Absences et
+  // notes scolaires, 28 nov. 2026 : trente-quatre, plus les
+  // six gardes des absences et des notes (trois chacune).
+  assert.equal(serveur.split('await exigerNomination(').length - 1, 34, 'trente-quatre gardes, aucune perdue');
   // Neuf listes filtrées : comptabilité, tableau de bord
   // camp et finances, suivis scolaires, paiements, totaux,
   // membres, et les deux branches de l'export, membres et
