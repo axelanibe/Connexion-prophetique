@@ -500,7 +500,14 @@ class ApiClient {
       String? audioId,
       String? lienAudio,
       String? etablissementId,
-      DateTime? programmeeLe}) {
+      DateTime? programmeeLe,
+      String? categorie,
+      String? audience,
+      bool? epingle,
+      bool? brouillon,
+      bool? notifier,
+      String? orateur,
+      String? duree}) {
     return _post('/admin/annonces-audio', {
       'titre': titre,
       if (texte != null && texte.isNotEmpty) 'texte': texte,
@@ -509,6 +516,13 @@ class ApiClient {
       if (etablissementId != null && etablissementId.isNotEmpty)
         'etablissement_id': etablissementId,
       if (programmeeLe != null) 'programmee_le': programmeeLe.toIso8601String(),
+      if (categorie != null) 'categorie': categorie,
+      if (audience != null) 'audience': audience,
+      if (epingle != null) 'epingle': epingle,
+      if (brouillon != null) 'brouillon': brouillon,
+      if (notifier != null) 'notifier': notifier,
+      if (orateur != null && orateur.isNotEmpty) 'orateur': orateur,
+      if (duree != null && duree.isNotEmpty) 'duree': duree,
     });
   }
 
@@ -516,12 +530,15 @@ class ApiClient {
   /// 2026 : une date future programme, annulerProgrammation remet
   /// la publication immédiate (nul explicite côté serveur).
   Future<void> updateAnnonceAudio(String id,
-      {DateTime? programmeeLe, bool annulerProgrammation = false}) async {
+      {DateTime? programmeeLe,
+      bool annulerProgrammation = false,
+      bool? brouillon}) async {
     await _put('/admin/annonces-audio/$id', {
       if (annulerProgrammation)
         'programmee_le': null
       else if (programmeeLe != null)
         'programmee_le': programmeeLe.toIso8601String(),
+      if (brouillon != null) 'brouillon': brouillon,
     });
   }
 
@@ -553,7 +570,13 @@ class ApiClient {
       String? explication,
       required String lienVideo,
       String? etablissementId,
-      DateTime? programmeeLe}) {
+      DateTime? programmeeLe,
+      String? miniatureId,
+      String? categorie,
+      String? audience,
+      bool? epingle,
+      bool? brouillon,
+      bool? notifier}) {
     return _post('/admin/cartes-video', {
       'titre': titre,
       if (explication != null && explication.isNotEmpty)
@@ -562,6 +585,13 @@ class ApiClient {
       if (etablissementId != null && etablissementId.isNotEmpty)
         'etablissement_id': etablissementId,
       if (programmeeLe != null) 'programmee_le': programmeeLe.toIso8601String(),
+      if (miniatureId != null && miniatureId.isNotEmpty)
+        'miniature_id': miniatureId,
+      if (categorie != null) 'categorie': categorie,
+      if (audience != null) 'audience': audience,
+      if (epingle != null) 'epingle': epingle,
+      if (brouillon != null) 'brouillon': brouillon,
+      if (notifier != null) 'notifier': notifier,
     });
   }
 
@@ -570,7 +600,13 @@ class ApiClient {
       String? explication,
       String? lienVideo,
       String? etablissementId,
-      DateTime? programmeeLe}) async {
+      DateTime? programmeeLe,
+      String? miniatureId,
+      String? categorie,
+      String? audience,
+      bool? epingle,
+      bool? brouillon,
+      bool? notifier}) async {
     await _put('/admin/cartes-video/$id', {
       if (titre != null) 'titre': titre,
       if (explication != null) 'explication': explication,
@@ -578,6 +614,12 @@ class ApiClient {
       if (etablissementId != null) 'etablissement_id': etablissementId,
       if (programmeeLe != null)
         'programmee_le': programmeeLe.toIso8601String(),
+      if (miniatureId != null) 'miniature_id': miniatureId,
+      if (categorie != null) 'categorie': categorie,
+      if (audience != null) 'audience': audience,
+      if (epingle != null) 'epingle': epingle,
+      if (brouillon != null) 'brouillon': brouillon,
+      if (notifier != null) 'notifier': notifier,
     });
   }
 
@@ -2408,6 +2450,44 @@ class ApiClient {
     return id;
   }
 
+  /// Téléversement d'une capsule vidéo MP4, 29 nov. 2026, maquette :
+  /// même modèle qu'uploadAudio, type video, 25 Mo côté serveur.
+  /// Rend l'identifiant du fichier, à passer en lien_video sous
+  /// la forme /fichiers/<id>.
+  Future<String> uploadVideo(
+      {String? path, List<int>? bytes, String? filename}) async {
+    Future<http.StreamedResponse> send(String? token) async {
+      final req = http.MultipartRequest(
+          'POST', Uri.parse('$kApiBaseUrl/admin/fichiers?type=video'));
+      if (token != null) req.headers['Authorization'] = 'Bearer $token';
+      if (path != null) {
+        req.files.add(await http.MultipartFile.fromPath('fichier', path));
+      } else if (bytes != null) {
+        req.files.add(http.MultipartFile.fromBytes('fichier', bytes,
+            filename: filename ?? 'video.mp4'));
+      } else {
+        throw ApiException('Aucune vidéo choisie.');
+      }
+      return req.send().timeout(const Duration(seconds: 300));
+    }
+
+    var res = await send(_accessToken);
+    if (res.statusCode == 401 &&
+        _refreshToken != null &&
+        await refreshAccess()) {
+      res = await send(_accessToken);
+    }
+    final body = await res.stream.bytesToString();
+    if (res.statusCode < 200 || res.statusCode >= 300)
+      throw _error(res.statusCode, body, entetes: res.headers);
+    final data = jsonDecode(body);
+    final id = data is Map ? (data['id'] ?? '').toString() : '';
+    if (id.isEmpty)
+      throw ApiException(
+          'Le serveur n’a pas renvoyé d’identifiant pour la vidéo.');
+    return id;
+  }
+
   Future<String> uploadImageBytes(List<int> bytes, String filename) async {
     Future<http.StreamedResponse> send(String? token) async {
       final req = http.MultipartRequest(
@@ -2659,6 +2739,7 @@ class ApiClient {
     String? audience,
     DateTime? dateEvenement,
     String? lieuEvenement,
+    bool? inscriptionEnLigne,
     bool? notifier,
   }) async {
     return _post('/admin/actualites', {
@@ -2676,6 +2757,7 @@ class ApiClient {
         'date_evenement': dateEvenement.toIso8601String(),
       if (lieuEvenement != null && lieuEvenement.isNotEmpty)
         'lieu_evenement': lieuEvenement,
+      if (inscriptionEnLigne != null) 'inscription_en_ligne': inscriptionEnLigne,
       if (notifier != null) 'notifier': notifier,
     });
   }
