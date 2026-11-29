@@ -541,8 +541,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
                 Navigator.of(context).pop();
                 Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) =>
-                        PageComptabiliteAdmin(service: _serviceT18),
+                    builder: (_) => PageComptabiliteAdmin(service: _serviceT18),
                   ),
                 );
               },
@@ -552,8 +551,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
                 Navigator.of(context).pop();
                 Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) =>
-                        PageScannerPresence(service: _serviceT18),
+                    builder: (_) => PageScannerPresence(service: _serviceT18),
                   ),
                 );
               },
@@ -563,6 +561,11 @@ class _RacineNouvelleState extends State<RacineNouvelle>
 
   @override
   Widget build(BuildContext context) {
+    // Accueil admin, maquette écran 1, 29 nov. 2026 : les
+    // administrateurs voient les chiffres et les sections de la
+    // structure, le membre garde l'accueil actuel.
+    final estAdmin =
+        api.role == 'admin_general' || api.role == 'admin_etablissement';
     return NouvelleCoquille(
       key: _cleCoquille,
       membre: widget.membre,
@@ -571,48 +574,59 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       onSupprimerCompte: widget.onSupprimerCompte,
       boutonFlottant: BoutonFlottantAssistant(onPressed: _ouvrirAssistant),
       etatCarte: _serviceProfil.etatCarte,
-      accueil: PageAccueil(
-        onSearch: _ouvrirRecherche,
-        versetPriere: _versetPriere,
-        enEcoute: _enEcoute,
-        onEcouter: _ecouterPriere,
-        onPartager: _partagerPriere,
-        onVoirCarte: _ouvrirCarteVerset,
-        onOuvrirBible: () {
-          setState(() {
-            _bibleLivre = 49;
-            _bibleChapitre = 4;
-          });
-          _allerOnglet(1);
-        },
-        quiz: _quizAccueil,
-        onRepondre: _repondreQuiz,
-        onQuestionSuivante: _questionSuivanteQuiz,
-        onRecommencerQuiz: _recommencerQuiz,
-        quizEstAdmin: api.role == 'admin_general',
-        onAjouterQuestionQuiz: () =>
-            ajouterQuestionQuiz(context, onChange: _chargerQuizAjoutes),
-        onGererQuestionsQuiz: () =>
-            gererQuestionsQuiz(context, onChange: _chargerQuizAjoutes),
-        onStructure: () => _ouvrirDestination(DestinationNouvelle.structure),
-        onTemoignages: _ouvrirTemoignages,
-        onCotisations: () =>
-            _ouvrirDestination(DestinationNouvelle.cotisations),
-        onParoleVivante: () =>
-            _ouvrirDestination(DestinationNouvelle.paroleVivante),
-        cotisationChargee: _etatCotisation.chargee,
-        cotisationPayee: _etatCotisation.payee,
-        cotisationEnAttente: _etatCotisation.enAttente,
-        onPayerCotisation: _payerCotisation,
-        onVoirCamps: () => _ouvrirDestination(DestinationNouvelle.camps),
-        activites: [
-          for (final a in _activites)
-            a.avecTap(() {
-              setState(() => _campOuvertId = a.evenementId);
-              _ouvrirDestination(DestinationNouvelle.camps);
-            }),
-        ],
-      ),
+      accueil: estAdmin
+          ? PageAccueilAdmin(
+              service: _serviceT9,
+              serviceT14: _serviceT14,
+              serviceT18: _serviceT18,
+              onOuvrirCamps: () =>
+                  _ouvrirDestination(DestinationNouvelle.camps),
+              onEvenementsModifies: _chargerActivites,
+              onSupprimerCompte: widget.onSupprimerCompte,
+            )
+          : PageAccueil(
+              onSearch: _ouvrirRecherche,
+              versetPriere: _versetPriere,
+              enEcoute: _enEcoute,
+              onEcouter: _ecouterPriere,
+              onPartager: _partagerPriere,
+              onVoirCarte: _ouvrirCarteVerset,
+              onOuvrirBible: () {
+                setState(() {
+                  _bibleLivre = 49;
+                  _bibleChapitre = 4;
+                });
+                _allerOnglet(1);
+              },
+              quiz: _quizAccueil,
+              onRepondre: _repondreQuiz,
+              onQuestionSuivante: _questionSuivanteQuiz,
+              onRecommencerQuiz: _recommencerQuiz,
+              quizEstAdmin: api.role == 'admin_general',
+              onAjouterQuestionQuiz: () =>
+                  ajouterQuestionQuiz(context, onChange: _chargerQuizAjoutes),
+              onGererQuestionsQuiz: () =>
+                  gererQuestionsQuiz(context, onChange: _chargerQuizAjoutes),
+              onStructure: () =>
+                  _ouvrirDestination(DestinationNouvelle.structure),
+              onTemoignages: _ouvrirTemoignages,
+              onCotisations: () =>
+                  _ouvrirDestination(DestinationNouvelle.cotisations),
+              onParoleVivante: () =>
+                  _ouvrirDestination(DestinationNouvelle.paroleVivante),
+              cotisationChargee: _etatCotisation.chargee,
+              cotisationPayee: _etatCotisation.payee,
+              cotisationEnAttente: _etatCotisation.enAttente,
+              onPayerCotisation: _payerCotisation,
+              onVoirCamps: () => _ouvrirDestination(DestinationNouvelle.camps),
+              activites: [
+                for (final a in _activites)
+                  a.avecTap(() {
+                    setState(() => _campOuvertId = a.evenementId);
+                    _ouvrirDestination(DestinationNouvelle.camps);
+                  }),
+              ],
+            ),
       connexion: KeyedSubtree(
         key: ValueKey('connexion$_cleConnexion'),
         child: PageConnexion(
@@ -715,8 +729,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
             ),
           );
         },
-        onOuvrirJournal: () =>
-            _ouvrirDestination(DestinationNouvelle.journal),
+        onOuvrirJournal: () => _ouvrirDestination(DestinationNouvelle.journal),
         onOuvrirChapitre: (livre, chapitre) {
           setState(() {
             _bibleLivre = livre;
@@ -743,7 +756,8 @@ class _RacineNouvelleState extends State<RacineNouvelle>
           serviceT14: _serviceT14,
           serviceT18: _serviceT18,
           onOuvrirCamps: () => _ouvrirDestination(DestinationNouvelle.camps),
-          onEvenementsModifies: _chargerActivites),
+          onEvenementsModifies: _chargerActivites,
+          onSupprimerCompte: widget.onSupprimerCompte),
       structure: PageStructure(
         service: _serviceT9,
         serviceT14: _serviceT14,

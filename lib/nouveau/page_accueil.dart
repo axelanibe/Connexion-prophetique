@@ -419,7 +419,8 @@ class _CartePriere extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
                     color: PaletteNouvelle.or.withValues(alpha: 0.18),
                     borderRadius: BorderRadius.circular(20),
@@ -450,7 +451,8 @@ class _CartePriere extends StatelessWidget {
               ],
             ),
           ),
-          Container(height: 1, color: PaletteNouvelle.or.withValues(alpha: 0.35)),
+          Container(
+              height: 1, color: PaletteNouvelle.or.withValues(alpha: 0.35)),
           Container(
             color: CouleursTheme.fondDoux(context),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -460,7 +462,8 @@ class _CartePriere extends StatelessWidget {
                   flex: 1,
                   child: TextButton.icon(
                     onPressed: onEcouter,
-                    style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+                    style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 4)),
                     icon: Icon(
                       enEcoute ? LucideIcons.square : LucideIcons.headphones,
                       size: 16,
@@ -468,7 +471,10 @@ class _CartePriere extends StatelessWidget {
                     ),
                     label: Text(
                       enEcoute ? 'Arrêter' : 'Écouter',
-                      style: TextStyle(color: CouleursTheme.encre(context), fontSize: 12, fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                          color: CouleursTheme.encre(context),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
@@ -476,11 +482,16 @@ class _CartePriere extends StatelessWidget {
                   flex: 1,
                   child: TextButton.icon(
                     onPressed: onPartager,
-                    style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
-                    icon: Icon(LucideIcons.share2, size: 16, color: CouleursTheme.encre(context)),
+                    style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 4)),
+                    icon: Icon(LucideIcons.share2,
+                        size: 16, color: CouleursTheme.encre(context)),
                     label: Text(
                       'Partager',
-                      style: TextStyle(color: CouleursTheme.encre(context), fontSize: 12, fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                          color: CouleursTheme.encre(context),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
@@ -488,7 +499,8 @@ class _CartePriere extends StatelessWidget {
                   flex: 2,
                   child: TextButton(
                     onPressed: onOuvrirBible,
-                    style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+                    style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 4)),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -497,11 +509,15 @@ class _CartePriere extends StatelessWidget {
                             'Ouvrir dans la Bible',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: CouleursTheme.encre(context), fontSize: 12, fontWeight: FontWeight.w700),
+                            style: TextStyle(
+                                color: CouleursTheme.encre(context),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700),
                           ),
                         ),
                         const SizedBox(width: 4),
-                        Icon(LucideIcons.arrowRight, size: 16, color: CouleursTheme.encre(context)),
+                        Icon(LucideIcons.arrowRight,
+                            size: 16, color: CouleursTheme.encre(context)),
                       ],
                     ),
                   ),
@@ -520,6 +536,11 @@ class _CartePriere extends StatelessWidget {
 /// bordure #e3e8f0, rayon 18 px, icône 44 px à gauche sur fond
 /// pastel, libellé 14,5 px gras à droite. Point 1, 28 nov.
 /// 2026 : écart 8 px, hauteur fixe 76 px, jamais un ratio.
+/// Maquette appliquée, 29 nov. 2026 : deux lignes fixes au
+/// lieu d'une GridView à shrinkWrap dans la ListView, la grille
+/// imbriquée réservait de la hauteur vide sous ses tuiles sur
+/// le téléphone, environ 108 px entre les tuiles et la section
+/// suivante, alors que la mesure en test donnait 16 px.
 class _AccesRapides extends StatelessWidget {
   const _AccesRapides({
     this.onStructure,
@@ -531,6 +552,61 @@ class _AccesRapides extends StatelessWidget {
   final VoidCallback? onTemoignages;
   final VoidCallback? onCotisations;
   final VoidCallback? onParoleVivante;
+
+  Widget _tuile(BuildContext context, _TuileAcces tuile, VoidCallback? onTap) {
+    return Expanded(
+      child: SizedBox(
+        height: Grille.hauteurTuileAcces,
+        child: Material(
+          color: CouleursTheme.carte(context),
+          borderRadius: BorderRadius.circular(18),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: CouleursTheme.ligne(context)),
+                boxShadow: [
+                  BoxShadow(
+                    color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.045),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: tuile.fond,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child:
+                        Icon(tuile.icone, color: tuile.couleurIcone, size: 22),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      tuile.libelle,
+                      style: TextStyle(
+                        color: CouleursTheme.encre(context),
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -566,65 +642,24 @@ class _AccesRapides extends StatelessWidget {
       onCotisations,
       onParoleVivante,
     ];
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        mainAxisSpacing: Grille.tuile,
-        crossAxisSpacing: Grille.tuile,
-        mainAxisExtent: Grille.hauteurTuileAcces,
-      ),
-      itemCount: tuiles.length,
-      itemBuilder: (context, i) {
-        final tuile = tuiles[i];
-        return Material(
-          color: CouleursTheme.carte(context),
-          borderRadius: BorderRadius.circular(18),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: rappels[i],
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: CouleursTheme.ligne(context)),
-                boxShadow: [
-                  BoxShadow(
-                    color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.045),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: tuile.fond,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(tuile.icone, color: tuile.couleurIcone, size: 22),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      tuile.libelle,
-                      style: TextStyle(
-                        color: CouleursTheme.encre(context),
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
+    return Column(
+      children: [
+        Row(
+          children: [
+            _tuile(context, tuiles[0], rappels[0]),
+            const SizedBox(width: Grille.tuile),
+            _tuile(context, tuiles[1], rappels[1]),
+          ],
+        ),
+        const SizedBox(height: Grille.tuile),
+        Row(
+          children: [
+            _tuile(context, tuiles[2], rappels[2]),
+            const SizedBox(width: Grille.tuile),
+            _tuile(context, tuiles[3], rappels[3]),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -654,8 +689,18 @@ class _CarteCotisation extends StatelessWidget {
   final VoidCallback? onPayer;
 
   static const _mois = [
-    'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
-    'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
+    'janvier',
+    'février',
+    'mars',
+    'avril',
+    'mai',
+    'juin',
+    'juillet',
+    'août',
+    'septembre',
+    'octobre',
+    'novembre',
+    'décembre',
   ];
 
   @override

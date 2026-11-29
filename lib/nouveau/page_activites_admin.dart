@@ -69,8 +69,53 @@ class _PageActivitesAdminState extends State<PageActivitesAdmin> {
     }
   }
 
+  /// Retirer une activité, maquette appliquée 29 nov. 2026 :
+  /// dépublication par PUT, publie false, rien n'est effacé
+  /// en base, l'activité disparaît de la liste publique.
+  Future<void> _retirer(EvenementAdmin e) async {
+    final confirmer = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Retirer « ${e.nom} » ?'),
+        content: const Text(
+          'L’activité ne sera plus visible, sans rien effacer.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Annuler'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Retirer'),
+          ),
+        ],
+      ),
+    );
+    if (confirmer != true || !mounted) return;
+    try {
+      await api.updateEvenement(e.id, publie: false);
+      if (!mounted) return;
+      await _charger();
+      widget.onEnregistre?.call();
+    } on ApiException catch (err) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(err.message)),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Retrait impossible.')),
+        );
+      }
+    }
+  }
+
   String _ligneDates(EvenementAdmin e) {
-    if (e.dateDebut == null) return e.datesTexte.isEmpty ? 'À confirmer' : e.datesTexte;
+    if (e.dateDebut == null)
+      return e.datesTexte.isEmpty ? 'À confirmer' : e.datesTexte;
     final debut = afficherDate(e.dateDebut!);
     if (e.dateFin == null) return debut;
     return '$debut – ${afficherDate(e.dateFin!)}';
@@ -128,10 +173,20 @@ class _PageActivitesAdminState extends State<PageActivitesAdmin> {
                             _ligneDates(e),
                           ].join(' · '),
                         ),
-                        trailing: IconButton(
-                          tooltip: 'Modifier',
-                          icon: const Icon(Icons.edit_outlined),
-                          onPressed: () => _ouvrirFormulaire(e),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: 'Retirer',
+                              icon: const Icon(Icons.visibility_off_outlined),
+                              onPressed: () => _retirer(e),
+                            ),
+                            IconButton(
+                              tooltip: 'Modifier',
+                              icon: const Icon(Icons.edit_outlined),
+                              onPressed: () => _ouvrirFormulaire(e),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -152,10 +207,8 @@ class _FormulaireEvenement extends StatefulWidget {
 
 class _FormulaireEvenementState extends State<_FormulaireEvenement> {
   late final _nom = TextEditingController(text: widget.evenement?.nom ?? '');
-  late final _lieu =
-      TextEditingController(text: widget.evenement?.lieu ?? '');
-  late final _pays =
-      TextEditingController(text: widget.evenement?.pays ?? '');
+  late final _lieu = TextEditingController(text: widget.evenement?.lieu ?? '');
+  late final _pays = TextEditingController(text: widget.evenement?.pays ?? '');
   late final _description =
       TextEditingController(text: widget.evenement?.description ?? '');
   late final _datesTexte =

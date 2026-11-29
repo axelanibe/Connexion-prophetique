@@ -232,12 +232,16 @@ class CartePublicationConnexion extends StatelessWidget {
                 itemBuilder: (_) => [
                   const PopupMenuItem(
                       value: 'signaler', child: Text('Signaler')),
-                  if (p.estAuteur) ...[
+                  if (p.estAuteur)
                     const PopupMenuItem(
                         value: 'modifier', child: Text('Modifier')),
+                  // Supprimer, maquette appliquée 29 nov. 2026 :
+                  // auteur ou structure, le parent ne passe le
+                  // rappel que dans ces cas, le serveur refuse
+                  // les autres. Modifier reste à l'auteur seul.
+                  if (onSupprimer != null)
                     const PopupMenuItem(
                         value: 'supprimer', child: Text('Supprimer')),
-                  ],
                 ],
               ),
             ],
@@ -245,8 +249,7 @@ class CartePublicationConnexion extends StatelessWidget {
           if (p.epinglee) ...[
             const SizedBox(height: 8),
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
                 color: PaletteNouvelle.or.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(12),
@@ -716,9 +719,7 @@ class _CarteEpinglee extends StatelessWidget {
               texteRiche(
                 publication.texte,
                 const TextStyle(
-                    color: PaletteNouvelle.bleuNuit,
-                    fontSize: 15,
-                    height: 1.4),
+                    color: PaletteNouvelle.bleuNuit, fontSize: 15, height: 1.4),
               ),
             ),
           ],
