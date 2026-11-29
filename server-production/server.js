@@ -62,6 +62,7 @@ import { etagPourContenu, etagCorrespond } from './src/etag.js';
 import { analyserBureauImport, mapperFonctionBureau, deciderLienBureau } from './src/bureau_import.js';
 import { analyserMembresImport } from './src/membres_import.js';
 import { fcmServiceAccount, fcmAccessToken, fcmSendOne, normaliserCategoriesPush } from './src/fcm.js';
+import { CATEGORIES_ACTUALITE, AUDIENCES_ACTUALITE, validerPublicationStudio } from './src/actualites_studio.js';
 import { electionStatut, electionEstOuverte, validerCreationElection, formaterElectionMembre } from './src/elections.js';
 import { PLATEFORME_MONTANT_ANNUEL, dateFinAbonnement, abonnementStatut, peutPublierPlateforme, validerCreationEnseignementPlateforme, formaterEnseignementPlateformeMembre } from './src/plateforme.js';
 import { validerSuppressionPropreCompte, validerAnnulationSuppression, dateEffacementDefinitif, suppressionAnnulable } from './src/suppression_compte.js';
@@ -73,7 +74,8 @@ import { lieuPays } from './src/pays_evenement.js';
 import { genererCertificatPdf } from './src/generer_certificat_pdf.js';
 import { genererCartePdf } from './src/generer_carte_pdf.js';
 import { signatureValide } from './src/certificats.js';
-import { SQL_CONVERSATIONS_LISTE, SQL_PARTICIPANTS_CONVERSATION, formaterConversationListe, TAILLE_MAX_MESSAGE_VOCAL_OCTETS, cleMessageVocal, validerMessageVocal, libelleMessageVocal, formaterMessageAudio, estTypeEvenementGroupe, SQL_GROUPE_EVENEMENT, SQL_CREER_GROUPE_EVENEMENT, SQL_AJOUTER_INSCRITS_GROUPE, SQL_FAVORI_BASCULER, ephemereValide, conversationEphemereAutorisee, dateExpirationEphemere, notificationNouveauMessage, SQL_MESSAGES_EPHEMERES_EXPIRES, planifierPurgeMessagesEphemeres, peutModifierMessage, peutSupprimerMessage, masquerMessageSupprime, MOTIFS_AIDE, STATUTS_AIDE, motifAideValide, statutAideValide, titreDemandeAide, libelleStatutAide, peutEnvoyerDansAide, peutRouvrirAide, peutChangerStatutAide, formaterDemandeAide } from './src/messagerie.js';
+import { SQL_CONVERSATIONS_LISTE, SQL_PARTICIPANTS_CONVERSATION, formaterConversationListe, TAILLE_MAX_MESSAGE_VOCAL_OCTETS, cleMessageVocal, validerMessageVocal, libelleMessageVocal, formaterMessageAudio, TAILLE_MAX_MESSAGE_FICHIER_OCTETS, cleMessageFichier, validerMessageFichier, formaterMessageFichier, estTypeEvenementGroupe, SQL_GROUPE_EVENEMENT, SQL_CREER_GROUPE_EVENEMENT, SQL_AJOUTER_INSCRITS_GROUPE, SQL_FAVORI_BASCULER, ephemereValide, conversationEphemereAutorisee, dateExpirationEphemere, notificationNouveauMessage, SQL_MESSAGES_EPHEMERES_EXPIRES, planifierPurgeMessagesEphemeres, peutModifierMessage, peutSupprimerMessage, masquerMessageSupprime, MOTIFS_AIDE, STATUTS_AIDE, motifAideValide, statutAideValide, titreDemandeAide, libelleStatutAide, peutEnvoyerDansAide, peutRouvrirAide, peutChangerStatutAide, formaterDemandeAide } from './src/messagerie.js';
+import { TYPES_NOTE_DEVOIR, validerAbsenceScolaire, validerNoteDevoir } from './src/suivi_scolaire_absences_notes.js';
 import { registerCertificatRoutes } from './src/routes_certificats.js';
 import { registerComptaRoutes } from './src/compta.js';
 // Appels audio et vidéo, 16 nov. 2026 : constantes et aides pures,
@@ -1795,7 +1797,7 @@ app.get('/etablissements/:id', async (req) => {
   if (!e) throw httpError(404, 'Établissement introuvable.');
   const [activites, actualites] = await Promise.all([
     q('SELECT id, titre, description, image_id FROM activites_etablissement WHERE etablissement_id = $1 ORDER BY cree_le', [id]),
-    q('SELECT id, titre, texte, image_id, publiee_le FROM actualites WHERE etablissement_id = $1 AND (programmee_le IS NULL OR programmee_le <= now()) ORDER BY publiee_le DESC LIMIT 50', [id]),
+    q('SELECT id, titre, texte, image_id, categorie, epingle, brouillon, audience, date_evenement, lieu_evenement, publiee_le FROM actualites WHERE etablissement_id = $1 AND (programmee_le IS NULL OR programmee_le <= now()) AND COALESCE(brouillon, false) = false ORDER BY epingle DESC, publiee_le DESC LIMIT 50', [id]),
   ]);
   return { ...e, activites: activites.rows, actualites: actualites.rows };
 });
@@ -1825,8 +1827,8 @@ app.get('/actualites', async (req, reply) => {
   const { etablissement_id } = z.object({ etablissement_id: z.string().uuid().optional() }).parse(req.query);
   const lignes = (
     await q(
-      `SELECT id, etablissement_id, titre, texte, image_id, publiee_le FROM actualites
-       WHERE ($1::uuid IS NULL OR etablissement_id = $1) AND (programmee_le IS NULL OR programmee_le <= now()) ORDER BY publiee_le DESC LIMIT 100`,
+      `SELECT id, etablissement_id, titre, texte, image_id, categorie, epingle, audience, date_evenement, lieu_evenement, publiee_le FROM actualites
+       WHERE ($1::uuid IS NULL OR etablissement_id = $1) AND (programmee_le IS NULL OR programmee_le <= now()) AND COALESCE(brouillon, false) = false ORDER BY epingle DESC, publiee_le DESC LIMIT 100`,
       [etablissement_id ?? null],
     )
   ).rows;
@@ -2550,6 +2552,125 @@ app.delete('/admin/suivis-scolaires/:id/matieres/:matiereId', { preHandler: cont
   const supprime = (await q(`DELETE FROM resultats_matieres WHERE id = $1 AND suivi_id = $2 RETURNING id`, [matiereId, id])).rows[0];
   if (!supprime) throw httpError(404, 'Matière introuvable.');
   await audit(pool, req, 'suivi_scolaire.matiere_supprimee', 'resultats_matieres', matiereId, { suivi_id: id });
+  return { supprime: true };
+});
+
+// ───────────────────────── Absences scolaires ─────────────────────────
+// 28 nov. 2026 : absences par date, avec motif et justification,
+// pour le bulletin. Mêmes gardes que les matières, notification
+// automatique à l'enfant et au parent à chaque enregistrement.
+app.post('/admin/suivis-scolaires/:id/absences', { preHandler: contenuG }, async (req, reply) => {
+  exigerFonctionAdmin(req, 'responsable');
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  const b = z.object({
+    date_absence: z.string().trim().min(1).max(10),
+    motif: z.string().trim().max(500).optional().nullable(),
+    justifiee: z.boolean().optional().nullable(),
+  }).parse(req.body ?? {});
+  const refus = validerAbsenceScolaire(b);
+  if (refus) throw httpError(refus.statut, refus.message);
+  const suivi = suiviScolaireControle(await suiviScolaireParId(id), req);
+  if (suivi.membre_id) await exigerNomination(req, 'suivi.ecrire', { membreId: suivi.membre_id });
+  const row = (await q(
+    `INSERT INTO absences_scolaires (suivi_id, date_absence, motif, justifiee)
+     VALUES ($1, $2, $3, $4)
+     RETURNING id, suivi_id, date_absence, motif, justifiee, cree_le`,
+    [id, b.date_absence, b.motif ?? null, b.justifiee ?? false],
+  )).rows[0];
+  await audit(pool, req, 'suivi_scolaire.absence', 'absences_scolaires', row.id, { suivi_id: id, date_absence: b.date_absence });
+  if (suivi.membre_id) {
+    await notifierMembre(suivi.membre_id, 'moyenne', 'Une absence a été enregistrée', `Une absence du ${b.date_absence} a été enregistrée.`, 'suivi_scolaire', id);
+    await notifierParentsEnfant(suivi.membre_id, 'moyenne_enfant', `Une absence de ${prenomDe(suivi.membre_nom)} a été enregistrée`, `Une absence de ${prenomDe(suivi.membre_nom)} du ${b.date_absence} a été enregistrée.`, 'suivi_scolaire', id);
+  }
+  return reply.code(201).send(row);
+});
+
+app.get('/admin/suivis-scolaires/:id/absences', { preHandler: contenuG }, async (req) => {
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  const suivi = suiviScolaireControle(await suiviScolaireParId(id), req);
+  await exigerNomination(req, 'suivi.lire', { membreId: suivi.membre_id });
+  return (await q(`SELECT id, suivi_id, date_absence, motif, justifiee, cree_le FROM absences_scolaires WHERE suivi_id = $1 ORDER BY date_absence DESC`, [id])).rows;
+});
+
+app.get('/moi/suivis-scolaires/:id/absences', { preHandler: membreG }, async (req) => {
+  if (!req.user.mid) throw httpError(404, 'Profil introuvable.');
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  const suivi = await suiviScolaireParId(id);
+  if (!suivi) throw httpError(404, 'Suivi introuvable.');
+  const estParent = (await q(`SELECT 1 FROM liens_parent_enfant WHERE parent_membre_id = $1 AND enfant_membre_id = $2 AND statut = 'valide'`, [req.user.mid, suivi.membre_id])).rows.length > 0;
+  if (suivi.membre_id !== req.user.mid && !estParent) throw httpError(403, 'Accès refusé.');
+  return (await q(`SELECT id, suivi_id, date_absence, motif, justifiee, cree_le FROM absences_scolaires WHERE suivi_id = $1 ORDER BY date_absence DESC`, [id])).rows;
+});
+
+app.delete('/admin/suivis-scolaires/:id/absences/:absenceId', { preHandler: contenuG }, async (req) => {
+  exigerFonctionAdmin(req, 'responsable');
+  const { id, absenceId } = z.object({ id: z.string().uuid(), absenceId: z.string().uuid() }).parse(req.params);
+  const suivi = suiviScolaireControle(await suiviScolaireParId(id), req);
+  if (suivi.membre_id) await exigerNomination(req, 'suivi.ecrire', { membreId: suivi.membre_id });
+  const supprime = (await q(`DELETE FROM absences_scolaires WHERE id = $1 AND suivi_id = $2 RETURNING id`, [absenceId, id])).rows[0];
+  if (!supprime) throw httpError(404, 'Absence introuvable.');
+  await audit(pool, req, 'suivi_scolaire.absence_supprimee', 'absences_scolaires', absenceId, { suivi_id: id });
+  return { supprime: true };
+});
+
+// ───────────────────────── Notes par devoir et interrogation ─────────────────────────
+// 28 nov. 2026 : une note par matière, type et date, sur 20, avec
+// coefficient, pour le bulletin. Un nouvel enregistrement corrige
+// la note, il ne la duplique pas. Mêmes gardes que les matières.
+app.post('/admin/suivis-scolaires/:id/notes', { preHandler: contenuG }, async (req, reply) => {
+  exigerFonctionAdmin(req, 'responsable');
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  const b = z.object({
+    matiere: z.string().trim().min(1).max(100),
+    type: z.enum(TYPES_NOTE_DEVOIR),
+    note: z.number().min(0).max(20),
+    date_note: z.string().trim().min(1).max(10),
+    coefficient: z.number().min(0.5).max(10).optional().nullable(),
+  }).parse(req.body ?? {});
+  const refus = validerNoteDevoir(b);
+  if (refus) throw httpError(refus.statut, refus.message);
+  const suivi = suiviScolaireControle(await suiviScolaireParId(id), req);
+  if (suivi.membre_id) await exigerNomination(req, 'suivi.ecrire', { membreId: suivi.membre_id });
+  const row = (await q(
+    `INSERT INTO notes_devoirs (suivi_id, matiere, type, note, date_note, coefficient)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     ON CONFLICT (suivi_id, matiere, type, date_note) DO UPDATE SET note = EXCLUDED.note, coefficient = EXCLUDED.coefficient, modifie_le = now()
+     RETURNING id, suivi_id, matiere, type, note, date_note, coefficient, cree_le, modifie_le`,
+    [id, b.matiere, b.type, b.note, b.date_note, b.coefficient ?? 1],
+  )).rows[0];
+  await audit(pool, req, 'suivi_scolaire.note', 'notes_devoirs', row.id, { suivi_id: id, matiere: b.matiere, type: b.type });
+  if (suivi.membre_id) {
+    await notifierMembre(suivi.membre_id, 'moyenne', 'Une note a été enregistrée', `Une note de ${b.matiere} (${b.type}) a été enregistrée.`, 'suivi_scolaire', id);
+    await notifierParentsEnfant(suivi.membre_id, 'moyenne_enfant', `Une note de ${prenomDe(suivi.membre_nom)} a été enregistrée`, `Une note de ${prenomDe(suivi.membre_nom)} en ${b.matiere} (${b.type}) a été enregistrée.`, 'suivi_scolaire', id);
+  }
+  return reply.code(201).send(row);
+});
+
+app.get('/admin/suivis-scolaires/:id/notes', { preHandler: contenuG }, async (req) => {
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  const suivi = suiviScolaireControle(await suiviScolaireParId(id), req);
+  await exigerNomination(req, 'suivi.lire', { membreId: suivi.membre_id });
+  return (await q(`SELECT id, suivi_id, matiere, type, note, date_note, coefficient, cree_le, modifie_le FROM notes_devoirs WHERE suivi_id = $1 ORDER BY date_note DESC, matiere`, [id])).rows;
+});
+
+app.get('/moi/suivis-scolaires/:id/notes', { preHandler: membreG }, async (req) => {
+  if (!req.user.mid) throw httpError(404, 'Profil introuvable.');
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  const suivi = await suiviScolaireParId(id);
+  if (!suivi) throw httpError(404, 'Suivi introuvable.');
+  const estParent = (await q(`SELECT 1 FROM liens_parent_enfant WHERE parent_membre_id = $1 AND enfant_membre_id = $2 AND statut = 'valide'`, [req.user.mid, suivi.membre_id])).rows.length > 0;
+  if (suivi.membre_id !== req.user.mid && !estParent) throw httpError(403, 'Accès refusé.');
+  return (await q(`SELECT id, suivi_id, matiere, type, note, date_note, coefficient, cree_le, modifie_le FROM notes_devoirs WHERE suivi_id = $1 ORDER BY date_note DESC, matiere`, [id])).rows;
+});
+
+app.delete('/admin/suivis-scolaires/:id/notes/:noteId', { preHandler: contenuG }, async (req) => {
+  exigerFonctionAdmin(req, 'responsable');
+  const { id, noteId } = z.object({ id: z.string().uuid(), noteId: z.string().uuid() }).parse(req.params);
+  const suivi = suiviScolaireControle(await suiviScolaireParId(id), req);
+  if (suivi.membre_id) await exigerNomination(req, 'suivi.ecrire', { membreId: suivi.membre_id });
+  const supprime = (await q(`DELETE FROM notes_devoirs WHERE id = $1 AND suivi_id = $2 RETURNING id`, [noteId, id])).rows[0];
+  if (!supprime) throw httpError(404, 'Note introuvable.');
+  await audit(pool, req, 'suivi_scolaire.note_supprimee', 'notes_devoirs', noteId, { suivi_id: id });
   return { supprime: true };
 });
 
@@ -6881,8 +7002,10 @@ app.post('/admin/etablissements/:id/activites', { preHandler: contenuG }, async 
 app.post('/admin/actualites', { preHandler: contenuG }, async (req, reply) => {
   exigerFonctionAdmin(req, 'editeur', 'responsable');
   const b = clean(
-    z.object({ etablissement_id: opt(z.string().uuid()), titre: z.string().trim().min(1).max(200).transform(texteMajuscules), texte: txt, image_id: opt(z.string().uuid()), programmee_le: opt(dateHeure) }).parse(req.body),
+    z.object({ etablissement_id: opt(z.string().uuid()), titre: z.string().trim().min(1).max(200).transform(texteMajuscules), texte: txt, image_id: opt(z.string().uuid()), programmee_le: opt(dateHeure), categorie: z.enum(CATEGORIES_ACTUALITE).default('Actualité'), epingle: z.boolean().default(false), brouillon: z.boolean().default(false), audience: z.enum(AUDIENCES_ACTUALITE).default('tous'), date_evenement: opt(dateHeure), lieu_evenement: opt(z.string().trim().max(200)), notifier: z.boolean().default(true) }).parse(req.body),
   );
+  const refusStudio = validerPublicationStudio(b);
+  if (refusStudio) throw httpError(refusStudio.statut, refusStudio.message);
   if (req.user.role === 'admin_etablissement' && (!b.etablissement_id || !peutGerer(req, b.etablissement_id))) {
     throw httpError(403, 'Vous ne pouvez publier que pour votre établissement.');
   }
@@ -6891,8 +7014,9 @@ app.post('/admin/actualites', { preHandler: contenuG }, async (req, reply) => {
   // Programmation, 30 oct. 2026 : une actualité programmée ne
   // sonne pas à sa création, mais à sa publication, par la tâche
   // de fond horaire notifierActualitesProgrammeesDues, carte 160.
-  // Immédiate ou passée, elle sonne comme avant.
-  if (!b.programmee_le || new Date(b.programmee_le) <= new Date()) {
+  // Immédiate ou passée, elle sonne comme avant. Un brouillon
+  // ne sonne jamais, ni une publication sans notification.
+  if (b.brouillon !== true && b.notifier !== false && (!b.programmee_le || new Date(b.programmee_le) <= new Date())) {
     await notifierTous('nouvelle_actualite', 'Nouvelle actualité', `Bonjour {prenom}, ${row.titre}`, 'actualite', row.id, undefined, row.titre);
   }
   return reply.code(201).send(row);
@@ -6940,11 +7064,20 @@ app.delete('/admin/annonces-audio/:id', { preHandler: adminG }, async (req, repl
 // comme sa suppression. Meme schema partiel que la creation.
 app.put('/admin/actualites/:id', { preHandler: adminG }, async (req) => {
   const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
-  const body = clean(z.object({ titre: opt(z.string().trim().min(1).max(200).transform(texteMajuscules)), texte: opt(txt), image_id: opt(z.string().uuid()), programmee_le: opt(dateHeure) }).partial().parse(req.body));
+  const body = clean(z.object({ titre: opt(z.string().trim().min(1).max(200).transform(texteMajuscules)), texte: opt(txt), image_id: opt(z.string().uuid()), programmee_le: opt(dateHeure), categorie: opt(z.enum(CATEGORIES_ACTUALITE)), epingle: opt(z.boolean()), brouillon: opt(z.boolean()), audience: opt(z.enum(AUDIENCES_ACTUALITE)), date_evenement: opt(dateHeure), lieu_evenement: opt(z.string().trim().max(200)), notifier: opt(z.boolean()) }).partial().parse(req.body));
+  const refusStudio = validerPublicationStudio(body);
+  if (refusStudio) throw httpError(refusStudio.statut, refusStudio.message);
   if (!Object.keys(body).length) throw httpError(400, 'Aucune modification.');
+  const avant = (await q('SELECT brouillon, notifier, programmee_le FROM actualites WHERE id = $1', [id])).rows[0];
   const [sql, params] = updateSql('actualites', id, body);
   const row = (await q(sql, params)).rows[0];
   if (!row) throw httpError(404, 'Introuvable.');
+  // Publication d'un brouillon, studio 28 nov. 2026 : la
+  // sortie du brouillon sonne comme une publication, sauf
+  // sans notification ou programmée pour plus tard.
+  if (avant?.brouillon === true && row.brouillon !== true && row.notifier !== false && (!row.programmee_le || new Date(row.programmee_le) <= new Date())) {
+    await notifierTous('nouvelle_actualite', 'Nouvelle actualité', `Bonjour {prenom}, ${row.titre}`, 'actualite', row.id, undefined, row.titre);
+  }
   return row;
 });
 
@@ -6958,7 +7091,7 @@ app.get('/admin/annonces-audio', { preHandler: adminG }, async () =>
 app.get('/admin/actualites', { preHandler: contenuG }, async (req) => {
   const general = req.user.role === 'admin_general';
   return (await q(
-    `SELECT id, etablissement_id, titre, texte, image_id, publiee_le, programmee_le FROM actualites
+    `SELECT id, etablissement_id, titre, texte, image_id, categorie, epingle, brouillon, audience, date_evenement, lieu_evenement, notifier, publiee_le, programmee_le FROM actualites
      WHERE ($1 OR etablissement_id = $2 OR etablissement_id IS NULL) ORDER BY publiee_le DESC LIMIT 200`,
     [general, req.user.eid ?? null],
   )).rows;
@@ -8018,6 +8151,21 @@ app.post('/admin/objectifs-don/:id/desactiver', { preHandler: adminG }, async (r
   )).rows[0];
   if (!row) throw httpError(404, 'Objectif introuvable.');
   return { desactive: true };
+});
+
+app.get('/moi/presences', { preHandler: membreG }, async (req) => {
+  if (req.user.mid == null) return [];
+  return (await q(
+    `SELECT p.activite_id, p.statut, p.methode, p.scanne_le,
+            COALESCE(e.nom, a.titre) AS activite_nom,
+            e.date_debut AS activite_date, e.type AS activite_type
+     FROM presences p
+     LEFT JOIN evenements e ON e.id = p.activite_id
+     LEFT JOIN activites_etablissement a ON a.id = p.activite_id
+     WHERE p.membre_id = $1
+     ORDER BY p.scanne_le DESC LIMIT 200`,
+    [req.user.mid],
+  )).rows;
 });
 
 app.get('/moi/presences/:activiteId', { preHandler: membreG }, async (req) => {
@@ -12708,6 +12856,103 @@ app.post('/messagerie/conversations/:id/messages/audio', { preHandler: membreG }
   ));
 });
 
+// ── POST /messagerie/conversations/:id/messages/fichier : envoyer une pièce jointe.
+// 28 nov. 2026 : même garde que le texte et le vocal (participant,
+// suspension, groupe d'annonces, limite de débit), fichier en
+// multipart, 10 Mo au plus, type lu dans les octets : image, PDF
+// ou Word. Le fichier part sur R2 sous messages-fichiers/, la
+// pièce jointe garde la clé, le message porte le type 'image' ou
+// 'file' et le nom du fichier comme contenu. Sans clés R2, l'envoi
+// refuse en 503, proprement, sans casser le texte.
+app.post('/messagerie/conversations/:id/messages/fichier', { preHandler: membreG }, async (req, reply) => {
+  const config = configR2();
+  if (!config) throw httpError(503, 'Les pièces jointes sont désactivées pour le moment.');
+  const { id } = req.params;
+  if (!UUID_RE.test(id ?? '')) return reply.code(404).send({ erreur: 'Conversation introuvable.' });
+  const mid = membreMsgId(req);
+  if (!(await estParticipantMsg(id, mid))) return reply.code(404).send({ erreur: 'Conversation introuvable.' });
+  const suspendu = await messagerieSuspendue(mid);
+  if (suspendu && suspendu > new Date()) throw httpError(403, `Accès à la messagerie suspendu jusqu'au ${suspendu.toISOString()}.`);
+  const conv = (await q(`SELECT id, type, replies_disabled, created_by, ephemere, aide_statut FROM conversations WHERE id = $1`, [id])).rows[0];
+  if (!conv) return reply.code(404).send({ erreur: 'Conversation introuvable.' });
+  if (conv.type === 'groupe_structure' && conv.replies_disabled && req.user.role !== 'admin_general') {
+    throw httpError(403, 'Les réponses sont désactivées dans ce groupe d’annonces.');
+  }
+  if (conv.type === 'aide' && !peutEnvoyerDansAide({ statut: conv.aide_statut, estResponsable: req.user.role === 'admin_general' || req.user.role === 'admin_etablissement' })) {
+    throw httpError(409, 'Cette demande est résolue. Rouvre-la pour écrire de nouveau.');
+  }
+  if (!(await verifierLimiteDebit(mid))) {
+    return reply.code(429).send({ erreur: 'Trop de messages. Réessaie plus tard.', code: 'rate_limited' });
+  }
+  const part = await req.file();
+  if (!part) throw httpError(400, 'Aucun fichier reçu.');
+  const morceaux = [];
+  let taille = 0;
+  for await (const morceau of part.file) {
+    taille += morceau.length;
+    if (taille > TAILLE_MAX_MESSAGE_FICHIER_OCTETS) throw httpError(413, 'Fichier trop volumineux.');
+    morceaux.push(morceau);
+  }
+  const octets = Buffer.concat(morceaux);
+  if (octets.length === 0) throw httpError(400, 'Fichier vide.');
+  const ft = await fileTypeFromBuffer(octets);
+  if (!ft) throw httpError(415, 'Type de fichier non autorisé.');
+  const refus = validerMessageFichier({ mime: ft.mime, tailleOctets: octets.length });
+  if (refus) throw httpError(refus.statut, refus.message);
+  const cle = cleMessageFichier(ft.mime);
+  await envoyerObjetR2(config, cle, octets, ft.mime);
+  const nom = (part.filename ?? '').trim().slice(0, 200) || 'Fichier';
+  const type = ft.mime.startsWith('image/') ? 'image' : 'file';
+  const expireLe = dateExpirationEphemere(new Date(), conv.ephemere);
+  const msg = await tx(async (c) => {
+    const r = (
+      await c.query(
+        `INSERT INTO messages (conversation_id, sender_id, content, type, expire_le) VALUES ($1,$2,$3,$4,$5)
+         RETURNING id, conversation_id, sender_id, content, type, created_at, expire_le`,
+        [id, mid, nom, type, expireLe ? expireLe.toISOString() : null],
+      )
+    ).rows[0];
+    const empreinte = crypto.createHash('sha256').update(octets).digest('hex');
+    await c.query(
+      `INSERT INTO message_attachments (message_id, storage_key, mime_type, size_bytes, sha256)
+       VALUES ($1,$2,$3,$4,$5)`,
+      [r.id, cle, ft.mime, octets.length, empreinte],
+    );
+    await c.query(`UPDATE conversations SET last_message_at = NOW() WHERE id = $1`, [id]);
+    return r;
+  });
+  const expediteur = (await q(`SELECT nom_complet FROM membres WHERE id = $1`, [mid])).rows[0];
+  const autres = (
+    await q(
+      `SELECT member_id FROM conversation_participants
+        WHERE conversation_id = $1 AND member_id <> $2 AND is_active
+          AND (muted_until IS NULL OR muted_until <= NOW())`,
+      [id, mid],
+    )
+  ).rows;
+  for (const a of autres) {
+    const notif = notificationNouveauMessage({
+      ephemere: conv.ephemere,
+      prenom: prenomDe(expediteur?.nom_complet),
+      apercu: nom,
+    });
+    await notifierMembre(
+      a.member_id,
+      'nouveau_message',
+      notif.titre,
+      notif.corps,
+      'messagerie',
+      id,
+      notif.titre,
+      notif.corps,
+    );
+  }
+  return reply.code(201).send(formaterMessageFichier(
+    { ...msg, fichier_mime: ft.mime, taille_octets: octets.length },
+    urlSigneeR2(config, cle, { expireSecondes: DUREE_URL_SIGNEE_SECONDES }),
+  ));
+});
+
 // ── GET /messagerie/conversations/:id/messages : les derniers messages, limite 100.
 app.get('/messagerie/conversations/:id/messages', { preHandler: membreG }, async (req, reply) => {
   const { id } = req.params;
@@ -12720,7 +12965,8 @@ app.get('/messagerie/conversations/:id/messages', { preHandler: membreG }, async
     await q(
       `SELECT m.id, m.conversation_id, m.sender_id, m.content, m.type, m.created_at, m.edited_at, m.deleted_at, m.expire_le,
               s.nom_complet AS sender_nom, s.matricule AS sender_matricule,
-              ma.storage_key AS cle_audio, ma.duree_secondes AS duree_secondes
+              ma.storage_key AS cle_audio, ma.duree_secondes AS duree_secondes,
+              ma.mime_type AS fichier_mime, ma.size_bytes AS fichier_taille
          FROM messages m LEFT JOIN membres s ON s.id = m.sender_id
          LEFT JOIN message_attachments ma ON ma.message_id = m.id
         WHERE m.conversation_id = $1 AND (m.expire_le IS NULL OR m.expire_le > now())
@@ -12729,15 +12975,27 @@ app.get('/messagerie/conversations/:id/messages', { preHandler: membreG }, async
     )
   ).rows;
   // Un message audio ne montre jamais sa clé R2 : le client ne
-  // reçoit que le lien signé temporaire, 15 minutes. Un message
-  // supprimé ne montre plus que « Message supprimé », jamais son
-  // contenu ni son son : la ligne reste, pour que la suppression
-  // se voie, sans rien révéler.
+  // reçoit que le lien signé temporaire, 15 minutes. Une pièce
+  // jointe non plus. Un message supprimé ne montre plus que
+  // « Message supprimé », jamais son contenu ni son son ni son
+  // fichier : la ligne reste, pour que la suppression se voie,
+  // sans rien révéler.
   const messages = lignes.map((ligne) => {
     const masquee = masquerMessageSupprime(ligne);
-    const { cle_audio: cleAudio, ...reste } = masquee;
-    if (masquee.deleted_at || ligne.type !== 'audio' || !cleAudio || !config) return reste;
-    return formaterMessageAudio(reste, urlSigneeR2(config, cleAudio, { expireSecondes: DUREE_URL_SIGNEE_SECONDES }));
+    const { cle_audio: cleAudio, fichier_mime: fichierMime, fichier_taille: fichierTaille, ...reste } = masquee;
+    if (masquee.deleted_at) return reste;
+    if (ligne.type === 'audio') {
+      if (!cleAudio || !config) return reste;
+      return formaterMessageAudio(reste, urlSigneeR2(config, cleAudio, { expireSecondes: DUREE_URL_SIGNEE_SECONDES }));
+    }
+    if (ligne.type === 'image' || ligne.type === 'file') {
+      if (!cleAudio || !config) return reste;
+      return formaterMessageFichier(
+        { ...reste, fichier_mime: fichierMime, taille_octets: fichierTaille == null ? null : Number(fichierTaille) },
+        urlSigneeR2(config, cleAudio, { expireSecondes: DUREE_URL_SIGNEE_SECONDES }),
+      );
+    }
+    return reste;
   });
   const signalee = (
     await q(
@@ -14100,6 +14358,18 @@ try {
 try {
   await q(`ALTER TABLE enseignements ADD COLUMN IF NOT EXISTS categorie text NOT NULL DEFAULT 'Enseignement'`);
 } catch (e) { app.log.warn({ err: e, migration: 'ALTER TABLE enseignements ADD COLUMN IF NOT EXISTS categorie' }, 'Échec de migration — poursuite du démarrage'); }
+// Studio actualités, 28 nov. 2026 : colonnes créées au
+// démarrage, sans toucher à schema.sql. Les actualités
+// existantes restent épinglées, comme avant.
+try {
+  await q(`ALTER TABLE actualites ADD COLUMN IF NOT EXISTS categorie text NOT NULL DEFAULT 'Actualité'`);
+  await q(`ALTER TABLE actualites ADD COLUMN IF NOT EXISTS epingle boolean NOT NULL DEFAULT true`);
+  await q(`ALTER TABLE actualites ADD COLUMN IF NOT EXISTS brouillon boolean NOT NULL DEFAULT false`);
+  await q(`ALTER TABLE actualites ADD COLUMN IF NOT EXISTS audience text NOT NULL DEFAULT 'tous'`);
+  await q(`ALTER TABLE actualites ADD COLUMN IF NOT EXISTS date_evenement timestamptz`);
+  await q(`ALTER TABLE actualites ADD COLUMN IF NOT EXISTS lieu_evenement text`);
+  await q(`ALTER TABLE actualites ADD COLUMN IF NOT EXISTS notifier boolean NOT NULL DEFAULT true`);
+} catch (e) { app.log.warn({ err: e, migration: 'ALTER TABLE actualites ADD COLUMN IF NOT EXISTS categorie' }, 'Échec de migration — poursuite du démarrage'); }
 // Sélections audio de Parole vivante, T13, 26 nov. 2026 : table
 // créée au démarrage, sans toucher à schema.sql. Une sélection
 // est une liste d'audios choisis par la structure, dans l'ordre
@@ -15111,6 +15381,36 @@ try {
   await q(`CREATE INDEX IF NOT EXISTS ix_resultats_matieres_suivi ON resultats_matieres (suivi_id)`);
 } catch (e) { app.log.warn({ err: e, migration: 'resultats_matieres et colonnes serie rang' }, 'Échec de migration — poursuite du démarrage'); }
 
+// Absences scolaires et notes par devoir et interrogation,
+// 28 nov. 2026 : tables créées au démarrage, sans toucher à
+// schema.sql, comme les résultats par matière. Une note est
+// unique par suivi, matière, type et date : un nouvel
+// enregistrement corrige la note, il ne la duplique pas.
+try {
+  await q(`CREATE TABLE IF NOT EXISTS absences_scolaires (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    suivi_id uuid NOT NULL REFERENCES suivis_scolaires(id) ON DELETE CASCADE,
+    date_absence date NOT NULL,
+    motif text,
+    justifiee boolean NOT NULL DEFAULT false,
+    cree_le timestamptz NOT NULL DEFAULT now()
+  )`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_absences_scolaires_suivi ON absences_scolaires (suivi_id, date_absence)`);
+  await q(`CREATE TABLE IF NOT EXISTS notes_devoirs (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    suivi_id uuid NOT NULL REFERENCES suivis_scolaires(id) ON DELETE CASCADE,
+    matiere text NOT NULL,
+    type text NOT NULL CHECK (type IN ('devoir', 'interrogation')),
+    note numeric(4, 2) NOT NULL CHECK (note >= 0 AND note <= 20),
+    date_note date NOT NULL,
+    coefficient numeric(4, 2) NOT NULL DEFAULT 1 CHECK (coefficient > 0),
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    modifie_le timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT uq_notes_devoirs_suivi UNIQUE (suivi_id, matiere, type, date_note)
+  )`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_notes_devoirs_suivi ON notes_devoirs (suivi_id, date_note)`);
+} catch (e) { app.log.warn({ err: e, migration: 'absences_scolaires et notes_devoirs' }, 'Échec de migration — poursuite du démarrage'); }
+
 // Attestations, 2 nov. 2026, tranche 3 : une ligne par délivrance,
 // jamais de suppression, une erreur se corrige par une nouvelle
 // délivrance. La référence est unique et lisible, ATT-AAAA-NNNN.
@@ -15463,7 +15763,7 @@ setInterval(purgerPaiementsRefuses, 60 * 60 * 1000).unref();
 // publication ne sonne jamais, comme avant.
 async function notifierActualitesProgrammeesDues() {
   try {
-    const dues = (await q(`SELECT id, titre FROM actualites WHERE programmee_le IS NOT NULL AND programmee_le <= now() AND NOT notif_envoyee`)).rows;
+    const dues = (await q(`SELECT id, titre FROM actualites WHERE programmee_le IS NOT NULL AND programmee_le <= now() AND NOT notif_envoyee AND COALESCE(brouillon, false) = false AND COALESCE(notifier, true) = true`)).rows;
     for (const d of dues) {
       const prise = (await q(`UPDATE actualites SET notif_envoyee = true WHERE id = $1 AND NOT notif_envoyee RETURNING id`, [d.id])).rows[0];
       if (prise) await notifierTous('nouvelle_actualite', 'Nouvelle actualité', `Bonjour {prenom}, ${d.titre}`, 'actualite', d.id, undefined, d.titre);
