@@ -88,7 +88,7 @@ test('server.js : type document et route exports présents', () => {
   assert.ok(serveur.includes("document: { mimes: ['application/pdf'"), 'type document dans AUTORISES');
   assert.ok(serveur.includes("'application/vnd.openxmlformats-officedocument.wordprocessingml.document'"), 'docx autorisé');
   assert.ok(serveur.includes("'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'"), 'xlsx autorisé');
-  assert.ok(serveur.includes("z.enum(['livre', 'audio', 'image', 'document'])"), 'document dans le type de /admin/fichiers');
+  assert.ok(serveur.includes("z.enum(['livre', 'audio', 'image', 'document', 'video'])"), 'document et video dans le type de /admin/fichiers');
   assert.ok(serveur.includes("if (type === 'document') exigerFonctionAdmin(req, 'editeur', 'responsable');"), 'garde document');
   assert.ok(serveur.includes("app.get('/admin/exports/:sujet'"), 'route exports');
   assert.ok(serveur.includes('genererXlsx(titre, colonnes, lignes)'), 'export xlsx branché');
