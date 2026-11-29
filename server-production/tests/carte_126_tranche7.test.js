@@ -132,7 +132,10 @@ test('Carte 126 T7, S7 contournement : inventaire des gardes, lectures propres, 
   // gardes des matières scolaires (point 4). Absences et
   // notes scolaires, 28 nov. 2026 : trente-quatre, plus les
   // six gardes des absences et des notes (trois chacune).
-  assert.equal(serveur.split('await exigerNomination(').length - 1, 34, 'trente-quatre gardes, aucune perdue');
+  // Lot scanner, 29 nov. 2026 : trente-cinq, plus la garde
+  // de Tout valider, un appel par paiement, comme la
+  // validation unitaire.
+  assert.equal(serveur.split('await exigerNomination(').length - 1, 35, 'trente-cinq gardes, aucune perdue');
   // Neuf listes filtrées : comptabilité, tableau de bord
   // camp et finances, suivis scolaires, paiements, totaux,
   // membres, et les deux branches de l'export, membres et
