@@ -12,7 +12,9 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import 'package:connexion_prophetique/api.dart';
+import 'package:connexion_prophetique/app_models.dart';
 import 'package:connexion_prophetique/nouveau/carte_publication.dart';
+import 'package:connexion_prophetique/nouveau/destinations.dart';
 import 'package:connexion_prophetique/nouveau/modeles_connexion.dart';
 import 'package:connexion_prophetique/nouveau/modeles_t18.dart';
 import 'package:connexion_prophetique/nouveau/modeles_t9.dart';
@@ -22,6 +24,7 @@ import 'package:connexion_prophetique/nouveau/page_chaine_priere.dart';
 import 'package:connexion_prophetique/nouveau/page_structure.dart';
 import 'package:connexion_prophetique/nouveau/service_t18.dart';
 import 'package:connexion_prophetique/nouveau/service_t9.dart';
+import 'package:connexion_prophetique/nouveau/tiroir.dart';
 
 class _FauxServiceT9 implements ServiceT9 {
   final _creneaux = <CreneauPriere>[
@@ -120,10 +123,44 @@ void main() {
       expect(find.text('Comptabilité'), findsOneWidget);
       expect(find.text('Annonces audio'), findsOneWidget);
       expect(find.text('Nos établissements'), findsOneWidget);
-      expect(find.text('Paramètres'), findsOneWidget);
+      // Paramètres hors de l'espace administrateur, 29 nov. 2026 :
+      // sa place est dans le tiroir, pas dans Gouvernance, et
+      // « Réglages des notifications » faisait double emploi
+      // avec l'onglet Notifications des Paramètres.
+      expect(find.text('Paramètres'), findsNothing);
+      expect(find.text('Réglages des notifications'), findsNothing);
       // Jamais les demandes de prière sur l'accueil admin :
       // les sujets restent privés, par e-mail seulement.
       expect(find.text('Demandes de prière à suivre'), findsNothing);
+    });
+
+    testWidgets('paramètres : une seule entrée, dans le tiroir',
+        (tester) async {
+      // La place habituelle des Paramètres, 29 nov. 2026 : le
+      // tiroir, accessible à chaque membre, jamais réservé aux
+      // administrateurs. Exactement une entrée, qui ouvre la
+      // page à 3 onglets.
+      DestinationNouvelle? navigue;
+      final membre = Member('Axel Test', 'CP-AA-2526', '',
+          DateTime(2025, 3, 2),
+          anneeAdhesion: 2025);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          drawer: TiroirNouveau(
+            membre: membre,
+            onNaviguer: (d) => navigue = d,
+          ),
+          body: const Text('corps'),
+        ),
+      ));
+      await tester.pump();
+      tester.state<ScaffoldState>(find.byType(Scaffold)).openDrawer();
+      await tester.pumpAndSettle();
+      expect(find.text('Paramètres'), findsOneWidget);
+      expect(find.text('Réglages des notifications'), findsNothing);
+      await tester.tap(find.text('Paramètres'));
+      await tester.pumpAndSettle();
+      expect(navigue, DestinationNouvelle.parametres);
     });
 
     testWidgets('activités admin : Retirer dépublie sans effacer',
@@ -152,10 +189,13 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(find.text('KAIROS 2027'), findsOneWidget);
-      await tester.tap(find.byTooltip('Retirer'));
+      // Retirer est un bouton en texte visible, pas une icône
+      // seule (maquette, point 6) : le dialogue a aussi un
+      // bouton Retirer, le dernier des deux.
+      await tester.tap(find.text('Retirer').first);
       await tester.pumpAndSettle();
       expect(find.text('Retirer « KAIROS 2027 » ?'), findsOneWidget);
-      await tester.tap(find.text('Retirer'));
+      await tester.tap(find.text('Retirer').last);
       await tester.pumpAndSettle();
       final puts = demandes.where((r) => r.method == 'PUT').toList();
       expect(puts, hasLength(1));
@@ -202,6 +242,7 @@ void main() {
           home: Scaffold(
             body: CartePublicationConnexion(
               publication: publication,
+              onSignaler: () {},
               onSupprimer: () => supprime = true,
             ),
           ),
@@ -233,9 +274,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(PopupMenuButton<String>));
-      await tester.pumpAndSettle();
-      expect(find.text('Signaler'), findsOneWidget);
+      // Sans aucune action (ni signaler, ni supprimer, ni
+      // modifier), la carte n'affiche plus de menu du tout.
+      expect(find.byType(PopupMenuButton<String>), findsNothing);
+      expect(find.text('Signaler'), findsNothing);
       expect(find.text('Supprimer'), findsNothing);
       expect(find.text('Modifier'), findsNothing);
     });
@@ -282,13 +324,15 @@ void main() {
       expect(find.text('Annonce test 1'), findsOneWidget);
       expect(find.text('Annonce test 2'), findsOneWidget);
       expect(find.text('Programmée le 15/1/2027'), findsOneWidget);
-      expect(find.byTooltip('Reprogrammer'), findsNWidgets(2));
-      expect(find.byTooltip('Retirer'), findsNWidgets(2));
+      // Boutons en texte visible, pas des icônes seules
+      // (maquette, point 6).
+      expect(find.text('Reprogrammer'), findsNWidgets(2));
+      expect(find.text('Retirer'), findsNWidgets(2));
       // Retirer la première, confirmation, liste rechargée.
-      await tester.tap(find.byTooltip('Retirer').first);
+      await tester.tap(find.text('Retirer').first);
       await tester.pumpAndSettle();
       expect(find.text('Retirer « Annonce test 1 » ?'), findsOneWidget);
-      await tester.tap(find.text('Retirer'));
+      await tester.tap(find.text('Retirer').last);
       await tester.pumpAndSettle();
       expect(
         demandes.where((r) => r.method == 'DELETE').single.url.path,
@@ -297,7 +341,7 @@ void main() {
       expect(find.text('Annonce test 1'), findsNothing);
       expect(find.text('Annonce test 2'), findsOneWidget);
       // Reprogrammer ouvre le sélecteur de date.
-      await tester.tap(find.byTooltip('Reprogrammer').first);
+      await tester.tap(find.text('Reprogrammer').first);
       await tester.pumpAndSettle();
       expect(find.byType(DatePickerDialog), findsOneWidget);
     });

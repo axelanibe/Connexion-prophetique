@@ -197,6 +197,7 @@ class FauxServiceT18 implements ServiceT18 {
     String? audience,
     DateTime? dateEvenement,
     String? lieuEvenement,
+    bool? inscriptionEnLigne,
     bool? notifier,
   }) async =>
       true;
@@ -209,6 +210,13 @@ class FauxServiceT18 implements ServiceT18 {
     String? lienAudio,
     String? etablissementId,
     DateTime? programmeeLe,
+    String? categorie,
+    String? audience,
+    bool? epingle,
+    bool? brouillon,
+    bool? notifier,
+    String? orateur,
+    String? duree,
   }) async =>
       true;
 
@@ -219,11 +227,21 @@ class FauxServiceT18 implements ServiceT18 {
     required String lienVideo,
     String? etablissementId,
     DateTime? programmeeLe,
+    String? miniatureId,
+    String? categorie,
+    String? audience,
+    bool? epingle,
+    bool? brouillon,
+    bool? notifier,
   }) async =>
       true;
 
   @override
   Future<String?> televerserAudio(List<int> octets, String nomFichier) async =>
+      null;
+
+  @override
+  Future<String?> televerserVideo(List<int> octets, String nomFichier) async =>
       null;
 
   @override
@@ -1049,10 +1067,21 @@ void main() {
         'Département scolaire',
         'Tremplin professionnel',
         'Planning des responsables',
-        'Réglages des notifications',
+        // Paramètres hors de l'espace administrateur, 29 nov. 2026 :
+        // sa place est dans le tiroir, et « Réglages des
+        // notifications » faisait double emploi avec l'onglet
+        // Notifications des Paramètres.
       ]) {
         await voir(tester, entree);
       }
+      // Bas de la liste : les deux entrées retirées n'y sont plus.
+      final liste = find.byType(ListView).first;
+      for (var i = 0; i < 30; i++) {
+        await tester.drag(liste, const Offset(0, -400));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Paramètres'), findsNothing);
+      expect(find.text('Réglages des notifications'), findsNothing);
       expect(find.text('Prochain camp'), findsNothing);
       expect(find.text('Inscriptions au camp'), findsNothing);
       expect(find.text('Badges du camp'), findsNothing);
@@ -1532,6 +1561,92 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Créneau ajouté.'), findsOneWidget);
       expect(find.text('Louange'), findsOneWidget);
+    });
+  });
+
+  group('Studio Publier, maquette 29 nov. 2026', () {
+    Future<void> ouvrirStudio(WidgetTester tester) async {
+      await telephone(tester);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PagePublierActualite(service: FauxServiceT18()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> choisirFormat(WidgetTester tester, String format) async {
+      await tester.tap(find.text('Choisir'));
+      await tester.pumpAndSettle();
+      expect(find.text('Format de publication'), findsOneWidget);
+      // Deux « Actualité texte » quand le tiroir est ouvert : le
+      // bouton derrière et la ligne du tiroir.
+      expect(find.text('Actualité texte'), findsWidgets);
+      expect(find.text('Message audio'), findsOneWidget);
+      expect(find.text('Capsule vidéo'), findsOneWidget);
+      expect(find.text('Événement'), findsOneWidget);
+      await tester.tap(find.text(format));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('format par tiroir, pas d’onglets segmentés', (tester) async {
+      await ouvrirStudio(tester);
+      expect(find.byType(SegmentedButton<String>), findsNothing);
+      expect(find.text('Actualité texte'), findsOneWidget);
+      expect(find.text('Choisir'), findsOneWidget);
+      await choisirFormat(tester, 'Message audio');
+      expect(find.text('Message audio'), findsOneWidget);
+    });
+
+    testWidgets('audio : enregistrer, durée, orateur, champs communs, brouillon',
+        (tester) async {
+      await ouvrirStudio(tester);
+      await choisirFormat(tester, 'Message audio');
+      await voir(tester, 'Importer audio');
+      expect(find.text('Enregistrer'), findsOneWidget);
+      expect(find.text('Durée'), findsOneWidget);
+      expect(find.text('Orateur'), findsOneWidget);
+      await voir(tester, 'Catégorie');
+      expect(find.text('Audience'), findsOneWidget);
+      expect(find.text('Épingler en haut du fil'), findsOneWidget);
+      await voir(tester, 'Notification push');
+      await voir(tester, 'Brouillon');
+      expect(find.text('Publier'), findsOneWidget);
+    });
+
+    testWidgets('vidéo : import MP4, miniature, champs communs, brouillon',
+        (tester) async {
+      await ouvrirStudio(tester);
+      await choisirFormat(tester, 'Capsule vidéo');
+      await voir(tester, 'Importer un fichier MP4');
+      expect(find.text('Miniature de la vidéo'), findsOneWidget);
+      await voir(tester, 'Catégorie');
+      expect(find.text('Audience'), findsOneWidget);
+      expect(find.text('Épingler en haut du fil'), findsOneWidget);
+      await voir(tester, 'Brouillon');
+      expect(find.text('Publier'), findsOneWidget);
+    });
+
+    testWidgets('événement : horaire et inscription en ligne', (tester) async {
+      await ouvrirStudio(tester);
+      await choisirFormat(tester, 'Événement');
+      await voir(tester, 'Horaire');
+      expect(find.text('Inscription en ligne'), findsOneWidget);
+      expect(find.text('Date de l’événement *'), findsOneWidget);
+      expect(find.text('Lieu *'), findsOneWidget);
+    });
+
+    testWidgets('texte : champs communs et brouillon gardés', (tester) async {
+      await ouvrirStudio(tester);
+      await voir(tester, 'Catégorie');
+      expect(find.text('Audience'), findsOneWidget);
+      expect(find.text('Épingler en haut du fil'), findsOneWidget);
+      expect(find.text('Notification push'), findsOneWidget);
+      expect(find.text('Image de couverture'), findsOneWidget);
+      await voir(tester, 'Brouillon');
+      expect(find.text('Publier'), findsOneWidget);
     });
   });
 }
