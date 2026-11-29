@@ -11,9 +11,8 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../api.dart';
-import '../notif_settings.dart';
+import '../magnetophone.dart';
 import '../print_doc.dart';
-import '../push_notifications.dart';
 import 'modeles_profil.dart';
 import 'modeles_t14.dart';
 import 'modeles_t18.dart';
@@ -1546,19 +1545,35 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
   final _texte = TextEditingController();
   final _lien = TextEditingController();
   final _lieu = TextEditingController();
+  // Audio, studio 29 nov. 2026, maquette : orateur et durée.
+  final _orateur = TextEditingController();
+  final _duree = TextEditingController();
   String _mode = 'texte';
   String? _etablissementId;
   DateTime? _programmeeLe;
   DateTime? _dateEvenement;
+  // Horaire de l'événement, maquette 29 nov. 2026 : l'heure se
+  // combine à la date, aucune colonne nouvelle côté serveur.
+  TimeOfDay? _heureEvenement;
+  var _inscriptionEnLigne = false;
   List<int>? _audioOctets;
   String? _audioNom;
   List<int>? _imageOctets;
   String? _imageNom;
+  // Vidéo, studio 29 nov. 2026, maquette : fichier MP4 importé
+  // et miniature, téléversés à la publication.
+  List<int>? _videoOctets;
+  String? _videoNom;
+  List<int>? _miniatureOctets;
+  String? _miniatureNom;
   String _categorie = 'Actualité';
   String _audience = 'tous';
   var _epingle = false;
   var _notifier = true;
   var _enCours = false;
+  // Enregistrement audio, même magnétophone que la messagerie.
+  EnregistreurAudioRecord? _enregistreur;
+  var _enregistrementEnCours = false;
 
   static const _categories = [
     'Actualité',
@@ -1588,6 +1603,9 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
     _texte.dispose();
     _lien.dispose();
     _lieu.dispose();
+    _orateur.dispose();
+    _duree.dispose();
+    _enregistreur?.liberer();
     super.dispose();
   }
 
@@ -1635,7 +1653,167 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
     });
   }
 
-  /// Entoure la sélection de marqueurs, **gras** ou _italique_,
+  /// Formats du studio, maquette 29 nov. 2026 : le format se
+  /// choisit par tiroir, pas par onglets segmentés.
+  static const _formats = [
+    ('texte', 'Actualité texte', 'Un texte avec image, épinglé ou non.'),
+    ('audio', 'Message audio', 'Un fichier importé ou enregistré.'),
+    ('video', 'Capsule vidéo', 'Un lien ou un fichier MP4.'),
+    ('evenement', 'Événement', 'Une date, un horaire, un lieu.'),
+  ];
+
+  static const _iconesFormats = {
+    'texte': Icons.article_outlined,
+    'audio': Icons.mic_outlined,
+    'video': Icons.videocam_outlined,
+    'evenement': Icons.event_outlined,
+  };
+
+  String get _libelleFormat {
+    for (final f in _formats) {
+      if (f.$1 == _mode) return f.$2;
+    }
+    return 'Actualité texte';
+  }
+
+  Future<void> _choisirFormat() async {
+    final choix = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            const Text('Format de publication',
+                style: TextStyle(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            for (final f in _formats)
+              ListTile(
+                leading: Icon(
+                  _iconesFormats[f.$1],
+                  color: PaletteNouvelle.bleuNuit,
+                ),
+                title: Text(f.$2),
+                subtitle: Text(f.$3),
+                trailing: f.$1 == _mode
+                    ? const Icon(Icons.check,
+                        color: PaletteNouvelle.orFonce)
+                    : null,
+                onTap: () => Navigator.of(context).pop(f.$1),
+              ),
+            SizedBox(height: MediaQuery.paddingOf(context).bottom),
+          ],
+        ),
+      ),
+    );
+    if (choix != null && choix != _mode && mounted) {
+      setState(() => _mode = choix);
+    }
+  }
+
+  /// Enregistrement audio, maquette 29 nov. 2026 : le même
+  /// magnétophone que la messagerie, micro demandé au moment
+  /// voulu, jamais à l'avance. La durée mesurée remplit le
+  /// champ Durée, l'orateur reste à saisir.
+  Future<void> _enregistrerAudio() async {
+    if (_enregistrementEnCours) {
+      final son = await _enregistreur?.arreter();
+      if (!mounted) return;
+      setState(() => _enregistrementEnCours = false);
+      if (son == null) return;
+      final extension = switch (son.mime) {
+        'audio/webm' => 'webm',
+        'audio/mpeg' => 'mp3',
+        'audio/ogg' => 'ogg',
+        'audio/vnd.wave' || 'audio/x-wav' => 'wav',
+        _ => 'm4a',
+      };
+      setState(() {
+        _audioOctets = son.octets;
+        _audioNom = 'enregistrement.$extension';
+        _duree.text = formaterDureeMagnetophone(
+          Duration(milliseconds: son.dureeMs),
+        );
+      });
+      return;
+    }
+    final enregistreur = _enregistreur ??= EnregistreurAudioRecord();
+    final demarre = await enregistreur.demarrer();
+    if (!mounted) return;
+    if (!demarre) {
+      _message(
+        context,
+        enregistreur.derniereErreur ??
+            'Enregistrement impossible, vérifie le micro.',
+      );
+      return;
+    }
+    setState(() => _enregistrementEnCours = true);
+  }
+
+  /// Import MP4, maquette 29 nov. 2026 : 25 Mo maximum, limite
+  /// du serveur, comme les vidéos des stories. Le téléversement
+  /// a lieu à la publication, pas avant.
+  Future<void> _choisirVideo() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['mp4'],
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty || !mounted) return;
+    final fichier = result.files.single;
+    final octets = fichier.bytes;
+    if (octets == null || octets.isEmpty) {
+      _message(context, 'Impossible de lire ce fichier.');
+      return;
+    }
+    if (octets.length > 25 * 1024 * 1024) {
+      _message(context, 'Vidéo trop lourde, 25 Mo maximum.');
+      return;
+    }
+    setState(() {
+      _videoOctets = octets;
+      _videoNom = fichier.name;
+    });
+  }
+
+  /// Miniature de la capsule vidéo, maquette 29 nov. 2026 :
+  /// même limite que l'image de couverture, 5 Mo.
+  Future<void> _choisirMiniature() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp'],
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty || !mounted) return;
+    final fichier = result.files.single;
+    final octets = fichier.bytes;
+    if (octets == null || octets.isEmpty) {
+      _message(context, 'Impossible de lire ce fichier.');
+      return;
+    }
+    if (octets.length > 5 * 1024 * 1024) {
+      _message(context, 'Image trop lourde, 5 Mo maximum.');
+      return;
+    }
+    setState(() {
+      _miniatureOctets = octets;
+      _miniatureNom = fichier.name;
+    });
+  }
+
+  /// Date de l'événement avec son horaire, maquette 29 nov.
+  /// 2026 : l'heure se combine à la date, le serveur stocke
+  /// déjà un horodatage.
+  DateTime? get _dateEvenementComplete {
+    final d = _dateEvenement;
+    if (d == null) return null;
+    final h = _heureEvenement;
+    if (h == null) return d;
+    return DateTime(d.year, d.month, d.day, h.hour, h.minute);
+  }
+
+    /// Entoure la sélection de marqueurs, **gras** ou _italique_,
   /// curseur entre les marqueurs sans sélection.
   void _entourer(String avant, String apres) {
     final texte = _texte.text;
@@ -1707,9 +1885,12 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
         epingle: _epingle,
         brouillon: brouillon,
         audience: _audience,
-        dateEvenement: _mode == 'evenement' ? _dateEvenement : null,
+        dateEvenement:
+            _mode == 'evenement' ? _dateEvenementComplete : null,
         lieuEvenement:
             _mode == 'evenement' ? _lieu.text.trim() : null,
+        inscriptionEnLigne:
+            _mode == 'evenement' ? _inscriptionEnLigne : null,
         notifier: _notifier,
       );
     } else if (_mode == 'audio') {
@@ -1735,23 +1916,75 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
             _lien.text.trim().isEmpty ? null : _lien.text.trim(),
         etablissementId: _etablissementId,
         programmeeLe: _programmeeLe,
+        categorie: _categorie,
+        audience: _audience,
+        epingle: _epingle,
+        brouillon: brouillon,
+        notifier: _notifier,
+        orateur:
+            _orateur.text.trim().isEmpty ? null : _orateur.text.trim(),
+        duree: _duree.text.trim().isEmpty ? null : _duree.text.trim(),
       );
     } else {
+      // Capsule vidéo, maquette 29 nov. 2026 : un fichier MP4
+      // importé se téléverse et devient le lien, la miniature
+      // se téléverse comme une image.
+      var lienVideo = _lien.text.trim();
+      if (_videoOctets != null) {
+        final videoId = await widget.service.televerserVideo(
+          _videoOctets!,
+          _videoNom ?? 'video.mp4',
+        );
+        if (videoId == null) {
+          if (mounted) {
+            setState(() => _enCours = false);
+            _message(context, 'Téléversement de la vidéo impossible.');
+          }
+          return;
+        }
+        lienVideo = '/fichiers/$videoId';
+      }
+      String? miniatureId;
+      if (_miniatureOctets != null) {
+        try {
+          miniatureId = await api.uploadImageBytes(
+            _miniatureOctets!,
+            _miniatureNom ?? 'miniature',
+          );
+        } catch (_) {
+          if (mounted) {
+            setState(() => _enCours = false);
+            _message(context, 'Téléversement de la miniature impossible.');
+          }
+          return;
+        }
+      }
       ok = await widget.service.publierCarteVideo(
         titre: _titre.text.trim(),
         explication:
             _texte.text.trim().isEmpty ? null : _texte.text.trim(),
-        lienVideo: _lien.text.trim(),
+        lienVideo: lienVideo,
         etablissementId: _etablissementId,
         programmeeLe: _programmeeLe,
+        miniatureId: miniatureId,
+        categorie: _categorie,
+        audience: _audience,
+        epingle: _epingle,
+        brouillon: brouillon,
+        notifier: _notifier,
       );
     }
     if (!mounted) return;
     setState(() => _enCours = false);
+    final nom = _mode == 'audio'
+        ? 'Annonce audio'
+        : _mode == 'video'
+            ? 'Carte vidéo'
+            : 'Actualité';
     _message(
       context,
       ok
-          ? (brouillon ? 'Brouillon enregistré.' : 'Actualité publiée.')
+          ? (brouillon ? 'Brouillon enregistré.' : '$nom publiée.')
           : 'Publication impossible.',
     );
     if (ok) Navigator.of(context).pop();
@@ -1766,17 +1999,19 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
         child: ListView(
           padding: EdgeInsets.fromLTRB(20, 20, 20, 32 + MediaQuery.paddingOf(context).bottom),
           children: [
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'texte', label: Text('Texte')),
-                ButtonSegment(value: 'audio', label: Text('Audio')),
-                ButtonSegment(value: 'video', label: Text('Vidéo')),
-                ButtonSegment(value: 'evenement', label: Text('Événement')),
-              ],
-              selected: {_mode},
-              onSelectionChanged: (v) => setState(() {
-                _mode = v.first;
-              }),
+            // Format de publication, maquette 29 nov. 2026 : un
+            // tiroir, pas des onglets segmentés.
+            OutlinedButton(
+              onPressed: _choisirFormat,
+              child: Row(
+                children: [
+                  Icon(_iconesFormats[_mode]),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(_libelleFormat)),
+                  const Text('Choisir'),
+                  const Icon(Icons.keyboard_arrow_down),
+                ],
+              ),
             ),
             const SizedBox(height: 16),
             TextFormField(
@@ -1794,19 +2029,28 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
             if (_estActualite)
               Row(
                 children: [
-                  OutlinedButton(
-                    onPressed: () => _entourer('**', '**'),
-                    child: const Text('Gras'),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => _entourer('**', '**'),
+                      child: const Text('Gras',
+                          overflow: TextOverflow.ellipsis),
+                    ),
                   ),
                   const SizedBox(width: 8),
-                  OutlinedButton(
-                    onPressed: () => _entourer('_', '_'),
-                    child: const Text('Italique'),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => _entourer('_', '_'),
+                      child: const Text('Italique',
+                          overflow: TextOverflow.ellipsis),
+                    ),
                   ),
                   const SizedBox(width: 8),
-                  OutlinedButton(
-                    onPressed: _insererListe,
-                    child: const Text('Liste'),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _insererListe,
+                      child: const Text('Liste',
+                          overflow: TextOverflow.ellipsis),
+                    ),
                   ),
                 ],
               ),
@@ -1835,12 +2079,38 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
             ),
             if (_mode == 'audio') ...[
               const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: _choisirAudio,
-                icon: const Icon(Icons.audio_file_outlined),
-                label: Text(
-                  _audioNom ?? 'Choisir un fichier audio',
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _choisirAudio,
+                      icon: const Icon(Icons.audio_file_outlined),
+                      label: Text(
+                        _audioNom ?? 'Importer audio',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _enCours ? null : _enregistrerAudio,
+                      icon: Icon(
+                        _enregistrementEnCours
+                            ? Icons.stop
+                            : Icons.mic_outlined,
+                        color: _enregistrementEnCours
+                            ? Colors.red
+                            : null,
+                      ),
+                      label: Text(
+                        _enregistrementEnCours
+                            ? 'Arrêter'
+                            : 'Enregistrer',
+                      ),
+                    ),
+                  ),
+                ],
               ),
               if (_audioNom != null)
                 TextButton(
@@ -1850,6 +2120,32 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
                   }),
                   child: const Text('Retirer le fichier'),
                 ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _duree,
+                      decoration: const InputDecoration(
+                        labelText: 'Durée',
+                        helperText: 'Par exemple 18:30.',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _orateur,
+                      decoration: const InputDecoration(
+                        labelText: 'Orateur',
+                        helperText: 'Par exemple Enseignement.',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _lien,
@@ -1866,18 +2162,52 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
             ],
             if (_mode == 'video') ...[
               const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _choisirVideo,
+                icon: const Icon(Icons.video_file_outlined),
+                label: Text(
+                  _videoNom ?? 'Importer un fichier MP4',
+                ),
+              ),
+              if (_videoNom != null)
+                TextButton(
+                  onPressed: () => setState(() {
+                    _videoOctets = null;
+                    _videoNom = null;
+                  }),
+                  child: const Text('Retirer le fichier'),
+                ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _choisirMiniature,
+                icon: const Icon(Icons.image_outlined),
+                label: Text(_miniatureNom ?? 'Miniature de la vidéo'),
+              ),
+              if (_miniatureNom != null)
+                TextButton(
+                  onPressed: () => setState(() {
+                    _miniatureOctets = null;
+                    _miniatureNom = null;
+                  }),
+                  child: const Text('Retirer la miniature'),
+                ),
+              const SizedBox(height: 12),
               TextFormField(
                 controller: _lien,
                 onChanged: (_) => setState(() {}),
                 decoration: const InputDecoration(
-                  labelText: 'Lien de la vidéo *',
-                  helperText: 'Lien complet, par exemple YouTube.',
+                  labelText: 'Lien de la vidéo',
+                  helperText:
+                      'Lien complet, par exemple YouTube, ou un fichier MP4.',
                   border: OutlineInputBorder(),
                 ),
                 validator: (v) {
                   final lien = (v ?? '').trim();
-                  if (lien.isEmpty) return 'Le lien de la vidéo est obligatoire.';
-                  if (!lien.startsWith('http://') &&
+                  if (lien.isEmpty && _videoOctets == null) {
+                    return 'Choisis un fichier MP4 ou un lien.';
+                  }
+                  if (lien.isNotEmpty &&
+                      !lien.startsWith('http://') &&
                       !lien.startsWith('https://')) {
                     return 'Le lien doit commencer par http:// ou https://.';
                   }
@@ -1914,6 +2244,33 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
                         child: const Text('Retirer'),
                       ),
               ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Horaire'),
+                subtitle: Text(
+                  _heureEvenement == null
+                      ? 'Choisir une heure'
+                      : _heureEvenement!.format(context),
+                ),
+                trailing: _heureEvenement == null
+                    ? TextButton(
+                        onPressed: () async {
+                          final h = await showTimePicker(
+                            context: context,
+                            initialTime: TimeOfDay.now(),
+                          );
+                          if (h != null) {
+                            setState(() => _heureEvenement = h);
+                          }
+                        },
+                        child: const Text('Choisir'),
+                      )
+                    : TextButton(
+                        onPressed: () =>
+                            setState(() => _heureEvenement = null),
+                        child: const Text('Retirer'),
+                      ),
+              ),
               TextFormField(
                 controller: _lieu,
                 decoration: const InputDecoration(
@@ -1925,36 +2282,15 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
                     ? 'Le lieu est obligatoire.'
                     : null,
               ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Inscription en ligne'),
+                value: _inscriptionEnLigne,
+                onChanged: (v) =>
+                    setState(() => _inscriptionEnLigne = v),
+              ),
             ],
             if (_estActualite) ...[
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                value: _categorie,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Catégorie',
-                  border: OutlineInputBorder(),
-                ),
-                items: [
-                  for (final c in _categories)
-                    DropdownMenuItem(value: c, child: Text(c)),
-                ],
-                onChanged: (v) => setState(() => _categorie = v ?? 'Actualité'),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                value: _audience,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Audience',
-                  border: OutlineInputBorder(),
-                ),
-                items: [
-                  for (final a in _audiences)
-                    DropdownMenuItem(value: a.$1, child: Text(a.$2)),
-                ],
-                onChanged: (v) => setState(() => _audience = v ?? 'tous'),
-              ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: _choisirImage,
@@ -1969,19 +2305,50 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
                   }),
                   child: const Text('Retirer l’image'),
                 ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Épingler en haut du fil'),
-                value: _epingle,
-                onChanged: (v) => setState(() => _epingle = v),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Notification push'),
-                value: _notifier,
-                onChanged: (v) => setState(() => _notifier = v),
-              ),
             ],
+            // Champs communs du studio, maquette 29 nov. 2026 :
+            // catégorie, audience, épinglage et push pour les
+            // quatre formats, pas seulement le texte.
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              value: _categorie,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Catégorie',
+                border: OutlineInputBorder(),
+              ),
+              items: [
+                for (final c in _categories)
+                  DropdownMenuItem(value: c, child: Text(c)),
+              ],
+              onChanged: (v) => setState(() => _categorie = v ?? 'Actualité'),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              value: _audience,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Audience',
+                border: OutlineInputBorder(),
+              ),
+              items: [
+                for (final a in _audiences)
+                  DropdownMenuItem(value: a.$1, child: Text(a.$2)),
+              ],
+              onChanged: (v) => setState(() => _audience = v ?? 'tous'),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Épingler en haut du fil'),
+              value: _epingle,
+              onChanged: (v) => setState(() => _epingle = v),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Notification push'),
+              value: _notifier,
+              onChanged: (v) => setState(() => _notifier = v),
+            ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String?>(
               value: _etablissementId,
@@ -2033,36 +2400,39 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
               texte: _texte.text.trim(),
               audioNom: _audioNom,
               lien: _lien.text.trim(),
-              categorie: _estActualite ? _categorie : null,
+              categorie: _categorie,
               imageNom: _estActualite ? _imageNom : null,
-              dateEvenement: _mode == 'evenement' ? _dateEvenement : null,
+              dateEvenement:
+                  _mode == 'evenement' ? _dateEvenementComplete : null,
               lieuEvenement:
                   _mode == 'evenement' ? _lieu.text.trim() : null,
+              orateur: _mode == 'audio' ? _orateur.text.trim() : null,
+              duree: _mode == 'audio' ? _duree.text.trim() : null,
+              videoNom: _mode == 'video' ? _videoNom : null,
+              miniatureNom: _mode == 'video' ? _miniatureNom : null,
+              inscriptionEnLigne:
+                  _mode == 'evenement' ? _inscriptionEnLigne : false,
             ),
             const SizedBox(height: 16),
-            if (_estActualite)
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton(
-                      onPressed:
-                          _enCours ? null : () => _publier(brouillon: false),
-                      child: Text(_enCours ? 'Publication…' : 'Publier'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  OutlinedButton(
+            // Publier et Brouillon pour les quatre formats,
+            // maquette 29 nov. 2026.
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton(
                     onPressed:
-                        _enCours ? null : () => _publier(brouillon: true),
-                    child: const Text('Brouillon'),
+                        _enCours ? null : () => _publier(brouillon: false),
+                    child: Text(_enCours ? 'Publication…' : 'Publier'),
                   ),
-                ],
-              )
-            else
-              FilledButton(
-                onPressed: _enCours ? null : () => _publier(brouillon: false),
-                child: Text(_enCours ? 'Publication…' : 'Publier'),
-              ),
+                ),
+                const SizedBox(width: 12),
+                OutlinedButton(
+                  onPressed:
+                      _enCours ? null : () => _publier(brouillon: true),
+                  child: const Text('Brouillon'),
+                ),
+              ],
+            ),
           ],
         ),
       ),
@@ -2083,6 +2453,11 @@ class _ApercuActualite extends StatelessWidget {
     this.imageNom,
     this.dateEvenement,
     this.lieuEvenement,
+    this.orateur,
+    this.duree,
+    this.videoNom,
+    this.miniatureNom,
+    this.inscriptionEnLigne = false,
   });
   final String mode;
   final String titre;
@@ -2093,17 +2468,32 @@ class _ApercuActualite extends StatelessWidget {
   final String? imageNom;
   final DateTime? dateEvenement;
   final String? lieuEvenement;
+  final String? orateur;
+  final String? duree;
+  final String? videoNom;
+  final String? miniatureNom;
+  final bool inscriptionEnLigne;
 
   @override
   Widget build(BuildContext context) {
     final media = mode == 'audio'
         ? (audioNom ?? (lien.isEmpty ? '' : lien))
         : mode == 'video'
-            ? lien
+            ? (videoNom ?? lien)
             : '';
+    final dateTexte = dateEvenement == null
+        ? ''
+        : (dateEvenement!.hour == 0 && dateEvenement!.minute == 0)
+            ? afficherDate(dateEvenement!)
+            : '${afficherDate(dateEvenement!)} à ${dateEvenement!.hour.toString().padLeft(2, '0')}:${dateEvenement!.minute.toString().padLeft(2, '0')}';
     final evenement = [
-      if (dateEvenement != null) afficherDate(dateEvenement!),
+      if (dateTexte.isNotEmpty) dateTexte,
       if (lieuEvenement != null && lieuEvenement!.isNotEmpty) lieuEvenement!,
+      if (inscriptionEnLigne) 'Inscription en ligne',
+    ].join(' · ');
+    final detailsAudio = [
+      if (orateur != null && orateur!.isNotEmpty) orateur!,
+      if (duree != null && duree!.isNotEmpty) duree!,
     ].join(' · ');
     return Container(
       padding: const EdgeInsets.all(12),
@@ -2205,6 +2595,40 @@ class _ApercuActualite extends StatelessWidget {
                 Expanded(
                   child: Text(
                     media,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Colors.black54,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (detailsAudio.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              detailsAudio,
+              style: const TextStyle(
+                fontSize: 13,
+                color: Colors.black54,
+              ),
+            ),
+          ],
+          if (miniatureNom != null) ...[
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                const Icon(
+                  Icons.image_outlined,
+                  size: 16,
+                  color: PaletteNouvelle.bleuNuit,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    miniatureNom!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -2607,6 +3031,23 @@ class _PageInscriptionsCampState extends State<PageInscriptionsCamp> {
     if (mounted) _charger();
   }
 
+  /// Scanner QR espèces depuis les inscriptions, maquette
+  /// 29 nov. 2026 : même scanner camp que l'Encaisser par
+  /// inscrit, sans matricule pré-rempli.
+  Future<void> _scannerInscriptions() async {
+    if (_campId == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PageScannerPresence(
+          service: widget.service,
+          mode: ModeScanner.camp,
+          evenementId: _campId,
+        ),
+      ),
+    );
+    if (mounted) _charger();
+  }
+
   /// Modifier une inscription, 9 points, point 5 :
   /// participants, hébergement, repas, transport, contact
   /// d'urgence et observations. Le serveur vérifie la garde.
@@ -2929,51 +3370,97 @@ class _PageInscriptionsCampState extends State<PageInscriptionsCamp> {
                   label: const Text('Exporter CSV'),
                 ),
                 const SizedBox(height: 8),
+                // Scanner QR espèces, maquette 29 nov. 2026 : le
+                // scanner camp s'ouvre sans matricule pré-rempli,
+                // on scanne le pass de l'inscrit.
+                OutlinedButton.icon(
+                  onPressed: _campId == null ? null : _scannerInscriptions,
+                  icon: const Icon(Icons.qr_code_scanner_outlined),
+                  label: const Text('Scanner QR espèces'),
+                ),
+                const SizedBox(height: 8),
                 if (service.inscriptionsCamp.isEmpty)
                   const _Vide('Aucune inscription pour ce camp.')
                 else
                   for (final i in service.inscriptionsCamp)
-                    _Ligne(
-                      titre: i.nomComplet,
-                      sousTitre: [
-                        if (i.matricule.isNotEmpty) i.matricule,
-                        if (i.badgeId.isNotEmpty) i.badgeId,
-                        if (i.inscritLe != null) afficherDate(i.inscritLe!),
-                        if (i.passVisible) 'Pass visible',
-                        if (i.contactParent.isNotEmpty)
-                          'Parent : ${i.contactParent}',
-                        '${i.versementsValides} sur 6 versements, '
-                            'payé ${formaterFcfa(i.montantPaye)}, '
-                            'reste ${formaterFcfa(i.montantRestant)}',
-                      ].join(' · '),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
+                    Card(
+                      elevation: 0,
+                      color: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if (i.montantRestant > 0)
-                            IconButton(
-                              tooltip: 'Encaisser',
-                              icon: const Icon(
-                                Icons.payments_outlined,
-                                color: PaletteNouvelle.orFonce,
+                          ListTile(
+                            title: Text(
+                              i.nomComplet,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
                               ),
-                              onPressed: () => _encaisserInscription(i),
                             ),
-                          IconButton(
-                            tooltip: 'Modifier',
-                            icon: const Icon(Icons.edit_outlined),
-                            onPressed: () => _modifierInscription(i),
+                            subtitle: Text([
+                              if (i.matricule.isNotEmpty) i.matricule,
+                              if (i.badgeId.isNotEmpty) i.badgeId,
+                              if (i.inscritLe != null)
+                                afficherDate(i.inscritLe!),
+                              if (i.passVisible) 'Pass visible',
+                              if (i.contactParent.isNotEmpty)
+                                'Parent : ${i.contactParent}',
+                              '${i.versementsValides} sur 6 versements, '
+                                  'payé ${formaterFcfa(i.montantPaye)}, '
+                                  'reste ${formaterFcfa(i.montantRestant)}',
+                            ].join(' · ')),
+                            onTap: () => _detailInscription(i),
                           ),
-                          IconButton(
-                            tooltip: 'Retirer',
-                            icon: const Icon(
-                              Icons.delete_outline,
-                              color: Colors.red,
+                          Padding(
+                            padding:
+                                const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                if (i.montantRestant > 0)
+                                  Flexible(
+                                    child: TextButton.icon(
+                                      onPressed: () =>
+                                          _encaisserInscription(i),
+                                      icon: const Icon(
+                                        Icons.payments_outlined,
+                                        size: 18,
+                                        color: PaletteNouvelle.orFonce,
+                                      ),
+                                      label: const Text('Encaisser',
+                                          overflow: TextOverflow.ellipsis),
+                                    ),
+                                  ),
+                                Flexible(
+                                  child: TextButton.icon(
+                                    onPressed: () => _modifierInscription(i),
+                                    icon: const Icon(
+                                      Icons.edit_outlined,
+                                      size: 18,
+                                    ),
+                                    label: const Text('Modifier',
+                                        overflow: TextOverflow.ellipsis),
+                                  ),
+                                ),
+                                Flexible(
+                                  child: TextButton.icon(
+                                    onPressed: () => _retirerInscription(i),
+                                    icon: const Icon(
+                                      Icons.delete_outline,
+                                      size: 18,
+                                      color: Colors.red,
+                                    ),
+                                    label: const Text('Retirer',
+                                        overflow: TextOverflow.ellipsis),
+                                  ),
+                                ),
+                              ],
                             ),
-                            onPressed: () => _retirerInscription(i),
                           ),
                         ],
                       ),
-                      onTap: () => _detailInscription(i),
                     ),
               ],
             ),
@@ -6668,72 +7155,6 @@ class _PagePlanningResponsablesState extends State<PagePlanningResponsables> {
                     ),
               ],
             ),
-    );
-  }
-}
-
-/// Réglages des notifications : les 15 catégories locales, avec
-/// leurs libellés. Le réglage est gardé sur l'appareil et envoyé
-/// avec le jeton FCM, pour que le serveur filtre avant d'envoyer.
-class PageReglagesNotifications extends StatefulWidget {
-  const PageReglagesNotifications({super.key});
-
-  @override
-  State<PageReglagesNotifications> createState() =>
-      _PageReglagesNotificationsState();
-}
-
-class _PageReglagesNotificationsState extends State<PageReglagesNotifications> {
-  @override
-  void initState() {
-    super.initState();
-    notifSettings.load();
-    notifSettings.addListener(_rafraichir);
-  }
-
-  @override
-  void dispose() {
-    notifSettings.removeListener(_rafraichir);
-    super.dispose();
-  }
-
-  void _rafraichir() {
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _basculer(String type, bool valeur) async {
-    await notifSettings.setCategory(type, valeur);
-    await PushNotifications.instance.syncCategories();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return PageAdmin(
-      titre: 'Réglages des notifications',
-      enfant: ListView(
-        padding: EdgeInsets.fromLTRB(20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
-        children: [
-          const Text(
-            'Les catégories désactivées ne sont plus envoyées par '
-            'le serveur.',
-            style: TextStyle(fontSize: 13, color: Colors.black54),
-          ),
-          const SizedBox(height: 12),
-          for (final type in NotifSettings.types)
-            Card(
-              elevation: 0,
-              color: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: SwitchListTile(
-                title: Text(notifSettings.label(type)),
-                value: notifSettings.enabled(type),
-                onChanged: (v) => _basculer(type, v),
-              ),
-            ),
-        ],
-      ),
     );
   }
 }

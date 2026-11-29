@@ -9,8 +9,10 @@
 // dessiné sur la caméra, reçu de caisse après validation.
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../api.dart';
 import '../print_doc.dart';
@@ -63,12 +65,18 @@ class PageScannerPresence extends StatefulWidget {
   State<PageScannerPresence> createState() => _PageScannerPresenceState();
 }
 
+/// État de la caméra, maquette 29 nov. 2026 : l'autorisation
+/// se demande à l'ouverture du scanner, jamais à l'avance, et
+/// seulement hors web, le navigateur demande lui-même.
+enum _EtatCamera { enAttente, autorisee, refusee }
+
 class _PageScannerPresenceState extends State<PageScannerPresence> {
   MobileScannerController? _controleur;
   final _matricule = TextEditingController();
   var _scanne = false;
   var _enCours = false;
   String? _confirmation;
+  var _etatCamera = _EtatCamera.autorisee;
 
   /// Référence du dernier paiement espèces, pour le reçu.
   String? _recuReference;
@@ -90,6 +98,7 @@ class _PageScannerPresenceState extends State<PageScannerPresence> {
       _controleur = MobileScannerController(
         detectionSpeed: DetectionSpeed.noDuplicates,
       );
+      if (!kIsWeb) _demanderCamera();
     }
     final initial = widget.matriculeInitial;
     if (initial != null && initial.isNotEmpty) {
@@ -107,6 +116,58 @@ class _PageScannerPresenceState extends State<PageScannerPresence> {
     _controleur?.dispose();
     _matricule.dispose();
     super.dispose();
+  }
+
+  /// Autorisation caméra, hors web seulement : sur le web, le
+  /// navigateur demande lui-même au démarrage de la caméra.
+  /// Même motif que les appels, jamais une demande à l'avance.
+  Future<void> _demanderCamera() async {
+    setState(() => _etatCamera = _EtatCamera.enAttente);
+    bool autorisee;
+    try {
+      // Délai de 3 secondes : une demande sans réponse ne
+      // bloque jamais la page, la saisie manuelle reste là.
+      autorisee = (await Permission.camera
+              .request()
+              .timeout(const Duration(seconds: 3),
+                  onTimeout: () => PermissionStatus.denied))
+          .isGranted;
+    } catch (_) {
+      autorisee = false;
+    }
+    if (!mounted) return;
+    setState(() => _etatCamera =
+        autorisee ? _EtatCamera.autorisee : _EtatCamera.refusee);
+  }
+
+  /// Nouvel essai après une erreur ou un refus : la caméra
+  /// redémarre, un refus redemande l'autorisation.
+  Future<void> _reessayerCamera() async {
+    setState(() => _scanne = false);
+    if (_etatCamera == _EtatCamera.refusee && !kIsWeb) {
+      await _demanderCamera();
+      return;
+    }
+    try {
+      await _controleur?.start();
+    } catch (_) {
+      if (mounted) {
+        _message('La caméra ne démarre pas. Saisis le matricule.');
+      }
+    }
+  }
+
+  /// Message clair en français pour une erreur de caméra, à la
+  /// place du texte anglais du lecteur par défaut.
+  static String _messageErreurCamera(MobileScannerException erreur) {
+    return switch (erreur.errorCode) {
+      MobileScannerErrorCode.permissionDenied =>
+        'L’accès à la caméra est refusé. Autorise la caméra dans les réglages, ou saisis le matricule.',
+      MobileScannerErrorCode.unsupported =>
+        'Le scan n’est pas possible sur cet appareil. Saisis le matricule.',
+      _ =>
+        'La caméra ne démarre pas. Vérifie qu’aucune autre application ne l’utilise, puis réessaie.',
+    };
   }
 
   void _surDetection(BarcodeCapture capture) {
@@ -292,10 +353,28 @@ class _PageScannerPresenceState extends State<PageScannerPresence> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    MobileScanner(
-                      controller: controleur,
-                      onDetect: _surDetection,
-                    ),
+                    if (_etatCamera == _EtatCamera.autorisee)
+                      MobileScanner(
+                        controller: controleur,
+                        onDetect: _surDetection,
+                        placeholderBuilder: (context, _) =>
+                            const _ChargementCamera(),
+                        errorBuilder: (context, erreur, _) =>
+                            _ErreurCamera(
+                          message:
+                              _messageErreurCamera(erreur),
+                          onReessayer: _reessayerCamera,
+                        ),
+                      )
+                    else if (_etatCamera == _EtatCamera.enAttente)
+                      const _ChargementCamera()
+                    else
+                      _ErreurCamera(
+                        message:
+                            'L’accès à la caméra est refusé. Autorise la caméra dans les réglages, ou saisis le matricule.',
+                        onReessayer: _reessayerCamera,
+                        ouvrirReglages: true,
+                      ),
                     const IgnorePointer(child: _ViseurScanner()),
                   ],
                 ),
@@ -531,6 +610,100 @@ class _CarteFicheCamp extends StatelessWidget {
             )
           else
             const Text('Versement suivant : aucun, total payé'),
+        ],
+      ),
+    );
+  }
+}
+
+/// Chargement de la caméra, maquette 29 nov. 2026 : un fond
+/// sombre avec un indicateur, pas une zone noire muette.
+class _ChargementCamera extends StatelessWidget {
+  const _ChargementCamera();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: PaletteNouvelle.bleuNuit,
+      alignment: Alignment.center,
+      child: const Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircularProgressIndicator(color: PaletteNouvelle.or),
+          SizedBox(height: 12),
+          Text(
+            'Ouverture de la caméra…',
+            style: TextStyle(color: Colors.white),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Erreur de caméra en français, maquette 29 nov. 2026, à la
+/// place du texte anglais du lecteur par défaut, avec un
+/// bouton Réessayer. La saisie manuelle reste en dessous.
+class _ErreurCamera extends StatelessWidget {
+  const _ErreurCamera({
+    required this.message,
+    required this.onReessayer,
+    this.ouvrirReglages = false,
+  });
+  final String message;
+  final VoidCallback onReessayer;
+  final bool ouvrirReglages;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: PaletteNouvelle.bleuNuit,
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(
+            Icons.videocam_off_outlined,
+            color: PaletteNouvelle.or,
+            size: 40,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white, height: 1.4),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Flexible(
+                child: OutlinedButton(
+                  onPressed: onReessayer,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Colors.white),
+                  ),
+                  child: const Text('Réessayer',
+                      overflow: TextOverflow.ellipsis),
+                ),
+              ),
+              if (ouvrirReglages) ...[
+                const SizedBox(width: 8),
+                Flexible(
+                  child: OutlinedButton(
+                    onPressed: openAppSettings,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      side: const BorderSide(color: Colors.white),
+                    ),
+                    child: const Text('Réglages',
+                        overflow: TextOverflow.ellipsis),
+                  ),
+                ),
+              ],
+            ],
+          ),
         ],
       ),
     );

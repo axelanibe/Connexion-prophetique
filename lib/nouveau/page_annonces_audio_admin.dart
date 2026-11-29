@@ -18,12 +18,17 @@ class AnnonceAudioAdmin {
     this.programmeeLe,
     this.publieeLe,
     this.actif = true,
+    this.brouillon = false,
   });
   final String id;
   final String titre;
   final DateTime? programmeeLe;
   final DateTime? publieeLe;
   final bool actif;
+
+  /// Brouillon du studio, 29 nov. 2026 : visible ici, avec un
+  /// bouton Publier, comme les actualités.
+  final bool brouillon;
 
   factory AnnonceAudioAdmin.depuisJson(Map<String, dynamic> j) =>
       AnnonceAudioAdmin(
@@ -32,6 +37,7 @@ class AnnonceAudioAdmin {
         programmeeLe: DateTime.tryParse((j['programmee_le'] ?? '').toString()),
         publieeLe: DateTime.tryParse((j['publiee_le'] ?? '').toString()),
         actif: j['actif'] != false,
+        brouillon: j['brouillon'] == true,
       );
 }
 
@@ -80,6 +86,7 @@ class _PageAnnoncesAudioAdminState extends State<PageAnnoncesAudioAdmin> {
 
   String _etat(AnnonceAudioAdmin a) {
     if (!a.actif) return 'Retirée';
+    if (a.brouillon) return 'Brouillon';
     if (a.programmeeLe != null) {
       return 'Programmée le ${afficherDate(a.programmeeLe!)}';
     }
@@ -116,6 +123,22 @@ class _PageAnnoncesAudioAdminState extends State<PageAnnoncesAudioAdmin> {
       if (mounted) _message(e.message);
     } catch (_) {
       if (mounted) _message('Retrait impossible.');
+    }
+  }
+
+  /// Publication d'un brouillon, comme les actualités : la
+  /// sortie du brouillon sonne côté serveur, sauf sans
+  /// notification ou programmée.
+  Future<void> _publier(AnnonceAudioAdmin a) async {
+    try {
+      await _client.updateAnnonceAudio(a.id, brouillon: false);
+      if (!mounted) return;
+      _message('Annonce audio publiée.');
+      await _charger();
+    } on ApiException catch (e) {
+      if (mounted) _message(e.message);
+    } catch (_) {
+      if (mounted) _message('Publication impossible.');
     }
   }
 
@@ -166,30 +189,53 @@ class _PageAnnoncesAudioAdminState extends State<PageAnnoncesAudioAdmin> {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: ListTile(
-                          title: Text(
-                            a.titre,
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                          subtitle: Text(_etat(a)),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (a.actif)
-                                IconButton(
-                                  tooltip: 'Reprogrammer',
-                                  icon: const Icon(Icons.event_outlined),
-                                  onPressed: () => _reprogrammer(a),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            ListTile(
+                              title: Text(
+                                a.titre,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
                                 ),
-                              if (a.actif)
-                                IconButton(
-                                  tooltip: 'Retirer',
-                                  icon:
-                                      const Icon(Icons.visibility_off_outlined),
-                                  onPressed: () => _retirer(a),
+                              ),
+                              subtitle: Text(_etat(a)),
+                            ),
+                            if (a.actif)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    if (a.brouillon)
+                                      TextButton.icon(
+                                        onPressed: () => _publier(a),
+                                        icon: const Icon(
+                                          Icons.publish_outlined,
+                                          size: 18,
+                                        ),
+                                        label: const Text('Publier'),
+                                      ),
+                                    TextButton.icon(
+                                      onPressed: () => _reprogrammer(a),
+                                      icon: const Icon(
+                                        Icons.event_outlined,
+                                        size: 18,
+                                      ),
+                                      label: const Text('Reprogrammer'),
+                                    ),
+                                    TextButton.icon(
+                                      onPressed: () => _retirer(a),
+                                      icon: const Icon(
+                                        Icons.visibility_off_outlined,
+                                        size: 18,
+                                      ),
+                                      label: const Text('Retirer'),
+                                    ),
+                                  ],
                                 ),
-                            ],
-                          ),
+                              ),
+                          ],
                         ),
                       ),
                   ],

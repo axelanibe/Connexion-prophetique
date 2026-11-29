@@ -42,7 +42,14 @@ const _demarches = [
 const _statuts = ['reçue', 'en cours', 'terminée'];
 
 class PageDemarches extends StatefulWidget {
-  const PageDemarches({super.key});
+  const PageDemarches({super.key, this.poussee = false});
+
+  /// Poussée depuis l'accueil admin : la page se donne son
+  /// Scaffold et sa barre avec retour, sinon elle reste nue
+  /// comme contenu d'onglet (racine). Sans Scaffold, les
+  /// ListTile (Ink) n'ont pas de Material et tout ce qui suit
+  /// la description devient une zone grise en production.
+  final bool poussee;
 
   @override
   State<PageDemarches> createState() => _PageDemarchesState();
@@ -267,25 +274,77 @@ class _PageDemarchesState extends State<PageDemarches> {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
+    final titres = [
+      'Nouvelle demande',
+      'Mes demandes',
+      if (_estAdmin) 'Demandes reçues',
+    ];
+    final contenu = DefaultTabController(
+      length: titres.length,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!widget.poussee)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(
+                Grille.margePage,
+                Grille.margePage,
+                Grille.margePage,
+                8,
+              ),
+              child: Text(
+                'Démarche administrative',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: PaletteNouvelle.bleuNuit,
+                ),
+              ),
+            ),
+          TabBar(
+            labelColor: PaletteNouvelle.bleuNuit,
+            unselectedLabelColor: Colors.black54,
+            indicatorColor: PaletteNouvelle.or,
+            tabs: [for (final t in titres) Tab(text: t)],
+          ),
+          Expanded(
+            child: TabBarView(
+              children: [
+                _ongletNouvelleDemande(),
+                _ongletMesDemandes(),
+                if (_estAdmin) _ongletDemandesRecues(),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!widget.poussee) return contenu;
+    return Scaffold(
+      backgroundColor: PaletteNouvelle.papier,
+      appBar: AppBar(
+        title: const Text(
+          'Démarche administrative',
+          style: TextStyle(color: PaletteNouvelle.bleuNuit),
+        ),
+        backgroundColor: Colors.white,
+        foregroundColor: PaletteNouvelle.bleuNuit,
+      ),
+      body: contenu,
+    );
+  }
+
+  EdgeInsets _margesOnglet(BuildContext context) => EdgeInsets.fromLTRB(
         Grille.margePage,
         Grille.margePage,
         Grille.margePage,
         Grille.basPage + MediaQuery.paddingOf(context).bottom,
-      ),
+      );
+
+  Widget _ongletNouvelleDemande() {
+    return ListView(
+      padding: _margesOnglet(context),
       children: [
-        const Text(
-          'Démarche administrative',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            color: PaletteNouvelle.bleuNuit,
-          ),
-        ),
-        const SizedBox(height: Grille.section),
-        const _TitreSection('Nouvelle demande'),
-        const SizedBox(height: Grille.titreContenu),
         for (final d in _demarches)
           _CarteDemarche(
             titre: d.titre,
@@ -377,9 +436,14 @@ class _PageDemarchesState extends State<PageDemarches> {
             child: const Text('Commencer une démarche'),
           ),
         ),
-        const SizedBox(height: Grille.section),
-        const _TitreSection('Mes demandes'),
-        const SizedBox(height: Grille.titreContenu),
+      ],
+    );
+  }
+
+  Widget _ongletMesDemandes() {
+    return ListView(
+      padding: _margesOnglet(context),
+      children: [
         const Text(
           'Vos demandes sont privées : vous seul et la structure les voyez.',
           style: TextStyle(color: Colors.black54),
@@ -398,54 +462,26 @@ class _PageDemarchesState extends State<PageDemarches> {
               date: _dateLue((d['cree_le'] ?? '').toString()),
               onTelechargerPiece: (piece) => _telechargerPiece(d, piece),
             ),
-        if (_estAdmin) ...[
-          const SizedBox(height: Grille.section),
-          const _TitreSection('Demandes reçues'),
-          const SizedBox(height: Grille.titreContenu),
-          if (!_charge)
-            const Center(child: CircularProgressIndicator())
-          else if (_recues.isEmpty)
-            const _Vide('Aucune demande reçue.')
-          else
-            for (final d in _recues)
-              _LigneDemande(
-                demande: d,
-                date: _dateLue((d['cree_le'] ?? '').toString()),
-                onTelechargerPiece: (piece) => _telechargerPiece(d, piece),
-                onChangerStatut: () => _changerStatut(d),
-              ),
-        ],
       ],
     );
   }
-}
 
-class _TitreSection extends StatelessWidget {
-  const _TitreSection(this.titre);
-  final String titre;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _ongletDemandesRecues() {
+    return ListView(
+      padding: _margesOnglet(context),
       children: [
-        Text(
-          titre,
-          style: const TextStyle(
-            color: PaletteNouvelle.bleuNuit,
-            fontSize: 17,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Container(
-          width: 28,
-          height: 3,
-          decoration: BoxDecoration(
-            color: PaletteNouvelle.or,
-            borderRadius: BorderRadius.circular(2),
-          ),
-        ),
+        if (!_charge)
+          const Center(child: CircularProgressIndicator())
+        else if (_recues.isEmpty)
+          const _Vide('Aucune demande reçue.')
+        else
+          for (final d in _recues)
+            _LigneDemande(
+              demande: d,
+              date: _dateLue((d['cree_le'] ?? '').toString()),
+              onTelechargerPiece: (piece) => _telechargerPiece(d, piece),
+              onChangerStatut: () => _changerStatut(d),
+            ),
       ],
     );
   }

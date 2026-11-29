@@ -19,7 +19,6 @@ import 'page_espace_admin.dart';
 import 'page_annonces_audio_admin.dart';
 import 'page_demarche.dart';
 import 'page_etablissements.dart';
-import 'page_parametres.dart';
 import 'page_scanner_presence.dart';
 import '../print_doc.dart';
 import 'page_fiche_membre.dart';
@@ -1315,7 +1314,10 @@ class _ContenuAccueilAdminState extends State<ContenuAccueilAdmin> {
         ),
       ];
 
-  /// Entrées du lot 2.
+  /// Entrées du lot 2. Paramètres n'y est plus, 29 nov. 2026 :
+  /// sa place est dans le tiroir, accessible à chaque membre ;
+  /// « Réglages des notifications » faisait double emploi avec
+  /// l'onglet Notifications des Paramètres, mêmes 15 catégories.
   List<(String, IconData, Widget)> _entreesLot2(ServiceT18 service) => [
         (
           'Administrateurs',
@@ -1360,17 +1362,7 @@ class _ContenuAccueilAdminState extends State<ContenuAccueilAdmin> {
         (
           'Démarche administrative',
           Icons.description_outlined,
-          const PageDemarches(),
-        ),
-        (
-          'Paramètres',
-          Icons.settings_outlined,
-          PageParametres(onSupprimerCompte: widget.onSupprimerCompte),
-        ),
-        (
-          'Réglages des notifications',
-          Icons.notifications_outlined,
-          const PageReglagesNotifications(),
+          const PageDemarches(poussee: true),
         ),
       ];
 }

@@ -93,6 +93,7 @@ abstract class ServiceT18 {
     String? audience,
     DateTime? dateEvenement,
     String? lieuEvenement,
+    bool? inscriptionEnLigne,
     bool? notifier,
   });
 
@@ -106,6 +107,13 @@ abstract class ServiceT18 {
     String? lienAudio,
     String? etablissementId,
     DateTime? programmeeLe,
+    String? categorie,
+    String? audience,
+    bool? epingle,
+    bool? brouillon,
+    bool? notifier,
+    String? orateur,
+    String? duree,
   });
 
   /// Carte vidéo, correction de suivi 27 nov. 2026 : même
@@ -116,11 +124,21 @@ abstract class ServiceT18 {
     required String lienVideo,
     String? etablissementId,
     DateTime? programmeeLe,
+    String? miniatureId,
+    String? categorie,
+    String? audience,
+    bool? epingle,
+    bool? brouillon,
+    bool? notifier,
   });
 
   /// Téléversement d'un audio, renvoie l'identifiant du
   /// fichier, null en cas d'échec.
   Future<String?> televerserAudio(List<int> octets, String nomFichier);
+
+  /// Téléversement d'une capsule vidéo MP4, renvoie
+  /// l'identifiant du fichier, null en cas d'échec.
+  Future<String?> televerserVideo(List<int> octets, String nomFichier);
   Future<bool> modifierActualite(
     String id, {
     String? titre,
@@ -629,6 +647,7 @@ class ServiceT18Reel implements ServiceT18 {
     String? audience,
     DateTime? dateEvenement,
     String? lieuEvenement,
+    bool? inscriptionEnLigne,
     bool? notifier,
   }) async {
     try {
@@ -644,6 +663,7 @@ class ServiceT18Reel implements ServiceT18 {
         audience: audience,
         dateEvenement: dateEvenement,
         lieuEvenement: lieuEvenement,
+        inscriptionEnLigne: inscriptionEnLigne,
         notifier: notifier,
       );
       await chargerActualitesAdmin();
@@ -664,6 +684,13 @@ class ServiceT18Reel implements ServiceT18 {
     String? lienAudio,
     String? etablissementId,
     DateTime? programmeeLe,
+    String? categorie,
+    String? audience,
+    bool? epingle,
+    bool? brouillon,
+    bool? notifier,
+    String? orateur,
+    String? duree,
   }) async {
     try {
       await _api.createAnnonceAudio(
@@ -673,6 +700,13 @@ class ServiceT18Reel implements ServiceT18 {
         lienAudio: lienAudio,
         etablissementId: etablissementId,
         programmeeLe: programmeeLe,
+        categorie: categorie,
+        audience: audience,
+        epingle: epingle,
+        brouillon: brouillon,
+        notifier: notifier,
+        orateur: orateur,
+        duree: duree,
       );
       return true;
     } catch (_) {
@@ -690,6 +724,12 @@ class ServiceT18Reel implements ServiceT18 {
     required String lienVideo,
     String? etablissementId,
     DateTime? programmeeLe,
+    String? miniatureId,
+    String? categorie,
+    String? audience,
+    bool? epingle,
+    bool? brouillon,
+    bool? notifier,
   }) async {
     try {
       await _api.createCarteVideo(
@@ -698,6 +738,12 @@ class ServiceT18Reel implements ServiceT18 {
         lienVideo: lienVideo,
         etablissementId: etablissementId,
         programmeeLe: programmeeLe,
+        miniatureId: miniatureId,
+        categorie: categorie,
+        audience: audience,
+        epingle: epingle,
+        brouillon: brouillon,
+        notifier: notifier,
       );
       return true;
     } catch (_) {
@@ -711,6 +757,17 @@ class ServiceT18Reel implements ServiceT18 {
   Future<String?> televerserAudio(List<int> octets, String nomFichier) async {
     try {
       return await _api.uploadAudio(bytes: octets, filename: nomFichier);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Téléversement d'une capsule vidéo MP4, renvoie
+  /// l'identifiant du fichier, null en cas d'échec.
+  @override
+  Future<String?> televerserVideo(List<int> octets, String nomFichier) async {
+    try {
+      return await _api.uploadVideo(bytes: octets, filename: nomFichier);
     } catch (_) {
       return null;
     }
