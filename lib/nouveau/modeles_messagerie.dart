@@ -114,6 +114,23 @@ abstract class ServiceMessagerie {
   Future<List<MessageMessagerie>> chargerMessages(String conversationId);
   Future<MessageMessagerie> envoyerMessage(
       String conversationId, String texte);
+
+  /// Envoie un message vocal enregistré, 28 nov. 2026 : octets
+  /// et durée en secondes, route /messages/audio.
+  Future<MessageMessagerie> envoyerMessageVocal(
+    String conversationId, {
+    required List<int> octets,
+    required String nomFichier,
+    required int dureeSecondes,
+  });
+
+  /// Envoie une pièce jointe, 28 nov. 2026 : image, PDF ou
+  /// Word, route /messages/fichier.
+  Future<MessageMessagerie> envoyerMessageFichier(
+    String conversationId, {
+    required List<int> octets,
+    required String nomFichier,
+  });
   Future<void> marquerLue(String conversationId);
   Future<List<MembreMessagerie>> rechercherMembres(String q);
   Future<ConversationMessagerie> creerConversationDirecte(String membreId);

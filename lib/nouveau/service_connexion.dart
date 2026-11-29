@@ -42,8 +42,45 @@ class ServiceConnexionApi implements ServiceConnexion {
       _api.fetchAnnoncesAudio(),
       _api.fetchCartesVideo(),
     ]);
-    final actualites =
-        resultats[0].map(PublicationConnexion.actualite);
+    // Studio 28 nov. 2026 : l'image de couverture devient la
+    // photo de l'actualité, et l'audience filtre le fil :
+    // Responsables, Jeunes & Étudiants, Parents ne voient que
+    // ce qui les concerne, plus tout ce qui vaut pour tous.
+    // En cas d'échec, tout s'affiche, jamais rien n'est caché.
+    final actualitesBrutes = resultats[0];
+    var audiences = <String>{};
+    var groupesConnus = true;
+    if (actualitesBrutes
+        .any((j) => (j['audience'] as String?) != null && j['audience'] != 'tous')) {
+      groupesConnus = false;
+      try {
+        final groupes = await Future.wait([
+          _api.fetchMesNominations(),
+          _api.fetchMesSuivisScolaires(),
+          _api.fetchMesLiensParentEnfant(),
+        ]);
+        if (groupes[0].isNotEmpty) audiences.add('responsables');
+        if (groupes[1].isNotEmpty) audiences.add('jeunes');
+        if (groupes[2].isNotEmpty) audiences.add('parents');
+        groupesConnus = true;
+      } catch (_) {}
+    }
+    final actualites = actualitesBrutes
+        .where((j) {
+          final audience = (j['audience'] as String?) ?? 'tous';
+          return audience == 'tous' ||
+              !groupesConnus ||
+              audiences.contains(audience);
+        })
+        .map((j) {
+          final imageId = (j['image_id'] as String?)?.isEmpty == true
+              ? null
+              : j['image_id'] as String?;
+          return PublicationConnexion.actualite({
+            ...j,
+            if (imageId != null) 'photo': '$kApiBaseUrl/fichiers/$imageId',
+          });
+        });
     final audios = resultats[1].map((j) {
       final lien = (j['lien_audio'] as String?)?.isEmpty == true
           ? null
@@ -58,6 +95,7 @@ class ServiceConnexionApi implements ServiceConnexion {
     final videos = resultats[2].map(PublicationConnexion.carteVideo);
     final toutes = [...actualites, ...audios, ...videos];
     toutes.sort((a, b) {
+      if (a.epinglee != b.epinglee) return a.epinglee ? -1 : 1;
       final da = a.creeLe ?? DateTime.fromMillisecondsSinceEpoch(0);
       final db = b.creeLe ?? DateTime.fromMillisecondsSinceEpoch(0);
       return db.compareTo(da);

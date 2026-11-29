@@ -107,6 +107,44 @@ class ServiceMessagerieApi implements ServiceMessagerie {
   }
 
   @override
+  Future<MessageMessagerie> envoyerMessageVocal(
+    String conversationId, {
+    required List<int> octets,
+    required String nomFichier,
+    required int dureeSecondes,
+  }) async {
+    final data = await _api.envoyerMessageVocal(
+      conversationId,
+      bytes: octets,
+      filename: nomFichier,
+      dureeSecondes: dureeSecondes,
+    );
+    final message = data['message'];
+    if (message is Map<String, dynamic>) {
+      return MessageMessagerie.fromJson(message);
+    }
+    return MessageMessagerie.fromJson(data);
+  }
+
+  @override
+  Future<MessageMessagerie> envoyerMessageFichier(
+    String conversationId, {
+    required List<int> octets,
+    required String nomFichier,
+  }) async {
+    final data = await _api.envoyerMessageFichier(
+      conversationId,
+      bytes: octets,
+      filename: nomFichier,
+    );
+    final message = data['message'];
+    if (message is Map<String, dynamic>) {
+      return MessageMessagerie.fromJson(message);
+    }
+    return MessageMessagerie.fromJson(data);
+  }
+
+  @override
   Future<void> marquerLue(String conversationId) async {
     await MessagerieLectureService.instance.marquerLu(conversationId);
   }

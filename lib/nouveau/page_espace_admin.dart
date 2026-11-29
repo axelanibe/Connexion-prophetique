@@ -18,13 +18,26 @@ import 'modeles_profil.dart';
 import 'modeles_t14.dart';
 import 'modeles_t18.dart';
 import 'modeles_t9.dart';
+import 'compta_commun.dart';
 import 'page_chronogramme.dart';
-import 'page_compta_accueil.dart';
+import 'page_compta_admin.dart';
+import 'page_compta_budgets.dart';
+import 'page_compta_departements.dart';
+import 'page_compta_devises.dart';
+import 'page_compta_etats.dart';
+import 'page_compta_journal.dart';
+import 'page_compta_nouvelle.dart';
+import 'page_compta_rapports.dart';
+import 'page_compta_tableau_bord.dart';
+import 'page_compta_transactions.dart';
+import 'page_compta_tresorerie.dart';
+import 'page_compta_validations.dart';
 import 'page_scanner_presence.dart';
 import 'palette.dart';
 import 'service_compta.dart';
 import 'service_t14.dart';
 import 'service_t18.dart';
+import 'texte_riche.dart';
 import 'grille.dart';
 
 void _message(BuildContext context, String texte) {
@@ -499,13 +512,16 @@ class PageComptabiliteAdmin extends StatefulWidget {
   State<PageComptabiliteAdmin> createState() => _PageComptabiliteAdminState();
 }
 
-class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin> {
+class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
+    with SingleTickerProviderStateMixin {
   var _charge = false;
   String? _filtreStatut;
   final _recherche = TextEditingController();
   var _filtreRecherche = '';
   Map<String, dynamic>? _objectif;
   List<PaiementAdmin> _refuses = [];
+  final _serviceCompta = ServiceComptaReel();
+  late final _controleurOnglets = TabController(length: 3, vsync: this);
 
   @override
   void initState() {
@@ -516,6 +532,7 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin> {
   @override
   void dispose() {
     _recherche.dispose();
+    _controleurOnglets.dispose();
     super.dispose();
   }
 
@@ -752,215 +769,424 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin> {
       titre: 'Comptabilité',
       enfant: !_charge
           ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _charger,
-              child: ListView(
-                padding: EdgeInsets.fromLTRB(20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
-                children: [
-                  // Module Comptabilité, 28 nov. 2026 : entrée vers
-                  // la Comptabilité complète, sans doublon avec
-                  // l'existant, qui reste en place ci-dessous.
-                  FilledButton.icon(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => PageComptaAccueil(
-                            service: ServiceComptaReel()),
-                      ),
-                    ),
-                    icon: const Icon(LucideIcons.landmark, size: 18),
-                    label: const Text('Comptabilité complète'),
-                  ),
-                  const SizedBox(height: 8),
-                  ..._fluxFinancier(service, compta),
-                  // Vue d'ensemble, 9 points, point 6 : trois
-                  // chiffres seulement, entrées du mois, sorties
-                  // du mois et solde.
-                  if (compta != null) ...[
-                    const _TitreBloc('Vue d’ensemble'),
-                    GrilleChiffresAdmin(
-                      chiffres: [
-                        ChiffreAdmin(
-                          libelle: 'Entrées du mois',
-                          valeur: formaterFcfa(
-                            (compta.totaux['entrees'] as num?)?.toInt() ?? 0,
-                          ),
-                        ),
-                        ChiffreAdmin(
-                          libelle: 'Sorties du mois',
-                          valeur: formaterFcfa(
-                            (compta.totaux['depenses'] as num?)?.toInt() ?? 0,
-                          ),
-                        ),
-                        ChiffreAdmin(
-                          libelle: 'Solde',
-                          valeur: formaterFcfa(
-                            (compta.totaux['solde'] as num?)?.toInt() ?? 0,
-                          ),
-                        ),
-                      ],
-                      onOuvrir: (_) {},
-                    ),
-                  ],
-                  const _TitreBloc('Dons'),
-                  if (_objectif == null || _objectif?['actif'] != true)
-                    _Ligne(
-                      titre: 'Aucun objectif de don.',
-                      trailing: FilledButton(
-                        onPressed: _modifierObjectif,
-                        child: const Text('Créer'),
-                      ),
-                    )
-                  else ...[
-                    _Ligne(
-                      titre: (_objectif?['libelle'] ?? '').toString(),
-                      sousTitre:
-                          '${formaterFcfa((_objectif?['collecte_fcfa'] as num?)?.toInt() ?? 0)} collectés sur ${formaterFcfa((_objectif?['cible_fcfa'] as num?)?.toInt() ?? 0)} · ${(_objectif?['pourcentage'] as num?)?.toInt() ?? 0} %',
-                      trailing: TextButton(
-                        onPressed: _modifierObjectif,
-                        child: const Text('Modifier'),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: LinearProgressIndicator(
-                        value: (((_objectif?['pourcentage'] as num?)?.toDouble() ?? 0) / 100).clamp(0, 1),
-                        backgroundColor: Colors.black12,
-                        color: PaletteNouvelle.or,
-                        minHeight: 8,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                  ],
-                  const _TitreBloc('Refusés'),
-                  const Text(
-                    'Supprimés automatiquement après 72 heures.',
-                    style: TextStyle(color: Colors.black54, fontSize: 13),
-                  ),
-                  const SizedBox(height: 8),
-                  if (_refuses.isEmpty)
-                    const _Vide('Aucun paiement refusé.')
-                  else
-                    for (final p in _refuses)
-                      _Ligne(
-                        titre: '${p.libelle} · ${formaterFcfa(p.montantFcfa)}',
-                        sousTitre: [
-                          p.libelleStatut,
-                          if (p.nomMembre.isNotEmpty) p.nomMembre,
-                          if (p.creeLe != null) afficherDate(p.creeLe!),
-                        ].join(' · '),
-                      ),
-                  const _TitreBloc('À valider'),
-                  if (service.paiementsEnAttente.isEmpty)
-                    const _Vide('Aucun paiement en attente.')
-                  else
-                    for (final p in service.paiementsEnAttente)
-                      _Ligne(
-                        titre: '${p.libelle} · ${formaterFcfa(p.montantFcfa)}',
-                        sousTitre: [
-                          if (p.nomMembre.isNotEmpty) p.nomMembre,
-                          if (p.matricule.isNotEmpty) p.matricule,
-                          if (p.moyen.isNotEmpty) p.moyen,
-                          if (p.creeLe != null) afficherDate(p.creeLe!),
-                        ].join(' · '),
-                        trailing: FilledButton(
-                          onPressed: () => _valider(p),
-                          child: const Text('Valider'),
-                        ),
-                      ),
-                  const _TitreBloc('Chiffres'),
-                  _Ligne(
-                    titre: 'Confirmé',
-                    sousTitre: formaterFcfa(
-                      (totaux['total_confirme'] as num?)?.toInt() ?? 0,
-                    ),
-                  ),
-                  _Ligne(
-                    titre: 'En attente',
-                    sousTitre: formaterFcfa(
-                      (totaux['total_en_attente'] as num?)?.toInt() ?? 0,
-                    ),
-                  ),
-                  if (compta != null) ...[
-                    const _TitreBloc('Cotisations du mois'),
-                    if (compta.parCategorie.isEmpty)
-                      const _Vide('Aucune ligne ce mois-ci.')
-                    else
-                      for (final (categorie, montant) in compta.parCategorie)
-                        _Ligne(
-                          titre: categorie,
-                          sousTitre: formaterFcfa(montant),
-                        ),
-                  ],
-                  const _TitreBloc('Historique'),
-                  // Recherche dans les transactions, 9 points,
-                  // point 6 : libellé, membre ou référence.
-                  TextField(
-                    controller: _recherche,
-                    decoration: InputDecoration(
-                      hintText: 'Rechercher une transaction…',
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
-                      ),
-                      suffixIcon: const Icon(Icons.search),
-                    ),
-                    onChanged: (v) => setState(() => _filtreRecherche = v),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
+          : Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+                  child: Row(
                     children: [
-                      for (final (valeur, libelle) in [
-                        (null, 'Tous'),
-                        ('en_attente', 'En attente'),
-                        ('confirme', 'Confirmés'),
-                        ('refuse', 'Refusés'),
-                      ])
-                        ChoiceChip(
-                          label: Text(libelle),
-                          selected: _filtreStatut == valeur,
-                          onSelected: (_) {
-                            _filtreStatut = valeur;
-                            _charger();
-                          },
+                      _CarteSynthese(
+                        libelle: 'Confirmé',
+                        valeur: formaterFcfa(
+                          (totaux['total_confirme'] as num?)?.toInt() ?? 0,
                         ),
+                        onTap: () => _filtrer('confirme'),
+                      ),
+                      const SizedBox(width: 12),
+                      _CarteSynthese(
+                        libelle: 'À valider',
+                        valeur: '${service.paiementsEnAttente.length}',
+                        onTap: () => _filtrer('en_attente'),
+                      ),
+                      const SizedBox(width: 12),
+                      _CarteSynthese(
+                        libelle: 'Refusés 72h',
+                        valeur: '${_refuses.length}',
+                        onTap: () => _filtrer('refuse'),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  if (_historiqueVisible.isEmpty)
-                    const _Vide('Aucun paiement dans cet état.')
-                  else
-                    for (final p in _historiqueVisible)
-                      _Ligne(
-                        titre: '${p.libelle} · ${formaterFcfa(p.montantFcfa)}',
-                        sousTitre: [
-                          p.libelleStatut,
-                          if (p.nomMembre.isNotEmpty) p.nomMembre,
-                          if (p.reference.isNotEmpty) p.reference,
-                          if (p.creeLe != null) afficherDate(p.creeLe!),
-                        ].join(' · '),
-                      ),
-                  const SizedBox(height: 16),
-                  OutlinedButton.icon(
-                    onPressed: _exporterCsv,
-                    icon: const Icon(Icons.file_download_outlined),
-                    label: const Text('Exporter la comptabilité (CSV)'),
+                ),
+                TabBar(
+                  controller: _controleurOnglets,
+                  labelColor: PaletteNouvelle.bleuNuit,
+                  unselectedLabelColor: Colors.black54,
+                  indicatorColor: PaletteNouvelle.or,
+                  tabs: const [
+                    Tab(text: 'Encaissements'),
+                    Tab(text: 'Opérations'),
+                    Tab(text: 'États & PDF'),
+                  ],
+                ),
+                Expanded(
+                  child: TabBarView(
+                    controller: _controleurOnglets,
+                    children: [
+                      _ongletEncaissements(service, compta),
+                      _ongletOperations(),
+                      _ongletEtats(),
+                    ],
                   ),
-                  const SizedBox(height: 8),
-                  FilledButton.icon(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => PageScannerPresence(service: service),
-                      ),
+                ),
+              ],
+            ),
+    );
+  }
+
+  /// Une carte de synthèse ouvre l'onglet Encaissements avec
+  /// le filtre voulu.
+  void _filtrer(String statut) {
+    _filtreStatut = statut;
+    _controleurOnglets.animateTo(0);
+    _charger();
+  }
+
+  void _aller(BuildContext context, Widget page) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+  }
+
+  /// Encaissements, vue unifiée 28 nov. 2026 : le contenu de
+  /// l'ancienne Comptabilité simple, flux, objectif de don,
+  /// refusés 72h, à valider, historique avec recherche et
+  /// scanner QR, export CSV. Les chiffres vivent seulement
+  /// dans l'Espace structure, pas ici.
+  Widget _ongletEncaissements(
+    ServiceT18 service,
+    ComptabiliteAdmin? compta,
+  ) {
+    return RefreshIndicator(
+      onRefresh: _charger,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          16,
+          20,
+          32 + MediaQuery.paddingOf(context).bottom,
+        ),
+        children: [
+          ..._fluxFinancier(service, compta),
+          const _TitreBloc('Dons'),
+          if (_objectif == null || _objectif?['actif'] != true)
+            _Ligne(
+              titre: 'Aucun objectif de don.',
+              trailing: FilledButton(
+                onPressed: _modifierObjectif,
+                child: const Text('Créer'),
+              ),
+            )
+          else ...[
+            _Ligne(
+              titre: (_objectif?['libelle'] ?? '').toString(),
+              sousTitre:
+                  '${formaterFcfa((_objectif?['collecte_fcfa'] as num?)?.toInt() ?? 0)} collectés sur ${formaterFcfa((_objectif?['cible_fcfa'] as num?)?.toInt() ?? 0)} · ${(_objectif?['pourcentage'] as num?)?.toInt() ?? 0} %',
+              trailing: TextButton(
+                onPressed: _modifierObjectif,
+                child: const Text('Modifier'),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: LinearProgressIndicator(
+                value:
+                    (((_objectif?['pourcentage'] as num?)?.toDouble() ?? 0) /
+                            100)
+                        .clamp(0, 1),
+                backgroundColor: Colors.black12,
+                color: PaletteNouvelle.or,
+                minHeight: 8,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+          ],
+          const _TitreBloc('Refusés'),
+          const Text(
+            'Supprimés automatiquement après 72 heures.',
+            style: TextStyle(color: Colors.black54, fontSize: 13),
+          ),
+          const SizedBox(height: 8),
+          if (_refuses.isEmpty)
+            const _Vide('Aucun paiement refusé.')
+          else
+            for (final p in _refuses)
+              _Ligne(
+                titre: '${p.libelle} · ${formaterFcfa(p.montantFcfa)}',
+                sousTitre: [
+                  p.libelleStatut,
+                  if (p.nomMembre.isNotEmpty) p.nomMembre,
+                  if (p.creeLe != null) afficherDate(p.creeLe!),
+                ].join(' · '),
+              ),
+          const _TitreBloc('À valider'),
+          if (service.paiementsEnAttente.isEmpty)
+            const _Vide('Aucun paiement en attente.')
+          else
+            for (final p in service.paiementsEnAttente)
+              _Ligne(
+                titre: '${p.libelle} · ${formaterFcfa(p.montantFcfa)}',
+                sousTitre: [
+                  if (p.nomMembre.isNotEmpty) p.nomMembre,
+                  if (p.matricule.isNotEmpty) p.matricule,
+                  if (p.moyen.isNotEmpty) p.moyen,
+                  if (p.creeLe != null) afficherDate(p.creeLe!),
+                ].join(' · '),
+                trailing: FilledButton(
+                  onPressed: () => _valider(p),
+                  child: const Text('Valider'),
+                ),
+              ),
+          const _TitreBloc('Historique'),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _recherche,
+                  decoration: InputDecoration(
+                    hintText: 'Rechercher une transaction…',
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
                     ),
-                    icon: const Icon(Icons.qr_code_scanner_outlined),
-                    label: const Text('Scanner un QR'),
+                    suffixIcon: const Icon(Icons.search),
+                  ),
+                  onChanged: (v) => setState(() => _filtreRecherche = v),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Scanner un QR',
+                icon: const Icon(Icons.qr_code_scanner_outlined),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => PageScannerPresence(service: service),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final (valeur, libelle) in [
+                (null, 'Tous'),
+                ('en_attente', 'En attente'),
+                ('confirme', 'Confirmés'),
+                ('refuse', 'Refusés'),
+              ])
+                ChoiceChip(
+                  label: Text(libelle),
+                  selected: _filtreStatut == valeur,
+                  onSelected: (_) {
+                    _filtreStatut = valeur;
+                    _charger();
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (_historiqueVisible.isEmpty)
+            const _Vide('Aucun paiement dans cet état.')
+          else
+            for (final p in _historiqueVisible)
+              _Ligne(
+                titre: '${p.libelle} · ${formaterFcfa(p.montantFcfa)}',
+                sousTitre: [
+                  p.libelleStatut,
+                  if (p.nomMembre.isNotEmpty) p.nomMembre,
+                  if (p.reference.isNotEmpty) p.reference,
+                  if (p.creeLe != null) afficherDate(p.creeLe!),
+                ].join(' · '),
+              ),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: _exporterCsv,
+            icon: const Icon(Icons.file_download_outlined),
+            label: const Text('Exporter la comptabilité (CSV)'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Opérations : les sections du module complet qui créent
+  /// ou suivent une opération, nouvelle opération, double
+  /// validation, transactions, trésorerie, budgets,
+  /// départements, multi-devises.
+  Widget _ongletOperations() {
+    final service = _serviceCompta;
+    final sections = [
+      (
+        'Nouvelle opération',
+        'Recette ou dépense, avec justificatif',
+        LucideIcons.plus,
+        () => PageComptaNouvelle(service: service),
+      ),
+      (
+        'Validations',
+        'Double validation des dépenses',
+        LucideIcons.checkCheck,
+        () => PageComptaValidations(service: service),
+      ),
+      (
+        'Transactions',
+        'Historique, recherche, détail complet',
+        LucideIcons.arrowLeftRight,
+        () => PageComptaTransactions(service: service),
+      ),
+      (
+        'Trésorerie',
+        'Comptes, rapprochement, transferts',
+        LucideIcons.wallet,
+        () => PageComptaTresorerie(service: service),
+      ),
+      (
+        'Budgets',
+        'Prévu, engagé, payé, disponible',
+        LucideIcons.chartPie,
+        () => PageComptaBudgets(service: service),
+      ),
+      (
+        'Départements',
+        'Fiches, responsable, solde analytique',
+        LucideIcons.building2,
+        () => PageComptaDepartements(service: service),
+      ),
+      (
+        'Multi-devises',
+        'Taux, référence CAD, convertisseur',
+        LucideIcons.coins,
+        () => PageComptaDevises(service: service),
+      ),
+    ];
+    return _grilleSections(sections);
+  }
+
+  /// États & PDF : les sections du module complet qui
+  /// arrêtent les comptes, tableau de bord, journal, bilan,
+  /// rapports, rôles, audit et réglages.
+  Widget _ongletEtats() {
+    final service = _serviceCompta;
+    final sections = [
+      (
+        'Tableau de bord',
+        'Recettes, dépenses, trésorerie, alertes',
+        LucideIcons.layoutDashboard,
+        () => PageComptaTableauBord(service: service),
+      ),
+      (
+        'Journal comptable',
+        'Partie double, plan, grand livre, balance',
+        LucideIcons.bookOpen,
+        () => PageComptaJournal(service: service),
+      ),
+      (
+        'Bilan et résultats',
+        'Bilan OBNL, résultat, trésorerie',
+        LucideIcons.landmark,
+        () => PageComptaEtats(service: service),
+      ),
+      (
+        'Rapports',
+        'PDF et Excel, période et devise',
+        LucideIcons.download,
+        () => PageComptaRapports(service: service),
+      ),
+      (
+        'Rôles, audit, réglages',
+        'Droits, journal, paramètres, clôture',
+        LucideIcons.settings,
+        () => PageComptaAdmin(service: service),
+      ),
+    ];
+    return _grilleSections(sections);
+  }
+
+  /// Grille des sections du module complet, même carte que
+  /// l'ancien accueil de la Comptabilité complète.
+  Widget _grilleSections(
+    List<(String, String, IconData, Widget Function())> sections,
+  ) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+      children: [
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            childAspectRatio: 1.35,
+          ),
+          itemCount: sections.length,
+          itemBuilder: (context, i) {
+            final s = sections[i];
+            return ComptaCarte(
+              onTap: () => _aller(context, s.$4()),
+              enfant: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(s.$3, size: 22, color: const Color(0xFF8A6A12)),
+                  const SizedBox(height: 8),
+                  Text(
+                    s.$1,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    s.$2,
+                    style:
+                        const TextStyle(fontSize: 12, color: Colors.black54),
                   ),
                 ],
               ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// Carte de synthèse de la Comptabilité unifiée, 28 nov. 2026 :
+/// une valeur, un libellé, un tap qui filtre l'historique.
+class _CarteSynthese extends StatelessWidget {
+  const _CarteSynthese({
+    required this.libelle,
+    required this.valeur,
+    required this.onTap,
+  });
+  final String libelle;
+  final String valeur;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Card(
+        color: Colors.white,
+        margin: EdgeInsets.zero,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  valeur,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'Cinzel',
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: PaletteNouvelle.bleuNuit,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  libelle,
+                  style: const TextStyle(fontSize: 12, color: Colors.black54),
+                ),
+              ],
             ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1042,7 +1268,9 @@ class _PageDetailCotisationsAdminState
 }
 
 /// Grille des 6 chiffres du tableau de bord, chaque carte
-/// s'ouvre au toucher sur le détail rattaché.
+/// s'ouvre au toucher sur le détail rattaché. Hauteur libre,
+/// 28 nov. 2026 : une hauteur fixe de 64 coupait le libellé
+/// sur deux lignes, la carte prend la hauteur de son contenu.
 class GrilleChiffresAdmin extends StatelessWidget {
   const GrilleChiffresAdmin({required this.chiffres, required this.onOuvrir});
   final List<ChiffreAdmin> chiffres;
@@ -1050,53 +1278,69 @@ class GrilleChiffresAdmin extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        mainAxisSpacing: Grille.tuile,
-        crossAxisSpacing: Grille.tuile,
-        mainAxisExtent: Grille.hauteurChiffre,
-      ),
-      itemCount: chiffres.length,
-      itemBuilder: (context, index) {
-        final c = chiffres[index];
-        return Card(
-          color: Colors.white,
-          margin: EdgeInsets.zero,
-          child: InkWell(
-            onTap: () => onOuvrir(index),
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    c.valeur,
-                    style: const TextStyle(
-                      fontFamily: 'Cinzel',
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: PaletteNouvelle.bleuNuit,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    c.libelle,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Colors.black54,
-                    ),
-                  ),
-                ],
+    return LayoutBuilder(
+      builder: (context, contraintes) {
+        final largeur =
+            (contraintes.maxWidth - Grille.tuile) / 2;
+        return Wrap(
+          spacing: Grille.tuile,
+          runSpacing: Grille.tuile,
+          children: [
+            for (var index = 0; index < chiffres.length; index++)
+              SizedBox(
+                width: largeur,
+                child: _CarteChiffre(
+                  chiffre: chiffres[index],
+                  onTap: () => onOuvrir(index),
+                ),
               ),
-            ),
-          ),
+          ],
         );
       },
+    );
+  }
+}
+
+class _CarteChiffre extends StatelessWidget {
+  const _CarteChiffre({required this.chiffre, required this.onTap});
+  final ChiffreAdmin chiffre;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: Colors.white,
+      margin: EdgeInsets.zero,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                chiffre.valeur,
+                style: const TextStyle(
+                  fontFamily: 'Cinzel',
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: PaletteNouvelle.bleuNuit,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                chiffre.libelle,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: Colors.black54,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1172,12 +1416,36 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
   final _titre = TextEditingController();
   final _texte = TextEditingController();
   final _lien = TextEditingController();
+  final _lieu = TextEditingController();
   String _mode = 'texte';
   String? _etablissementId;
   DateTime? _programmeeLe;
+  DateTime? _dateEvenement;
   List<int>? _audioOctets;
   String? _audioNom;
+  List<int>? _imageOctets;
+  String? _imageNom;
+  String _categorie = 'Actualité';
+  String _audience = 'tous';
+  var _epingle = false;
+  var _notifier = true;
   var _enCours = false;
+
+  static const _categories = [
+    'Actualité',
+    'Enseignement',
+    'Vie de l’église',
+    'Jeunesse & Campus',
+    'Urgence',
+  ];
+  static const _audiences = [
+    ('tous', 'Tous les membres'),
+    ('responsables', 'Responsables & Ouvriers'),
+    ('jeunes', 'Jeunes & Étudiants'),
+    ('parents', 'Parents'),
+  ];
+
+  bool get _estActualite => _mode == 'texte' || _mode == 'evenement';
 
   @override
   void initState() {
@@ -1190,6 +1458,7 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
     _titre.dispose();
     _texte.dispose();
     _lien.dispose();
+    _lieu.dispose();
     super.dispose();
   }
 
@@ -1212,18 +1481,107 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
     });
   }
 
-  Future<void> _publier() async {
+  /// Image de couverture, studio 28 nov. 2026 : 5 Mo maximum,
+  /// limite du serveur, JPEG, PNG ou WebP.
+  Future<void> _choisirImage() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp'],
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty || !mounted) return;
+    final fichier = result.files.single;
+    final octets = fichier.bytes;
+    if (octets == null || octets.isEmpty) {
+      _message(context, 'Impossible de lire ce fichier.');
+      return;
+    }
+    if (octets.length > 5 * 1024 * 1024) {
+      _message(context, 'Image trop lourde, 5 Mo maximum.');
+      return;
+    }
+    setState(() {
+      _imageOctets = octets;
+      _imageNom = fichier.name;
+    });
+  }
+
+  /// Entoure la sélection de marqueurs, **gras** ou _italique_,
+  /// curseur entre les marqueurs sans sélection.
+  void _entourer(String avant, String apres) {
+    final texte = _texte.text;
+    final selection = _texte.selection;
+    final debut = selection.isValid ? selection.start : texte.length;
+    final fin = selection.isValid ? selection.end : texte.length;
+    final choisi = texte.substring(debut, fin);
+    final nouveau =
+        texte.substring(0, debut) + avant + choisi + apres + texte.substring(fin);
+    _texte.value = TextEditingValue(
+      text: nouveau,
+      selection:
+          TextSelection.collapsed(offset: debut + avant.length + choisi.length),
+    );
+    setState(() {});
+  }
+
+  /// Ajoute « - » en début de ligne, une liste.
+  void _insererListe() {
+    final texte = _texte.text;
+    final selection = _texte.selection;
+    final curseur = selection.isValid ? selection.start : texte.length;
+    final debutLigne = texte.lastIndexOf('\n', curseur - 1) + 1;
+    if (texte.substring(debutLigne, curseur).trimLeft().startsWith('- ')) {
+      return;
+    }
+    final nouveau =
+        '${texte.substring(0, debutLigne)}- ${texte.substring(debutLigne)}';
+    _texte.value = TextEditingValue(
+      text: nouveau,
+      selection: TextSelection.collapsed(offset: curseur + 2),
+    );
+    setState(() {});
+  }
+
+  Future<void> _publier({required bool brouillon}) async {
     // Salve 28 nov. 2026 : validation par champ, l'erreur
     // s'affiche sous le champ, plus seulement par message.
+    if (_mode == 'evenement' && _dateEvenement == null) {
+      _message(context, 'Choisis la date de l’événement.');
+      return;
+    }
     if (!_formulaire.currentState!.validate()) return;
     setState(() => _enCours = true);
     var ok = false;
-    if (_mode == 'texte') {
+    if (_mode == 'texte' || _mode == 'evenement') {
+      String? imageId;
+      if (_imageOctets != null) {
+        try {
+          imageId = await api.uploadImageBytes(
+            _imageOctets!,
+            _imageNom ?? 'couverture',
+          );
+        } catch (_) {
+          if (mounted) {
+            setState(() => _enCours = false);
+            _message(context, 'Téléversement de l’image impossible.');
+          }
+          return;
+        }
+      }
       ok = await widget.service.publierActualite(
         titre: _titre.text.trim(),
         texte: _texte.text.trim(),
         etablissementId: _etablissementId,
+        imageId: imageId,
         programmeeLe: _programmeeLe,
+        categorie: _categorie,
+        epingle: _epingle,
+        brouillon: brouillon,
+        audience: _audience,
+        dateEvenement: _mode == 'evenement' ? _dateEvenement : null,
+        lieuEvenement:
+            _mode == 'evenement' ? _lieu.text.trim() : null,
+        notifier: _notifier,
       );
     } else if (_mode == 'audio') {
       String? audioId;
@@ -1263,7 +1621,9 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
     setState(() => _enCours = false);
     _message(
       context,
-      ok ? 'Actualité publiée.' : 'Publication impossible.',
+      ok
+          ? (brouillon ? 'Brouillon enregistré.' : 'Actualité publiée.')
+          : 'Publication impossible.',
     );
     if (ok) Navigator.of(context).pop();
   }
@@ -1282,6 +1642,7 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
                 ButtonSegment(value: 'texte', label: Text('Texte')),
                 ButtonSegment(value: 'audio', label: Text('Audio')),
                 ButtonSegment(value: 'video', label: Text('Vidéo')),
+                ButtonSegment(value: 'evenement', label: Text('Événement')),
               ],
               selected: {_mode},
               onSelectionChanged: (v) => setState(() {
@@ -1301,23 +1662,46 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
                   (v ?? '').trim().isEmpty ? 'Le titre est obligatoire.' : null,
             ),
             const SizedBox(height: 12),
+            if (_estActualite)
+              Row(
+                children: [
+                  OutlinedButton(
+                    onPressed: () => _entourer('**', '**'),
+                    child: const Text('Gras'),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton(
+                    onPressed: () => _entourer('_', '_'),
+                    child: const Text('Italique'),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton(
+                    onPressed: _insererListe,
+                    child: const Text('Liste'),
+                  ),
+                ],
+              ),
+            if (_estActualite) const SizedBox(height: 12),
             TextFormField(
               controller: _texte,
               onChanged: (_) => setState(() {}),
               maxLines: _mode == 'video' ? 3 : 6,
+              maxLength: _estActualite ? 5000 : null,
               decoration: InputDecoration(
                 labelText: _mode == 'video'
                     ? 'Explication (facultatif)'
                     : _mode == 'audio'
                         ? 'Texte (facultatif)'
                         : 'Texte *',
-                helperText: _mode == 'texte'
+                helperText: _mode == 'texte' || _mode == 'evenement'
                     ? 'Le texte de l’actualité.'
                     : 'Un court texte d’accompagnement, si besoin.',
                 border: const OutlineInputBorder(),
               ),
-              validator: (v) => _mode == 'texte' && (v ?? '').trim().isEmpty
-                  ? 'Le texte est obligatoire.'
+              validator: (v) => _mode == 'texte' || _mode == 'evenement'
+                  ? (v ?? '').trim().isEmpty
+                      ? 'Le texte est obligatoire.'
+                      : null
                   : null,
             ),
             if (_mode == 'audio') ...[
@@ -1372,6 +1756,103 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
                 },
               ),
             ],
+            if (_mode == 'evenement') ...[
+              const SizedBox(height: 12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Date de l’événement *'),
+                subtitle: Text(
+                  _dateEvenement == null
+                      ? 'Choisir une date'
+                      : afficherDate(_dateEvenement!),
+                ),
+                trailing: _dateEvenement == null
+                    ? TextButton(
+                        onPressed: () async {
+                          final d = await _choisirDate(
+                            context,
+                            DateTime.now(),
+                          );
+                          if (d != null) {
+                            setState(() => _dateEvenement = d);
+                          }
+                        },
+                        child: const Text('Choisir'),
+                      )
+                    : TextButton(
+                        onPressed: () =>
+                            setState(() => _dateEvenement = null),
+                        child: const Text('Retirer'),
+                      ),
+              ),
+              TextFormField(
+                controller: _lieu,
+                decoration: const InputDecoration(
+                  labelText: 'Lieu *',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (v) => _mode == 'evenement' &&
+                        (v ?? '').trim().isEmpty
+                    ? 'Le lieu est obligatoire.'
+                    : null,
+              ),
+            ],
+            if (_estActualite) ...[
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: _categorie,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Catégorie',
+                  border: OutlineInputBorder(),
+                ),
+                items: [
+                  for (final c in _categories)
+                    DropdownMenuItem(value: c, child: Text(c)),
+                ],
+                onChanged: (v) => setState(() => _categorie = v ?? 'Actualité'),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: _audience,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Audience',
+                  border: OutlineInputBorder(),
+                ),
+                items: [
+                  for (final a in _audiences)
+                    DropdownMenuItem(value: a.$1, child: Text(a.$2)),
+                ],
+                onChanged: (v) => setState(() => _audience = v ?? 'tous'),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _choisirImage,
+                icon: const Icon(Icons.image_outlined),
+                label: Text(_imageNom ?? 'Image de couverture'),
+              ),
+              if (_imageNom != null)
+                TextButton(
+                  onPressed: () => setState(() {
+                    _imageOctets = null;
+                    _imageNom = null;
+                  }),
+                  child: const Text('Retirer l’image'),
+                ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Épingler en haut du fil'),
+                value: _epingle,
+                onChanged: (v) => setState(() => _epingle = v),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Notification push'),
+                value: _notifier,
+                onChanged: (v) => setState(() => _notifier = v),
+              ),
+            ],
             const SizedBox(height: 12),
             DropdownButtonFormField<String?>(
               value: _etablissementId,
@@ -1423,12 +1904,36 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
               texte: _texte.text.trim(),
               audioNom: _audioNom,
               lien: _lien.text.trim(),
+              categorie: _estActualite ? _categorie : null,
+              imageNom: _estActualite ? _imageNom : null,
+              dateEvenement: _mode == 'evenement' ? _dateEvenement : null,
+              lieuEvenement:
+                  _mode == 'evenement' ? _lieu.text.trim() : null,
             ),
             const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _enCours ? null : _publier,
-              child: Text(_enCours ? 'Publication…' : 'Publier'),
-            ),
+            if (_estActualite)
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton(
+                      onPressed:
+                          _enCours ? null : () => _publier(brouillon: false),
+                      child: Text(_enCours ? 'Publication…' : 'Publier'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  OutlinedButton(
+                    onPressed:
+                        _enCours ? null : () => _publier(brouillon: true),
+                    child: const Text('Brouillon'),
+                  ),
+                ],
+              )
+            else
+              FilledButton(
+                onPressed: _enCours ? null : () => _publier(brouillon: false),
+                child: Text(_enCours ? 'Publication…' : 'Publier'),
+              ),
           ],
         ),
       ),
@@ -1445,12 +1950,20 @@ class _ApercuActualite extends StatelessWidget {
     required this.texte,
     required this.audioNom,
     required this.lien,
+    this.categorie,
+    this.imageNom,
+    this.dateEvenement,
+    this.lieuEvenement,
   });
   final String mode;
   final String titre;
   final String texte;
   final String? audioNom;
   final String lien;
+  final String? categorie;
+  final String? imageNom;
+  final DateTime? dateEvenement;
+  final String? lieuEvenement;
 
   @override
   Widget build(BuildContext context) {
@@ -1459,6 +1972,10 @@ class _ApercuActualite extends StatelessWidget {
         : mode == 'video'
             ? lien
             : '';
+    final evenement = [
+      if (dateEvenement != null) afficherDate(dateEvenement!),
+      if (lieuEvenement != null && lieuEvenement!.isNotEmpty) lieuEvenement!,
+    ].join(' · ');
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -1477,6 +1994,17 @@ class _ApercuActualite extends StatelessWidget {
               color: PaletteNouvelle.orFonce,
             ),
           ),
+          if (categorie != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              categorie!,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: PaletteNouvelle.orFonce,
+              ),
+            ),
+          ],
           const SizedBox(height: 6),
           Text(
             titre.isEmpty ? 'Titre' : titre,
@@ -1485,9 +2013,53 @@ class _ApercuActualite extends StatelessWidget {
               color: titre.isEmpty ? Colors.black38 : PaletteNouvelle.bleuNuit,
             ),
           ),
+          if (evenement.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              evenement,
+              style: const TextStyle(
+                fontSize: 13,
+                color: Colors.black54,
+              ),
+            ),
+          ],
           if (texte.isNotEmpty) ...[
             const SizedBox(height: 4),
-            Text(texte, maxLines: 3, overflow: TextOverflow.ellipsis),
+            Text.rich(
+              texteRiche(
+                texte,
+                const TextStyle(
+                  fontSize: 14,
+                  color: PaletteNouvelle.bleuNuit,
+                ),
+              ),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+          if (imageNom != null) ...[
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                const Icon(
+                  Icons.image_outlined,
+                  size: 16,
+                  color: PaletteNouvelle.bleuNuit,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    imageNom!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Colors.black54,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ],
           if (media.isNotEmpty) ...[
             const SizedBox(height: 4),
@@ -1591,6 +2163,22 @@ class _PageActualitesAdminState extends State<PageActualitesAdmin> {
     if (modifie) setState(() {});
   }
 
+  /// Publication d'un brouillon, studio 28 nov. 2026 : la
+  /// sortie du brouillon sonne comme une publication, côté
+  /// serveur, sauf sans notification ou programmée.
+  Future<void> _publierBrouillon(ActualiteAdmin a) async {
+    final publie = await widget.service.modifierActualite(
+      a.id,
+      brouillon: false,
+    );
+    if (!mounted) return;
+    _message(
+      context,
+      publie ? 'Actualité publiée.' : 'Publication impossible.',
+    );
+    if (publie) setState(() {});
+  }
+
   Future<void> _supprimer(ActualiteAdmin a) async {
     final ok = await _confirmer(
       context,
@@ -1669,7 +2257,9 @@ class _PageActualitesAdminState extends State<PageActualitesAdmin> {
                                 return _Ligne(
                                   titre: a.titre,
                                   sousTitre: [
-                                    if (a.estProgrammee)
+                                    if (a.brouillon)
+                                      'Brouillon'
+                                    else if (a.estProgrammee)
                                       'Programmée pour le ${afficherDate(a.programmeeLe!)}'
                                     else if (a.publieeLe != null)
                                       afficherDate(a.publieeLe!),
@@ -1678,6 +2268,13 @@ class _PageActualitesAdminState extends State<PageActualitesAdmin> {
                                   trailing: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
+                                      if (a.brouillon)
+                                        IconButton(
+                                          icon: const Icon(
+                                              Icons.publish_outlined),
+                                          onPressed: () =>
+                                              _publierBrouillon(a),
+                                        ),
                                       IconButton(
                                         icon:
                                             const Icon(Icons.edit_outlined),
@@ -4617,6 +5214,34 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
     );
   }
 
+  Future<void> _ouvrirAbsences(SuiviScolaire suivi) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) => _FeuilleAbsences(
+        service: widget.service,
+        suivi: suivi,
+      ),
+    );
+  }
+
+  Future<void> _ouvrirNotes(SuiviScolaire suivi) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) => _FeuilleNotes(
+        service: widget.service,
+        suivi: suivi,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final suivis = _visibles;
@@ -4768,6 +5393,22 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
                                 color: PaletteNouvelle.bleuNuit,
                               ),
                               onPressed: () => _ouvrirMatieres(s),
+                            ),
+                            IconButton(
+                              tooltip: 'Absences',
+                              icon: const Icon(
+                                Icons.event_busy_outlined,
+                                color: PaletteNouvelle.bleuNuit,
+                              ),
+                              onPressed: () => _ouvrirAbsences(s),
+                            ),
+                            IconButton(
+                              tooltip: 'Notes',
+                              icon: const Icon(
+                                Icons.assignment_outlined,
+                                color: PaletteNouvelle.bleuNuit,
+                              ),
+                              onPressed: () => _ouvrirNotes(s),
                             ),
                           ],
                         ),
@@ -4971,6 +5612,427 @@ class _FeuilleMatieresState extends State<_FeuilleMatieres> {
             child: FilledButton(
               onPressed: _ajouter,
               child: const Text('Ajouter la matière'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Feuille des absences d'un suivi, 28 nov. 2026 : date,
+/// motif et justification, comme les matières.
+class _FeuilleAbsences extends StatefulWidget {
+  const _FeuilleAbsences({required this.service, required this.suivi});
+  final ServiceT18 service;
+  final SuiviScolaire suivi;
+
+  @override
+  State<_FeuilleAbsences> createState() => _FeuilleAbsencesState();
+}
+
+class _FeuilleAbsencesState extends State<_FeuilleAbsences> {
+  var _charge = false;
+  List<AbsenceScolaire> _absences = [];
+  DateTime? _date;
+  final _motif = TextEditingController();
+  var _justifiee = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _charger();
+  }
+
+  @override
+  void dispose() {
+    _motif.dispose();
+    super.dispose();
+  }
+
+  Future<void> _charger() async {
+    final absences =
+        await widget.service.chargerAbsencesSuivi(widget.suivi.id);
+    if (mounted) {
+      setState(() {
+        _absences = absences;
+        _charge = true;
+      });
+    }
+  }
+
+  Future<void> _ajouter() async {
+    if (_date == null) {
+      _message(context, 'Choisis la date de l’absence.');
+      return;
+    }
+    final ok = await widget.service.enregistrerAbsenceSuivi(
+      widget.suivi.id,
+      {
+        'date_absence':
+            '${_date!.year}-${_date!.month.toString().padLeft(2, '0')}-${_date!.day.toString().padLeft(2, '0')}',
+        'motif': _motif.text.trim().isEmpty ? null : _motif.text.trim(),
+        'justifiee': _justifiee,
+      },
+    );
+    if (!mounted) return;
+    _message(context, ok ? 'Absence enregistrée.' : 'Enregistrement impossible.');
+    if (ok) {
+      _date = null;
+      _motif.clear();
+      _justifiee = false;
+      _charger();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        16 + MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Absences, ${widget.suivi.membreNom}',
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            [
+              widget.suivi.classeAffichee,
+              widget.suivi.anneeScolaire,
+              '${_absences.length} absence(s)',
+            ].join(' · '),
+            style: const TextStyle(color: Colors.black54),
+          ),
+          const SizedBox(height: 12),
+          if (!_charge)
+            const Center(child: CircularProgressIndicator())
+          else if (_absences.isEmpty)
+            const _Vide('Aucune absence.')
+          else
+            for (final a in _absences)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(afficherDate(a.dateAbsence)),
+                subtitle: Text(
+                  [
+                    if (a.motif != null && a.motif!.isNotEmpty) a.motif!,
+                    a.justifiee ? 'Justifiée' : 'Non justifiée',
+                  ].join(' · '),
+                ),
+                trailing: IconButton(
+                  icon: const Icon(Icons.delete_outline, color: Colors.red),
+                  onPressed: () async {
+                    final ok = await widget.service.retirerAbsenceSuivi(
+                      widget.suivi.id,
+                      a.id,
+                    );
+                    if (mounted) {
+                      _message(
+                        context,
+                        ok ? 'Absence retirée.' : 'Retrait impossible.',
+                      );
+                      if (ok) _charger();
+                    }
+                  },
+                ),
+              ),
+          const SizedBox(height: 8),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Date de l’absence *'),
+            subtitle: Text(
+              _date == null ? 'Choisir une date' : afficherDate(_date!),
+            ),
+            trailing: _date == null
+                ? TextButton(
+                    onPressed: () async {
+                      final d = await _choisirDate(
+                        context,
+                        DateTime.now(),
+                      );
+                      if (d != null) setState(() => _date = d);
+                    },
+                    child: const Text('Choisir'),
+                  )
+                : TextButton(
+                    onPressed: () => setState(() => _date = null),
+                    child: const Text('Retirer'),
+                  ),
+          ),
+          TextField(
+            controller: _motif,
+            decoration: const InputDecoration(
+              labelText: 'Motif (facultatif)',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Justifiée'),
+            value: _justifiee,
+            onChanged: (v) => setState(() => _justifiee = v),
+          ),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: _ajouter,
+              child: const Text('Ajouter l’absence'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Feuille des notes par devoir et interrogation d'un suivi,
+/// 28 nov. 2026 : matière, type, note sur 20, date et
+/// coefficient, comme les matières.
+class _FeuilleNotes extends StatefulWidget {
+  const _FeuilleNotes({required this.service, required this.suivi});
+  final ServiceT18 service;
+  final SuiviScolaire suivi;
+
+  @override
+  State<_FeuilleNotes> createState() => _FeuilleNotesState();
+}
+
+class _FeuilleNotesState extends State<_FeuilleNotes> {
+  var _charge = false;
+  List<NoteDevoir> _notes = [];
+  final _matiere = TextEditingController();
+  final _note = TextEditingController();
+  final _coefficient = TextEditingController(text: '1');
+  String _type = 'devoir';
+  DateTime? _date;
+
+  @override
+  void initState() {
+    super.initState();
+    _charger();
+  }
+
+  @override
+  void dispose() {
+    _matiere.dispose();
+    _note.dispose();
+    _coefficient.dispose();
+    super.dispose();
+  }
+
+  Future<void> _charger() async {
+    final notes = await widget.service.chargerNotesSuivi(widget.suivi.id);
+    if (mounted) {
+      setState(() {
+        _notes = notes;
+        _charge = true;
+      });
+    }
+  }
+
+  Future<void> _ajouter() async {
+    final note = double.tryParse(
+      _note.text.trim().replaceAll(',', '.'),
+    );
+    if (_matiere.text.trim().isEmpty ||
+        note == null ||
+        note < 0 ||
+        note > 20 ||
+        _date == null) {
+      _message(context, 'Indiquez la matière, une note de 0 à 20 et la date.');
+      return;
+    }
+    final coefficient =
+        double.tryParse(_coefficient.text.trim().replaceAll(',', '.')) ?? 1;
+    final ok = await widget.service.enregistrerNoteSuivi(
+      widget.suivi.id,
+      {
+        'matiere': _matiere.text.trim(),
+        'type': _type,
+        'note': note,
+        'date_note':
+            '${_date!.year}-${_date!.month.toString().padLeft(2, '0')}-${_date!.day.toString().padLeft(2, '0')}',
+        'coefficient': coefficient,
+      },
+    );
+    if (!mounted) return;
+    _message(context, ok ? 'Note enregistrée.' : 'Enregistrement impossible.');
+    if (ok) {
+      _matiere.clear();
+      _note.clear();
+      _coefficient.text = '1';
+      _date = null;
+      _charger();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        16 + MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Notes, ${widget.suivi.membreNom}',
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            [
+              widget.suivi.classeAffichee,
+              widget.suivi.anneeScolaire,
+              '${_notes.length} note(s)',
+            ].join(' · '),
+            style: const TextStyle(color: Colors.black54),
+          ),
+          const SizedBox(height: 12),
+          if (!_charge)
+            const Center(child: CircularProgressIndicator())
+          else if (_notes.isEmpty)
+            const _Vide('Aucune note.')
+          else
+            for (final n in _notes)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('${n.matiere} · ${n.libelleType}'),
+                subtitle: Text(
+                  '${afficherDate(n.dateNote)} · Coefficient ${n.coefficient}',
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '${n.note}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                      ),
+                    ),
+                    IconButton(
+                      icon:
+                          const Icon(Icons.delete_outline, color: Colors.red),
+                      onPressed: () async {
+                        final ok = await widget.service.retirerNoteSuivi(
+                          widget.suivi.id,
+                          n.id,
+                        );
+                        if (mounted) {
+                          _message(
+                            context,
+                            ok ? 'Note retirée.' : 'Retrait impossible.',
+                          );
+                          if (ok) _charger();
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: TextField(
+                  controller: _matiere,
+                  decoration: const InputDecoration(
+                    labelText: 'Matière',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: DropdownButtonFormField<String>(
+                  value: _type,
+                  decoration: const InputDecoration(
+                    labelText: 'Type',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'devoir', child: Text('Devoir')),
+                    DropdownMenuItem(
+                        value: 'interrogation',
+                        child: Text('Interrogation')),
+                  ],
+                  onChanged: (v) => setState(() => _type = v ?? 'devoir'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _note,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Note / 20',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  controller: _coefficient,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Coef.',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Date *'),
+            subtitle: Text(
+              _date == null ? 'Choisir une date' : afficherDate(_date!),
+            ),
+            trailing: _date == null
+                ? TextButton(
+                    onPressed: () async {
+                      final d = await _choisirDate(
+                        context,
+                        DateTime.now(),
+                      );
+                      if (d != null) setState(() => _date = d);
+                    },
+                    child: const Text('Choisir'),
+                  )
+                : TextButton(
+                    onPressed: () => setState(() => _date = null),
+                    child: const Text('Retirer'),
+                  ),
+          ),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: _ajouter,
+              child: const Text('Ajouter la note'),
             ),
           ),
         ],

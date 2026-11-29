@@ -173,23 +173,48 @@ class ActualiteAdmin {
     required this.titre,
     required this.texte,
     this.etablissementId = '',
+    this.imageId,
     this.publieeLe,
     this.programmeeLe,
+    this.categorie = 'Actualité',
+    this.epingle = true,
+    this.brouillon = false,
+    this.audience = 'tous',
+    this.dateEvenement,
+    this.lieuEvenement,
+    this.notifier = true,
   });
   final String id;
   final String titre;
   final String texte;
   final String etablissementId;
+  final String? imageId;
   final DateTime? publieeLe;
   final DateTime? programmeeLe;
+  final String categorie;
+  final bool epingle;
+  final bool brouillon;
+  final String audience;
+  final DateTime? dateEvenement;
+  final String? lieuEvenement;
+  final bool notifier;
 
   factory ActualiteAdmin.depuisJson(Map<String, dynamic> j) => ActualiteAdmin(
         id: (j['id'] ?? '').toString(),
         titre: (j['titre'] ?? '').toString(),
         texte: (j['texte'] ?? '').toString(),
         etablissementId: (j['etablissement_id'] ?? '').toString(),
+        imageId: (j['image_id'] as String?),
         publieeLe: DateTime.tryParse((j['publiee_le'] ?? '').toString()),
         programmeeLe: DateTime.tryParse((j['programmee_le'] ?? '').toString()),
+        categorie: (j['categorie'] ?? 'Actualité').toString(),
+        epingle: (j['epingle'] as bool?) ?? true,
+        brouillon: (j['brouillon'] as bool?) ?? false,
+        audience: (j['audience'] ?? 'tous').toString(),
+        dateEvenement:
+            DateTime.tryParse((j['date_evenement'] ?? '').toString()),
+        lieuEvenement: j['lieu_evenement'] as String?,
+        notifier: (j['notifier'] as bool?) ?? true,
       );
 
   bool get estProgrammee =>
@@ -1121,6 +1146,64 @@ class MatiereScolaire {
         moyenne: (j['moyenne'] as num?)?.toDouble() ?? 0,
         coefficient: (j['coefficient'] as num?)?.toDouble() ?? 1,
         rang: (j['rang'] as num?)?.toInt(),
+      );
+}
+
+/// Une absence scolaire, pour le bulletin, 28 nov. 2026.
+class AbsenceScolaire {
+  const AbsenceScolaire({
+    required this.id,
+    required this.dateAbsence,
+    this.motif,
+    this.justifiee = false,
+  });
+  final String id;
+  final DateTime dateAbsence;
+  final String? motif;
+  final bool justifiee;
+
+  factory AbsenceScolaire.depuisJson(Map<String, dynamic> j) =>
+      AbsenceScolaire(
+        id: (j['id'] ?? '').toString(),
+        dateAbsence:
+            DateTime.tryParse((j['date_absence'] ?? '').toString()) ??
+                DateTime.now(),
+        motif: (j['motif'] as String?)?.isEmpty == true
+            ? null
+            : j['motif'] as String?,
+        justifiee: j['justifiee'] == true,
+      );
+}
+
+/// Une note de devoir ou d'interrogation, pour le bulletin,
+/// 28 nov. 2026.
+class NoteDevoir {
+  const NoteDevoir({
+    required this.id,
+    required this.matiere,
+    required this.type,
+    required this.note,
+    required this.dateNote,
+    this.coefficient = 1,
+  });
+  final String id;
+  final String matiere;
+  final String type;
+  final double note;
+  final DateTime dateNote;
+  final double coefficient;
+
+  String get libelleType =>
+      type == 'interrogation' ? 'Interrogation' : 'Devoir';
+
+  factory NoteDevoir.depuisJson(Map<String, dynamic> j) => NoteDevoir(
+        id: (j['id'] ?? '').toString(),
+        matiere: (j['matiere'] ?? '').toString(),
+        type: (j['type'] ?? 'devoir').toString(),
+        note: (j['note'] as num?)?.toDouble() ?? 0,
+        dateNote: DateTime.tryParse((j['date_note'] ?? '').toString()) ??
+            DateTime.now(),
+        coefficient: (j['coefficient'] as num?)?.toDouble() ?? 1,
       );
 }
 

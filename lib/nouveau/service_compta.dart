@@ -159,7 +159,7 @@ abstract class ServiceCompta {
 }
 
 class ServiceComptaReel implements ServiceCompta {
-  ServiceComptaReel({ApiClient? api}) : _api = api ?? ApiClient();
+  ServiceComptaReel({ApiClient? client}) : _api = client ?? api;
   final ApiClient _api;
 
   @override

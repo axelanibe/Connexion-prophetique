@@ -132,7 +132,6 @@ class PageAccueil extends StatelessWidget {
     this.onTemoignages,
     this.onCotisations,
     this.onParoleVivante,
-    this.onDonEntraide,
     this.cotisationChargee = false,
     this.cotisationPayee = false,
     this.cotisationEnAttente = false,
@@ -173,9 +172,6 @@ class PageAccueil extends StatelessWidget {
   final VoidCallback? onTemoignages;
   final VoidCallback? onCotisations;
   final VoidCallback? onParoleVivante;
-
-  /// Tuile Don et entraide, point 3, 28 nov. 2026.
-  final VoidCallback? onDonEntraide;
 
   /// Cotisation du mois en cours, T20 : chargée par la racine
   /// depuis l'historique des paiements, la carte ne s'affiche
@@ -250,7 +246,6 @@ class PageAccueil extends StatelessWidget {
             onTemoignages: onTemoignages,
             onCotisations: onCotisations,
             onParoleVivante: onParoleVivante,
-            onDonEntraide: onDonEntraide,
           ),
           // Correction de suivi, 27 nov. 2026 : quand la
           // cotisation est payée, rien ne s'affiche. Le rappel
@@ -531,13 +526,11 @@ class _AccesRapides extends StatelessWidget {
     this.onTemoignages,
     this.onCotisations,
     this.onParoleVivante,
-    this.onDonEntraide,
   });
   final VoidCallback? onStructure;
   final VoidCallback? onTemoignages;
   final VoidCallback? onCotisations;
   final VoidCallback? onParoleVivante;
-  final VoidCallback? onDonEntraide;
 
   @override
   Widget build(BuildContext context) {
@@ -566,19 +559,12 @@ class _AccesRapides extends StatelessWidget {
         Color(0xFFFDF3D3),
         Color(0xFF8A6410),
       ),
-      const _TuileAcces(
-        LucideIcons.heartHandshake,
-        'Don et entraide',
-        Color(0xFFFDF3D3),
-        Color(0xFF8A6410),
-      ),
     ];
     final rappels = <VoidCallback?>[
       onStructure,
       onTemoignages,
       onCotisations,
       onParoleVivante,
-      onDonEntraide,
     ];
     return GridView.builder(
       shrinkWrap: true,

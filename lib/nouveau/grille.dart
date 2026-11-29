@@ -30,9 +30,6 @@ class Grille {
   /// Hauteur fixe d'une tuile d'accès rapide.
   static const double hauteurTuileAcces = 76;
 
-  /// Hauteur fixe d'une carte En chiffres.
-  static const double hauteurChiffre = 96;
-
   /// Hauteur fixe d'une tuile de sujet ou de moyen.
   static const double hauteurTuileLigne = 76;
 }

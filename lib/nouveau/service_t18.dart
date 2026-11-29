@@ -51,7 +51,15 @@ abstract class ServiceT18 {
     required String titre,
     required String texte,
     String? etablissementId,
+    String? imageId,
     DateTime? programmeeLe,
+    String? categorie,
+    bool? epingle,
+    bool? brouillon,
+    String? audience,
+    DateTime? dateEvenement,
+    String? lieuEvenement,
+    bool? notifier,
   });
 
   /// Annonce audio, correction de suivi 27 nov. 2026 : même
@@ -85,6 +93,7 @@ abstract class ServiceT18 {
     String? texte,
     DateTime? programmeeLe,
     bool annulerProgrammation = false,
+    bool? brouillon,
   });
   Future<bool> supprimerActualite(String id);
 
@@ -303,6 +312,14 @@ abstract class ServiceT18 {
   Future<bool> enregistrerMatiereSuivi(
       String suiviId, Map<String, dynamic> corps);
   Future<bool> retirerMatiereSuivi(String suiviId, String matiereId);
+  Future<List<AbsenceScolaire>> chargerAbsencesSuivi(String suiviId);
+  Future<bool> enregistrerAbsenceSuivi(
+      String suiviId, Map<String, dynamic> corps);
+  Future<bool> retirerAbsenceSuivi(String suiviId, String absenceId);
+  Future<List<NoteDevoir>> chargerNotesSuivi(String suiviId);
+  Future<bool> enregistrerNoteSuivi(
+      String suiviId, Map<String, dynamic> corps);
+  Future<bool> retirerNoteSuivi(String suiviId, String noteId);
 
   List<PlanningResponsable> get plannings;
   Future<void> chargerPlannings({String? mois, String? etablissementId});
@@ -317,7 +334,7 @@ abstract class ServiceT18 {
 
 /// Implémentation réelle du service T18.
 class ServiceT18Reel implements ServiceT18 {
-  ServiceT18Reel({ApiClient? api}) : _api = api ?? ApiClient();
+  ServiceT18Reel({ApiClient? client}) : _api = client ?? api;
   final ApiClient _api;
 
   @override
@@ -488,14 +505,30 @@ class ServiceT18Reel implements ServiceT18 {
     required String titre,
     required String texte,
     String? etablissementId,
+    String? imageId,
     DateTime? programmeeLe,
+    String? categorie,
+    bool? epingle,
+    bool? brouillon,
+    String? audience,
+    DateTime? dateEvenement,
+    String? lieuEvenement,
+    bool? notifier,
   }) async {
     try {
       await _api.createActualite(
         titre: titre,
         texte: texte,
         etablissementId: etablissementId,
+        imageId: imageId,
         programmeeLe: programmeeLe,
+        categorie: categorie,
+        epingle: epingle,
+        brouillon: brouillon,
+        audience: audience,
+        dateEvenement: dateEvenement,
+        lieuEvenement: lieuEvenement,
+        notifier: notifier,
       );
       await chargerActualitesAdmin();
       return true;
@@ -574,6 +607,7 @@ class ServiceT18Reel implements ServiceT18 {
     String? texte,
     DateTime? programmeeLe,
     bool annulerProgrammation = false,
+    bool? brouillon,
   }) async {
     try {
       await _api.updateActualite(
@@ -582,6 +616,7 @@ class ServiceT18Reel implements ServiceT18 {
         texte: texte,
         programmeeLe: programmeeLe,
         annulerProgrammation: annulerProgrammation,
+        brouillon: brouillon,
       );
       await chargerActualitesAdmin();
       return true;
@@ -1724,6 +1759,68 @@ class ServiceT18Reel implements ServiceT18 {
   Future<bool> retirerMatiereSuivi(String suiviId, String matiereId) async {
     try {
       await _api.retirerMatiereSuivi(suiviId, matiereId);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<List<AbsenceScolaire>> chargerAbsencesSuivi(String suiviId) async {
+    try {
+      final lignes = await _api.fetchAbsencesSuivi(suiviId);
+      return [for (final l in lignes) AbsenceScolaire.depuisJson(l)];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  @override
+  Future<bool> enregistrerAbsenceSuivi(
+      String suiviId, Map<String, dynamic> corps) async {
+    try {
+      await _api.enregistrerAbsenceSuivi(suiviId, corps);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> retirerAbsenceSuivi(String suiviId, String absenceId) async {
+    try {
+      await _api.retirerAbsenceSuivi(suiviId, absenceId);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<List<NoteDevoir>> chargerNotesSuivi(String suiviId) async {
+    try {
+      final lignes = await _api.fetchNotesSuivi(suiviId);
+      return [for (final l in lignes) NoteDevoir.depuisJson(l)];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  @override
+  Future<bool> enregistrerNoteSuivi(
+      String suiviId, Map<String, dynamic> corps) async {
+    try {
+      await _api.enregistrerNoteSuivi(suiviId, corps);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> retirerNoteSuivi(String suiviId, String noteId) async {
+    try {
+      await _api.retirerNoteSuivi(suiviId, noteId);
       return true;
     } catch (_) {
       return false;

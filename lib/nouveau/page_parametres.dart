@@ -1,8 +1,11 @@
 // Page Paramètres reconstruite, 9 points, point 2, 28 nov. 2026.
-// Ordre de la maquette : Taille du texte, Langue, Sauvegarde,
-// Sons et notifications, Déconnecter tous les appareils, Double
-// authentification pour les administrateurs, Autorisations, puis
-// Supprimer son compte en dernier, séparé, en rouge.
+// Trois onglets, vue unifiée 28 nov. 2026 : Apparence (thème,
+// taille du texte, langue), Notifications (sons, sonnerie
+// d'appel, son des messages, alertes par catégorie), Sécurité
+// (sauvegarde et journal, déconnecter tous les appareils,
+// double authentification pour les administrateurs,
+// autorisations, supprimer son compte en dernier, séparé,
+// en rouge).
 // Sauvegarde reprend le Google Drive chiffré de l'ancienne
 // version, avec export et import du journal personnel par fusion.
 // Sons et notifications reprend la sonnerie d'appel et le son
@@ -345,6 +348,52 @@ class _PageParametresState extends State<PageParametres> {
   @override
   Widget build(BuildContext context) {
     final derniere = _derniereSauvegarde;
+    return DefaultTabController(
+      length: 3,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(
+              Grille.margePage,
+              Grille.margePage,
+              Grille.margePage,
+              8,
+            ),
+            child: Text(
+              'Paramètres',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: PaletteNouvelle.bleuNuit,
+              ),
+            ),
+          ),
+          const TabBar(
+            labelColor: PaletteNouvelle.bleuNuit,
+            unselectedLabelColor: Colors.black54,
+            indicatorColor: PaletteNouvelle.or,
+            tabs: [
+              Tab(text: 'Apparence'),
+              Tab(text: 'Notifications'),
+              Tab(text: 'Sécurité'),
+            ],
+          ),
+          Expanded(
+            child: TabBarView(
+              children: [
+                _ongletApparence(),
+                _ongletNotifications(),
+                _ongletSecurite(derniere),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _ongletApparence() {
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         Grille.margePage,
@@ -355,14 +404,6 @@ class _PageParametresState extends State<PageParametres> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-        const Text(
-          'Paramètres',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            color: PaletteNouvelle.bleuNuit,
-          ),
-        ),
         const SectionTheme(),
         const SizedBox(height: Grille.section),
         const _TitreSection('Taille du texte'),
@@ -401,72 +442,22 @@ class _PageParametresState extends State<PageParametres> {
             ),
           ],
         ),
-        const SizedBox(height: Grille.section),
-        const _TitreSection('Sauvegarde'),
-        const SizedBox(height: Grille.titreContenu),
-        Card(
-          color: Colors.white,
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(Grille.carte),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  derniere == null
-                      ? 'Aucune sauvegarde pour le moment.'
-                      : 'Dernière sauvegarde : ${_dateCourte(derniere)}.',
-                ),
-                if (_compteDrive != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    'Google Drive : $_compteDrive',
-                    style: const TextStyle(color: Colors.black54),
-                  ),
-                ],
-                const SizedBox(height: Grille.tuile),
-                FilledButton.icon(
-                  onPressed:
-                      _sauvegardeEnCours ? null : _sauvegarderMaintenant,
-                  icon: const Icon(Icons.backup_outlined, size: 18),
-                  label: Text(
-                    _sauvegardeEnCours
-                        ? 'Sauvegarde…'
-                        : 'Sauvegarder maintenant',
-                  ),
-                ),
-                const SizedBox(height: Grille.tuile),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _exporterJournal,
-                        icon: const Icon(Icons.file_download_outlined,
-                            size: 18),
-                        label: const Text('Exporter le journal'),
-                      ),
-                    ),
-                    const SizedBox(width: Grille.tuile),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _importerJournal,
-                        icon:
-                            const Icon(Icons.file_upload_outlined, size: 18),
-                        label: const Text('Importer le journal'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'L’import fusionne, sans doublon.',
-                  style: TextStyle(color: Colors.black54, fontSize: 13),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: Grille.section),
+        ],
+      ),
+    );
+  }
+
+  Widget _ongletNotifications() {
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        Grille.margePage,
+        Grille.margePage,
+        Grille.margePage,
+        Grille.basPage + MediaQuery.paddingOf(context).bottom,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
         const _TitreSection('Sons et notifications'),
         const SizedBox(height: Grille.titreContenu),
         ListenableBuilder(
@@ -592,6 +583,86 @@ class _PageParametresState extends State<PageParametres> {
             ),
           ),
         ),
+        ],
+      ),
+    );
+  }
+
+  Widget _ongletSecurite(DateTime? derniere) {
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        Grille.margePage,
+        Grille.margePage,
+        Grille.margePage,
+        Grille.basPage + MediaQuery.paddingOf(context).bottom,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+        const _TitreSection('Sauvegarde'),
+        const SizedBox(height: Grille.titreContenu),
+        Card(
+          color: Colors.white,
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(Grille.carte),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  derniere == null
+                      ? 'Aucune sauvegarde pour le moment.'
+                      : 'Dernière sauvegarde : ${_dateCourte(derniere)}.',
+                ),
+                if (_compteDrive != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Google Drive : $_compteDrive',
+                    style: const TextStyle(color: Colors.black54),
+                  ),
+                ],
+                const SizedBox(height: Grille.tuile),
+                FilledButton.icon(
+                  onPressed:
+                      _sauvegardeEnCours ? null : _sauvegarderMaintenant,
+                  icon: const Icon(Icons.backup_outlined, size: 18),
+                  label: Text(
+                    _sauvegardeEnCours
+                        ? 'Sauvegarde…'
+                        : 'Sauvegarder maintenant',
+                  ),
+                ),
+                const SizedBox(height: Grille.tuile),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _exporterJournal,
+                        icon: const Icon(Icons.file_download_outlined,
+                            size: 18),
+                        label: const Text('Exporter le journal'),
+                      ),
+                    ),
+                    const SizedBox(width: Grille.tuile),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _importerJournal,
+                        icon:
+                            const Icon(Icons.file_upload_outlined, size: 18),
+                        label: const Text('Importer le journal'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'L’import fusionne, sans doublon.',
+                  style: TextStyle(color: Colors.black54, fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+        ),
         const SizedBox(height: Grille.section),
         const _TitreSection('Sécurité'),
         const SizedBox(height: Grille.titreContenu),
@@ -677,6 +748,7 @@ class _PageParametresState extends State<PageParametres> {
       ),
     );
   }
+
 }
 
 /// Recrée le canal des notifications avec le son et la

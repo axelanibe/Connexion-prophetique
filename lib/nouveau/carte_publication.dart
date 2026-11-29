@@ -17,6 +17,7 @@ import '../magnetophone.dart';
 import 'icones_exactes.dart';
 import 'modeles_connexion.dart';
 import 'palette.dart';
+import 'texte_riche.dart';
 
 /// Date courte, JJ/MM/AAAA, sans rien inventer quand elle manque.
 String formaterDateConnexion(DateTime? date) {
@@ -132,7 +133,7 @@ class CartePublicationConnexion extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = publication;
-    if (p.epinglee) {
+    if (p.estActualite) {
       return _CarteEpinglee(
         publication: p,
         onReaction: onReaction,
@@ -241,6 +242,24 @@ class CartePublicationConnexion extends StatelessWidget {
               ),
             ],
           ),
+          if (p.epinglee) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: PaletteNouvelle.or.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                'Épinglée',
+                style: TextStyle(
+                    color: PaletteNouvelle.orFonce,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800),
+              ),
+            ),
+          ],
           if (p.texte.isNotEmpty) ...[
             const SizedBox(height: 10),
             Text(p.texte,
@@ -617,6 +636,13 @@ class _CarteEpinglee extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final date = formaterDateConnexion(publication.creeLe);
+    final evenement = [
+      if (publication.dateEvenement != null)
+        formaterDateConnexion(publication.dateEvenement),
+      if (publication.lieuEvenement != null &&
+          publication.lieuEvenement!.isNotEmpty)
+        publication.lieuEvenement!,
+    ].join(' · ');
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -642,9 +668,11 @@ class _CarteEpinglee extends StatelessWidget {
                     children: [
                       Flexible(
                         child: Text(
-                          publication.estActualite
-                              ? 'Actualité de la structure · Épinglée'
-                              : 'Épinglée',
+                          [
+                            publication.categorieActualite ??
+                                'Actualité de la structure',
+                            if (publication.epinglee) 'Épinglée',
+                          ].join(' · '),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -663,6 +691,10 @@ class _CarteEpinglee extends StatelessWidget {
                     style: const TextStyle(color: Colors.grey, fontSize: 12)),
             ],
           ),
+          if (publication.photo != null) ...[
+            const SizedBox(height: 10),
+            _PhotoPublication(photo: publication.photo!),
+          ],
           if (publication.titre != null && publication.titre!.isNotEmpty) ...[
             const SizedBox(height: 10),
             Text(
@@ -673,13 +705,22 @@ class _CarteEpinglee extends StatelessWidget {
                   fontWeight: FontWeight.w800),
             ),
           ],
+          if (evenement.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(evenement,
+                style: const TextStyle(color: Colors.grey, fontSize: 13)),
+          ],
           if (publication.texte.isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text(publication.texte,
-                style: const TextStyle(
+            Text.rich(
+              texteRiche(
+                publication.texte,
+                const TextStyle(
                     color: PaletteNouvelle.bleuNuit,
                     fontSize: 15,
-                    height: 1.4)),
+                    height: 1.4),
+              ),
+            ),
           ],
           if (onReaction != null ||
               onCommentaires != null ||

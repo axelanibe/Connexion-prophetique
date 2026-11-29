@@ -45,6 +45,7 @@ import 'page_demarche.dart';
 import 'page_don_entraide.dart';
 import 'page_croissance.dart';
 import 'page_resultats_scolaires.dart';
+import 'page_mes_presences.dart';
 import 'page_documents.dart';
 import 'page_fonctions.dart';
 import 'page_galerie.dart';
@@ -571,8 +572,6 @@ class _RacineNouvelleState extends State<RacineNouvelle>
             _ouvrirDestination(DestinationNouvelle.cotisations),
         onParoleVivante: () =>
             _ouvrirDestination(DestinationNouvelle.paroleVivante),
-        onDonEntraide: () =>
-            _ouvrirDestination(DestinationNouvelle.donEntraide),
         cotisationChargee: _etatCotisation.chargee,
         cotisationPayee: _etatCotisation.payee,
         cotisationEnAttente: _etatCotisation.enAttente,
@@ -744,6 +743,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       ),
       donEntraide: const PageDonEntraide(),
       demarche: const PageDemarches(),
+      presences: const PageMesPresences(),
       resultatsScolaires: const PageMesResultatsScolaires(),
     );
   }

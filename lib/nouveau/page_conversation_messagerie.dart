@@ -1,19 +1,22 @@
 // Nouvelle Messagerie, tranche T4, 26 nov. 2026.
 // Écran d'une conversation : en-tête avec la présence de
 // l'autre membre, mention « Échanges modérés par la structure »,
-// messages en bulles, message vocal affiché par son libellé,
-// appel manqué en ligne rouge, barre d'écriture blanche, champ
-// « Écrire un message » blanc bordé, bouton d'envoi bleu nuit.
+// messages en bulles, message vocal écoutable, appel manqué en
+// ligne rouge, barre d'écriture blanche, champ
+// « Écrire un message » blanc bordé, bouton d'envoi bleu nuit,
+// trombone pour une pièce jointe, micro pour un message vocal.
 // Les réponses désactivées masquent la saisie, comme le canal
-// d'annonces de la structure. L'envoi d'un message vocal
-// reste dans l'ancien écran, il n'est pas repris ici.
+// d'annonces de la structure.
 import 'dart:async';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../app_models.dart';
 import '../appels.dart';
+import '../magnetophone.dart';
 import '../messagerie.dart' hide motifsSignalement;
 import 'modeles_connexion.dart';
 import 'modeles_messagerie.dart';
@@ -53,6 +56,13 @@ class _PageConversationMessagerieState
   bool _enLigne = false;
   String? _erreur;
 
+  /// Enregistrement vocal en cours, 28 nov. 2026 : le micro
+  /// n'est demandé qu'au toucher du bouton, jamais avant.
+  final EnregistreurAudio _enregistreur = EnregistreurAudioRecord();
+  var _enregistrementEnCours = false;
+  var _dureeEnregistrement = Duration.zero;
+  Timer? _minuteurEnregistrement;
+
   /// Appel sortant en cours de lancement, un seul à la fois.
   var _appelEnCours = false;
 
@@ -77,8 +87,11 @@ class _PageConversationMessagerieState
   @override
   void dispose() {
     _minuteurAppel?.cancel();
+    _minuteurEnregistrement?.cancel();
     VeilleReseau.partage.retirerReprise(_recharger);
     _texte.dispose();
+    _enregistreur.annuler();
+    _enregistreur.liberer();
     super.dispose();
   }
 
@@ -147,6 +160,130 @@ class _PageConversationMessagerieState
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
             content: Text('Le message n’a pas pu être envoyé.')),
+      );
+    }
+  }
+
+  /// Message vocal, 28 nov. 2026 : toucher le micro pour
+  /// enregistrer, toucher le carré pour arrêter et envoyer.
+  /// 5 minutes au plus côté serveur, comme les stories.
+  Future<void> _demarrerEnregistrement() async {
+    if (_envoiEnCours || _enregistrementEnCours) return;
+    final ok = await _enregistreur.demarrer();
+    if (!mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text(_enregistreur is EnregistreurAudioRecord &&
+                    _enregistreur.derniereErreur != null
+                ? _enregistreur.derniereErreur!
+                : 'Enregistrement impossible.')),
+      );
+      return;
+    }
+    setState(() {
+      _enregistrementEnCours = true;
+      _dureeEnregistrement = Duration.zero;
+    });
+    _minuteurEnregistrement =
+        Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() {
+        _dureeEnregistrement += const Duration(seconds: 1);
+      });
+      if (_dureeEnregistrement.inSeconds >= 300) _arreterEtEnvoyerVocal();
+    });
+  }
+
+  Future<void> _arreterEtEnvoyerVocal() async {
+    if (!_enregistrementEnCours) return;
+    _minuteurEnregistrement?.cancel();
+    final son = await _enregistreur.arreter();
+    if (!mounted) return;
+    setState(() => _enregistrementEnCours = false);
+    if (son == null) return;
+    final dureeSecondes = (son.dureeMs / 1000).round().clamp(1, 300);
+    final extension = son.mime.contains('mp4') || son.mime.contains('m4a')
+        ? 'm4a'
+        : son.mime.contains('mpeg')
+            ? 'mp3'
+            : son.mime.contains('ogg')
+                ? 'ogg'
+                : son.mime.contains('wav')
+                    ? 'wav'
+                    : 'webm';
+    setState(() => _envoiEnCours = true);
+    try {
+      final message = await widget.service.envoyerMessageVocal(
+        widget.conversation.id,
+        octets: son.octets,
+        nomFichier: 'vocal.$extension',
+        dureeSecondes: dureeSecondes,
+      );
+      if (!mounted) return;
+      setState(() {
+        _messages = [..._messages, message];
+        _envoiEnCours = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _envoiEnCours = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Le message vocal n’a pas pu être envoyé.')),
+      );
+    }
+  }
+
+  Future<void> _annulerEnregistrement() async {
+    if (!_enregistrementEnCours) return;
+    _minuteurEnregistrement?.cancel();
+    await _enregistreur.annuler();
+    if (mounted) setState(() => _enregistrementEnCours = false);
+  }
+
+  /// Pièce jointe, 28 nov. 2026 : image, PDF ou Word, 10 Mo
+  /// au plus, comme côté serveur.
+  Future<void> _choisirFichier() async {
+    if (_envoiEnCours || _enregistrementEnCours) return;
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx'],
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty || !mounted) return;
+    final fichier = result.files.single;
+    final octets = fichier.bytes;
+    if (octets == null || octets.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Impossible de lire ce fichier.')),
+      );
+      return;
+    }
+    if (octets.length > 10 * 1024 * 1024) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Fichier trop lourd, 10 Mo maximum.')),
+      );
+      return;
+    }
+    setState(() => _envoiEnCours = true);
+    try {
+      final message = await widget.service.envoyerMessageFichier(
+        widget.conversation.id,
+        octets: octets,
+        nomFichier: fichier.name,
+      );
+      if (!mounted) return;
+      setState(() {
+        _messages = [..._messages, message];
+        _envoiEnCours = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _envoiEnCours = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('La pièce jointe n’a pas pu être envoyée.')),
       );
     }
   }
@@ -432,6 +569,12 @@ class _PageConversationMessagerieState
                 controleur: _texte,
                 enCours: _envoiEnCours,
                 onEnvoyer: _envoyer,
+                enregistrementEnCours: _enregistrementEnCours,
+                dureeEnregistrement: _dureeEnregistrement,
+                onMicro: _demarrerEnregistrement,
+                onArreterVocal: _arreterEtEnvoyerVocal,
+                onAnnulerVocal: _annulerEnregistrement,
+                onFichier: _choisirFichier,
               ),
           ],
         ),
@@ -469,6 +612,8 @@ class _BulleMessage extends StatelessWidget {
     final mien =
         monMembreId != null && message.senderId == monMembreId;
     final estVocal = message.type == 'audio';
+    final estFichier =
+        message.type == 'image' || message.type == 'file';
     return Align(
       alignment: mien ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -485,46 +630,144 @@ class _BulleMessage extends StatelessWidget {
               : Border.all(color: const Color(0xFFE3E7EE)),
         ),
         child: estVocal
-            ? Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(LucideIcons.mic,
-                      size: 18,
-                      color: mien ? Colors.white : PaletteNouvelle.bleuNuit),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      message.content.isNotEmpty
-                          ? message.content
-                          : 'Message vocal',
-                      style: TextStyle(
+            ? (message.audioUrl != null && message.audioUrl!.isNotEmpty
+                ? LecteurAudio(
+                    chargerSource: () async =>
+                        AudioSource.uri(Uri.parse(message.audioUrl!)),
+                    duree: Duration(seconds: message.dureeSecondes ?? 0),
+                    couleur: mien
+                        ? Colors.white
+                        : PaletteNouvelle.bleuNuit,
+                    couleurTexte: mien
+                        ? Colors.white
+                        : PaletteNouvelle.bleuNuit,
+                  )
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(LucideIcons.mic,
+                          size: 18,
                           color: mien
                               ? Colors.white
                               : PaletteNouvelle.bleuNuit),
-                    ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          message.content.isNotEmpty
+                              ? message.content
+                              : 'Message vocal',
+                          style: TextStyle(
+                              color: mien
+                                  ? Colors.white
+                                  : PaletteNouvelle.bleuNuit),
+                        ),
+                      ),
+                    ],
+                  ))
+            : estFichier
+                ? _ContenuFichier(message: message, mien: mien)
+                : Text(
+                    message.content,
+                    style: TextStyle(
+                        color: mien ? Colors.white : PaletteNouvelle.bleuNuit),
                   ),
-                ],
-              )
-            : Text(
-                message.content,
-                style: TextStyle(
-                    color: mien ? Colors.white : PaletteNouvelle.bleuNuit),
-              ),
       ),
     );
   }
 }
 
-/// Barre d'écriture blanche : champ blanc bordé, bouton
-/// d'envoi bleu nuit.
+/// Pièce jointe d'un message : l'image s'affiche, le reste
+/// montre le nom du fichier et sa taille.
+class _ContenuFichier extends StatelessWidget {
+  const _ContenuFichier({required this.message, required this.mien});
+  final MessageMessagerie message;
+  final bool mien;
+
+  @override
+  Widget build(BuildContext context) {
+    final couleurTexte =
+        mien ? Colors.white : PaletteNouvelle.bleuNuit;
+    final estImage = message.type == 'image' &&
+        message.fichierUrl != null &&
+        message.fichierUrl!.isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (estImage)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 220),
+              child: Image.network(
+                message.fichierUrl!,
+                fit: BoxFit.cover,
+                errorBuilder: (c, e, s) => const SizedBox.shrink(),
+              ),
+            ),
+          ),
+        if (estImage) const SizedBox(height: 6),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              estImage
+                  ? LucideIcons.image
+                  : LucideIcons.fileText,
+              size: 18,
+              color: couleurTexte,
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                [
+                  message.content.isNotEmpty
+                      ? message.content
+                      : 'Fichier',
+                  if (message.tailleOctets != null)
+                    _tailleLisible(message.tailleOctets!),
+                ].join(' · '),
+                style: TextStyle(color: couleurTexte),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+String _tailleLisible(int octets) {
+  if (octets < 1024) return '$octets o';
+  if (octets < 1024 * 1024) return '${(octets / 1024).round()} Ko';
+  final mo = octets / (1024 * 1024);
+  return '${mo.toStringAsFixed(mo < 10 ? 1 : 0)} Mo';
+}
+
+/// Barre d'écriture blanche : champ blanc bordé, trombone
+/// pour une pièce jointe, micro pour un message vocal, bouton
+/// d'envoi bleu nuit. Pendant l'enregistrement, le carré rouge
+/// arrête et envoie, la croix annule.
 class _BarreEcriture extends StatelessWidget {
   const _BarreEcriture(
       {required this.controleur,
       required this.enCours,
-      required this.onEnvoyer});
+      required this.onEnvoyer,
+      required this.enregistrementEnCours,
+      required this.dureeEnregistrement,
+      required this.onMicro,
+      required this.onArreterVocal,
+      required this.onAnnulerVocal,
+      required this.onFichier});
   final TextEditingController controleur;
   final bool enCours;
   final VoidCallback onEnvoyer;
+  final bool enregistrementEnCours;
+  final Duration dureeEnregistrement;
+  final VoidCallback onMicro;
+  final VoidCallback onArreterVocal;
+  final VoidCallback onAnnulerVocal;
+  final VoidCallback onFichier;
 
   @override
   Widget build(BuildContext context) {
@@ -533,44 +776,99 @@ class _BarreEcriture extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
       child: Row(
         children: [
-          Expanded(
-            child: TextField(
-              controller: controleur,
-              textInputAction: TextInputAction.send,
-              onSubmitted: (_) => onEnvoyer(),
-              decoration: InputDecoration(
-                hintText: 'Écrire un message',
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  borderSide:
-                      const BorderSide(color: Color(0xFFD5DAE3)),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  borderSide:
-                      const BorderSide(color: Color(0xFFD5DAE3)),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  borderSide: const BorderSide(
-                      color: PaletteNouvelle.bleuNuit),
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14, vertical: 10),
+          if (enregistrementEnCours) ...[
+            IconButton(
+              key: const ValueKey('boutonAnnulerVocal'),
+              tooltip: 'Annuler',
+              icon: const Icon(LucideIcons.x,
+                  color: PaletteNouvelle.bleuNuit, size: 20),
+              onPressed: onAnnulerVocal,
+            ),
+            Expanded(
+              child: Row(
+                children: [
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: const BoxDecoration(
+                      color: Colors.red,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    formaterDureeMagnetophone(dureeEnregistrement),
+                    style: const TextStyle(
+                      color: PaletteNouvelle.bleuNuit,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-          IconButton(
-            key: const ValueKey('boutonEnvoyerMessage'),
-            tooltip: 'Envoyer',
-            style: IconButton.styleFrom(
-                backgroundColor: PaletteNouvelle.bleuNuit),
-            icon: const Icon(LucideIcons.send, color: Colors.white, size: 20),
-            onPressed: enCours ? null : onEnvoyer,
-          ),
+            IconButton(
+              key: const ValueKey('boutonArreterVocal'),
+              tooltip: 'Arrêter et envoyer',
+              style: IconButton.styleFrom(
+                  backgroundColor: Colors.red),
+              icon: const Icon(LucideIcons.square,
+                  color: Colors.white, size: 20),
+              onPressed: onArreterVocal,
+            ),
+          ] else ...[
+            IconButton(
+              key: const ValueKey('boutonPieceJointe'),
+              tooltip: 'Pièce jointe',
+              icon: const Icon(LucideIcons.paperclip,
+                  color: PaletteNouvelle.bleuNuit, size: 20),
+              onPressed: enCours ? null : onFichier,
+            ),
+            Expanded(
+              child: TextField(
+                controller: controleur,
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => onEnvoyer(),
+                decoration: InputDecoration(
+                  hintText: 'Écrire un message',
+                  filled: true,
+                  fillColor: Colors.white,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(24),
+                    borderSide:
+                        const BorderSide(color: Color(0xFFD5DAE3)),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(24),
+                    borderSide:
+                        const BorderSide(color: Color(0xFFD5DAE3)),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(24),
+                    borderSide: const BorderSide(
+                        color: PaletteNouvelle.bleuNuit),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14, vertical: 10),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton(
+              key: const ValueKey('boutonMicroVocal'),
+              tooltip: 'Message vocal',
+              icon: const Icon(LucideIcons.mic,
+                  color: PaletteNouvelle.bleuNuit, size: 20),
+              onPressed: enCours ? null : onMicro,
+            ),
+            IconButton(
+              key: const ValueKey('boutonEnvoyerMessage'),
+              tooltip: 'Envoyer',
+              style: IconButton.styleFrom(
+                  backgroundColor: PaletteNouvelle.bleuNuit),
+              icon: const Icon(LucideIcons.send, color: Colors.white, size: 20),
+              onPressed: enCours ? null : onEnvoyer,
+            ),
+          ],
         ],
       ),
     );

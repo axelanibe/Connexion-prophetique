@@ -87,6 +87,10 @@ class PublicationConnexion {
     this.creeLe,
     this.epinglee = false,
     this.titre,
+    this.categorieActualite,
+    this.audience = 'tous',
+    this.dateEvenement,
+    this.lieuEvenement,
   });
 
   factory PublicationConnexion.fromJson(Map<String, dynamic> j) {
@@ -133,17 +137,32 @@ class PublicationConnexion {
 
   /// Actualité de la structure, rendue comme une publication
   /// épinglée en tête du fil, sans rubrique séparée. Champs
-  /// serveur : id, titre, texte, publiee_le.
+  /// serveur : id, titre, texte, publiee_le, plus ceux du
+  /// studio : categorie, epingle, audience, date_evenement,
+  /// lieu_evenement, photo déjà résolue par le service.
   factory PublicationConnexion.actualite(Map<String, dynamic> j) {
     return PublicationConnexion(
       id: 'actualite-${(j['id'] ?? '').toString()}',
       auteurNom: 'CONNEXION PROPHÉTIQUE',
       texte: (j['texte'] ?? '').toString(),
       titre: (j['titre'] ?? '').toString(),
+      photo: (j['photo'] as String?)?.isEmpty == true
+          ? null
+          : j['photo'] as String?,
       creeLe: j['publiee_le'] == null
           ? null
           : DateTime.tryParse(j['publiee_le'].toString()),
-      epinglee: true,
+      epinglee: (j['epingle'] as bool?) ?? true,
+      categorieActualite: (j['categorie'] as String?)?.isEmpty == true
+          ? null
+          : j['categorie'] as String?,
+      audience: (j['audience'] ?? 'tous').toString(),
+      dateEvenement: j['date_evenement'] == null
+          ? null
+          : DateTime.tryParse(j['date_evenement'].toString()),
+      lieuEvenement: (j['lieu_evenement'] as String?)?.isEmpty == true
+          ? null
+          : j['lieu_evenement'] as String?,
     );
   }
 
@@ -178,6 +197,17 @@ class PublicationConnexion {
 
   /// Titre de l'actualité, null pour une publication de membre.
   final String? titre;
+
+  /// Catégorie du studio d'une actualité, null pour une
+  /// publication de membre. Jamais la catégorie du mur.
+  final String? categorieActualite;
+
+  /// Audience du studio d'une actualité, 'tous' par défaut.
+  final String audience;
+
+  /// Date et lieu d'un événement, null hors format Événement.
+  final DateTime? dateEvenement;
+  final String? lieuEvenement;
 
   CategorieConnexion get categorieEnum => CategorieConnexion.depuis(categorie);
   TypeReaction? get maReaction => TypeReaction.depuis(monType);

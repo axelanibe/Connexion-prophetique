@@ -1110,13 +1110,6 @@ class _PageEspaceStructureState extends State<PageEspaceStructure> {
                 ));
               },
             ),
-            _ActionAdmin(
-              icone: Icons.campaign_outlined,
-              libelle: 'Publier une actualité',
-              onTap: () => _ouvrir(
-                PagePublierActualite(service: serviceT18),
-              ),
-            ),
             const SizedBox(height: 16),
             const _TitreSection('Quotidien'),
             for (final (titre, icone, page) in _entreesLot1(serviceT18))

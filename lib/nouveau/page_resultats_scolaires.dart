@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../print_doc.dart';
 import 'grille.dart';
+import 'modeles_profil.dart';
 import 'modeles_t18.dart';
 import 'palette.dart';
 
@@ -168,6 +169,8 @@ class _PageBulletin extends StatefulWidget {
 class _PageBulletinState extends State<_PageBulletin> {
   var _charge = false;
   List<MatiereScolaire> _matieres = [];
+  List<AbsenceScolaire> _absences = [];
+  List<NoteDevoir> _notes = [];
 
   @override
   void initState() {
@@ -178,11 +181,17 @@ class _PageBulletinState extends State<_PageBulletin> {
   Future<void> _charger() async {
     try {
       final lignes = await api.fetchMesMatieresSuivi(widget.suivi.id);
+      final absences = await api.fetchMesAbsencesSuivi(widget.suivi.id);
+      final notes = await api.fetchMesNotesSuivi(widget.suivi.id);
       if (mounted) {
         setState(() {
           _matieres = [
             for (final l in lignes) MatiereScolaire.depuisJson(l),
           ];
+          _absences = [
+            for (final l in absences) AbsenceScolaire.depuisJson(l),
+          ];
+          _notes = [for (final l in notes) NoteDevoir.depuisJson(l)];
           _charge = true;
         });
       }
@@ -216,6 +225,26 @@ class _PageBulletinState extends State<_PageBulletin> {
         ['Moyenne annuelle', s.moyenneAnnuelle, ''],
         ['Classe', s.classeAffichee, ''],
         ['Année scolaire', s.anneeScolaire, ''],
+        [],
+        ['Absences'],
+        ['Date', 'Motif', 'Justifiée'],
+        for (final a in _absences)
+          [
+            afficherDate(a.dateAbsence),
+            a.motif ?? '',
+            a.justifiee ? 'Oui' : 'Non',
+          ],
+        [],
+        ['Notes'],
+        ['Matière', 'Type', 'Note', 'Date', 'Coefficient'],
+        for (final n in _notes)
+          [
+            n.matiere,
+            n.libelleType,
+            n.note,
+            afficherDate(n.dateNote),
+            n.coefficient,
+          ],
       ],
     );
     await downloadBytesFile(
@@ -334,6 +363,67 @@ class _PageBulletinState extends State<_PageBulletin> {
                   ),
                   trailing: Text(
                     '${m.moyenne}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+              ),
+          const SizedBox(height: Grille.section),
+          const Text(
+            'Absences',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: PaletteNouvelle.bleuNuit,
+            ),
+          ),
+          const SizedBox(height: Grille.titreContenu),
+          if (!_charge)
+            const Center(child: CircularProgressIndicator())
+          else if (_absences.isEmpty)
+            const _Vide('Aucune absence.')
+          else
+            for (final a in _absences)
+              Card(
+                color: Colors.white,
+                margin: const EdgeInsets.only(bottom: Grille.tuile),
+                child: ListTile(
+                  title: Text(afficherDate(a.dateAbsence)),
+                  subtitle: Text(a.motif ?? ''),
+                  trailing: Text(
+                    a.justifiee ? 'Justifiée' : 'Non justifiée',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+          const SizedBox(height: Grille.section),
+          const Text(
+            'Notes',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: PaletteNouvelle.bleuNuit,
+            ),
+          ),
+          const SizedBox(height: Grille.titreContenu),
+          if (!_charge)
+            const Center(child: CircularProgressIndicator())
+          else if (_notes.isEmpty)
+            const _Vide('Aucune note.')
+          else
+            for (final n in _notes)
+              Card(
+                color: Colors.white,
+                margin: const EdgeInsets.only(bottom: Grille.tuile),
+                child: ListTile(
+                  title: Text('${n.matiere} · ${n.libelleType}'),
+                  subtitle: Text(
+                    '${afficherDate(n.dateNote)} · Coefficient ${n.coefficient}',
+                  ),
+                  trailing: Text(
+                    '${n.note}',
                     style: const TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 16,
