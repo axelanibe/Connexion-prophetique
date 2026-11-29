@@ -1797,7 +1797,7 @@ app.get('/etablissements/:id', async (req) => {
   if (!e) throw httpError(404, 'Établissement introuvable.');
   const [activites, actualites] = await Promise.all([
     q('SELECT id, titre, description, image_id FROM activites_etablissement WHERE etablissement_id = $1 ORDER BY cree_le', [id]),
-    q('SELECT id, titre, texte, image_id, categorie, epingle, brouillon, audience, date_evenement, lieu_evenement, publiee_le FROM actualites WHERE etablissement_id = $1 AND (programmee_le IS NULL OR programmee_le <= now()) AND COALESCE(brouillon, false) = false ORDER BY epingle DESC, publiee_le DESC LIMIT 50', [id]),
+    q('SELECT id, titre, texte, image_id, categorie, epingle, brouillon, audience, date_evenement, lieu_evenement, inscription_en_ligne, publiee_le FROM actualites WHERE etablissement_id = $1 AND (programmee_le IS NULL OR programmee_le <= now()) AND COALESCE(brouillon, false) = false ORDER BY epingle DESC, publiee_le DESC LIMIT 50', [id]),
   ]);
   return { ...e, activites: activites.rows, actualites: actualites.rows };
 });
@@ -1827,7 +1827,7 @@ app.get('/actualites', async (req, reply) => {
   const { etablissement_id } = z.object({ etablissement_id: z.string().uuid().optional() }).parse(req.query);
   const lignes = (
     await q(
-      `SELECT id, etablissement_id, titre, texte, image_id, categorie, epingle, audience, date_evenement, lieu_evenement, publiee_le FROM actualites
+      `SELECT id, etablissement_id, titre, texte, image_id, categorie, epingle, audience, date_evenement, lieu_evenement, inscription_en_ligne, publiee_le FROM actualites
        WHERE ($1::uuid IS NULL OR etablissement_id = $1) AND (programmee_le IS NULL OR programmee_le <= now()) AND COALESCE(brouillon, false) = false ORDER BY epingle DESC, publiee_le DESC LIMIT 100`,
       [etablissement_id ?? null],
     )
@@ -1887,11 +1887,11 @@ app.get('/selections-audio', async () =>
 // annonce pour toute la structure se voit par tous.
 app.get('/annonces-audio', { preHandler: membreG }, async (req) => {
   if (req.user.role === 'admin_general') {
-    return (await q('SELECT id, titre, texte, audio_id, lien_audio, publiee_le, etablissement_id FROM annonces_audio WHERE actif AND (programmee_le IS NULL OR programmee_le <= now()) ORDER BY publiee_le DESC, id DESC')).rows;
+    return (await q('SELECT id, titre, texte, audio_id, lien_audio, publiee_le, etablissement_id, categorie, audience, epingle, orateur, duree FROM annonces_audio WHERE actif AND COALESCE(brouillon, false) = false AND (programmee_le IS NULL OR programmee_le <= now()) ORDER BY publiee_le DESC, id DESC')).rows;
   }
   const m = req.user.mid ? (await q('SELECT etablissement_id FROM membres WHERE id = $1', [req.user.mid])).rows[0] : null;
   const eid = m?.etablissement_id ?? null;
-  return (await q('SELECT id, titre, texte, audio_id, lien_audio, publiee_le, etablissement_id FROM annonces_audio WHERE actif AND (programmee_le IS NULL OR programmee_le <= now()) AND (etablissement_id IS NULL OR etablissement_id = $1) ORDER BY publiee_le DESC, id DESC', [eid])).rows;
+  return (await q('SELECT id, titre, texte, audio_id, lien_audio, publiee_le, etablissement_id, categorie, audience, epingle, orateur, duree FROM annonces_audio WHERE actif AND COALESCE(brouillon, false) = false AND (programmee_le IS NULL OR programmee_le <= now()) AND (etablissement_id IS NULL OR etablissement_id = $1) ORDER BY publiee_le DESC, id DESC', [eid])).rows;
 });
 
 // Catalogue : le fichier du livre n'apparaît JAMAIS ici.
@@ -6928,9 +6928,18 @@ const annonceS = z.object({
   lien_audio: opt(z.string().trim().max(1000)),
   programmee_le: opt(dateHeure),
   etablissement_id: opt(z.string().uuid()),
+  // Studio, 29 nov. 2026, maquette : mêmes champs communs que
+  // les actualités, orateur et durée comme les enseignements.
+  categorie: z.enum(CATEGORIES_ACTUALITE).default('Actualité'),
+  audience: z.enum(AUDIENCES_ACTUALITE).default('tous'),
+  epingle: z.boolean().default(false),
+  brouillon: z.boolean().default(false),
+  notifier: z.boolean().default(true),
+  orateur: opt(z.string().trim().max(200)),
+  duree: opt(z.string().trim().max(100)),
 });
 
-function crud(route, table, schema, label, apresCreation) {
+function crud(route, table, schema, label, apresCreation, apresModification) {
   app.post(`/admin/${route}`, { preHandler: adminG }, async (req, reply) => {
     const body = clean(schema.parse(req.body));
     const [sql, params] = insertSql(table, body);
@@ -6948,6 +6957,10 @@ function crud(route, table, schema, label, apresCreation) {
     const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
     const body = clean(schema.partial().parse(req.body));
     if (!Object.keys(body).length) throw httpError(400, 'Aucune modification.');
+    // Sortie de brouillon, 29 nov. 2026 : l'état d'avant est lu
+    // pour le hook, comme la route des actualités, seulement
+    // quand un hook est fourni.
+    const avant = apresModification ? (await q(`SELECT brouillon, notifier, programmee_le FROM ${table} WHERE id = $1`, [id])).rows[0] : null;
     const [sql, params] = updateSql(table, id, body);
     // Une modification du catalogue ne change ni les achats payés ni leurs factures (copies d'origine).
     const row = await tx(async (c) => {
@@ -6956,6 +6969,7 @@ function crud(route, table, schema, label, apresCreation) {
       await audit(c, req, `${label}.modifie`, table, id, body);
       return r;
     });
+    if (apresModification) await apresModification(row, avant);
     return row;
   });
 }
@@ -7040,10 +7054,23 @@ app.put('/admin/evenements/:id', { preHandler: contenuG }, async (req) => {
 });
 
 // Annonces audio, 29 oct. 2026 : création et modification par
-// l'administrateur général seulement (guard adminG du crud), sans
-// notification par cloche en version 1, et sans toucher aux
-// enseignements. La suppression est une route dédiée ci-dessous.
-crud('annonces-audio', 'annonces_audio', annonceS, 'annonce');
+// l'administrateur général seulement (guard adminG du crud), et
+// sans toucher aux enseignements. La suppression est une route
+// dédiée ci-dessous. Studio, 29 nov. 2026 : une annonce publiée
+// tout de suite, ni brouillon ni programmée, avec Push, sonne
+// comme une actualité, sous le titre « Nouvelle annonce audio »,
+// même catégorie de notification que les actualités.
+crud('annonces-audio', 'annonces_audio', annonceS, 'annonce', async (row) => {
+  if (row.brouillon || row.notifier === false) return;
+  if (row.programmee_le && new Date(row.programmee_le) > new Date()) return;
+  await notifierTous('nouvelle_actualite', 'Nouvelle annonce audio', `Bonjour {prenom}, ${row.titre}`, 'annonce-audio', row.id, undefined, row.titre);
+}, async (row, avant) => {
+  // Sortie de brouillon : elle sonne comme une publication,
+  // comme les actualités, sauf sans notification ou programmée.
+  if (!avant?.brouillon || row.brouillon || row.notifier === false) return;
+  if (row.programmee_le && new Date(row.programmee_le) > new Date()) return;
+  await notifierTous('nouvelle_actualite', 'Nouvelle annonce audio', `Bonjour {prenom}, ${row.titre}`, 'annonce-audio', row.id, undefined, row.titre);
+});
 
 app.post('/admin/etablissements', { preHandler: adminG }, async (req, reply) => {
   const b = clean(z.object({ nom: z.string().trim().min(1).max(120).transform(texteMajuscules), description: opt(txt), image_id: opt(z.string().uuid()) }).parse(req.body));
@@ -7078,7 +7105,7 @@ app.post('/admin/etablissements/:id/activites', { preHandler: contenuG }, async 
 app.post('/admin/actualites', { preHandler: contenuG }, async (req, reply) => {
   exigerFonctionAdmin(req, 'editeur', 'responsable');
   const b = clean(
-    z.object({ etablissement_id: opt(z.string().uuid()), titre: z.string().trim().min(1).max(200).transform(texteMajuscules), texte: txt, image_id: opt(z.string().uuid()), programmee_le: opt(dateHeure), categorie: z.enum(CATEGORIES_ACTUALITE).default('Actualité'), epingle: z.boolean().default(false), brouillon: z.boolean().default(false), audience: z.enum(AUDIENCES_ACTUALITE).default('tous'), date_evenement: opt(dateHeure), lieu_evenement: opt(z.string().trim().max(200)), notifier: z.boolean().default(true) }).parse(req.body),
+    z.object({ etablissement_id: opt(z.string().uuid()), titre: z.string().trim().min(1).max(200).transform(texteMajuscules), texte: txt, image_id: opt(z.string().uuid()), programmee_le: opt(dateHeure), categorie: z.enum(CATEGORIES_ACTUALITE).default('Actualité'), epingle: z.boolean().default(false), brouillon: z.boolean().default(false), audience: z.enum(AUDIENCES_ACTUALITE).default('tous'), date_evenement: opt(dateHeure), lieu_evenement: opt(z.string().trim().max(200)), inscription_en_ligne: z.boolean().default(false), notifier: z.boolean().default(true) }).parse(req.body),
   );
   const refusStudio = validerPublicationStudio(b);
   if (refusStudio) throw httpError(refusStudio.statut, refusStudio.message);
@@ -7140,7 +7167,7 @@ app.delete('/admin/annonces-audio/:id', { preHandler: adminG }, async (req, repl
 // comme sa suppression. Meme schema partiel que la creation.
 app.put('/admin/actualites/:id', { preHandler: adminG }, async (req) => {
   const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
-  const body = clean(z.object({ titre: opt(z.string().trim().min(1).max(200).transform(texteMajuscules)), texte: opt(txt), image_id: opt(z.string().uuid()), programmee_le: opt(dateHeure), categorie: opt(z.enum(CATEGORIES_ACTUALITE)), epingle: opt(z.boolean()), brouillon: opt(z.boolean()), audience: opt(z.enum(AUDIENCES_ACTUALITE)), date_evenement: opt(dateHeure), lieu_evenement: opt(z.string().trim().max(200)), notifier: opt(z.boolean()) }).partial().parse(req.body));
+  const body = clean(z.object({ titre: opt(z.string().trim().min(1).max(200).transform(texteMajuscules)), texte: opt(txt), image_id: opt(z.string().uuid()), programmee_le: opt(dateHeure), categorie: opt(z.enum(CATEGORIES_ACTUALITE)), epingle: opt(z.boolean()), brouillon: opt(z.boolean()), audience: opt(z.enum(AUDIENCES_ACTUALITE)), date_evenement: opt(dateHeure), lieu_evenement: opt(z.string().trim().max(200)), inscription_en_ligne: opt(z.boolean()), notifier: opt(z.boolean()) }).partial().parse(req.body));
   const refusStudio = validerPublicationStudio(body);
   if (refusStudio) throw httpError(refusStudio.statut, refusStudio.message);
   if (!Object.keys(body).length) throw httpError(400, 'Aucune modification.');
@@ -7162,12 +7189,12 @@ app.put('/admin/actualites/:id', { preHandler: adminG }, async (req) => {
 // leur date prévue, pour que la structure les voie et les modifie
 // avant publication.
 app.get('/admin/annonces-audio', { preHandler: adminG }, async () =>
-  (await q('SELECT id, titre, texte, audio_id, lien_audio, publiee_le, programmee_le, actif, etablissement_id FROM annonces_audio ORDER BY publiee_le DESC, id DESC')).rows);
+  (await q('SELECT id, titre, texte, audio_id, lien_audio, publiee_le, programmee_le, actif, etablissement_id, categorie, audience, epingle, brouillon, notifier, orateur, duree FROM annonces_audio ORDER BY publiee_le DESC, id DESC')).rows);
 
 app.get('/admin/actualites', { preHandler: contenuG }, async (req) => {
   const general = req.user.role === 'admin_general';
   return (await q(
-    `SELECT id, etablissement_id, titre, texte, image_id, categorie, epingle, brouillon, audience, date_evenement, lieu_evenement, notifier, publiee_le, programmee_le FROM actualites
+    `SELECT id, etablissement_id, titre, texte, image_id, categorie, epingle, brouillon, audience, date_evenement, lieu_evenement, inscription_en_ligne, notifier, publiee_le, programmee_le FROM actualites
      WHERE ($1 OR etablissement_id = $2 OR etablissement_id IS NULL) ORDER BY publiee_le DESC LIMIT 200`,
     [general, req.user.eid ?? null],
   )).rows;
@@ -7211,32 +7238,43 @@ app.get('/cartes-video', { preHandler: membreG }, async (req) => {
   // annonces audio, par établissement, et la programmation est
   // respectée côté membres, comme pour les annonces audio.
   if (req.user.role === 'admin_general') {
-    return (await q('SELECT id, titre, explication, lien_video, publiee_le, etablissement_id, programmee_le FROM cartes_video WHERE actif AND (programmee_le IS NULL OR programmee_le <= now()) ORDER BY publiee_le DESC, id DESC')).rows;
+    return (await q('SELECT id, titre, explication, lien_video, publiee_le, etablissement_id, programmee_le, miniature_id, categorie, audience, epingle FROM cartes_video WHERE actif AND COALESCE(brouillon, false) = false AND (programmee_le IS NULL OR programmee_le <= now()) ORDER BY publiee_le DESC, id DESC')).rows;
   }
   const m = req.user.mid ? (await q('SELECT etablissement_id FROM membres WHERE id = $1', [req.user.mid])).rows[0] : null;
   const eid = m?.etablissement_id ?? null;
-  return (await q('SELECT id, titre, explication, lien_video, publiee_le, etablissement_id, programmee_le FROM cartes_video WHERE actif AND (programmee_le IS NULL OR programmee_le <= now()) AND (etablissement_id IS NULL OR etablissement_id = $1) ORDER BY publiee_le DESC, id DESC', [eid])).rows;
+  return (await q('SELECT id, titre, explication, lien_video, publiee_le, etablissement_id, programmee_le, miniature_id, categorie, audience, epingle FROM cartes_video WHERE actif AND COALESCE(brouillon, false) = false AND (programmee_le IS NULL OR programmee_le <= now()) AND (etablissement_id IS NULL OR etablissement_id = $1) ORDER BY publiee_le DESC, id DESC', [eid])).rows;
 });
 
 app.get('/admin/cartes-video', { preHandler: adminG }, async () =>
-  (await q('SELECT id, titre, explication, lien_video, publiee_le, actif, etablissement_id, programmee_le FROM cartes_video ORDER BY publiee_le DESC, id DESC')).rows);
+  (await q('SELECT id, titre, explication, lien_video, publiee_le, actif, etablissement_id, programmee_le, miniature_id, categorie, audience, epingle, brouillon, notifier FROM cartes_video ORDER BY publiee_le DESC, id DESC')).rows);
 
 app.post('/admin/cartes-video', { preHandler: adminG }, async (req, reply) => {
   const b = clean(
-    z.object({ titre: z.string().trim().min(1).max(200).transform(texteMajuscules), explication: opt(txt), lien_video: z.string().trim().min(1).max(1000), etablissement_id: opt(z.string().uuid()), programmee_le: opt(dateHeure) }).parse(req.body),
+    z.object({ titre: z.string().trim().min(1).max(200).transform(texteMajuscules), explication: opt(txt), lien_video: z.string().trim().min(1).max(1000), etablissement_id: opt(z.string().uuid()), programmee_le: opt(dateHeure), miniature_id: opt(z.string().uuid()), categorie: z.enum(CATEGORIES_ACTUALITE).default('Actualité'), audience: z.enum(AUDIENCES_ACTUALITE).default('tous'), epingle: z.boolean().default(false), brouillon: z.boolean().default(false), notifier: z.boolean().default(true) }).parse(req.body),
   );
   const [sql, params] = insertSql('cartes_video', b);
   const row = (await q(sql, params)).rows[0];
+  // Studio, 29 nov. 2026 : même push qu'une annonce audio, une
+  // carte publiée tout de suite, ni brouillon ni programmée,
+  // avec Push, sonne comme une actualité.
+  if (!row.brouillon && row.notifier !== false && !(row.programmee_le && new Date(row.programmee_le) > new Date()))
+    await notifierTous('nouvelle_actualite', 'Nouvelle carte vidéo', `Bonjour {prenom}, ${row.titre}`, 'carte-video', row.id, undefined, row.titre);
   return reply.code(201).send(row);
 });
 
 app.put('/admin/cartes-video/:id', { preHandler: adminG }, async (req) => {
   const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
-  const body = clean(z.object({ titre: opt(z.string().trim().min(1).max(200).transform(texteMajuscules)), explication: opt(txt), lien_video: opt(z.string().trim().min(1).max(1000)), etablissement_id: opt(z.string().uuid()), programmee_le: opt(dateHeure) }).partial().parse(req.body));
+  const body = clean(z.object({ titre: opt(z.string().trim().min(1).max(200).transform(texteMajuscules)), explication: opt(txt), lien_video: opt(z.string().trim().min(1).max(1000)), etablissement_id: opt(z.string().uuid()), programmee_le: opt(dateHeure), miniature_id: opt(z.string().uuid()), categorie: opt(z.enum(CATEGORIES_ACTUALITE)), audience: opt(z.enum(AUDIENCES_ACTUALITE)), epingle: opt(z.boolean()), brouillon: opt(z.boolean()), notifier: opt(z.boolean()) }).partial().parse(req.body));
   if (!Object.keys(body).length) throw httpError(400, 'Aucune modification.');
+  // Sortie de brouillon, 29 nov. 2026 : elle sonne comme une
+  // publication, comme les actualités, sauf sans notification
+  // ou programmée.
+  const avant = (await q('SELECT brouillon, notifier, programmee_le FROM cartes_video WHERE id = $1', [id])).rows[0];
   const [sql, params] = updateSql('cartes_video', id, body);
   const row = (await q(sql, params)).rows[0];
   if (!row) throw httpError(404, 'Introuvable.');
+  if (avant?.brouillon && !row.brouillon && row.notifier !== false && !(row.programmee_le && new Date(row.programmee_le) > new Date()))
+    await notifierTous('nouvelle_actualite', 'Nouvelle carte vidéo', `Bonjour {prenom}, ${row.titre}`, 'carte-video', row.id, undefined, row.titre);
   return row;
 });
 
@@ -9857,10 +9895,14 @@ const AUTORISES = {
   // octets par file-type : un faux .docx (simple zip) est détecté
   // application/zip et refusé en 415.
   document: { mimes: ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'], max: 20 * 1024 * 1024 },
+  // Capsule vidéo du studio, 29 nov. 2026, maquette : MP4 seul,
+  // 25 Mo comme les vidéos des stories (TAILLE_MAX_VIDEO_OCTETS),
+  // administrateur général seulement, garde ci-dessous.
+  video: { mimes: ['video/mp4'], max: 25 * 1024 * 1024 },
 };
 
 app.post('/admin/fichiers', { preHandler: contenuG }, async (req, reply) => {
-  const { type } = z.object({ type: z.enum(['livre', 'audio', 'image', 'document']) }).parse(req.query);
+  const { type } = z.object({ type: z.enum(['livre', 'audio', 'image', 'document', 'video']) }).parse(req.query);
   // Document : même garde que la publication d'un document, éditeur
   // ou responsable, général toujours admis. Livre et audio restent
   // réservés au général, comme avant.
@@ -15530,6 +15572,32 @@ await q(`ALTER TABLE annonces_audio ADD COLUMN IF NOT EXISTS etablissement_id uu
 await q(`ALTER TABLE cartes_video ADD COLUMN IF NOT EXISTS etablissement_id uuid REFERENCES etablissements(id) ON DELETE SET NULL`);
 await q(`ALTER TABLE cartes_video ADD COLUMN IF NOT EXISTS programmee_le timestamptz`);
 
+// Studio, 29 nov. 2026, maquette : mêmes champs communs que les
+// actualités (catégorie, audience, épinglage, brouillon, push) et
+// orateur et durée pour l'audio, miniature pour la vidéo.
+// epingle par défaut vrai pour les lignes existantes : elles
+// s'affichent aujourd'hui toutes « Épinglée » dans le fil, le
+// faux ne vaut que pour les nouvelles publications.
+await q(`ALTER TABLE annonces_audio ADD COLUMN IF NOT EXISTS categorie text`);
+await q(`ALTER TABLE annonces_audio ADD COLUMN IF NOT EXISTS audience text NOT NULL DEFAULT 'tous'`);
+await q(`ALTER TABLE annonces_audio ADD COLUMN IF NOT EXISTS epingle boolean NOT NULL DEFAULT true`);
+await q(`ALTER TABLE annonces_audio ADD COLUMN IF NOT EXISTS brouillon boolean NOT NULL DEFAULT false`);
+await q(`ALTER TABLE annonces_audio ADD COLUMN IF NOT EXISTS notifier boolean NOT NULL DEFAULT true`);
+await q(`ALTER TABLE annonces_audio ADD COLUMN IF NOT EXISTS notif_envoyee boolean NOT NULL DEFAULT false`);
+await q(`ALTER TABLE annonces_audio ADD COLUMN IF NOT EXISTS orateur text`);
+await q(`ALTER TABLE annonces_audio ADD COLUMN IF NOT EXISTS duree text`);
+await q(`ALTER TABLE cartes_video ADD COLUMN IF NOT EXISTS categorie text`);
+await q(`ALTER TABLE cartes_video ADD COLUMN IF NOT EXISTS audience text NOT NULL DEFAULT 'tous'`);
+await q(`ALTER TABLE cartes_video ADD COLUMN IF NOT EXISTS epingle boolean NOT NULL DEFAULT true`);
+await q(`ALTER TABLE cartes_video ADD COLUMN IF NOT EXISTS brouillon boolean NOT NULL DEFAULT false`);
+await q(`ALTER TABLE cartes_video ADD COLUMN IF NOT EXISTS notifier boolean NOT NULL DEFAULT true`);
+await q(`ALTER TABLE cartes_video ADD COLUMN IF NOT EXISTS notif_envoyee boolean NOT NULL DEFAULT false`);
+await q(`ALTER TABLE cartes_video ADD COLUMN IF NOT EXISTS miniature_id uuid REFERENCES fichiers(id) ON DELETE SET NULL`);
+// Studio, 29 nov. 2026, maquette : inscription en ligne sur un
+// événement. Le flux d'inscription côté membre n'est pas encore
+// construit, le drapeau est stocké et renvoyé tel quel.
+await q(`ALTER TABLE actualites ADD COLUMN IF NOT EXISTS inscription_en_ligne boolean NOT NULL DEFAULT false`);
+
 // Documents institutionnels, 1er nov. 2026, version 1 : voir schema.sql.
 // La table est créée si elle manque, sans toucher aux autres tables.
 try {
@@ -16015,6 +16083,19 @@ async function notifierActualitesProgrammeesDues() {
     for (const d of dues) {
       const prise = (await q(`UPDATE actualites SET notif_envoyee = true WHERE id = $1 AND NOT notif_envoyee RETURNING id`, [d.id])).rows[0];
       if (prise) await notifierTous('nouvelle_actualite', 'Nouvelle actualité', `Bonjour {prenom}, ${d.titre}`, 'actualite', d.id, undefined, d.titre);
+    }
+    // Studio, 29 nov. 2026 : mêmes règles pour les annonces audio
+    // et les cartes vidéo programmées, même catégorie de
+    // notification que les actualités.
+    const audiosDues = (await q(`SELECT id, titre FROM annonces_audio WHERE programmee_le IS NOT NULL AND programmee_le <= now() AND NOT notif_envoyee AND COALESCE(brouillon, false) = false AND COALESCE(notifier, true) = true`)).rows;
+    for (const d of audiosDues) {
+      const prise = (await q(`UPDATE annonces_audio SET notif_envoyee = true WHERE id = $1 AND NOT notif_envoyee RETURNING id`, [d.id])).rows[0];
+      if (prise) await notifierTous('nouvelle_actualite', 'Nouvelle annonce audio', `Bonjour {prenom}, ${d.titre}`, 'annonce-audio', d.id, undefined, d.titre);
+    }
+    const videosDues = (await q(`SELECT id, titre FROM cartes_video WHERE programmee_le IS NOT NULL AND programmee_le <= now() AND NOT notif_envoyee AND COALESCE(brouillon, false) = false AND COALESCE(notifier, true) = true`)).rows;
+    for (const d of videosDues) {
+      const prise = (await q(`UPDATE cartes_video SET notif_envoyee = true WHERE id = $1 AND NOT notif_envoyee RETURNING id`, [d.id])).rows[0];
+      if (prise) await notifierTous('nouvelle_actualite', 'Nouvelle carte vidéo', `Bonjour {prenom}, ${d.titre}`, 'carte-video', d.id, undefined, d.titre);
     }
   } catch (e) {
     app.log.error(e);
