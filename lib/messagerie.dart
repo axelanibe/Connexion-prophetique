@@ -509,6 +509,16 @@ class MessageMessagerie {
   /// Durée du message vocal, en secondes.
   final int? dureeSecondes;
 
+  /// Lien signé temporaire vers le fichier, pièces jointes
+  /// seulement, 28 nov. 2026.
+  final String? fichierUrl;
+
+  /// Type réel du fichier, image, PDF ou Word.
+  final String? fichierMime;
+
+  /// Taille du fichier, en octets.
+  final int? tailleOctets;
+
   const MessageMessagerie({
     required this.id,
     required this.conversationId,
@@ -522,6 +532,9 @@ class MessageMessagerie {
     this.expireLe,
     this.audioUrl,
     this.dureeSecondes,
+    this.fichierUrl,
+    this.fichierMime,
+    this.tailleOctets,
   });
 
   factory MessageMessagerie.fromJson(Map<String, dynamic> json) {
@@ -544,6 +557,9 @@ class MessageMessagerie {
       expireLe: lireDate(json['expire_le']),
       audioUrl: json['audio_url'] as String?,
       dureeSecondes: (json['duree_secondes'] as num?)?.toInt(),
+      fichierUrl: json['fichier_url'] as String?,
+      fichierMime: json['fichier_mime'] as String?,
+      tailleOctets: (json['taille_octets'] as num?)?.toInt(),
     );
   }
 
@@ -559,6 +575,9 @@ class MessageMessagerie {
     if (expireLe != null) 'expire_le': expireLe!.toIso8601String(),
     if (audioUrl != null) 'audio_url': audioUrl,
     if (dureeSecondes != null) 'duree_secondes': dureeSecondes,
+    if (fichierUrl != null) 'fichier_url': fichierUrl,
+    if (fichierMime != null) 'fichier_mime': fichierMime,
+    if (tailleOctets != null) 'taille_octets': tailleOctets,
   };
 }
 

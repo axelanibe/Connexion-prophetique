@@ -1,8 +1,8 @@
 // Page « Créer une story », 17 nov. 2026, correctif tiroir et
 // création directe : toucher Publier ouvre cette page plein écran,
-// sans la feuille Photo et Vidéo. Deux modes, correction de suivi
-// 27 nov. 2026 : Photo ou vidéo, et Texte. Plus un audio à
-// enregistrer, 60 s au plus, écoutable comme un message vocal.
+// sans la feuille Photo et Vidéo. Quatre segments, maquette story
+// 28 nov. 2026 : Texte, Photo/Vidéo, Audio, Verset. L'audio
+// s'enregistre, 60 s au plus, écoutable comme un message vocal.
 // Sur téléphone, grille des photos et vidéos récentes de
 // l'appareil ; sur le web, sélecteur de fichiers. Aperçu avant
 // publication, puis même publication que la feuille (photo max
@@ -23,6 +23,7 @@
 // accepté. Un verset facultatif, texte et référence, peut être
 // joint à la story, pour la lecture à voix haute.
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
@@ -90,6 +91,72 @@ Uint8List recadrerPhotoStory(Uint8List octets, double ratio) {
   return Uint8List.fromList(img.encodeJpg(recadree, quality: 80));
 }
 
+/// Recadrage d'une photo sur une zone en pixels, bords
+/// ramenés dans l'image. Publique pour les tests.
+Uint8List recadrerPhotoStoryZone(Uint8List octets, Rect zone) {
+  final image = img.decodeImage(octets);
+  if (image == null) return octets;
+  final x = zone.left.round().clamp(0, image.width - 1);
+  final y = zone.top.round().clamp(0, image.height - 1);
+  final largeur = zone.width.round().clamp(1, image.width - x);
+  final hauteur = zone.height.round().clamp(1, image.height - y);
+  if (x == 0 && y == 0 && largeur == image.width && hauteur == image.height) {
+    return octets;
+  }
+  final recadree = img.copyCrop(
+    image,
+    x: x,
+    y: y,
+    width: largeur,
+    height: hauteur,
+  );
+  return Uint8List.fromList(img.encodeJpg(recadree, quality: 80));
+}
+
+/// Zone de la photo visible dans l'aperçu, en pixels de
+/// l'image d'origine, après pincement. Null quand l'aperçu
+/// montre toute la photo : rien à recadrer. La photo remplit
+/// la boîte (BoxFit.cover), la transformation du pincement
+/// est une échelle uniforme plus une translation.
+Rect? calculerZoneRecadrageStory({
+  required Size tailleBoite,
+  required Size tailleImage,
+  required Matrix4 transformation,
+}) {
+  if (tailleBoite.isEmpty || tailleImage.isEmpty) return null;
+  final echelle = math.max(
+    tailleBoite.width / tailleImage.width,
+    tailleBoite.height / tailleImage.height,
+  );
+  final largeurAffichee = tailleImage.width * echelle;
+  final hauteurAffichee = tailleImage.height * echelle;
+  final decalageX = (tailleBoite.width - largeurAffichee) / 2;
+  final decalageY = (tailleBoite.height - hauteurAffichee) / 2;
+  final zoom = transformation.getMaxScaleOnAxis();
+  if (zoom <= 0) return null;
+  final translation = transformation.getTranslation();
+  var gauche = -translation.x / zoom;
+  var haut = -translation.y / zoom;
+  var droite = gauche + tailleBoite.width / zoom;
+  var bas = haut + tailleBoite.height / zoom;
+  gauche = math.max(gauche, decalageX);
+  haut = math.max(haut, decalageY);
+  droite = math.min(droite, decalageX + largeurAffichee);
+  bas = math.min(bas, decalageY + hauteurAffichee);
+  if (droite <= gauche || bas <= haut) return null;
+  final x = (gauche - decalageX) / echelle;
+  final y = (haut - decalageY) / echelle;
+  final largeur = (droite - gauche) / echelle;
+  final hauteur = (bas - haut) / echelle;
+  if (x <= 1 &&
+      y <= 1 &&
+      largeur >= tailleImage.width - 2 &&
+      hauteur >= tailleImage.height - 2) {
+    return null;
+  }
+  return Rect.fromLTWH(x, y, largeur, hauteur);
+}
+
 /// Fond proposé pour une story en texte, avec son nom, comme
 /// dans la maquette. Le nom se lit, la couleur se voit.
 class FondStoryTexte {
@@ -123,21 +190,6 @@ const policesStoryTexte = <PoliceStoryTexte>[
 /// Tailles du texte posé sur le fond : petit, moyen, grand.
 const taillesStoryTexte = <double>[18, 24, 32];
 
-/// Recadrage proposé pour une photo, ratio largeur sur hauteur.
-/// Null garde le format d'origine.
-class RecadrageStory {
-  const RecadrageStory(this.nom, this.ratio);
-  final String nom;
-  final double? ratio;
-}
-
-const recadragesStory = <RecadrageStory>[
-  RecadrageStory('Original', null),
-  RecadrageStory('Carré', 1),
-  RecadrageStory('Portrait', 4 / 5),
-  RecadrageStory('Écran', 9 / 16),
-];
-
 class CreationStoryPage extends StatefulWidget {
   const CreationStoryPage(
       {super.key,
@@ -167,6 +219,8 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
   String _mode = 'media';
   final _texteControleur = TextEditingController();
   final _legendeControleur = TextEditingController();
+  final _clePhoto = GlobalKey();
+  final _controleurRecadrage = TransformationController();
   int _fondIndex = 0;
   int _policeIndex = 0;
   int _tailleIndex = 1;
@@ -179,7 +233,6 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
   String? _apercuNom;
   String? _apercuChemin;
   bool _apercuEstVideo = false;
-  int _recadrageIndex = 0;
   VideoPlayerController? _controleurVideo;
   bool _videoPrete = false;
   bool _videoEnCours = false;
@@ -202,8 +255,6 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
       _selectionne != null || _apercuOctets != null || _audio != null;
   bool get _photoChoisie =>
       _mediaChoisi && _audio == null && !_apercuEstVideo;
-  double? get _ratioRecadrage =>
-      _photoChoisie ? recadragesStory[_recadrageIndex].ratio : null;
 
   @override
   void initState() {
@@ -215,6 +266,7 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
   void dispose() {
     _chronoAudio?.cancel();
     _abonnementNiveaux?.cancel();
+    _controleurRecadrage.dispose();
     _libererVideo();
     _enregistreur?.liberer();
     _texteControleur.dispose();
@@ -241,23 +293,23 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
       _apercuNom = null;
       _apercuChemin = null;
       _apercuEstVideo = false;
-      _recadrageIndex = 0;
       _legendeControleur.clear();
       _audio = null;
     });
+    _controleurRecadrage.value = Matrix4.identity();
     _libererVideo();
   }
 
   /// Retour à la galerie, ou à l'état vide sur le web.
   void _retirerMedia() {
     _libererVideo();
+    _controleurRecadrage.value = Matrix4.identity();
     setState(() {
       _selectionne = null;
       _apercuOctets = null;
       _apercuNom = null;
       _apercuChemin = null;
       _apercuEstVideo = false;
-      _recadrageIndex = 0;
       _legendeControleur.clear();
     });
   }
@@ -364,13 +416,13 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
         final extension =
             fichier.name.split('.').last.toLowerCase();
         _libererVideo();
+        _controleurRecadrage.value = Matrix4.identity();
         setState(() {
           _apercuOctets = octets;
           _apercuNom = fichier.name;
           _apercuChemin = null;
           _apercuEstVideo =
               ['mp4', 'mov', 'webm'].contains(extension);
-          _recadrageIndex = 0;
           _legendeControleur.clear();
           _audio = null;
         });
@@ -409,13 +461,13 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
     }
     final octets = await element.chargerOctets();
     if (octets == null || !mounted) return;
+    _controleurRecadrage.value = Matrix4.identity();
     setState(() {
       _selectionne = element;
       _apercuOctets = octets;
       _apercuNom = element.nom;
       _apercuChemin = null;
       _apercuEstVideo = false;
-      _recadrageIndex = 0;
       _legendeControleur.clear();
       _audio = null;
     });
@@ -470,6 +522,7 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
     setState(() {
       _enregistrement = true;
       _dureeAudio = Duration.zero;
+      _audio = null;
       _selectionne = null;
       _apercuOctets = null;
       _apercuNom = null;
@@ -500,6 +553,8 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
   bool get _peutPublier {
     if (_publicationEnCours) return false;
     if (_mode == 'texte') return _texteControleur.text.trim().isNotEmpty;
+    if (_mode == 'verset') return (_versetTexte ?? '').trim().isNotEmpty;
+    if (_mode == 'audio') return _audio != null;
     if (_audio != null) return true;
     if (_surWeb) return _apercuOctets != null;
     return _selectionne != null;
@@ -585,9 +640,11 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
   Future<void> _publier() async {
     if (!_peutPublier || _publicationEnCours) return;
     // Le clavier se ferme avant la capture, sinon le curseur
-    // du champ resterait dans l'image publiée.
+    // du champ resterait dans l'image publiée. Le délai laisse
+    // aussi le temps au clavier de se refermer, pour que la
+    // taille de l'aperçu soit celle du recadrage par pincement.
     FocusScope.of(context).unfocus();
-    await Future<void>.delayed(const Duration(milliseconds: 100));
+    await Future<void>.delayed(const Duration(milliseconds: 300));
     if (!mounted) return;
     setState(() => _publicationEnCours = true);
     try {
@@ -603,6 +660,16 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
           versetTexte: versetTexte,
           versetReference: versetReference,
         );
+      } else if (_mode == 'verset') {
+        final octets = await _capturerApercu();
+        if (octets == null) throw Exception('capture');
+        await widget.client.publierStory(
+          bytes: octets,
+          filename: 'story-verset.png',
+          type: 'photo',
+          versetTexte: versetTexte,
+          versetReference: versetReference,
+        );
       } else if (_audio != null) {
         final audio = _audio!;
         if (audio.octets.length > _tailleMaxAudio) throw Exception('trop lourd');
@@ -610,6 +677,7 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
           bytes: audio.octets,
           filename: 'story-audio.${extensionDepuisMime(audio.mime)}',
           type: 'audio',
+          contentType: audio.mime,
           versetTexte: versetTexte,
           versetReference: versetReference,
         );
@@ -638,10 +706,11 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
           final capture = await _capturerApercu();
           if (capture == null) throw Exception('capture');
           octets = await _encoderJpeg(capture);
-        } else if (_ratioRecadrage != null) {
-          octets = recadrerPhotoStory(octetsBruts, _ratioRecadrage!);
         } else {
-          octets = await compresserPhotoStory(octetsBruts);
+          final zone = _zoneRecadragePhoto(octetsBruts);
+          octets = zone == null
+              ? await compresserPhotoStory(octetsBruts)
+              : recadrerPhotoStoryZone(octetsBruts, zone);
         }
         final limite = element.estVideo ? _tailleMaxVideo : _tailleMaxPhoto;
         if (octets.length > limite) throw Exception('trop lourd');
@@ -673,7 +742,7 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
 
   /// Octets du média sur le web : légende posée sur la photo,
   /// donc capture de l'aperçu encodée en JPEG, sinon photo
-  /// recadrée ou telle quelle, vidéo telle quelle.
+  /// recadrée au pincement ou telle quelle, vidéo telle quelle.
   Future<Uint8List> _octetsMediaWeb() async {
     final octets = _apercuOctets!;
     if (_apercuEstVideo) return octets;
@@ -682,10 +751,23 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
       if (capture == null) throw Exception('capture');
       return _encoderJpeg(capture);
     }
-    if (_ratioRecadrage != null) {
-      return recadrerPhotoStory(octets, _ratioRecadrage!);
-    }
-    return octets;
+    final zone = _zoneRecadragePhoto(octets);
+    if (zone == null) return octets;
+    return recadrerPhotoStoryZone(octets, zone);
+  }
+
+  /// Zone de recadrage par pincement, en pixels de la photo,
+  /// ou null quand toute la photo est visible.
+  Rect? _zoneRecadragePhoto(Uint8List octets) {
+    final tailleBoite = _clePhoto.currentContext?.size;
+    if (tailleBoite == null) return null;
+    final image = img.decodeImage(octets);
+    if (image == null) return null;
+    return calculerZoneRecadrageStory(
+      tailleBoite: tailleBoite,
+      tailleImage: Size(image.width.toDouble(), image.height.toDouble()),
+      transformation: _controleurRecadrage.value,
+    );
   }
 
   Future<Uint8List> _encoderJpeg(Uint8List png) async {
@@ -713,6 +795,41 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
           icon: const Icon(Icons.close),
           onPressed: () => Navigator.of(context).pop(),
         ),
+        actions: [
+          TextButton(
+            onPressed: _modifierVerset,
+            style: TextButton.styleFrom(foregroundColor: Colors.white),
+            child: Text(
+              _versetTexte == null ? tr('+ Référence') : tr('Référence'),
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: FilledButton(
+              onPressed: _peutPublier ? _publier : null,
+              style: FilledButton.styleFrom(
+                backgroundColor: _or,
+                foregroundColor: _nuit,
+                disabledBackgroundColor: _or.withValues(alpha: 0.4),
+                disabledForegroundColor: _nuit.withValues(alpha: 0.5),
+              ),
+              child: _publicationEnCours
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        color: _nuit,
+                        strokeWidth: 2.5,
+                      ),
+                    )
+                  : Text(
+                      tr('Publier'),
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+            ),
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -720,9 +837,33 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
             child: Row(
               children: [
-                _CarteMode(icone: Icons.perm_media_outlined, libelle: tr('Photo ou vidéo'), actif: _mode == 'media', onTap: () => _changerMode('media')),
-                const SizedBox(width: 12),
-                _CarteMode(icone: Icons.text_fields_outlined, libelle: tr('Texte'), actif: _mode == 'texte', onTap: () => _changerMode('texte')),
+                _SegmentStory(
+                  icone: Icons.text_fields_outlined,
+                  libelle: tr('Texte'),
+                  actif: _mode == 'texte',
+                  onTap: () => _changerMode('texte'),
+                ),
+                const SizedBox(width: 8),
+                _SegmentStory(
+                  icone: Icons.perm_media_outlined,
+                  libelle: tr('Photo/Vidéo'),
+                  actif: _mode == 'media',
+                  onTap: () => _changerMode('media'),
+                ),
+                const SizedBox(width: 8),
+                _SegmentStory(
+                  icone: Icons.mic_outlined,
+                  libelle: tr('Audio'),
+                  actif: _mode == 'audio',
+                  onTap: () => _changerMode('audio'),
+                ),
+                const SizedBox(width: 8),
+                _SegmentStory(
+                  icone: Icons.menu_book_outlined,
+                  libelle: tr('Verset'),
+                  actif: _mode == 'verset',
+                  onTap: () => _changerMode('verset'),
+                ),
               ],
             ),
           ),
@@ -743,51 +884,103 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
           const SizedBox(height: 12),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton(
-                  onPressed: _peutPublier ? _publier : null,
-                  style: ElevatedButton.styleFrom(backgroundColor: _or, foregroundColor: _nuit),
-                  child: _publicationEnCours
-                      ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: _nuit, strokeWidth: 2.5))
-                      : Text(tr('Publier la story'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                ),
-              ),
-              if (!_peutPublier)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    _mode == 'texte'
-                        ? tr('Écris un texte pour publier.')
-                        : tr('Choisis une photo, une vidéo ou un audio pour publier.'),
-                    style: const TextStyle(color: _grisTexte, fontSize: 12),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
   /// Aperçu plein écran vivant : le texte se tape dessus, la
   /// photo choisie le remplit, l'audio s'y enregistre et s'y
-  /// écoute. Publier reste visible en bas, sans faire défiler.
+  /// écoute. Publier est dans la barre d'outils, en haut.
   Widget _apercu() {
     return RepaintBoundary(
       key: _cleApercu,
       child: Container(
         width: double.infinity,
         height: double.infinity,
-        color: _mode == 'texte' ? fondsStoryTexte[_fondIndex].couleur : _nuit,
-        child: _mode == 'texte' ? _apercuTexte() : _apercuMedia(),
+        color: _mode == 'texte' || _mode == 'verset'
+            ? fondsStoryTexte[_fondIndex].couleur
+            : _nuit,
+        child: switch (_mode) {
+          'texte' => _apercuTexte(),
+          'audio' => _enregistrement
+              ? _apercuEnregistrement()
+              : _audio != null
+                  ? _apercuAudio()
+                  : _apercuAudioVide(),
+          'verset' => _apercuVerset(),
+          _ => _apercuMedia(),
+        },
+      ),
+    );
+  }
+
+  /// Segment Verset : le verset en grand sur le fond, avec sa
+  /// référence, comme dans la maquette.
+  Widget _apercuVerset() {
+    final fond = fondsStoryTexte[_fondIndex];
+    final couleurTexte =
+        fond.couleur.computeLuminance() > 0.5 ? _nuit : Colors.white;
+    if (_versetTexte == null) {
+      return Center(
+        child: OutlinedButton.icon(
+          onPressed: _modifierVerset,
+          icon: const Icon(Icons.menu_book_outlined, color: Colors.white),
+          label: Text(
+            tr('Ajouter un verset'),
+            style: const TextStyle(color: Colors.white),
+          ),
+          style: OutlinedButton.styleFrom(
+            side: const BorderSide(color: Colors.white54),
+          ),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            '« ${_versetTexte!.trim()} »',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: couleurTexte,
+              fontSize: taillesStoryTexte[_tailleIndex],
+              fontWeight: FontWeight.w700,
+              fontFamily: policesStoryTexte[_policeIndex].famille,
+            ),
+          ),
+          if (_versetReference != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _versetReference!.trim(),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: _or,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Segment Audio, avant l'enregistrement : le micro attend.
+  Widget _apercuAudioVide() {
+    return const Padding(
+      padding: EdgeInsets.all(24),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.mic_outlined, color: _or, size: 48),
+          SizedBox(height: 16),
+          Text(
+            'Touche le micro pour enregistrer.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white, fontSize: 15),
+          ),
+        ],
       ),
     );
   }
@@ -804,7 +997,7 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
               controller: _texteControleur,
               expands: true,
               maxLines: null,
-              maxLength: 280,
+              maxLength: 140,
               textAlign: TextAlign.center,
               textAlignVertical: TextAlignVertical.center,
               style: TextStyle(
@@ -866,8 +1059,6 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
   }
 
   Widget _apercuMedia() {
-    if (_audio != null) return _apercuAudio();
-    if (_enregistrement) return _apercuEnregistrement();
     if (_selectionne != null || _apercuOctets != null) {
       return _apercuEstVideo ? _apercuVideo() : _apercuPhoto();
     }
@@ -949,44 +1140,48 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
   }
 
   Widget _apercuPhoto() {
-    final ratio = _ratioRecadrage;
     final image = Image.memory(_apercuOctets!, fit: BoxFit.cover);
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (ratio == null)
-          SizedBox.expand(child: image)
-        else
-          Center(child: AspectRatio(aspectRatio: ratio, child: image)),
-        // Légende posée sur la photo, comme le texte sur le fond.
-        Positioned.fill(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: TextField(
-              controller: _legendeControleur,
-              expands: true,
-              maxLines: null,
-              maxLength: 140,
-              textAlign: TextAlign.center,
-              textAlignVertical: TextAlignVertical.center,
-              style: const TextStyle(
-                color: Colors.white,
+        // Recadrage par pincement, maquette story : la photo se
+        // zoome et se déplace sous les doigts, la zone visible
+        // est celle qui part à la publication.
+        InteractiveViewer(
+          key: _clePhoto,
+          transformationController: _controleurRecadrage,
+          minScale: 1,
+          maxScale: 4,
+          child: SizedBox.expand(child: image),
+        ),
+        // Légende posée sur la photo, en bas : le reste de la
+        // photo reste libre pour le pincement.
+        Positioned(
+          left: 24,
+          right: 24,
+          bottom: 96,
+          child: TextField(
+            controller: _legendeControleur,
+            maxLines: 3,
+            maxLength: 140,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+              shadows: [Shadow(blurRadius: 6, color: Colors.black54)],
+            ),
+            decoration: InputDecoration(
+              hintText: tr('Ajoute une légende'),
+              hintStyle: TextStyle(
+                color: Colors.white.withValues(alpha: 0.7),
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
-                shadows: [Shadow(blurRadius: 6, color: Colors.black54)],
               ),
-              decoration: InputDecoration(
-                hintText: tr('Ajoute une légende'),
-                hintStyle: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.7),
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                ),
-                border: InputBorder.none,
-                counterText: '',
-              ),
-              onChanged: (_) => setState(() {}),
+              border: InputBorder.none,
+              counterText: '',
             ),
+            onChanged: (_) => setState(() {}),
           ),
         ),
         if (_versetTexte != null)
@@ -1152,10 +1347,12 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
     );
   }
 
-  /// Commandes sous l'aperçu, en rangées défilantes : rien ne
-  /// déborde, Publier reste visible en bas.
+  /// Commandes sous l'aperçu, par segment : fonds, polices et
+  /// tailles pour Texte et Verset, micro pour Audio, choix du
+  /// média et aide au pincement pour Photo/Vidéo. Le verset se
+  /// joint par « + Référence », dans la barre d'outils.
   Widget _commandes() {
-    if (_mode == 'texte') {
+    if (_mode == 'texte' || _mode == 'verset') {
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1192,14 +1389,49 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
               actif: _tailleIndex == 2,
               onTap: () => setState(() => _tailleIndex = 2),
             ),
-            _Puce(
-              libelle: _versetTexte == null
-                  ? tr('Ajouter un verset')
-                  : tr('Modifier le verset'),
-              actif: _versetTexte != null,
-              onTap: _modifierVerset,
-            ),
+            if (_mode == 'verset')
+              _Puce(
+                libelle: tr('Modifier le verset'),
+                actif: _versetTexte != null,
+                onTap: _modifierVerset,
+              ),
           ]),
+        ],
+      );
+    }
+    if (_mode == 'audio') {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _rangee([
+            OutlinedButton.icon(
+              onPressed: _basculerEnregistrement,
+              icon: Icon(
+                _enregistrement
+                    ? Icons.stop_circle_outlined
+                    : Icons.mic_outlined,
+              ),
+              label: Text(
+                _enregistrement
+                    ? tr('Arrêter (${_dureeTexte(_dureeAudio)})')
+                    : _audio == null
+                        ? tr('Enregistrer un audio')
+                        : tr('Réenregistrer'),
+              ),
+            ),
+            if (_audio != null)
+              TextButton.icon(
+                onPressed: () => setState(() => _audio = null),
+                icon: const Icon(Icons.delete_outlined),
+                label: Text(tr('Retirer l’audio')),
+              ),
+          ]),
+          const SizedBox(height: 8),
+          Text(
+            tr('Audio 60 s au plus.'),
+            style: const TextStyle(color: _grisTexte, fontSize: 12),
+          ),
         ],
       );
     }
@@ -1208,28 +1440,11 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _rangee([
-          OutlinedButton.icon(
-            onPressed: _basculerEnregistrement,
-            icon: Icon(
-              _enregistrement ? Icons.stop_circle_outlined : Icons.mic_outlined,
-            ),
-            label: Text(
-              _enregistrement
-                  ? tr('Arrêter (${_dureeTexte(_dureeAudio)})')
-                  : tr('Enregistrer un audio'),
-            ),
-          ),
           if (_surWeb && _apercuOctets == null && _audio == null)
             OutlinedButton.icon(
               onPressed: _choisirFichier,
               icon: const Icon(Icons.photo_library_outlined),
               label: Text(tr('Choisir dans la galerie')),
-            ),
-          if (_audio != null)
-            TextButton.icon(
-              onPressed: () => setState(() => _audio = null),
-              icon: const Icon(Icons.delete_outlined),
-              label: Text(tr('Retirer l’audio')),
             ),
           if (_selectionne != null || _apercuOctets != null)
             TextButton.icon(
@@ -1237,24 +1452,13 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
               icon: const Icon(Icons.refresh_outlined),
               label: Text(tr('Changer')),
             ),
-          _Puce(
-            libelle: _versetTexte == null
-                ? tr('Ajouter un verset')
-                : tr('Modifier le verset'),
-            actif: _versetTexte != null,
-            onTap: _modifierVerset,
-          ),
         ]),
         if (_photoChoisie) ...[
           const SizedBox(height: 8),
-          _rangee([
-            for (var i = 0; i < recadragesStory.length; i++)
-              _Puce(
-                libelle: recadragesStory[i].nom,
-                actif: _recadrageIndex == i,
-                onTap: () => setState(() => _recadrageIndex = i),
-              ),
-          ]),
+          Text(
+            tr('Pince la photo pour recadrer.'),
+            style: const TextStyle(color: _grisTexte, fontSize: 12),
+          ),
         ],
         if (_surWeb) ...[
           const SizedBox(height: 8),
@@ -1343,8 +1547,12 @@ class _Puce extends StatelessWidget {
   }
 }
 
-class _CarteMode extends StatelessWidget {
-  const _CarteMode({required this.icone, required this.libelle, required this.actif, required this.onTap});
+class _SegmentStory extends StatelessWidget {
+  const _SegmentStory(
+      {required this.icone,
+      required this.libelle,
+      required this.actif,
+      required this.onTap});
 
   final IconData icone;
   final String libelle;
@@ -1358,18 +1566,29 @@ class _CarteMode extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
         child: Container(
-          height: 76,
+          height: 64,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
             color: actif ? _or.withValues(alpha: 0.15) : Colors.white,
-            border: Border.all(color: actif ? _or : const Color(0xFFE4E7EF), width: actif ? 2 : 1),
+            border: Border.all(
+                color: actif ? _or : const Color(0xFFE4E7EF),
+                width: actif ? 2 : 1),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icone, color: actif ? _nuit : _grisTexte, size: 26),
-              const SizedBox(height: 4),
-              Text(libelle, style: TextStyle(color: actif ? _nuit : _grisTexte, fontWeight: FontWeight.w700)),
+              Icon(icone, color: actif ? _nuit : _grisTexte, size: 22),
+              const SizedBox(height: 2),
+              Text(
+                libelle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: actif ? _nuit : _grisTexte,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 11,
+                ),
+              ),
             ],
           ),
         ),

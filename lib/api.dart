@@ -14,6 +14,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_session.dart';
@@ -1035,10 +1036,14 @@ class ApiClient {
   /// telle quelle). Réservé aux administrateurs côté serveur.
   /// Verset facultatif, texte et référence, stockés sur la story
   /// pour la lecture à voix haute dans la visionneuse.
+  /// Type MIME explicite du fichier, piège 415, 28 nov. 2026 :
+  /// sans lui, chaque MP4 part en audio/mp4 par défaut, et le
+  /// serveur le refuse quand sa marque n'est pas M4A ou M4B.
   Future<Map<String, dynamic>> publierStory(
       {required List<int> bytes,
       required String filename,
       required String type,
+      String? contentType,
       String? etablissementId,
       String? versetTexte,
       String? versetReference}) async {
@@ -1055,8 +1060,13 @@ class ApiClient {
       if (versetReference != null && versetReference.trim().isNotEmpty) {
         req.fields['verset_reference'] = versetReference.trim();
       }
-      req.files.add(
-          http.MultipartFile.fromBytes('fichier', bytes, filename: filename));
+      req.files.add(http.MultipartFile.fromBytes(
+        'fichier',
+        bytes,
+        filename: filename,
+        contentType:
+            contentType == null ? null : MediaType.parse(contentType),
+      ));
       return req.send().timeout(const Duration(seconds: 120));
     }
 
@@ -2641,6 +2651,13 @@ class ApiClient {
     String? etablissementId,
     String? imageId,
     DateTime? programmeeLe,
+    String? categorie,
+    bool? epingle,
+    bool? brouillon,
+    String? audience,
+    DateTime? dateEvenement,
+    String? lieuEvenement,
+    bool? notifier,
   }) async {
     return _post('/admin/actualites', {
       'titre': titre,
@@ -2649,6 +2666,15 @@ class ApiClient {
         'etablissement_id': etablissementId,
       if (imageId != null && imageId.isNotEmpty) 'image_id': imageId,
       if (programmeeLe != null) 'programmee_le': programmeeLe.toIso8601String(),
+      if (categorie != null) 'categorie': categorie,
+      if (epingle != null) 'epingle': epingle,
+      if (brouillon != null) 'brouillon': brouillon,
+      if (audience != null) 'audience': audience,
+      if (dateEvenement != null)
+        'date_evenement': dateEvenement.toIso8601String(),
+      if (lieuEvenement != null && lieuEvenement.isNotEmpty)
+        'lieu_evenement': lieuEvenement,
+      if (notifier != null) 'notifier': notifier,
     });
   }
 
@@ -2826,7 +2852,14 @@ class ApiClient {
       String? texte,
       String? imageId,
       DateTime? programmeeLe,
-      bool annulerProgrammation = false}) async {
+      bool annulerProgrammation = false,
+      String? categorie,
+      bool? epingle,
+      bool? brouillon,
+      String? audience,
+      DateTime? dateEvenement,
+      String? lieuEvenement,
+      bool? notifier}) async {
     await _put('/admin/actualites/$id', {
       if (titre != null) 'titre': titre,
       if (texte != null) 'texte': texte,
@@ -2835,6 +2868,15 @@ class ApiClient {
         'programmee_le': null
       else if (programmeeLe != null)
         'programmee_le': programmeeLe.toIso8601String(),
+      if (categorie != null) 'categorie': categorie,
+      if (epingle != null) 'epingle': epingle,
+      if (brouillon != null) 'brouillon': brouillon,
+      if (audience != null) 'audience': audience,
+      if (dateEvenement != null)
+        'date_evenement': dateEvenement.toIso8601String(),
+      if (lieuEvenement != null && lieuEvenement.isNotEmpty)
+        'lieu_evenement': lieuEvenement,
+      if (notifier != null) 'notifier': notifier,
     });
   }
 
@@ -3140,6 +3182,11 @@ class ApiClient {
   Future<Map<String, dynamic>> annulerPresence(String presenceId) =>
       _post('/presences/$presenceId/annuler', {});
   Future<List<Map<String, dynamic>>> fetchPresences() => _list('/presences');
+
+  /// Mes présences, 28 nov. 2026 : la liste de mes présences,
+  /// nom et date de l'activité, méthode et statut.
+  Future<List<Map<String, dynamic>>> fetchMesPresences() =>
+      _list('/moi/presences');
 
   // Espace parent, 8 nov. 2026 : lien parent-enfant (demande puis
   // validation par un responsable), tableau de bord « Mes enfants »
@@ -4066,6 +4113,37 @@ class ApiClient {
   Future<Map<String, dynamic>> retirerMatiereSuivi(
           String suiviId, String matiereId) =>
       _delete('/admin/suivis-scolaires/$suiviId/matieres/$matiereId');
+
+  /// Absences scolaires d'un suivi, 28 nov. 2026.
+  Future<List<Map<String, dynamic>>> fetchAbsencesSuivi(String suiviId) =>
+      _list('/admin/suivis-scolaires/$suiviId/absences');
+
+  Future<List<Map<String, dynamic>>> fetchMesAbsencesSuivi(
+          String suiviId) =>
+      _list('/moi/suivis-scolaires/$suiviId/absences');
+
+  Future<Map<String, dynamic>> enregistrerAbsenceSuivi(
+          String suiviId, Map<String, dynamic> corps) =>
+      _post('/admin/suivis-scolaires/$suiviId/absences', corps);
+
+  Future<Map<String, dynamic>> retirerAbsenceSuivi(
+          String suiviId, String absenceId) =>
+      _delete('/admin/suivis-scolaires/$suiviId/absences/$absenceId');
+
+  /// Notes par devoir et interrogation d'un suivi, 28 nov. 2026.
+  Future<List<Map<String, dynamic>>> fetchNotesSuivi(String suiviId) =>
+      _list('/admin/suivis-scolaires/$suiviId/notes');
+
+  Future<List<Map<String, dynamic>>> fetchMesNotesSuivi(String suiviId) =>
+      _list('/moi/suivis-scolaires/$suiviId/notes');
+
+  Future<Map<String, dynamic>> enregistrerNoteSuivi(
+          String suiviId, Map<String, dynamic> corps) =>
+      _post('/admin/suivis-scolaires/$suiviId/notes', corps);
+
+  Future<Map<String, dynamic>> retirerNoteSuivi(
+          String suiviId, String noteId) =>
+      _delete('/admin/suivis-scolaires/$suiviId/notes/$noteId');
   // Carte 126 tranche 6, 11 nov. 2026 : nominations actives du
   // membre, pour la rubrique « Mes responsabilités ».
   Future<List<Map<String, dynamic>>> fetchMesNominations() =>
@@ -4311,6 +4389,40 @@ class ApiClient {
           http.MultipartFile.fromBytes('fichier', bytes, filename: filename));
       // Par le client injecté, pas par le client HTTP réel, pour
       // que les tests puissent fournir un client factice.
+      return _client.send(req).timeout(const Duration(seconds: 120));
+    }
+
+    var res = await send(_accessToken);
+    if (res.statusCode == 401 &&
+        _refreshToken != null &&
+        await refreshAccess()) {
+      res = await send(_accessToken);
+    }
+    final body = await res.stream.bytesToString();
+    if (res.statusCode < 200 || res.statusCode >= 300)
+      throw _error(res.statusCode, body, entetes: res.headers);
+    final data = jsonDecode(body);
+    if (data is Map<String, dynamic>) return data;
+    return {'data': data};
+  }
+
+  /// Pièce jointe, 28 nov. 2026 : même modèle que le vocal,
+  /// POST /messagerie/conversations/:id/messages/fichier, image,
+  /// PDF ou Word, 10 Mo au plus côté serveur, 503 sans R2.
+  Future<Map<String, dynamic>> envoyerMessageFichier(
+    String conversationId, {
+    required List<int> bytes,
+    required String filename,
+  }) async {
+    Future<http.StreamedResponse> send(String? token) async {
+      final req = http.MultipartRequest(
+        'POST',
+        Uri.parse(
+            '$kApiBaseUrl/messagerie/conversations/$conversationId/messages/fichier'),
+      );
+      if (token != null) req.headers['Authorization'] = 'Bearer $token';
+      req.files.add(
+          http.MultipartFile.fromBytes('fichier', bytes, filename: filename));
       return _client.send(req).timeout(const Duration(seconds: 120));
     }
 
