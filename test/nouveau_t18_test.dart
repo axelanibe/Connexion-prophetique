@@ -223,7 +223,8 @@ class FauxServiceT18 implements ServiceT18 {
       true;
 
   @override
-  Future<String?> televerserAudio(List<int> octets, String nomFichier) async => null;
+  Future<String?> televerserAudio(List<int> octets, String nomFichier) async =>
+      null;
 
   @override
   Future<bool> modifierActualite(
@@ -807,8 +808,7 @@ class FauxServiceT18 implements ServiceT18 {
       true;
 
   @override
-  Future<bool> retirerMatiereSuivi(
-          String suiviId, String matiereId) async =>
+  Future<bool> retirerMatiereSuivi(String suiviId, String matiereId) async =>
       true;
 
   @override
@@ -821,13 +821,11 @@ class FauxServiceT18 implements ServiceT18 {
       true;
 
   @override
-  Future<bool> retirerAbsenceSuivi(
-          String suiviId, String absenceId) async =>
+  Future<bool> retirerAbsenceSuivi(String suiviId, String absenceId) async =>
       true;
 
   @override
-  Future<List<NoteDevoir>> chargerNotesSuivi(String suiviId) async =>
-      const [];
+  Future<List<NoteDevoir>> chargerNotesSuivi(String suiviId) async => const [];
 
   @override
   Future<bool> enregistrerNoteSuivi(
@@ -835,8 +833,7 @@ class FauxServiceT18 implements ServiceT18 {
       true;
 
   @override
-  Future<bool> retirerNoteSuivi(String suiviId, String noteId) async =>
-      true;
+  Future<bool> retirerNoteSuivi(String suiviId, String noteId) async => true;
 
   @override
   List<PlanningResponsable> plannings = const [];
@@ -1003,11 +1000,16 @@ void main() {
       await voir(tester, 'Gérer les membres');
       // Point 7, salve 28 nov. 2026 : une seule entrée
       // Actualités, le bouton Publier vit dans la liste.
-      expect(find.text('Publier une actualité'), findsNothing);
+      // Maquette appliquée, 29 nov. 2026 : l'action rapide
+      // « Publier une actualité » est aussi en haut, comme sur
+      // l'accueil admin, ce n'est pas une entrée de plus.
+      expect(find.text('Publier une actualité'), findsOneWidget);
       await voir(tester, 'Actualités');
       await tester.tap(find.text('Actualités'));
       await tester.pumpAndSettle();
-      expect(find.text('Publier une actualité'), findsOneWidget);
+      // La page poussée a son propre bouton, l'action de la
+      // page dessous reste dans l'arbre, donc deux au total.
+      expect(find.text('Publier une actualité'), findsWidgets);
     });
 
     testWidgets('entrées Quotidien et Gouvernance et réglages', (tester) async {
@@ -1029,6 +1031,9 @@ void main() {
       for (final entree in [
         'Comptabilité',
         'Actualités',
+        // Maquette appliquée, 29 nov. 2026 : la liste de
+        // gestion des annonces audio, Retirer et Reprogrammer.
+        'Annonces audio',
         // Point 7, salve 28 nov. 2026 : une seule entrée Camp,
         // avec Prochain camp, Inscriptions et Badges dedans.
         'Camp',

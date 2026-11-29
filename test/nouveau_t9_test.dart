@@ -307,20 +307,36 @@ void main() {
   });
 
   testWidgets('chaîne de prière, 3 temps nommés et Rejoindre', (tester) async {
+    // Fenêtre haute : les 24 tuiles tiennent à l'écran, sans
+    // quoi celles du bas ne sont pas construites.
+    tester.view.physicalSize = const Size(800, 5000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
     final service = _FauxServiceT9();
     await tester.pumpWidget(
       MaterialApp(home: Scaffold(body: PageChainePriere(service: service))),
     );
     await tester.pumpAndSettle();
-    expect(find.text('0 temps couverts sur 3'), findsOneWidget);
+    // Maquette appliquée, 29 nov. 2026 : 24 heures en tuiles,
+    // compteur sur 24, le faux a un créneau pris, 8 h.
+    expect(find.text('1 temps couverts sur 24'), findsOneWidget);
     expect(find.text('Prière du matin, 05 h – 06 h'), findsOneWidget);
     expect(find.text('Prière de midi, 12 h – 13 h'), findsOneWidget);
     expect(find.text('Prière du soir, 21 h – 22 h'), findsOneWidget);
-    await tester.tap(find.text('Rejoindre').first);
+    expect(find.text('08 h – 09 h'), findsOneWidget);
+    // Rejoindre sur la tuile du matin, pas la première tuile.
+    final tuileMatin = find.ancestor(
+      of: find.text('Prière du matin, 05 h – 06 h'),
+      matching: find.byType(Card),
+    );
+    await tester.tap(
+      find.descendant(of: tuileMatin, matching: find.text('Rejoindre')),
+    );
     await tester.pumpAndSettle();
     expect(service.monCreneau, isNotNull);
     expect(service.monCreneau!.heure, 5);
-    expect(find.text('Mon temps : Prière du matin'), findsOneWidget);
+    expect(
+        find.text('Mon temps : Prière du matin, 05 h – 06 h'), findsOneWidget);
   });
 
   testWidgets('suivi, demandes, parrain et envoi', (tester) async {

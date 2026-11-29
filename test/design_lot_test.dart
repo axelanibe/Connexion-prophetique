@@ -177,7 +177,10 @@ void main() {
     await tester.tap(find.text('Prendre ce créneau'));
     await tester.pumpAndSettle();
     expect(service.monCreneau?.heure, 0);
-    expect(find.textContaining('Mon temps'), findsOneWidget);
+    // Maquette appliquée, 29 nov. 2026 : l'heure 0 h a sa
+    // tuile, dont le sous-titre est aussi « Mon temps », le
+    // bandeau seul porte la plage complète.
+    expect(find.text('Mon temps : 00 h – 01 h'), findsOneWidget);
   });
 
   testWidgets('opportunité : aucune offre, état vide avec la loupe',
