@@ -130,6 +130,40 @@ class FauxServiceT18 implements ServiceT18 {
       true;
 
   @override
+  Future<bool> refuserPaiement(String id, {String? motif}) async => true;
+
+  @override
+  Future<bool> reintegrerPaiement(String id) async => true;
+
+  @override
+  Future<Map<String, dynamic>?> toutValiderPaiements() async =>
+      {'valides': 0, 'total': 0, 'echecs': []};
+
+  @override
+  Future<FicheCampEspeces?> resoudreCampEspeces(
+    String code, {
+    String? evenementId,
+  }) async =>
+      null;
+
+  @override
+  Future<Map<String, dynamic>?> encaisserCampEspeces({
+    required String code,
+    String? evenementId,
+    required bool total,
+  }) async =>
+      null;
+
+  @override
+  Future<Map<String, dynamic>?> encaisserCarteEspeces(
+    String matricule,
+  ) async =>
+      null;
+
+  @override
+  Future<List<int>> telechargerRecu(String reference) async => [];
+
+  @override
   Map<String, dynamic> totauxPaiements = const {};
 
   @override
