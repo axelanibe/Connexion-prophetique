@@ -61,6 +61,7 @@ class PaiementAdmin {
     this.matricule = '',
     this.beneficiaireNom = '',
     this.waveTransactionId = '',
+    this.motifRefus = '',
   });
   final String id;
   final String reference;
@@ -74,6 +75,9 @@ class PaiementAdmin {
   final String beneficiaireNom;
   final String waveTransactionId;
 
+  /// Motif du refus, lot scanner 29 nov. 2026.
+  final String motifRefus;
+
   factory PaiementAdmin.depuisJson(Map<String, dynamic> j) => PaiementAdmin(
         id: (j['id'] ?? '').toString(),
         reference: (j['reference'] ?? '').toString(),
@@ -86,6 +90,7 @@ class PaiementAdmin {
         matricule: (j['matricule'] ?? '').toString(),
         beneficiaireNom: (j['beneficiaire_membre_nom'] ?? '').toString(),
         waveTransactionId: (j['wave_transaction_id'] ?? '').toString(),
+        motifRefus: (j['motif_refus'] ?? '').toString(),
       );
 
   String get libelle {
@@ -233,6 +238,12 @@ class EvenementAdmin {
     this.etablissementId = '',
     this.etablissementNom = '',
     this.estKairos = false,
+    this.type = 'camp',
+    this.dateFin,
+    this.datesTexte = '',
+    this.description = '',
+    this.pays = '',
+    this.imageId = '',
   });
   final String id;
   final String nom;
@@ -244,6 +255,15 @@ class EvenementAdmin {
   final String etablissementNom;
   final bool estKairos;
 
+  /// Champs d'édition, écran admin « Activités à venir »,
+  /// lot scanner 29 nov. 2026.
+  final String type;
+  final DateTime? dateFin;
+  final String datesTexte;
+  final String description;
+  final String pays;
+  final String imageId;
+
   factory EvenementAdmin.depuisJson(Map<String, dynamic> j) => EvenementAdmin(
         id: (j['id'] ?? '').toString(),
         nom: (j['nom'] ?? '').toString(),
@@ -254,6 +274,12 @@ class EvenementAdmin {
         etablissementId: (j['etablissement_id'] ?? '').toString(),
         etablissementNom: (j['etablissement_nom'] ?? '').toString(),
         estKairos: j['est_kairos'] == true,
+        type: (j['type'] ?? 'camp').toString(),
+        dateFin: DateTime.tryParse((j['date_fin'] ?? '').toString()),
+        datesTexte: (j['dates_texte'] ?? '').toString(),
+        description: (j['description'] ?? '').toString(),
+        pays: (j['pays'] ?? '').toString(),
+        imageId: (j['image_id'] ?? '').toString(),
       );
 
   /// Le prochain camp : le premier événement à venir, sinon le
@@ -271,6 +297,57 @@ class EvenementAdmin {
         .compareTo(a.dateDebut ?? DateTime(2000)));
     return passes.first;
   }
+}
+
+/// Fiche de l'inscrit au camp, résolue par le scanner QR espèces,
+/// lot scanner 29 nov. 2026 : POST /admin/paiements/camp-resoudre.
+class FicheCampEspeces {
+  const FicheCampEspeces({
+    required this.nomComplet,
+    required this.matricule,
+    this.badgeId = '',
+    required this.evenementId,
+    this.campNom = '',
+    this.tarifFcfa = 0,
+    this.versementsValides = 0,
+    this.montantPaye = 0,
+    this.montantRestant = 0,
+    this.prochainVersementNumero,
+    this.prochainVersementMontant,
+    this.versementEnAttente = false,
+  });
+  final String nomComplet;
+  final String matricule;
+  final String badgeId;
+  final String evenementId;
+  final String campNom;
+  final int tarifFcfa;
+  final int versementsValides;
+  final int montantPaye;
+  final int montantRestant;
+  final int? prochainVersementNumero;
+  final int? prochainVersementMontant;
+
+  /// Vrai quand un versement est déjà en attente de validation.
+  final bool versementEnAttente;
+
+  factory FicheCampEspeces.depuisJson(Map<String, dynamic> j) =>
+      FicheCampEspeces(
+        nomComplet: (j['nom_complet'] ?? '').toString(),
+        matricule: (j['matricule'] ?? '').toString(),
+        badgeId: (j['badge_id'] ?? '').toString(),
+        evenementId: (j['evenement_id'] ?? '').toString(),
+        campNom: (j['camp_nom'] ?? '').toString(),
+        tarifFcfa: (j['tarif_fcfa'] as num?)?.toInt() ?? 0,
+        versementsValides: (j['versements_valides'] as num?)?.toInt() ?? 0,
+        montantPaye: (j['paye'] as num?)?.toInt() ?? 0,
+        montantRestant: (j['restant'] as num?)?.toInt() ?? 0,
+        prochainVersementNumero:
+            (j['prochain_numero'] as num?)?.toInt(),
+        prochainVersementMontant:
+            (j['prochain_montant'] as num?)?.toInt(),
+        versementEnAttente: j['en_attente'] != null,
+      );
 }
 
 /// Une inscription à un camp, GET /admin/inscriptions.

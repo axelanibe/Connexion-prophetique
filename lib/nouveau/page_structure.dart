@@ -976,6 +976,7 @@ class PageEspaceStructure extends StatefulWidget {
     this.serviceT14,
     this.serviceT18,
     this.onOuvrirCamps,
+    this.onEvenementsModifies,
     this.poussee = false,
   });
   final ServiceT9 service;
@@ -989,6 +990,9 @@ class PageEspaceStructure extends StatefulWidget {
 
   /// Ouverture de la destination Camps, pour « Prochain camp ».
   final VoidCallback? onOuvrirCamps;
+
+  /// Rechargement de l'accueil après une modification des activités.
+  final VoidCallback? onEvenementsModifies;
 
   /// Vrai quand la page est poussée depuis la page Structure :
   /// une AppBar avec flèche retour s'affiche alors. En
@@ -1179,6 +1183,7 @@ class _PageEspaceStructureState extends State<PageEspaceStructure> {
           PageCampAdmin(
             service: service,
             onOuvrirCamps: widget.onOuvrirCamps,
+            onEvenementsModifies: widget.onEvenementsModifies,
           ),
         ),
         (

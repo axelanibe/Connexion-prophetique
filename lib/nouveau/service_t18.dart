@@ -36,6 +36,40 @@ abstract class ServiceT18 {
     String? waveTransactionId,
     String? moyen,
   });
+
+  /// Refus d'un paiement en attente, avec motif, lot scanner
+  /// 29 nov. 2026. La route existe, elle n'était branchée nulle part.
+  Future<bool> refuserPaiement(String id, {String? motif});
+
+  /// Réintégration d'un paiement refusé, lot scanner 29 nov. 2026.
+  Future<bool> reintegrerPaiement(String id);
+
+  /// Validation de tous les paiements en attente, un par un côté
+  /// serveur, lot scanner 29 nov. 2026. Renvoie les compteurs.
+  Future<Map<String, dynamic>?> toutValiderPaiements();
+
+  /// Fiche de l'inscrit au camp, depuis le pass scanné ou le
+  /// matricule, lot scanner 29 nov. 2026. Lecture seule.
+  Future<FicheCampEspeces?> resoudreCampEspeces(
+    String code, {
+    String? evenementId,
+  });
+
+  /// Encaissement espèces d'un versement de camp, lot scanner
+  /// 29 nov. 2026. Renvoie la réponse du serveur, référence incluse.
+  Future<Map<String, dynamic>?> encaisserCampEspeces({
+    required String code,
+    String? evenementId,
+    required bool total,
+  });
+
+  /// Encaissement espèces de la carte de membre, 1 000 FCFA,
+  /// lot scanner 29 nov. 2026.
+  Future<Map<String, dynamic>?> encaisserCarteEspeces(String matricule);
+
+  /// Reçu de caisse (facture PDF) d'un paiement confirmé, lot
+  /// scanner 29 nov. 2026. Lève ApiException, 409 avant validation.
+  Future<List<int>> telechargerRecu(String reference);
   Map<String, dynamic> get totauxPaiements;
   Future<void> chargerTotauxPaiements();
   int get nbEnLigne;
@@ -457,6 +491,88 @@ class ServiceT18Reel implements ServiceT18 {
       return false;
     }
   }
+
+  @override
+  Future<bool> refuserPaiement(String id, {String? motif}) async {
+    try {
+      await _api.refuseAdminPayment(id, motif: motif);
+      await chargerPaiementsEnAttente();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> reintegrerPaiement(String id) async {
+    try {
+      await _api.reintegrerAdminPayment(id);
+      await chargerPaiementsEnAttente();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>?> toutValiderPaiements() async {
+    try {
+      final r = await _api.toutValiderAdmin();
+      await chargerPaiementsEnAttente();
+      await chargerTotauxPaiements();
+      return r;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<FicheCampEspeces?> resoudreCampEspeces(
+    String code, {
+    String? evenementId,
+  }) async {
+    try {
+      final j = await _api.resoudreCampEspeces(
+        code,
+        evenementId: evenementId,
+      );
+      return FicheCampEspeces.depuisJson(j);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>?> encaisserCampEspeces({
+    required String code,
+    String? evenementId,
+    required bool total,
+  }) async {
+    try {
+      return await _api.encaisserCampEspeces(
+        code: code,
+        evenementId: evenementId,
+        total: total,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>?> encaisserCarteEspeces(
+    String matricule,
+  ) async {
+    try {
+      return await _api.encaisserCarteEspeces(matricule);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<List<int>> telechargerRecu(String reference) =>
+      _api.downloadFactureAdmin(reference);
 
   @override
   Map<String, dynamic> totauxPaiements = const {};

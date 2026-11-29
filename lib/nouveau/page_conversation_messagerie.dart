@@ -402,6 +402,7 @@ class _PageConversationMessagerieState
       backgroundColor: PaletteNouvelle.papier,
       appBar: AppBar(
         backgroundColor: Colors.white,
+        foregroundColor: PaletteNouvelle.bleuNuit,
         elevation: 1,
         leading: IconButton(
           tooltip: 'Retour',

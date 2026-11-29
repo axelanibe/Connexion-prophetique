@@ -76,6 +76,7 @@ class _PageEnregistrementsConnexionState
       backgroundColor: PaletteNouvelle.papier,
       appBar: AppBar(
         backgroundColor: Colors.white,
+        foregroundColor: PaletteNouvelle.bleuNuit,
         elevation: 1,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: PaletteNouvelle.bleuNuit),

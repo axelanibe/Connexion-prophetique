@@ -45,6 +45,7 @@ import 'page_demarche.dart';
 import 'page_don_entraide.dart';
 import 'page_croissance.dart';
 import 'page_resultats_scolaires.dart';
+import 'page_scanner_presence.dart';
 import 'page_mes_presences.dart';
 import 'page_documents.dart';
 import 'page_fonctions.dart';
@@ -58,6 +59,7 @@ import 'page_opportunite.dart';
 import 'page_parole.dart';
 import 'page_profil.dart';
 import 'page_election_membre.dart';
+import 'page_espace_admin.dart';
 import 'page_etablissements.dart';
 import 'page_structure.dart';
 import 'page_suivi.dart';
@@ -520,6 +522,9 @@ class _RacineNouvelleState extends State<RacineNouvelle>
 
   void _ouvrirAssistant() {
     final prenom = (widget.membre?.name ?? '').split(' ').firstOrNull ?? '';
+    // Raccourcis de la structure, maquette scanner 29 nov. 2026.
+    final estAdmin =
+        api.role == 'admin_general' || api.role == 'admin_etablissement';
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -529,6 +534,29 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       builder: (_) => FeuilleAssistant(
         service: _serviceAssistant,
         prenomMembre: prenom.isEmpty ? null : prenom,
+        estAdmin: estAdmin,
+        onVoirAValider: !estAdmin
+            ? null
+            : () {
+                Navigator.of(context).pop();
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        PageComptabiliteAdmin(service: _serviceT18),
+                  ),
+                );
+              },
+        onScannerQr: !estAdmin
+            ? null
+            : () {
+                Navigator.of(context).pop();
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        PageScannerPresence(service: _serviceT18),
+                  ),
+                );
+              },
       ),
     );
   }
@@ -714,7 +742,8 @@ class _RacineNouvelleState extends State<RacineNouvelle>
           service: _serviceT9,
           serviceT14: _serviceT14,
           serviceT18: _serviceT18,
-          onOuvrirCamps: () => _ouvrirDestination(DestinationNouvelle.camps)),
+          onOuvrirCamps: () => _ouvrirDestination(DestinationNouvelle.camps),
+          onEvenementsModifies: _chargerActivites),
       structure: PageStructure(
         service: _serviceT9,
         serviceT14: _serviceT14,
