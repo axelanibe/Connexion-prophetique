@@ -5451,7 +5451,7 @@ app.post('/paiements/:reference/declarer', { preHandler: membreG }, async (req) 
 app.get('/moi/paiements', { preHandler: membreG }, async (req) =>
   (
     await q(
-      `SELECT p.id, p.reference, p.type, p.montant_fcfa, p.statut, p.moyen, p.cree_le, p.confirme_le, p.refuse_le,
+      `SELECT p.id, p.reference, p.type, p.montant_fcfa, p.statut, p.moyen, p.cree_le, p.confirme_le, p.refuse_le, p.motif_refus,
               p.evenement_id, p.numero_versement, p.mois_cible, ev.nom AS camp_nom,
               p.beneficiaire_id, p.beneficiaire_nom, p.message_don,
               gm.nom_complet AS donateur_nom,
@@ -6520,7 +6520,7 @@ app.get('/admin/paiements', { preHandler: guard('admin_general', 'admin_etabliss
   return (
     await q(
       `SELECT p.id, p.reference, p.type, p.montant_fcfa, p.statut, p.wave_transaction_id, p.moyen, p.cree_le, m.nom_complet, m.matricule,
-              p.confirme_le, p.mode_confirmation, p.refuse_le,
+              p.confirme_le, p.mode_confirmation, p.refuse_le, p.motif_refus,
               p.evenement_id, p.numero_versement, p.mois_cible, ev.nom AS camp_nom,
               p.beneficiaire_id, p.beneficiaire_nom, p.message_don,
               bm.nom_complet AS beneficiaire_membre_nom, bm.matricule AS beneficiaire_matricule,
@@ -6695,6 +6695,45 @@ app.get('/admin/paiements/:id', { preHandler: adminG }, async (req) => {
 });
 
 // Validation explicite : la structure a contrôlé son compte Wave.
+// Tout valider, lot scanner 29 nov. 2026 : valide les paiements
+// en attente un par un, chacun dans sa transaction, avec son
+// audit, sa facture et sa notification, exactement comme la
+// validation unitaire. Jamais de mise à jour en masse : un
+// paiement qui échoue (périmètre, nomination, doublon) est
+// compté en échec et ne bloque pas les autres.
+app.post('/admin/paiements/tout-valider', { preHandler: guard('admin_general', 'admin_etablissement') }, async (req) => {
+  exigerFonctionAdmin(req, 'tresorier', 'responsable');
+  const candidats = (await q(
+    `SELECT p.id, p.reference FROM paiements p LEFT JOIN membres m ON m.id = p.membre_id
+     WHERE p.statut = 'en_attente' AND ($1::uuid IS NULL OR m.etablissement_id = $1)
+     ORDER BY p.cree_le ASC LIMIT 200`,
+    [req.user.role === 'admin_etablissement' ? req.user.eid : null],
+  )).rows;
+  const valides = [];
+  const echecs = [];
+  for (const candidat of candidats) {
+    try {
+      const p = await tx(async (c) => {
+        const row = (await c.query('SELECT p.type, p.evenement_id, p.membre_id, p.beneficiaire_id, p.beneficiaire_contact, m.etablissement_id FROM paiements p LEFT JOIN membres m ON m.id = p.membre_id WHERE p.id = $1', [candidat.id])).rows[0];
+        if (!row) throw httpError(409, 'Demande introuvable ou déjà traitée.');
+        if (req.user.role === 'admin_etablissement' && (row.etablissement_id == null || row.etablissement_id !== req.user.eid)) throw httpError(403, 'Accès refusé.');
+        const membreEffectif = row.beneficiaire_contact != null ? row.beneficiaire_id : row.membre_id;
+        await exigerNomination(req, 'finances.valider', { evenementId: row.evenement_id, membreId: row.type === 'camp' ? membreEffectif : null, obligatoire: row.type === 'camp' });
+        const r = await confirmPayment(c, candidat.id, 'validation_structure', req.user.sub, null, null);
+        if (!r) throw httpError(409, 'Demande introuvable ou déjà traitée.');
+        await audit(c, req, 'paiement.valide', 'paiements', candidat.id, { reference: r.reference, montant: r.montant_fcfa, moyen: null });
+        return r;
+      });
+      ensureInvoice(p.id).catch((e) => app.log.error(e));
+      await notifierPaiementValide(p);
+      valides.push(p.reference);
+    } catch (e) {
+      echecs.push({ reference: candidat.reference, erreur: e?.message ?? 'Validation impossible.' });
+    }
+  }
+  return { valides: valides.length, echecs, total: candidats.length };
+});
+
 app.post('/admin/paiements/:id/valider', { preHandler: guard('admin_general', 'admin_etablissement') }, async (req) => {
   exigerFonctionAdmin(req, 'tresorier', 'responsable');
   const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
@@ -6730,10 +6769,12 @@ app.post('/admin/paiements/:id/valider', { preHandler: guard('admin_general', 'a
 
 app.post('/admin/paiements/:id/refuser', { preHandler: adminG }, async (req) => {
   const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  // Lot scanner, 29 nov. 2026 : motif facultatif, 500 caractères max.
+  const b = z.object({ motif: z.string().trim().min(1).max(500).optional() }).parse(req.body ?? {});
   const r = await tx(async (c) => {
-    const row = (await c.query("UPDATE paiements SET statut = 'refuse', refuse_le = now(), refuse_par = $2 WHERE id = $1 AND statut = 'en_attente' RETURNING reference, statut, membre_id, type, montant_fcfa, beneficiaire_id, beneficiaire_nom", [id, req.user.sub])).rows[0];
+    const row = (await c.query("UPDATE paiements SET statut = 'refuse', refuse_le = now(), refuse_par = $2, motif_refus = $3 WHERE id = $1 AND statut = 'en_attente' RETURNING reference, statut, membre_id, type, montant_fcfa, beneficiaire_id, beneficiaire_nom", [id, req.user.sub, b.motif ?? null])).rows[0];
     if (!row) throw httpError(409, 'Demande introuvable ou déjà traitée.');
-    await audit(c, req, 'paiement.refuse', 'paiements', id, { reference: row.reference });
+    await audit(c, req, 'paiement.refuse', 'paiements', id, { reference: row.reference, motif: b.motif ?? null });
     return row;
   });
   const libelleRefus = (r.beneficiaire_id || r.beneficiaire_nom) ? 'don de camp' : libellePaiement(r.type);
@@ -6748,6 +6789,41 @@ app.post('/admin/paiements/:id/refuser', { preHandler: adminG }, async (req) => 
     `Votre ${libelleRefus} de ${fcfaTexte(r.montant_fcfa)} a été refusé par la structure.`,
   );
   return { reference: r.reference, statut: r.statut };
+});
+
+// Réintégration, lot scanner 29 nov. 2026 : un paiement refusé
+// revient en attente, avec audit, pour être validé ensuite par
+// le circuit normal. Même garde que le refus, qu'elle défait.
+// confirmPayment exige en_attente, aucune route existante ne
+// pouvait donc réintégrer : cette route minimale était nécessaire.
+app.post('/admin/paiements/:id/reintegrer', { preHandler: adminG }, async (req) => {
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  const r = await tx(async (c) => {
+    const row = (await c.query("UPDATE paiements SET statut = 'en_attente', refuse_le = NULL, refuse_par = NULL, motif_refus = NULL WHERE id = $1 AND statut = 'refuse' RETURNING reference, statut, membre_id, type, montant_fcfa", [id])).rows[0];
+    if (!row) throw httpError(409, 'Demande introuvable ou déjà traitée.');
+    await audit(c, req, 'paiement.reintegre', 'paiements', id, { reference: row.reference });
+    return row;
+  });
+  return { reference: r.reference, statut: r.statut };
+});
+
+// Facture d'un paiement, côté structure, lot scanner 29 nov.
+// 2026 : même contenu que la route membre, périmètre par
+// établissement du membre. 409 tant que le paiement n'est pas
+// confirmé : aucun reçu avant validation.
+app.get('/admin/paiements/:reference/facture', { preHandler: guard('admin_general', 'admin_etablissement') }, async (req, reply) => {
+  const { reference } = z.object({ reference: z.string().min(5).max(40) }).parse(req.params);
+  const p = (await q('SELECT p.id, p.statut, m.etablissement_id FROM paiements p LEFT JOIN membres m ON m.id = p.membre_id WHERE p.reference = $1', [reference])).rows[0];
+  if (!p) throw httpError(404, 'Demande introuvable.');
+  if (req.user.role === 'admin_etablissement' && (p.etablissement_id == null || p.etablissement_id !== req.user.eid)) throw httpError(403, 'Accès refusé.');
+  if (p.statut !== 'confirme') throw httpError(409, 'Aucune facture avant la confirmation du paiement.');
+  await ensureInvoice(p.id);
+  const f = (
+    await q('SELECT fi.cle_stockage, fa.numero FROM factures fa JOIN fichiers fi ON fi.id = fa.fichier_id WHERE fa.paiement_id = $1', [p.id])
+  ).rows[0];
+  if (!f) throw httpError(404, 'Facture indisponible.');
+  reply.header('Cache-Control', 'private, no-store');
+  return sendFile(req, reply, f.cle_stockage, 'application/pdf', { inline: false, filename: `${f.numero}.pdf` });
 });
 
 // Événements Wave reçus mais non rapprochés (le membre n'a pas encore déclaré sa transaction).
@@ -7466,6 +7542,173 @@ app.post('/admin/cotisations', { preHandler: guard('admin_general', 'admin_etabl
   // de la cloche : le rappel de cotisation du mois disparaît seul à la
   // prochaine lecture de la cloche, sans changer ses règles.
   return reply.code(201).send(r);
+});
+
+// ───────────────────────── Scanner QR espèces, lot 29 nov. 2026 ─────────────────────────
+// Le QR du pass porte le code_pass de l'inscription, sinon
+// PASS:matricule:evenement_id. La saisie manuelle accepte le
+// matricule, avec l'identifiant du camp. Un QR inconnu se refuse
+// toujours, jamais validé avec un nom inventé. Le versement
+// espèces crée une demande en attente, comme celle du membre :
+// le pass ne se débloque qu'à la validation par la structure.
+async function resoudrePassCamp(code, evenementId) {
+  const brut = String(code ?? '').trim();
+  if (!brut) return null;
+  if (brut.startsWith('PASS:')) {
+    const parties = brut.split(':');
+    if (parties.length !== 3) return null;
+    const membre = (await q('SELECT id, nom_complet, matricule, etablissement_id FROM membres WHERE matricule = $1', [parties[1].toUpperCase()])).rows[0];
+    if (!membre) return null;
+    const evenement = (await q('SELECT id, nom, tarif_fcfa FROM evenements WHERE id = $1', [parties[2]])).rows[0];
+    if (!evenement) return null;
+    return { membre, evenement };
+  }
+  const ins = (await q('SELECT membre_id, evenement_id FROM inscriptions WHERE code_pass = $1', [brut])).rows[0];
+  if (ins) {
+    const membre = (await q('SELECT id, nom_complet, matricule, etablissement_id FROM membres WHERE id = $1', [ins.membre_id])).rows[0];
+    const evenement = (await q('SELECT id, nom, tarif_fcfa FROM evenements WHERE id = $1', [ins.evenement_id])).rows[0];
+    if (membre && evenement) return { membre, evenement };
+    return null;
+  }
+  if (!evenementId) return null;
+  const membre = (await q('SELECT id, nom_complet, matricule, etablissement_id FROM membres WHERE matricule = $1', [brut.toUpperCase()])).rows[0];
+  if (!membre) return null;
+  const evenement = (await q('SELECT id, nom, tarif_fcfa FROM evenements WHERE id = $1', [evenementId])).rows[0];
+  if (!evenement) return null;
+  return { membre, evenement };
+}
+
+async function ficheCampEspeces(membre, evenement) {
+  const ligne = (await q(
+    `SELECT i.badge_numero, e.nom AS camp_nom, e.tarif_fcfa, e.date_debut, e.est_kairos,
+            CASE WHEN e.est_kairos AND i.badge_numero IS NOT NULL THEN 'KP' || COALESCE(EXTRACT(YEAR FROM e.date_debut), EXTRACT(YEAR FROM CURRENT_DATE))::int::text || '-' || LPAD(i.badge_numero::text, 4, '0') END AS badge_id
+     FROM inscriptions i JOIN evenements e ON e.id = i.evenement_id
+     WHERE i.evenement_id = $1 AND i.membre_id = $2`,
+    [evenement.id, membre.id],
+  )).rows[0];
+  if (!ligne) return null;
+  const progression = await progressionCamp(membre.id, evenement.id);
+  if (!progression) return null;
+  return {
+    nom_complet: membre.nom_complet,
+    matricule: membre.matricule,
+    badge_id: ligne.badge_id,
+    evenement_id: evenement.id,
+    camp_nom: ligne.camp_nom,
+    tarif_fcfa: ligne.tarif_fcfa,
+    versements_valides: progression.valides,
+    paye: progression.paye,
+    restant: progression.restant,
+    prochain_numero: progression.suivant,
+    prochain_montant: progression.montant_suivant,
+    en_attente: progression.en_attente,
+  };
+}
+
+// Fiche de l'inscrit, lecture seule : aucune écriture en base.
+app.post('/admin/paiements/camp-resoudre', { preHandler: guard('admin_general', 'admin_etablissement') }, async (req) => {
+  exigerFonctionAdmin(req, 'tresorier', 'responsable');
+  const b = z.object({ code: z.string().trim().min(3).max(64), evenement_id: z.string().uuid().optional() }).parse(req.body);
+  const resolu = await resoudrePassCamp(b.code, b.evenement_id);
+  if (!resolu) throw httpError(404, 'Pass introuvable.');
+  if (req.user.role === 'admin_etablissement' && (resolu.membre.etablissement_id == null || resolu.membre.etablissement_id !== req.user.eid)) throw httpError(403, 'Accès refusé.');
+  const fiche = await ficheCampEspeces(resolu.membre, resolu.evenement);
+  if (!fiche) throw httpError(409, 'Non inscrit à ce camp.');
+  return fiche;
+});
+
+// Encaissement espèces d'un versement de camp : le versement
+// suivant (2 500 FCFA), ou le reste à payer quand total vaut
+// vrai. Le montant est calculé côté serveur, jamais envoyé par
+// l'application. Une demande en attente pour ce versement est
+// renvoyée telle quelle, sans doublon.
+app.post('/admin/paiements/camp-especes', { preHandler: guard('admin_general', 'admin_etablissement') }, async (req, reply) => {
+  exigerFonctionAdmin(req, 'tresorier', 'responsable');
+  const b = z.object({ code: z.string().trim().min(3).max(64), evenement_id: z.string().uuid().optional(), total: z.boolean().optional() }).parse(req.body);
+  const resolu = await resoudrePassCamp(b.code, b.evenement_id);
+  if (!resolu) throw httpError(404, 'Pass introuvable.');
+  const { membre, evenement } = resolu;
+  if (req.user.role === 'admin_etablissement' && (membre.etablissement_id == null || membre.etablissement_id !== req.user.eid)) throw httpError(403, 'Accès refusé.');
+  const fiche = await ficheCampEspeces(membre, evenement);
+  if (!fiche) throw httpError(409, 'Non inscrit à ce camp.');
+  if (fiche.restant <= 0) throw httpError(409, 'Ce camp est déjà entièrement payé.');
+  const p = await tx(async (c) => {
+    if (b.total) {
+      const enAttente = (await c.query(
+        `SELECT * FROM paiements WHERE (CASE WHEN beneficiaire_contact IS NOT NULL THEN beneficiaire_id ELSE membre_id END) = $1 AND evenement_id = $2 AND type = 'camp' AND statut = 'en_attente' ORDER BY cree_le DESC LIMIT 1`,
+        [membre.id, evenement.id],
+      )).rows[0];
+      if (enAttente) {
+        if (enAttente.numero_versement == null) return { row: enAttente, cree: false };
+        throw httpError(409, 'Un versement est déjà en attente de validation pour ce camp.');
+      }
+      const r = (await c.query(
+        `INSERT INTO paiements (reference, type, membre_id, montant_fcfa, evenement_id, moyen) VALUES ($1,'camp',$2,$3,$4,'especes') RETURNING *`,
+        [newRef('CAMP'), membre.id, fiche.restant, evenement.id],
+      )).rows[0];
+      await audit(c, req, 'paiement.cree', 'paiements', r.id, { type: 'camp', montant: fiche.restant, evenement_id: evenement.id, total: true, moyen: 'especes', matricule: membre.matricule });
+      return { row: r, cree: true };
+    }
+    const suivant = fiche.prochain_numero;
+    if (suivant == null) throw httpError(409, 'Ce camp est déjà entièrement payé.');
+    const deja = (await c.query(
+      `SELECT * FROM paiements WHERE membre_id = $1 AND evenement_id = $2 AND type = 'camp' AND numero_versement = $3 AND statut = 'en_attente' ORDER BY cree_le DESC LIMIT 1`,
+      [membre.id, evenement.id, suivant],
+    )).rows[0];
+    if (deja) return { row: deja, cree: false };
+    const montant = fiche.prochain_montant;
+    const r = (await c.query(
+      `INSERT INTO paiements (reference, type, membre_id, montant_fcfa, evenement_id, numero_versement, moyen) VALUES ($1,'camp',$2,$3,$4,$5,'especes') RETURNING *`,
+      [newRef('CAMP'), membre.id, montant, evenement.id, suivant],
+    )).rows[0];
+    await audit(c, req, 'paiement.cree', 'paiements', r.id, { type: 'camp', montant, evenement_id: evenement.id, numero_versement: suivant, moyen: 'especes', matricule: membre.matricule });
+    return { row: r, cree: true };
+  });
+  return reply.code(p.cree ? 201 : 200).send({
+    reference: p.row.reference,
+    type: p.row.type,
+    montant_fcfa: p.row.montant_fcfa,
+    statut: p.row.statut,
+    numero_versement: p.row.numero_versement,
+    fiche,
+  });
+});
+
+// Encaissement espèces de la carte de membre, 1 000 FCFA :
+// même circuit que la cotisation espèces, demande en attente,
+// la carte ne se débloque qu'après validation vérifiée.
+app.post('/admin/paiements/carte-especes', { preHandler: guard('admin_general', 'admin_etablissement') }, async (req, reply) => {
+  exigerFonctionAdmin(req, 'tresorier', 'responsable');
+  const b = z.object({ matricule: z.string().trim().min(3).max(40) }).parse(req.body);
+  const m = (await q('SELECT id, nom_complet, matricule, etablissement_id FROM membres WHERE matricule = $1', [b.matricule.toUpperCase()])).rows[0];
+  if (!m) throw httpError(404, 'Matricule inconnu.');
+  if (req.user.role === 'admin_etablissement' && (m.etablissement_id == null || m.etablissement_id !== req.user.eid)) throw httpError(403, 'Accès refusé.');
+  const p = await tx(async (c) => {
+    const confirme = (await c.query(
+      `SELECT id FROM paiements WHERE membre_id = $1 AND type = 'carte' AND statut = 'confirme' LIMIT 1`,
+      [m.id],
+    )).rows[0];
+    if (confirme) throw httpError(409, 'Carte déjà réglée.');
+    const deja = (await c.query(
+      `SELECT * FROM paiements WHERE membre_id = $1 AND type = 'carte' AND statut = 'en_attente' ORDER BY cree_le DESC LIMIT 1`,
+      [m.id],
+    )).rows[0];
+    if (deja) return { row: deja, cree: false };
+    const r = (await c.query(
+      `INSERT INTO paiements (reference, type, membre_id, montant_fcfa, moyen) VALUES ($1,'carte',$2,1000,'especes') RETURNING *`,
+      [newRef('CARTE'), m.id],
+    )).rows[0];
+    await audit(c, req, 'paiement.cree', 'paiements', r.id, { type: 'carte', montant: 1000, moyen: 'especes', matricule: m.matricule });
+    return { row: r, cree: true };
+  });
+  return reply.code(p.cree ? 201 : 200).send({
+    reference: p.row.reference,
+    type: p.row.type,
+    montant_fcfa: p.row.montant_fcfa,
+    statut: p.row.statut,
+    nom_complet: m.nom_complet,
+    matricule: m.matricule,
+  });
 });
 
 // ───────────────────────── Présences, phase 1, 29 oct. 2026 ─────────────────────────
@@ -14448,6 +14691,11 @@ try {
   await q(`ALTER TABLE paiements ADD COLUMN IF NOT EXISTS refuse_le timestamptz`);
 } catch (e) { app.log.warn({ err: e, migration: 'ALTER TABLE paiements ADD COLUMN IF NOT EXISTS refuse_le timestamptz' }, 'Échec de migration — poursuite du démarrage'); }
 } catch (e) { app.log.warn({ err: e, migration: 'ALTER TABLE paiements ADD COLUMN IF NOT EXISTS refuse_le timestamptz' }, 'Échec de migration — poursuite du démarrage'); }
+// Motif de refus, lot scanner 29 nov. 2026 : le refus d'un
+// paiement porte son motif, visible dans Refusés et par le membre.
+try {
+  await q(`ALTER TABLE paiements ADD COLUMN IF NOT EXISTS motif_refus text`);
+} catch (e) { app.log.warn({ err: e, migration: 'ALTER TABLE paiements ADD COLUMN IF NOT EXISTS motif_refus text' }, 'Échec de migration — poursuite du démarrage'); }
 try {
   await q(`ALTER TABLE evenements ADD COLUMN IF NOT EXISTS description text`);
 } catch (e) { app.log.warn({ err: e, migration: 'ALTER TABLE evenements ADD COLUMN IF NOT EXISTS description text' }, 'Échec de migration — poursuite du démarrage'); }
