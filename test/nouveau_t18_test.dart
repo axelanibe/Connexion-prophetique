@@ -34,7 +34,6 @@ class FauxServiceT9 implements ServiceT9 {
     if (nom == 'demandesBureau') return const <DemandeSuivi>[];
     if (nom == 'liensEnAttente') return const <EnfantLie>[];
     if (nom == 'chargerEspaceStructure') return Future<void>.value();
-    if (nom == 'chargerMembre') return Future<void>.value();
     return super.noSuchMethod(invocation);
   }
 }
@@ -95,7 +94,7 @@ class FauxServiceT18 implements ServiceT18 {
   List<ChiffreAdmin> chiffres = const [
     ChiffreAdmin(libelle: 'Membres inscrits', valeur: '128'),
     ChiffreAdmin(libelle: 'Présences ce mois', valeur: '54'),
-    ChiffreAdmin(libelle: 'Cotisations FCFA', valeur: '96 000'),
+    ChiffreAdmin(libelle: 'Cotisations, FCFA', valeur: '96 000'),
     ChiffreAdmin(libelle: 'Inscriptions au camp', valeur: '37'),
     ChiffreAdmin(libelle: 'Demandes en attente', valeur: '3'),
     ChiffreAdmin(libelle: 'Établissements', valeur: '—'),
@@ -198,7 +197,6 @@ class FauxServiceT18 implements ServiceT18 {
     String? audience,
     DateTime? dateEvenement,
     String? lieuEvenement,
-    bool? inscriptionEnLigne,
     bool? notifier,
   }) async =>
       true;
@@ -211,13 +209,6 @@ class FauxServiceT18 implements ServiceT18 {
     String? lienAudio,
     String? etablissementId,
     DateTime? programmeeLe,
-    String? categorie,
-    String? audience,
-    bool? epingle,
-    bool? brouillon,
-    bool? notifier,
-    String? orateur,
-    String? duree,
   }) async =>
       true;
 
@@ -228,21 +219,11 @@ class FauxServiceT18 implements ServiceT18 {
     required String lienVideo,
     String? etablissementId,
     DateTime? programmeeLe,
-    String? miniatureId,
-    String? categorie,
-    String? audience,
-    bool? epingle,
-    bool? brouillon,
-    bool? notifier,
   }) async =>
       true;
 
   @override
   Future<String?> televerserAudio(List<int> octets, String nomFichier) async =>
-      null;
-
-  @override
-  Future<String?> televerserVideo(List<int> octets, String nomFichier) async =>
       null;
 
   @override
@@ -1047,6 +1028,26 @@ void main() {
       await tester.pumpAndSettle();
       await voir(tester, 'Quotidien');
       await voir(tester, 'Gouvernance et réglages');
+      // Hybride, 29 nov. 2026 : l'Espace structure garde la
+      // nouvelle mise en page, les 4 rubriques Structure
+      // groupées sous une section Établissements. Le titre
+      // de section se distingue de la tuile de chiffre par
+      // son style, 16 px gras bleu nuit.
+      final titreEtablissements = find.byWidgetPredicate((w) =>
+          w is Text &&
+          w.data == 'Établissements' &&
+          w.style?.fontSize == 16 &&
+          w.style?.fontWeight == FontWeight.w800);
+      final listeEtablissements = find.byType(ListView).first;
+      await tester.drag(listeEtablissements, const Offset(0, 5000));
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 30; i++) {
+        if (titreEtablissements.evaluate().isNotEmpty) break;
+        await tester.drag(listeEtablissements, const Offset(0, -400));
+        await tester.pumpAndSettle();
+      }
+      expect(titreEtablissements, findsOneWidget,
+          reason: 'section Établissements');
       for (final entree in [
         'Comptabilité',
         'Actualités',
@@ -1064,6 +1065,7 @@ void main() {
         'Administrateurs',
         'Nominations',
         'Élections',
+        'Nos établissements',
         'Liens parent-enfant',
         'Département scolaire',
         'Tremplin professionnel',
@@ -1562,92 +1564,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Créneau ajouté.'), findsOneWidget);
       expect(find.text('Louange'), findsOneWidget);
-    });
-  });
-
-  group('Studio Publier, maquette 29 nov. 2026', () {
-    Future<void> ouvrirStudio(WidgetTester tester) async {
-      await telephone(tester);
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: PagePublierActualite(service: FauxServiceT18()),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-    }
-
-    Future<void> choisirFormat(WidgetTester tester, String format) async {
-      await tester.tap(find.text('Choisir'));
-      await tester.pumpAndSettle();
-      expect(find.text('Format de publication'), findsOneWidget);
-      // Deux « Actualité texte » quand le tiroir est ouvert : le
-      // bouton derrière et la ligne du tiroir.
-      expect(find.text('Actualité texte'), findsWidgets);
-      expect(find.text('Message audio'), findsOneWidget);
-      expect(find.text('Capsule vidéo'), findsOneWidget);
-      expect(find.text('Événement'), findsOneWidget);
-      await tester.tap(find.text(format));
-      await tester.pumpAndSettle();
-    }
-
-    testWidgets('format par tiroir, pas d’onglets segmentés', (tester) async {
-      await ouvrirStudio(tester);
-      expect(find.byType(SegmentedButton<String>), findsNothing);
-      expect(find.text('Actualité texte'), findsOneWidget);
-      expect(find.text('Choisir'), findsOneWidget);
-      await choisirFormat(tester, 'Message audio');
-      expect(find.text('Message audio'), findsOneWidget);
-    });
-
-    testWidgets('audio : enregistrer, durée, orateur, champs communs, brouillon',
-        (tester) async {
-      await ouvrirStudio(tester);
-      await choisirFormat(tester, 'Message audio');
-      await voir(tester, 'Importer audio');
-      expect(find.text('Enregistrer'), findsOneWidget);
-      expect(find.text('Durée'), findsOneWidget);
-      expect(find.text('Orateur'), findsOneWidget);
-      await voir(tester, 'Catégorie');
-      expect(find.text('Audience'), findsOneWidget);
-      expect(find.text('Épingler en haut du fil'), findsOneWidget);
-      await voir(tester, 'Notification push');
-      await voir(tester, 'Brouillon');
-      expect(find.text('Publier'), findsOneWidget);
-    });
-
-    testWidgets('vidéo : import MP4, miniature, champs communs, brouillon',
-        (tester) async {
-      await ouvrirStudio(tester);
-      await choisirFormat(tester, 'Capsule vidéo');
-      await voir(tester, 'Importer un fichier MP4');
-      expect(find.text('Miniature de la vidéo'), findsOneWidget);
-      await voir(tester, 'Catégorie');
-      expect(find.text('Audience'), findsOneWidget);
-      expect(find.text('Épingler en haut du fil'), findsOneWidget);
-      await voir(tester, 'Brouillon');
-      expect(find.text('Publier'), findsOneWidget);
-    });
-
-    testWidgets('événement : horaire et inscription en ligne', (tester) async {
-      await ouvrirStudio(tester);
-      await choisirFormat(tester, 'Événement');
-      await voir(tester, 'Horaire');
-      expect(find.text('Inscription en ligne'), findsOneWidget);
-      expect(find.text('Date de l’événement *'), findsOneWidget);
-      expect(find.text('Lieu *'), findsOneWidget);
-    });
-
-    testWidgets('texte : champs communs et brouillon gardés', (tester) async {
-      await ouvrirStudio(tester);
-      await voir(tester, 'Catégorie');
-      expect(find.text('Audience'), findsOneWidget);
-      expect(find.text('Épingler en haut du fil'), findsOneWidget);
-      expect(find.text('Notification push'), findsOneWidget);
-      expect(find.text('Image de couverture'), findsOneWidget);
-      await voir(tester, 'Brouillon');
-      expect(find.text('Publier'), findsOneWidget);
     });
   });
 }

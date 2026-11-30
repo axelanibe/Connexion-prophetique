@@ -12,6 +12,7 @@ import 'package:connexion_prophetique/nouveau/page_espace_admin.dart';
 import 'package:connexion_prophetique/nouveau/page_etablissements.dart';
 import 'package:connexion_prophetique/nouveau/page_scanner_presence.dart';
 import 'package:connexion_prophetique/nouveau/service_assistant.dart';
+import 'package:connexion_prophetique/nouveau/service_t18.dart';
 
 import 'nouveau_t18_test.dart' show FauxServiceT18;
 
@@ -21,17 +22,13 @@ class _FauxScanner extends FauxServiceT18 {
   Map<String, dynamic>? reponseCarte;
   String? dernierCodeCamp;
   bool? dernierTotalCamp;
-  String? dernierCodeResolu;
-  String? dernierMatriculeCarte;
 
   @override
   Future<FicheCampEspeces?> resoudreCampEspeces(
     String code, {
     String? evenementId,
-  }) async {
-    dernierCodeResolu = code;
-    return fiche;
-  }
+  }) async =>
+      fiche;
 
   @override
   Future<Map<String, dynamic>?> encaisserCampEspeces({
@@ -47,10 +44,8 @@ class _FauxScanner extends FauxServiceT18 {
   @override
   Future<Map<String, dynamic>?> encaisserCarteEspeces(
     String matricule,
-  ) async {
-    dernierMatriculeCarte = matricule;
-    return reponseCarte;
-  }
+  ) async =>
+      reponseCarte;
 }
 
 class _FauxServiceAssistant implements ServiceAssistant {
@@ -195,141 +190,6 @@ void main() {
     expect(find.text('Scanner camp'), findsOneWidget);
   });
 
-  testWidgets('scanner camp : pass saisi à la main, inconnu refusé',
-      (tester) async {
-    final service = _FauxScanner()..fiche = null;
-    await telephone(tester);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: PageScannerPresence(
-            service: service,
-            mode: ModeScanner.camp,
-            evenementId: 'evt-1',
-            avecCamera: false,
-          ),
-        ),
-      ),
-    );
-    await tester.pump();
-    // La saisie manuelle part au serveur, comme un scan : le
-    // faux enregistre le code reçu, le serveur répond null.
-    await tester.enterText(find.byType(TextField), 'KP2027-9999');
-    await tester.tap(find.text('Rechercher l’inscrit'));
-    await tester.pump();
-    expect(service.dernierCodeResolu, 'KP2027-9999');
-    expect(find.text('Pass introuvable.'), findsOneWidget);
-    expect(find.text('Test Membre'), findsNothing);
-  });
-
-  testWidgets('scanner carte : matricule saisi à la main, inconnu refusé',
-      (tester) async {
-    final service = _FauxScanner()..reponseCarte = null;
-    await telephone(tester);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: PageScannerPresence(
-            service: service,
-            mode: ModeScanner.carte,
-            avecCamera: false,
-          ),
-        ),
-      ),
-    );
-    await tester.pump();
-    await tester.enterText(find.byType(TextField), 'CP-INCONNU-0000');
-    await tester.tap(find.text('Encaisser la carte · 1 000 FCFA'));
-    await tester.pump();
-    expect(service.dernierMatriculeCarte, 'CP-INCONNU-0000');
-    expect(find.text('Impossible pour le moment.'), findsOneWidget);
-    expect(find.textContaining('Carte enregistrée'), findsNothing);
-  });
-
-  testWidgets('scanner : caméra refusée, message en français, saisie gardée',
-      (tester) async {
-    final service = _FauxScanner();
-    await telephone(tester);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: PageScannerPresence(
-            service: service,
-            mode: ModeScanner.carte,
-            avecCamera: true,
-          ),
-        ),
-      ),
-    );
-    // pumpAndSettle ne se termine jamais, le viseur anime en
-    // boucle. La demande d'autorisation échoue en test, le délai
-    // de 3 secondes la tranche : on avance l'horloge de 4 s.
-    await tester.pump(const Duration(seconds: 4));
-    await tester.pump();
-    await tester.pump();
-    // Hors web, l'autorisation est demandée à l'ouverture ; en
-    // test elle échoue, la carte en français s'affiche, sans
-    // texte anglais, et la saisie manuelle reste là.
-    expect(
-      find.textContaining('L’accès à la caméra est refusé'),
-      findsWidgets,
-    );
-    expect(find.text('An unexpected error occurred'), findsNothing);
-    expect(find.text('Réessayer'), findsOneWidget);
-    expect(find.text('Réglages'), findsOneWidget);
-    expect(find.byType(TextField), findsOneWidget);
-  });
-
-  testWidgets('inscriptions camp : scanner QR, encaisser en texte',
-      (tester) async {
-    final service = FauxServiceT18()
-      ..evenements = const [
-        EvenementAdmin(
-          id: 'e1',
-          nom: 'KAIROS 2027',
-          type: 'camp',
-          lieu: 'Bonoua',
-        ),
-      ]
-      ..inscriptionsCamp = const [
-        InscriptionCampAdmin(
-          nomComplet: 'Test Membre',
-          matricule: 'CP-TEST-0001',
-          badgeId: 'KP2027-0001',
-          versementsValides: 2,
-          montantPaye: 5000,
-          montantRestant: 10000,
-          prochainVersementNumero: 3,
-          prochainVersementMontant: 2500,
-        ),
-      ];
-    await telephone(tester);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: PageInscriptionsCamp(service: service),
-        ),
-      ),
-    );
-    await tester.pump();
-    await tester.pump();
-    expect(find.text('Inscriptions au camp'), findsOneWidget);
-    // Maquette 29 nov. 2026 : le bouton Scanner QR espèces en
-    // tête des inscriptions, et Encaisser en texte par inscrit,
-    // pas une icône seule avec infobulle.
-    final liste = find.byType(ListView).first;
-    for (var i = 0; i < 10; i++) {
-      if (find.text('Scanner QR espèces').evaluate().isNotEmpty) break;
-      await tester.drag(liste, const Offset(0, -300));
-      await tester.pump();
-    }
-    expect(find.text('Scanner QR espèces'), findsOneWidget);
-    expect(find.text('Encaisser'), findsOneWidget);
-    expect(find.text('Modifier'), findsOneWidget);
-    expect(find.text('Retirer'), findsOneWidget);
-    expect(find.byTooltip('Encaisser'), findsNothing);
-  });
-
   testWidgets('comptabilité : gros bouton, tout valider, refuser',
       (tester) async {
     final service = FauxServiceT18()
@@ -429,9 +289,7 @@ void main() {
     await tester.pump();
     expect(find.text('KAIROS 2027'), findsOneWidget);
     expect(find.text('Créer une activité'), findsOneWidget);
-    // Point 6, 29 nov. 2026 : Modifier est un bouton en texte
-    // visible, plus une icône seule avec infobulle.
-    await tester.tap(find.text('Modifier'));
+    await tester.tap(find.byTooltip('Modifier'));
     await tester.pump();
     await tester.pump();
     expect(find.text('Modifier'), findsWidgets);
