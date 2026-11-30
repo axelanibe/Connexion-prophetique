@@ -2586,7 +2586,6 @@ class ApiClient {
   Future<Map<String, dynamic>> updateEvenement(
     String id, {
     String? nom,
-    String? type,
     String? lieu,
     // Carte 109, 8 nov. 2026 : pays où se tient l'activité.
     // effacerPays envoie null, qui efface le pays côté serveur ;
@@ -2618,7 +2617,6 @@ class ApiClient {
     // avec « Donnees invalides », meme si le reste etait bon.
     return _put('/admin/evenements/$id', {
       if (nom != null) 'nom': nom,
-      if (type != null) 'type': type,
       if (lieu != null && lieu.isNotEmpty) 'lieu': lieu,
       if (effacerPays)
         'pays': null
@@ -4758,70 +4756,8 @@ class ApiClient {
   Future<Map<String, dynamic>> enregistrerCotisationEspeces(String matricule) =>
       _post('/admin/cotisations', {'matricule': matricule, 'moyen': 'especes'});
 
-  Future<Map<String, dynamic>> refuseAdminPayment(String id,
-          {String? motif}) =>
-      _post(
-        '/admin/paiements/$id/refuser',
-        motif == null || motif.trim().isEmpty
-            ? {}
-            : {'motif': motif.trim()},
-      );
-
-  /// Réintégration d'un paiement refusé, lot scanner 29 nov. 2026.
-  Future<Map<String, dynamic>> reintegrerAdminPayment(String id) =>
-      _post('/admin/paiements/$id/reintegrer', {});
-
-  /// Validation de tous les paiements en attente, un par un côté
-  /// serveur, lot scanner 29 nov. 2026.
-  Future<Map<String, dynamic>> toutValiderAdmin() =>
-      _post('/admin/paiements/tout-valider', {});
-
-  /// Fiche de l'inscrit au camp, depuis le pass scanné ou le
-  /// matricule, lot scanner 29 nov. 2026. Lecture seule.
-  Future<Map<String, dynamic>> resoudreCampEspeces(
-    String code, {
-    String? evenementId,
-  }) =>
-      _post('/admin/paiements/camp-resoudre', {
-        'code': code,
-        if (evenementId != null) 'evenement_id': evenementId,
-      });
-
-  /// Encaissement espèces d'un versement de camp, lot scanner
-  /// 29 nov. 2026 : le versement suivant, ou le reste à payer
-  /// quand total vaut vrai. Montant calculé côté serveur.
-  Future<Map<String, dynamic>> encaisserCampEspeces({
-    required String code,
-    String? evenementId,
-    required bool total,
-  }) =>
-      _post('/admin/paiements/camp-especes', {
-        'code': code,
-        if (evenementId != null) 'evenement_id': evenementId,
-        'total': total,
-      });
-
-  /// Encaissement espèces de la carte de membre, 1 000 FCFA,
-  /// lot scanner 29 nov. 2026.
-  Future<Map<String, dynamic>> encaisserCarteEspeces(String matricule) =>
-      _post('/admin/paiements/carte-especes', {'matricule': matricule});
-
-  /// Facture PDF d'un paiement confirmé, côté structure (reçu
-  /// de caisse), lot scanner 29 nov. 2026. Le serveur refuse
-  /// (409) avant confirmation.
-  Future<List<int>> downloadFactureAdmin(String reference) async {
-    final res = await _sendWithRefresh(
-      (headers) => _client
-          .get(
-              Uri.parse('$kApiBaseUrl/admin/paiements/$reference/facture'),
-              headers: headers)
-          .timeout(const Duration(seconds: 45)),
-    );
-    if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw _error(res.statusCode, res.body, entetes: res.headers);
-    }
-    return res.bodyBytes;
-  }
+  Future<Map<String, dynamic>> refuseAdminPayment(String id) =>
+      _post('/admin/paiements/$id/refuser', {});
 
   Future<Map<String, dynamic>> createAchat(List<String> livreIds) async {
     return _post('/paiements/achat', {'livre_ids': livreIds});
