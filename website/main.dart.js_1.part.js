@@ -1147,12 +1147,12 @@ t===$&&A.c()
 x=t.ay?3:4
 break
 case 3:x=5
-return A.b(t.CF(),$async$GH)
+return A.b(t.CG(),$async$GH)
 case 5:if(u.c!=null)u.p(new B.baM())
 x=1
 break
 case 4:x=6
-return A.b(t.zh(),$async$GH)
+return A.b(t.zi(),$async$GH)
 case 6:if(!e){t=u.c
 if(t!=null){s=A.w("Le partage d\u2019\xe9cran n\u2019est pas disponible sur cet appareil.")
 t.C(y.q).f.M(A.a5(null,null,null,null,null,C.i,null,A.k(s,null,null,null,null,null,null,null,null,null),null,C.o,null,null,null,null,null,null,null,null,null))}x=1
@@ -1268,10 +1268,10 @@ r=A.Q(["echoCancellation",!0,"noiseSuppression",!0,"autoGainControl",!0],s,y.y)
 if(d){q=y.S
 q=A.Q(["facingMode","user","width",A.Q(["ideal",640],s,q),"height",A.Q(["ideal",480],s,q),"frameRate",A.Q(["ideal",24],s,q)],s,y.K)}else q=!1
 x=4
-return A.b(new B.Rj().zP(0,A.Q(["audio",r,"video",q],s,y.z)),$async$EC)
+return A.b(new B.Rj().zQ(0,A.Q(["audio",r,"video",q],s,y.z)),$async$EC)
 case 4:p=f
 u.b=p
-t.sA2(0,p)
+t.sA3(0,p)
 case 1:return A.f(v,w)}})
 return A.h($async$EC,w)},
 vN(d,e){return this.bsJ(d,e)},
@@ -1299,7 +1299,7 @@ case 8:s.length===r||(0,A.F)(s),++q
 x=7
 break
 case 9:x=11
-return A.b(v.BF(),$async$vN)
+return A.b(v.BG(),$async$vN)
 case 11:t.e=new B.aYB(v)
 t.Q=new B.aYC(v)
 t.d=new B.aYD(v)
@@ -1311,12 +1311,12 @@ x=d.qS(0)
 w=x.length!==0?C.b.gS(x).d.id:null
 if(!u.x){u.x=!0
 u.z=w
-u.e.sA2(0,d)
+u.e.sA3(0,d)
 u.Gz()
 v=u.r
 if(v!=null)v.$0()}else{v=u.z
 if(w!=null&&w!==v){u.z=w
-u.e.sA2(0,d)
+u.e.sA3(0,d)
 v=u.r
 if(v!=null)v.$0()}}},
 Gz(){var x=0,w=A.i(y.H),v=1,u,t=this,s,r,q,p,o,n,m,l
@@ -1349,8 +1349,8 @@ break
 case 4:return A.f(null,w)
 case 1:return A.e(u,w)}})
 return A.h($async$Gz,w)},
-BF(){var x=0,w=A.i(y.H),v,u=2,t,s=this,r,q,p,o,n,m,l,k,j,i,h
-var $async$BF=A.d(function(d,e){if(d===1){t=e
+BG(){var x=0,w=A.i(y.H),v,u=2,t,s=this,r,q,p,o,n,m,l,k,j,i,h
+var $async$BG=A.d(function(d,e){if(d===1){t=e
 x=u}while(true)switch(x){case 0:i=s.as
 if(i==null){x=1
 break}u=4
@@ -1369,7 +1369,7 @@ if(q==null||J.az(q)===0){x=1
 break}for(m=q,l=m.length,k=0;k<l;++k){p=m[k]
 p.c=5e5
 p.e=24}x=7
-return A.b(i.FT(r),$async$BF)
+return A.b(i.FT(r),$async$BG)
 case 7:u=2
 x=6
 break
@@ -1381,7 +1381,7 @@ case 3:x=2
 break
 case 6:case 1:return A.f(v,w)
 case 2:return A.e(t,w)}})
-return A.h($async$BF,w)},
+return A.h($async$BG,w)},
 Dg(){var x=0,w=A.i(y.P),v,u=this,t,s
 var $async$Dg=A.d(function(d,e){if(d===1)return A.e(e,w)
 while(true)switch(x){case 0:s=u.a
@@ -1489,7 +1489,7 @@ $.auI()
 m=y.N
 l=y.S
 x=7
-return A.b(new B.Rj().zP(0,A.Q(["audio",!1,"video",A.Q(["facingMode","user","width",A.Q(["ideal",640],m,l),"height",A.Q(["ideal",480],m,l),"frameRate",A.Q(["ideal",24],m,l)],m,y.K)],m,y.z)),$async$rD)
+return A.b(new B.Rj().zQ(0,A.Q(["audio",!1,"video",A.Q(["facingMode","user","width",A.Q(["ideal",640],m,l),"height",A.Q(["ideal",480],m,l),"frameRate",A.Q(["ideal",24],m,l)],m,y.K)],m,y.z)),$async$rD)
 case 7:r=a2
 q=J.c_4(r)
 if(J.az(q)===0){v=!1
@@ -1502,7 +1502,7 @@ l=p.d
 m.addTrack(l)
 m=A.ds(null,y.H)}x=8
 return A.b(y.x.b(m)?m:A.cI(m,y.H),$async$rD)
-case 8:s.d.sA2(0,s.b)
+case 8:s.d.sA3(0,s.b)
 m=s.b
 m.toString
 x=9
@@ -1510,7 +1510,7 @@ return A.b(J.cdZ(e,p,m),$async$rD)
 case 9:o=a2
 s.as=o
 x=10
-return A.b(s.BF(),$async$rD)
+return A.b(s.BG(),$async$rD)
 case 10:v=!0
 x=1
 break
@@ -1585,8 +1585,8 @@ break
 case 7:case 1:return A.f(v,w)
 case 2:return A.e(t,w)}})
 return A.h($async$Kn,w)},
-zh(){var x=0,w=A.i(y.y),v,u=2,t,s=this,r,q,p,o,n,m,l,k,j,i,h,g,f,e,d,a0,a1
-var $async$zh=A.d(function(a2,a3){if(a2===1){t=a3
+zi(){var x=0,w=A.i(y.y),v,u=2,t,s=this,r,q,p,o,n,m,l,k,j,i,h,g,f,e,d,a0,a1
+var $async$zi=A.d(function(a2,a3){if(a2===1){t=a3
 x=u}while(true)switch(x){case 0:if(s.a==null||s.y){v=!1
 x=1
 break}if(s.ay){v=!0
@@ -1600,7 +1600,7 @@ break}q=null
 u=4
 $.auI()
 x=7
-return A.b(new B.Rj().Fs(A.Q(["video",!0,"audio",!1],y.N,y.z)),$async$zh)
+return A.b(new B.Rj().Fs(A.Q(["video",!0,"audio",!1],y.N,y.z)),$async$zi)
 case 7:q=a3
 p=J.c_4(q)
 if(J.az(p)===0){v=!1
@@ -1611,12 +1611,12 @@ k=l==null?null:l.qS(0)
 n=k==null?D.F5:k
 s.ax=J.az(n)!==0?J.ha(n):null
 x=8
-return A.b(r.a01(o),$async$zh)
+return A.b(r.a01(o),$async$zi)
 case 8:s.at=q
 s.ay=!0
-s.d.sA2(0,q)
+s.d.sA3(0,q)
 x=9
-return A.b(s.BF(),$async$zh)
+return A.b(s.BG(),$async$zi)
 case 9:o.c=new B.aYA(s)
 v=!0
 x=1
@@ -1641,7 +1641,7 @@ if(!g.b(e)){d=new A.aw($.aC,h)
 d.a=8
 d.c=e
 e=d}x=17
-return A.b(e,$async$zh)
+return A.b(e,$async$zi)
 case 17:u=3
 x=16
 break
@@ -1663,9 +1663,9 @@ case 3:x=2
 break
 case 6:case 1:return A.f(v,w)
 case 2:return A.e(t,w)}})
-return A.h($async$zh,w)},
-CF(){var x=0,w=A.i(y.H),v,u=2,t,s=this,r,q,p,o,n,m,l,k,j,i,h,g,f
-var $async$CF=A.d(function(d,e){if(d===1){t=e
+return A.h($async$zi,w)},
+CG(){var x=0,w=A.i(y.H),v,u=2,t,s=this,r,q,p,o,n,m,l,k,j,i,h,g,f
+var $async$CG=A.d(function(d,e){if(d===1){t=e
 x=u}while(true)switch(x){case 0:if(!s.ay){x=1
 break}o=s.ay=!1
 u=4
@@ -1674,7 +1674,7 @@ q=s.ax
 x=(r!=null?q!=null:o)?7:8
 break
 case 7:x=9
-return A.b(r.a01(q),$async$CF)
+return A.b(r.a01(q),$async$CG)
 case 9:case 8:u=2
 x=6
 break
@@ -1699,7 +1699,7 @@ if(!k.b(i)){h=new A.aw($.aC,l)
 h.a=8
 h.c=i
 i=h}x=17
-return A.b(i,$async$CF)
+return A.b(i,$async$CG)
 case 17:u=2
 x=16
 break
@@ -1713,10 +1713,10 @@ case 16:case 11:o.length===m||(0,A.F)(o),++j
 x=10
 break
 case 12:s.ax=s.at=null
-s.d.sA2(0,s.b)
+s.d.sA3(0,s.b)
 case 1:return A.f(v,w)
 case 2:return A.e(t,w)}})
-return A.h($async$CF,w)},
+return A.h($async$CG,w)},
 Qc(){var x=0,w=A.i(y.P),v,u=2,t,s=this,r,q,p,o,n
 var $async$Qc=A.d(function(d,e){if(d===1){t=e
 x=u}while(true)switch(x){case 0:o=s.a
@@ -2073,9 +2073,9 @@ while(true)switch(x){case 0:v.d.stop()
 return A.f(null,w)}})
 return A.h($async$aQ,w)}}
 B.Rj.prototype={
-zP(d,e){return this.azi(0,e)},
+zQ(d,e){return this.azi(0,e)},
 azi(d,e){var x=0,w=A.i(y.E),v,u=2,t,s,r,q,p,o,n,m,l,k,j,i,h,g,f
-var $async$zP=A.d(function(a1,a2){if(a1===1){t=a2
+var $async$zQ=A.d(function(a1,a2){if(a1===1){t=a2
 x=u}while(true)switch(x){case 0:u=4
 try{if(!B.cx2())if(y.f.b(e.h(0,"video"))&&J.q(e.h(0,"video"),"facingMode")!=null)J.io(e.h(0,"video"),"facingMode")
 e.cf(0,"video",new B.aOp())
@@ -2094,7 +2094,7 @@ x=o.getUserMedia!=null?7:9
 break
 case 7:n=A.bG(e)
 x=10
-return A.b(A.dn(o.getUserMedia(h.a(n)),h),$async$zP)
+return A.b(A.dn(o.getUserMedia(h.a(n)),h),$async$zQ)
 case 10:m=a2
 v=new B.oz(m,"local")
 x=1
@@ -2104,7 +2104,7 @@ break
 case 9:i=i.window.navigator.mediaDevices
 g=e.h(0,"audio")
 x=11
-return A.b(A.dn(i.getUserMedia({video:e.h(0,"video"),audio:g}),h),$async$zP)
+return A.b(A.dn(i.getUserMedia({video:e.h(0,"video"),audio:g}),h),$async$zQ)
 case 11:l=a2
 v=new B.oz(l,"local")
 x=1
@@ -2123,7 +2123,7 @@ case 3:x=2
 break
 case 6:case 1:return A.f(v,w)
 case 2:return A.e(t,w)}})
-return A.h($async$zP,w)},
+return A.h($async$zQ,w)},
 Fs(d){return this.ayF(d)},
 ayF(d){var x=0,w=A.i(y.E),v,u=2,t,s,r,q,p,o,n,m,l,k,j
 var $async$Fs=A.d(function(e,f){if(e===1){t=f
@@ -2331,7 +2331,7 @@ if(t==null)t=0
 u=u?null:w.videoHeight
 if(u==null)u=0
 x.sl(0,v.as2(u,x.z!=null,0,t))},
-sA2(d,e){var x,w,v,u,t=this
+sA3(d,e){var x,w,v,u,t=this
 if(e==null){x=t.DZ()
 if(x!=null)x.srcObject=null
 x=t.w
@@ -2469,15 +2469,15 @@ if((this.b.b&4)!==0)throw A.j(B.bWR())
 x=A.bG(d)
 x.toString
 this.a.send(x)},
-yb(d,e,f){return this.bg1(0,e,f)},
+yc(d,e,f){return this.bg1(0,e,f)},
 bg1(d,e,f){var x=0,w=A.i(y.H),v=this,u
-var $async$yb=A.d(function(g,h){if(g===1)return A.e(h,w)
+var $async$yc=A.d(function(g,h){if(g===1)return A.e(h,w)
 while(true)switch(x){case 0:u=v.b
 if((u.b&4)!==0)throw A.j(B.bWR())
 u.av(0)
 v.a.close()
 return A.f(null,w)}})
-return A.h($async$yb,w)},
+return A.h($async$yc,w)},
 $ibWQ:1}
 B.up.prototype={}
 B.JW.prototype={
@@ -2798,7 +2798,7 @@ if(x!=null)x.$0()}},
 $S:z+5}
 B.aYA.prototype={
 $0(){var x=this.a
-if(x.ay){x.CF()
+if(x.ay){x.CG()
 x=x.ch
 if(x!=null)x.$0()}},
 $S:22}
@@ -3148,7 +3148,7 @@ var $async$$0=A.d(function(d,e){if(d===1){u=e
 x=v}while(true)switch(x){case 0:v=3
 s=t.a
 x=6
-return A.b(t.b.yb(0,s.d,s.e),$async$$0)
+return A.b(t.b.yc(0,s.d,s.e),$async$$0)
 case 6:v=1
 x=5
 break
@@ -3279,4 +3279,4 @@ x($,"cCQ","auI",()=>new B.aTp())
 x($,"cAU","bYQ",()=>C.c.q(A.al(A.al(A.al(A.bYw(),"window"),"navigator"),"userAgent"),"Firefox"))
 x($,"cHG","cdQ",()=>A.Q([D.Pp,"very-low",D.uY,"low",D.Pq,"medium",D.Pr,"high"],A.as("xf"),y.N))})()};
 ((a,b)=>{a[b]=a.current
-a.eventLog.push({p:"main.dart.js_1",e:"endPart",h:b})})($__dart_deferred_initializers__,"AAc5Ll2fWwr6ajQktbQYcTtf16U=");
+a.eventLog.push({p:"main.dart.js_1",e:"endPart",h:b})})($__dart_deferred_initializers__,"3EDhpcIiRhmwTEYbum5nV9iypGA=");
