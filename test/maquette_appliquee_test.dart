@@ -28,8 +28,27 @@ import 'package:connexion_prophetique/nouveau/tiroir.dart';
 
 class _FauxServiceT9 implements ServiceT9 {
   /// Membre du profil, pour la salutation de l'accueil.
-  /// Le getter vient du champ.
+  /// Le getter vient du champ. chargerMembre le renseigne,
+  /// comme le vrai service : la salutation n'apparaît qu'une
+  /// fois le profil chargé.
   Member? membre;
+
+  @override
+  Future<void> chargerMembre() async {
+    chargerMembreAppele = true;
+    membre = Member(
+      'ANIBE ADJA MAURICE AXEL',
+      'CP-AA-2526',
+      '',
+      DateTime(2025, 3, 2),
+      fonction: 'PCA',
+      anneeAdhesion: 2025,
+    );
+  }
+
+  /// Vrai quand chargerMembre a été appelé : prouve que
+  /// l'écran charge le profil au lieu de le supposer connu.
+  var chargerMembreAppele = false;
 
   final _creneaux = <CreneauPriere>[
     for (var h = 0; h < 24; h++)
@@ -161,6 +180,35 @@ void main() {
       // Jamais les demandes de prière sur l'accueil admin :
       // les sujets restent privés, par e-mail seulement.
       expect(find.text('Demandes de prière à suivre'), findsNothing);
+    });
+
+    testWidgets('accueil admin : la salutation apparaît une fois le profil chargé',
+        (tester) async {
+      // Salutation absente en production, 29 nov. 2026 : le
+      // profil n'était jamais chargé sur l'accueil admin, donc
+      // s.membre restait null. Le faux charge le membre dans
+      // chargerMembre, comme le vrai service : sans l'appel,
+      // la salutation resterait absente et ce test échouerait.
+      tester.view.physicalSize = const Size(800, 5000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      final serviceT9 = _FauxServiceT9();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PageAccueilAdmin(
+              service: serviceT9,
+              serviceT18: _FauxServiceT18(),
+            ),
+          ),
+        ),
+      );
+      // Une fois le profil chargé, la salutation s'affiche.
+      await tester.pumpAndSettle();
+      expect(serviceT9.chargerMembreAppele, isTrue);
+      expect(find.text('Bonjour, Axel'), findsOneWidget);
+      expect(find.text('Bureau national · PCA'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('espace structure : la partie Structure y reste',

@@ -34,6 +34,7 @@ class FauxServiceT9 implements ServiceT9 {
     if (nom == 'demandesBureau') return const <DemandeSuivi>[];
     if (nom == 'liensEnAttente') return const <EnfantLie>[];
     if (nom == 'chargerEspaceStructure') return Future<void>.value();
+    if (nom == 'chargerMembre') return Future<void>.value();
     return super.noSuchMethod(invocation);
   }
 }
