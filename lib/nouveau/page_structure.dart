@@ -1122,6 +1122,10 @@ class _ContenuAccueilAdminState extends State<ContenuAccueilAdmin> {
   }
 
   Future<void> _charger() async {
+    // Salutation de l'accueil admin, 29 nov. 2026 : le profil
+    // doit être chargé ici, sinon s.membre reste null et la
+    // salutation ne rend rien.
+    await widget.service.chargerMembre();
     await widget.service.chargerEspaceStructure();
     await widget.serviceT18?.chargerTableauDeBord();
     if (mounted) setState(() => _charge = true);
