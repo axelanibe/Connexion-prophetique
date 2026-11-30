@@ -13,9 +13,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../app_models.dart';
 import '../stories.dart' show StoriesStrip;
-import 'accueil_partage.dart';
 import 'activites_venir.dart';
 import 'carte_quiz.dart';
 import 'grille.dart';
@@ -144,7 +142,6 @@ class PageAccueil extends StatelessWidget {
     this.onGererQuestionsQuiz,
     this.activites = const [],
     this.bandeStories,
-    this.membre,
   });
 
   /// Ouvre la recherche globale existante.
@@ -199,9 +196,6 @@ class PageAccueil extends StatelessWidget {
   /// bande charge seule depuis l'API sinon.
   final Widget? bandeStories;
 
-  /// Membre connecté, pour la salutation. Null sans profil.
-  final Member? membre;
-
   @override
   Widget build(BuildContext context) {
     final verset = versetPriere;
@@ -216,13 +210,9 @@ class PageAccueil extends StatelessWidget {
           Grille.margePage,
           Grille.margePage,
           Grille.margePage,
-          Grille.basBoutonAssistant + MediaQuery.paddingOf(context).bottom,
+          Grille.basPage + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
-          if (membre != null) ...[
-            SalutationAccueil(membre: membre),
-            const SizedBox(height: Grille.section),
-          ],
           _BarreRecherche(onSearch: onSearch),
           const SizedBox(height: Grille.tuile),
           bandeStories ?? const StoriesStrip(),
@@ -283,19 +273,6 @@ class PageAccueil extends StatelessWidget {
             const SizedBox(height: Grille.titreContenu),
             ActivitesAVenir(activites: aVenir),
           ],
-          // Accueil réorganisé, 29 nov. 2026 : quand il n'y a
-          // ni verset, ni quiz, ni activité, une courte ligne
-          // à la place du vide, sans texte de Bible inventé.
-          if (verset == null && quizActuel == null && aVenir.isEmpty) ...[
-            const SizedBox(height: Grille.section),
-            const Text(
-              'Rien à la une pour le moment.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: Colors.black54),
-            ),
-          ],
-          const SizedBox(height: Grille.section),
-          const PiedPageAccueil(),
         ],
       ),
     );

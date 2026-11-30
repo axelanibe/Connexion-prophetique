@@ -27,18 +27,6 @@ String formaterDateConnexion(DateTime? date) {
   return '$j/$m/${date.year}';
 }
 
-/// Date d'un événement avec son horaire, studio 29 nov. 2026 :
-/// « jj/mm/aaaa à HH:MM » quand une heure est renseignée, la
-/// date seule sinon (événement sans horaire, minuit).
-String formaterDateHeureConnexion(DateTime? date) {
-  if (date == null) return '';
-  final base = formaterDateConnexion(date);
-  if (date.hour == 0 && date.minute == 0) return base;
-  final h = date.hour.toString().padLeft(2, '0');
-  final m = date.minute.toString().padLeft(2, '0');
-  return '$base à $h:$m';
-}
-
 /// Octets d'une adresse de données, null sinon.
 Uint8List? octetsDataUrl(String? data) {
   if (data == null) return null;
@@ -151,8 +139,6 @@ class CartePublicationConnexion extends StatelessWidget {
         onReaction: onReaction,
         onCommentaires: onCommentaires,
         onPartager: onPartager,
-        onModifier: onModifier,
-        onSupprimer: onSupprimer,
       );
     }
     final date = formaterDateConnexion(p.creeLe);
@@ -234,36 +220,30 @@ class CartePublicationConnexion extends StatelessWidget {
                       ),
                 onPressed: onEnregistrer,
               ),
-              // Menu caché quand il n'a aucune action : détail,
-              // enregistrements et profil n'en passent pas.
-              if (onSignaler != null ||
-                  p.estAuteur ||
-                  onSupprimer != null)
-                PopupMenuButton<String>(
-                  tooltip: 'Options',
-                  icon: const Icon(LucideIcons.ellipsisVertical,
-                      color: PaletteNouvelle.bleuNuit),
-                  onSelected: (v) {
-                    if (v == 'signaler') onSignaler?.call();
-                    if (v == 'modifier') onModifier?.call();
-                    if (v == 'supprimer') onSupprimer?.call();
-                  },
-                  itemBuilder: (_) => [
-                    if (onSignaler != null)
-                      const PopupMenuItem(
-                          value: 'signaler', child: Text('Signaler')),
-                    if (p.estAuteur)
-                      const PopupMenuItem(
-                          value: 'modifier', child: Text('Modifier')),
-                    // Supprimer, maquette appliquée 29 nov. 2026 :
-                    // auteur ou structure, le parent ne passe le
-                    // rappel que dans ces cas, le serveur refuse
-                    // les autres. Modifier reste à l'auteur seul.
-                    if (onSupprimer != null)
-                      const PopupMenuItem(
-                          value: 'supprimer', child: Text('Supprimer')),
-                  ],
-                ),
+              PopupMenuButton<String>(
+                tooltip: 'Options',
+                icon: const Icon(LucideIcons.ellipsisVertical,
+                    color: PaletteNouvelle.bleuNuit),
+                onSelected: (v) {
+                  if (v == 'signaler') onSignaler?.call();
+                  if (v == 'modifier') onModifier?.call();
+                  if (v == 'supprimer') onSupprimer?.call();
+                },
+                itemBuilder: (_) => [
+                  const PopupMenuItem(
+                      value: 'signaler', child: Text('Signaler')),
+                  if (p.estAuteur)
+                    const PopupMenuItem(
+                        value: 'modifier', child: Text('Modifier')),
+                  // Supprimer, maquette appliquée 29 nov. 2026 :
+                  // auteur ou structure, le parent ne passe le
+                  // rappel que dans ces cas, le serveur refuse
+                  // les autres. Modifier reste à l'auteur seul.
+                  if (onSupprimer != null)
+                    const PopupMenuItem(
+                        value: 'supprimer', child: Text('Supprimer')),
+                ],
+              ),
             ],
           ),
           if (p.epinglee) ...[
@@ -300,12 +280,11 @@ class CartePublicationConnexion extends StatelessWidget {
           ],
           if (p.videoUrl != null) ...[
             const SizedBox(height: 10),
-            _TuileVideo(url: p.videoUrl!, miniatureUrl: p.miniatureUrl),
+            _TuileVideo(url: p.videoUrl!),
           ],
           if (p.audioUrl != null) ...[
             const SizedBox(height: 10),
-            _TuileAudio(
-                url: p.audioUrl!, orateur: p.orateur, duree: p.duree),
+            _TuileAudio(url: p.audioUrl!),
           ],
           const SizedBox(height: 8),
           _LigneReactions(
@@ -500,48 +479,30 @@ class _PhotosPublicationState extends State<_PhotosPublication> {
 /// 2026 : l'audio s'écoute dans le fil, comme un message
 /// vocal, sans quitter la publication.
 class _TuileAudio extends StatelessWidget {
-  const _TuileAudio({required this.url, this.orateur, this.duree});
+  const _TuileAudio({required this.url});
   final String url;
-  final String? orateur;
-  final String? duree;
 
   @override
   Widget build(BuildContext context) {
-    final details = [
-      if (orateur != null && orateur!.isNotEmpty) orateur!,
-      if (duree != null && duree!.isNotEmpty) duree!,
-    ].join(' · ');
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: const Color(0xFFF5F6FA),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          LecteurAudio(
-            chargerSource: () async => AudioSource.uri(Uri.parse(url)),
-            duree: Duration.zero,
-            couleur: PaletteNouvelle.bleuNuit,
-            couleurTexte: PaletteNouvelle.bleuNuit,
-          ),
-          if (details.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(details,
-                style: const TextStyle(
-                    color: PaletteNouvelle.bleuNuit, fontSize: 13)),
-          ],
-        ],
+      child: LecteurAudio(
+        chargerSource: () async => AudioSource.uri(Uri.parse(url)),
+        duree: Duration.zero,
+        couleur: PaletteNouvelle.bleuNuit,
+        couleurTexte: PaletteNouvelle.bleuNuit,
       ),
     );
   }
 }
 
 class _TuileVideo extends StatelessWidget {
-  const _TuileVideo({required this.url, this.miniatureUrl});
+  const _TuileVideo({required this.url});
   final String url;
-  final String? miniatureUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -557,31 +518,16 @@ class _TuileVideo extends StatelessWidget {
         decoration: BoxDecoration(
           color: PaletteNouvelle.bleuNuit,
           borderRadius: BorderRadius.circular(12),
-          image: miniatureUrl == null
-              ? null
-              : DecorationImage(
-                  image: NetworkImage(miniatureUrl!),
-                  fit: BoxFit.cover,
-                ),
         ),
-        child: Container(
-          decoration: BoxDecoration(
-            color: miniatureUrl == null
-                ? null
-                : Colors.black.withValues(alpha: 0.35),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          alignment: Alignment.center,
-          child: const Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(LucideIcons.circlePlay, color: PaletteNouvelle.or, size: 48),
-              SizedBox(height: 8),
-              Text('Vidéo',
-                  style: TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.w700)),
-            ],
-          ),
+        child: const Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(LucideIcons.circlePlay, color: PaletteNouvelle.or, size: 48),
+            SizedBox(height: 8),
+            Text('Vidéo',
+                style: TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.w700)),
+          ],
         ),
       ),
     );
@@ -684,30 +630,21 @@ class _CarteEpinglee extends StatelessWidget {
     this.onReaction,
     this.onCommentaires,
     this.onPartager,
-    this.onModifier,
-    this.onSupprimer,
   });
   final PublicationConnexion publication;
   final ValueChanged<TypeReaction>? onReaction;
   final VoidCallback? onCommentaires;
   final VoidCallback? onPartager;
 
-  /// Menu de l'épinglée, maquette 29 nov. 2026 : Supprimer
-  /// pour la structure, Modifier à l'auteur seul. Sans
-  /// rappel, pas de menu.
-  final VoidCallback? onModifier;
-  final VoidCallback? onSupprimer;
-
   @override
   Widget build(BuildContext context) {
     final date = formaterDateConnexion(publication.creeLe);
     final evenement = [
       if (publication.dateEvenement != null)
-        formaterDateHeureConnexion(publication.dateEvenement),
+        formaterDateConnexion(publication.dateEvenement),
       if (publication.lieuEvenement != null &&
           publication.lieuEvenement!.isNotEmpty)
         publication.lieuEvenement!,
-      if (publication.inscriptionEnLigne) 'Inscription en ligne',
     ].join(' · ');
     return Container(
       padding: const EdgeInsets.all(14),
@@ -755,24 +692,6 @@ class _CarteEpinglee extends StatelessWidget {
               if (date.isNotEmpty)
                 Text(date,
                     style: const TextStyle(color: Colors.grey, fontSize: 12)),
-              if (onSupprimer != null || publication.estAuteur)
-                PopupMenuButton<String>(
-                  tooltip: 'Options',
-                  icon: const Icon(LucideIcons.ellipsisVertical,
-                      color: PaletteNouvelle.bleuNuit),
-                  onSelected: (v) {
-                    if (v == 'modifier') onModifier?.call();
-                    if (v == 'supprimer') onSupprimer?.call();
-                  },
-                  itemBuilder: (_) => [
-                    if (publication.estAuteur)
-                      const PopupMenuItem(
-                          value: 'modifier', child: Text('Modifier')),
-                    if (onSupprimer != null)
-                      const PopupMenuItem(
-                          value: 'supprimer', child: Text('Supprimer')),
-                  ],
-                ),
             ],
           ),
           if (publication.photo != null) ...[

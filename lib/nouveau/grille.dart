@@ -24,10 +24,6 @@ class Grille {
   /// Bas de page avant la barre de navigation.
   static const double basPage = 16;
 
-  /// Bas de page de l'accueil, pour dégager le bouton
-  /// flottant Assistant : 48 px de bouton + 16 px + 8 px.
-  static const double basBoutonAssistant = 72;
-
   /// Largeur maximale du contenu sur grand écran, centré.
   static const double largeurMax = 720;
 

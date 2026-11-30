@@ -91,10 +91,6 @@ class PublicationConnexion {
     this.audience = 'tous',
     this.dateEvenement,
     this.lieuEvenement,
-    this.inscriptionEnLigne = false,
-    this.orateur,
-    this.duree,
-    this.miniatureUrl,
   });
 
   factory PublicationConnexion.fromJson(Map<String, dynamic> j) {
@@ -167,7 +163,6 @@ class PublicationConnexion {
       lieuEvenement: (j['lieu_evenement'] as String?)?.isEmpty == true
           ? null
           : j['lieu_evenement'] as String?,
-      inscriptionEnLigne: j['inscription_en_ligne'] == true,
     );
   }
 
@@ -214,19 +209,6 @@ class PublicationConnexion {
   final DateTime? dateEvenement;
   final String? lieuEvenement;
 
-  /// Inscription en ligne ouverte sur l'événement, studio
-  /// 29 nov. 2026. Le flux d'inscription côté membre n'est
-  /// pas encore construit.
-  final bool inscriptionEnLigne;
-
-  /// Orateur et durée d'une annonce audio, studio 29 nov. 2026.
-  final String? orateur;
-  final String? duree;
-
-  /// Miniature d'une carte vidéo, adresse déjà résolue par le
-  /// service, studio 29 nov. 2026.
-  final String? miniatureUrl;
-
   CategorieConnexion get categorieEnum => CategorieConnexion.depuis(categorie);
   TypeReaction? get maReaction => TypeReaction.depuis(monType);
 
@@ -246,17 +228,7 @@ class PublicationConnexion {
       creeLe: j['publiee_le'] == null
           ? null
           : DateTime.tryParse(j['publiee_le'].toString()),
-      epinglee: (j['epingle'] as bool?) ?? true,
-      categorieActualite: (j['categorie'] as String?)?.isEmpty == true
-          ? null
-          : j['categorie'] as String?,
-      audience: (j['audience'] ?? 'tous').toString(),
-      orateur: (j['orateur'] as String?)?.isEmpty == true
-          ? null
-          : j['orateur'] as String?,
-      duree: (j['duree'] as String?)?.isEmpty == true
-          ? null
-          : j['duree'] as String?,
+      epinglee: true,
     );
   }
 
@@ -271,17 +243,10 @@ class PublicationConnexion {
       videoUrl: (j['lien_video'] as String?)?.isEmpty == true
           ? null
           : j['lien_video'] as String?,
-      miniatureUrl: (j['miniature'] as String?)?.isEmpty == true
-          ? null
-          : j['miniature'] as String?,
       creeLe: j['publiee_le'] == null
           ? null
           : DateTime.tryParse(j['publiee_le'].toString()),
-      epinglee: (j['epingle'] as bool?) ?? true,
-      categorieActualite: (j['categorie'] as String?)?.isEmpty == true
-          ? null
-          : j['categorie'] as String?,
-      audience: (j['audience'] ?? 'tous').toString(),
+      epinglee: true,
     );
   }
 

@@ -65,18 +65,13 @@ class ServiceConnexionApi implements ServiceConnexion {
         groupesConnus = true;
       } catch (_) {}
     }
-    // Audience du studio, 29 nov. 2026 : même filtre pour les
-    // actualités, les annonces audio et les cartes vidéo, un
-    // brouillon n'arrive jamais ici, le serveur l'exclut.
-    bool visible(Map<String, dynamic> j) {
-      final audience = (j['audience'] as String?) ?? 'tous';
-      return audience == 'tous' ||
-          !groupesConnus ||
-          audiences.contains(audience);
-    }
-
     final actualites = actualitesBrutes
-        .where(visible)
+        .where((j) {
+          final audience = (j['audience'] as String?) ?? 'tous';
+          return audience == 'tous' ||
+              !groupesConnus ||
+              audiences.contains(audience);
+        })
         .map((j) {
           final imageId = (j['image_id'] as String?)?.isEmpty == true
               ? null
@@ -86,7 +81,7 @@ class ServiceConnexionApi implements ServiceConnexion {
             if (imageId != null) 'photo': '$kApiBaseUrl/fichiers/$imageId',
           });
         });
-    final audios = resultats[1].where(visible).map((j) {
+    final audios = resultats[1].map((j) {
       final lien = (j['lien_audio'] as String?)?.isEmpty == true
           ? null
           : j['lien_audio'] as String?;
@@ -97,16 +92,7 @@ class ServiceConnexionApi implements ServiceConnexion {
           (audioId == null ? null : '$kApiBaseUrl/fichiers/$audioId');
       return PublicationConnexion.annonceAudio(j, url);
     });
-    final videos = resultats[2].where(visible).map((j) {
-      final miniatureId = (j['miniature_id'] as String?)?.isEmpty == true
-          ? null
-          : j['miniature_id'] as String?;
-      return PublicationConnexion.carteVideo({
-        ...j,
-        if (miniatureId != null)
-          'miniature': '$kApiBaseUrl/fichiers/$miniatureId',
-      });
-    });
+    final videos = resultats[2].map(PublicationConnexion.carteVideo);
     final toutes = [...actualites, ...audios, ...videos];
     toutes.sort((a, b) {
       if (a.epinglee != b.epinglee) return a.epinglee ? -1 : 1;
@@ -176,24 +162,8 @@ class ServiceConnexionApi implements ServiceConnexion {
   Future<void> supprimerVideo(String id) async => _api.supprimerVideoMur(id);
 
   @override
-  Future<void> supprimerPublication(String id) async {
-    // Épinglée de la structure : identifiant synthétique du
-    // fil, la suppression passe par la route de son vrai type,
-    // DELETE /mur/:id ne connaît pas ces identifiants.
-    if (id.startsWith('actualite-')) {
-      await _api.deleteActualite(id.substring('actualite-'.length));
-      return;
-    }
-    if (id.startsWith('annonce-audio-')) {
-      await _api.deleteAnnonceAudio(id.substring('annonce-audio-'.length));
-      return;
-    }
-    if (id.startsWith('carte-video-')) {
-      await _api.deleteCarteVideo(id.substring('carte-video-'.length));
-      return;
-    }
-    await _api.supprimerPublicationMur(id);
-  }
+  Future<void> supprimerPublication(String id) async =>
+      _api.supprimerPublicationMur(id);
 
   @override
   Future<CompteReactions> reagir(String id, String type) async {

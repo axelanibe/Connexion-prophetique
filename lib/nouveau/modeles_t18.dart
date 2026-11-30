@@ -40,7 +40,7 @@ class ChiffreAdmin {
 const libellesChiffres = [
   'Membres inscrits',
   'Présences ce mois',
-  'Cotisations FCFA',
+  'Cotisations, FCFA',
   'Inscriptions au camp',
   'Demandes en attente',
   'Établissements',

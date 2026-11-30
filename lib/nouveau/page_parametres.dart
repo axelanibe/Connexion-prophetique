@@ -38,19 +38,8 @@ import 'reglage_theme.dart';
 import 'reglages_appareil.dart';
 
 class PageParametres extends StatefulWidget {
-  const PageParametres({
-    super.key,
-    this.onSupprimerCompte,
-    this.poussee = false,
-  });
+  const PageParametres({super.key, this.onSupprimerCompte});
   final VoidCallback? onSupprimerCompte;
-
-  /// Poussée depuis l'accueil admin : la page se donne son
-  /// Scaffold et sa barre avec retour, sinon elle reste nue
-  /// comme contenu d'onglet (coquille). Sans Scaffold, les
-  /// ListTile (Ink) n'ont pas de Material et tout l'onglet
-  /// devient une zone grise en production.
-  final bool poussee;
 
   @override
   State<PageParametres> createState() => _PageParametresState();
@@ -359,28 +348,27 @@ class _PageParametresState extends State<PageParametres> {
   @override
   Widget build(BuildContext context) {
     final derniere = _derniereSauvegarde;
-    final contenu = DefaultTabController(
+    return DefaultTabController(
       length: 3,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!widget.poussee)
-            const Padding(
-              padding: EdgeInsets.fromLTRB(
-                Grille.margePage,
-                Grille.margePage,
-                Grille.margePage,
-                8,
-              ),
-              child: Text(
-                'Paramètres',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: PaletteNouvelle.bleuNuit,
-                ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(
+              Grille.margePage,
+              Grille.margePage,
+              Grille.margePage,
+              8,
+            ),
+            child: Text(
+              'Paramètres',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: PaletteNouvelle.bleuNuit,
               ),
             ),
+          ),
           const TabBar(
             labelColor: PaletteNouvelle.bleuNuit,
             unselectedLabelColor: Colors.black54,
@@ -402,19 +390,6 @@ class _PageParametresState extends State<PageParametres> {
           ),
         ],
       ),
-    );
-    if (!widget.poussee) return contenu;
-    return Scaffold(
-      backgroundColor: PaletteNouvelle.papier,
-      appBar: AppBar(
-        title: const Text(
-          'Paramètres',
-          style: TextStyle(color: PaletteNouvelle.bleuNuit),
-        ),
-        backgroundColor: Colors.white,
-        foregroundColor: PaletteNouvelle.bleuNuit,
-      ),
-      body: contenu,
     );
   }
 
@@ -531,25 +506,44 @@ class _PageParametresState extends State<PageParametres> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  DropdownButtonFormField<String>(
+                    isExpanded: true,
+                    value: choixSons.sonnerieId,
+                    decoration: const InputDecoration(
+                      labelText: 'Sonnerie d’appel',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: [
+                      for (final v in variantesSonnerieAppel)
+                        DropdownMenuItem(
+                          value: v.id,
+                          child: Text(v.libelle),
+                        ),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) choixSons.choisirSonnerie(v);
+                    },
+                  ),
+                  const SizedBox(height: Grille.tuile),
                   Row(
                     children: [
                       Expanded(
                         child: DropdownButtonFormField<String>(
                           isExpanded: true,
-                          value: choixSons.sonnerieId,
+                          value: choixSons.messageId,
                           decoration: const InputDecoration(
-                            labelText: 'Sonnerie d’appel',
+                            labelText: 'Son des messages',
                             border: OutlineInputBorder(),
                           ),
                           items: [
-                            for (final v in variantesSonnerieAppel)
+                            for (final v in variantesSonMessage)
                               DropdownMenuItem(
                                 value: v.id,
                                 child: Text(v.libelle),
                               ),
                           ],
                           onChanged: (v) {
-                            if (v != null) choixSons.choisirSonnerie(v);
+                            if (v != null) choixSons.choisirMessage(v);
                           },
                         ),
                       ),
@@ -560,30 +554,11 @@ class _PageParametresState extends State<PageParametres> {
                             _dire('Sons dans l’application désactivés.');
                             return;
                           }
-                          choixSons.ecouterSonnerie(choixSons.sonnerieId);
+                          choixSons.ecouterMessage(choixSons.messageId);
                         },
                         child: const Text('Écouter'),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: Grille.tuile),
-                  DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    value: choixSons.messageId,
-                    decoration: const InputDecoration(
-                      labelText: 'Son des messages',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: [
-                      for (final v in variantesSonMessage)
-                        DropdownMenuItem(
-                          value: v.id,
-                          child: Text(v.libelle),
-                        ),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) choixSons.choisirMessage(v);
-                    },
                   ),
                 ],
               ),
@@ -593,44 +568,19 @@ class _PageParametresState extends State<PageParametres> {
         const SizedBox(height: Grille.titreContenu),
         ListenableBuilder(
           listenable: notifSettings,
-          builder: (context, _) => Column(
-            children: [
-              _AccordeonNotifications(
-                titre: 'Finances et Cotisations',
-                sousTitre: 'Paiement validé, refusé, rappel de cotisation',
-                types: const [
-                  'paiement_valide',
-                  'paiement_refuse',
-                  'cotisation_rappel',
-                ],
-              ),
-              const SizedBox(height: Grille.titreContenu),
-              _AccordeonNotifications(
-                titre: 'Vie communautaire et Événements',
-                sousTitre: 'CAMP & Retraite, ENSEIGNEMENT, ACTUALITÉ, Réunion',
-                types: const [
-                  'nouveau_camp',
-                  'nouvel_enseignement',
-                  'nouvelle_actualite',
-                  'nouvelle_reunion',
-                ],
-              ),
-              const SizedBox(height: Grille.titreContenu),
-              _AccordeonNotifications(
-                titre: 'Scolarité et Messages',
-                sousTitre: 'Présence enfant, moyennes, messages, mur, appels',
-                types: const [
-                  'presence_enfant',
-                  'moyenne',
-                  'moyenne_enfant',
-                  'nouveau_message',
-                  'signalement_cloture',
-                  'mur_commentaire',
-                  'mur_mention',
-                  'appel_entrant',
-                ],
-              ),
-            ],
+          builder: (context, _) => Card(
+            color: Colors.white,
+            margin: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (final type in NotifSettings.types)
+                  SwitchListTile(
+                    title: Text(notifSettings.label(type)),
+                    value: notifSettings.enabled(type),
+                    onChanged: (v) => notifSettings.setCategory(type, v),
+                  ),
+              ],
+            ),
           ),
         ),
         ],
@@ -790,7 +740,7 @@ class _PageParametresState extends State<PageParametres> {
               'Supprimer son compte',
               style: TextStyle(color: Colors.red),
             ),
-            subtitle: const Text('Désactivation 30 jours, annulable'),
+            subtitle: const Text('Action définitive'),
             onTap: _demanderSuppression,
           ),
         ),
@@ -807,95 +757,6 @@ class _PageParametresState extends State<PageParametres> {
 Future<void> _recreerCanalNotifications() async {
   if (kIsWeb) return;
   await recreerCanalNotifications();
-}
-
-/// Un accordéon de catégories de notifications, maquette
-/// Paramètres : titre, nombre, sous-titre, « Tout basculer »
-/// et les interrupteurs du groupe. L'état ouvert reste local ;
-/// « Tout basculer » active tout le groupe, ou le coupe quand
-/// tout est déjà actif. La maquette regroupe « Signalement
-/// traité & Mur » en une ligne, l'application garde un
-/// interrupteur par vrai type pour ne perdre aucun réglage.
-class _AccordeonNotifications extends StatefulWidget {
-  const _AccordeonNotifications({
-    required this.titre,
-    required this.sousTitre,
-    required this.types,
-  });
-  final String titre;
-  final String sousTitre;
-  final List<String> types;
-
-  @override
-  State<_AccordeonNotifications> createState() =>
-      _AccordeonNotificationsState();
-}
-
-class _AccordeonNotificationsState extends State<_AccordeonNotifications> {
-  var _ouvert = false;
-
-  Future<void> _basculer() async {
-    final cible = !widget.types.every((t) => notifSettings.enabled(t));
-    for (final type in widget.types) {
-      await notifSettings.setCategory(type, cible);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      color: Colors.white,
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          InkWell(
-            onTap: () => setState(() => _ouvert = !_ouvert),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${widget.titre} (${widget.types.length})',
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        Text(
-                          widget.sousTitre,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Colors.black54,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: _basculer,
-                    child: const Text('Tout basculer'),
-                  ),
-                  Icon(
-                    _ouvert ? Icons.expand_less : Icons.expand_more,
-                    color: Colors.grey,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (_ouvert)
-            for (final type in widget.types)
-              SwitchListTile(
-                title: Text(notifSettings.label(type)),
-                value: notifSettings.enabled(type),
-                onChanged: (v) => notifSettings.setCategory(type, v),
-              ),
-        ],
-      ),
-    );
-  }
 }
 
 class _TitreSection extends StatelessWidget {

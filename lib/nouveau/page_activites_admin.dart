@@ -158,52 +158,36 @@ class _PageActivitesAdminState extends State<PageActivitesAdmin> {
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          ListTile(
-                            title: Text(
-                              e.nom,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                              ),
+                      child: ListTile(
+                        title: Text(
+                          e.nom,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: Text(
+                          [
+                            _typesEvenement[e.type] ?? e.type,
+                            if (e.lieu.isNotEmpty)
+                              [e.lieu, e.pays]
+                                  .where((s) => s.isNotEmpty)
+                                  .join(', '),
+                            _ligneDates(e),
+                          ].join(' · '),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: 'Retirer',
+                              icon: const Icon(Icons.visibility_off_outlined),
+                              onPressed: () => _retirer(e),
                             ),
-                            subtitle: Text(
-                              [
-                                _typesEvenement[e.type] ?? e.type,
-                                if (e.lieu.isNotEmpty)
-                                  [e.lieu, e.pays]
-                                      .where((s) => s.isNotEmpty)
-                                      .join(', '),
-                                _ligneDates(e),
-                              ].join(' · '),
+                            IconButton(
+                              tooltip: 'Modifier',
+                              icon: const Icon(Icons.edit_outlined),
+                              onPressed: () => _ouvrirFormulaire(e),
                             ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                TextButton.icon(
-                                  onPressed: () => _retirer(e),
-                                  icon: const Icon(
-                                    Icons.visibility_off_outlined,
-                                    size: 18,
-                                  ),
-                                  label: const Text('Retirer'),
-                                ),
-                                TextButton.icon(
-                                  onPressed: () => _ouvrirFormulaire(e),
-                                  icon: const Icon(
-                                    Icons.edit_outlined,
-                                    size: 18,
-                                  ),
-                                  label: const Text('Modifier'),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
               ],

@@ -547,11 +547,8 @@ class _PageConnexionState extends State<PageConnexion> {
     try {
       await widget.service.supprimerPublication(p.id);
       if (!mounted) return;
-      setState(() {
-        _publications =
-            _publications.where((x) => x.id != p.id).toList();
-        _epinglees = _epinglees.where((x) => x.id != p.id).toList();
-      });
+      setState(() =>
+          _publications = _publications.where((x) => x.id != p.id).toList());
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -701,20 +698,7 @@ class _PageConnexionState extends State<PageConnexion> {
                                         'Aucune publication pour le moment.')),
                               ),
                             for (final p in _epinglees) ...[
-                              CartePublicationConnexion(
-                                publication: p,
-                                // Menu de l'épinglée, maquette
-                                // 29 nov. 2026 : Supprimer pour la
-                                // structure, Modifier à l'auteur
-                                // seul. Pas de signalement : la
-                                // route est celle du mur, elle ne
-                                // connaît pas ces identifiants.
-                                onModifier:
-                                    p.estAuteur ? () => _modifier(p) : null,
-                                onSupprimer: (p.estAuteur || _estStructure)
-                                    ? () => _supprimer(p)
-                                    : null,
-                              ),
+                              CartePublicationConnexion(publication: p),
                               const SizedBox(height: 12),
                             ],
                             for (final p in _publications) ...[
