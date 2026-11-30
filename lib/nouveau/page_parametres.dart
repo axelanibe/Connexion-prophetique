@@ -38,19 +38,8 @@ import 'reglage_theme.dart';
 import 'reglages_appareil.dart';
 
 class PageParametres extends StatefulWidget {
-  const PageParametres({
-    super.key,
-    this.onSupprimerCompte,
-    this.poussee = false,
-  });
+  const PageParametres({super.key, this.onSupprimerCompte});
   final VoidCallback? onSupprimerCompte;
-
-  /// Poussée depuis l'accueil : la page se donne son
-  /// Scaffold et sa barre avec retour, sinon elle reste nue
-  /// comme contenu d'onglet (coquille). Sans Scaffold, les
-  /// ListTile (Ink) n'ont pas de Material et tout l'onglet
-  /// devient une zone grise en production.
-  final bool poussee;
 
   @override
   State<PageParametres> createState() => _PageParametresState();
@@ -359,7 +348,7 @@ class _PageParametresState extends State<PageParametres> {
   @override
   Widget build(BuildContext context) {
     final derniere = _derniereSauvegarde;
-    final contenu = DefaultTabController(
+    return DefaultTabController(
       length: 3,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -401,19 +390,6 @@ class _PageParametresState extends State<PageParametres> {
           ),
         ],
       ),
-    );
-    if (!widget.poussee) return contenu;
-    return Scaffold(
-      backgroundColor: PaletteNouvelle.papier,
-      appBar: AppBar(
-        title: const Text(
-          'Paramètres',
-          style: TextStyle(color: PaletteNouvelle.bleuNuit),
-        ),
-        backgroundColor: Colors.white,
-        foregroundColor: PaletteNouvelle.bleuNuit,
-      ),
-      body: contenu,
     );
   }
 

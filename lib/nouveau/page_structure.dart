@@ -16,11 +16,7 @@ import 'modeles_t18.dart';
 import 'modeles_t9.dart';
 import 'page_carte.dart';
 import 'page_espace_admin.dart';
-import 'page_annonces_audio_admin.dart';
-import 'page_demarche.dart';
 import 'page_etablissements.dart';
-import 'page_parametres.dart';
-import 'page_scanner_presence.dart';
 import '../print_doc.dart';
 import 'page_fiche_membre.dart';
 import 'palette.dart';
@@ -313,8 +309,7 @@ class _PageStructureState extends State<PageStructure> {
         ),
         Expanded(
           child: ListView(
-            padding: EdgeInsets.fromLTRB(
-                16, 4, 16, 24 + MediaQuery.paddingOf(context).bottom),
+            padding: EdgeInsets.fromLTRB(16, 4, 16, 24 + MediaQuery.paddingOf(context).bottom),
             children: [
               if (_onglet == 0) ...[
                 const _TitreSection('Le Bureau'),
@@ -352,7 +347,8 @@ class _PageStructureState extends State<PageStructure> {
                           Icons.chevron_right,
                           color: Colors.grey,
                         ),
-                        onTap: () => _ouvrirBureau(filtreInitial: e.id),
+                        onTap: () =>
+                            _ouvrirBureau(filtreInitial: e.id),
                       ),
                     ),
                   const SizedBox(height: 8),
@@ -389,7 +385,8 @@ class _PageStructureState extends State<PageStructure> {
                             Icons.chevron_right,
                             color: Colors.grey,
                           ),
-                          onTap: () => _ouvrirRaccourcisEtablissement(e),
+                          onTap: () =>
+                              _ouvrirRaccourcisEtablissement(e),
                         ),
                       ),
                 ],
@@ -853,8 +850,7 @@ class _PageBureauState extends State<PageBureau> {
       body: !_charge
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: EdgeInsets.fromLTRB(
-                  16, 20, 16, 24 + MediaQuery.paddingOf(context).bottom),
+              padding: EdgeInsets.fromLTRB(16, 20, 16, 24 + MediaQuery.paddingOf(context).bottom),
               children: [
                 const Text(
                   'Le Bureau',
@@ -973,19 +969,13 @@ class _PageBureauState extends State<PageBureau> {
 /// échouent en 403 hors périmètre, la page le dit alors.
 /// T18 : les 6 chiffres de la maquette, les 3 actions, puis les
 /// entrées des lots 1 et 2, puis les sections existantes.
-/// Maquette appliquée, 29 nov. 2026 : le même contenu sert
-/// d'accueil admin sur l'onglet Accueil et d'Espace structure.
-/// L'accueil admin n'affiche pas les demandes de prière, les
-/// sujets restent privés par e-mail.
-class PageEspaceStructure extends StatelessWidget {
+class PageEspaceStructure extends StatefulWidget {
   const PageEspaceStructure({
     super.key,
     required this.service,
     this.serviceT14,
     this.serviceT18,
     this.onOuvrirCamps,
-    this.onEvenementsModifies,
-    this.onSupprimerCompte,
     this.poussee = false,
   });
   final ServiceT9 service;
@@ -1000,12 +990,6 @@ class PageEspaceStructure extends StatelessWidget {
   /// Ouverture de la destination Camps, pour « Prochain camp ».
   final VoidCallback? onOuvrirCamps;
 
-  /// Rechargement de l'accueil après une modification des activités.
-  final VoidCallback? onEvenementsModifies;
-
-  /// Suppression du compte, depuis les Paramètres.
-  final VoidCallback? onSupprimerCompte;
-
   /// Vrai quand la page est poussée depuis la page Structure :
   /// une AppBar avec flèche retour s'affiche alors. En
   /// destination (Plus, tiroir), le chevron de la coquille
@@ -1013,103 +997,10 @@ class PageEspaceStructure extends StatelessWidget {
   final bool poussee;
 
   @override
-  Widget build(BuildContext context) {
-    final contenu = ContenuAccueilAdmin(
-      service: service,
-      serviceT14: serviceT14,
-      serviceT18: serviceT18,
-      onOuvrirCamps: onOuvrirCamps,
-      onEvenementsModifies: onEvenementsModifies,
-      onSupprimerCompte: onSupprimerCompte,
-      afficherDemandes: true,
-      afficherStructure: true,
-    );
-    if (!poussee) return contenu;
-    return Scaffold(
-      backgroundColor: PaletteNouvelle.papier,
-      appBar: AppBar(
-        title: const Text(
-          'Espace structure',
-          style: TextStyle(color: PaletteNouvelle.bleuNuit),
-        ),
-        backgroundColor: Colors.white,
-        foregroundColor: PaletteNouvelle.bleuNuit,
-      ),
-      body: contenu,
-    );
-  }
+  State<PageEspaceStructure> createState() => _PageEspaceStructureState();
 }
 
-/// Accueil admin, onglet Accueil pour les administrateurs,
-/// maquette écran 1, 29 nov. 2026 : ancienne mise en page,
-/// 6 chiffres, Quotidien et Gouvernance et réglages, sans
-/// les demandes de prière. Hybride, 29 nov. 2026 : seul
-/// l'Espace structure prend la nouvelle mise en page.
-class PageAccueilAdmin extends StatelessWidget {
-  const PageAccueilAdmin({
-    super.key,
-    required this.service,
-    this.serviceT14,
-    this.serviceT18,
-    this.onOuvrirCamps,
-    this.onEvenementsModifies,
-    this.onSupprimerCompte,
-  });
-  final ServiceT9 service;
-  final ServiceT14? serviceT14;
-  final ServiceT18? serviceT18;
-  final VoidCallback? onOuvrirCamps;
-  final VoidCallback? onEvenementsModifies;
-  final VoidCallback? onSupprimerCompte;
-
-  @override
-  Widget build(BuildContext context) {
-    return ContenuAccueilAdmin(
-      service: service,
-      serviceT14: serviceT14,
-      serviceT18: serviceT18,
-      onOuvrirCamps: onOuvrirCamps,
-      onEvenementsModifies: onEvenementsModifies,
-      onSupprimerCompte: onSupprimerCompte,
-      afficherStructure: false,
-    );
-  }
-}
-
-/// Contenu partagé de l'accueil admin et de l'Espace structure.
-class ContenuAccueilAdmin extends StatefulWidget {
-  const ContenuAccueilAdmin({
-    super.key,
-    required this.service,
-    this.serviceT14,
-    this.serviceT18,
-    this.onOuvrirCamps,
-    this.onEvenementsModifies,
-    this.onSupprimerCompte,
-    this.afficherDemandes = false,
-    this.afficherStructure = true,
-  });
-  final ServiceT9 service;
-  final ServiceT14? serviceT14;
-  final ServiceT18? serviceT18;
-  final VoidCallback? onOuvrirCamps;
-  final VoidCallback? onEvenementsModifies;
-  final VoidCallback? onSupprimerCompte;
-
-  /// Demandes de prière à suivre, Espace structure seulement.
-  final bool afficherDemandes;
-
-  /// Hybride, 29 nov. 2026 : faux pour l'accueil admin, qui
-  /// garde l'ancienne mise en page, vrai pour l'Espace
-  /// structure, qui prend la nouvelle (rubriques Structure
-  /// groupées sous Établissements).
-  final bool afficherStructure;
-
-  @override
-  State<ContenuAccueilAdmin> createState() => _ContenuAccueilAdminState();
-}
-
-class _ContenuAccueilAdminState extends State<ContenuAccueilAdmin> {
+class _PageEspaceStructureState extends State<PageEspaceStructure> {
   var _charge = false;
   final _defilement = ScrollController();
 
@@ -1181,20 +1072,9 @@ class _ContenuAccueilAdminState extends State<ContenuAccueilAdmin> {
         ),
       );
     } else {
-      // Hybride, 29 nov. 2026 : l'accueil admin garde l'ancienne
-      // mise en page, seul l'Espace structure prend la nouvelle.
-      final structure = widget.afficherStructure;
-      final lot1 = serviceT18 == null
-          ? const <(String, IconData, Widget)>[]
-          : _entreesLot1(serviceT18);
-      final lot2 = serviceT18 == null
-          ? const <(String, IconData, Widget)>[]
-          : _entreesLot2(serviceT18);
-      final toutes = [...lot1, ...lot2];
       contenu = ListView(
         controller: _defilement,
-        padding: EdgeInsets.fromLTRB(
-            16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
+        padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
         children: [
           if (serviceT18 != null) ...[
             // Correction de suivi, 27 nov. 2026 : les chiffres
@@ -1218,7 +1098,8 @@ class _ContenuAccueilAdminState extends State<ContenuAccueilAdmin> {
                 if (serviceT14 == null) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Gérer les membres n’est pas disponible.'),
+                      content:
+                          Text('Gérer les membres n’est pas disponible.'),
                     ),
                   );
                   return;
@@ -1229,104 +1110,53 @@ class _ContenuAccueilAdminState extends State<ContenuAccueilAdmin> {
                 ));
               },
             ),
-            _ActionAdmin(
-              icone: Icons.post_add_outlined,
-              libelle: 'Publier une actualité',
-              onTap: () => _ouvrir(PagePublierActualite(service: serviceT18)),
-            ),
-            _ActionAdmin(
-              icone: Icons.qr_code_scanner_outlined,
-              libelle: 'Scanner QR · Encaisser espèces',
-              onTap: () => _ouvrir(PageScannerPresence(service: serviceT18)),
-            ),
             const SizedBox(height: 16),
-            if (structure) ...[
-              const _TitreSection('Quotidien'),
-              for (final (titre, icone, page) in lot1)
-                _EntreeAdmin(
-                  titre: titre,
-                  icone: icone,
-                  onTap: () => _ouvrir(page),
-                ),
-              const SizedBox(height: 16),
-              const _TitreSection('Établissements'),
-              for (final (titre, icone, page) in _choisir(toutes, const [
-                'Nos établissements',
-                'Département scolaire',
-                'Tremplin professionnel',
-                'Liens parent-enfant',
-              ]))
-                _EntreeAdmin(
-                  titre: titre,
-                  icone: icone,
-                  onTap: () => _ouvrir(page),
-                ),
-              const SizedBox(height: 16),
-              const _TitreSection('Gouvernance et réglages'),
-              for (final (titre, icone, page) in _choisir(toutes, const [
-                'Administrateurs',
-                'Nominations',
-                'Élections',
-                'Planning des responsables',
-                'Démarche administrative',
-              ]))
-                _EntreeAdmin(
-                  titre: titre,
-                  icone: icone,
-                  onTap: () => _ouvrir(page),
-                ),
-            ] else ...[
-              const _TitreSection('Quotidien'),
-              for (final (titre, icone, page) in lot1)
-                _EntreeAdmin(
-                  titre: titre,
-                  icone: icone,
-                  onTap: () => _ouvrir(page),
-                ),
-              const SizedBox(height: 16),
-              const _TitreSection('Gouvernance et réglages'),
-              for (final (titre, icone, page) in lot2)
-                _EntreeAdmin(
-                  titre: titre,
-                  icone: icone,
-                  onTap: () => _ouvrir(page),
-                ),
-            ],
+            const _TitreSection('Quotidien'),
+            for (final (titre, icone, page) in _entreesLot1(serviceT18))
+              _EntreeAdmin(
+                titre: titre,
+                icone: icone,
+                onTap: () => _ouvrir(page),
+              ),
+            const SizedBox(height: 16),
+            const _TitreSection('Gouvernance et réglages'),
+            for (final (titre, icone, page) in _entreesLot2(serviceT18))
+              _EntreeAdmin(
+                titre: titre,
+                icone: icone,
+                onTap: () => _ouvrir(page),
+              ),
             const SizedBox(height: 16),
           ],
-          if (widget.afficherDemandes) ...[
-            const _TitreSection('Demandes de prière à suivre'),
-            if (s.demandesBureau.isEmpty)
-              const _Vide('Aucune demande pour le moment.')
-            else
-              for (final d in s.demandesBureau)
-                Card(
-                  color: Colors.white,
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    title: Text(d.texte),
-                    subtitle: Text(libelleStatutDemande(d.statut)),
-                  ),
+          const _TitreSection('Demandes de prière à suivre'),
+          if (s.demandesBureau.isEmpty)
+            const _Vide('Aucune demande pour le moment.')
+          else
+            for (final d in s.demandesBureau)
+              Card(
+                color: Colors.white,
+                margin: const EdgeInsets.only(bottom: 8),
+                child: ListTile(
+                  title: Text(d.texte),
+                  subtitle: Text(libelleStatutDemande(d.statut)),
                 ),
-          ],
+              ),
         ],
       );
     }
-    return contenu;
-  }
-
-  /// Compose une section à partir des listes définies une
-  /// seule fois, dans l'ordre des titres demandés. Un titre
-  /// absent est ignoré, jamais d'erreur.
-  List<(String, IconData, Widget)> _choisir(
-    List<(String, IconData, Widget)> entrees,
-    List<String> titres,
-  ) {
-    final parTitre = {for (final e in entrees) e.$1: e};
-    return [
-      for (final titre in titres)
-        if (parTitre.containsKey(titre)) parTitre[titre]!,
-    ];
+    if (!widget.poussee) return contenu;
+    return Scaffold(
+      backgroundColor: PaletteNouvelle.papier,
+      appBar: AppBar(
+        title: const Text(
+          'Espace structure',
+          style: TextStyle(color: PaletteNouvelle.bleuNuit),
+        ),
+        backgroundColor: Colors.white,
+        foregroundColor: PaletteNouvelle.bleuNuit,
+      ),
+      body: contenu,
+    );
   }
 
   /// Entrées du lot 1, sauf « Camp » qui regroupe Prochain
@@ -1344,17 +1174,11 @@ class _ContenuAccueilAdminState extends State<ContenuAccueilAdmin> {
           PageActualitesAdmin(service: service),
         ),
         (
-          'Annonces audio',
-          Icons.audiotrack_outlined,
-          const PageAnnoncesAudioAdmin(),
-        ),
-        (
           'Camp',
           Icons.event_outlined,
           PageCampAdmin(
             service: service,
             onOuvrirCamps: widget.onOuvrirCamps,
-            onEvenementsModifies: widget.onEvenementsModifies,
           ),
         ),
         (
@@ -1423,21 +1247,6 @@ class _ContenuAccueilAdminState extends State<ContenuAccueilAdmin> {
           'Planning des responsables',
           Icons.calendar_month_outlined,
           PagePlanningResponsables(service: service),
-        ),
-        (
-          'Nos établissements',
-          Icons.business_outlined,
-          PageEtablissements(service: service, poussee: true),
-        ),
-        (
-          'Démarche administrative',
-          Icons.description_outlined,
-          const PageDemarches(poussee: true),
-        ),
-        (
-          'Paramètres',
-          Icons.settings_outlined,
-          PageParametres(poussee: true, onSupprimerCompte: widget.onSupprimerCompte),
         ),
         (
           'Réglages des notifications',
@@ -1591,8 +1400,7 @@ class _PageGererMembresState extends State<PageGererMembres> {
     return PageAdmin(
       titre: 'Gérer les membres',
       enfant: ListView(
-        padding: EdgeInsets.fromLTRB(
-            16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
+        padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
         children: [
           Wrap(
             spacing: 8,
@@ -1680,7 +1488,9 @@ class _SectionMembresAdminState extends State<SectionMembresAdmin> {
     final saisie = _filtre.trim().toLowerCase();
     var tous = widget.service.membresAdmin;
     if (_etablissementId != null) {
-      tous = tous.where((m) => m.etablissementId == _etablissementId).toList();
+      tous = tous
+          .where((m) => m.etablissementId == _etablissementId)
+          .toList();
     }
     if (_fonction != null) {
       tous = tous.where((m) => m.fonction == _fonction).toList();
@@ -1903,7 +1713,8 @@ class PageFichesImprimables extends StatefulWidget {
   final ServiceT14 service;
 
   @override
-  State<PageFichesImprimables> createState() => _PageFichesImprimablesState();
+  State<PageFichesImprimables> createState() =>
+      _PageFichesImprimablesState();
 }
 
 class _PageFichesImprimablesState extends State<PageFichesImprimables> {

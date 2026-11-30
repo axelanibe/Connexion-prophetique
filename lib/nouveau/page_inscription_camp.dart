@@ -470,7 +470,6 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
       backgroundColor: PaletteNouvelle.papier,
       appBar: AppBar(
         backgroundColor: Colors.white,
-        foregroundColor: PaletteNouvelle.bleuNuit,
         title: Text('Inscription, ${a.titre}'),
       ),
       body: ListView(

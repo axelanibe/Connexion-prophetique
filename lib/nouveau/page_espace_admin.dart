@@ -20,7 +20,6 @@ import 'modeles_t18.dart';
 import 'modeles_t9.dart';
 import 'compta_commun.dart';
 import 'page_chronogramme.dart';
-import 'page_activites_admin.dart';
 import 'page_compta_admin.dart';
 import 'page_compta_budgets.dart';
 import 'page_compta_departements.dart';
@@ -761,107 +760,6 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
     if (valide) setState(() {});
   }
 
-  /// Refus d'un paiement en attente, avec motif, lot scanner
-  /// 29 nov. 2026. La route existait, elle n'était branchée nulle part.
-  Future<void> _refuser(PaiementAdmin p) async {
-    final motif = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Refuser ce paiement'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${p.libelle} · ${formaterFcfa(p.montantFcfa)}'
-              '${p.nomMembre.isNotEmpty ? ' · ${p.nomMembre}' : ''}',
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: motif,
-              maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: 'Motif (facultatif)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Refuser'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    final refuse = await widget.service.refuserPaiement(
-      p.id,
-      motif: motif.text.trim().isEmpty ? null : motif.text.trim(),
-    );
-    if (!mounted) return;
-    _message(context, refuse ? 'Paiement refusé.' : 'Refus impossible.');
-    if (refuse) _charger();
-  }
-
-  /// Réintégration d'un paiement refusé, lot scanner 29 nov.
-  /// 2026 : il revient en attente, à valider ensuite.
-  Future<void> _reintegrer(PaiementAdmin p) async {
-    final ok = await widget.service.reintegrerPaiement(p.id);
-    if (!mounted) return;
-    _message(
-      context,
-      ok ? 'Paiement réintégré, à valider.' : 'Réintégration impossible.',
-    );
-    if (ok) _charger();
-  }
-
-  /// Tout valider, lot scanner 29 nov. 2026 : le serveur valide
-  /// les paiements en attente un par un, chacun avec son audit.
-  Future<void> _toutValider() async {
-    final nombre = widget.service.paiementsEnAttente.length;
-    if (nombre == 0) return;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Tout valider'),
-        content: Text('Valider les $nombre paiements en attente ?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Tout valider'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    final resultat = await widget.service.toutValiderPaiements();
-    if (!mounted) return;
-    if (resultat == null) {
-      _message(context, 'Validation impossible.');
-      return;
-    }
-    final valides = (resultat['valides'] as num?)?.toInt() ?? 0;
-    final echecs = (resultat['echecs'] as List?)?.length ?? 0;
-    _message(
-      context,
-      echecs > 0
-          ? '$valides paiements validés, $echecs en échec.'
-          : '$valides paiements validés.',
-    );
-    _charger();
-  }
-
   @override
   Widget build(BuildContext context) {
     final service = widget.service;
@@ -956,21 +854,6 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
           32 + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
-          // Lot scanner, 29 nov. 2026 : gros bouton en tête, à la
-          // place de la petite icône à côté de la recherche.
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => PageScannerPresence(service: service),
-                ),
-              ),
-              icon: const Icon(Icons.qr_code_scanner_outlined),
-              label: const Text('Scanner un QR · Paiement espèces'),
-            ),
-          ),
-          const SizedBox(height: 8),
           ..._fluxFinancier(service, compta),
           const _TitreBloc('Dons'),
           if (_objectif == null || _objectif?['actif'] != true)
@@ -1020,28 +903,10 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
                 sousTitre: [
                   p.libelleStatut,
                   if (p.nomMembre.isNotEmpty) p.nomMembre,
-                  if (p.motifRefus.isNotEmpty) 'Motif : ${p.motifRefus}',
                   if (p.creeLe != null) afficherDate(p.creeLe!),
                 ].join(' · '),
-                trailing: OutlinedButton(
-                  onPressed: () => _reintegrer(p),
-                  child: const Text('Réintégrer'),
-                ),
               ),
           const _TitreBloc('À valider'),
-          if (service.paiementsEnAttente.isNotEmpty) ...[
-            Align(
-              alignment: Alignment.centerLeft,
-              child: FilledButton.icon(
-                onPressed: _toutValider,
-                icon: const Icon(Icons.check_circle_outlined),
-                label: Text(
-                  'Tout valider (${service.paiementsEnAttente.length})',
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
           if (service.paiementsEnAttente.isEmpty)
             const _Vide('Aucun paiement en attente.')
           else
@@ -1054,35 +919,41 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
                   if (p.moyen.isNotEmpty) p.moyen,
                   if (p.creeLe != null) afficherDate(p.creeLe!),
                 ].join(' · '),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextButton(
-                      onPressed: () => _refuser(p),
-                      child: const Text('Refuser'),
-                    ),
-                    const SizedBox(width: 4),
-                    FilledButton(
-                      onPressed: () => _valider(p),
-                      child: const Text('Valider'),
-                    ),
-                  ],
+                trailing: FilledButton(
+                  onPressed: () => _valider(p),
+                  child: const Text('Valider'),
                 ),
               ),
           const _TitreBloc('Historique'),
-          TextField(
-            controller: _recherche,
-            decoration: InputDecoration(
-              hintText: 'Rechercher une transaction…',
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide.none,
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _recherche,
+                  decoration: InputDecoration(
+                    hintText: 'Rechercher une transaction…',
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                    suffixIcon: const Icon(Icons.search),
+                  ),
+                  onChanged: (v) => setState(() => _filtreRecherche = v),
+                ),
               ),
-              suffixIcon: const Icon(Icons.search),
-            ),
-            onChanged: (v) => setState(() => _filtreRecherche = v),
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Scanner un QR',
+                icon: const Icon(Icons.qr_code_scanner_outlined),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => PageScannerPresence(service: service),
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -2469,15 +2340,11 @@ class PageCampAdmin extends StatelessWidget {
     super.key,
     required this.service,
     this.onOuvrirCamps,
-    this.onEvenementsModifies,
   });
   final ServiceT18 service;
 
   /// Ouverture de la destination Camps, pour « Prochain camp ».
   final VoidCallback? onOuvrirCamps;
-
-  /// Rechargement de l'accueil après une modification des activités.
-  final VoidCallback? onEvenementsModifies;
 
   @override
   Widget build(BuildContext context) {
@@ -2496,19 +2363,6 @@ class PageCampAdmin extends StatelessWidget {
                     Navigator.of(context).pop();
                     onOuvrirCamps!();
                   },
-          ),
-          _Ligne(
-            titre: 'Activités à venir',
-            sousTitre: 'Créer, modifier, dates.',
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => PageActivitesAdmin(
-                  service: service,
-                  onEnregistre: onEvenementsModifies,
-                ),
-              ),
-            ),
           ),
           _Ligne(
             titre: 'Inscriptions au camp',
@@ -2587,24 +2441,6 @@ class _PageInscriptionsCampState extends State<PageInscriptionsCamp> {
       ),
     );
     if (inscrit == true && mounted) _charger();
-  }
-
-  /// Encaisser un versement en espèces, lot scanner 29 nov. 2026 :
-  /// le scanner camp s'ouvre pré-rempli du reste à payer.
-  Future<void> _encaisserInscription(InscriptionCampAdmin i) async {
-    if (_campId == null) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => PageScannerPresence(
-          service: widget.service,
-          mode: ModeScanner.camp,
-          evenementId: _campId,
-          matriculeInitial: i.matricule,
-          solderReste: true,
-        ),
-      ),
-    );
-    if (mounted) _charger();
   }
 
   /// Modifier une inscription, 9 points, point 5 :
@@ -2949,15 +2785,6 @@ class _PageInscriptionsCampState extends State<PageInscriptionsCamp> {
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (i.montantRestant > 0)
-                            IconButton(
-                              tooltip: 'Encaisser',
-                              icon: const Icon(
-                                Icons.payments_outlined,
-                                color: PaletteNouvelle.orFonce,
-                              ),
-                              onPressed: () => _encaisserInscription(i),
-                            ),
                           IconButton(
                             tooltip: 'Modifier',
                             icon: const Icon(Icons.edit_outlined),

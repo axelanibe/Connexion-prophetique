@@ -37,18 +37,6 @@ class PageEtablissements extends StatefulWidget {
 class _PageEtablissementsState extends State<PageEtablissements> {
   var _charge = false;
 
-  /// Recherche locale et filtre « Mon étab. », lot scanner
-  /// 29 nov. 2026 : aucun appel serveur, aucune écriture.
-  final _recherche = TextEditingController();
-  var _filtreRecherche = '';
-  var _monEtabSeulement = false;
-
-  @override
-  void dispose() {
-    _recherche.dispose();
-    super.dispose();
-  }
-
   @override
   void initState() {
     super.initState();
@@ -107,18 +95,9 @@ class _PageEtablissementsState extends State<PageEtablissements> {
     );
   }
 
-  List<EtablissementAdmin> get _visibles {
-    final saisie = _filtreRecherche.trim().toLowerCase();
-    return widget.service.etablissements.where((e) {
-      if (_monEtabSeulement && !e.estMien) return false;
-      if (saisie.isEmpty) return true;
-      return e.nom.toLowerCase().contains(saisie);
-    }).toList();
-  }
-
   @override
   Widget build(BuildContext context) {
-    final etablissements = _visibles;
+    final etablissements = widget.service.etablissements;
     final contenu = ListView(
       padding: EdgeInsets.fromLTRB(20, 24, 20, 32 + MediaQuery.paddingOf(context).bottom),
       children: [
@@ -135,41 +114,12 @@ class _PageEtablissementsState extends State<PageEtablissements> {
             label: const Text('Ajouter un établissement'),
           ),
         ],
-        const SizedBox(height: 16),
-        TextField(
-          controller: _recherche,
-          decoration: InputDecoration(
-            hintText: 'Rechercher un établissement…',
-            filled: true,
-            fillColor: Colors.white,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide.none,
-            ),
-            suffixIcon: const Icon(Icons.search),
-          ),
-          onChanged: (v) => setState(() => _filtreRecherche = v),
-        ),
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: FilterChip(
-            label: const Text('Mon étab.'),
-            selected: _monEtabSeulement,
-            onSelected: (v) => setState(() => _monEtabSeulement = v),
-          ),
-        ),
         const SizedBox(height: 20),
         if (!_charge)
           const Center(child: CircularProgressIndicator())
-        else if (widget.service.etablissements.isEmpty)
-          const Text(
-            'Aucun établissement pour le moment.',
-            style: TextStyle(fontSize: 15, color: Colors.black54),
-          )
         else if (etablissements.isEmpty)
           const Text(
-            'Aucun établissement trouvé.',
+            'Aucun établissement pour le moment.',
             style: TextStyle(fontSize: 15, color: Colors.black54),
           )
         else
