@@ -127,20 +127,6 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('ancien accueil : pas de salutation, pas de pied, pas de ligne vide',
-        (tester) async {
-      await _pomper(tester);
-      // Hybride, 29 nov. 2026 : l'accueil membre garde
-      // l'ancienne mise en page, sans salutation en haut
-      // ni pied de page en bas.
-      expect(find.textContaining('Bonjour'), findsNothing);
-      expect(find.text('Version 1.0.2'), findsNothing);
-      expect(find.text('Rien à la une pour le moment.'), findsNothing);
-      await _pomper(tester, verset: null, quiz: null, activites: const []);
-      expect(find.text('Rien à la une pour le moment.'), findsNothing);
-      expect(tester.takeException(), isNull);
-    });
-
     testWidgets('quiz : Commencer montre la question, répondre appelle le rappel', (tester) async {
       var reponses = <int>[];
       await _pomper(tester, onRepondre: (i) => reponses.add(i));

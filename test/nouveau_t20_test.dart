@@ -44,7 +44,8 @@ class _FauxServiceT9 implements ServiceT9 {
   Future<void> chargerGalerie() async {}
 
   @override
-  List<InscriptionBadge> get inscriptions => List.unmodifiable(_inscriptions);
+  List<InscriptionBadge> get inscriptions =>
+      List.unmodifiable(_inscriptions);
 
   @override
   Member? get membre => Member(
@@ -163,11 +164,8 @@ void main() {
         expect(find.text(tuile), findsOneWidget);
       }
       expect(find.text('Librairie'), findsNothing);
-      // Maquette appliquée, 29 nov. 2026 : deux lignes fixes,
-      // plus de GridView à shrinkWrap dans la ListView, la
-      // grille imbriquée réservait de la hauteur vide sous ses
-      // tuiles sur le téléphone. Les 4 tuiles restent, 2 par 2.
-      expect(find.byType(GridView), findsNothing);
+      // Une seule grille, deux colonnes, comme la maquette.
+      expect(find.byType(GridView), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -193,7 +191,8 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('cotisation payée : rien ne s’affiche', (tester) async {
+    testWidgets('cotisation payée : rien ne s’affiche',
+        (tester) async {
       await _pomperAccueil(
         tester,
         cotisationChargee: true,
@@ -206,7 +205,8 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('cotisation en attente : libellé en attente', (tester) async {
+    testWidgets('cotisation en attente : libellé en attente',
+        (tester) async {
       await _pomperAccueil(
         tester,
         cotisationChargee: true,
@@ -275,7 +275,8 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('partager le verset ouvre la carte image', (tester) async {
+    testWidgets('partager le verset ouvre la carte image',
+        (tester) async {
       // Le bouton Partager de l'accueil appelle onPartager.
       var partages = 0;
       await _pomperAccueil(
@@ -309,7 +310,8 @@ void main() {
   });
 
   group('T20, page Camps', () {
-    testWidgets('liste : camps, retraites, bouton S’inscrire', (tester) async {
+    testWidgets('liste : camps, retraites, bouton S’inscrire',
+        (tester) async {
       await _pomperCamps(tester);
       expect(find.text('Camps'), findsOneWidget);
       expect(find.text('Camp de test'), findsOneWidget);

@@ -130,40 +130,6 @@ class FauxServiceT18 implements ServiceT18 {
       true;
 
   @override
-  Future<bool> refuserPaiement(String id, {String? motif}) async => true;
-
-  @override
-  Future<bool> reintegrerPaiement(String id) async => true;
-
-  @override
-  Future<Map<String, dynamic>?> toutValiderPaiements() async =>
-      {'valides': 0, 'total': 0, 'echecs': []};
-
-  @override
-  Future<FicheCampEspeces?> resoudreCampEspeces(
-    String code, {
-    String? evenementId,
-  }) async =>
-      null;
-
-  @override
-  Future<Map<String, dynamic>?> encaisserCampEspeces({
-    required String code,
-    String? evenementId,
-    required bool total,
-  }) async =>
-      null;
-
-  @override
-  Future<Map<String, dynamic>?> encaisserCarteEspeces(
-    String matricule,
-  ) async =>
-      null;
-
-  @override
-  Future<List<int>> telechargerRecu(String reference) async => [];
-
-  @override
   Map<String, dynamic> totauxPaiements = const {};
 
   @override
@@ -223,8 +189,7 @@ class FauxServiceT18 implements ServiceT18 {
       true;
 
   @override
-  Future<String?> televerserAudio(List<int> octets, String nomFichier) async =>
-      null;
+  Future<String?> televerserAudio(List<int> octets, String nomFichier) async => null;
 
   @override
   Future<bool> modifierActualite(
@@ -808,7 +773,8 @@ class FauxServiceT18 implements ServiceT18 {
       true;
 
   @override
-  Future<bool> retirerMatiereSuivi(String suiviId, String matiereId) async =>
+  Future<bool> retirerMatiereSuivi(
+          String suiviId, String matiereId) async =>
       true;
 
   @override
@@ -821,11 +787,13 @@ class FauxServiceT18 implements ServiceT18 {
       true;
 
   @override
-  Future<bool> retirerAbsenceSuivi(String suiviId, String absenceId) async =>
+  Future<bool> retirerAbsenceSuivi(
+          String suiviId, String absenceId) async =>
       true;
 
   @override
-  Future<List<NoteDevoir>> chargerNotesSuivi(String suiviId) async => const [];
+  Future<List<NoteDevoir>> chargerNotesSuivi(String suiviId) async =>
+      const [];
 
   @override
   Future<bool> enregistrerNoteSuivi(
@@ -833,7 +801,8 @@ class FauxServiceT18 implements ServiceT18 {
       true;
 
   @override
-  Future<bool> retirerNoteSuivi(String suiviId, String noteId) async => true;
+  Future<bool> retirerNoteSuivi(String suiviId, String noteId) async =>
+      true;
 
   @override
   List<PlanningResponsable> plannings = const [];
@@ -1000,16 +969,11 @@ void main() {
       await voir(tester, 'Gérer les membres');
       // Point 7, salve 28 nov. 2026 : une seule entrée
       // Actualités, le bouton Publier vit dans la liste.
-      // Maquette appliquée, 29 nov. 2026 : l'action rapide
-      // « Publier une actualité » est aussi en haut, comme sur
-      // l'accueil admin, ce n'est pas une entrée de plus.
-      expect(find.text('Publier une actualité'), findsOneWidget);
+      expect(find.text('Publier une actualité'), findsNothing);
       await voir(tester, 'Actualités');
       await tester.tap(find.text('Actualités'));
       await tester.pumpAndSettle();
-      // La page poussée a son propre bouton, l'action de la
-      // page dessous reste dans l'arbre, donc deux au total.
-      expect(find.text('Publier une actualité'), findsWidgets);
+      expect(find.text('Publier une actualité'), findsOneWidget);
     });
 
     testWidgets('entrées Quotidien et Gouvernance et réglages', (tester) async {
@@ -1028,32 +992,9 @@ void main() {
       await tester.pumpAndSettle();
       await voir(tester, 'Quotidien');
       await voir(tester, 'Gouvernance et réglages');
-      // Hybride, 29 nov. 2026 : l'Espace structure garde la
-      // nouvelle mise en page, les 4 rubriques Structure
-      // groupées sous une section Établissements. Le titre
-      // de section se distingue de la tuile de chiffre par
-      // son style, 16 px gras bleu nuit.
-      final titreEtablissements = find.byWidgetPredicate((w) =>
-          w is Text &&
-          w.data == 'Établissements' &&
-          w.style?.fontSize == 16 &&
-          w.style?.fontWeight == FontWeight.w800);
-      final listeEtablissements = find.byType(ListView).first;
-      await tester.drag(listeEtablissements, const Offset(0, 5000));
-      await tester.pumpAndSettle();
-      for (var i = 0; i < 30; i++) {
-        if (titreEtablissements.evaluate().isNotEmpty) break;
-        await tester.drag(listeEtablissements, const Offset(0, -400));
-        await tester.pumpAndSettle();
-      }
-      expect(titreEtablissements, findsOneWidget,
-          reason: 'section Établissements');
       for (final entree in [
         'Comptabilité',
         'Actualités',
-        // Maquette appliquée, 29 nov. 2026 : la liste de
-        // gestion des annonces audio, Retirer et Reprogrammer.
-        'Annonces audio',
         // Point 7, salve 28 nov. 2026 : une seule entrée Camp,
         // avec Prochain camp, Inscriptions et Badges dedans.
         'Camp',
@@ -1065,26 +1006,14 @@ void main() {
         'Administrateurs',
         'Nominations',
         'Élections',
-        'Nos établissements',
         'Liens parent-enfant',
         'Département scolaire',
         'Tremplin professionnel',
         'Planning des responsables',
-        // Paramètres hors de l'espace administrateur, 29 nov. 2026 :
-        // sa place est dans le tiroir, et « Réglages des
-        // notifications » faisait double emploi avec l'onglet
-        // Notifications des Paramètres.
+        'Réglages des notifications',
       ]) {
         await voir(tester, entree);
       }
-      // Bas de la liste : les deux entrées retirées n'y sont plus.
-      final liste = find.byType(ListView).first;
-      for (var i = 0; i < 30; i++) {
-        await tester.drag(liste, const Offset(0, -400));
-        await tester.pumpAndSettle();
-      }
-      expect(find.text('Paramètres'), findsNothing);
-      expect(find.text('Réglages des notifications'), findsNothing);
       expect(find.text('Prochain camp'), findsNothing);
       expect(find.text('Inscriptions au camp'), findsNothing);
       expect(find.text('Badges du camp'), findsNothing);
