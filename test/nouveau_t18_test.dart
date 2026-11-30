@@ -94,7 +94,7 @@ class FauxServiceT18 implements ServiceT18 {
   List<ChiffreAdmin> chiffres = const [
     ChiffreAdmin(libelle: 'Membres inscrits', valeur: '128'),
     ChiffreAdmin(libelle: 'Présences ce mois', valeur: '54'),
-    ChiffreAdmin(libelle: 'Cotisations, FCFA', valeur: '96 000'),
+    ChiffreAdmin(libelle: 'Cotisations FCFA', valeur: '96 000'),
     ChiffreAdmin(libelle: 'Inscriptions au camp', valeur: '37'),
     ChiffreAdmin(libelle: 'Demandes en attente', valeur: '3'),
     ChiffreAdmin(libelle: 'Établissements', valeur: '—'),

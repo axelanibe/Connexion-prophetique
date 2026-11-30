@@ -66,9 +66,9 @@ void main() {
     test('les défauts ne bloquent jamais, min égale à la version installée', () {
       final def = VersionConfig.defaults();
       expect(def.configVersion, 1);
-      expect(def.minAppVersion, '1.0.1');
+      expect(def.minAppVersion, '1.0.2');
       expect(def.updateUrl, 'https://www.connexionprophetique.com/');
-      expect(isUpdateRequired(installed: '1.0.1+2', min: def.minAppVersion), isFalse);
+      expect(isUpdateRequired(installed: '1.0.2+2005', min: def.minAppVersion), isFalse);
     });
 
     test('un JSON complet est lu tel quel', () {
@@ -85,7 +85,7 @@ void main() {
     test('un champ absent ou mal formé retombe sur le défaut', () {
       final config = VersionConfig.fromJson({'minAppVersion': ''});
       expect(config.configVersion, 1);
-      expect(config.minAppVersion, '1.0.1');
+      expect(config.minAppVersion, '1.0.2');
       expect(config.updateUrl, 'https://www.connexionprophetique.com/');
       final mauvais = VersionConfig.fromJson({
         'configVersion': 'deux',
@@ -93,7 +93,7 @@ void main() {
         'updateUrl': 42,
       });
       expect(mauvais.configVersion, 1);
-      expect(mauvais.minAppVersion, '1.0.1');
+      expect(mauvais.minAppVersion, '1.0.2');
       expect(mauvais.updateUrl, 'https://www.connexionprophetique.com/');
     });
 
@@ -127,14 +127,14 @@ void main() {
       SharedPreferences.setMockInitialValues({
         'version_config_json': jsonEncode({
           'configVersion': 1,
-          'minAppVersion': '1.0.2',
+          'minAppVersion': '1.0.3',
           'updateUrl': 'https://www.connexionprophetique.com/',
         }),
       });
       final service = ConfigService();
       await service.load();
       expect(service.mustUpdate, isTrue);
-      expect(service.current.minAppVersion, '1.0.2');
+      expect(service.current.minAppVersion, '1.0.3');
     });
 
     test('apply garde la configuration et la persiste', () async {
@@ -143,14 +143,14 @@ void main() {
       service.addListener(() => notifie++);
       await service.apply({
         'configVersion': 1,
-        'minAppVersion': '1.0.2',
+        'minAppVersion': '1.0.3',
         'updateUrl': 'https://www.connexionprophetique.com/',
       });
       expect(service.mustUpdate, isTrue);
       expect(notifie, 1);
       final relu = ConfigService();
       await relu.load();
-      expect(relu.current.minAppVersion, '1.0.2');
+      expect(relu.current.minAppVersion, '1.0.3');
       expect(relu.mustUpdate, isTrue);
     });
 

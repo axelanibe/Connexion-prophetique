@@ -68,6 +68,7 @@ Future<void> _pomper(
   VoidCallback? onRecommencerQuiz,
   VoidCallback? onSearch,
   VoidCallback? onStructure,
+  Member? membre,
 }) async {
   // Fenêtre haute, 2400 px : la ListView ne construit que les
   // enfants visibles, la hauteur fait construire toute la page
@@ -87,6 +88,7 @@ Future<void> _pomper(
         onRecommencerQuiz: onRecommencerQuiz,
         onSearch: onSearch,
         onStructure: onStructure,
+        membre: membre,
         bandeStories: const SizedBox.shrink(),
       ),
     ),
@@ -192,6 +194,41 @@ void main() {
       await tester.tap(find.text('Recommencer'));
       await tester.pump();
       expect(recommencements, 1);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('salutation et pied de page avec le membre', (tester) async {
+      // Accueil réorganisé, 29 nov. 2026 : salutation avec le
+      // prénom usuel, établissement et fonction, pied de page
+      // avec la version.
+      await _pomper(
+        tester,
+        membre: Member(
+          'ANIBE ADJA MAURICE AXEL',
+          'CP-AA-2526',
+          '',
+          DateTime(2025, 3, 2),
+          fonction: 'PCA',
+          anneeAdhesion: 2025,
+        ),
+      );
+      expect(find.text('Bonjour, Axel'), findsOneWidget);
+      expect(find.text('Bureau national · PCA'), findsOneWidget);
+      expect(find.text('Version 1.0.2'), findsOneWidget);
+      expect(find.text('Rien à la une pour le moment.'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('vide : ligne à la une, sans verset ni quiz ni activités', (tester) async {
+      // Accueil réorganisé, 29 nov. 2026 : quand il n'y a ni
+      // verset, ni quiz, ni activité, une courte ligne à la
+      // place du vide, sans texte de Bible inventé.
+      await _pomper(tester, verset: null, quiz: null, activites: const []);
+      expect(find.text('Rien à la une pour le moment.'), findsOneWidget);
+      expect(find.text('PRIÈRE DU JOUR'), findsNothing);
+      expect(find.text('Quiz Bible'), findsNothing);
+      expect(find.text('Activités à venir'), findsNothing);
+      expect(find.text('Version 1.0.2'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

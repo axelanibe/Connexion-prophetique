@@ -27,6 +27,10 @@ import 'package:connexion_prophetique/nouveau/service_t9.dart';
 import 'package:connexion_prophetique/nouveau/tiroir.dart';
 
 class _FauxServiceT9 implements ServiceT9 {
+  /// Membre du profil, pour la salutation de l'accueil.
+  /// Le getter vient du champ.
+  Member? membre;
+
   final _creneaux = <CreneauPriere>[
     for (var h = 0; h < 24; h++)
       CreneauPriere(heure: h, prenom: h == 8 ? 'Marie' : ''),
@@ -54,7 +58,7 @@ class _FauxServiceT18 implements ServiceT18 {
   List<ChiffreAdmin> chiffres = const [
     ChiffreAdmin(libelle: 'Membres inscrits', valeur: '128'),
     ChiffreAdmin(libelle: 'Présences ce mois', valeur: '54'),
-    ChiffreAdmin(libelle: 'Cotisations, FCFA', valeur: '96 000'),
+    ChiffreAdmin(libelle: 'Cotisations FCFA', valeur: '96 000'),
     ChiffreAdmin(libelle: 'Inscriptions au camp', valeur: '37'),
     ChiffreAdmin(libelle: 'Demandes en attente', valeur: '3'),
     ChiffreAdmin(libelle: 'Établissements', valeur: '—'),
@@ -89,40 +93,65 @@ class _FauxServiceT18 implements ServiceT18 {
 
 void main() {
   group('maquette appliquée', () {
-    testWidgets('accueil admin : chiffres, actions, sections, sans demandes',
+    testWidgets('accueil réorganisé : salutation, 5 chiffres, sections, sans Structure',
         (tester) async {
       // Fenêtre haute : toutes les entrées tiennent à l'écran,
       // sans quoi celles du bas ne sont pas construites.
       tester.view.physicalSize = const Size(800, 5000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
+      final serviceT9 = _FauxServiceT9();
+      serviceT9.membre = Member(
+        'ANIBE ADJA MAURICE AXEL',
+        'CP-AA-2526',
+        '',
+        DateTime(2025, 3, 2),
+        fonction: 'PCA',
+        anneeAdhesion: 2025,
+      );
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
             body: PageAccueilAdmin(
-              service: _FauxServiceT9(),
+              service: serviceT9,
               serviceT18: _FauxServiceT18(),
             ),
           ),
         ),
       );
       await tester.pumpAndSettle();
-      // Les 6 chiffres, avec leurs vraies valeurs de test.
+      // Salutation : prénom usuel, établissement et fonction.
+      expect(find.text('Bonjour, Axel'), findsOneWidget);
+      expect(find.text('Bureau national · PCA'), findsOneWidget);
+      // Les 5 chiffres, avec leurs vraies valeurs de test.
       expect(find.text('Membres inscrits'), findsOneWidget);
       expect(find.text('128'), findsOneWidget);
       expect(find.text('Présences ce mois'), findsOneWidget);
-      expect(find.text('Cotisations, FCFA'), findsOneWidget);
+      expect(find.text('Cotisations FCFA'), findsOneWidget);
       expect(find.text('Inscriptions au camp'), findsOneWidget);
       expect(find.text('Demandes en attente'), findsOneWidget);
-      expect(find.text('Établissements'), findsOneWidget);
-      // Les 3 actions rapides de la maquette, écran 1.
+      expect(find.text('Établissements'), findsNothing);
+      // Les 3 actions rapides, avec leur titre.
+      expect(find.text('Actions rapides'), findsOneWidget);
       expect(find.text('Gérer les membres'), findsOneWidget);
       expect(find.text('Publier une actualité'), findsOneWidget);
       expect(find.text('Scanner QR · Encaisser espèces'), findsOneWidget);
-      // Quotidien et Gouvernance, entrées de l'Espace structure.
+      // Les sections réorganisées.
+      expect(find.text('Au quotidien'), findsOneWidget);
       expect(find.text('Comptabilité'), findsOneWidget);
       expect(find.text('Annonces audio'), findsOneWidget);
-      expect(find.text('Nos établissements'), findsOneWidget);
+      expect(find.text('Gouvernance'), findsOneWidget);
+      expect(find.text('Journal d’audit'), findsOneWidget);
+      expect(find.text('Exports complets'), findsOneWidget);
+      expect(find.text('Mes démarches'), findsOneWidget);
+      expect(find.text('Attestations'), findsOneWidget);
+      // La partie Structure n'est plus sur l'accueil.
+      expect(find.text('Nos établissements'), findsNothing);
+      expect(find.text('Département scolaire'), findsNothing);
+      expect(find.text('Tremplin professionnel'), findsNothing);
+      expect(find.text('Liens parent-enfant'), findsNothing);
+      // Pied de page.
+      expect(find.text('Version 1.0.2'), findsOneWidget);
       // Paramètres hors de l'espace administrateur, 29 nov. 2026 :
       // sa place est dans le tiroir, pas dans Gouvernance, et
       // « Réglages des notifications » faisait double emploi
@@ -132,6 +161,54 @@ void main() {
       // Jamais les demandes de prière sur l'accueil admin :
       // les sujets restent privés, par e-mail seulement.
       expect(find.text('Demandes de prière à suivre'), findsNothing);
+    });
+
+    testWidgets('espace structure : la partie Structure y reste',
+        (tester) async {
+      // Fenêtre haute : toutes les entrées tiennent à l'écran,
+      // sans quoi celles du bas ne sont pas construites.
+      tester.view.physicalSize = const Size(800, 5000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      final serviceT9 = _FauxServiceT9();
+      serviceT9.membre = Member(
+        'ANIBE ADJA MAURICE AXEL',
+        'CP-AA-2526',
+        '',
+        DateTime(2025, 3, 2),
+        fonction: 'PCA',
+        anneeAdhesion: 2025,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PageEspaceStructure(
+              service: serviceT9,
+              serviceT18: _FauxServiceT18(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // Les 6 chiffres, tuile Établissements comprise : le
+      // libellé apparaît deux fois, tuile et titre de section.
+      expect(find.text('Membres inscrits'), findsOneWidget);
+      expect(find.text('Présences ce mois'), findsOneWidget);
+      expect(find.text('Cotisations FCFA'), findsOneWidget);
+      expect(find.text('Inscriptions au camp'), findsOneWidget);
+      expect(find.text('Demandes en attente'), findsOneWidget);
+      expect(find.text('Établissements'), findsNWidgets(2));
+      // La section Établissements et ses 4 lignes.
+      expect(find.text('Quotidien'), findsOneWidget);
+      expect(find.text('Nos établissements'), findsOneWidget);
+      expect(find.text('Département scolaire'), findsOneWidget);
+      expect(find.text('Tremplin professionnel'), findsOneWidget);
+      expect(find.text('Liens parent-enfant'), findsOneWidget);
+      expect(find.text('Gouvernance et réglages'), findsOneWidget);
+      // Ni salutation, ni pied de page dans l'Espace structure,
+      // même avec un profil chargé.
+      expect(find.text('Bonjour, Axel'), findsNothing);
+      expect(find.text('Version 1.0.2'), findsNothing);
     });
 
     testWidgets('paramètres : une seule entrée, dans le tiroir',
