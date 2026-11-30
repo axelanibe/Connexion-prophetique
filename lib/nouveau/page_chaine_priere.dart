@@ -2,9 +2,6 @@
 // 27 nov. 2026 : alignée sur la maquette, 3 temps nommés
 // seulement, bouton Rejoindre. Les routes restent les mêmes,
 // les 3 temps sont les créneaux d'une heure 5 h, 12 h et 21 h.
-// Maquette appliquée, 29 nov. 2026 : les 24 heures en tuiles,
-// compteur sur 24, le serveur couvre déjà les 24 créneaux,
-// l'anneau des 24 heures est gardé.
 import 'package:flutter/material.dart';
 
 import 'anneau_priere.dart';
@@ -12,19 +9,12 @@ import 'modeles_t9.dart';
 import 'palette.dart';
 import 'service_t9.dart';
 
-/// Les 3 temps nommés de la maquette gardent leur nom, les
-/// autres heures n'ont que leur plage, « 03 h – 04 h ».
-const _nomsTemps = {
-  5: 'Prière du matin',
-  12: 'Prière de midi',
-  21: 'Prière du soir',
-};
-
-String _titreTemps(int heure) {
-  final nom = _nomsTemps[heure];
-  final plage = libelleCreneau(heure);
-  return nom == null ? plage : '$nom, $plage';
-}
+/// Les 3 temps de la maquette : heure de début et nom.
+const _tempsPriere = <(int, String)>[
+  (5, 'Prière du matin'),
+  (12, 'Prière de midi'),
+  (21, 'Prière du soir'),
+];
 
 class PageChainePriere extends StatefulWidget {
   const PageChainePriere({super.key, required this.service});
@@ -75,20 +65,23 @@ class _PageChainePriereState extends State<PageChainePriere> {
     }
     final passe = s.chainePasse;
     final monCreneau = s.monCreneau;
-    // Les 24 heures, même si le serveur en renvoie moins :
-    // une heure absente est libre, jamais masquée.
     final temps = [
-      for (var heure = 0; heure < 24; heure++)
+      for (final (heure, _) in _tempsPriere)
         s.creneaux.firstWhere(
           (c) => c.heure == heure,
           orElse: () => CreneauPriere(heure: heure, prenom: ''),
         ),
     ];
     final couverts = temps.where((c) => !c.estLibre).length;
-    final monTemps = monCreneau == null ? null : _titreTemps(monCreneau.heure);
+    final monTemps = monCreneau == null
+        ? null
+        : _tempsPriere
+                .where((t) => t.$1 == monCreneau.heure)
+                .map((t) => t.$2)
+                .firstOrNull ??
+            libelleCreneau(monCreneau.heure);
     return ListView(
-      padding: EdgeInsets.fromLTRB(
-          16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
       children: [
         Text(
           _jourTexte(DateTime.now()),
@@ -100,7 +93,7 @@ class _PageChainePriereState extends State<PageChainePriere> {
           ),
         ),
         Text(
-          '$couverts temps couverts sur 24',
+          '$couverts temps couverts sur 3',
           textAlign: TextAlign.center,
           style: TextStyle(color: CouleursTheme.doux(context), fontSize: 14),
         ),
@@ -182,16 +175,16 @@ class _PageChainePriereState extends State<PageChainePriere> {
           ),
         ],
         const SizedBox(height: 12),
-        for (final c in temps)
+        for (var i = 0; i < temps.length; i++)
           _TuileTemps(
-            creneau: c,
-            titre: _titreTemps(c.heure),
-            estMien: c.estMien,
+            creneau: temps[i],
+            nom: _tempsPriere[i].$2,
+            estMien: temps[i].estMien,
             lectureSeule: passe || _enCours,
             aDejaUnTemps: monCreneau != null,
-            onRejoindre: () => _agir(() => s.engagerCreneau(c.heure)),
+            onRejoindre: () => _agir(() => s.engagerCreneau(temps[i].heure)),
             onDeplacer: () => _agir(
-              () => s.engagerCreneau(c.heure, deplacer: true),
+              () => s.engagerCreneau(temps[i].heure, deplacer: true),
             ),
           ),
       ],
@@ -202,7 +195,7 @@ class _PageChainePriereState extends State<PageChainePriere> {
 class _TuileTemps extends StatelessWidget {
   const _TuileTemps({
     required this.creneau,
-    required this.titre,
+    required this.nom,
     required this.estMien,
     required this.lectureSeule,
     required this.aDejaUnTemps,
@@ -210,7 +203,7 @@ class _TuileTemps extends StatelessWidget {
     required this.onDeplacer,
   });
   final CreneauPriere creneau;
-  final String titre;
+  final String nom;
   final bool estMien;
   final bool lectureSeule;
   final bool aDejaUnTemps;
@@ -233,7 +226,7 @@ class _TuileTemps extends StatelessWidget {
                   ? CouleursTheme.doux(context)
                   : CouleursTheme.encre(context),
         ),
-        title: Text(titre),
+        title: Text('$nom, ${libelleCreneau(creneau.heure)}'),
         subtitle: Text(
           estMien
               ? 'Mon temps'

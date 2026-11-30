@@ -143,9 +143,6 @@ class FeuilleAssistant extends StatefulWidget {
     this.prenomMembre,
     this.onFermer,
     this.delaiReponse = const Duration(milliseconds: 600),
-    this.estAdmin = false,
-    this.onVoirAValider,
-    this.onScannerQr,
   });
   final ServiceAssistant service;
 
@@ -159,12 +156,6 @@ class FeuilleAssistant extends StatefulWidget {
 
   /// Délai avant la réponse, pour les tests seulement.
   final Duration delaiReponse;
-
-  /// Raccourcis de la structure, maquette scanner 29 nov. 2026 :
-  /// visibles seulement pour un administrateur.
-  final bool estAdmin;
-  final VoidCallback? onVoirAValider;
-  final VoidCallback? onScannerQr;
 
   @override
   State<FeuilleAssistant> createState() => _FeuilleAssistantState();
@@ -339,34 +330,6 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
               const SizedBox(height: 12),
               _BulleAssistant(texte: _accueil),
               const SizedBox(height: 12),
-              if (widget.estAdmin) ...[
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: widget.onVoirAValider,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: PaletteNouvelle.bleuNuit,
-                          foregroundColor: Colors.white,
-                        ),
-                        child: const Text('Voir à valider'),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: widget.onScannerQr,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: PaletteNouvelle.orFonce,
-                          foregroundColor: Colors.white,
-                        ),
-                        child: const Text('Scanner QR espèces'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-              ],
               if (!_sujetsRetires)
                 AnimatedOpacity(
                   opacity: _sujetsVisibles ? 1 : 0,

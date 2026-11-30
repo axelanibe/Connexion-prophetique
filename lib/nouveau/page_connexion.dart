@@ -16,7 +16,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../api.dart';
 import 'carte_publication.dart';
 import 'modeles_connexion.dart';
 import 'page_decouvrir.dart';
@@ -479,7 +478,8 @@ class _PageConnexionState extends State<PageConnexion> {
                     ChoiceChip(
                       label: Text(c.libelle),
                       selected: categorie == c,
-                      onSelected: (_) => setDialogState(() => categorie = c),
+                      onSelected: (_) =>
+                          setDialogState(() => categorie = c),
                     ),
                 ],
               ),
@@ -509,8 +509,9 @@ class _PageConnexionState extends State<PageConnexion> {
       );
       if (!mounted) return;
       setState(() {
-        _publications =
-            _publications.map((x) => x.id == p.id ? modifiee : x).toList();
+        _publications = _publications
+            .map((x) => x.id == p.id ? modifiee : x)
+            .toList();
       });
     } catch (_) {
       if (!mounted) return;
@@ -520,13 +521,6 @@ class _PageConnexionState extends State<PageConnexion> {
       );
     }
   }
-
-  /// Suppression par la structure, maquette appliquée 29 nov.
-  /// 2026 : l'auteur ou un administrateur, le serveur refuse
-  /// les autres, y compris l'administrateur d'établissement
-  /// d'un autre établissement.
-  bool get _estStructure =>
-      api.role == 'admin_general' || api.role == 'admin_etablissement';
 
   Future<void> _supprimer(PublicationConnexion p) async {
     final confirmer = await showDialog<bool>(
@@ -662,8 +656,7 @@ class _PageConnexionState extends State<PageConnexion> {
                   : _erreur != null
                       ? _EtatErreur(message: _erreur!, onReessayer: _charger)
                       : ListView(
-                          padding: EdgeInsets.fromLTRB(12, 12, 12,
-                              24 + MediaQuery.paddingOf(context).bottom),
+                          padding: EdgeInsets.fromLTRB(12, 12, 12, 24 + MediaQuery.paddingOf(context).bottom),
                           children: [
                             _Compositeur(
                               controleur: _texte,
@@ -712,11 +705,10 @@ class _PageConnexionState extends State<PageConnexion> {
                                     .share(ShareParams(text: p.texte)),
                                 onEnregistrer: () => _basculerEnregistrement(p),
                                 onSignaler: () => _signaler(p),
-                                onModifier:
-                                    p.estAuteur ? () => _modifier(p) : null,
-                                onSupprimer: (p.estAuteur || _estStructure)
-                                    ? () => _supprimer(p)
+                                onModifier: p.estAuteur
+                                    ? () => _modifier(p)
                                     : null,
+                                onSupprimer: () => _supprimer(p),
                                 onSuivre: () => _basculerSuivi(p),
                               ),
                               const SizedBox(height: 12),
@@ -779,8 +771,8 @@ class _Bande extends StatelessWidget {
           ),
           IconButton(
             tooltip: 'Découvrir',
-            icon:
-                const Icon(LucideIcons.users, color: PaletteNouvelle.bleuNuit),
+            icon: const Icon(LucideIcons.users,
+                color: PaletteNouvelle.bleuNuit),
             onPressed: onDecouvrir,
           ),
           IconButton(

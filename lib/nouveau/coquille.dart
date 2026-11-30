@@ -232,10 +232,6 @@ class NouvelleCoquilleState extends State<NouvelleCoquille> {
 
   /// Défilement : le bouton Assistant se cache dès que le
   /// défilement commence, et revient 300 ms après sa fin.
-  /// Le minuteur repart à chaque notification, pas seulement
-  /// à ScrollEnd : une liste jetée en plein défilement,
-  /// changement de vue Bible par exemple, n'envoie jamais
-  /// ScrollEnd, et le bouton restait caché pour toujours.
   /// La navigation montre le bouton tout de suite, pour ne
   /// jamais le laisser caché sur une page qui n'a pas défilé.
   bool _surDefilement(ScrollNotification notification) {
@@ -243,21 +239,16 @@ class NouvelleCoquilleState extends State<NouvelleCoquille> {
         notification is ScrollUpdateNotification) {
       _minuteurBouton?.cancel();
       if (_boutonVisible) setState(() => _boutonVisible = false);
-      _relancerMinuteurBouton();
     } else if (notification is ScrollEndNotification) {
-      _relancerMinuteurBouton();
+      _minuteurBouton?.cancel();
+      _minuteurBouton = Timer(
+        const Duration(milliseconds: 300),
+        () {
+          if (mounted) setState(() => _boutonVisible = true);
+        },
+      );
     }
     return false;
-  }
-
-  void _relancerMinuteurBouton() {
-    _minuteurBouton?.cancel();
-    _minuteurBouton = Timer(
-      const Duration(milliseconds: 300),
-      () {
-        if (mounted) setState(() => _boutonVisible = true);
-      },
-    );
   }
 
   void _montrerBouton() {
