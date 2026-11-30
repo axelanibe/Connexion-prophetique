@@ -1022,6 +1022,7 @@ class PageEspaceStructure extends StatelessWidget {
       onEvenementsModifies: onEvenementsModifies,
       onSupprimerCompte: onSupprimerCompte,
       afficherDemandes: true,
+      afficherStructure: true,
     );
     if (!poussee) return contenu;
     return Scaffold(
@@ -1040,8 +1041,10 @@ class PageEspaceStructure extends StatelessWidget {
 }
 
 /// Accueil admin, onglet Accueil pour les administrateurs,
-/// maquette écran 1, 29 nov. 2026 : mêmes chiffres, actions et
-/// sections que l'Espace structure, sans les demandes de prière.
+/// maquette écran 1, 29 nov. 2026 : ancienne mise en page,
+/// 6 chiffres, Quotidien et Gouvernance et réglages, sans
+/// les demandes de prière. Hybride, 29 nov. 2026 : seul
+/// l'Espace structure prend la nouvelle mise en page.
 class PageAccueilAdmin extends StatelessWidget {
   const PageAccueilAdmin({
     super.key,
@@ -1068,6 +1071,7 @@ class PageAccueilAdmin extends StatelessWidget {
       onOuvrirCamps: onOuvrirCamps,
       onEvenementsModifies: onEvenementsModifies,
       onSupprimerCompte: onSupprimerCompte,
+      afficherStructure: false,
     );
   }
 }
@@ -1083,6 +1087,7 @@ class ContenuAccueilAdmin extends StatefulWidget {
     this.onEvenementsModifies,
     this.onSupprimerCompte,
     this.afficherDemandes = false,
+    this.afficherStructure = true,
   });
   final ServiceT9 service;
   final ServiceT14? serviceT14;
@@ -1093,6 +1098,12 @@ class ContenuAccueilAdmin extends StatefulWidget {
 
   /// Demandes de prière à suivre, Espace structure seulement.
   final bool afficherDemandes;
+
+  /// Hybride, 29 nov. 2026 : faux pour l'accueil admin, qui
+  /// garde l'ancienne mise en page, vrai pour l'Espace
+  /// structure, qui prend la nouvelle (rubriques Structure
+  /// groupées sous Établissements).
+  final bool afficherStructure;
 
   @override
   State<ContenuAccueilAdmin> createState() => _ContenuAccueilAdminState();
@@ -1170,6 +1181,16 @@ class _ContenuAccueilAdminState extends State<ContenuAccueilAdmin> {
         ),
       );
     } else {
+      // Hybride, 29 nov. 2026 : l'accueil admin garde l'ancienne
+      // mise en page, seul l'Espace structure prend la nouvelle.
+      final structure = widget.afficherStructure;
+      final lot1 = serviceT18 == null
+          ? const <(String, IconData, Widget)>[]
+          : _entreesLot1(serviceT18);
+      final lot2 = serviceT18 == null
+          ? const <(String, IconData, Widget)>[]
+          : _entreesLot2(serviceT18);
+      final toutes = [...lot1, ...lot2];
       contenu = ListView(
         controller: _defilement,
         padding: EdgeInsets.fromLTRB(
@@ -1219,21 +1240,58 @@ class _ContenuAccueilAdminState extends State<ContenuAccueilAdmin> {
               onTap: () => _ouvrir(PageScannerPresence(service: serviceT18)),
             ),
             const SizedBox(height: 16),
-            const _TitreSection('Quotidien'),
-            for (final (titre, icone, page) in _entreesLot1(serviceT18))
-              _EntreeAdmin(
-                titre: titre,
-                icone: icone,
-                onTap: () => _ouvrir(page),
-              ),
-            const SizedBox(height: 16),
-            const _TitreSection('Gouvernance et réglages'),
-            for (final (titre, icone, page) in _entreesLot2(serviceT18))
-              _EntreeAdmin(
-                titre: titre,
-                icone: icone,
-                onTap: () => _ouvrir(page),
-              ),
+            if (structure) ...[
+              const _TitreSection('Quotidien'),
+              for (final (titre, icone, page) in lot1)
+                _EntreeAdmin(
+                  titre: titre,
+                  icone: icone,
+                  onTap: () => _ouvrir(page),
+                ),
+              const SizedBox(height: 16),
+              const _TitreSection('Établissements'),
+              for (final (titre, icone, page) in _choisir(toutes, const [
+                'Nos établissements',
+                'Département scolaire',
+                'Tremplin professionnel',
+                'Liens parent-enfant',
+              ]))
+                _EntreeAdmin(
+                  titre: titre,
+                  icone: icone,
+                  onTap: () => _ouvrir(page),
+                ),
+              const SizedBox(height: 16),
+              const _TitreSection('Gouvernance et réglages'),
+              for (final (titre, icone, page) in _choisir(toutes, const [
+                'Administrateurs',
+                'Nominations',
+                'Élections',
+                'Planning des responsables',
+                'Démarche administrative',
+              ]))
+                _EntreeAdmin(
+                  titre: titre,
+                  icone: icone,
+                  onTap: () => _ouvrir(page),
+                ),
+            ] else ...[
+              const _TitreSection('Quotidien'),
+              for (final (titre, icone, page) in lot1)
+                _EntreeAdmin(
+                  titre: titre,
+                  icone: icone,
+                  onTap: () => _ouvrir(page),
+                ),
+              const SizedBox(height: 16),
+              const _TitreSection('Gouvernance et réglages'),
+              for (final (titre, icone, page) in lot2)
+                _EntreeAdmin(
+                  titre: titre,
+                  icone: icone,
+                  onTap: () => _ouvrir(page),
+                ),
+            ],
             const SizedBox(height: 16),
           ],
           if (widget.afficherDemandes) ...[
@@ -1255,6 +1313,20 @@ class _ContenuAccueilAdminState extends State<ContenuAccueilAdmin> {
       );
     }
     return contenu;
+  }
+
+  /// Compose une section à partir des listes définies une
+  /// seule fois, dans l'ordre des titres demandés. Un titre
+  /// absent est ignoré, jamais d'erreur.
+  List<(String, IconData, Widget)> _choisir(
+    List<(String, IconData, Widget)> entrees,
+    List<String> titres,
+  ) {
+    final parTitre = {for (final e in entrees) e.$1: e};
+    return [
+      for (final titre in titres)
+        if (parTitre.containsKey(titre)) parTitre[titre]!,
+    ];
   }
 
   /// Entrées du lot 1, sauf « Camp » qui regroupe Prochain
@@ -1360,12 +1432,12 @@ class _ContenuAccueilAdminState extends State<ContenuAccueilAdmin> {
         (
           'Démarche administrative',
           Icons.description_outlined,
-          const PageDemarches(),
+          const PageDemarches(poussee: true),
         ),
         (
           'Paramètres',
           Icons.settings_outlined,
-          PageParametres(onSupprimerCompte: widget.onSupprimerCompte),
+          PageParametres(poussee: true, onSupprimerCompte: widget.onSupprimerCompte),
         ),
         (
           'Réglages des notifications',

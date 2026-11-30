@@ -42,7 +42,14 @@ const _demarches = [
 const _statuts = ['reçue', 'en cours', 'terminée'];
 
 class PageDemarches extends StatefulWidget {
-  const PageDemarches({super.key});
+  const PageDemarches({super.key, this.poussee = false});
+
+  /// Poussée depuis l'accueil : la page se donne son
+  /// Scaffold et sa barre avec retour, sinon elle reste nue
+  /// comme contenu d'onglet (racine). Sans Scaffold, les
+  /// ListTile (Ink) n'ont pas de Material et tout ce qui suit
+  /// la description devient une zone grise en production.
+  final bool poussee;
 
   @override
   State<PageDemarches> createState() => _PageDemarchesState();
@@ -267,7 +274,7 @@ class _PageDemarchesState extends State<PageDemarches> {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
+    final contenu = ListView(
       padding: EdgeInsets.fromLTRB(
         Grille.margePage,
         Grille.margePage,
@@ -416,6 +423,19 @@ class _PageDemarchesState extends State<PageDemarches> {
               ),
         ],
       ],
+    );
+    if (!widget.poussee) return contenu;
+    return Scaffold(
+      backgroundColor: PaletteNouvelle.papier,
+      appBar: AppBar(
+        title: const Text(
+          'Démarche administrative',
+          style: TextStyle(color: PaletteNouvelle.bleuNuit),
+        ),
+        backgroundColor: Colors.white,
+        foregroundColor: PaletteNouvelle.bleuNuit,
+      ),
+      body: contenu,
     );
   }
 }
