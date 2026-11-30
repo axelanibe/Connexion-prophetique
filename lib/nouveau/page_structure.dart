@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../app_models.dart';
+import 'accueil_partage.dart';
 import 'grille.dart';
 import 'modeles_t14.dart';
 import 'modeles_t15.dart';
@@ -1020,6 +1021,7 @@ class PageEspaceStructure extends StatelessWidget {
       onOuvrirCamps: onOuvrirCamps,
       onEvenementsModifies: onEvenementsModifies,
       onSupprimerCompte: onSupprimerCompte,
+      afficherStructure: true,
       afficherDemandes: true,
     );
     if (!poussee) return contenu;
@@ -1067,6 +1069,7 @@ class PageAccueilAdmin extends StatelessWidget {
       onOuvrirCamps: onOuvrirCamps,
       onEvenementsModifies: onEvenementsModifies,
       onSupprimerCompte: onSupprimerCompte,
+      afficherStructure: false,
     );
   }
 }
@@ -1082,6 +1085,7 @@ class ContenuAccueilAdmin extends StatefulWidget {
     this.onEvenementsModifies,
     this.onSupprimerCompte,
     this.afficherDemandes = false,
+    this.afficherStructure = true,
   });
   final ServiceT9 service;
   final ServiceT14? serviceT14;
@@ -1092,6 +1096,10 @@ class ContenuAccueilAdmin extends StatefulWidget {
 
   /// Demandes de prière à suivre, Espace structure seulement.
   final bool afficherDemandes;
+
+  /// Faux pour l'accueil admin, 29 nov. 2026 : la partie
+  /// Structure vit dans l'Espace structure, pas sur l'accueil.
+  final bool afficherStructure;
 
   @override
   State<ContenuAccueilAdmin> createState() => _ContenuAccueilAdminState();
@@ -1169,21 +1177,50 @@ class _ContenuAccueilAdminState extends State<ContenuAccueilAdmin> {
         ),
       );
     } else {
-      contenu = ListView(
+      // Accueil réorganisé, 29 nov. 2026 : la partie Structure
+      // vit dans l'Espace structure, pas sur l'accueil. Les
+      // listes d'entrées restent définies une seule fois,
+      // _choisir les compose par titre, dans l'ordre demandé.
+      final structure = widget.afficherStructure;
+      final lot1 = serviceT18 == null
+          ? const <(String, IconData, Widget)>[]
+          : _entreesLot1(serviceT18);
+      final lot2 = serviceT18 == null
+          ? const <(String, IconData, Widget)>[]
+          : _entreesLot2(serviceT18);
+      final toutes = [...lot1, ...lot2];
+      final chiffres = serviceT18 == null
+          ? const <ChiffreAdmin>[]
+          : structure
+              ? serviceT18.chiffres
+              : serviceT18.chiffres
+                  .where((c) => c.libelle != 'Établissements')
+                  .toList();
+      final liste = ListView(
         controller: _defilement,
         padding: EdgeInsets.fromLTRB(
-            16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
+          16,
+          12,
+          16,
+          (structure ? 24 : Grille.basBoutonAssistant) +
+              MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           if (serviceT18 != null) ...[
+            if (!structure) ...[
+              SalutationAccueil(membre: s.membre),
+              const SizedBox(height: 16),
+            ],
             // Correction de suivi, 27 nov. 2026 : les chiffres
             // sont en haut de l'Espace structure, et seulement
             // ici. Chaque carte s'ouvre sur son détail.
             const _TitreSection('En chiffres'),
             GrilleChiffresAdmin(
-              chiffres: serviceT18.chiffres,
+              chiffres: chiffres,
               onOuvrir: _ouvrirChiffre,
             ),
             const SizedBox(height: 16),
+            if (!structure) const _TitreSection('Actions rapides'),
             // Salve 28 nov. 2026 : « Valider les paiements »
             // ouvrait la même page que « Comptabilité », la
             // validation vit déjà dans la Comptabilité, une
@@ -1218,22 +1255,85 @@ class _ContenuAccueilAdminState extends State<ContenuAccueilAdmin> {
               onTap: () => _ouvrir(PageScannerPresence(service: serviceT18)),
             ),
             const SizedBox(height: 16),
-            const _TitreSection('Quotidien'),
-            for (final (titre, icone, page) in _entreesLot1(serviceT18))
-              _EntreeAdmin(
-                titre: titre,
-                icone: icone,
-                onTap: () => _ouvrir(page),
-              ),
+            if (structure) ...[
+              const _TitreSection('Quotidien'),
+              for (final (titre, icone, page) in lot1)
+                _EntreeAdmin(
+                  titre: titre,
+                  icone: icone,
+                  onTap: () => _ouvrir(page),
+                ),
+              const SizedBox(height: 16),
+              const _TitreSection('Établissements'),
+              for (final (titre, icone, page) in _choisir(toutes, const [
+                'Nos établissements',
+                'Département scolaire',
+                'Tremplin professionnel',
+                'Liens parent-enfant',
+              ]))
+                _EntreeAdmin(
+                  titre: titre,
+                  icone: icone,
+                  onTap: () => _ouvrir(page),
+                ),
+              const SizedBox(height: 16),
+              const _TitreSection('Gouvernance et réglages'),
+              for (final (titre, icone, page) in _choisir(toutes, const [
+                'Administrateurs',
+                'Nominations',
+                'Élections',
+                'Planning des responsables',
+                'Démarche administrative',
+              ]))
+                _EntreeAdmin(
+                  titre: titre,
+                  icone: icone,
+                  onTap: () => _ouvrir(page),
+                ),
+            ] else ...[
+              const _TitreSection('Au quotidien'),
+              for (final (titre, icone, page) in _choisir(toutes, const [
+                'Comptabilité',
+                'Actualités',
+                'Annonces audio',
+                'Camp',
+                'Présences',
+                'Documents',
+              ]))
+                _EntreeAdmin(
+                  titre: titre,
+                  icone: icone,
+                  onTap: () => _ouvrir(page),
+                ),
+              const SizedBox(height: 16),
+              const _TitreSection('Gouvernance'),
+              for (final (titre, icone, page) in _choisir(toutes, const [
+                'Administrateurs',
+                'Nominations',
+                'Élections',
+                'Planning des responsables',
+                'Journal d’audit',
+                'Exports complets',
+              ]))
+                _EntreeAdmin(
+                  titre: titre,
+                  icone: icone,
+                  onTap: () => _ouvrir(page),
+                ),
+              const SizedBox(height: 16),
+              const _TitreSection('Mes démarches'),
+              for (final (titre, icone, page) in _choisir(toutes, const [
+                'Démarche administrative',
+                'Attestations',
+              ]))
+                _EntreeAdmin(
+                  titre: titre,
+                  icone: icone,
+                  onTap: () => _ouvrir(page),
+                ),
+            ],
             const SizedBox(height: 16),
-            const _TitreSection('Gouvernance et réglages'),
-            for (final (titre, icone, page) in _entreesLot2(serviceT18))
-              _EntreeAdmin(
-                titre: titre,
-                icone: icone,
-                onTap: () => _ouvrir(page),
-              ),
-            const SizedBox(height: 16),
+            if (!structure) const PiedPageAccueil(),
           ],
           if (widget.afficherDemandes) ...[
             const _TitreSection('Demandes de prière à suivre'),
@@ -1252,8 +1352,23 @@ class _ContenuAccueilAdminState extends State<ContenuAccueilAdmin> {
           ],
         ],
       );
+      contenu = structure ? liste : ContenuCentre(enfant: liste);
     }
     return contenu;
+  }
+
+  /// Compose une section à partir des listes définies une
+  /// seule fois, dans l'ordre des titres demandés. Un titre
+  /// absent est ignoré, jamais d'erreur.
+  List<(String, IconData, Widget)> _choisir(
+    List<(String, IconData, Widget)> entrees,
+    List<String> titres,
+  ) {
+    final parTitre = {for (final e in entrees) e.$1: e};
+    return [
+      for (final titre in titres)
+        if (parTitre.containsKey(titre)) parTitre[titre]!,
+    ];
   }
 
   /// Entrées du lot 1, sauf « Camp » qui regroupe Prochain

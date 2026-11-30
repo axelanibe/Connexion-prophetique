@@ -1462,7 +1462,7 @@ class _CarteChiffre extends StatelessWidget {
                 chiffre.libelle,
                 style: const TextStyle(
                   fontSize: 12,
-                  color: Colors.black54,
+                  color: Colors.black87,
                 ),
               ),
             ],

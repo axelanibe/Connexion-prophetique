@@ -585,6 +585,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
               onSupprimerCompte: widget.onSupprimerCompte,
             )
           : PageAccueil(
+              membre: widget.membre,
               onSearch: _ouvrirRecherche,
               versetPriere: _versetPriere,
               enEcoute: _enEcoute,
