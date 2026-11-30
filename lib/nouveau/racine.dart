@@ -422,21 +422,12 @@ class _RacineNouvelleState extends State<RacineNouvelle>
   }
 
   /// Quiz de l'accueil : quiz du jour, une question après
-  /// l'autre, puis le score, puis le quiz suivant.
-  QuizAccueil get _quizAccueil {
+  /// l'autre, puis le score, puis le quiz suivant. Null sans
+  /// quiz courant : la carte ne s'affiche pas et la ligne vide
+  /// de l'accueil peut apparaître. Pas de quiz factice.
+  QuizAccueil? get _quizAccueil {
     final quiz = _quizCourant;
-    if (quiz == null) {
-      return const QuizAccueil(
-        personnage: '',
-        indexQuestion: 1,
-        nombreQuestions: 1,
-        score: 0,
-        question: '',
-        choix: [],
-        numeroQuiz: 1,
-        totalQuiz: 1,
-      );
-    }
+    if (quiz == null) return null;
     final question = quiz.questions[_indexQuestion];
     final rotation = _quizsRotation;
     final numero = rotation.indexWhere((q) => q.id == quiz.id) + 1;
