@@ -28,7 +28,7 @@ import 'app_device.dart';
 
 /// Version affichée dans les rapports, identique à pubspec.yaml.
 /// Ne pas changer sans changer pubspec.yaml aussi.
-const String kAppVersion = '1.0.1+2';
+const String kAppVersion = '1.0.2+2005';
 
 class BugReports {
   BugReports._();
