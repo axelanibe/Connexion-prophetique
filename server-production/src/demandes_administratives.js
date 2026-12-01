@@ -59,6 +59,8 @@ export function validerStatutDemarche({ statut }) {
 
 /// Forme renvoyée : la demande avec le nom de son auteur et
 /// ses pièces, sans jamais exposer les demandes des autres.
+/// Les demandes reçues affichent aussi le nom du demandeur
+/// et son établissement, lus par la page Démarche.
 export function formaterDemandeAdministrative(ligne) {
   return {
     id: ligne.id,
@@ -74,6 +76,8 @@ export function formaterDemandeAdministrative(ligne) {
     pieces: Array.isArray(ligne.pieces) ? ligne.pieces : [],
     auteur_id: ligne.membre_id,
     auteur_nom: ligne.auteur_nom ?? '',
+    demandeur_nom: ligne.auteur_nom ?? '',
+    etablissement: ligne.etablissement ?? '',
     cree_le: ligne.cree_le instanceof Date ? ligne.cree_le.toISOString() : String(ligne.cree_le ?? ''),
     modifie_le: ligne.modifie_le instanceof Date ? ligne.modifie_le.toISOString() : String(ligne.modifie_le ?? ''),
   };
