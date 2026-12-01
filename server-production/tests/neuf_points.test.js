@@ -110,6 +110,9 @@ test('validerStatutDemarche : 3 statuts seulement', () => {
   for (const s of STATUTS_DEMARCHE) assert.equal(validerStatutDemarche({ statut: s }), null);
   assert.equal(validerStatutDemarche({ statut: 'refusée' }).statut, 400);
   assert.equal(validerStatutDemarche({}).statut, 400);
+  // « validée » n'est qu'un libellé d'affichage : le client
+  // envoie « terminée », sinon le bouton Valider échoue en 400.
+  assert.equal(validerStatutDemarche({ statut: 'validée' }).statut, 400);
 });
 
 test('formaterDemandeAdministrative : libellé et pièces', () => {
@@ -121,11 +124,14 @@ test('formaterDemandeAdministrative : libellé et pièces', () => {
     statut: 'reçue',
     membre_id: 'm1',
     auteur_nom: 'Test Membre',
+    etablissement: 'Céleste',
     pieces: [{ id: 'f1', nom: 'justificatif.pdf' }],
   });
   assert.equal(ligne.libelle, 'Absence');
   assert.equal(ligne.pieces.length, 1);
   assert.equal(ligne.auteur_nom, 'Test Membre');
+  assert.equal(ligne.demandeur_nom, 'Test Membre');
+  assert.equal(ligne.etablissement, 'Céleste');
 });
 
 // ── Présence des routes et migrations, points 2 à 8 ──────────
