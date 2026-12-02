@@ -3,8 +3,10 @@
 ## Fonctionnalités API
 - `GET /competitions/:id/football/equipes` : liste des équipes et effectifs.
 - `POST /competitions/:id/football/equipes` : création d'une équipe par un gestionnaire autorisé.
+- `PATCH /competitions/:id/football/equipes/:equipeId` : modification du nom et du code d'une équipe.
 - `GET /competitions/:id/football/equipes/:equipeId/joueurs` : consultation de l'effectif.
 - `POST /competitions/:id/football/equipes/:equipeId/joueurs` : rattachement d'un membre à une équipe avec numéro et poste.
+- `DELETE /competitions/:id/football/equipes/:equipeId/joueurs/:joueurId` : retrait logique d'un joueur ; son historique est conservé et le retrait est bloqué s'il figure sur une feuille de match encore planifiée.
 - `GET /competitions/:id/football/matchs` : calendrier et états des rencontres.
 - `POST /competitions/:id/football/matchs` : programmation d'une rencontre entre deux équipes de la compétition.
 - `PATCH /competitions/:id/football/matchs/:matchId` : modification de la journée, de la date et du lieu tant que la rencontre est planifiée.
@@ -15,7 +17,7 @@
 ## Interface Flutter
 - L'écran de détail est accessible depuis chaque carte de compétition.
 - Pour le quiz, un gestionnaire peut créer un QCM à deux choix, consulter la clé de correction dans l'espace privé et publier ou retirer une question ; un participant inscrit peut démarrer et soumettre une tentative.
-- Pour le football, un gestionnaire peut créer des équipes, programmer et reprogrammer les rencontres planifiées, puis soumettre les scores ; l'administration générale valide les résultats.
+- Pour le football, un gestionnaire peut créer et modifier les équipes, gérer les effectifs (ajout et retrait logique des joueurs), programmer et reprogrammer les rencontres planifiées, puis soumettre les scores ; l'administration générale valide les résultats.
 - Les droits sont toujours contrôlés côté API ; les contrôles d'affichage Flutter ne remplacent pas les permissions serveur.
 
 ## Règles métier
