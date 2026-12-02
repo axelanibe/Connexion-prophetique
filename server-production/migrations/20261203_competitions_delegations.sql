@@ -66,7 +66,7 @@ CREATE INDEX IF NOT EXISTS ix_competitions_delegation
 CREATE OR REPLACE FUNCTION verifier_parent_competition_delegation()
 RETURNS trigger
 LANGUAGE plpgsql
-AS $
+AS $body$
 DECLARE
   parent_niveau text;
   parent_actif boolean;
@@ -94,7 +94,7 @@ BEGIN
 
   RETURN NEW;
 END;
-$;
+$body$;
 
 DROP TRIGGER IF EXISTS trg_verifier_parent_competition_delegation ON competition_delegations;
 CREATE TRIGGER trg_verifier_parent_competition_delegation
