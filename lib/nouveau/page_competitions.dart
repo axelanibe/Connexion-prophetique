@@ -1,0 +1,320 @@
+// Jeux & Compétitions : consultation et inscription aux épreuves.
+// Les résultats et le classement ne sont jamais calculés sur l'appareil.
+// Les droits d'organisation et l'homologation sont contrôlés par l'API.
+import 'package:flutter/material.dart';
+
+import '../api.dart';
+import '../i18n.dart';
+import 'palette.dart';
+
+class PageCompetitions extends StatefulWidget {
+  const PageCompetitions({super.key});
+  @override
+  State<PageCompetitions> createState() => _PageCompetitionsState();
+}
+
+class _PageCompetitionsState extends State<PageCompetitions> {
+  var _chargement = true;
+  var _erreur = false;
+  var _action = false;
+  var _saisons = <Map<String, dynamic>>[];
+  var _competitions = <Map<String, dynamic>>[];
+  String? _saisonId;
+  String? _discipline;
+
+  bool get _peutOrganiser =>
+      api.role == 'admin_general' ||
+      api.fonctionAdmin == 'responsable_competitions';
+
+  @override
+  void initState() {
+    super.initState();
+    _charger();
+  }
+
+  Future<void> _charger() async {
+    if (mounted) setState(() { _chargement = true; _erreur = false; });
+    try {
+      final saisons = await api.fetchCompetitionSaisons();
+      final competitions = await api.fetchCompetitions(
+        saisonId: _saisonId,
+        discipline: _discipline,
+      );
+      if (!mounted) return;
+      setState(() {
+        _saisons = saisons;
+        _competitions = competitions;
+        _chargement = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() { _chargement = false; _erreur = true; });
+    }
+  }
+
+  void _message(String texte) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texte)));
+  }
+
+  Future<void> _inscrire(Map<String, dynamic> competition) async {
+    final id = competition['id']?.toString() ?? '';
+    if (id.isEmpty) return;
+    setState(() => _action = true);
+    try {
+      await api.inscrireCompetition(id);
+      _message(tr('Inscription enregistrée.'));
+      await _charger();
+    } catch (e) {
+      _message(e is ApiException ? e.message : tr('Inscription impossible pour le moment.'));
+    } finally {
+      if (mounted) setState(() => _action = false);
+    }
+  }
+
+  Future<void> _creerCompetition() async {
+    if (_saisons.isEmpty) {
+      _message(tr('Aucune saison disponible. Demandez à l’administration nationale d’ouvrir une saison.'));
+      return;
+    }
+    final titre = TextEditingController();
+    final description = TextEditingController();
+    var saisonId = _saisons.first['id'].toString();
+    var discipline = 'quiz_biblique';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, rafraichir) => AlertDialog(
+          title: Text(tr('Nouvelle compétition')),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(controller: titre, maxLength: 160,
+                  decoration: InputDecoration(labelText: tr('Titre'))),
+                TextField(controller: description, maxLines: 3, maxLength: 1000,
+                  decoration: InputDecoration(labelText: tr('Description'))),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  value: saisonId,
+                  decoration: InputDecoration(labelText: tr('Saison')),
+                  items: _saisons.map((s) => DropdownMenuItem(
+                    value: s['id'].toString(),
+                    child: Text(s['nom']?.toString() ?? ''),
+                  )).toList(),
+                  onChanged: (v) { if (v != null) rafraichir(() => saisonId = v); },
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  value: discipline,
+                  decoration: InputDecoration(labelText: tr('Discipline')),
+                  items: [
+                    DropdownMenuItem(value: 'quiz_biblique', child: Text(tr('Quiz biblique'))),
+                    DropdownMenuItem(value: 'football', child: Text(tr('Football'))),
+                    DropdownMenuItem(value: 'autre', child: Text(tr('Autre'))),
+                  ],
+                  onChanged: (v) { if (v != null) rafraichir(() => discipline = v); },
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(tr('Annuler'))),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(tr('Créer'))),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    if (titre.text.trim().length < 3) {
+      _message(tr('Le titre doit contenir au moins 3 caractères.'));
+      return;
+    }
+    setState(() => _action = true);
+    try {
+      await api.creerCompetition({
+        'saison_id': saisonId,
+        'titre': titre.text.trim(),
+        'description': description.text.trim(),
+        'discipline': discipline,
+        'portee': 'structure',
+      });
+      _message(tr('Compétition créée.'));
+      await _charger();
+    } catch (e) {
+      _message(e is ApiException ? e.message : tr('Création impossible pour le moment.'));
+    } finally {
+      titre.dispose();
+      description.dispose();
+      if (mounted) setState(() => _action = false);
+    }
+  }
+
+  Future<void> _creerSaison() async {
+    if (api.role != 'admin_general') return;
+    final nom = TextEditingController();
+    final debut = TextEditingController();
+    final fin = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(tr('Nouvelle saison')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: nom, decoration: InputDecoration(labelText: tr('Nom'))),
+            TextField(controller: debut, keyboardType: TextInputType.datetime,
+              decoration: InputDecoration(labelText: tr('Date de début (AAAA-MM-JJ)'))),
+            TextField(controller: fin, keyboardType: TextInputType.datetime,
+              decoration: InputDecoration(labelText: tr('Date de fin (AAAA-MM-JJ)'))),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(tr('Annuler'))),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(tr('Créer'))),
+        ],
+      ),
+    );
+    if (ok == true && mounted) {
+      try {
+        await api.creerCompetitionSaison(
+          nom: nom.text.trim(), dateDebut: debut.text.trim(), dateFin: fin.text.trim(),
+        );
+        _message(tr('Saison créée.'));
+        await _charger();
+      } catch (e) {
+        _message(e is ApiException ? e.message : tr('Création impossible pour le moment.'));
+      }
+    }
+    nom.dispose(); debut.dispose(); fin.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      onRefresh: _charger,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(tr('Jeux & Compétitions'),
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800,
+                  color: PaletteNouvelle.bleuNuit))),
+              if (_peutOrganiser)
+                IconButton(onPressed: _action ? null : _creerCompetition,
+                  tooltip: tr('Créer une compétition'),
+                  icon: const Icon(Icons.add_circle_outline)),
+              if (api.role == 'admin_general')
+                IconButton(onPressed: _action ? null : _creerSaison,
+                  tooltip: tr('Créer une saison'),
+                  icon: const Icon(Icons.calendar_month_outlined)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(tr('Participe aux défis bibliques et aux compétitions sportives organisées par la structure.')),
+          const SizedBox(height: 16),
+          if (_saisons.isNotEmpty)
+            DropdownButtonFormField<String?>(
+              value: _saisonId,
+              decoration: InputDecoration(labelText: tr('Toutes les saisons'),
+                border: const OutlineInputBorder()),
+              items: [
+                DropdownMenuItem<String?>(value: null, child: Text(tr('Toutes les saisons'))),
+                ..._saisons.map((s) => DropdownMenuItem<String?>(
+                  value: s['id'].toString(), child: Text(s['nom']?.toString() ?? ''),
+                )),
+              ],
+              onChanged: (v) { setState(() => _saisonId = v); _charger(); },
+            ),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String?>(
+            value: _discipline,
+            decoration: InputDecoration(labelText: tr('Toutes les disciplines'),
+              border: const OutlineInputBorder()),
+            items: [
+              DropdownMenuItem<String?>(value: null, child: Text(tr('Toutes les disciplines'))),
+              DropdownMenuItem<String?>(value: 'quiz_biblique', child: Text(tr('Quiz biblique'))),
+              DropdownMenuItem<String?>(value: 'football', child: Text(tr('Football'))),
+              DropdownMenuItem<String?>(value: 'autre', child: Text(tr('Autre'))),
+            ],
+            onChanged: (v) { setState(() => _discipline = v); _charger(); },
+          ),
+          const SizedBox(height: 16),
+          if (_chargement) const Center(child: Padding(
+            padding: EdgeInsets.all(28), child: CircularProgressIndicator())),
+          if (_erreur) Center(child: Column(children: [
+            Text(tr('Impossible de charger les compétitions.')),
+            TextButton(onPressed: _charger, child: Text(tr('Réessayer'))),
+          ])),
+          if (!_chargement && !_erreur && _competitions.isEmpty)
+            Padding(padding: const EdgeInsets.all(24),
+              child: Text(tr('Aucune compétition publiée pour le moment.'),
+                textAlign: TextAlign.center)),
+          if (!_chargement && !_erreur)
+            for (final c in _competitions) _carteCompetition(c),
+        ],
+      ),
+    );
+  }
+
+  Widget _carteCompetition(Map<String, dynamic> c) {
+    final discipline = switch (c['discipline']) {
+      'quiz_biblique' => tr('Quiz biblique'),
+      'football' => tr('Football'),
+      _ => tr('Autre'),
+    };
+    final statut = switch (c['statut']) {
+      'ouverte' => tr('Inscriptions ouvertes'),
+      'en_cours' => tr('En cours'),
+      'terminee' => tr('Terminée'),
+      _ => c['statut']?.toString() ?? '',
+    };
+    final ouverte = c['statut'] == 'ouverte';
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      elevation: 0,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFFE5E9F0)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.emoji_events_outlined, color: Color(0xFFB47B17)),
+            const SizedBox(width: 8),
+            Expanded(child: Text(discipline, style: const TextStyle(
+              color: Color(0xFFB47B17), fontWeight: FontWeight.w700))),
+            Text(statut, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+          ]),
+          const SizedBox(height: 8),
+          Text(c['titre']?.toString() ?? '',
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700,
+              color: PaletteNouvelle.bleuNuit)),
+          if ((c['description'] ?? '').toString().isNotEmpty) ...[
+            const SizedBox(height: 5),
+            Text(c['description'].toString()),
+          ],
+          if ((c['saison'] ?? '').toString().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(c['saison'].toString(), style: const TextStyle(color: Colors.black54)),
+          ],
+          if (ouverte) ...[
+            const SizedBox(height: 12),
+            Align(alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                onPressed: _action ? null : () => _inscrire(c),
+                icon: const Icon(Icons.how_to_reg_outlined),
+                label: Text(tr('Participer')),
+              )),
+          ],
+        ]),
+      ),
+    );
+  }
+}
