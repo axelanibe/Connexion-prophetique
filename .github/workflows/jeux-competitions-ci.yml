@@ -9,6 +9,7 @@ on:
       - "pubspec.yaml"
       - "pubspec.lock"
       - "server-production/**"
+      - "docs/**"
       - ".github/workflows/jeux-competitions-ci.yml"
   pull_request:
     branches: [main]
