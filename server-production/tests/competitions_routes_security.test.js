@@ -166,3 +166,13 @@ test('Football : statistiques individuelles limitées aux rencontres validées e
   assert.ok(statistiques.includes('entrees') && statistiques.includes('sorties'));
   assert.ok(statistiques.includes('j.competition_id = $2'), 'joueur cloisonné à la compétition');
 });
+
+test('Palmarès national : les filtres utilisent des paramètres PostgreSQL liés', () => {
+  const debut = routes.indexOf("app.get('/classements-nationaux'");
+  const fin = routes.indexOf('// Référentiel de délégations', debut);
+  const palmares = routes.slice(debut, fin);
+  assert.ok(palmares.includes('c.saison_id = $${params.length}'), 'filtre saison paramétré');
+  assert.ok(palmares.includes('c.discipline = $${params.length}'), 'filtre discipline paramétré');
+  assert.ok(!palmares.includes('c.saison_id = ${params.length}'), 'aucune interpolation numérique SQL');
+  assert.ok(!palmares.includes('c.discipline = ${params.length}'), 'aucune interpolation numérique SQL');
+});
