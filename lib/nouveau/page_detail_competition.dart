@@ -526,11 +526,18 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                   label: const Text('Saisir le score'),
                 )),
               if (api.role == 'admin_general' && match['statut'] == 'soumis')
-                Align(alignment: Alignment.centerRight, child: TextButton.icon(
-                  onPressed: _action ? null : () => _validerScoreFootball(match),
-                  icon: const Icon(Icons.verified_outlined),
-                  label: const Text('Valider le résultat'),
-                )),
+                Wrap(alignment: WrapAlignment.end, children: [
+                  TextButton.icon(
+                    onPressed: _action ? null : () => _contesterScoreFootball(match),
+                    icon: const Icon(Icons.flag_outlined),
+                    label: const Text('Contester'),
+                  ),
+                  TextButton.icon(
+                    onPressed: _action ? null : () => _validerScoreFootball(match),
+                    icon: const Icon(Icons.verified_outlined),
+                    label: const Text('Valider le résultat'),
+                  ),
+                ]),
               if ((match['motif_contestation'] ?? '').toString().isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -778,6 +785,47 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
       await _charger();
     } catch (e) {
       _message(e is ApiException ? e.message : 'Validation du résultat impossible.');
+    } finally {
+      if (mounted) setState(() => _action = false);
+    }
+  }
+
+  Future<void> _contesterScoreFootball(Map<String, dynamic> match) async {
+    final motif = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Contester le résultat'),
+        content: TextField(
+          controller: motif,
+          maxLines: 4,
+          decoration: const InputDecoration(
+            labelText: 'Motif obligatoire',
+            hintText: 'Expliquez précisément le problème constaté.',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Confirmer la contestation')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    if (motif.text.trim().length < 5) {
+      _message('Le motif doit contenir au moins 5 caractères.');
+      return;
+    }
+    setState(() => _action = true);
+    try {
+      await api.contesterScoreFootball(
+        _id, matchId: match['id'].toString(), motif: motif.text.trim());
+      _message('Résultat contesté. Le classement reste inchangé.');
+      await _charger();
+    } catch (e) {
+      _message(e is ApiException ? e.message : 'Contestation impossible.');
     } finally {
       if (mounted) setState(() => _action = false);
     }
