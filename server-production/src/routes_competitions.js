@@ -189,6 +189,26 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     await exigerPerimetre(req, 'competitions.modifier', competition);
     if (competition.statut !== 'terminee') throw httpError(409, 'La compétition doit être terminée avant de demander son homologation.');
     if (competition.statut_homologation === 'homologuee') throw httpError(409, 'Cette compétition est déjà homologuée.');
+    if (competition.discipline === 'football') {
+      const etat = (await q(
+        `SELECT count(*)::int AS total,
+           count(*) FILTER (WHERE statut <> 'valide')::int AS non_homologues
+         FROM competition_football_matchs WHERE competition_id = $1`,
+        [id],
+      )).rows[0];
+      if (!etat || etat.total < 1) throw httpError(409, 'Ajoutez au moins une rencontre avant de demander l’homologation.');
+      if (etat.non_homologues > 0) throw httpError(409, 'Toutes les rencontres doivent avoir un score validé avant l’homologation.');
+    }
+    if (competition.discipline === 'quiz_biblique') {
+      const etat = (await q(
+        `SELECT count(*) FILTER (WHERE statut = 'soumise' AND score IS NOT NULL)::int AS resultats,
+           count(*) FILTER (WHERE statut = 'en_cours')::int AS tentatives_actives
+         FROM competition_quiz_tentatives WHERE competition_id = $1`,
+        [id],
+      )).rows[0];
+      if (!etat || etat.resultats < 1) throw httpError(409, 'Aucun résultat de quiz soumis ne peut être homologué.');
+      if (etat.tentatives_actives > 0) throw httpError(409, 'Attendez la fin de toutes les tentatives actives avant l’homologation.');
+    }
     return tx(async (c) => {
       const updated = (await c.query(
         `UPDATE competitions SET statut_homologation = 'en_attente', compte_classement_national = false, modifie_le = now()
