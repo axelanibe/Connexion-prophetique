@@ -16528,7 +16528,19 @@ try {
     cree_le timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT ck_competition_football_evenement_remplacement
       CHECK ((type = 'remplacement' AND joueur_remplace_id IS NOT NULL AND joueur_id <> joueur_remplace_id)
-        OR (type <> 'remplacement' AND joueur_remplace_id IS NULL))
+        OR (type <> 'remplacement' AND joueur_remplace_id IS NULL)),
+    CONSTRAINT fk_competition_football_evenement_match_scope
+      FOREIGN KEY (competition_id, match_id)
+      REFERENCES competition_football_matchs(competition_id, id) ON DELETE RESTRICT,
+    CONSTRAINT fk_competition_football_evenement_equipe_scope
+      FOREIGN KEY (competition_id, equipe_id)
+      REFERENCES competition_football_equipes(competition_id, id) ON DELETE RESTRICT,
+    CONSTRAINT fk_competition_football_evenement_joueur_scope
+      FOREIGN KEY (competition_id, equipe_id, joueur_id)
+      REFERENCES competition_football_joueurs(competition_id, equipe_id, id) ON DELETE RESTRICT,
+    CONSTRAINT fk_competition_football_evenement_joueur_remplace_scope
+      FOREIGN KEY (competition_id, equipe_id, joueur_remplace_id)
+      REFERENCES competition_football_joueurs(competition_id, equipe_id, id) ON DELETE RESTRICT
   )`);
   await q("CREATE INDEX IF NOT EXISTS ix_competition_football_evenements_match ON competition_football_evenements(match_id, minute, cree_le)");
 } catch (e) { app.log.error({ err: e, migration: 'Jeux & Compétitions football schema' }, 'Échec de création du schéma football'); }
