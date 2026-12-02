@@ -3432,6 +3432,22 @@ class ApiClient {
         if (lieu != null && lieu.isNotEmpty) 'lieu': lieu,
       });
 
+  Future<Map<String, dynamic>> fetchFeuilleMatchFootball(
+    String competitionId,
+    String matchId,
+  ) =>
+      _map('/competitions/$competitionId/football/matchs/$matchId/feuille');
+
+  Future<Map<String, dynamic>> enregistrerFeuilleMatchFootball(
+    String competitionId,
+    String matchId,
+    String equipeId, {
+    required List<Map<String, String>> joueurs,
+  }) =>
+      _put('/competitions/$competitionId/football/matchs/$matchId/equipes/$equipeId/feuille', {
+        'joueurs': joueurs,
+      });
+
   Future<Map<String, dynamic>> soumettreScoreFootball(
     String competitionId, {
     required String matchId,
