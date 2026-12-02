@@ -8,11 +8,17 @@ Cette tranche branche les premières fonctions de gestion du module dans l'API F
 - `server-production/migrations/20261203_competitions_delegations.sql` : migration de référence pour le référentiel hiérarchique des délégations.
 - `server-production/server.js` : migration de démarrage idempotente des tables de délégations et de leur lien aux compétitions ; le serveur ne lit pas automatiquement les fichiers SQL du dossier `migrations`.
 - `server-production/src/competitions.js` : règles métier pures, validations de compétition et contrôle de hiérarchie des délégations.
-- `server-production/src/routes_competitions.js` : routes API initiales, administration du référentiel, affectations des membres et création de compétitions par les responsables de délégation.
+- `server-production/src/routes_competitions.js` : API des compétitions, délégations, quiz, football, homologation et palmarès nationaux.
+- `server-production/src/quiz_competitions.js` : validation des questions et correction côté serveur.
+- `server-production/src/football_competitions.js` : validation des équipes, effectifs, rencontres et calcul du classement football.
+- `server-production/src/classements_nationaux.js` : calcul du meilleur résultat individuel en quiz et gestion des ex æquo.
+- `server-production/tests/classements_nationaux.test.js` : tests du palmarès quiz.
 - `server-production/server.js` : enregistrement du module, extension additive du contrôle de nomination pour accepter un contexte établissement, et création idempotente des tables au démarrage selon la convention du serveur.
 - `server-production/tests/competitions.test.js` : tests unitaires.
-- `lib/api.dart` : méthodes client pour les saisons, compétitions, inscriptions et homologations.
-- `lib/nouveau/page_competitions.dart` : écran membre, consultation, filtres, inscription, création et interface d'administration des délégations pour l'administrateur général.
+- `lib/api.dart` : méthodes client pour les saisons, compétitions, inscriptions, quiz, football et palmarès nationaux.
+- `lib/nouveau/page_competitions.dart` : écran membre, consultation, filtres, inscription, création, accès au palmarès national et interface d'administration des délégations.
+- `lib/nouveau/page_detail_competition.dart` : espace participant et gestionnaire pour les quiz et les compétitions de football.
+- `lib/nouveau/page_classements_nationaux.dart` : affichage mobile des classements officiels séparés par discipline.
 - `lib/nouveau/destinations.dart`, `page_plus.dart`, `coquille.dart`, `racine.dart` : intégration de l'entrée dans la navigation « Plus ».
 - `docs/jeux-competitions-foundation.md` : cette documentation.
 
@@ -31,6 +37,7 @@ Cette tranche branche les premières fonctions de gestion du module dans l'API F
 | PATCH | `/competitions/:id/statut` | Responsable nommé dans le périmètre |
 | POST | `/competitions/:id/soumettre-homologation` | Responsable nommé dans le périmètre |
 | POST | `/admin/competitions/:id/homologation` | Administrateur général |
+| GET | `/classements-nationaux` | Utilisateur authentifié ; filtre facultatif par saison et discipline |
 | GET | `/delegations` | Utilisateur authentifié |
 | POST | `/admin/delegations` | Administrateur général |
 | POST | `/admin/delegations/:id/membres` | Administrateur général |
@@ -69,22 +76,36 @@ Une compétition n'alimente le classement national que si :
 
 La contrainte SQL interdit d'activer ce drapeau avant la fin et l'homologation. Les décisions sont historisées séparément.
 
-## Limites de cette tranche
+## Quiz biblique et football
 
-- Les questions, questionnaires, tentatives et corrections du quiz ne sont pas encore implémentés.
-- Le premier écran mobile est branché à l'API : liste, filtres, inscription, création d'une compétition ouverte pour un responsable nommé et création d'une saison par l'administrateur général.
-- Le module complet de football (équipes, effectifs, matchs, compositions, événements, feuilles de match et statistiques) reste à développer.
-- Le calcul et la publication des classements individuels, équipes et délégations restent à développer.
-- Les scores reçus du client ne sont pas considérés comme autoritaires.
-- Les délégations ne sont pas encore une entité métier distincte ; leur correspondance doit être validée avant le classement national.
-- L'administrateur général peut créer les délégations, rattacher un membre et le nommer responsable des compétitions.
-- Un responsable ne peut créer et gérer des compétitions que dans sa délégation active ; l'homologation nationale reste exclusivement administrative.
-- Les compétitions de délégation sont filtrables dans l'API et leur nom apparaît sur les cartes mobiles.
+- Le quiz accepte les formats QCM, vrai/faux et réponse courte. Les réponses correctes sont conservées côté serveur ; les tentatives sont chronométrées et corrigées par l'API.
+- Le questionnaire et sa durée sont verrouillés dès la première tentative.
+- Le football gère les équipes, les effectifs, le calendrier, la saisie des scores, leur contestation et leur validation administrative.
+- Seuls les scores de rencontres validées alimentent le classement d'une compétition de football.
+- Les classements de quiz retiennent le meilleur résultat soumis de chaque participant ; les égalités de score partagent le même rang.
+
+## Palmarès national par discipline
+
+La route `GET /classements-nationaux` renvoie deux ensembles indépendants :
+- `quiz_biblique` : résultats individuels par compétition homologuée ;
+- `football` : classement des équipes par compétition homologuée.
+
+Les filtres facultatifs sont `saison_id` et `discipline` (`quiz_biblique` ou `football`). Seules les compétitions terminées, homologuées et activées pour le classement national sont retenues.
+
+Il n'existe volontairement aucun score global combinant quiz et football. Les résultats sont présentés par discipline et par épreuve : aucune pondération interdisciplinaire n'a été inventée.
+
+## Limites restantes
+
+- Le palmarès national est organisé par compétition et par discipline ; aucun classement agrégé entre plusieurs compétitions de délégations n'est calculé.
+- La gestion avancée des compositions, feuilles de match, événements de match et statistiques individuelles de football reste à développer.
+- Les fonctions de correction manuelle d'une tentative de quiz, d'édition/suppression des questions et de gestion des contestations de résultats de quiz restent à développer.
+- Les règles de qualification, les phases finales et les éventuels critères additionnels de départage doivent être définis avant leur implémentation.
+- Le référentiel des délégations est distinct des établissements ; aucun établissement n'est converti automatiquement en délégation.
 
 ## Vérifications et déploiement
 
-- Les tests ont été ajoutés au script `npm test`, mais leur exécution n'est pas encore confirmée.
-- La migration doit être testée sur une base PostgreSQL de test restaurée depuis une sauvegarde.
+- Les tests ciblés incluent les règles des compétitions, le quiz, le football, les contrôles de sécurité des routes et le calcul du palmarès national quiz.
+- La migration de démarrage doit encore être vérifiée sur une base PostgreSQL de test restaurée depuis une sauvegarde.
 - Vérifier la relance idempotente, les contraintes, les droits de nominations et les scénarios d'homologation.
 - Aucune migration manuelle en production, aucun déploiement et aucune fusion sur `main` n'ont été effectués.
 
