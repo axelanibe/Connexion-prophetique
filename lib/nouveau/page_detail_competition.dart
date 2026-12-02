@@ -842,7 +842,15 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
           leading: const CircleAvatar(child: Icon(Icons.shield_outlined)),
           title: Text(equipe['nom']?.toString() ?? ''),
           subtitle: Text('${equipe['nombre_joueurs'] ?? 0} joueur(s) · Voir l’effectif'),
-          trailing: const Icon(Icons.chevron_right),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (_peutGerer)
+              IconButton(
+                tooltip: 'Modifier l’équipe',
+                onPressed: _action ? null : () => _ajouterEquipeFootball(equipe),
+                icon: const Icon(Icons.edit_outlined),
+              ),
+            const Icon(Icons.chevron_right),
+          ]),
           onTap: () => _ouvrirEffectifFootball(equipe),
         ),
       const SizedBox(height: 12),
@@ -922,31 +930,45 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     ]);
   }
 
-  Future<void> _ajouterEquipeFootball() async {
-    final nom = TextEditingController();
-    final code = TextEditingController();
+  Future<void> _ajouterEquipeFootball([Map<String, dynamic>? equipeExistante]) async {
+    final equipeId = equipeExistante?['id']?.toString();
+    final nom = TextEditingController(text: equipeExistante?['nom']?.toString() ?? '');
+    final code = TextEditingController(text: equipeExistante?['code']?.toString() ?? '');
+    final modifier = equipeExistante != null;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Ajouter une équipe'),
+        title: Text(modifier ? 'Modifier l’équipe' : 'Ajouter une équipe'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(controller: nom, decoration: const InputDecoration(labelText: 'Nom de l’équipe')),
           TextField(controller: code, decoration: const InputDecoration(labelText: 'Code (facultatif)')),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Créer')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true),
+            child: Text(modifier ? 'Enregistrer' : 'Créer')),
         ],
       ),
     );
     if (ok != true) return;
+    if (nom.text.trim().length < 2) {
+      _message('Le nom de l’équipe doit contenir au moins 2 caractères.');
+      return;
+    }
     setState(() => _action = true);
     try {
-      await api.creerEquipeFootball(_id, nom: nom.text.trim(), code: code.text.trim());
-      _message('Équipe ajoutée.');
+      if (modifier && equipeId != null) {
+        await api.modifierEquipeFootball(
+          _id, equipeId, nom: nom.text.trim(), code: code.text.trim(),
+        );
+        _message('Équipe mise à jour.');
+      } else {
+        await api.creerEquipeFootball(_id, nom: nom.text.trim(), code: code.text.trim());
+        _message('Équipe ajoutée.');
+      }
       await _charger();
     } catch (e) {
-      _message(e is ApiException ? e.message : 'Création de l’équipe impossible.');
+      _message(e is ApiException ? e.message : 'Enregistrement de l’équipe impossible.');
     } finally {
       if (mounted) setState(() => _action = false);
     }
@@ -1208,6 +1230,41 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                           title: Text(j['nom_complet']?.toString() ??
                               j['membre_id']?.toString() ?? 'Membre'),
                           subtitle: Text(j['poste']?.toString() ?? 'Joueur'),
+                          trailing: _peutGerer
+                              ? IconButton(
+                                  tooltip: 'Retirer de l’effectif',
+                                  icon: const Icon(Icons.person_remove_alt_1_outlined),
+                                  onPressed: chargement ? null : () async {
+                                    final confirme = await showDialog<bool>(
+                                      context: ctx,
+                                      builder: (confirmCtx) => AlertDialog(
+                                        title: const Text('Retirer ce joueur ?'),
+                                        content: Text('${j['nom_complet'] ?? 'Ce joueur'} ne sera plus dans l’effectif actif. Ses statistiques et feuilles historiques seront conservées.'),
+                                        actions: [
+                                          TextButton(onPressed: () => Navigator.pop(confirmCtx, false),
+                                            child: const Text('Annuler')),
+                                          FilledButton(onPressed: () => Navigator.pop(confirmCtx, true),
+                                            child: const Text('Retirer')),
+                                        ],
+                                      ),
+                                    );
+                                    if (confirme != true) return;
+                                    actualiser(() => chargement = true);
+                                    try {
+                                      await api.retirerJoueurEquipeFootball(
+                                        _id, equipeId, j['id'].toString(),
+                                      );
+                                      joueurs = await api.fetchJoueursEquipeFootball(_id, equipeId);
+                                      _message('Joueur retiré de l’effectif actif.');
+                                      await _charger();
+                                    } catch (e) {
+                                      _message(e is ApiException ? e.message : 'Retrait impossible.');
+                                    } finally {
+                                      actualiser(() => chargement = false);
+                                    }
+                                  },
+                                )
+                              : null,
                           onTap: () => _ouvrirStatistiquesJoueurFootball(j),
                         )).toList(),
                       ),
