@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../i18n.dart';
 import 'palette.dart';
+import 'page_detail_competition.dart';
 
 class PageCompetitions extends StatefulWidget {
   const PageCompetitions({super.key});
@@ -501,7 +502,12 @@ class _PageCompetitionsState extends State<PageCompetitions> {
         borderRadius: BorderRadius.circular(16),
         side: const BorderSide(color: Color(0xFFE5E9F0)),
       ),
-      child: Padding(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => PageDetailCompetition(competition: c),
+        )),
+        child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
@@ -537,6 +543,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
               )),
           ],
         ]),
+        ),
       ),
     );
   }
