@@ -17,7 +17,7 @@ Cette tranche branche les premières fonctions de gestion du module dans l'API F
 - `server-production/tests/competitions.test.js` : tests unitaires.
 - `lib/api.dart` : méthodes client pour les saisons, compétitions, inscriptions, quiz, football et palmarès nationaux.
 - `lib/nouveau/page_competitions.dart` : écran membre, consultation, filtres, inscription, création, accès au palmarès national et interface d'administration des délégations.
-- `lib/nouveau/page_detail_competition.dart` : espace participant et gestionnaire pour les quiz et les compétitions de football.
+- `lib/nouveau/page_detail_competition.dart` : espace participant et gestionnaire pour les quiz et le football, démarrage/clôture des épreuves et circuit de soumission/décision d'homologation.
 - `lib/nouveau/page_classements_nationaux.dart` : affichage mobile des classements officiels séparés par discipline.
 - `lib/nouveau/destinations.dart`, `page_plus.dart`, `coquille.dart`, `racine.dart` : intégration de l'entrée dans la navigation « Plus ».
 - `docs/jeux-competitions-foundation.md` : cette documentation.
@@ -97,6 +97,7 @@ Il n'existe volontairement aucun score global combinant quiz et football. Les r�
 ## Limites restantes
 
 - Le palmarès national est organisé par compétition et par discipline ; aucun classement agrégé entre plusieurs compétitions de délégations n'est calculé.
+- L'écran de détail permet au responsable de démarrer/clôturer son épreuve et de soumettre le dossier terminé ; l'administrateur général peut homologuer ou refuser avec motif.
 - La gestion avancée des compositions, feuilles de match, événements de match et statistiques individuelles de football reste à développer.
 - Les fonctions de correction manuelle d'une tentative de quiz, d'édition/suppression des questions et de gestion des contestations de résultats de quiz restent à développer.
 - Les règles de qualification, les phases finales et les éventuels critères additionnels de départage doivent être définis avant leur implémentation.
