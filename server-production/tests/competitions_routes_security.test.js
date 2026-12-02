@@ -9,6 +9,10 @@ const routes = fs.readFileSync(
   path.join(dossier, '..', 'src', 'routes_competitions.js'),
   'utf8',
 );
+const serverSchema = fs.readFileSync(
+  path.join(dossier, '..', 'server.js'),
+  'utf8',
+);
 
 test('Quiz : les clés de correction exigent le droit competitions.modifier', () => {
   const debut = routes.indexOf("app.get('/competitions/:id/quiz/administration/questions'");
@@ -98,4 +102,29 @@ test('Archives : les saisons archivées et leurs compétitions terminées resten
     'les compétitions terminées restent consultables');
   assert.ok(!listeCompetitions.includes("s.statut <> 'archivee'"),
     'une saison archivée ne masque pas ses compétitions');
+});
+
+
+test('Football : la feuille de match est limitée aux joueurs actifs de la bonne équipe', () => {
+  const debut = routes.indexOf("app.put('/competitions/:id/football/matchs/:matchId/equipes/:equipeId/feuille'");
+  const fin = routes.indexOf("app.post('/competitions/:id/football/matchs'", debut);
+  assert.ok(debut >= 0 && fin > debut, 'route de composition par équipe présente');
+  const feuille = routes.slice(debut, fin);
+  assert.ok(feuille.includes("await exigerPerimetre(req, 'competitions.football.gerer', competition);"),
+    'gestionnaire autorisé obligatoire');
+  assert.ok(feuille.includes("statut !== 'planifie'"), 'feuille verrouillée après soumission du score');
+  assert.ok(feuille.includes('competition_football_joueurs') && feuille.includes('actif = true'),
+    'joueurs actifs uniquement');
+  assert.ok(feuille.includes('new Set(ids).size !== ids.length'), 'doublons refusés');
+  assert.ok(feuille.includes('competition.football.feuille.modifiee'), 'modification auditée');
+});
+
+test('Football : la feuille de match dispose de clés étrangères composites de périmètre', () => {
+  const debut = serverSchema.indexOf('CREATE TABLE IF NOT EXISTS competition_football_feuilles_match');
+  const fin = serverSchema.indexOf('ix_competition_football_feuille_match', debut);
+  assert.ok(debut >= 0 && fin > debut, 'table de feuille de match créée');
+  const definition = serverSchema.slice(debut, fin);
+  assert.ok(definition.includes('fk_competition_football_feuille_match_scope'));
+  assert.ok(definition.includes('fk_competition_football_feuille_equipe_scope'));
+  assert.ok(definition.includes('fk_competition_football_feuille_joueur_scope'));
 });
