@@ -78,7 +78,7 @@ La contrainte SQL interdit d'activer ce drapeau avant la fin et l'homologation. 
 
 ## Quiz biblique et football
 
-- Le quiz accepte les formats QCM, vrai/faux et réponse courte. Les réponses correctes sont conservées côté serveur ; les tentatives sont chronométrées et corrigées par l'API.
+- Le quiz accepte les formats QCM, vrai/faux et réponse courte. Les réponses correctes sont conservées côté serveur ; les tentatives sont chronométrées et corrigées par l'API. L'écran Flutter affiche le temps restant à partir de l'échéance serveur ; le serveur reste l'autorité en cas d'expiration.
 - Le questionnaire et sa durée sont verrouillés dès la première tentative.
 - Le football gère les équipes, les effectifs, le calendrier, la saisie des scores, leur contestation et leur validation administrative.
 - Seuls les scores de rencontres validées alimentent le classement d'une compétition de football.
