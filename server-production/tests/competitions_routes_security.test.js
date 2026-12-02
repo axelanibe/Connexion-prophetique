@@ -176,3 +176,12 @@ test('Palmarès national : les filtres utilisent des paramètres PostgreSQL lié
   assert.ok(!palmares.includes('c.saison_id = ${params.length}'), 'aucune interpolation numérique SQL');
   assert.ok(!palmares.includes('c.discipline = ${params.length}'), 'aucune interpolation numérique SQL');
 });
+
+test('Palmarès national : le filtre de délégation est paramétré côté serveur', () => {
+  const debut = routes.indexOf("app.get('/classements-nationaux'");
+  const fin = routes.indexOf('// Référentiel de délégations', debut);
+  const palmares = routes.slice(debut, fin);
+  assert.ok(palmares.includes('delegation_id: z.string().uuid().optional()'), 'identifiant de délégation validé');
+  assert.ok(palmares.includes('c.delegation_id = $${params.length}'), 'filtre de délégation lié en paramètre SQL');
+  assert.ok(palmares.includes('delegation_id: filtre.delegation_id ?? null'), 'filtre renvoyé dans la réponse');
+});
