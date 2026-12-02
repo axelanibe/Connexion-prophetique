@@ -185,3 +185,22 @@ test('Palmarès national : le filtre de délégation est paramétré côté serv
   assert.ok(palmares.includes('c.delegation_id = $${params.length}'), 'filtre de délégation lié en paramètre SQL');
   assert.ok(palmares.includes('delegation_id: filtre.delegation_id ?? null'), 'filtre renvoyé dans la réponse');
 });
+
+test('Quiz : modifier et supprimer une question uniquement avant la première tentative', () => {
+  const debut = routes.indexOf("app.patch('/competitions/:id/quiz/questions/:questionId'");
+  const fin = routes.indexOf("app.patch('/competitions/:id/quiz/questions/:questionId/publication'", debut);
+  assert.ok(debut >= 0 && fin > debut, 'route de modification présente');
+  const modification = routes.slice(debut, fin);
+  assert.ok(modification.includes("exigerPerimetre(req, 'competitions.modifier'"), 'modification réservée au gestionnaire');
+  assert.ok(modification.includes('competition_quiz_tentatives'), 'modification verrouillée après une tentative');
+  assert.ok(modification.includes('validerQuestionQuiz(b)'), 'validation métier réutilisée');
+  assert.ok(modification.includes('competition.quiz.question.modifiee'), 'modification auditée');
+
+  const suppressionDebut = routes.indexOf("app.delete('/competitions/:id/quiz/questions/:questionId'");
+  const suppressionFin = routes.indexOf("app.patch('/competitions/:id/quiz/questions/:questionId/publication'", suppressionDebut);
+  assert.ok(suppressionDebut >= 0 && suppressionFin > suppressionDebut, 'route de suppression présente');
+  const suppression = routes.slice(suppressionDebut, suppressionFin);
+  assert.ok(suppression.includes("exigerPerimetre(req, 'competitions.modifier'"), 'suppression réservée au gestionnaire');
+  assert.ok(suppression.includes('competition_quiz_tentatives'), 'suppression verrouillée après une tentative');
+  assert.ok(suppression.includes('competition.quiz.question.supprimee'), 'suppression auditée');
+});
