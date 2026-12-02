@@ -18,6 +18,8 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
   var _chargement = true;
   var _erreur = false;
   String _discipline = 'tous';
+  String _delegationId = 'toutes';
+  var _delegations = <Map<String, dynamic>>[];
   var _quiz = <Map<String, dynamic>>[];
   var _football = <Map<String, dynamic>>[];
 
@@ -30,8 +32,10 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
   Future<void> _charger() async {
     if (mounted) setState(() { _chargement = true; _erreur = false; });
     try {
+      final delegations = await api.fetchCompetitionDelegations();
       final data = await api.fetchClassementsNationaux(
         discipline: _discipline == 'tous' ? null : _discipline,
+        delegationId: _delegationId == 'toutes' ? null : _delegationId,
       );
       final classements = data['classements'] is Map
           ? Map<String, dynamic>.from(data['classements'] as Map)
@@ -44,6 +48,7 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
       }
       if (!mounted) return;
       setState(() {
+        _delegations = delegations;
         _quiz = lire('quiz_biblique');
         _football = lire('football');
         _chargement = false;
@@ -93,6 +98,31 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
                 _charger();
               },
             ),
+            const SizedBox(height: 12),
+            if (_delegations.isNotEmpty)
+              DropdownButtonFormField<String>(
+                value: _delegationId,
+                decoration: const InputDecoration(
+                  labelText: 'Délégation',
+                  border: OutlineInputBorder(),
+                ),
+                items: [
+                  const DropdownMenuItem(
+                    value: 'toutes',
+                    child: Text('Toutes les délégations'),
+                  ),
+                  for (final delegation in _delegations)
+                    DropdownMenuItem(
+                      value: delegation['id']?.toString() ?? '',
+                      child: Text(delegation['nom']?.toString() ?? 'Délégation'),
+                    ),
+                ],
+                onChanged: (value) {
+                  if (value == null) return;
+                  setState(() => _delegationId = value);
+                  _charger();
+                },
+              ),
             const SizedBox(height: 16),
             if (_chargement)
               const Padding(
