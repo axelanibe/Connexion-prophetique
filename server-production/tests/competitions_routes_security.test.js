@@ -204,3 +204,18 @@ test('Quiz : modifier et supprimer une question uniquement avant la première te
   assert.ok(suppression.includes('competition_quiz_tentatives'), 'suppression verrouillée après une tentative');
   assert.ok(suppression.includes('competition.quiz.question.supprimee'), 'suppression auditée');
 });
+
+test('Football : la programmation est modifiable uniquement avant la soumission du résultat', () => {
+  const debut = routes.indexOf("app.patch('/competitions/:id/football/matchs/:matchId'");
+  const fin = routes.indexOf("app.get('/competitions/:id/football/matchs/:matchId/evenements'", debut);
+  assert.ok(debut >= 0 && fin > debut, 'route de modification de programmation présente');
+  const programmation = routes.slice(debut, fin);
+  assert.ok(programmation.includes("exigerPerimetre(req, 'competitions.football.gerer', competition);'),
+    'modification réservée au gestionnaire de la compétition');
+  assert.ok(programmation.includes("statut = 'planifie'"),
+    'une rencontre déjà soumise, contestée ou validée est verrouillée');
+  assert.ok(programmation.includes('journee = $3') && programmation.includes('date_prevue = $4') && programmation.includes('lieu = $5'),
+    'journée, date et lieu sont mis à jour par paramètres liés');
+  assert.ok(programmation.includes('competition.football.match.programmation.modifiee'),
+    'modification inscrite au journal d’audit');
+});
