@@ -55,3 +55,19 @@ test('Homologation : les résultats de quiz et les rencontres football doivent �
   assert.ok(homologation.includes('competition_quiz_tentatives'), 'contrôle des tentatives quiz');
   assert.ok(homologation.includes('tentatives_actives'), 'aucune tentative ne doit rester active');
 });
+
+
+test('Homologation : une demande en attente ou homologuée verrouille les transitions de statut', () => {
+  const debut = routes.indexOf("app.patch('/competitions/:id/statut'");
+  const fin = routes.indexOf("app.get('/competitions/:id/quiz/administration/questions'", debut);
+  assert.ok(debut >= 0 && fin > debut, 'route de changement de statut présente');
+  const statut = routes.slice(debut, fin);
+  assert.ok(statut.includes("['en_attente', 'homologuee'].includes(competition.statut_homologation)"),
+    'transition verrouillée pendant et après homologation');
+  const soumission = routes.slice(
+    routes.indexOf("app.post('/competitions/:id/soumettre-homologation'"),
+    debut,
+  );
+  assert.ok(soumission.includes("competition.statut_homologation === 'en_attente'"),
+    'une deuxième demande ne peut pas être déposée pendant une demande en cours');
+});
