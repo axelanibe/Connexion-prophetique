@@ -83,4 +83,19 @@ CREATE TABLE IF NOT EXISTS competition_journal (
 );
 CREATE INDEX IF NOT EXISTS ix_competition_journal_date ON competition_journal (competition_id, cree_le DESC);
 
+
+-- Fonction d'administration locale : elle n'accorde que la gestion
+-- des compétitions dans le périmètre de la nomination. L'homologation
+-- et la publication nationale restent hors de ses permissions.
+INSERT INTO fonctions_admin (code, libelle, description, droits, permissions, ordre)
+VALUES (
+  'responsable_competitions',
+  'Responsable Jeux & Compétitions',
+  'Organise les compétitions dans le périmètre de sa nomination.',
+  '["Créer et gérer les compétitions de son périmètre", "Suivre les inscriptions", "Organiser les épreuves de football"]'::jsonb,
+  '["competitions.lire", "competitions.creer", "competitions.modifier", "competitions.inscrire", "competitions.football.gerer"]'::jsonb,
+  30
+)
+ON CONFLICT (code) DO NOTHING;
+
 COMMIT;
