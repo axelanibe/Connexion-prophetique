@@ -786,6 +786,11 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ),
+              Align(alignment: Alignment.centerRight, child: TextButton.icon(
+                onPressed: _action ? null : () => _ouvrirFeuilleMatchFootball(match),
+                icon: const Icon(Icons.assignment_outlined),
+                label: const Text('Feuille de match'),
+              )),
               if (_peutGerer && ['planifie', 'conteste'].contains(match['statut']))
                 Align(alignment: Alignment.centerRight, child: TextButton.icon(
                   onPressed: _action ? null : () => _saisirScoreFootball(match),
@@ -1002,6 +1007,171 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
         );
       }),
     );
+  }
+
+  Future<void> _ouvrirFeuilleMatchFootball(Map<String, dynamic> match) async {
+    final matchId = match['id']?.toString() ?? '';
+    final domicileId = match['equipe_domicile_id']?.toString() ?? '';
+    final exterieurId = match['equipe_exterieur_id']?.toString() ?? '';
+    if (matchId.isEmpty || domicileId.isEmpty || exterieurId.isEmpty) {
+      _message('Les informations de cette rencontre sont incomplètes.');
+      return;
+    }
+    try {
+      final resultats = await Future.wait([
+        api.fetchFeuilleMatchFootball(_id, matchId),
+        api.fetchJoueursEquipeFootball(_id, domicileId),
+        api.fetchJoueursEquipeFootball(_id, exterieurId),
+      ]);
+      final feuille = resultats[0] as Map<String, dynamic>;
+      final compositions = <String, Map<String, String>>{
+        domicileId: <String, String>{},
+        exterieurId: <String, String>{},
+      };
+      final feuillesEquipes = feuille['equipes'];
+      if (feuillesEquipes is List) {
+        for (final cote in feuillesEquipes) {
+          if (cote is! Map) continue;
+          final equipeId = cote['equipe_id']?.toString() ?? '';
+          final joueurs = cote['joueurs'];
+          if (!compositions.containsKey(equipeId) || joueurs is! List) continue;
+          for (final joueur in joueurs) {
+            if (joueur is Map) {
+              final joueurId = joueur['joueur_id']?.toString() ?? '';
+              final statut = joueur['statut']?.toString() ?? 'titulaire';
+              if (joueurId.isNotEmpty) compositions[equipeId]![joueurId] = statut;
+            }
+          }
+        }
+      }
+      final effectifs = <String, List<Map<String, dynamic>>>{
+        domicileId: resultats[1] as List<Map<String, dynamic>>,
+        exterieurId: resultats[2] as List<Map<String, dynamic>>,
+      };
+      var equipeSelectionnee = domicileId;
+      var sauvegarde = false;
+      final editable = _peutGerer && match['statut'] == 'planifie';
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, actualiser) {
+            final selection = compositions[equipeSelectionnee]!;
+            final effectif = effectifs[equipeSelectionnee]!;
+            return AlertDialog(
+              title: const Text('Feuille de match'),
+              content: SizedBox(
+                width: 480,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('\${match['equipe_domicile'] ?? 'Domicile'} - \${match['equipe_exterieur'] ?? 'Extérieur'}',
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      value: equipeSelectionnee,
+                      decoration: const InputDecoration(labelText: 'Équipe à composer'),
+                      items: [
+                        DropdownMenuItem(value: domicileId,
+                          child: Text(match['equipe_domicile']?.toString() ?? 'Domicile')),
+                        DropdownMenuItem(value: exterieurId,
+                          child: Text(match['equipe_exterieur']?.toString() ?? 'Extérieur')),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) actualiser(() => equipeSelectionnee = value);
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    Align(alignment: Alignment.centerLeft,
+                      child: Text('\${selection.length} joueur(s) sélectionné(s)',
+                        style: const TextStyle(fontWeight: FontWeight.w600))),
+                    Flexible(
+                      child: effectif.isEmpty
+                          ? const Padding(
+                              padding: EdgeInsets.all(18),
+                              child: Text('Aucun joueur actif dans cet effectif.'),
+                            )
+                          : ListView(
+                              shrinkWrap: true,
+                              children: effectif.map((joueur) {
+                                final joueurId = joueur['id']?.toString() ?? '';
+                                final statut = selection[joueurId];
+                                return ListTile(
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  leading: Checkbox(
+                                    value: statut != null,
+                                    onChanged: !editable || joueurId.isEmpty ? null : (oui) {
+                                      actualiser(() {
+                                        if (oui == true) {
+                                          selection[joueurId] = 'titulaire';
+                                        } else {
+                                          selection.remove(joueurId);
+                                        }
+                                      });
+                                    },
+                                  ),
+                                  title: Text(joueur['nom_complet']?.toString() ?? 'Joueur'),
+                                  subtitle: Text('#\${joueur['numero'] ?? '-'} · \${joueur['poste'] ?? 'Poste non précisé'}'),
+                                  trailing: statut == null
+                                      ? null
+                                      : DropdownButton<String>(
+                                          value: statut,
+                                          items: const [
+                                            DropdownMenuItem(value: 'titulaire', child: Text('Titulaire')),
+                                            DropdownMenuItem(value: 'remplacant', child: Text('Remplaçant')),
+                                          ],
+                                          onChanged: !editable ? null : (value) {
+                                            if (value != null) actualiser(() => selection[joueurId] = value);
+                                          },
+                                        ),
+                                );
+                              }).toList(),
+                            ),
+                    ),
+                    if (!editable)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 8),
+                        child: Text('Lecture seule : résultat déjà soumis ou droits de gestion absents.',
+                          style: TextStyle(color: Colors.black54, fontSize: 12)),
+                      ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(onPressed: sauvegarde ? null : () => Navigator.pop(ctx, false),
+                  child: const Text('Fermer')),
+                if (editable)
+                  FilledButton(
+                    onPressed: sauvegarde ? null : () async {
+                      actualiser(() => sauvegarde = true);
+                      try {
+                        await api.enregistrerFeuilleMatchFootball(
+                          _id, matchId, equipeSelectionnee,
+                          joueurs: selection.entries.map((entry) => {
+                            'joueur_id': entry.key,
+                            'statut': entry.value,
+                          }).toList(),
+                        );
+                        if (ctx.mounted) Navigator.pop(ctx, true);
+                      } catch (e) {
+                        _message(e is ApiException ? e.message : 'Enregistrement de la feuille impossible.');
+                        actualiser(() => sauvegarde = false);
+                      }
+                    },
+                    child: const Text('Enregistrer cette équipe'),
+                  ),
+              ],
+            );
+          },
+        ),
+      );
+      if (ok == true) {
+        _message('Composition enregistrée.');
+        await _charger();
+      }
+    } catch (e) {
+      _message(e is ApiException ? e.message : 'Chargement de la feuille de match impossible.');
+    }
   }
 
   Future<void> _saisirScoreFootball(Map<String, dynamic> match) async {
