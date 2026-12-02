@@ -25,7 +25,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
 
   async function contexteCompetition(id) {
     const row = (await q(
-      'SELECT id, portee, etablissement_id, evenement_id, statut, statut_homologation FROM competitions WHERE id = $1',
+      'SELECT id, portee, etablissement_id, evenement_id, delegation_id, statut, statut_homologation FROM competitions WHERE id = $1',
       [id],
     )).rows[0];
     if (!row) throw httpError(404, 'Compétition introuvable.');
@@ -70,8 +70,9 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     if (filtre.discipline) { params.push(filtre.discipline); where.push(`c.discipline = $${params.length}`); }
     if (filtre.statut) { params.push(filtre.statut); where.push(`c.statut = $${params.length}`); }
     return (await q(
-      `SELECT c.id, c.saison_id, s.nom AS saison, c.titre, c.description, c.discipline, c.portee, c.etablissement_id, c.evenement_id, c.statut, c.statut_homologation, c.date_debut, c.date_fin
+      `SELECT c.id, c.saison_id, s.nom AS saison, c.titre, c.description, c.discipline, c.portee, c.etablissement_id, c.evenement_id, c.delegation_id, d.nom AS delegation, c.statut, c.statut_homologation, c.date_debut, c.date_fin
        FROM competitions c JOIN competition_saisons s ON s.id = c.saison_id
+       LEFT JOIN competition_delegations d ON d.id = c.delegation_id
        WHERE ${where.join(' AND ')} ORDER BY c.date_debut NULLS LAST, c.cree_le DESC LIMIT 200`,
       params,
     )).rows;
@@ -198,6 +199,125 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
       return updated;
     });
     return row;
+  });
+
+
+  // Référentiel de délégations : seules les décisions nationales
+  // (création, rattachement et nomination) sont administrées ici.
+  app.get('/delegations', { preHandler: membreG }, async () => (
+    (await q(
+      `SELECT d.id, d.code, d.nom, d.niveau, d.parent_id, p.nom AS parent_nom
+       FROM competition_delegations d
+       LEFT JOIN competition_delegations p ON p.id = d.parent_id
+       WHERE d.actif ORDER BY d.niveau, d.nom`,
+    )).rows
+  ));
+
+  app.post('/admin/delegations', { preHandler: adminG }, async (req, reply) => {
+    const b = z.object({
+      code: z.string().trim().min(2).max(40).regex(/^[A-Za-z0-9_-]+$/),
+      nom: z.string().trim().min(2).max(160),
+      niveau: z.enum(['national', 'regional', 'local']),
+      parent_id: z.string().uuid().nullable().optional(),
+    }).parse(req.body ?? {});
+    if (b.niveau === 'national' && b.parent_id) throw httpError(400, 'Une délégation nationale ne peut pas avoir de parent.');
+    if (b.niveau !== 'national' && !b.parent_id) throw httpError(400, 'Une délégation régionale ou locale doit avoir un parent.');
+    if (b.parent_id) {
+      const parent = (await q('SELECT id, niveau, actif FROM competition_delegations WHERE id = $1', [b.parent_id])).rows[0];
+      const niveauAttendu = b.niveau === 'regional' ? 'national' : 'regional';
+      if (!parent || !parent.actif || parent.niveau !== niveauAttendu) throw httpError(400, 'Le parent choisi ne correspond pas au niveau hiérarchique attendu.');
+    }
+    const row = await tx(async (db) => {
+      const created = (await db.query(
+        'INSERT INTO competition_delegations (code, nom, niveau, parent_id, cree_par) VALUES ($1,$2,$3,$4,$5) RETURNING id, code, nom, niveau, parent_id, actif',
+        [b.code, b.nom, b.niveau, b.parent_id ?? null, req.user.sub],
+      )).rows[0];
+      await audit(db, req, 'competition.delegation.creee', 'competition_delegations', created.id, { niveau: b.niveau });
+      return created;
+    });
+    return reply.code(201).send(row);
+  });
+
+  app.post('/admin/delegations/:id/membres', { preHandler: adminG }, async (req, reply) => {
+    const { id } = idSchema.parse(req.params);
+    const b = z.object({ membre_id: z.string().uuid() }).parse(req.body ?? {});
+    const delegation = (await q('SELECT id, actif FROM competition_delegations WHERE id = $1', [id])).rows[0];
+    if (!delegation || !delegation.actif) throw httpError(404, 'Délégation introuvable ou inactive.');
+    const membre = (await q('SELECT id FROM membres WHERE id = $1', [b.membre_id])).rows[0];
+    if (!membre) throw httpError(404, 'Membre introuvable.');
+    const row = await tx(async (db) => {
+      await db.query('UPDATE competition_delegation_membres SET termine_le = now() WHERE membre_id = $1 AND termine_le IS NULL', [b.membre_id]);
+      const assigned = (await db.query(
+        'INSERT INTO competition_delegation_membres (delegation_id, membre_id, affecte_par) VALUES ($1,$2,$3) RETURNING id, delegation_id, membre_id, debute_le',
+        [id, b.membre_id, req.user.sub],
+      )).rows[0];
+      await audit(db, req, 'competition.delegation.membre.affecte', 'competition_delegation_membres', assigned.id, { delegation_id: id, membre_id: b.membre_id });
+      return assigned;
+    });
+    return reply.code(201).send(row);
+  });
+
+  app.post('/admin/delegations/:id/responsables', { preHandler: adminG }, async (req, reply) => {
+    const { id } = idSchema.parse(req.params);
+    const b = z.object({
+      membre_id: z.string().uuid(),
+      permission: z.enum(['gerer_competitions', 'gerer_membres']).default('gerer_competitions'),
+    }).parse(req.body ?? {});
+    const assigned = (await q(
+      'SELECT id FROM competition_delegation_membres WHERE delegation_id = $1 AND membre_id = $2 AND termine_le IS NULL',
+      [id, b.membre_id],
+    )).rows[0];
+    if (!assigned) throw httpError(409, 'Le responsable doit d’abord être rattaché à cette délégation.');
+    const row = await tx(async (db) => {
+      const created = (await db.query(
+        `INSERT INTO competition_delegation_responsables (delegation_id, membre_id, permission, nomme_par)
+         VALUES ($1,$2,$3,$4)
+         ON CONFLICT (delegation_id, membre_id, permission)
+         DO UPDATE SET actif = true, nomme_par = EXCLUDED.nomme_par, nomme_le = now()
+         RETURNING id, delegation_id, membre_id, permission, actif, nomme_le`,
+        [id, b.membre_id, b.permission, req.user.sub],
+      )).rows[0];
+      await audit(db, req, 'competition.delegation.responsable.nomme', 'competition_delegation_responsables', created.id, { delegation_id: id, permission: b.permission });
+      return created;
+    });
+    return reply.code(201).send(row);
+  });
+
+  app.post('/delegations/:id/competitions', { preHandler: membreG }, async (req, reply) => {
+    const { id } = idSchema.parse(req.params);
+    if (!req.user.mid) throw httpError(403, 'Un profil membre est requis.');
+    const b = z.object({
+      saison_id: z.string().uuid(),
+      titre: z.string().trim().min(3).max(160),
+      description: z.string().max(10000).optional(),
+      discipline: z.enum(['quiz_biblique', 'football', 'autre']),
+      statut: z.enum(['brouillon', 'ouverte']).default('brouillon'),
+      date_debut: z.string().datetime().optional().nullable(),
+      date_fin: z.string().datetime().optional().nullable(),
+    }).parse(req.body ?? {});
+    if (b.date_debut && b.date_fin && b.date_fin < b.date_debut) throw httpError(400, 'La fin doit être postérieure au début.');
+    const delegation = (await q('SELECT id FROM competition_delegations WHERE id = $1 AND actif', [id])).rows[0];
+    if (!delegation) throw httpError(404, 'Délégation introuvable.');
+    const droit = (await q(
+      `SELECT 1 FROM competition_delegation_responsables r
+       JOIN competition_delegation_membres m ON m.delegation_id = r.delegation_id AND m.membre_id = r.membre_id AND m.termine_le IS NULL
+       WHERE r.delegation_id = $1 AND r.membre_id = $2 AND r.permission = 'gerer_competitions' AND r.actif LIMIT 1`,
+      [id, req.user.mid],
+    )).rows[0];
+    if (!droit) throw httpError(403, 'Vous n’êtes pas responsable des compétitions de cette délégation.');
+    const saison = (await q('SELECT id FROM competition_saisons WHERE id = $1 AND statut IN (\'brouillon\',\'ouverte\')', [b.saison_id])).rows[0];
+    if (!saison) throw httpError(404, 'Saison introuvable ou clôturée.');
+    const row = await tx(async (db) => {
+      const created = (await db.query(
+        `INSERT INTO competitions (saison_id, titre, description, discipline, portee, delegation_id, date_debut, date_fin, statut, cree_par)
+         VALUES ($1,$2,$3,$4,'delegation',$5,$6,$7,$8,$9)
+         RETURNING id, saison_id, titre, description, discipline, portee, delegation_id, statut, statut_homologation`,
+        [b.saison_id, b.titre, b.description ?? '', b.discipline, id, b.date_debut ?? null, b.date_fin ?? null, b.statut, req.user.sub],
+      )).rows[0];
+      await audit(db, req, 'competition.delegation.creee', 'competitions', created.id, { delegation_id: id, discipline: b.discipline });
+      return created;
+    });
+    return reply.code(201).send(row);
   });
 
   app.post('/admin/competitions/:id/homologation', { preHandler: adminG }, async (req) => {
