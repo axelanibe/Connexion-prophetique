@@ -621,6 +621,58 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     return reply.code(201).send(row);
   });
 
+  app.patch('/competitions/:id/football/equipes/:equipeId/joueurs/:joueurId', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const { equipeId, joueurId } = z.object({
+      equipeId: z.string().uuid(), joueurId: z.string().uuid(),
+    }).parse(req.params);
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
+    await exigerPerimetre(req, 'competitions.football.gerer', competition);
+    const b = z.object({
+      numero: z.number().int().min(1).max(99),
+      poste: z.string().trim().max(40).optional().nullable(),
+    }).parse(req.body ?? {});
+    return tx(async (c) => {
+      const joueur = (await c.query(
+        `SELECT id, membre_id FROM competition_football_joueurs
+         WHERE id = $1 AND competition_id = $2 AND equipe_id = $3 AND actif = true
+         FOR UPDATE`,
+        [joueurId, id, equipeId],
+      )).rows[0];
+      if (!joueur) throw httpError(404, 'Joueur actif introuvable dans cet effectif.');
+      const historique = (await c.query(
+        `SELECT 1 FROM competition_football_feuilles_match WHERE competition_id = $1 AND joueur_id = $2
+         UNION ALL
+         SELECT 1 FROM competition_football_evenements WHERE competition_id = $1
+           AND (joueur_id = $2 OR joueur_remplace_id = $2)
+         LIMIT 1`,
+        [id, joueurId],
+      )).rows[0];
+      if (historique) throw httpError(409, 'Le numéro et le poste sont verrouillés dès la première apparition du joueur afin de préserver les statistiques historiques.');
+      const valide = validerCompositionFootball({
+        membre_id: joueur.membre_id, numero: b.numero, poste: b.poste ?? '',
+      });
+      if (!valide.ok) throw httpError(400, valide.erreur);
+      const doublon = (await c.query(
+        `SELECT id FROM competition_football_joueurs
+         WHERE equipe_id = $1 AND numero = $2 AND actif = true AND id <> $3 LIMIT 1`,
+        [equipeId, b.numero, joueurId],
+      )).rows[0];
+      if (doublon) throw httpError(409, 'Ce numéro de maillot est déjà utilisé dans cette équipe.');
+      const row = (await c.query(
+        `UPDATE competition_football_joueurs SET numero = $3, poste = $4
+         WHERE id = $1 AND competition_id = $2
+         RETURNING id, equipe_id, numero, poste, actif`,
+        [joueurId, id, valide.valeur.numero, valide.valeur.poste],
+      )).rows[0];
+      await audit(c, req, 'competition.football.joueur.modifie', 'competition_football_joueurs', joueurId, {
+        numero: row.numero, poste: row.poste,
+      });
+      return row;
+    });
+  });
+
   // Retrait logique : l'historique des feuilles et statistiques reste conservé.
   app.delete('/competitions/:id/football/equipes/:equipeId/joueurs/:joueurId', { preHandler: membreG }, async (req) => {
     const { id } = idSchema.parse(req.params);
