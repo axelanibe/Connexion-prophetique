@@ -3463,6 +3463,30 @@ class ApiClient {
   ) =>
       _list('/competitions/$competitionId/football/classement');
 
+  Future<Map<String, dynamic>> fetchClassementsNationaux({
+    String? saisonId,
+    String? discipline,
+  }) async {
+    final filtres = <String, String>{
+      if (saisonId != null && saisonId.isNotEmpty) 'saison_id': saisonId,
+      if (discipline != null && discipline.isNotEmpty) 'discipline': discipline,
+    };
+    final query = filtres.entries
+        .map((e) =>
+            '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}')
+        .join('&');
+    final data = await _get(
+      query.isEmpty ? '/classements-nationaux' : '/classements-nationaux?$query',
+    );
+    if (data is Map<String, dynamic>) return data;
+    return {
+      'classements': {
+        'quiz_biblique': <dynamic>[],
+        'football': <dynamic>[],
+      },
+    };
+  }
+
   // Élections, carte 76, 7 nov. 2026 : visible seulement pendant
   // la période décidée par la structure. Hors période, le serveur
   // renvoie { election: null } : aucune tuile, aucun menu, aucune
