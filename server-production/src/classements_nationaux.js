@@ -15,7 +15,7 @@ export function calculerClassementQuiz(resultats = []) {
   const meilleurs = new Map();
   for (const resultat of resultats) {
     if (!resultat?.membre_id
-      || !Number.isInteger(resultat.score) || resultat.score < 0
+      || !Number.isInteger(resultat.score)
       || !Number.isInteger(resultat.total) || resultat.total <= 0) continue;
     const precedent = meilleurs.get(resultat.membre_id);
     const date = resultat.soumise_le ? new Date(resultat.soumise_le).getTime() : Number.MAX_SAFE_INTEGER;
