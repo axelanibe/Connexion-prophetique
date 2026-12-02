@@ -18,11 +18,13 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
   var _action = false;
   String? _erreur;
   List<Map<String, dynamic>> _questions = [];
+  List<Map<String, dynamic>> _questionsAdmin = [];
   List<Map<String, dynamic>> _equipes = [];
   List<Map<String, dynamic>> _matchs = [];
   List<Map<String, dynamic>> _classement = [];
   Map<String, dynamic>? _tentative;
   final Map<String, dynamic> _reponses = {};
+  bool _peutGerer = false;
 
   String get _id => widget.competition['id'].toString();
   bool get _quiz => widget.competition['discipline'] == 'quiz_biblique';
@@ -37,13 +39,23 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
   Future<void> _charger() async {
     if (mounted) setState(() { _chargement = true; _erreur = null; });
     try {
+      final delegations = await api.fetchCompetitionDelegations();
+      final peutGerer = api.role == 'admin_general' ||
+          api.fonctionAdmin == 'responsable_competitions' ||
+          delegations.any((d) => d['est_responsable'] == true &&
+              (d['id']?.toString() == widget.competition['delegation_id']?.toString()));
       if (_quiz) {
         final data = await api.fetchQuestionsQuiz(_id);
         final rows = data['questions'];
+        final adminRows = peutGerer
+            ? await api.fetchQuestionsQuizAdministration(_id)
+            : <Map<String, dynamic>>[];
         if (mounted) setState(() {
+          _peutGerer = peutGerer;
           _questions = rows is List
               ? rows.cast<Map<String, dynamic>>()
               : <Map<String, dynamic>>[];
+          _questionsAdmin = adminRows;
         });
       } else if (_football) {
         final resultats = await Future.wait([
@@ -52,6 +64,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
           api.fetchClassementFootball(_id),
         ]);
         if (mounted) setState(() {
+          _peutGerer = peutGerer;
           _equipes = resultats[0];
           _matchs = resultats[1];
           _classement = resultats[2];
@@ -96,10 +109,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
       );
       if (!mounted) return;
       setState(() => _tentative = null);
-      final expiree = resultat['expiree'] == true;
-      _message(expiree
-          ? 'Le temps est écoulé. La tentative a expiré.'
-          : 'Réponses envoyées. Résultat : ${resultat['score'] ?? 'enregistré'}');
+      _message('Réponses envoyées. Résultat : ${resultat['score'] ?? 'enregistré'}');
       await _charger();
     } catch (e) {
       _message(e is ApiException ? e.message : 'Envoi des réponses impossible.');
@@ -188,6 +198,22 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
             icon: const Icon(Icons.play_arrow_rounded),
             label: const Text('Commencer le quiz'),
           ),
+        if (_peutGerer) ...[
+          const SizedBox(height: 20),
+          _sectionTitre('Administration du questionnaire'),
+          FilledButton.tonalIcon(
+            onPressed: _action ? null : _ajouterQuestionQuiz,
+            icon: const Icon(Icons.add), label: const Text('Ajouter une question QCM'),
+          ),
+          for (final q in _questionsAdmin)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(q['enonce']?.toString() ?? ''),
+              subtitle: Text('Réponse attendue : ${q['reponse_correcte'] ?? q['reponses_acceptees'] ?? ''}'),
+              value: q['publiee'] == true,
+              onChanged: _action ? null : (v) => _publierQuestion(q, v),
+            ),
+        ],
         const SizedBox(height: 8),
         const Text('Le chronomètre et la correction sont gérés par le serveur.',
           style: TextStyle(color: Colors.black54, fontSize: 12)),
@@ -266,6 +292,70 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
         ]),
       ),
     );
+  }
+
+  Future<void> _ajouterQuestionQuiz() async {
+    final enonce = TextEditingController();
+    final bonne = TextEditingController();
+    final optionA = TextEditingController();
+    final optionB = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Nouvelle question QCM'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: enonce, decoration: const InputDecoration(labelText: 'Énoncé')),
+          TextField(controller: optionA, decoration: const InputDecoration(labelText: 'Option A')),
+          TextField(controller: optionB, decoration: const InputDecoration(labelText: 'Option B')),
+          TextField(controller: bonne, decoration: const InputDecoration(labelText: 'Bonne réponse (A ou B)')),
+        ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Enregistrer')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final choix = bonne.text.trim().toUpperCase();
+    if (enonce.text.trim().length < 3 || optionA.text.trim().isEmpty ||
+        optionB.text.trim().isEmpty || !['A', 'B'].contains(choix)) {
+      _message('Complétez l’énoncé, les deux options et la bonne réponse.');
+      return;
+    }
+    setState(() => _action = true);
+    try {
+      await api.creerQuestionQuiz(_id, {
+        'type': 'qcm',
+        'enonce': enonce.text.trim(),
+        'points': 1,
+        'penalite': 0,
+        'ordre': _questionsAdmin.length + 1,
+        'options': [
+          {'id': 'A', 'texte': optionA.text.trim()},
+          {'id': 'B', 'texte': optionB.text.trim()},
+        ],
+        'reponse_correcte': choix,
+      });
+      _message('Question créée. Publiez-la quand elle est prête.');
+      await _charger();
+    } catch (e) {
+      _message(e is ApiException ? e.message : 'Création de la question impossible.');
+    } finally {
+      if (mounted) setState(() => _action = false);
+    }
+  }
+
+  Future<void> _publierQuestion(Map<String, dynamic> question, bool publiee) async {
+    setState(() => _action = true);
+    try {
+      await api.publierQuestionQuiz(_id,
+        questionId: question['id'].toString(), publiee: publiee);
+      await _charger();
+    } catch (e) {
+      _message(e is ApiException ? e.message : 'Modification de publication impossible.');
+    } finally {
+      if (mounted) setState(() => _action = false);
+    }
   }
 
   Widget _contenuFootball() {
