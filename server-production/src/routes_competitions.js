@@ -2,6 +2,7 @@ import { niveauDelegationParentValide } from './competitions.js';
 import { validerQuestionQuiz, corrigerReponsesQuiz } from './quiz_competitions.js';
 import { validerEquipeFootball, validerCompositionFootball, validerRencontreFootball, calculerClassementFootball } from './football_competitions.js';
 import { validerScoreMatch } from './competitions.js';
+import { calculerClassementQuiz } from './classements_nationaux.js';
 
 /**
  * Routes API initiales de Jeux & Compétitions.
@@ -673,26 +674,20 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     for (const competition of competitions) {
       let classement = [];
       if (competition.discipline === 'quiz_biblique') {
-        classement = (await q(
-          `WITH meilleures_tentatives AS (
-             SELECT DISTINCT ON (t.membre_id)
-               t.membre_id, m.nom_complet, t.score, t.total, t.soumise_le
-             FROM competition_quiz_tentatives t
-             JOIN membres m ON m.id = t.membre_id
-             JOIN competition_inscriptions i
-               ON i.competition_id = t.competition_id AND i.membre_id = t.membre_id
-              AND i.statut IN ('inscrit','confirme')
-             WHERE t.competition_id = $1
-               AND t.statut = 'soumise'
-               AND t.score IS NOT NULL AND t.total > 0
-             ORDER BY t.membre_id, t.score DESC, t.soumise_le ASC
-           )
-           SELECT RANK() OVER (ORDER BY score DESC)::int AS rang,
-             membre_id, nom_complet, score, total, soumise_le
-           FROM meilleures_tentatives
-           ORDER BY score DESC, soumise_le ASC, nom_complet ASC`,
+        const resultats = (await q(
+          `SELECT t.membre_id, m.nom_complet, t.score, t.total, t.soumise_le
+           FROM competition_quiz_tentatives t
+           JOIN membres m ON m.id = t.membre_id
+           JOIN competition_inscriptions i
+             ON i.competition_id = t.competition_id AND i.membre_id = t.membre_id
+            AND i.statut IN ('inscrit','confirme')
+           WHERE t.competition_id = $1
+             AND t.statut = 'soumise'
+             AND t.score IS NOT NULL AND t.total > 0
+           ORDER BY t.membre_id, t.soumise_le ASC`,
           [competition.id],
         )).rows;
+        classement = calculerClassementQuiz(resultats);
       } else {
         const equipes = (await q(
           'SELECT id, nom FROM competition_football_equipes WHERE competition_id = $1',
