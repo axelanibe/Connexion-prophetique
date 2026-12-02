@@ -16513,6 +16513,24 @@ try {
       REFERENCES competition_football_joueurs(competition_id, equipe_id, id) ON DELETE RESTRICT
   )`);
   await q("CREATE INDEX IF NOT EXISTS ix_competition_football_feuille_match ON competition_football_feuilles_match(match_id, equipe_id, statut)");
+  // Historique des événements sportifs saisis pendant une rencontre.
+  await q(`CREATE TABLE IF NOT EXISTS competition_football_evenements (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    match_id uuid NOT NULL REFERENCES competition_football_matchs(id) ON DELETE RESTRICT,
+    competition_id uuid NOT NULL REFERENCES competitions(id) ON DELETE RESTRICT,
+    equipe_id uuid NOT NULL REFERENCES competition_football_equipes(id) ON DELETE RESTRICT,
+    type text NOT NULL CHECK (type IN ('but','carton_jaune','carton_rouge','remplacement')),
+    minute integer CHECK (minute BETWEEN 0 AND 180),
+    joueur_id uuid NOT NULL REFERENCES competition_football_joueurs(id) ON DELETE RESTRICT,
+    joueur_remplace_id uuid REFERENCES competition_football_joueurs(id) ON DELETE RESTRICT,
+    detail text CHECK (detail IS NULL OR length(detail) <= 500),
+    cree_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT ck_competition_football_evenement_remplacement
+      CHECK ((type = 'remplacement' AND joueur_remplace_id IS NOT NULL AND joueur_id <> joueur_remplace_id)
+        OR (type <> 'remplacement' AND joueur_remplace_id IS NULL))
+  )`);
+  await q("CREATE INDEX IF NOT EXISTS ix_competition_football_evenements_match ON competition_football_evenements(match_id, minute, cree_le)");
 } catch (e) { app.log.error({ err: e, migration: 'Jeux & Compétitions football schema' }, 'Échec de création du schéma football'); }
 
 // Référentiel des délégations Jeux & Compétitions, 3 déc. 2026.
