@@ -307,6 +307,10 @@ class _PageCompetitionsState extends State<PageCompetitions> {
             const SizedBox(height: 5),
             Text(c['description'].toString()),
           ],
+          if ((c['delegation'] ?? '').toString().isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(c['delegation'].toString(), style: const TextStyle(color: Colors.black54)),
+          ],
           if ((c['saison'] ?? '').toString().isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(c['saison'].toString(), style: const TextStyle(color: Colors.black54)),
