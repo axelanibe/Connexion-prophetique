@@ -3197,6 +3197,87 @@ class ApiClient {
     };
   }
 
+  // Jeux & Compétitions : client API typé sur les routes serveur.
+  // Les règles d'accès, les périmètres et l'homologation restent
+  // exclusivement contrôlés par l'API ; le client ne calcule aucun score
+  // national et ne peut pas homologuer une épreuve.
+  Future<List<Map<String, dynamic>>> fetchCompetitionSaisons() =>
+      _list('/competitions/saisons');
+
+  Future<Map<String, dynamic>> creerCompetitionSaison({
+    required String nom,
+    required String dateDebut,
+    required String dateFin,
+  }) =>
+      _post('/competitions/saisons', {
+        'nom': nom,
+        'date_debut': dateDebut,
+        'date_fin': dateFin,
+      });
+
+  Future<Map<String, dynamic>> changerStatutCompetitionSaison(
+    String saisonId,
+    String statut,
+  ) =>
+      _patch('/competitions/saisons/$saisonId/statut', {'statut': statut});
+
+  Future<List<Map<String, dynamic>>> fetchCompetitions({
+    String? saisonId,
+    String? discipline,
+    String? statut,
+  }) {
+    final filtres = <String, String>{
+      if (saisonId != null && saisonId.isNotEmpty) 'saison_id': saisonId,
+      if (discipline != null && discipline.isNotEmpty) 'discipline': discipline,
+      if (statut != null && statut.isNotEmpty) 'statut': statut,
+    };
+    final query = filtres.entries
+        .map((e) =>
+            '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}')
+        .join('&');
+    return _list(query.isEmpty ? '/competitions' : '/competitions?$query');
+  }
+
+  Future<Map<String, dynamic>> fetchCompetition(String competitionId) async {
+    final data = await _get('/competitions/$competitionId');
+    if (data is Map<String, dynamic>) return data;
+    return <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> creerCompetition(
+    Map<String, dynamic> donnees,
+  ) =>
+      _post('/competitions', donnees);
+
+  Future<Map<String, dynamic>> inscrireCompetition(String competitionId) =>
+      _post('/competitions/$competitionId/inscriptions', {});
+
+  Future<List<Map<String, dynamic>>> fetchInscriptionsCompetition(
+    String competitionId,
+  ) =>
+      _list('/competitions/$competitionId/inscriptions');
+
+  Future<Map<String, dynamic>> changerStatutCompetition(
+    String competitionId,
+    String statut,
+  ) =>
+      _patch('/competitions/$competitionId/statut', {'statut': statut});
+
+  Future<Map<String, dynamic>> soumettreHomologationCompetition(
+    String competitionId,
+  ) =>
+      _post('/competitions/$competitionId/soumettre-homologation', {});
+
+  Future<Map<String, dynamic>> deciderHomologationCompetition(
+    String competitionId, {
+    required String decision,
+    String? motif,
+  }) =>
+      _post('/admin/competitions/$competitionId/homologation', {
+        'decision': decision,
+        if (motif != null && motif.isNotEmpty) 'motif': motif,
+      });
+
   // Élections, carte 76, 7 nov. 2026 : visible seulement pendant
   // la période décidée par la structure. Hors période, le serveur
   // renvoie { election: null } : aucune tuile, aucun menu, aucune
