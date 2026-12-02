@@ -550,6 +550,34 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     return reply.code(201).send(row);
   });
 
+  app.patch('/competitions/:id/football/equipes/:equipeId', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const { equipeId } = z.object({ equipeId: z.string().uuid() }).parse(req.params);
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
+    await exigerPerimetre(req, 'competitions.football.gerer', competition);
+    const b = z.object({
+      nom: z.string().trim().min(2).max(80),
+      code: z.string().trim().max(12).nullable().optional(),
+    }).parse(req.body ?? {});
+    const valide = validerEquipeFootball(b);
+    if (!valide.ok) throw httpError(400, valide.erreur);
+    return tx(async (c) => {
+      const row = (await c.query(
+        `UPDATE competition_football_equipes
+         SET nom = $3, code = $4
+         WHERE id = $1 AND competition_id = $2
+         RETURNING id, competition_id, nom, code, cree_le`,
+        [equipeId, id, valide.valeur.nom, valide.valeur.code],
+      )).rows[0];
+      if (!row) throw httpError(404, 'Équipe introuvable dans cette compétition.');
+      await audit(c, req, 'competition.football.equipe.modifiee', 'competition_football_equipes', equipeId, {
+        nom: row.nom, code: row.code,
+      });
+      return row;
+    });
+  });
+
   app.get('/competitions/:id/football/equipes/:equipeId/joueurs', { preHandler: membreG }, async (req) => {
     const { id } = idSchema.parse(req.params);
     const { equipeId } = z.object({ equipeId: z.string().uuid() }).parse(req.params);
@@ -591,6 +619,42 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
       return created;
     });
     return reply.code(201).send(row);
+  });
+
+  // Retrait logique : l'historique des feuilles et statistiques reste conservé.
+  app.delete('/competitions/:id/football/equipes/:equipeId/joueurs/:joueurId', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const { equipeId, joueurId } = z.object({
+      equipeId: z.string().uuid(), joueurId: z.string().uuid(),
+    }).parse(req.params);
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
+    await exigerPerimetre(req, 'competitions.football.gerer', competition);
+    return tx(async (c) => {
+      const joueur = (await c.query(
+        `SELECT id FROM competition_football_joueurs
+         WHERE id = $1 AND competition_id = $2 AND equipe_id = $3 AND actif = true
+         FOR UPDATE`,
+        [joueurId, id, equipeId],
+      )).rows[0];
+      if (!joueur) throw httpError(404, 'Joueur actif introuvable dans cet effectif.');
+      const feuilleEnAttente = (await c.query(
+        `SELECT 1 FROM competition_football_feuilles_match f
+         JOIN competition_football_matchs m ON m.id = f.match_id AND m.competition_id = f.competition_id
+         WHERE f.competition_id = $1 AND f.joueur_id = $2 AND m.statut = 'planifie'
+         LIMIT 1`,
+        [id, joueurId],
+      )).rows[0];
+      if (feuilleEnAttente) throw httpError(409, 'Retirez d’abord ce joueur des feuilles de match encore planifiées.');
+      await c.query(
+        'UPDATE competition_football_joueurs SET actif = false WHERE id = $1 AND competition_id = $2',
+        [joueurId, id],
+      );
+      await audit(c, req, 'competition.football.joueur.retiré', 'competition_football_joueurs', joueurId, {
+        competition_id: id, equipe_id: equipeId,
+      });
+      return { id: joueurId, actif: false };
+    });
   });
 
   app.get('/competitions/:id/football/matchs', { preHandler: membreG }, async (req) => {
