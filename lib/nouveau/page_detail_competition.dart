@@ -1,5 +1,7 @@
 // Détail d'une compétition : participation au quiz et consultation
 // des équipes, rencontres et classements de football.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../api.dart';
@@ -23,6 +25,8 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
   List<Map<String, dynamic>> _matchs = [];
   List<Map<String, dynamic>> _classement = [];
   Map<String, dynamic>? _tentative;
+  Timer? _quizTimer;
+  Duration? _tempsRestant;
   final Map<String, dynamic> _reponses = {};
   bool _peutGerer = false;
   Map<String, dynamic> _competition = {};
@@ -112,6 +116,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
       setState(() {
         _tentative = data;
         _reponses.clear();
+        _demarrerChronometre(data['expire_le']);
       });
       _message('Votre tentative est commencée. Bonne chance !');
     } catch (e) {
@@ -119,6 +124,31 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     } finally {
       if (mounted) setState(() => _action = false);
     }
+  }
+
+  void _demarrerChronometre(dynamic expireLe) {
+    _quizTimer?.cancel();
+    final expiration = DateTime.tryParse(expireLe?.toString() ?? '')?.toLocal();
+    if (expiration == null) {
+      _tempsRestant = null;
+      return;
+    }
+    void actualiser() {
+      if (!mounted) return;
+      final restant = expiration.difference(DateTime.now());
+      setState(() {
+        _tempsRestant = restant.isNegative ? Duration.zero : restant;
+      });
+      if (restant <= Duration.zero) _quizTimer?.cancel();
+    }
+    actualiser();
+    _quizTimer = Timer.periodic(const Duration(seconds: 1), (_) => actualiser());
+  }
+
+  @override
+  void dispose() {
+    _quizTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _soumettreQuiz() async {
@@ -130,7 +160,8 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
         _id, tentativeId: tentativeId, reponses: _reponses,
       );
       if (!mounted) return;
-      setState(() => _tentative = null);
+      _quizTimer?.cancel();
+      setState(() { _tentative = null; _tempsRestant = null; });
       _message('Réponses envoyées. Résultat : ${resultat['score'] ?? 'enregistré'}');
       await _charger();
     } catch (e) {
@@ -444,6 +475,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
       _sectionTitre('Votre questionnaire'),
       Text('Répondez à chaque question, puis envoyez vos réponses.'),
       const SizedBox(height: 12),
+      if (_tempsRestant != null) _carteChronometre(),
       for (var i = 0; i < _questions.length; i++)
         _carteQuestion(_questions[i], i),
       const SizedBox(height: 12),
@@ -453,6 +485,33 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
         label: const Text('Soumettre mes réponses'),
       ),
     ]);
+  }
+
+  Widget _carteChronometre() {
+    final restant = _tempsRestant ?? Duration.zero;
+    final minutes = restant.inMinutes.toString().padLeft(2, '0');
+    final secondes = (restant.inSeconds % 60).toString().padLeft(2, '0');
+    final expire = restant == Duration.zero;
+    return Card(
+      elevation: 0,
+      color: expire ? const Color(0xFFFFEEEE) : const Color(0xFFFFF7E8),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(children: [
+          Icon(Icons.timer_outlined,
+            color: expire ? Colors.red : const Color(0xFFB47B17)),
+          const SizedBox(width: 10),
+          Expanded(child: Text(
+            expire ? 'Temps écoulé — envoyez vos réponses pour vérifier la tentative.'
+                : 'Temps restant',
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          )),
+          Text('$minutes:$secondes',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800,
+              color: expire ? Colors.red : PaletteNouvelle.bleuNuit)),
+        ]),
+      ),
+    );
   }
 
   Widget _carteQuestion(Map<String, dynamic> q, int index) {
