@@ -1231,7 +1231,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                               j['membre_id']?.toString() ?? 'Membre'),
                           subtitle: Text(j['poste']?.toString() ?? 'Joueur'),
                           trailing: _peutGerer
-                              ? Wrap(mainAxisSize: MainAxisSize.min, children: [
+                              ? Wrap(children: [
                                   IconButton(
                                     tooltip: 'Modifier le joueur',
                                     icon: const Icon(Icons.edit_outlined),
