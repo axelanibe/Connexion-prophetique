@@ -16488,6 +16488,8 @@ try {
       REFERENCES competition_football_equipes(competition_id, id) ON DELETE RESTRICT
   )`);
   await q("CREATE INDEX IF NOT EXISTS ix_competition_football_matchs_calendrier ON competition_football_matchs(competition_id, journee, date_prevue)");
+  await q("CREATE UNIQUE INDEX IF NOT EXISTS ux_competition_football_match_scope ON competition_football_matchs(competition_id, id)");
+  await q("CREATE UNIQUE INDEX IF NOT EXISTS ux_competition_football_joueur_scope ON competition_football_joueurs(competition_id, equipe_id, id)");
   // Feuille de match : composition indépendante pour chaque rencontre.
   // Aucun nombre minimal/maximal de titulaires n'est imposé par défaut.
   await q(`CREATE TABLE IF NOT EXISTS competition_football_feuilles_match (
