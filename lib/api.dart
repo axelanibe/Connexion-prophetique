@@ -3339,6 +3339,22 @@ class ApiClient {
   ) =>
       _post('/competitions/$competitionId/quiz/questions', donnees);
 
+  Future<Map<String, dynamic>> modifierQuestionQuiz(
+    String competitionId, {
+    required String questionId,
+    required Map<String, dynamic> donnees,
+  }) =>
+      _patch(
+        '/competitions/$competitionId/quiz/questions/$questionId',
+        donnees,
+      );
+
+  Future<Map<String, dynamic>> supprimerQuestionQuiz(
+    String competitionId,
+    String questionId,
+  ) =>
+      _delete('/competitions/$competitionId/quiz/questions/$questionId');
+
   Future<Map<String, dynamic>> publierQuestionQuiz(
     String competitionId, {
     required String questionId,
