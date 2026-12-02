@@ -729,6 +729,34 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     return reply.code(201).send(row);
   });
 
+  // Une programmation peut être corrigée tant que la rencontre n'a pas soumis de score.
+  app.patch('/competitions/:id/football/matchs/:matchId', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const { matchId } = z.object({ matchId: z.string().uuid() }).parse(req.params);
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
+    await exigerPerimetre(req, 'competitions.football.gerer', competition);
+    const b = z.object({
+      journee: z.number().int().min(1).max(100),
+      date_prevue: z.string().datetime().nullable(),
+      lieu: z.string().trim().max(160),
+    }).parse(req.body ?? {});
+    return tx(async (c) => {
+      const row = (await c.query(
+        `UPDATE competition_football_matchs
+         SET journee = $3, date_prevue = $4, lieu = $5, modifie_le = now()
+         WHERE id = $1 AND competition_id = $2 AND statut = 'planifie'
+         RETURNING id, journee, date_prevue, lieu, statut`,
+        [matchId, id, b.journee, b.date_prevue, b.lieu],
+      )).rows[0];
+      if (!row) throw httpError(409, 'Seule une rencontre planifiée sans résultat soumis peut être modifiée.');
+      await audit(c, req, 'competition.football.match.programmation.modifiee', 'competition_football_matchs', matchId, {
+        journee: row.journee, date_prevue: row.date_prevue, lieu: row.lieu,
+      });
+      return row;
+    });
+  });
+
   app.get('/competitions/:id/football/matchs/:matchId/evenements', { preHandler: membreG }, async (req) => {
     const { id } = idSchema.parse(req.params);
     const { matchId } = z.object({ matchId: z.string().uuid() }).parse(req.params);
