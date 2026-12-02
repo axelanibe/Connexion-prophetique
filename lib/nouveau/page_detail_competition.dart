@@ -1006,9 +1006,12 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
       return;
     }
     try {
-      final stats = await api.fetchStatistiquesJoueurFootball(_id, joueurId);
+      final resultat = await api.fetchStatistiquesJoueurFootball(_id, joueurId);
       if (!mounted) return;
-      final nom = stats['nom_complet']?.toString() ??
+      final stats = resultat['statistiques'] is Map
+          ? Map<String, dynamic>.from(resultat['statistiques'] as Map)
+          : resultat;
+      final nom = resultat['joueur']?.toString() ??
           joueur['nom_complet']?.toString() ?? 'Joueur';
       await showDialog<void>(
         context: context,
@@ -1020,9 +1023,9 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Équipe : ${stats['equipe'] ?? '—'}'),
+                Text('Équipe : ${resultat['equipe'] ?? '—'}'),
                 const SizedBox(height: 8),
-                Text('Feuilles de match validées : ${stats['matchs'] ?? 0}'),
+                Text('Feuilles de match validées : ${stats['feuilles_validees'] ?? 0}'),
                 Text('Buts : ${stats['buts'] ?? 0}'),
                 Text('Cartons jaunes : ${stats['cartons_jaunes'] ?? 0}'),
                 Text('Cartons rouges : ${stats['cartons_rouges'] ?? 0}'),
