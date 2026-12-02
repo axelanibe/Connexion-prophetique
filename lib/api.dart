@@ -3438,6 +3438,18 @@ class ApiClient {
         if (poste != null && poste.isNotEmpty) 'poste': poste,
       });
 
+  Future<Map<String, dynamic>> modifierJoueurEquipeFootball(
+    String competitionId,
+    String equipeId,
+    String joueurId, {
+    required int numero,
+    String? poste,
+  }) =>
+      _patch('/competitions/$competitionId/football/equipes/$equipeId/joueurs/$joueurId', {
+        'numero': numero,
+        'poste': poste,
+      });
+
   Future<Map<String, dynamic>> retirerJoueurEquipeFootball(
     String competitionId,
     String equipeId,
