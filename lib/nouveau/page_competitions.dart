@@ -138,6 +138,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
         'titre': titre.text.trim(),
         'description': description.text.trim(),
         'discipline': discipline,
+        'statut': 'ouverte',
         'portee': 'structure',
       });
       _message(tr('Compétition créée.'));
@@ -215,7 +216,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
             ],
           ),
           const SizedBox(height: 6),
-          Text(tr('Participe aux défis bibliques et aux compétitions sportives organisées par la structure.')),
+          Text(tr('Participe aux défis bibliques et aux compétitions de Connexion Prophétique.')),
           const SizedBox(height: 16),
           if (_saisons.isNotEmpty)
             DropdownButtonFormField<String?>(
