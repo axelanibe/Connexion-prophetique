@@ -33,6 +33,18 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
   }
 
   async function exigerPerimetre(req, permission, contexte) {
+    if (contexte.delegation_id) {
+      if (req.user.role === 'admin_general') return;
+      if (!req.user.mid) throw httpError(403, 'Un profil membre est requis.');
+      const droit = (await q(
+        `SELECT 1 FROM competition_delegation_responsables r
+         JOIN competition_delegation_membres m ON m.delegation_id = r.delegation_id AND m.membre_id = r.membre_id AND m.termine_le IS NULL
+         WHERE r.delegation_id = $1 AND r.membre_id = $2 AND r.permission = 'gerer_competitions' AND r.actif LIMIT 1`,
+        [contexte.delegation_id, req.user.mid],
+      )).rows[0];
+      if (!droit) throw httpError(403, 'Cette nomination ne permet pas cette action dans la délégation.');
+      return;
+    }
     await exigerNomination(req, permission, {
       evenementId: contexte.evenement_id ?? undefined,
       etablissementId: contexte.etablissement_id ?? undefined,
