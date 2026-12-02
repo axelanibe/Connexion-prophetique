@@ -90,7 +90,7 @@ La route `GET /classements-nationaux` renvoie deux ensembles indépendants :
 - `quiz_biblique` : résultats individuels par compétition homologuée ;
 - `football` : classement des équipes par compétition homologuée.
 
-Les filtres facultatifs sont `saison_id` et `discipline` (`quiz_biblique` ou `football`). Seules les compétitions terminées, homologuées et activées pour le classement national sont retenues.
+Les filtres facultatifs sont `saison_id`, `discipline` (`quiz_biblique` ou `football`) et `delegation_id`. Seules les compétitions terminées, homologuées et activées pour le classement national sont retenues.
 
 Il n'existe volontairement aucun score global combinant quiz et football. Les résultats sont présentés par discipline et par épreuve : aucune pondération interdisciplinaire n'a été inventée.
 
@@ -99,7 +99,7 @@ Il n'existe volontairement aucun score global combinant quiz et football. Les r�
 - Le palmarès national est organisé par compétition et par discipline ; aucun classement agrégé entre plusieurs compétitions de délégations n'est calculé.
 - L'écran de détail permet au responsable de démarrer/clôturer son épreuve et de soumettre le dossier terminé ; l'administrateur général peut homologuer ou refuser avec motif.
 - La gestion avancée des compositions, feuilles de match, événements de match et statistiques individuelles de football reste à développer.
-- Les fonctions de correction manuelle d'une tentative de quiz, d'édition/suppression des questions et de gestion des contestations de résultats de quiz restent à développer.
+- L'administration du questionnaire permet d'ajouter, modifier, publier/dépublier et supprimer une question avant la première tentative. Le questionnaire est verrouillé dès qu'une tentative commence ; la correction manuelle d'une tentative et les contestations de résultats de quiz restent à développer.
 - Les règles de qualification, les phases finales et les éventuels critères additionnels de départage doivent être définis avant leur implémentation.
 - Le référentiel des délégations est distinct des établissements ; aucun établissement n'est converti automatiquement en délégation.
 
@@ -129,3 +129,10 @@ Pull request brouillon : [#19 — Jeux & Compétitions](https://github.com/axela
 - Les filtres saison, discipline et délégation sont transmis à PostgreSQL avec des paramètres liés.
 - La migration des délégations garantit au niveau PostgreSQL la hiérarchie national > régional > local et l'unicité d'un rattachement actif par membre.
 - La CI applique puis rejoue les migrations sur PostgreSQL 16 afin de vérifier leur caractère rejouable et les contraintes principales.
+
+## Administration des questions du quiz
+
+- `PATCH /competitions/:id/quiz/questions/:questionId` permet de modifier le type, l'énoncé, les options, les réponses attendues, le barème et l'ordre.
+- `DELETE /competitions/:id/quiz/questions/:questionId` supprime une question du questionnaire de la compétition.
+- Ces deux opérations, comme la publication/dépublication, sont réservées au responsable autorisé dans le périmètre de la compétition et sont historisées dans le journal d'audit.
+- Les opérations sont refusées dès qu'une première tentative existe ; le verrouillage est exposé à l'interface d'administration pour éviter de proposer des actions impossibles.
