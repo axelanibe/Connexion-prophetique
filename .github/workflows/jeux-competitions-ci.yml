@@ -1,0 +1,54 @@
+name: Jeux & Compétitions — vérifications
+
+on:
+  push:
+    branches: [feature/jeux-competitions-foundation]
+    paths:
+      - "lib/**"
+      - "test/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "server-production/**"
+      - ".github/workflows/jeux-competitions-ci.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "lib/**"
+      - "test/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "server-production/**"
+      - ".github/workflows/jeux-competitions-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  api-tests:
+    name: Tests API Node.js
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: server-production/package-lock.json
+      - run: npm ci
+      - run: npm test
+
+  flutter-analysis:
+    name: Analyse Flutter
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.27.x"
+          channel: stable
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
