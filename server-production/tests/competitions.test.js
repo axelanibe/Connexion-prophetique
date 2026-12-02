@@ -15,6 +15,8 @@ test('contrôle discipline et statut de compétition', () => {
   assert.equal(validerCompetition({ titre: 'Quiz biblique', discipline: 'quiz_biblique' }).ok, true);
   assert.equal(validerCompetition({ titre: 'Quiz biblique', discipline: 'inconnue' }).ok, false);
   assert.equal(validerCompetition({ titre: 'Quiz biblique', discipline: 'quiz_biblique', statut: 'publiee' }).ok, false);
+  assert.equal(validerCompetition({ titre: 'Quiz biblique', discipline: 'quiz_biblique', statut: 'ouverte' }).ok, true);
+  assert.equal(validerCompetition({ titre: 'Quiz biblique', discipline: 'quiz_biblique', statut: 'brouillon' }).ok, true);
 });
 test('valide les scores de football', () => {
   assert.equal(validerScoreMatch({ score_domicile: 2, score_exterieur: 1 }).ok, true);
