@@ -14,7 +14,7 @@ Cette tranche pose les règles métier pures du quiz avant le branchement des ro
 - Le score et le total sont calculés à partir du référentiel de questions côté serveur. Tout score envoyé par le client est ignoré.
 
 ## Sécurité et prochaine intégration
-Le module server-production/src/quiz_competitions.js ne dépend pas de la base ni du réseau et peut être testé isolément. La prochaine étape est l'intégration API : banque de questions privée, publication, ouverture/fermeture des sessions, tentatives horodatées et restitution des corrections uniquement après soumission. Les réponses correctes ne doivent jamais être incluses dans les payloads envoyés aux participants avant la clôture de leur tentative.
+Le module server-production/src/quiz_competitions.js ne dépend pas de la base ni du réseau et peut être testé isolément. La prochaine étape est l'intégration API : banque de questions privée, publication, ouverture/fermeture des sessions, tentatives horodatées et restitution des corrections uniquement après soumission. Les réponses correctes ne doivent jamais être incluses dans les payloads envoyés aux participants avant la clôture de leur tentative. La route d'administration qui retourne les clés de correction exige le droit `competitions.modifier` ; un droit de lecture seul ne suffit pas.
 
 Cette tranche ne crée aucune table et ne modifie aucune donnée en base.
 
@@ -29,7 +29,9 @@ Cette tranche ne crée aucune table et ne modifie aucune donnée en base.
 - `POST /competitions/:id/quiz/tentatives/:tentativeId/soumettre` : correction et calcul du score côté serveur.
 - `GET /competitions/:id/quiz/mes-tentatives` : historique personnel des tentatives.
 
-Les tentatives sont horodatées en base. Une tentative expirée est clôturée et ne peut pas être soumise. Le questionnaire, ses réponses et sa durée sont verrouillés dès qu'une première tentative existe, afin d'éviter de modifier les règles en cours de compétition. Les réponses correctes ne sont jamais incluses dans la réponse API destinée aux participants.
+Les tentatives sont horodatées en base. Une tentative expirée est clôturée et ne peut pas être soumise. Le questionnaire, ses réponses et sa durée sont verrouillés dès qu'une première tentative existe, afin d'éviter de modifier les règles en cours de compétition. Les réponses correctes ne sont jamais incluses dans la réponse API destinée aux participants. La route privée d'administration exige `competitions.modifier`.
+
+L'interface Flutter reliée aux cartes de compétition permet au gestionnaire d'ajouter un QCM à deux choix, de consulter les réponses attendues et de publier ou dépublier les questions avant le démarrage de la première tentative.
 
 ## État de validation
 Les tests unitaires du moteur pur ont été rejoués avec Node.js : 5 réussis. Les routes Fastify et la migration PostgreSQL n'ont pas encore été exécutées contre une base de test. Le workflow GitHub Actions ne retourne aucun run pour la tête actuelle de la branche.
