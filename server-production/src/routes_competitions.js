@@ -28,7 +28,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
 
   async function contexteCompetition(id) {
     const row = (await q(
-      'SELECT id, portee, etablissement_id, evenement_id, delegation_id, statut, statut_homologation FROM competitions WHERE id = $1',
+      'SELECT id, portee, etablissement_id, evenement_id, delegation_id, discipline, statut, statut_homologation, quiz_duree_minutes FROM competitions WHERE id = $1',
       [id],
     )).rows[0];
     if (!row) throw httpError(404, 'Compétition introuvable.');
@@ -226,6 +226,12 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const competition = await contexteCompetition(id);
     if (competition.discipline !== 'quiz_biblique') throw httpError(409, 'Cette compétition ne propose pas de quiz biblique.');
     if (!['ouverte', 'en_cours'].includes(competition.statut)) throw httpError(409, 'Le quiz n’est pas accessible actuellement.');
+    if (!req.user.mid) throw httpError(403, 'Un profil membre est requis pour participer.');
+    const inscrit = (await q(
+      "SELECT id FROM competition_inscriptions WHERE competition_id = $1 AND membre_id = $2 AND statut = 'inscrit'",
+      [id, req.user.mid],
+    )).rows[0];
+    if (!inscrit) throw httpError(403, 'Inscrivez-vous à la compétition pour accéder aux questions.');
     const rows = (await q(
       `SELECT id, ordre, type, enonce, options, points
        FROM competition_quiz_questions
@@ -311,7 +317,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const { id } = idSchema.parse(req.params);
     if (!req.user.mid) throw httpError(403, 'Un profil membre est requis pour participer.');
     const competition = await contexteCompetition(id);
-    if (competition.discipline !== 'quiz_biblique' || competition.statut !== 'ouverte') throw httpError(409, 'Cette compétition n’accepte pas de nouvelle tentative.');
+    if (competition.discipline !== 'quiz_biblique' || !['ouverte', 'en_cours'].includes(competition.statut)) throw httpError(409, 'Cette compétition n’accepte pas de nouvelle tentative.');
     const inscrit = (await q(
       "SELECT id FROM competition_inscriptions WHERE competition_id = $1 AND membre_id = $2 AND statut = 'inscrit'",
       [id, req.user.mid],
@@ -349,7 +355,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const { tentativeId } = z.object({ tentativeId: z.string().uuid() }).parse(req.params);
     if (!req.user.mid) throw httpError(403, 'Un profil membre est requis.');
     const b = z.object({ reponses: z.record(z.string(), z.union([z.string(), z.boolean()])) }).parse(req.body ?? {});
-    return tx(async (c) => {
+    const resultatFinal = await tx(async (c) => {
       const tentative = (await c.query(
         `SELECT id, membre_id, commence_le, expire_le, soumise_le, statut
          FROM competition_quiz_tentatives
@@ -368,9 +374,10 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
         reponse_correcte: question.reponse_correcte,
         reponses_acceptees: question.reponses_acceptees ?? [],
       }));
-      if (new Date(tentative.expire_le) < new Date()) {
+      if (new Date(tentative.expire_le) <= new Date()) {
         await c.query("UPDATE competition_quiz_tentatives SET statut = 'expiree', soumise_le = now() WHERE id = $1", [tentativeId]);
-        throw httpError(409, 'Le temps imparti est écoulé.');
+        await audit(c, req, 'competition.quiz.tentative.expiree', 'competition_quiz_tentatives', tentativeId, { competition_id: id });
+        return { expiree: true };
       }
       const reponsesFiltrees = Object.fromEntries(Object.entries(b.reponses).filter(([key]) => questions.some((question) => question.id === key)));
       const resultat = corrigerReponsesQuiz({ questions, reponses: reponsesFiltrees, penaliteErreur: true });
@@ -383,6 +390,8 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
       await audit(c, req, 'competition.quiz.tentative.soumise', 'competition_quiz_tentatives', tentativeId, { competition_id: id, score: resultat.score, total: resultat.total });
       return { tentative_id: tentativeId, score: resultat.score, total: resultat.total, details: resultat.details };
     });
+    if (resultatFinal.expiree) throw httpError(409, 'Le temps imparti est écoulé.');
+    return resultatFinal;
   });
 
   app.get('/competitions/:id/quiz/mes-tentatives', { preHandler: membreG }, async (req) => {
