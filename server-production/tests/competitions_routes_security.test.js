@@ -128,3 +128,27 @@ test('Football : la feuille de match dispose de clés étrangères composites de
   assert.ok(definition.includes('fk_competition_football_feuille_equipe_scope'));
   assert.ok(definition.includes('fk_competition_football_feuille_joueur_scope'));
 });
+
+
+test('Football : les événements exigent une rencontre planifiée et des joueurs inscrits sur la feuille', () => {
+  const debut = routes.indexOf("app.post('/competitions/:id/football/matchs/:matchId/evenements'");
+  const fin = routes.indexOf("app.patch('/competitions/:id/football/matchs/:matchId/score'", debut);
+  assert.ok(debut >= 0 && fin > debut, 'route de création des événements présente');
+  const evenement = routes.slice(debut, fin);
+  assert.ok(evenement.includes("await exigerPerimetre(req, 'competitions.football.gerer', competition);"));
+  assert.ok(evenement.includes("statut = 'planifie'"), 'événement uniquement avant soumission du résultat');
+  assert.ok(evenement.includes('competition_football_feuilles_match'), 'joueurs présents sur la feuille obligatoires');
+  assert.ok(evenement.includes('joueur_remplace_id'), 'remplacement contrôlé');
+  assert.ok(evenement.includes('competition.football.evenement.ajoute'), 'événement audité');
+});
+
+test('Football : les événements sont cloisonnés par compétition, équipe et effectif', () => {
+  const debut = serverSchema.indexOf('CREATE TABLE IF NOT EXISTS competition_football_evenements');
+  const fin = serverSchema.indexOf('ix_competition_football_evenements_match', debut);
+  assert.ok(debut >= 0 && fin > debut, 'table des événements créée');
+  const definition = serverSchema.slice(debut, fin);
+  assert.ok(definition.includes('fk_competition_football_evenement_match_scope'));
+  assert.ok(definition.includes('fk_competition_football_evenement_equipe_scope'));
+  assert.ok(definition.includes('fk_competition_football_evenement_joueur_scope'));
+  assert.ok(definition.includes('fk_competition_football_evenement_joueur_remplace_scope'));
+});
