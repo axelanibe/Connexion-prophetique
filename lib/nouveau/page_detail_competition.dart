@@ -453,10 +453,13 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
         if (_peutGerer) ...[
           const SizedBox(height: 20),
           _sectionTitre('Administration du questionnaire'),
-          FilledButton.tonalIcon(
-            onPressed: _action ? null : _ajouterQuestionQuiz,
-            icon: const Icon(Icons.add), label: const Text('Ajouter une question'),
-          ),
+          if (!_questionsVerrouillees)
+            FilledButton.tonalIcon(
+              onPressed: _action ? null : _ajouterQuestionQuiz,
+              icon: const Icon(Icons.add), label: const Text('Ajouter une question'),
+            )
+          else
+            const Text('Questionnaire verrouillé : une tentative a déjà commencé. Les questions ne peuvent plus être modifiées.'),
           for (final q in _questionsAdmin)
             Card(
               elevation: 0,
@@ -473,7 +476,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                         '${q['type'] ?? 'qcm'} · ${q['points'] ?? 1} point(s) · Réponse : ${q['reponse_correcte'] ?? q['reponses_acceptees'] ?? ''}',
                       ),
                       value: q['publiee'] == true,
-                      onChanged: _action ? null : (v) => _publierQuestion(q, v),
+                      onChanged: _action || _questionsVerrouillees ? null : (v) => _publierQuestion(q, v),
                     ),
                     if (!_questionsVerrouillees)
                       Row(
@@ -692,8 +695,8 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     final donnees = <String, dynamic>{
       'type': type,
       'enonce': texte,
-      'points': 1,
-      'penalite': 0,
+      'points': existante?['points'] ?? 1,
+      'penalite': existante?['penalite'] ?? 0,
       'ordre': existante?['ordre'] ?? _questionsAdmin.length + 1,
     };
     if (type == 'qcm') {
@@ -743,7 +746,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     }
   }
 
-  bool get _questionsVerrouillees => _tentatives.isNotEmpty;
+  bool get _questionsVerrouillees => _questionsAdmin.any((q) => q['verrouillee'] == true);
 
   Future<void> _supprimerQuestionQuiz(Map<String, dynamic> question) async {
     final confirmer = await showDialog<bool>(
