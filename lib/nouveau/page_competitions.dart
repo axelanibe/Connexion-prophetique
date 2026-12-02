@@ -409,6 +409,60 @@ class _PageCompetitionsState extends State<PageCompetitions> {
     nom.dispose(); debut.dispose(); fin.dispose();
   }
 
+  Future<void> _archiverSaison() async {
+    if (api.role != 'admin_general' || _saisons.isEmpty) return;
+    final candidates = _saisons.where((s) => s['statut'] != 'archivee').toList();
+    if (candidates.isEmpty) {
+      _message(tr('Toutes les saisons sont déjà archivées.'));
+      return;
+    }
+    String saisonId = candidates.first['id'].toString();
+    final confirme = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, actualiser) => AlertDialog(
+          title: Text(tr('Archiver une saison')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(tr('Les compétitions terminées resteront consultables dans les archives.')),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: saisonId,
+                decoration: InputDecoration(labelText: tr('Saison à archiver')),
+                items: candidates.map((s) => DropdownMenuItem(
+                  value: s['id'].toString(),
+                  child: Text(s['nom']?.toString() ?? ''),
+                )).toList(),
+                onChanged: (v) { if (v != null) actualiser(() => saisonId = v); },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false),
+              child: Text(tr('Annuler'))),
+            FilledButton.icon(
+              onPressed: () => Navigator.pop(ctx, true),
+              icon: const Icon(Icons.archive_outlined),
+              label: Text(tr('Archiver')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirme != true || !mounted) return;
+    setState(() => _action = true);
+    try {
+      await api.changerStatutCompetitionSaison(saisonId, 'archivee');
+      _message(tr('Saison archivée. Ses résultats restent accessibles via le filtre des saisons.'));
+      await _charger();
+    } catch (e) {
+      _message(e is ApiException ? e.message : tr('Archivage impossible pour le moment.'));
+    } finally {
+      if (mounted) setState(() => _action = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return RefreshIndicator(
@@ -440,6 +494,10 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                 IconButton(onPressed: _action ? null : _creerSaison,
                   tooltip: tr('Créer une saison'),
                   icon: const Icon(Icons.calendar_month_outlined)),
+              if (api.role == 'admin_general')
+                IconButton(onPressed: _action ? null : _archiverSaison,
+                  tooltip: tr('Archiver une saison'),
+                  icon: const Icon(Icons.archive_outlined)),
             ],
           ),
           const SizedBox(height: 6),
