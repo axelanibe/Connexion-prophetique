@@ -116,8 +116,8 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
       setState(() {
         _tentative = data;
         _reponses.clear();
-        _demarrerChronometre(data['expire_le']);
       });
+      _demarrerChronometre(data['expire_le']);
       _message('Votre tentative est commencée. Bonne chance !');
     } catch (e) {
       _message(e is ApiException ? e.message : 'Impossible de démarrer le quiz.');
