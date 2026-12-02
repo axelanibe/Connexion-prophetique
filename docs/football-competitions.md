@@ -23,6 +23,7 @@
 - Un membre ne peut être actif que dans une seule équipe de la même compétition.
 - Un numéro de maillot ne peut être attribué deux fois dans une même équipe.
 - Une rencontre oppose deux équipes distinctes de la compétition.
+- La journée, la date et le lieu restent modifiables par le gestionnaire tant que la rencontre est au statut `planifie` ; toute rencontre ayant un score soumis est verrouillée.
 - Le score est borné de 0 à 99 pour chaque équipe.
 - Un score soumis n'alimente pas le classement avant validation par l'administration générale.
 - Barème du classement : victoire 3 points, nul 1 point, défaite 0 ; départage par différence de buts, buts marqués puis nom d'équipe.
