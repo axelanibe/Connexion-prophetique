@@ -1,5 +1,7 @@
 import { niveauDelegationParentValide } from './competitions.js';
 import { validerQuestionQuiz, corrigerReponsesQuiz } from './quiz_competitions.js';
+import { validerEquipeFootball, validerCompositionFootball, validerRencontreFootball, calculerClassementFootball } from './football_competitions.js';
+import { validerScoreMatch } from './competitions.js';
 
 /**
  * Routes API initiales de Jeux & Compétitions.
@@ -427,6 +429,189 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     )).rows;
   });
 
+
+
+  // Football : équipes, effectifs, calendrier et résultats homologués.
+  app.get('/competitions/:id/football/equipes', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
+    return (await q(
+      `SELECT e.id, e.nom, e.code, e.cree_le,
+         count(j.id)::int AS nombre_joueurs
+       FROM competition_football_equipes e
+       LEFT JOIN competition_football_joueurs j ON j.equipe_id = e.id AND j.actif
+       WHERE e.competition_id = $1
+       GROUP BY e.id ORDER BY e.nom`,
+      [id],
+    )).rows;
+  });
+
+  app.post('/competitions/:id/football/equipes', { preHandler: membreG }, async (req, reply) => {
+    const { id } = idSchema.parse(req.params);
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
+    await exigerPerimetre(req, 'competitions.football.gerer', competition);
+    const b = z.object({ nom: z.string().trim().min(2).max(80), code: z.string().trim().max(12).optional() }).parse(req.body ?? {});
+    const valide = validerEquipeFootball(b);
+    if (!valide.ok) throw httpError(400, valide.erreur);
+    const row = await tx(async (c) => {
+      const created = (await c.query(
+        'INSERT INTO competition_football_equipes (competition_id, nom, code, cree_par) VALUES ($1,$2,$3,$4) RETURNING id, competition_id, nom, code, cree_le',
+        [id, valide.valeur.nom, valide.valeur.code, req.user.sub],
+      )).rows[0];
+      await audit(c, req, 'competition.football.equipe.creee', 'competition_football_equipes', created.id, {});
+      return created;
+    });
+    return reply.code(201).send(row);
+  });
+
+  app.get('/competitions/:id/football/equipes/:equipeId/joueurs', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const { equipeId } = z.object({ equipeId: z.string().uuid() }).parse(req.params);
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
+    return (await q(
+      `SELECT j.id, j.membre_id, m.nom_complet, j.numero, j.poste, j.ajoute_le
+       FROM competition_football_joueurs j JOIN membres m ON m.id = j.membre_id
+       WHERE j.competition_id = $1 AND j.equipe_id = $2 AND j.actif
+       ORDER BY j.numero, m.nom_complet`,
+      [id, equipeId],
+    )).rows;
+  });
+
+  app.post('/competitions/:id/football/equipes/:equipeId/joueurs', { preHandler: membreG }, async (req, reply) => {
+    const { id } = idSchema.parse(req.params);
+    const { equipeId } = z.object({ equipeId: z.string().uuid() }).parse(req.params);
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
+    await exigerPerimetre(req, 'competitions.football.gerer', competition);
+    const b = z.object({ membre_id: z.string().uuid(), numero: z.number().int().min(1).max(99), poste: z.string().max(40).optional() }).parse(req.body ?? {});
+    const valide = validerCompositionFootball(b);
+    if (!valide.ok) throw httpError(400, valide.erreur);
+    const equipe = (await q('SELECT id FROM competition_football_equipes WHERE id = $1 AND competition_id = $2', [equipeId, id])).rows[0];
+    if (!equipe) throw httpError(404, 'Équipe introuvable dans cette compétition.');
+    if (!(await q('SELECT id FROM membres WHERE id = $1', [b.membre_id])).rows[0]) throw httpError(404, 'Membre introuvable.');
+    if ((await q('SELECT id FROM competition_football_joueurs WHERE competition_id = $1 AND membre_id = $2 AND actif', [id, b.membre_id])).rows[0]) {
+      throw httpError(409, 'Ce membre est déjà inscrit dans une équipe de cette compétition.');
+    }
+    if ((await q('SELECT id FROM competition_football_joueurs WHERE equipe_id = $1 AND numero = $2 AND actif', [equipeId, b.numero])).rows[0]) {
+      throw httpError(409, 'Ce numéro de maillot est déjà utilisé dans cette équipe.');
+    }
+    const row = await tx(async (c) => {
+      const created = (await c.query(
+        'INSERT INTO competition_football_joueurs (competition_id, equipe_id, membre_id, numero, poste, ajoute_par) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, competition_id, equipe_id, membre_id, numero, poste, actif',
+        [id, equipeId, b.membre_id, b.numero, valide.valeur.poste, req.user.sub],
+      )).rows[0];
+      await audit(c, req, 'competition.football.joueur.ajoute', 'competition_football_joueurs', created.id, { competition_id: id, equipe_id: equipeId });
+      return created;
+    });
+    return reply.code(201).send(row);
+  });
+
+  app.get('/competitions/:id/football/matchs', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
+    return (await q(
+      `SELECT m.id, m.journee, m.date_prevue, m.lieu, m.statut,
+         m.score_domicile, m.score_exterieur, d.nom AS equipe_domicile,
+         e.nom AS equipe_exterieur, m.soumis_le, m.valide_le
+       FROM competition_football_matchs m
+       JOIN competition_football_equipes d ON d.id = m.equipe_domicile_id
+       JOIN competition_football_equipes e ON e.id = m.equipe_exterieur_id
+       WHERE m.competition_id = $1 ORDER BY m.journee, m.date_prevue NULLS LAST, m.cree_le`,
+      [id],
+    )).rows;
+  });
+
+  app.post('/competitions/:id/football/matchs', { preHandler: membreG }, async (req, reply) => {
+    const { id } = idSchema.parse(req.params);
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
+    await exigerPerimetre(req, 'competitions.football.gerer', competition);
+    const b = z.object({
+      equipe_domicile_id: z.string().uuid(),
+      equipe_exterieur_id: z.string().uuid(),
+      journee: z.number().int().min(1).max(100).default(1),
+      date_prevue: z.string().datetime().optional().nullable(),
+      lieu: z.string().max(160).optional(),
+    }).parse(req.body ?? {});
+    const valide = validerRencontreFootball(b);
+    if (!valide.ok) throw httpError(400, valide.erreur);
+    const equipes = (await q(
+      'SELECT id FROM competition_football_equipes WHERE competition_id = $1 AND id = ANY($2::uuid[])',
+      [id, [b.equipe_domicile_id, b.equipe_exterieur_id]],
+    )).rows;
+    if (equipes.length !== 2) throw httpError(400, 'Les deux équipes doivent appartenir à cette compétition.');
+    const row = await tx(async (c) => {
+      const created = (await c.query(
+        `INSERT INTO competition_football_matchs (competition_id, equipe_domicile_id, equipe_exterieur_id, journee, date_prevue, lieu, cree_par)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)
+         RETURNING id, competition_id, equipe_domicile_id, equipe_exterieur_id, journee, date_prevue, lieu, statut`,
+        [id, b.equipe_domicile_id, b.equipe_exterieur_id, b.journee, b.date_prevue ?? null, valide.valeur.lieu, req.user.sub],
+      )).rows[0];
+      await audit(c, req, 'competition.football.match.cree', 'competition_football_matchs', created.id, { journee: b.journee });
+      return created;
+    });
+    return reply.code(201).send(row);
+  });
+
+  app.patch('/competitions/:id/football/matchs/:matchId/score', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const { matchId } = z.object({ matchId: z.string().uuid() }).parse(req.params);
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
+    await exigerPerimetre(req, 'competitions.football.gerer', competition);
+    const b = z.object({ score_domicile: z.number().int().min(0).max(99), score_exterieur: z.number().int().min(0).max(99) }).parse(req.body ?? {});
+    const valide = validerScoreMatch(b);
+    if (!valide.ok) throw httpError(400, valide.erreur);
+    return tx(async (c) => {
+      const row = (await c.query(
+        `UPDATE competition_football_matchs
+         SET score_domicile = $3, score_exterieur = $4, statut = 'soumis',
+             soumis_par = $5, soumis_le = now(), modifie_le = now()
+         WHERE id = $1 AND competition_id = $2 AND statut IN ('planifie','conteste')
+         RETURNING id, score_domicile, score_exterieur, statut, soumis_le`,
+        [matchId, id, valide.valeur.score_domicile, valide.valeur.score_exterieur, req.user.sub],
+      )).rows[0];
+      if (!row) throw httpError(409, 'Rencontre introuvable ou déjà soumise/validée.');
+      await audit(c, req, 'competition.football.score.soumis', 'competition_football_matchs', matchId, { score_domicile: row.score_domicile, score_exterieur: row.score_exterieur });
+      return row;
+    });
+  });
+
+  app.post('/admin/competitions/:id/football/matchs/:matchId/valider', { preHandler: adminG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const { matchId } = z.object({ matchId: z.string().uuid() }).parse(req.params);
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
+    return tx(async (c) => {
+      const row = (await c.query(
+        `UPDATE competition_football_matchs
+         SET statut = 'valide', valide_par = $3, valide_le = now(), modifie_le = now()
+         WHERE id = $1 AND competition_id = $2 AND statut = 'soumis'
+         RETURNING id, score_domicile, score_exterieur, statut, valide_le`,
+        [matchId, id, req.user.sub],
+      )).rows[0];
+      if (!row) throw httpError(409, 'La rencontre doit avoir un score soumis avant validation.');
+      await audit(c, req, 'competition.football.score.valide', 'competition_football_matchs', matchId, { score_domicile: row.score_domicile, score_exterieur: row.score_exterieur });
+      return row;
+    });
+  });
+
+  app.get('/competitions/:id/football/classement', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
+    const equipes = (await q('SELECT id, nom FROM competition_football_equipes WHERE competition_id = $1', [id])).rows;
+    const matchs = (await q(
+      `SELECT equipe_domicile_id, equipe_exterieur_id, score_domicile, score_exterieur, statut
+       FROM competition_football_matchs WHERE competition_id = $1 AND statut = 'valide'`,
+      [id],
+    )).rows;
+    return calculerClassementFootball(equipes, matchs);
+  });
 
   // Référentiel de délégations : seules les décisions nationales
   // (création, rattachement et nomination) sont administrées ici.
