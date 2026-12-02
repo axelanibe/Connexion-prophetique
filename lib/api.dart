@@ -3449,6 +3449,19 @@ class ApiClient {
         if (lieu != null && lieu.isNotEmpty) 'lieu': lieu,
       });
 
+  Future<Map<String, dynamic>> modifierProgrammationMatchFootball(
+    String competitionId,
+    String matchId, {
+    required int journee,
+    String? datePrevue,
+    String lieu = '',
+  }) =>
+      _patch('/competitions/$competitionId/football/matchs/$matchId', {
+        'journee': journee,
+        'date_prevue': datePrevue,
+        'lieu': lieu,
+      });
+
   Future<Map<String, dynamic>> fetchFeuilleMatchFootball(
     String competitionId,
     String matchId,
