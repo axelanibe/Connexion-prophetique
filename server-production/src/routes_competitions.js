@@ -220,12 +220,20 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
 
   // Référentiel de délégations : seules les décisions nationales
   // (création, rattachement et nomination) sont administrées ici.
-  app.get('/delegations', { preHandler: membreG }, async () => (
+  app.get('/delegations', { preHandler: membreG }, async (req) => (
     (await q(
-      `SELECT d.id, d.code, d.nom, d.niveau, d.parent_id, p.nom AS parent_nom
+      `SELECT d.id, d.code, d.nom, d.niveau, d.parent_id, p.nom AS parent_nom,
+         EXISTS (
+           SELECT 1 FROM competition_delegation_responsables r
+           JOIN competition_delegation_membres m
+             ON m.delegation_id = r.delegation_id AND m.membre_id = r.membre_id AND m.termine_le IS NULL
+           WHERE r.delegation_id = d.id AND r.membre_id = $1
+             AND r.permission = 'gerer_competitions' AND r.actif
+         ) AS est_responsable
        FROM competition_delegations d
        LEFT JOIN competition_delegations p ON p.id = d.parent_id
        WHERE d.actif ORDER BY d.niveau, d.nom`,
+      [req.user.mid ?? null],
     )).rows
   ));
 
