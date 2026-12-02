@@ -1,12 +1,44 @@
-# Jeux & Compétitions — fondation technique
+# Jeux & Compétitions — fondation API
 
-Cette tranche ajoute uniquement le socle de données et les règles métier pures. Elle ne branche pas encore les routes HTTP et ne modifie pas le schéma de production.
+Cette tranche branche les premières fonctions de gestion du module dans l'API Fastify existante. Elle est isolée dans une branche de travail et une pull request brouillon ; elle n'a pas été fusionnée ni déployée.
 
-## Fichiers
+## Fichiers ajoutés ou modifiés
 
-- `migrations/20261202_jeux_competitions.sql` : migration PostgreSQL additive et transactionnelle.
-- `src/competitions.js` : validation des saisons, compétitions, scores et éligibilité au classement national.
-- `tests/competitions.test.js` : tests unitaires Node.js intégrés au script `npm test` existant.
+- `server-production/migrations/20261202_jeux_competitions.sql` : migration PostgreSQL additive et transactionnelle, incluant la fonction `responsable_competitions`.
+- `server-production/src/competitions.js` : règles métier pures et validations.
+- `server-production/src/routes_competitions.js` : routes API initiales.
+- `server-production/server.js` : enregistrement du module, extension additive du contrôle de nomination pour accepter un contexte établissement, et création idempotente des tables au démarrage selon la convention du serveur.
+- `server-production/tests/competitions.test.js` : tests unitaires.
+- `docs/jeux-competitions-foundation.md` : cette documentation.
+
+## Routes initiales
+
+| Méthode | Route | Accès |
+|---|---|---|
+| GET | `/competitions/saisons` | Utilisateur authentifié |
+| POST | `/competitions/saisons` | Administrateur général |
+| PATCH | `/competitions/saisons/:id/statut` | Administrateur général |
+| GET | `/competitions` | Utilisateur authentifié |
+| GET | `/competitions/:id` | Utilisateur authentifié |
+| POST | `/competitions` | Responsable nommé dans le périmètre |
+| POST | `/competitions/:id/inscriptions` | Membre authentifié |
+| GET | `/competitions/:id/inscriptions` | Responsable nommé dans le périmètre |
+| PATCH | `/competitions/:id/statut` | Responsable nommé dans le périmètre |
+| POST | `/competitions/:id/soumettre-homologation` | Responsable nommé dans le périmètre |
+| POST | `/admin/competitions/:id/homologation` | Administrateur général |
+
+## Périmètres et permissions
+
+La fonction `responsable_competitions` est ajoutée au catalogue serveur avec les permissions :
+- `competitions.lire`
+- `competitions.creer`
+- `competitions.modifier`
+- `competitions.inscrire`
+- `competitions.football.gerer`
+
+Cette fonction doit être attribuée par une nomination existante, à portée structure, établissement ou activité. Les gardes réutilisent le système de nominations ; elles n'accordent pas de pouvoir au-delà de la portée attribuée. L'homologation nationale et la publication du classement restent réservées à l'administration générale.
+
+Les établissements ne sont pas assimilés automatiquement à des délégations nationales. Le périmètre établissement est utilisé uniquement comme périmètre technique existant, dans l'attente de la validation de la hiérarchie nationale des délégations.
 
 ## Modèle initial
 
@@ -16,34 +48,32 @@ Cette tranche ajoute uniquement le socle de données et les règles métier pure
 - `competition_homologations` : historique des décisions.
 - `competition_journal` : traçabilité des actions.
 
-La portée est explicitement l'une des suivantes : structure, établissement ou activité. La migration n'assimile pas les établissements existants à des délégations nationales.
+Disciplines initiales : `quiz_biblique`, `football`, `autre`.
 
-## Règle de classement
+## Règle de classement national
 
-Une compétition n'est éligible au classement national que si :
+Une compétition n'alimente le classement national que si :
 1. son statut est `terminee` ;
 2. son homologation est `homologuee` ;
 3. le drapeau `compte_classement_national` est activé.
 
-La contrainte SQL empêche d'activer ce drapeau avant la fin et l'homologation. L'historique des décisions d'homologation est conservé séparément.
+La contrainte SQL interdit d'activer ce drapeau avant la fin et l'homologation. Les décisions sont historisées séparément.
 
-## Sécurité et compatibilité
+## Limites de cette tranche
 
-- Aucun score reçu du client ne doit être considéré comme autoritaire.
-- Les routes devront utiliser le système de nominations et les permissions serveur déjà présents.
-- Les rôles locaux ne doivent pas pouvoir homologuer nationalement.
-- Les tables existantes ne sont ni supprimées ni renommées.
-- La migration n'est pas appelée automatiquement par le serveur à ce stade.
+- Les questions, questionnaires, tentatives et corrections du quiz ne sont pas encore implémentés.
+- Le module complet de football (équipes, effectifs, matchs, compositions, événements, feuilles de match et statistiques) reste à développer.
+- Le calcul et la publication des classements individuels, équipes et délégations restent à développer.
+- Les scores reçus du client ne sont pas considérés comme autoritaires.
+- Les délégations ne sont pas encore une entité métier distincte ; leur correspondance doit être validée avant le classement national.
 
-## Vérifications avant toute intégration
+## Vérifications et déploiement
 
-1. Exécuter les tests dans l'environnement Node du dépôt : `npm test`.
-2. Appliquer la migration sur une base PostgreSQL de test restaurée depuis une sauvegarde.
-3. Vérifier le schéma, les contraintes et la relance idempotente de la migration.
-4. Définir avec précision la correspondance entre établissements et délégations.
-5. Définir les nominations et portées autorisées pour créer, administrer et homologuer.
-6. Seulement ensuite, brancher les routes API et les écrans Flutter.
+- Les tests ont été ajoutés au script `npm test`, mais leur exécution n'est pas encore confirmée.
+- La migration doit être testée sur une base PostgreSQL de test restaurée depuis une sauvegarde.
+- Vérifier la relance idempotente, les contraintes, les droits de nominations et les scénarios d'homologation.
+- Aucune migration manuelle en production, aucun déploiement et aucune fusion sur `main` n'ont été effectués.
 
 ## État
 
-Fondation déposée sur la branche `feature/jeux-competitions-foundation`. Aucune exécution de migration, aucun déploiement et aucun changement sur `main`.
+Pull request brouillon : [#19 — Jeux & Compétitions](https://github.com/axelanibe/Connexion-prophetique/pull/19).
