@@ -306,7 +306,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
 
   Future<void> _affecterMembreDelegation(Map<String, dynamic> delegation) async {
     try {
-      final membres = await api.fetchAdminMembres();
+      final membres = await api.fetchAdminMembres(inclureSansEtablissement: true);
       if (!mounted) return;
       if (membres.isEmpty) {
         _message(tr('Aucun membre disponible.'));
