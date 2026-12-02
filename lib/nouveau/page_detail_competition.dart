@@ -488,7 +488,9 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
           contentPadding: EdgeInsets.zero,
           leading: const CircleAvatar(child: Icon(Icons.shield_outlined)),
           title: Text(equipe['nom']?.toString() ?? ''),
-          subtitle: Text('${equipe['nombre_joueurs'] ?? 0} joueur(s)'),
+          subtitle: Text('${equipe['nombre_joueurs'] ?? 0} joueur(s) · Voir l’effectif'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _ouvrirEffectifFootball(equipe),
         ),
       const SizedBox(height: 12),
       Row(children: [
@@ -623,6 +625,109 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     } finally {
       if (mounted) setState(() => _action = false);
     }
+  }
+
+  Future<void> _ouvrirEffectifFootball(Map<String, dynamic> equipe) async {
+    final equipeId = equipe['id']?.toString() ?? '';
+    if (equipeId.isEmpty) return;
+    var joueurs = <Map<String, dynamic>>[];
+    var chargement = true;
+    try {
+      joueurs = await api.fetchJoueursEquipeFootball(_id, equipeId);
+    } catch (e) {
+      _message(e is ApiException ? e.message : 'Chargement de l’effectif impossible.');
+      return;
+    }
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, actualiser) {
+        Future<void> ajouterJoueur() async {
+          final membre = TextEditingController();
+          final numero = TextEditingController();
+          final poste = TextEditingController();
+          final confirme = await showDialog<bool>(
+            context: ctx,
+            builder: (dialogCtx) => AlertDialog(
+              title: const Text('Ajouter un joueur'),
+              content: SingleChildScrollView(child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(controller: membre,
+                    decoration: const InputDecoration(
+                      labelText: 'Identifiant UUID du membre')),
+                  TextField(controller: numero,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Numéro de maillot')),
+                  TextField(controller: poste,
+                    decoration: const InputDecoration(labelText: 'Poste (facultatif)')),
+                ],
+              )),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(dialogCtx, false),
+                  child: const Text('Annuler')),
+                FilledButton(onPressed: () => Navigator.pop(dialogCtx, true),
+                  child: const Text('Ajouter')),
+              ],
+            ),
+          );
+          if (confirme != true) return;
+          final n = int.tryParse(numero.text.trim());
+          if (membre.text.trim().isEmpty || n == null || n < 1 || n > 99) {
+            _message('Indiquez un UUID de membre et un numéro de 1 à 99.');
+            return;
+          }
+          actualiser(() => chargement = true);
+          try {
+            await api.ajouterJoueurEquipeFootball(
+              _id, equipeId,
+              membreId: membre.text.trim(),
+              numero: n,
+              poste: poste.text.trim(),
+            );
+            joueurs = await api.fetchJoueursEquipeFootball(_id, equipeId);
+            _message('Joueur ajouté à l’effectif.');
+            await _charger();
+          } catch (e) {
+            _message(e is ApiException ? e.message : 'Ajout du joueur impossible.');
+          } finally {
+            actualiser(() => chargement = false);
+          }
+        }
+
+        return AlertDialog(
+          title: Text('Effectif · ${equipe['nom'] ?? 'Équipe'}'),
+          content: SizedBox(
+            width: 420,
+            child: chargement
+                ? const Center(child: CircularProgressIndicator())
+                : joueurs.isEmpty
+                    ? const Text('Aucun joueur inscrit pour le moment.')
+                    : ListView(
+                        shrinkWrap: true,
+                        children: joueurs.map((j) => ListTile(
+                          dense: true,
+                          leading: CircleAvatar(
+                            child: Text('${j['numero'] ?? '-'}')),
+                          title: Text(j['nom_complet']?.toString() ??
+                              j['membre_id']?.toString() ?? 'Membre'),
+                          subtitle: Text(j['poste']?.toString() ?? 'Joueur'),
+                        )).toList(),
+                      ),
+          ),
+          actions: [
+            if (_peutGerer)
+              TextButton.icon(
+                onPressed: chargement ? null : ajouterJoueur,
+                icon: const Icon(Icons.person_add_alt_1),
+                label: const Text('Ajouter un joueur'),
+              ),
+            TextButton(onPressed: () => Navigator.pop(ctx),
+              child: const Text('Fermer')),
+          ],
+        );
+      }),
+    );
   }
 
   Future<void> _saisirScoreFootball(Map<String, dynamic> match) async {
