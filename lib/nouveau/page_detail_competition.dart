@@ -393,7 +393,14 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
           ]),
         ),
       const SizedBox(height: 18),
-      _sectionTitre('Équipes · ${_equipes.length}'),
+      Row(children: [
+        Expanded(child: _sectionTitre('Équipes · ${_equipes.length}')),
+        if (_peutGerer) IconButton(
+          tooltip: 'Ajouter une équipe',
+          onPressed: _action ? null : _ajouterEquipeFootball,
+          icon: const Icon(Icons.add_circle_outline),
+        ),
+      ]),
       if (_equipes.isEmpty) const Text('Aucune équipe inscrite pour le moment.'),
       for (final equipe in _equipes)
         ListTile(
@@ -403,27 +410,191 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
           subtitle: Text('${equipe['nombre_joueurs'] ?? 0} joueur(s)'),
         ),
       const SizedBox(height: 12),
-      _sectionTitre('Rencontres · ${_matchs.length}'),
+      Row(children: [
+        Expanded(child: _sectionTitre('Rencontres · ${_matchs.length}')),
+        if (_peutGerer) IconButton(
+          tooltip: 'Programmer une rencontre',
+          onPressed: _action || _equipes.length < 2 ? null : _programmerMatchFootball,
+          icon: const Icon(Icons.event_available_outlined),
+        ),
+      ]),
       if (_matchs.isEmpty) const Text('Le calendrier n’a pas encore été publié.'),
       for (final match in _matchs)
         Card(
           elevation: 0,
           margin: const EdgeInsets.only(bottom: 8),
-          child: ListTile(
-            title: Text('${match['equipe_domicile'] ?? 'Équipe A'}  -  ${match['equipe_exterieur'] ?? 'Équipe B'}'),
-            subtitle: Text('Journée ${match['journee'] ?? 1} · ${match['statut'] ?? ''}'),
-            trailing: Text(
-              match['score_domicile'] == null
-                  ? 'À jouer'
-                  : '${match['score_domicile']} - ${match['score_exterieur']}',
-              style: const TextStyle(fontWeight: FontWeight.w800),
-            ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(children: [
+              ListTile(
+                title: Text('${match['equipe_domicile'] ?? 'Équipe A'}  -  ${match['equipe_exterieur'] ?? 'Équipe B'}'),
+                subtitle: Text('Journée ${match['journee'] ?? 1} · ${match['statut'] ?? ''}'),
+                trailing: Text(
+                  match['score_domicile'] == null
+                      ? 'À jouer'
+                      : '${match['score_domicile']} - ${match['score_exterieur']}',
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+              if (_peutGerer && ['planifie', 'conteste'].contains(match['statut']))
+                Align(alignment: Alignment.centerRight, child: TextButton.icon(
+                  onPressed: _action ? null : () => _saisirScoreFootball(match),
+                  icon: const Icon(Icons.edit_note),
+                  label: const Text('Saisir le score'),
+                )),
+              if (api.role == 'admin_general' && match['statut'] == 'soumis')
+                Align(alignment: Alignment.centerRight, child: TextButton.icon(
+                  onPressed: _action ? null : () => _validerScoreFootball(match),
+                  icon: const Icon(Icons.verified_outlined),
+                  label: const Text('Valider le résultat'),
+                )),
+              if ((match['motif_contestation'] ?? '').toString().isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Text('Motif : ${match['motif_contestation']}',
+                    style: const TextStyle(color: Colors.deepOrange, fontSize: 12)),
+                ),
+            ]),
           ),
         ),
       const SizedBox(height: 8),
       const Text('Seuls les scores validés par l’administration comptent au classement.',
         style: TextStyle(color: Colors.black54, fontSize: 12)),
     ]);
+  }
+
+  Future<void> _ajouterEquipeFootball() async {
+    final nom = TextEditingController();
+    final code = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Ajouter une équipe'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: nom, decoration: const InputDecoration(labelText: 'Nom de l’équipe')),
+          TextField(controller: code, decoration: const InputDecoration(labelText: 'Code (facultatif)')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Créer')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    setState(() => _action = true);
+    try {
+      await api.creerEquipeFootball(_id, nom: nom.text.trim(), code: code.text.trim());
+      _message('Équipe ajoutée.');
+      await _charger();
+    } catch (e) {
+      _message(e is ApiException ? e.message : 'Création de l’équipe impossible.');
+    } finally {
+      if (mounted) setState(() => _action = false);
+    }
+  }
+
+  Future<void> _programmerMatchFootball() async {
+    String domicile = _equipes.first['id'].toString();
+    String exterieur = _equipes[1]['id'].toString();
+    final journee = TextEditingController(text: '1');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+        title: const Text('Programmer une rencontre'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          DropdownButtonFormField<String>(
+            value: domicile,
+            decoration: const InputDecoration(labelText: 'Équipe à domicile'),
+            items: _equipes.map((e) => DropdownMenuItem(
+              value: e['id'].toString(), child: Text(e['nom'].toString()))).toList(),
+            onChanged: (v) => refresh(() { if (v != null) domicile = v; }),
+          ),
+          DropdownButtonFormField<String>(
+            value: exterieur,
+            decoration: const InputDecoration(labelText: 'Équipe visiteuse'),
+            items: _equipes.map((e) => DropdownMenuItem(
+              value: e['id'].toString(), child: Text(e['nom'].toString()))).toList(),
+            onChanged: (v) => refresh(() { if (v != null) exterieur = v; }),
+          ),
+          TextField(controller: journee, keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'Journée')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Programmer')),
+        ],
+      )),
+    );
+    if (ok != true) return;
+    final numero = int.tryParse(journee.text);
+    if (domicile == exterieur || numero == null || numero < 1) {
+      _message('Choisissez deux équipes différentes et une journée valide.');
+      return;
+    }
+    setState(() => _action = true);
+    try {
+      await api.creerMatchFootball(_id,
+        equipeDomicileId: domicile, equipeExterieurId: exterieur, journee: numero);
+      _message('Rencontre programmée.');
+      await _charger();
+    } catch (e) {
+      _message(e is ApiException ? e.message : 'Programmation impossible.');
+    } finally {
+      if (mounted) setState(() => _action = false);
+    }
+  }
+
+  Future<void> _saisirScoreFootball(Map<String, dynamic> match) async {
+    final domicile = TextEditingController(text: match['score_domicile']?.toString() ?? '');
+    final exterieur = TextEditingController(text: match['score_exterieur']?.toString() ?? '');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Saisir le résultat'),
+        content: Row(children: [
+          Expanded(child: TextField(controller: domicile, keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'Domicile'))),
+          const Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Text('-')),
+          Expanded(child: TextField(controller: exterieur, keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'Extérieur'))),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Soumettre')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final a = int.tryParse(domicile.text);
+    final b = int.tryParse(exterieur.text);
+    if (a == null || b == null || a < 0 || b < 0) {
+      _message('Saisissez deux scores entiers positifs ou nuls.');
+      return;
+    }
+    setState(() => _action = true);
+    try {
+      await api.soumettreScoreFootball(_id, matchId: match['id'].toString(),
+        scoreDomicile: a, scoreExterieur: b);
+      _message('Score soumis à validation.');
+      await _charger();
+    } catch (e) {
+      _message(e is ApiException ? e.message : 'Soumission du score impossible.');
+    } finally {
+      if (mounted) setState(() => _action = false);
+    }
+  }
+
+  Future<void> _validerScoreFootball(Map<String, dynamic> match) async {
+    setState(() => _action = true);
+    try {
+      await api.validerScoreFootball(_id, match['id'].toString());
+      _message('Résultat validé et intégré au classement.');
+      await _charger();
+    } catch (e) {
+      _message(e is ApiException ? e.message : 'Validation du résultat impossible.');
+    } finally {
+      if (mounted) setState(() => _action = false);
+    }
   }
 
   Widget _sectionTitre(String titre) => Padding(
