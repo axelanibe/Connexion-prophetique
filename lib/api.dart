@@ -3503,6 +3503,17 @@ class ApiClient {
         'motif': motif,
       });
 
+  /// Statistiques individuelles d'un joueur sur les rencontres validées.
+  Future<Map<String, dynamic>> fetchStatistiquesJoueurFootball(
+    String competitionId,
+    String joueurId,
+  ) async {
+    final data = await _get(
+      '/competitions/$competitionId/football/joueurs/$joueurId/statistiques',
+    );
+    return data as Map<String, dynamic>;
+  }
+
   Future<List<Map<String, dynamic>>> fetchClassementFootball(
     String competitionId,
   ) =>
