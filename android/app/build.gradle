@@ -34,7 +34,7 @@ android {
     // L'identifiant reste ci.connexionprophetique.app, et non
     // l'exemple com.example de la proposition, sinon Play Store refuserait l'AAB.
     compileSdk = 36
-    ndkVersion = flutter.ndkVersion
+    ndkVersion = "28.2.13676358"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8
