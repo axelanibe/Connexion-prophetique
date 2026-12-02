@@ -16,6 +16,7 @@ import 'modeles_t15.dart';
 import 'page_carte.dart';
 import 'palette.dart';
 import 'service_t14.dart';
+import '../i18n.dart';
 
 class PageFicheMembreAdmin extends StatefulWidget {
   const PageFicheMembreAdmin({
@@ -87,7 +88,7 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
       ),
     );
     if (ok != true || !mounted) return;
-    _toast('Informations corrigées.');
+    _toast(tr('Informations corrigées.'));
     setState(() => _charge = false);
     await _charger();
   }
@@ -96,16 +97,15 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Valider l’adhésion ?'),
-        content: const Text(
-            'Le certificat PDF sera créé et envoyé par e-mail au membre.'),
+        title: Text(tr('Valider l’adhésion ?')),
+        content: Text(tr('Le certificat PDF sera créé et envoyé par e-mail au membre.')),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(c, false),
-              child: const Text('Annuler')),
+              child: Text(tr('Annuler'))),
           FilledButton(
               onPressed: () => Navigator.pop(c, true),
-              child: const Text('Valider')),
+              child: Text(tr('Valider'))),
         ],
       ),
     );
@@ -115,11 +115,11 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
     if (!mounted) return;
     setState(() => _occupe = false);
     if (fait) {
-      _toast('Adhésion validée. Certificat émis.');
+      _toast(tr('Adhésion validée. Certificat émis.'));
       setState(() => _charge = false);
       await _charger();
     } else {
-      _toast('Action impossible. Vérifiez votre connexion.');
+      _toast(tr('Action impossible. Vérifiez votre connexion.'));
     }
   }
 
@@ -130,7 +130,7 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
     );
     if (motif == null) return;
     if (motif.length < 3) {
-      _toast('Indiquez un motif d’au moins 3 caractères.');
+      _toast(tr('Indiquez un motif d’au moins 3 caractères.'));
       return;
     }
     setState(() => _occupe = true);
@@ -139,11 +139,11 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
     if (!mounted) return;
     setState(() => _occupe = false);
     if (fait) {
-      _toast('Adhésion suspendue. Certificat révoqué.');
+      _toast(tr('Adhésion suspendue. Certificat révoqué.'));
       setState(() => _charge = false);
       await _charger();
     } else {
-      _toast('Action impossible. Vérifiez votre connexion.');
+      _toast(tr('Action impossible. Vérifiez votre connexion.'));
     }
   }
 
@@ -157,21 +157,21 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
       context: context,
       builder: (c) => AlertDialog(
         title: Text('Contacter ${detail.nomComplet}'),
-        content: const Text('Choisissez le moyen de contact.'),
+        content: Text(tr('Choisissez le moyen de contact.')),
         actions: [
           if (detail.telephone.isNotEmpty)
             TextButton(
               onPressed: () => Navigator.pop(c, 'tel'),
-              child: const Text('Appeler'),
+              child: Text(tr('Appeler')),
             ),
           if (detail.email.isNotEmpty)
             TextButton(
               onPressed: () => Navigator.pop(c, 'mail'),
-              child: const Text('E-mail'),
+              child: Text(tr('E-mail')),
             ),
           TextButton(
             onPressed: () => Navigator.pop(c, ''),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
         ],
       ),
@@ -193,18 +193,17 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
       context: context,
       builder: (c) => AlertDialog(
         title: Text('Supprimer ${detail.nomComplet} ?'),
-        content: const Text(
-          'Suppression définitive du compte. Les paiements et les traces restent sous Compte supprimé, le matricule ne sera jamais réutilisé.',
+        content: Text(tr('Suppression définitive du compte. Les paiements et les traces restent sous Compte supprimé, le matricule ne sera jamais réutilisé.'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('Supprimer définitivement'),
+            child: Text(tr('Supprimer définitivement')),
           ),
         ],
       ),
@@ -213,7 +212,7 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
     try {
       await api.supprimerMembre(widget.membreId);
       if (!mounted) return;
-      _toast('Compte supprimé.');
+      _toast(tr('Compte supprimé.'));
       Navigator.of(context).pop();
     } on ApiException catch (e) {
       _toast(e.message);
@@ -252,8 +251,7 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
       backgroundColor: PaletteNouvelle.papier,
       appBar: AppBar(
         backgroundColor: Colors.white,
-        title: const Text(
-          'Fiche membre',
+        title: Text(tr('Fiche membre'),
           style: TextStyle(color: PaletteNouvelle.bleuNuit),
         ),
         iconTheme: const IconThemeData(color: PaletteNouvelle.bleuNuit),
@@ -265,14 +263,14 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text('Membre introuvable.'),
+                      Text(tr('Membre introuvable.')),
                       const SizedBox(height: 12),
                       OutlinedButton(
                         onPressed: () {
                           setState(() => _charge = false);
                           _charger();
                         },
-                        child: const Text('Réessayer'),
+                        child: Text(tr('Réessayer')),
                       ),
                     ],
                   ),
@@ -319,14 +317,14 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
                               ListTile(
                                 leading: const Icon(Icons.phone_outlined,
                                     color: PaletteNouvelle.bleuNuit),
-                                title: const Text('Téléphone'),
+                                title: Text(tr('Téléphone')),
                                 subtitle: Text(detail.telephone),
                               ),
                             if (detail.email.isNotEmpty)
                               ListTile(
                                 leading: const Icon(Icons.email_outlined,
                                     color: PaletteNouvelle.bleuNuit),
-                                title: const Text('E-mail'),
+                                title: Text(tr('E-mail')),
                                 subtitle: Text(detail.email),
                               ),
                           ],
@@ -338,7 +336,7 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
                       child: ListTile(
                         leading: const Icon(Icons.payments_outlined,
                             color: PaletteNouvelle.bleuNuit),
-                        title: const Text('Cotisation'),
+                        title: Text(tr('Cotisation')),
                         subtitle: Text(detail.libelleCotisation),
                       ),
                     ),
@@ -350,8 +348,7 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'Adhésion',
+                            Text(tr('Adhésion'),
                               style: TextStyle(fontWeight: FontWeight.w700),
                             ),
                             const SizedBox(height: 4),
@@ -369,7 +366,7 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
                                     icon: const Icon(
                                         Icons.verified_outlined),
                                     label:
-                                        const Text('Valider l’adhésion'),
+                                        Text(tr('Valider l’adhésion')),
                                   ),
                                 if (detail.adhesionValidee)
                                   OutlinedButton.icon(
@@ -378,7 +375,7 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
                                         : _suspendreAdhesion,
                                     icon:
                                         const Icon(Icons.block_outlined),
-                                    label: const Text('Suspendre'),
+                                    label: Text(tr('Suspendre')),
                                   ),
                               ],
                             ),
@@ -393,19 +390,19 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
                         OutlinedButton.icon(
                           onPressed: _corriger,
                           icon: const Icon(Icons.edit_outlined),
-                          label: const Text('Corriger'),
+                          label: Text(tr('Corriger')),
                         ),
                         OutlinedButton.icon(
                           onPressed: () => _voirCarte(detail),
                           icon: const Icon(Icons.badge_outlined),
-                          label: const Text('Voir la carte'),
+                          label: Text(tr('Voir la carte')),
                         ),
                         if (detail.telephone.isNotEmpty ||
                             detail.email.isNotEmpty)
                           OutlinedButton.icon(
                             onPressed: () => _contacter(detail),
                             icon: const Icon(Icons.call_outlined),
-                            label: const Text('Contacter le membre'),
+                            label: Text(tr('Contacter le membre')),
                           ),
                       ],
                     ),
@@ -420,7 +417,7 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
                           ),
                           onPressed: () => _supprimer(detail),
                           icon: const Icon(Icons.delete_forever_outlined),
-                          label: const Text('Supprimer ce compte'),
+                          label: Text(tr('Supprimer ce compte')),
                         ),
                       ),
                     ],
@@ -484,8 +481,8 @@ class _CorrigerMembreDialogState extends State<CorrigerMembreDialog> {
 
   List<DropdownMenuItem<String>> get _etablissementItems {
     final items = <DropdownMenuItem<String>>[
-      const DropdownMenuItem(
-          value: '', child: Text('Aucun établissement')),
+      DropdownMenuItem(
+          value: '', child: Text(tr('Aucun établissement'))),
     ];
     final etabs = widget.etablissements;
     if (_etablissementId.isNotEmpty &&
@@ -516,7 +513,7 @@ class _CorrigerMembreDialogState extends State<CorrigerMembreDialog> {
   Future<void> _enregistrer() async {
     final nom = nomMajuscules(_nomCtrl.text);
     if (!nomDeuxMots(nom)) {
-      setState(() => _erreur = 'Écris ton prénom et ton nom.');
+      setState(() => _erreur = tr('Écris ton prénom et ton nom.'));
       return;
     }
     setState(() {
@@ -534,7 +531,7 @@ class _CorrigerMembreDialogState extends State<CorrigerMembreDialog> {
       Navigator.pop(context, true);
     } else {
       setState(() {
-        _erreur = 'Enregistrement impossible pour le moment.';
+        _erreur = tr('Enregistrement impossible pour le moment.');
         _enregistrement = false;
       });
     }
@@ -543,7 +540,7 @@ class _CorrigerMembreDialogState extends State<CorrigerMembreDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Corriger les informations'),
+      title: Text(tr('Corriger les informations')),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -553,21 +550,21 @@ class _CorrigerMembreDialogState extends State<CorrigerMembreDialog> {
               controller: _nomCtrl,
               textCapitalization: TextCapitalization.characters,
               decoration:
-                  const InputDecoration(labelText: 'Nom complet'),
+                  InputDecoration(labelText: tr('Nom complet')),
             ),
             const SizedBox(height: 16),
             Row(
               children: [
-                const Expanded(child: Text('Date de naissance')),
+                Expanded(child: Text(tr('Date de naissance'))),
                 TextButton(
                   onPressed: _choisirDate,
                   child: Text(_naissance == null
-                      ? 'Non renseignée'
+                      ? tr('Non renseignée')
                       : afficherDate(_naissance!)),
                 ),
                 if (_naissance != null)
                   IconButton(
-                    tooltip: 'Effacer',
+                    tooltip: tr('Effacer'),
                     onPressed: () => setState(() => _naissance = null),
                     icon: const Icon(Icons.clear),
                   ),
@@ -577,7 +574,7 @@ class _CorrigerMembreDialogState extends State<CorrigerMembreDialog> {
               value: _etablissementId,
               isExpanded: true,
               decoration:
-                  const InputDecoration(labelText: 'Établissement'),
+                  InputDecoration(labelText: tr('Établissement')),
               items: _etablissementItems,
               onChanged: (v) =>
                   setState(() => _etablissementId = v ?? ''),
@@ -600,10 +597,10 @@ class _CorrigerMembreDialogState extends State<CorrigerMembreDialog> {
             onPressed: _enregistrement
                 ? null
                 : () => Navigator.pop(context, false),
-            child: const Text('Annuler')),
+            child: Text(tr('Annuler'))),
         FilledButton(
             onPressed: _enregistrement ? null : _enregistrer,
-            child: const Text('Enregistrer')),
+            child: Text(tr('Enregistrer'))),
       ],
     );
   }
@@ -630,20 +627,20 @@ class _SuspendreDialogState extends State<_SuspendreDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Suspendre l’adhésion ?'),
+      title: Text(tr('Suspendre l’adhésion ?')),
       content: TextField(
         controller: _motifCtrl,
         maxLength: 300,
         decoration:
-            const InputDecoration(labelText: 'Motif (obligatoire)'),
+            InputDecoration(labelText: tr('Motif (obligatoire)')),
       ),
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler')),
+            child: Text(tr('Annuler'))),
         FilledButton(
             onPressed: () => Navigator.pop(context, _motifCtrl.text.trim()),
-            child: const Text('Suspendre')),
+            child: Text(tr('Suspendre'))),
       ],
     );
   }

@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'carte_publication.dart';
 import 'modeles_connexion.dart';
 import 'palette.dart';
+import '../i18n.dart';
 
 class PageDetailConnexion extends StatefulWidget {
   const PageDetailConnexion({
@@ -66,7 +67,7 @@ class _PageDetailConnexionState extends State<PageDetailConnexion> {
       setState(() {
         _chargement = false;
         _erreur =
-            'Les commentaires ne peuvent pas être chargés pour le moment.';
+            tr('Les commentaires ne peuvent pas être chargés pour le moment.');
       });
     }
   }
@@ -131,7 +132,7 @@ class _PageDetailConnexionState extends State<PageDetailConnexion> {
       if (!mounted) return;
       setState(() => _envoiEnCours = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Le commentaire n’a pas pu être envoyé.')),
+        SnackBar(content: Text(tr('Le commentaire n’a pas pu être envoyé.'))),
       );
     }
   }
@@ -139,7 +140,7 @@ class _PageDetailConnexionState extends State<PageDetailConnexion> {
   Future<void> _signalerCommentaire(CommentaireConnexion c) async {
     final motif = await showModalBottomSheet<String>(
       context: context,
-      builder: (_) => _FeuilleMotifsDetail(titre: 'Signaler ce commentaire'),
+      builder: (_) => _FeuilleMotifsDetail(titre: tr('Signaler ce commentaire')),
     );
     if (motif == null || !mounted) return;
     try {
@@ -147,13 +148,13 @@ class _PageDetailConnexionState extends State<PageDetailConnexion> {
           .signaler(cibleType: 'mur_commentaire', cibleId: c.id, motif: motif);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Signalement envoyé. La structure va l’examiner.')),
+        SnackBar(
+            content: Text(tr('Signalement envoyé. La structure va l’examiner.'))),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Le signalement n’a pas pu être envoyé.')),
+        SnackBar(content: Text(tr('Le signalement n’a pas pu être envoyé.'))),
       );
     }
   }
@@ -168,8 +169,8 @@ class _PageDetailConnexionState extends State<PageDetailConnexion> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Le commentaire n’a pas pu être supprimé.')),
+        SnackBar(
+            content: Text(tr('Le commentaire n’a pas pu être supprimé.'))),
       );
     }
   }
@@ -188,8 +189,8 @@ class _PageDetailConnexionState extends State<PageDetailConnexion> {
           icon: const Icon(Icons.arrow_back, color: PaletteNouvelle.bleuNuit),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: const Text(
-          'Publication',
+        title: Text(
+          tr('Publication'),
           style: TextStyle(
               color: PaletteNouvelle.bleuNuit, fontWeight: FontWeight.w800),
         ),
@@ -223,9 +224,9 @@ class _PageDetailConnexionState extends State<PageDetailConnexion> {
                       const SizedBox(height: 8),
                       if (_erreur != null) Text(_erreur!),
                       if (premiers.isEmpty && _erreur == null)
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.symmetric(vertical: 16),
-                          child: Text('Aucun commentaire pour le moment.'),
+                          child: Text(tr('Aucun commentaire pour le moment.')),
                         ),
                       for (final c in premiers) ...[
                         _CarteCommentaire(
@@ -337,8 +338,8 @@ class _CarteCommentaire extends StatelessWidget {
                   const PopupMenuItem(
                       value: 'signaler', child: Text('Signaler')),
                   if (onSupprimer != null)
-                    const PopupMenuItem(
-                        value: 'supprimer', child: Text('Supprimer')),
+                    PopupMenuItem(
+                        value: 'supprimer', child: Text(tr('Supprimer'))),
                 ],
               ),
             ],
@@ -353,7 +354,7 @@ class _CarteCommentaire extends StatelessWidget {
               child: TextButton(
                 style: TextButton.styleFrom(padding: EdgeInsets.zero),
                 onPressed: onRepondre,
-                child: const Text('Répondre',
+                child: Text(tr('Répondre'),
                     style: TextStyle(
                         color: PaletteNouvelle.orFonce,
                         fontWeight: FontWeight.w700)),
@@ -432,8 +433,8 @@ class _BarreCommentaire extends StatelessWidget {
                 child: TextField(
                   controller: controleur,
                   onChanged: onTexte,
-                  decoration: const InputDecoration(
-                    hintText: 'Écrire un commentaire… (@ pour mentionner)',
+                  decoration: InputDecoration(
+                    hintText: tr('Écrire un commentaire… (@ pour mentionner)'),
                     filled: true,
                     fillColor: PaletteNouvelle.papier,
                     border: OutlineInputBorder(

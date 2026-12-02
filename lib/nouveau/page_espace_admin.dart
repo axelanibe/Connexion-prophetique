@@ -8,28 +8,24 @@ import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../api.dart';
-import '../notif_settings.dart';
+import '../i18n.dart';
+import '../magnetophone.dart';
 import '../print_doc.dart';
-import '../push_notifications.dart';
 import 'modeles_profil.dart';
 import 'modeles_t14.dart';
 import 'modeles_t18.dart';
 import 'modeles_t9.dart';
 import 'compta_commun.dart';
-import 'page_chronogramme.dart';
+import 'page_assistant.dart';
 import 'page_compta_admin.dart';
 import 'page_compta_budgets.dart';
-import 'page_compta_departements.dart';
 import 'page_compta_devises.dart';
 import 'page_compta_etats.dart';
 import 'page_compta_journal.dart';
 import 'page_compta_nouvelle.dart';
 import 'page_compta_rapports.dart';
-import 'page_compta_tableau_bord.dart';
-import 'page_compta_transactions.dart';
 import 'page_compta_tresorerie.dart';
 import 'page_compta_validations.dart';
 import 'page_scanner_presence.dart';
@@ -39,6 +35,89 @@ import 'service_t14.dart';
 import 'service_t18.dart';
 import 'texte_riche.dart';
 import 'grille.dart';
+
+/// Gris des titres denses du lot Espace structure (#64748B,
+/// maquette Mobile). Constante locale, palette.dart inchangée.
+const _grisTitreDense = Color(0xFF64748B);
+
+/// Boutons du lot Espace structure : action principale bleu nuit
+/// à texte blanc, action secondaire or foncé à texte blanc.
+/// Les états désactivés gardent leurs couleurs par défaut (la
+/// résolution à null laisse la place au style par défaut) et les
+/// styles explicites aux points d'appel (rouge, blanc sur fond
+/// sombre) priment sur ce thème local.
+Theme _themeBoutonsLot(BuildContext context, Widget enfant) {
+  WidgetStateProperty<Color?> couleur(Color couleur) =>
+      WidgetStateProperty.resolveWith(
+        (etats) => etats.contains(WidgetState.disabled) ? null : couleur,
+      );
+  return Theme(
+    data: Theme.of(context).copyWith(
+      filledButtonTheme: FilledButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: couleur(PaletteNouvelle.bleuNuit),
+          foregroundColor: couleur(Colors.white),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: ButtonStyle(
+          foregroundColor: couleur(PaletteNouvelle.orFonce),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: ButtonStyle(
+          foregroundColor: couleur(PaletteNouvelle.orFonce),
+          side: WidgetStateProperty.resolveWith(
+            (etats) => etats.contains(WidgetState.disabled)
+                ? null
+                : const BorderSide(color: PaletteNouvelle.orFonce),
+          ),
+        ),
+      ),
+    ),
+    child: enfant,
+  );
+}
+
+/// Onglets en pilules du lot Espace structure, maquette :
+/// conteneur blanc à bordure, rayon 16, padding 5 ; onglet
+/// rayon 999, padding 9x6 ; actif fond or #B47B17 à texte
+/// blanc, maquette 1er déc. 2026.
+Widget _ongletsPilule({
+  required List<Tab> onglets,
+  TabController? controleur,
+  Color couleurActive = const Color(0xFFB47B17),
+}) {
+  return Container(
+    decoration: BoxDecoration(
+      color: Colors.white,
+      border: Border.all(color: const Color(0xFFE5E9F0)),
+      borderRadius: BorderRadius.circular(16),
+    ),
+    padding: const EdgeInsets.all(5),
+    child: TabBar(
+      controller: controleur,
+      dividerColor: Colors.transparent,
+      indicator: BoxDecoration(
+        color: couleurActive,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      indicatorSize: TabBarIndicatorSize.tab,
+      labelColor: Colors.white,
+      unselectedLabelColor: _grisTitreDense,
+      labelStyle: const TextStyle(
+        fontSize: 12.5,
+        fontWeight: FontWeight.w600,
+      ),
+      unselectedLabelStyle: const TextStyle(
+        fontSize: 12.5,
+        fontWeight: FontWeight.w600,
+      ),
+      labelPadding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+      tabs: onglets,
+    ),
+  );
+}
 
 void _message(BuildContext context, String texte) {
   ScaffoldMessenger.of(context).showSnackBar(
@@ -59,11 +138,11 @@ Future<bool> _confirmer(
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Annuler'),
+          child: Text(tr('Annuler')),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('Confirmer'),
+          child: Text(tr('Confirmer')),
         ),
       ],
     ),
@@ -71,26 +150,236 @@ Future<bool> _confirmer(
   return ok == true;
 }
 
-/// Page admin dans la coquille : barre de titre, fond papier.
-class PageAdmin extends StatelessWidget {
-  const PageAdmin({required this.titre, required this.enfant});
-  final String titre;
-  final Widget enfant;
+/// Feuille de confirmation de suppression, maquette 1er déc.
+/// 2026 : titre avec point d'interrogation, nom de l'élément,
+/// Annuler et Supprimer danger. Remplace le dialogue pour les
+/// suppressions de brouillons et d'actualités.
+Future<bool> _feuilleSuppression(
+  BuildContext context, {
+  required String titre,
+  required String nom,
+}) async {
+  final ok = await showModalBottomSheet<bool>(
+    context: context,
+    builder: (context) => SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          8,
+          20,
+          16 + MediaQuery.paddingOf(context).bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              tr(titre),
+              style: const TextStyle(fontWeight: FontWeight.w800),
+              textAlign: TextAlign.center,
+            ),
+            if (nom.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                nom,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+                textAlign: TextAlign.center,
+              ),
+            ],
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.of(context).pop(false),
+                    child: Text(tr('Annuler')),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFDC2626),
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: () => Navigator.of(context).pop(true),
+                    child: Text(tr('Supprimer')),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  return ok == true;
+}
+
+/// Libellé de format d'une actualité, maquette 1er déc. 2026 :
+/// « Événement » quand elle porte une date d'événement,
+/// sinon « Actualité texte ». Partagé par la carte brouillon
+/// et la liste des actualités.
+String _formatActualite(ActualiteAdmin a) =>
+    a.dateEvenement != null ? tr('Événement') : tr('Actualité texte');
+
+/// Nom d'établissement d'une actualité, maquette 1er déc.
+/// 2026 : le nom résolu côté client, « Structure » sans choix.
+String _nomEtablissementActualite(
+  ServiceT18 service,
+  String? etablissementId,
+) {
+  if (etablissementId == null) return tr('Structure');
+  for (final e in service.etablissements) {
+    if (e.id == etablissementId) return e.nom;
+  }
+  return tr('Structure');
+}
+
+/// Libellé d'audience d'une actualité, mêmes valeurs que le
+/// studio Publier.
+String _libelleAudience(String code) {
+  final audiences = [
+    ('tous', tr('Tous les membres')),
+    ('responsables', tr('Responsables & Ouvriers')),
+    ('jeunes', tr('Jeunes & Étudiants')),
+    ('parents', tr('Parents')),
+  ];
+  for (final a in audiences) {
+    if (a.$1 == code) return a.$2;
+  }
+  return tr('Tous les membres');
+}
+
+/// Pilule de rôle de l'en-tête, maquette : Admin, Membre,
+/// l'actif en bleu nuit à texte blanc. Même modèle que
+/// Paramètres, classe locale car celle de Paramètres est
+/// privée à son fichier.
+class _PiluleRoleAdmin extends StatelessWidget {
+  const _PiluleRoleAdmin({required this.admin});
+  final bool admin;
 
   @override
   Widget build(BuildContext context) {
+    Widget segment(String texte, bool actif) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color:
+                actif ? PaletteNouvelle.bleuNuit : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            texte,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: actif ? Colors.white : _grisTitreDense,
+            ),
+          ),
+        );
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEEF1F6),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          segment('Admin', admin),
+          segment(tr('Membre'), !admin),
+        ],
+      ),
+    );
+  }
+}
+
+/// Page admin dans la coquille : barre de titre, fond papier.
+/// En-tête maquette : badge CP, titre, pilule Admin/Membre,
+/// bouton Assistant, retour en cercle borduré.
+class PageAdmin extends StatelessWidget {
+  const PageAdmin({required this.titre, required this.enfant, this.bas});
+  final String titre;
+  final Widget enfant;
+
+  /// Barre sous l'en-tête, onglets en pilules de la maquette.
+  final PreferredSizeWidget? bas;
+
+  @override
+  Widget build(BuildContext context) {
+    final admin =
+        api.role == 'admin_general' || api.role == 'admin_etablissement';
     return Scaffold(
       backgroundColor: PaletteNouvelle.papier,
       // Correction de suivi, 27 nov. 2026 : le thème met le
       // titre en blanc, foregroundColor ne le change pas, il
       // faut un style explicite bleu nuit sur le titre.
       appBar: AppBar(
-        title: Text(
-          titre,
-          style: const TextStyle(color: PaletteNouvelle.bleuNuit),
+        leading: ModalRoute.of(context)?.canPop == true
+            ? IconButton(
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: const Color(0xFFE5E9F0),
+                    ),
+                  ),
+                  child: const Icon(Icons.chevron_left, size: 22),
+                ),
+              )
+            : null,
+        title: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: PaletteNouvelle.bleuNuit,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: const Color(0xB3D4A11E),
+                  width: 1.5,
+                ),
+              ),
+              child: const Text(
+                'CP',
+                style: TextStyle(
+                  fontFamily: 'Cinzel',
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFFE5C158),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                tr(titre),
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 15.7,
+                  fontWeight: FontWeight.w800,
+                  color: PaletteNouvelle.bleuNuit,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            _PiluleRoleAdmin(admin: admin),
+          ],
         ),
         backgroundColor: Colors.white,
         foregroundColor: PaletteNouvelle.bleuNuit,
+        bottom: bas,
+        actions: [
+          BoutonAssistantEntete(
+            onPressed: () => ouvrirAssistantLot(context),
+          ),
+          const SizedBox(width: 8),
+        ],
       ),
       body: enfant,
     );
@@ -115,7 +404,8 @@ class _Ligne extends StatelessWidget {
       elevation: 0,
       color: Colors.white,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFFE5E9F0)),
       ),
       child: ListTile(
         title: Text(
@@ -148,8 +438,12 @@ class _Vide extends StatelessWidget {
 }
 
 class _TitreBloc extends StatelessWidget {
-  const _TitreBloc(this.texte);
+  const _TitreBloc(this.texte, {this.gris = false});
   final String texte;
+
+  /// Titres gris sur les écrans denses (Comptabilité), bleu nuit
+  /// ailleurs (Camp, Attestations, Exports, Nominations).
+  final bool gris;
 
   @override
   Widget build(BuildContext context) {
@@ -157,12 +451,53 @@ class _TitreBloc extends StatelessWidget {
       padding: const EdgeInsets.only(top: 20, bottom: 8),
       child: Text(
         texte,
-        style: const TextStyle(
+        style: TextStyle(
           fontFamily: 'Cinzel',
           fontSize: 17,
           fontWeight: FontWeight.w700,
-          color: PaletteNouvelle.bleuNuit,
+          color: gris ? _grisTitreDense : PaletteNouvelle.bleuNuit,
         ),
+      ),
+    );
+  }
+}
+
+/// Titre de section de la maquette, écrans 7 et 8 : capitales,
+/// 12,8 px, graisse 800, souligné or 26 px. Or #B47B17 pour le
+/// Journal d'audit, gris #475569 pour Documents.
+class _TitreSectionMaquette extends StatelessWidget {
+  const _TitreSectionMaquette(this.texte, {this.or = false});
+  final String texte;
+  final bool or;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 2, 2, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr(texte).toUpperCase(),
+            style: TextStyle(
+              color: or
+                  ? const Color(0xFFB47B17)
+                  : const Color(0xFF475569),
+              fontSize: 12.8,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.9,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Container(
+            width: 26,
+            height: 3,
+            decoration: BoxDecoration(
+              color: const Color(0xFFB47B17),
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -180,7 +515,7 @@ Future<MembreAdmin?> _choisirMembre(
     context: context,
     builder: (context) => StatefulBuilder(
       builder: (context, setEtat) => AlertDialog(
-        title: const Text('Choisir un membre'),
+        title: Text(tr('Choisir un membre')),
         content: SizedBox(
           width: double.maxFinite,
           child: Column(
@@ -189,8 +524,8 @@ Future<MembreAdmin?> _choisirMembre(
               TextField(
                 controller: recherche,
                 autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'Matricule ou nom',
+                decoration: InputDecoration(
+                  labelText: tr('Matricule ou nom'),
                   prefixIcon: Icon(Icons.search),
                 ),
                 onChanged: (_) => setEtat(() {}),
@@ -223,7 +558,7 @@ Future<MembreAdmin?> _choisirMembre(
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
         ],
       ),
@@ -264,7 +599,7 @@ Future<PersonneChoisie?> _choisirPersonne(
     context: context,
     builder: (context) => StatefulBuilder(
       builder: (context, setEtat) => AlertDialog(
-        title: const Text('Choisir une personne'),
+        title: Text(tr('Choisir une personne')),
         content: SizedBox(
           width: double.maxFinite,
           child: Column(
@@ -273,8 +608,8 @@ Future<PersonneChoisie?> _choisirPersonne(
               TextField(
                 controller: recherche,
                 autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'Nom ou matricule',
+                decoration: InputDecoration(
+                  labelText: tr('Nom ou matricule'),
                   prefixIcon: Icon(Icons.search),
                 ),
                 onChanged: (_) => setEtat(() {}),
@@ -312,7 +647,7 @@ Future<PersonneChoisie?> _choisirPersonne(
                       ListTile(
                         title: Text(p.nomComplet),
                         subtitle: Text(
-                          [p.fonction, 'Hors système']
+                          [p.fonction, tr('Hors système')]
                               .where((e) => e.isNotEmpty)
                               .join(' · '),
                         ),
@@ -334,7 +669,7 @@ Future<PersonneChoisie?> _choisirPersonne(
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           FilledButton(
             onPressed: () async {
@@ -353,7 +688,7 @@ Future<PersonneChoisie?> _choisirPersonne(
                 if (context.mounted) Navigator.of(context).pop();
               }
             },
-            child: const Text('Nouvelle personne'),
+            child: Text(tr('Nouvelle personne')),
           ),
         ],
       ),
@@ -379,7 +714,7 @@ Future<PersonneExterne?> _creerPersonneExterne(
     context: context,
     builder: (context) => StatefulBuilder(
       builder: (context, setEtat) => AlertDialog(
-        title: const Text('Nouvelle personne hors système'),
+        title: Text(tr('Nouvelle personne hors système')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -387,16 +722,16 @@ Future<PersonneExterne?> _creerPersonneExterne(
               TextField(
                 controller: nom,
                 autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'Nom complet',
+                decoration: InputDecoration(
+                  labelText: tr('Nom complet'),
                   border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: fonction,
-                decoration: const InputDecoration(
-                  labelText: 'Fonction (facultatif)',
+                decoration: InputDecoration(
+                  labelText: tr('Fonction (facultatif)'),
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -404,8 +739,8 @@ Future<PersonneExterne?> _creerPersonneExterne(
               TextField(
                 controller: contact,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: 'Contact (facultatif)',
+                decoration: InputDecoration(
+                  labelText: tr('Contact (facultatif)'),
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -413,14 +748,14 @@ Future<PersonneExterne?> _creerPersonneExterne(
               DropdownButtonFormField<String?>(
                 value: etablissementId,
                 isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Établissement (facultatif)',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: tr('Établissement (facultatif)'),
+                  border: const OutlineInputBorder(),
                 ),
                 items: [
-                  const DropdownMenuItem(
+                  DropdownMenuItem(
                     value: null,
-                    child: Text('Structure'),
+                    child: Text(tr('Structure')),
                   ),
                   for (final e in service.etablissements)
                     DropdownMenuItem(value: e.id, child: Text(e.nom)),
@@ -432,18 +767,18 @@ Future<PersonneExterne?> _creerPersonneExterne(
                 DropdownButtonFormField<String>(
                   value: role,
                   isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Rôle',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: tr('Rôle'),
+                    border: const OutlineInputBorder(),
                   ),
-                  items: const [
+                  items: [
                     DropdownMenuItem(
                       value: 'admin_etablissement',
-                      child: Text('Administrateur d’établissement'),
+                      child: Text(tr('Administrateur d’établissement')),
                     ),
                     DropdownMenuItem(
                       value: 'admin_general',
-                      child: Text('Administrateur général'),
+                      child: Text(tr('Administrateur général')),
                     ),
                   ],
                   onChanged: (v) => setEtat(() => role = v ?? role),
@@ -455,11 +790,11 @@ Future<PersonneExterne?> _creerPersonneExterne(
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Créer'),
+            child: Text(tr('Créer')),
           ),
         ],
       ),
@@ -467,11 +802,11 @@ Future<PersonneExterne?> _creerPersonneExterne(
   );
   if (ok != true) return null;
   if (nom.text.trim().isEmpty) {
-    _message(context, 'Le nom est obligatoire.');
+    _message(context, tr('Le nom est obligatoire.'));
     return null;
   }
   if (avecRole && role == 'admin_etablissement' && etablissementId == null) {
-    _message(context, 'Choisissez un établissement.');
+    _message(context, tr('Choisissez un établissement.'));
     return null;
   }
   final creee = await service.creerPersonneExterne({
@@ -482,7 +817,7 @@ Future<PersonneExterne?> _creerPersonneExterne(
     if (avecRole) 'role_admin': role,
   });
   if (creee == null && context.mounted) {
-    _message(context, 'Création impossible.');
+    _message(context, tr('Création impossible.'));
   }
   return creee;
 }
@@ -515,13 +850,15 @@ class PageComptabiliteAdmin extends StatefulWidget {
 class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
     with SingleTickerProviderStateMixin {
   var _charge = false;
-  String? _filtreStatut;
-  final _recherche = TextEditingController();
-  var _filtreRecherche = '';
   Map<String, dynamic>? _objectif;
   List<PaiementAdmin> _refuses = [];
   final _serviceCompta = ServiceComptaReel();
   late final _controleurOnglets = TabController(length: 3, vsync: this);
+
+  /// Validations en attente du module complet, null tant que
+  /// la lecture n'a pas abouti : le serveur renvoie
+  /// en_attente et validee_1, la page compte les deux.
+  int? _validationsEnAttente;
 
   @override
   void initState() {
@@ -531,7 +868,6 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
 
   @override
   void dispose() {
-    _recherche.dispose();
     _controleurOnglets.dispose();
     super.dispose();
   }
@@ -543,7 +879,7 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
     await widget.service.chargerTableauDeBord();
     await widget.service.chargerPaiementsEnAttente();
     await widget.service.chargerTotauxPaiements();
-    await widget.service.chargerPaiementsTous(statut: _filtreStatut);
+    await widget.service.chargerPaiementsTous();
     try {
       _objectif = await api.getObjectifDon();
     } catch (_) {
@@ -555,7 +891,902 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
     } catch (_) {
       _refuses = [];
     }
+    try {
+      final transactions = await _serviceCompta.transactions();
+      _validationsEnAttente = transactions
+          .where((t) => t.statut == 'en_attente' || t.statut == 'validee_1')
+          .length;
+    } catch (_) {
+      _validationsEnAttente = null;
+    }
     if (mounted) setState(() => _charge = true);
+  }
+
+  /// Objectif de don, 9 points, point 6 : création ou
+  /// modification par la structure, la jauge se met à jour.
+  Future<void> _modifierObjectif() async {
+    final libelle =
+        TextEditingController(text: (_objectif?['libelle'] ?? '').toString());
+    final cible = TextEditingController(
+      text: (_objectif?['cible_fcfa'] as num?)?.toString() ?? '',
+    );
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => _themeBoutonsLot(
+          context,
+          AlertDialog(
+            title: Text(tr('Objectif de don')),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: libelle,
+                  decoration: InputDecoration(
+                    labelText: tr('Libellé'),
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: cible,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: tr('Objectif en FCFA'),
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: Text(tr('Annuler')),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: Text(tr('Enregistrer')),
+              ),
+            ],
+          )),
+    );
+    if (ok != true || !mounted) return;
+    final montant = int.tryParse(cible.text.trim());
+    if (libelle.text.trim().isEmpty || montant == null || montant <= 0) {
+      _message(context, tr('Indiquez un libellé et un objectif en FCFA.'));
+      return;
+    }
+    try {
+      final id = (_objectif?['id'] ?? '').toString();
+      if (id.isEmpty) {
+        await api.creerObjectifDon(libelle.text.trim(), montant);
+      } else {
+        await api.modifierObjectifDon(id, libelle.text.trim(), montant);
+      }
+      _message(context, tr('Objectif enregistré.'));
+      _charger();
+    } on ApiException catch (e) {
+      _message(context, e.message);
+    }
+  }
+
+  /// Flux financier du mois en une carte, maquette 1er déc.
+  /// 2026 : en-tête « Flux financier » et mois en cours à
+  /// droite, 3 colonnes Entrées, Dépenses, Solde, montants
+  /// en « F », Entrées vert #0f766e, Dépenses rouge #b91c1c.
+  /// La section « Par établissement » est gardée sous la
+  /// carte, fonction réelle que l'audit ne signale pas.
+  Widget _carteFluxFinancier(ComptabiliteAdmin? compta) {
+    if (compta == null) return const SizedBox.shrink();
+    final totaux = compta.totaux;
+    final entrees = (totaux['entrees'] as num?)?.toInt() ?? 0;
+    final depenses = (totaux['depenses'] as num?)?.toInt() ?? 0;
+    final solde = (totaux['solde'] as num?)?.toInt() ?? 0;
+    final parEtab = <String, (int, int)>{};
+    for (final ligne in compta.lignes) {
+      final nom = (ligne['etablissement'] ?? '').toString().trim();
+      final cle = nom.isEmpty ? 'Structure' : nom;
+      final montant = (ligne['montant_fcfa'] as num?)?.toInt() ?? 0;
+      final (e, d) = parEtab[cle] ?? (0, 0);
+      parEtab[cle] = ligne['categorie'] == 'depense'
+          ? (e, d + montant)
+          : (e + montant, d);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ComptaCarte(
+          enfant: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    tr('Flux financier'),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    _moisEnCours(),
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: _grisTitreDense,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  _colonneFlux(
+                    tr('Entrées'),
+                    formaterMontantF(entrees),
+                    const Color(0xFF0F766E),
+                  ),
+                  const SizedBox(width: 8),
+                  _colonneFlux(
+                    tr('Dépenses'),
+                    formaterMontantF(depenses),
+                    const Color(0xFFB91C1C),
+                  ),
+                  const SizedBox(width: 8),
+                  _colonneFlux(
+                    tr('Solde'),
+                    formaterMontantF(solde),
+                    const Color(0xFF0F172A),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        if (parEtab.length > 1) ...[
+          _TitreBloc(tr('Par établissement'), gris: true),
+          for (final entree in parEtab.entries)
+            _Ligne(
+              titre: entree.key,
+              sousTitre:
+                  '${tr('Entrées')} ${formaterFcfa(entree.value.$1)} · ${tr('Dépenses')} ${formaterFcfa(entree.value.$2)}',
+            ),
+        ],
+      ],
+    );
+  }
+
+  /// Une colonne du flux financier : libellé gris 13,1 px,
+  /// valeur 16 px w800.
+  Widget _colonneFlux(String libelle, String valeur, Color couleur) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            libelle,
+            style: const TextStyle(
+              fontSize: 13.1,
+              color: _grisTitreDense,
+            ),
+          ),
+          Text(
+            valeur,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: couleur,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final service = widget.service;
+    final compta = service.comptabilite;
+    final totaux = service.totauxPaiements;
+    return _themeBoutonsLot(
+      context,
+      PageAdmin(
+        titre: tr('Comptabilité'),
+        enfant: !_charge
+            ? const Center(child: CircularProgressIndicator())
+            : Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+                    child: Row(
+                      children: [
+                        _CarteSynthese(
+                          libelle: tr('Confirmé'),
+                          valeur: formaterMontantF(
+                            (totaux['total_confirme'] as num?)?.toInt() ?? 0,
+                          ),
+                          pastille: tr('Voir'),
+                          onTap: () => _ouvrirHistorique('confirme'),
+                        ),
+                        const SizedBox(width: 9),
+                        _CarteSynthese(
+                          libelle: tr('À valider'),
+                          valeur: '${service.paiementsEnAttente.length}',
+                          pastille: tr('Ouvrir file'),
+                          onTap: _ouvrirFileValidation,
+                        ),
+                        const SizedBox(width: 9),
+                        _CarteSynthese(
+                          libelle: tr('Refusés 72h'),
+                          valeur: '${_refuses.length}',
+                          pastille: tr('Gérer'),
+                          onTap: () => _ouvrirHistorique('refuse'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                PageScannerPresence(service: service),
+                          ),
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFB47B17),
+                        ),
+                        icon: const Icon(Icons.qr_code_scanner_outlined),
+                        label: Text(tr('Scanner un QR · Paiement espèces')),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: _ongletsPilule(
+                      controleur: _controleurOnglets,
+                      onglets: [
+                        Tab(text: tr('Encaissements & Dons')),
+                        Tab(text: tr('Opérations & Trésorerie')),
+                        Tab(text: tr('États & Journal')),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: TabBarView(
+                      controller: _controleurOnglets,
+                      children: [
+                        _ongletEncaissements(service, compta),
+                        _ongletOperations(),
+                        _ongletEtats(),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+
+  /// Une carte de synthèse ouvre l'historique filtré, ou la
+  /// file de validation pour « À valider ».
+  void _ouvrirHistorique(String? statut) {
+    _aller(
+      context,
+      PageHistoriqueCompta(service: widget.service, filtreInitial: statut),
+    );
+  }
+
+  void _ouvrirFileValidation() {
+    _aller(context, PageFileValidation(service: widget.service));
+  }
+
+  void _aller(BuildContext context, Widget page) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+  }
+
+  /// Encaissements, maquette 1er déc. 2026 : carte Flux
+  /// financier, carte Objectif de don, ligne Historique
+  /// complet. Les refusés 72h, la file À valider, la
+  /// recherche, les filtres et l'export CSV vivent dans les
+  /// écrans Historique et File de validation, ouverts par
+  /// les cartes de synthèse et la ligne Historique.
+  Widget _ongletEncaissements(
+    ServiceT18 service,
+    ComptabiliteAdmin? compta,
+  ) {
+    final collecte = (_objectif?['collecte_fcfa'] as num?)?.toInt() ?? 0;
+    final cible = (_objectif?['cible_fcfa'] as num?)?.toInt() ?? 0;
+    final pourcentage =
+        (((_objectif?['pourcentage'] as num?)?.toDouble() ?? 0) / 100)
+            .clamp(0.0, 1.0)
+            .toDouble();
+    return RefreshIndicator(
+      onRefresh: _charger,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          28 + MediaQuery.paddingOf(context).bottom,
+        ),
+        children: [
+          _carteFluxFinancier(compta),
+          const SizedBox(height: 12),
+          ComptaCarte(
+            enfant: _objectif == null || _objectif?['actif'] != true
+                ? Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          tr('Aucun objectif de don.'),
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      FilledButton(
+                        onPressed: _modifierObjectif,
+                        child: Text(tr('Créer')),
+                      ),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${tr('Objectif de don')} · ${(_objectif?['libelle'] ?? '').toString()}',
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  '${formaterFcfa(collecte)} ${tr('sur')} ${formaterFcfa(cible)}',
+                                  style: const TextStyle(
+                                    fontSize: 14.4,
+                                    color: _grisTitreDense,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          OutlinedButton(
+                            onPressed: _modifierObjectif,
+                            child: Text(tr('Modifier')),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 9),
+                      LinearProgressIndicator(
+                        value: pourcentage,
+                        backgroundColor: const Color(0xFFE5E9F0),
+                        color: PaletteNouvelle.or,
+                        minHeight: 8,
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                    ],
+                  ),
+          ),
+          const SizedBox(height: 12),
+          _CarteLignesCompta(
+            enfants: [
+              _LigneCompta(
+                pastille: const Icon(
+                  Icons.history_outlined,
+                  size: 18,
+                  color: Color(0xFFB47B17),
+                ),
+                titre:
+                    '${tr('Historique complet & Export CSV')} (${service.paiementsTous.length})',
+                sousTitre: tr('Ouvrir la recherche, filtres et reçus'),
+                trailing: const _ChevronMaquette(),
+                onTap: () => _ouvrirHistorique(null),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Opérations, maquette 1er déc. 2026 : une carte, 5
+  /// lignes. Transactions et Départements n'ont pas de ligne
+  /// dans la maquette, ils ne sont plus atteignables depuis
+  /// la Comptabilité. La pastille de Validations compte les
+  /// transactions en attente des deux étapes, null tant que
+  /// la lecture n'a pas abouti.
+  Widget _ongletOperations() {
+    final service = _serviceCompta;
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        28 + MediaQuery.paddingOf(context).bottom,
+      ),
+      children: [
+        _CarteLignesCompta(
+          enfants: [
+            _LigneCompta(
+              pastille: const _GlyphePastille('+'),
+              titre: tr('Nouvelle opération'),
+              sousTitre: tr('Enregistrer une recette ou une dépense'),
+              trailing: const _ChevronMaquette(),
+              onTap: () => _aller(context, PageComptaNouvelle(service: service)),
+            ),
+            _LigneCompta(
+              pastille: const Icon(
+                Icons.check_outlined,
+                size: 18,
+                color: Color(0xFFB47B17),
+              ),
+              titre: tr('Validations en attente'),
+              sousTitre: tr('Double contrôle des encaissements et dépenses'),
+              trailing: _validationsEnAttente == null
+                  ? null
+                  : _PastilleAmbre('$_validationsEnAttente'),
+              onTap: () =>
+                  _aller(context, PageComptaValidations(service: service)),
+            ),
+            _LigneCompta(
+              pastille: const _GlyphePastille('F'),
+              titre: tr('Trésorerie & Comptes'),
+              sousTitre: tr('Caisse espèces, Mobile Money & Banque'),
+              trailing: const _ChevronMaquette(),
+              onTap: () =>
+                  _aller(context, PageComptaTresorerie(service: service)),
+            ),
+            _LigneCompta(
+              pastille: const Icon(
+                Icons.description_outlined,
+                size: 18,
+                color: Color(0xFFB47B17),
+              ),
+              titre: tr('Budgets & Départements'),
+              sousTitre: tr('Prévu, engagé, payé et solde analytique'),
+              trailing: const _ChevronMaquette(),
+              onTap: () => _aller(context, PageComptaBudgets(service: service)),
+            ),
+            _LigneCompta(
+              pastille: const Icon(
+                Icons.swap_horiz,
+                size: 18,
+                color: Color(0xFFB47B17),
+              ),
+              titre: tr('Multi-devises'),
+              sousTitre: tr('Devise principale FCFA (XOF)'),
+              trailing: const _ChevronMaquette(),
+              onTap: () => _aller(context, PageComptaDevises(service: service)),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// États, maquette 1er déc. 2026 : une carte, 4 lignes.
+  /// Le Tableau de bord du module complet n'a pas de ligne
+  /// dans la maquette, il n'est plus atteignable depuis la
+  /// Comptabilité.
+  Widget _ongletEtats() {
+    final service = _serviceCompta;
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        28 + MediaQuery.paddingOf(context).bottom,
+      ),
+      children: [
+        _CarteLignesCompta(
+          enfants: [
+            _LigneCompta(
+              pastille: const Icon(
+                Icons.menu,
+                size: 18,
+                color: Color(0xFFB47B17),
+              ),
+              titre: tr('Journal comptable'),
+              sousTitre: tr('Écritures en partie double & grand livre'),
+              trailing: const _ChevronMaquette(),
+              onTap: () => _aller(context, PageComptaJournal(service: service)),
+            ),
+            _LigneCompta(
+              pastille: const Icon(
+                Icons.balance_outlined,
+                size: 18,
+                color: Color(0xFFB47B17),
+              ),
+              titre: tr('Bilan et résultats'),
+              sousTitre: tr('Synthèse financière OBNL et flux nets'),
+              trailing: const _ChevronMaquette(),
+              onTap: () => _aller(context, PageComptaEtats(service: service)),
+            ),
+            _LigneCompta(
+              pastille: const Icon(
+                Icons.file_download_outlined,
+                size: 18,
+                color: Color(0xFFB47B17),
+              ),
+              titre: tr('Rapports & Export CSV'),
+              sousTitre: tr('Télécharger le relevé comptable complet'),
+              trailing: const _ChevronMaquette(),
+              onTap: () =>
+                  _aller(context, PageComptaRapports(service: service)),
+            ),
+            _LigneCompta(
+              pastille: const Icon(
+                Icons.shield_outlined,
+                size: 18,
+                color: Color(0xFFB47B17),
+              ),
+              titre: tr('Rôles & Audit'),
+              sousTitre: tr('Traçabilité des validations et clôtures'),
+              trailing: const _ChevronMaquette(),
+              onTap: () => _aller(context, PageComptaAdmin(service: service)),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Carte de synthèse de la Comptabilité unifiée, maquette :
+/// libellé puis valeur JetBrains Mono 16,8 px w800 encre,
+/// pastille d'action sous la valeur, rayon 16, bordure
+/// #E5E9F0, ombre. Le tap ouvre l'historique ou la file.
+class _CarteSynthese extends StatelessWidget {
+  const _CarteSynthese({
+    required this.libelle,
+    required this.valeur,
+    required this.onTap,
+    this.pastille,
+  });
+  final String libelle;
+  final String valeur;
+  final VoidCallback onTap;
+
+  /// Pastille d'action sous la valeur, maquette 1er déc. 2026,
+  /// report : texte or #B47B17 sur pastille gris bleu #EEF2F9,
+  /// même action que la carte, le statut reste dans le libellé
+  /// et le chiffre.
+  final String? pastille;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Card(
+        elevation: 0,
+        color: Colors.white,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: Color(0xFFE5E9F0)),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr(libelle),
+                  style: const TextStyle(
+                    fontSize: 13.1,
+                    color: _grisTitreDense,
+                  ),
+                ),
+                Text(
+                  valeur,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'JetBrains Mono',
+                    fontSize: 16.8,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+                if (pastille != null) ...[
+                  const SizedBox(height: 7),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEEF2F9),
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: Text(
+                      tr(pastille!),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFFB47B17),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Mois en cours en français, maquette : « Novembre 2026 »
+/// pour le mois de novembre, le mois courant sinon. Les noms
+/// de mois passent par tr(), traduits dans _en.
+String _moisEnCours() {
+  const mois = [
+    'janvier',
+    'février',
+    'mars',
+    'avril',
+    'mai',
+    'juin',
+    'juillet',
+    'août',
+    'septembre',
+    'octobre',
+    'novembre',
+    'décembre',
+  ];
+  final d = DateTime.now();
+  return '${tr(mois[d.month - 1])} ${d.year}';
+}
+
+/// Chevron d'une ligne de la maquette, 20 px, argent #8FA3BC.
+class _ChevronMaquette extends StatelessWidget {
+  const _ChevronMaquette();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Icon(
+      Icons.chevron_right,
+      size: 20,
+      color: Color(0xFF8FA3BC),
+    );
+  }
+}
+
+/// Glyphe texte d'une pastille de la maquette, « + », « F ».
+class _GlyphePastille extends StatelessWidget {
+  const _GlyphePastille(this.glyphe);
+  final String glyphe;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      glyphe,
+      style: const TextStyle(
+        fontSize: 18,
+        fontWeight: FontWeight.w700,
+        color: Color(0xFFB47B17),
+      ),
+    );
+  }
+}
+
+/// Pastille ambre de comptage de la maquette, fond #fef3c7,
+/// texte #b45309.
+class _PastilleAmbre extends StatelessWidget {
+  const _PastilleAmbre(this.texte);
+  final String texte;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFEF3C7),
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Text(
+        texte,
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+          color: Color(0xFFB45309),
+        ),
+      ),
+    );
+  }
+}
+
+/// Ligne de la maquette : pastille 36 px rayon 10 bordurée,
+/// icône ou glyphe 18 px or #B47B17, titre 14,7 px w700,
+/// sous-titre 12,5 px #64748B, chevron ou pastille à droite,
+/// padding 11/14, hauteur minimale 54 px.
+class _LigneCompta extends StatelessWidget {
+  const _LigneCompta({
+    required this.pastille,
+    required this.titre,
+    this.sousTitre,
+    this.trailing,
+    this.onTap,
+    this.titreWidget,
+  });
+  final Widget pastille;
+  final String titre;
+  final String? sousTitre;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  /// Titre riche (titre + pastille ou plage sur la même ligne),
+  /// écrans 7 et 8 : remplace le texte simple quand il est fourni.
+  final Widget? titreWidget;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEEF2F9),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFE5E9F0)),
+                ),
+                child: pastille,
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    titreWidget ??
+                        Text(
+                          titre,
+                          style: const TextStyle(
+                            fontSize: 14.7,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                    if (sousTitre != null)
+                      Text(
+                        sousTitre!,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: _grisTitreDense,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (trailing != null) ...[
+                const SizedBox(width: 11),
+                trailing!,
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Carte de lignes de la maquette, rayon 16, bordure
+/// #E5E9F0, ombre, séparateur pleine largeur entre lignes.
+class _CarteLignesCompta extends StatelessWidget {
+  const _CarteLignesCompta({required this.enfants});
+  final List<Widget> enfants;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 0,
+      color: Colors.white,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFFE5E9F0)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < enfants.length; i++) ...[
+            if (i > 0) const Divider(height: 1, color: Color(0xFFE5E9F0)),
+            enfants[i],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// État vide dans une carte bordurée, maquette : texte gris
+/// 14,7 px, padding 16/14.
+class _CarteVide extends StatelessWidget {
+  const _CarteVide(this.texte);
+  final String texte;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 0,
+      color: Colors.white,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFFE5E9F0)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+        child: Text(
+          texte,
+          style: const TextStyle(fontSize: 14.7, color: _grisTitreDense),
+        ),
+      ),
+    );
+  }
+}
+
+/// Historique complet des paiements, ouvert depuis la carte
+/// Historique de la Comptabilité ou les cartes Confirmé et
+/// Refusés 72h. Recherche, puces de filtre, liste, bouton
+/// Réintégrer sur les lignes refusées et export CSV :
+/// tout vivait dans l'onglet Encaissements, maquette
+/// 1er déc. 2026.
+class PageHistoriqueCompta extends StatefulWidget {
+  const PageHistoriqueCompta({
+    super.key,
+    required this.service,
+    this.filtreInitial,
+  });
+  final ServiceT18 service;
+  final String? filtreInitial;
+
+  @override
+  State<PageHistoriqueCompta> createState() => _PageHistoriqueComptaState();
+}
+
+class _PageHistoriqueComptaState extends State<PageHistoriqueCompta> {
+  String? _filtreStatut;
+  final _recherche = TextEditingController();
+  var _filtreRecherche = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _filtreStatut = widget.filtreInitial;
+    _charger();
+  }
+
+  @override
+  void dispose() {
+    _recherche.dispose();
+    super.dispose();
+  }
+
+  Future<void> _charger() async {
+    await widget.service.chargerPaiementsTous(statut: _filtreStatut);
+    if (mounted) setState(() {});
   }
 
   List<PaiementAdmin> get _historiqueVisible {
@@ -570,71 +1801,6 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
         .toList();
   }
 
-  /// Objectif de don, 9 points, point 6 : création ou
-  /// modification par la structure, la jauge se met à jour.
-  Future<void> _modifierObjectif() async {
-    final libelle =
-        TextEditingController(text: (_objectif?['libelle'] ?? '').toString());
-    final cible = TextEditingController(
-      text: (_objectif?['cible_fcfa'] as num?)?.toString() ?? '',
-    );
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Objectif de don'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: libelle,
-              decoration: const InputDecoration(
-                labelText: 'Libellé',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: cible,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Objectif en FCFA',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Enregistrer'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
-    final montant = int.tryParse(cible.text.trim());
-    if (libelle.text.trim().isEmpty || montant == null || montant <= 0) {
-      _message(context, 'Indiquez un libellé et un objectif en FCFA.');
-      return;
-    }
-    try {
-      final id = (_objectif?['id'] ?? '').toString();
-      if (id.isEmpty) {
-        await api.creerObjectifDon(libelle.text.trim(), montant);
-      } else {
-        await api.modifierObjectifDon(id, libelle.text.trim(), montant);
-      }
-      _message(context, 'Objectif enregistré.');
-      _charger();
-    } on ApiException catch (e) {
-      _message(context, e.message);
-    }
-  }
-
   /// Export CSV de la comptabilité, 9 points, point 6.
   Future<void> _exporterCsv() async {
     await downloadBytesFile(
@@ -642,109 +1808,171 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
       utf8.encode(widget.service.exporterPaiementsCsv()),
       'text/csv',
     );
-    if (mounted) _message(context, 'Export fait.');
+    if (mounted) _message(context, tr('Export fait.'));
   }
 
-  /// Flux financier du mois, correction de suivi 27 nov. 2026 :
-  /// les chiffres ne vivent plus ici, seulement dans l'Espace
-  /// structure. Vert pour les entrées, rouge pour les dépenses,
-  /// par établissement.
-  List<Widget> _fluxFinancier(
-    ServiceT18 service,
-    ComptabiliteAdmin? compta,
-  ) {
-    final enfants = <Widget>[];
-    if (compta != null) {
-      final totaux = compta.totaux;
-      final entrees = (totaux['entrees'] as num?)?.toInt() ?? 0;
-      final depenses = (totaux['depenses'] as num?)?.toInt() ?? 0;
-      final solde = (totaux['solde'] as num?)?.toInt() ?? 0;
-      final max = entrees > depenses ? entrees : depenses;
-      enfants.add(const _TitreBloc('Flux financier'));
-      enfants.add(
-        _BarreFlux(
-          libelle: 'Entrées',
-          montant: entrees,
-          max: max,
-          couleur: const Color(0xFF15803D),
-        ),
-      );
-      enfants.add(
-        _BarreFlux(
-          libelle: 'Dépenses',
-          montant: depenses,
-          max: max,
-          couleur: const Color(0xFFB91C1C),
-        ),
-      );
-      enfants.add(
-        _Ligne(titre: 'Solde', sousTitre: formaterFcfa(solde)),
-      );
-      final parEtab = <String, (int, int)>{};
-      for (final ligne in compta.lignes) {
-        final nom = (ligne['etablissement'] ?? '').toString().trim();
-        final cle = nom.isEmpty ? 'Structure' : nom;
-        final montant = (ligne['montant_fcfa'] as num?)?.toInt() ?? 0;
-        final (e, d) = parEtab[cle] ?? (0, 0);
-        parEtab[cle] = ligne['categorie'] == 'depense'
-            ? (e, d + montant)
-            : (e + montant, d);
-      }
-      if (parEtab.length > 1) {
-        enfants.add(const _TitreBloc('Par établissement'));
-        for (final entree in parEtab.entries) {
-          enfants.add(
-            _Ligne(
-              titre: entree.key,
-              sousTitre:
-                  'Entrées ${formaterFcfa(entree.value.$1)} · Dépenses ${formaterFcfa(entree.value.$2)}',
+  /// Réintégration d'un paiement refusé, lot scanner 29 nov.
+  /// 2026 : il revient en attente, à valider ensuite.
+  Future<void> _reintegrer(PaiementAdmin p) async {
+    final ok = await widget.service.reintegrerPaiement(p.id);
+    if (!mounted) return;
+    _message(
+      context,
+      ok ? tr('Paiement réintégré, à valider.') : tr('Réintégration impossible.'),
+    );
+    if (ok) _charger();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _themeBoutonsLot(
+      context,
+      PageAdmin(
+        titre: tr('Historique complet & Export CSV'),
+        enfant: ListView(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            28 + MediaQuery.paddingOf(context).bottom,
+          ),
+          children: [
+            TextField(
+              controller: _recherche,
+              decoration: InputDecoration(
+                hintText: tr('Rechercher une transaction…'),
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+                suffixIcon: const Icon(Icons.search),
+              ),
+              onChanged: (v) => setState(() => _filtreRecherche = v),
             ),
-          );
-        }
-      }
-    }
-    return enfants;
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final (valeur, libelle) in [
+                  (null, 'Tous'),
+                  ('en_attente', 'En attente'),
+                  ('confirme', 'Confirmés'),
+                  ('refuse', 'Refusés'),
+                ])
+                  ChoiceChip(
+                    label: Text(tr(libelle)),
+                    selected: _filtreStatut == valeur,
+                    onSelected: (_) {
+                      _filtreStatut = valeur;
+                      _charger();
+                    },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (_historiqueVisible.isEmpty)
+              _CarteVide(tr('Aucun paiement dans cet état.'))
+            else
+              for (final p in _historiqueVisible)
+                _Ligne(
+                  titre: '${tr(p.libelle)} · ${formaterFcfa(p.montantFcfa)}',
+                  sousTitre: [
+                    tr(p.libelleStatut),
+                    if (p.nomMembre.isNotEmpty) p.nomMembre,
+                    if (p.reference.isNotEmpty) p.reference,
+                    if (p.creeLe != null) afficherDate(p.creeLe!),
+                  ].join(' · '),
+                  trailing: p.statut == 'refuse'
+                      ? OutlinedButton(
+                          onPressed: () => _reintegrer(p),
+                          child: Text(tr('Réintégrer')),
+                        )
+                      : null,
+                ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: _exporterCsv,
+              icon: const Icon(Icons.file_download_outlined),
+              label: Text(tr('Exporter la comptabilité (CSV)')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// File des paiements en attente, ouverte par la carte
+/// À valider de la Comptabilité. Tout valider, Valider,
+/// Refuser vivaient dans l'onglet Encaissements, maquette
+/// 1er déc. 2026. La file de validation des dépenses en
+/// double validation reste dans PageComptaValidations,
+/// ouverte par « Validations en attente » des Opérations.
+class PageFileValidation extends StatefulWidget {
+  const PageFileValidation({super.key, required this.service});
+  final ServiceT18 service;
+
+  @override
+  State<PageFileValidation> createState() => _PageFileValidationState();
+}
+
+class _PageFileValidationState extends State<PageFileValidation> {
+  var _charge = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _charger();
+  }
+
+  Future<void> _charger() async {
+    await widget.service.chargerPaiementsEnAttente();
+    if (mounted) setState(() => _charge = true);
   }
 
   Future<void> _valider(PaiementAdmin p) async {
     final reference = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Valider ce paiement'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${p.libelle} · ${formaterFcfa(p.montantFcfa)}'
-              '${p.nomMembre.isNotEmpty ? ' · ${p.nomMembre}' : ''}',
+      builder: (context) => _themeBoutonsLot(
+          context,
+          AlertDialog(
+            title: Text(tr('Valider ce paiement')),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${tr(p.libelle)} · ${formaterFcfa(p.montantFcfa)}'
+                  '${p.nomMembre.isNotEmpty ? ' · ${p.nomMembre}' : ''}',
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: reference,
+                  decoration: InputDecoration(
+                    labelText: tr('Référence Wave (facultatif)'),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  tr('La facture est émise par le serveur après validation.'),
+                  style: const TextStyle(fontSize: 13, color: Colors.black54),
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: reference,
-              decoration: const InputDecoration(
-                labelText: 'Référence Wave (facultatif)',
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: Text(tr('Annuler')),
               ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'La facture est émise par le serveur après validation.',
-              style: TextStyle(fontSize: 13, color: Colors.black54),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Valider'),
-          ),
-        ],
-      ),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: Text(tr('Valider')),
+              ),
+            ],
+          )),
     );
     if (ok != true) return;
     final valide = await widget.service.validerPaiement(
@@ -755,437 +1983,162 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
     if (!mounted) return;
     _message(
       context,
-      valide ? 'Paiement validé.' : 'Validation impossible.',
+      valide ? tr('Paiement validé.') : tr('Validation impossible.'),
     );
-    if (valide) setState(() {});
+    if (valide) _charger();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final service = widget.service;
-    final compta = service.comptabilite;
-    final totaux = service.totauxPaiements;
-    return PageAdmin(
-      titre: 'Comptabilité',
-      enfant: !_charge
-          ? const Center(child: CircularProgressIndicator())
-          : Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-                  child: Row(
-                    children: [
-                      _CarteSynthese(
-                        libelle: 'Confirmé',
-                        valeur: formaterFcfa(
-                          (totaux['total_confirme'] as num?)?.toInt() ?? 0,
-                        ),
-                        onTap: () => _filtrer('confirme'),
-                      ),
-                      const SizedBox(width: 12),
-                      _CarteSynthese(
-                        libelle: 'À valider',
-                        valeur: '${service.paiementsEnAttente.length}',
-                        onTap: () => _filtrer('en_attente'),
-                      ),
-                      const SizedBox(width: 12),
-                      _CarteSynthese(
-                        libelle: 'Refusés 72h',
-                        valeur: '${_refuses.length}',
-                        onTap: () => _filtrer('refuse'),
-                      ),
-                    ],
-                  ),
-                ),
-                TabBar(
-                  controller: _controleurOnglets,
-                  labelColor: PaletteNouvelle.bleuNuit,
-                  unselectedLabelColor: Colors.black54,
-                  indicatorColor: PaletteNouvelle.or,
-                  tabs: const [
-                    Tab(text: 'Encaissements'),
-                    Tab(text: 'Opérations'),
-                    Tab(text: 'États & PDF'),
-                  ],
-                ),
-                Expanded(
-                  child: TabBarView(
-                    controller: _controleurOnglets,
-                    children: [
-                      _ongletEncaissements(service, compta),
-                      _ongletOperations(),
-                      _ongletEtats(),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-    );
-  }
-
-  /// Une carte de synthèse ouvre l'onglet Encaissements avec
-  /// le filtre voulu.
-  void _filtrer(String statut) {
-    _filtreStatut = statut;
-    _controleurOnglets.animateTo(0);
-    _charger();
-  }
-
-  void _aller(BuildContext context, Widget page) {
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
-  }
-
-  /// Encaissements, vue unifiée 28 nov. 2026 : le contenu de
-  /// l'ancienne Comptabilité simple, flux, objectif de don,
-  /// refusés 72h, à valider, historique avec recherche et
-  /// scanner QR, export CSV. Les chiffres vivent seulement
-  /// dans l'Espace structure, pas ici.
-  Widget _ongletEncaissements(
-    ServiceT18 service,
-    ComptabiliteAdmin? compta,
-  ) {
-    return RefreshIndicator(
-      onRefresh: _charger,
-      child: ListView(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          16,
-          20,
-          32 + MediaQuery.paddingOf(context).bottom,
-        ),
-        children: [
-          ..._fluxFinancier(service, compta),
-          const _TitreBloc('Dons'),
-          if (_objectif == null || _objectif?['actif'] != true)
-            _Ligne(
-              titre: 'Aucun objectif de don.',
-              trailing: FilledButton(
-                onPressed: _modifierObjectif,
-                child: const Text('Créer'),
-              ),
-            )
-          else ...[
-            _Ligne(
-              titre: (_objectif?['libelle'] ?? '').toString(),
-              sousTitre:
-                  '${formaterFcfa((_objectif?['collecte_fcfa'] as num?)?.toInt() ?? 0)} collectés sur ${formaterFcfa((_objectif?['cible_fcfa'] as num?)?.toInt() ?? 0)} · ${(_objectif?['pourcentage'] as num?)?.toInt() ?? 0} %',
-              trailing: TextButton(
-                onPressed: _modifierObjectif,
-                child: const Text('Modifier'),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: LinearProgressIndicator(
-                value:
-                    (((_objectif?['pourcentage'] as num?)?.toDouble() ?? 0) /
-                            100)
-                        .clamp(0, 1),
-                backgroundColor: Colors.black12,
-                color: PaletteNouvelle.or,
-                minHeight: 8,
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
-          ],
-          const _TitreBloc('Refusés'),
-          const Text(
-            'Supprimés automatiquement après 72 heures.',
-            style: TextStyle(color: Colors.black54, fontSize: 13),
-          ),
-          const SizedBox(height: 8),
-          if (_refuses.isEmpty)
-            const _Vide('Aucun paiement refusé.')
-          else
-            for (final p in _refuses)
-              _Ligne(
-                titre: '${p.libelle} · ${formaterFcfa(p.montantFcfa)}',
-                sousTitre: [
-                  p.libelleStatut,
-                  if (p.nomMembre.isNotEmpty) p.nomMembre,
-                  if (p.creeLe != null) afficherDate(p.creeLe!),
-                ].join(' · '),
-              ),
-          const _TitreBloc('À valider'),
-          if (service.paiementsEnAttente.isEmpty)
-            const _Vide('Aucun paiement en attente.')
-          else
-            for (final p in service.paiementsEnAttente)
-              _Ligne(
-                titre: '${p.libelle} · ${formaterFcfa(p.montantFcfa)}',
-                sousTitre: [
-                  if (p.nomMembre.isNotEmpty) p.nomMembre,
-                  if (p.matricule.isNotEmpty) p.matricule,
-                  if (p.moyen.isNotEmpty) p.moyen,
-                  if (p.creeLe != null) afficherDate(p.creeLe!),
-                ].join(' · '),
-                trailing: FilledButton(
-                  onPressed: () => _valider(p),
-                  child: const Text('Valider'),
-                ),
-              ),
-          const _TitreBloc('Historique'),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _recherche,
-                  decoration: InputDecoration(
-                    hintText: 'Rechercher une transaction…',
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
-                    ),
-                    suffixIcon: const Icon(Icons.search),
-                  ),
-                  onChanged: (v) => setState(() => _filtreRecherche = v),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton(
-                tooltip: 'Scanner un QR',
-                icon: const Icon(Icons.qr_code_scanner_outlined),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => PageScannerPresence(service: service),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final (valeur, libelle) in [
-                (null, 'Tous'),
-                ('en_attente', 'En attente'),
-                ('confirme', 'Confirmés'),
-                ('refuse', 'Refusés'),
-              ])
-                ChoiceChip(
-                  label: Text(libelle),
-                  selected: _filtreStatut == valeur,
-                  onSelected: (_) {
-                    _filtreStatut = valeur;
-                    _charger();
-                  },
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (_historiqueVisible.isEmpty)
-            const _Vide('Aucun paiement dans cet état.')
-          else
-            for (final p in _historiqueVisible)
-              _Ligne(
-                titre: '${p.libelle} · ${formaterFcfa(p.montantFcfa)}',
-                sousTitre: [
-                  p.libelleStatut,
-                  if (p.nomMembre.isNotEmpty) p.nomMembre,
-                  if (p.reference.isNotEmpty) p.reference,
-                  if (p.creeLe != null) afficherDate(p.creeLe!),
-                ].join(' · '),
-              ),
-          const SizedBox(height: 16),
-          OutlinedButton.icon(
-            onPressed: _exporterCsv,
-            icon: const Icon(Icons.file_download_outlined),
-            label: const Text('Exporter la comptabilité (CSV)'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Opérations : les sections du module complet qui créent
-  /// ou suivent une opération, nouvelle opération, double
-  /// validation, transactions, trésorerie, budgets,
-  /// départements, multi-devises.
-  Widget _ongletOperations() {
-    final service = _serviceCompta;
-    final sections = [
-      (
-        'Nouvelle opération',
-        'Recette ou dépense, avec justificatif',
-        LucideIcons.plus,
-        () => PageComptaNouvelle(service: service),
-      ),
-      (
-        'Validations',
-        'Double validation des dépenses',
-        LucideIcons.checkCheck,
-        () => PageComptaValidations(service: service),
-      ),
-      (
-        'Transactions',
-        'Historique, recherche, détail complet',
-        LucideIcons.arrowLeftRight,
-        () => PageComptaTransactions(service: service),
-      ),
-      (
-        'Trésorerie',
-        'Comptes, rapprochement, transferts',
-        LucideIcons.wallet,
-        () => PageComptaTresorerie(service: service),
-      ),
-      (
-        'Budgets',
-        'Prévu, engagé, payé, disponible',
-        LucideIcons.chartPie,
-        () => PageComptaBudgets(service: service),
-      ),
-      (
-        'Départements',
-        'Fiches, responsable, solde analytique',
-        LucideIcons.building2,
-        () => PageComptaDepartements(service: service),
-      ),
-      (
-        'Multi-devises',
-        'Taux, référence CAD, convertisseur',
-        LucideIcons.coins,
-        () => PageComptaDevises(service: service),
-      ),
-    ];
-    return _grilleSections(sections);
-  }
-
-  /// États & PDF : les sections du module complet qui
-  /// arrêtent les comptes, tableau de bord, journal, bilan,
-  /// rapports, rôles, audit et réglages.
-  Widget _ongletEtats() {
-    final service = _serviceCompta;
-    final sections = [
-      (
-        'Tableau de bord',
-        'Recettes, dépenses, trésorerie, alertes',
-        LucideIcons.layoutDashboard,
-        () => PageComptaTableauBord(service: service),
-      ),
-      (
-        'Journal comptable',
-        'Partie double, plan, grand livre, balance',
-        LucideIcons.bookOpen,
-        () => PageComptaJournal(service: service),
-      ),
-      (
-        'Bilan et résultats',
-        'Bilan OBNL, résultat, trésorerie',
-        LucideIcons.landmark,
-        () => PageComptaEtats(service: service),
-      ),
-      (
-        'Rapports',
-        'PDF et Excel, période et devise',
-        LucideIcons.download,
-        () => PageComptaRapports(service: service),
-      ),
-      (
-        'Rôles, audit, réglages',
-        'Droits, journal, paramètres, clôture',
-        LucideIcons.settings,
-        () => PageComptaAdmin(service: service),
-      ),
-    ];
-    return _grilleSections(sections);
-  }
-
-  /// Grille des sections du module complet, même carte que
-  /// l'ancien accueil de la Comptabilité complète.
-  Widget _grilleSections(
-    List<(String, String, IconData, Widget Function())> sections,
-  ) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-      children: [
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio: 1.35,
-          ),
-          itemCount: sections.length,
-          itemBuilder: (context, i) {
-            final s = sections[i];
-            return ComptaCarte(
-              onTap: () => _aller(context, s.$4()),
-              enfant: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(s.$3, size: 22, color: const Color(0xFF8A6A12)),
-                  const SizedBox(height: 8),
-                  Text(
-                    s.$1,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    s.$2,
-                    style:
-                        const TextStyle(fontSize: 12, color: Colors.black54),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
-      ],
-    );
-  }
-}
-
-/// Carte de synthèse de la Comptabilité unifiée, 28 nov. 2026 :
-/// une valeur, un libellé, un tap qui filtre l'historique.
-class _CarteSynthese extends StatelessWidget {
-  const _CarteSynthese({
-    required this.libelle,
-    required this.valeur,
-    required this.onTap,
-  });
-  final String libelle;
-  final String valeur;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Card(
-        color: Colors.white,
-        margin: EdgeInsets.zero,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
+  /// Refus d'un paiement en attente, avec motif, lot scanner
+  /// 29 nov. 2026. La route existait, elle n'était branchée nulle part.
+  Future<void> _refuser(PaiementAdmin p) async {
+    final motif = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => _themeBoutonsLot(
+          context,
+          AlertDialog(
+            title: Text(tr('Refuser ce paiement')),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  valeur,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontFamily: 'Cinzel',
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: PaletteNouvelle.bleuNuit,
-                  ),
+                  '${tr(p.libelle)} · ${formaterFcfa(p.montantFcfa)}'
+                  '${p.nomMembre.isNotEmpty ? ' · ${p.nomMembre}' : ''}',
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  libelle,
-                  style: const TextStyle(fontSize: 12, color: Colors.black54),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: motif,
+                  maxLines: 2,
+                  decoration: InputDecoration(
+                    labelText: tr('Motif (facultatif)'),
+                    border: const OutlineInputBorder(),
+                  ),
                 ),
               ],
             ),
-          ),
-        ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: Text(tr('Annuler')),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: Text(tr('Refuser')),
+              ),
+            ],
+          )),
+    );
+    if (ok != true) return;
+    final refuse = await widget.service.refuserPaiement(
+      p.id,
+      motif: motif.text.trim().isEmpty ? null : motif.text.trim(),
+    );
+    if (!mounted) return;
+    _message(context, refuse ? tr('Paiement refusé.') : tr('Refus impossible.'));
+    if (refuse) _charger();
+  }
+
+  /// Tout valider, lot scanner 29 nov. 2026 : le serveur valide
+  /// les paiements en attente un par un, chacun avec son audit.
+  Future<void> _toutValider() async {
+    final nombre = widget.service.paiementsEnAttente.length;
+    if (nombre == 0) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => _themeBoutonsLot(
+          context,
+          AlertDialog(
+            title: Text(tr('Tout valider')),
+            content: Text('${tr('Valider les')} $nombre ${tr('paiements en attente ?')}'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: Text(tr('Annuler')),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: Text(tr('Tout valider')),
+              ),
+            ],
+          )),
+    );
+    if (ok != true) return;
+    final resultat = await widget.service.toutValiderPaiements();
+    if (!mounted) return;
+    if (resultat == null) {
+      _message(context, tr('Validation impossible.'));
+      return;
+    }
+    final valides = (resultat['valides'] as num?)?.toInt() ?? 0;
+    final echecs = (resultat['echecs'] as List?)?.length ?? 0;
+    _message(
+      context,
+      echecs > 0
+          ? '$valides ${tr('paiements validés,')} $echecs ${tr('en échec.')}'
+          : '$valides ${tr('paiements validés.')}',
+    );
+    _charger();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enAttente = widget.service.paiementsEnAttente;
+    return _themeBoutonsLot(
+      context,
+      PageAdmin(
+        titre: tr('À valider'),
+        enfant: !_charge
+            ? const Center(child: CircularProgressIndicator())
+            : ListView(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  16,
+                  16,
+                  28 + MediaQuery.paddingOf(context).bottom,
+                ),
+                children: [
+                  if (enAttente.isNotEmpty) ...[
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: FilledButton.icon(
+                        onPressed: _toutValider,
+                        icon: const Icon(Icons.check_circle_outlined),
+                        label: Text('${tr('Tout valider')} (${enAttente.length})'),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  if (enAttente.isEmpty)
+                    _CarteVide(tr('Aucun paiement en attente.'))
+                  else
+                    for (final p in enAttente)
+                      _Ligne(
+                        titre:
+                            '${tr(p.libelle)} · ${formaterFcfa(p.montantFcfa)}',
+                        sousTitre: [
+                          if (p.nomMembre.isNotEmpty) p.nomMembre,
+                          if (p.matricule.isNotEmpty) p.matricule,
+                          if (p.moyen.isNotEmpty) p.moyen,
+                          if (p.creeLe != null) afficherDate(p.creeLe!),
+                        ].join(' · '),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TextButton(
+                              onPressed: () => _refuser(p),
+                              child: Text(tr('Refuser')),
+                            ),
+                            const SizedBox(width: 4),
+                            FilledButton(
+                              onPressed: () => _valider(p),
+                              child: Text(tr('Valider')),
+                            ),
+                          ],
+                        ),
+                      ),
+                ],
+              ),
       ),
     );
   }
@@ -1223,46 +2176,50 @@ class _PageDetailCotisationsAdminState
   Widget build(BuildContext context) {
     final service = widget.service;
     final totaux = service.totauxCotisations;
-    return PageAdmin(
-      titre: 'Cotisations',
-      enfant: !_charge
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _charger,
-              child: ListView(
-                padding: EdgeInsets.fromLTRB(20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
-                children: [
-                  const _TitreBloc('Totaux'),
-                  _Ligne(
-                    titre: 'Confirmé',
-                    sousTitre: formaterFcfa(
-                      (totaux['total_confirme'] as num?)?.toInt() ?? 0,
-                    ),
-                  ),
-                  _Ligne(
-                    titre: 'En attente',
-                    sousTitre: formaterFcfa(
-                      (totaux['total_en_attente'] as num?)?.toInt() ?? 0,
-                    ),
-                  ),
-                  const _TitreBloc('Paiements'),
-                  if (service.paiementsCotisations.isEmpty)
-                    const _Vide('Aucune cotisation.')
-                  else
-                    for (final p in service.paiementsCotisations)
-                      _Ligne(
-                        titre:
-                            '${p.libelle} · ${formaterFcfa(p.montantFcfa)}',
-                        sousTitre: [
-                          p.libelleStatut,
-                          if (p.nomMembre.isNotEmpty) p.nomMembre,
-                          if (p.matricule.isNotEmpty) p.matricule,
-                          if (p.creeLe != null) afficherDate(p.creeLe!),
-                        ].join(' · '),
+    return _themeBoutonsLot(
+      context,
+      PageAdmin(
+        titre: tr('Cotisations'),
+        enfant: !_charge
+            ? const Center(child: CircularProgressIndicator())
+            : RefreshIndicator(
+                onRefresh: _charger,
+                child: ListView(
+                  padding: EdgeInsets.fromLTRB(
+                      20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
+                  children: [
+                    _TitreBloc(tr('Totaux'), gris: true),
+                    _Ligne(
+                      titre: tr('Confirmé'),
+                      sousTitre: formaterFcfa(
+                        (totaux['total_confirme'] as num?)?.toInt() ?? 0,
                       ),
-                ],
+                    ),
+                    _Ligne(
+                      titre: tr('En attente'),
+                      sousTitre: formaterFcfa(
+                        (totaux['total_en_attente'] as num?)?.toInt() ?? 0,
+                      ),
+                    ),
+                    _TitreBloc(tr('Paiements'), gris: true),
+                    if (service.paiementsCotisations.isEmpty)
+                      _Vide(tr('Aucune cotisation.'))
+                    else
+                      for (final p in service.paiementsCotisations)
+                        _Ligne(
+                          titre:
+                              '${p.libelle} · ${formaterFcfa(p.montantFcfa)}',
+                          sousTitre: [
+                            p.libelleStatut,
+                            if (p.nomMembre.isNotEmpty) p.nomMembre,
+                            if (p.matricule.isNotEmpty) p.matricule,
+                            if (p.creeLe != null) afficherDate(p.creeLe!),
+                          ].join(' · '),
+                        ),
+                  ],
+                ),
               ),
-            ),
+      ),
     );
   }
 }
@@ -1280,11 +2237,10 @@ class GrilleChiffresAdmin extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, contraintes) {
-        final largeur =
-            (contraintes.maxWidth - Grille.tuile) / 2;
+        final largeur = (contraintes.maxWidth - 10) / 2;
         return Wrap(
-          spacing: Grille.tuile,
-          runSpacing: Grille.tuile,
+          spacing: 10,
+          runSpacing: 10,
           children: [
             for (var index = 0; index < chiffres.length; index++)
               SizedBox(
@@ -1311,11 +2267,15 @@ class _CarteChiffre extends StatelessWidget {
     return Card(
       color: Colors.white,
       margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFFE5E9F0)),
+      ),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
@@ -1323,18 +2283,18 @@ class _CarteChiffre extends StatelessWidget {
               Text(
                 chiffre.valeur,
                 style: const TextStyle(
-                  fontFamily: 'Cinzel',
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: PaletteNouvelle.bleuNuit,
+                  fontFamily: 'JetBrains Mono',
+                  fontSize: 21.6,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF0F172A),
                 ),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 3),
               Text(
-                chiffre.libelle,
+                tr(chiffre.libelle),
                 style: const TextStyle(
-                  fontSize: 12,
-                  color: Colors.black54,
+                  fontSize: 13.1,
+                  color: _grisTitreDense,
                 ),
               ),
             ],
@@ -1345,91 +2305,72 @@ class _CarteChiffre extends StatelessWidget {
   }
 }
 
-/// Barre du flux financier : libellé, montant en couleur,
-/// barre proportionnelle au plus grand des deux.
-class _BarreFlux extends StatelessWidget {
-  const _BarreFlux({
-    required this.libelle,
-    required this.montant,
-    required this.max,
-    required this.couleur,
-  });
-  final String libelle;
-  final int montant;
-  final int max;
-  final Color couleur;
-
-  @override
-  Widget build(BuildContext context) {
-    final ratio = max <= 0 ? 0.0 : montant / max;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                libelle,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              Text(
-                formaterFcfa(montant),
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: couleur,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: ratio,
-              minHeight: 8,
-              backgroundColor: Colors.black12,
-              valueColor: AlwaysStoppedAnimation(couleur),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// 2. Publier une actualité, un seul outil, correction de
 /// suivi 27 nov. 2026 : texte, audio ou vidéo selon le choix,
 /// établissement, programmation. L'audio revient, il existait
 /// dans la version précédente.
 class PagePublierActualite extends StatefulWidget {
-  const PagePublierActualite({super.key, required this.service});
+  const PagePublierActualite({super.key, required this.service, this.aModifier});
   final ServiceT18 service;
+
+  /// Actualité à modifier, ou brouillon à reprendre : le
+  /// formulaire est prérempli, le titre d'écran reste
+  /// « Publier une actualité », le bouton devient
+  /// « Enregistrer les modifications ». Null en création.
+  final ActualiteAdmin? aModifier;
 
   @override
   State<PagePublierActualite> createState() => _PagePublierActualiteState();
 }
 
-class _PagePublierActualiteState extends State<PagePublierActualite> {
+class _PagePublierActualiteState extends State<PagePublierActualite>
+    with SingleTickerProviderStateMixin {
   final _formulaire = GlobalKey<FormState>();
+  late final _controleurOnglets = TabController(length: 2, vsync: this);
   final _titre = TextEditingController();
   final _texte = TextEditingController();
   final _lien = TextEditingController();
   final _lieu = TextEditingController();
+  // Audio, studio 29 nov. 2026, maquette : orateur et durée.
+  final _orateur = TextEditingController();
+  final _duree = TextEditingController();
+  // Tarif et affiche du camp, maquette 1er déc. 2026 : visibles
+  // quand l'événement part au Camp. Le serveur ne les stocke
+  // pas, ils vivent dans le formulaire et l'aperçu.
+  final _tarif = TextEditingController();
+  String? _afficheNom;
+  // Destination, maquette 1er déc. 2026 : les options changent
+  // selon le format, le libellé devient « Événement » pour un
+  // événement. Le serveur ne la stocke pas, elle vit dans le
+  // formulaire et l'aperçu.
+  String _destination = 'Fil d’actualités';
+  bool get _enModification => widget.aModifier != null;
   String _mode = 'texte';
   String? _etablissementId;
   DateTime? _programmeeLe;
   DateTime? _dateEvenement;
+  // Horaire de l'événement, maquette 29 nov. 2026 : l'heure se
+  // combine à la date, aucune colonne nouvelle côté serveur.
+  TimeOfDay? _heureEvenement;
+  var _inscriptionEnLigne = false;
   List<int>? _audioOctets;
   String? _audioNom;
   List<int>? _imageOctets;
   String? _imageNom;
+  // Vidéo, studio 29 nov. 2026, maquette : fichier MP4 importé
+  // et miniature, téléversés à la publication.
+  List<int>? _videoOctets;
+  String? _videoNom;
+  List<int>? _miniatureOctets;
+  String? _miniatureNom;
   String _categorie = 'Actualité';
   String _audience = 'tous';
   var _epingle = false;
   var _notifier = true;
   var _enCours = false;
+  // Enregistrement audio, même magnétophone que la messagerie.
+  EnregistreurAudioRecord? _enregistreur;
+  var _enregistrementEnCours = false;
 
   static const _categories = [
     'Actualité',
@@ -1451,14 +2392,161 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
   void initState() {
     super.initState();
     widget.service.chargerEtablissements();
+    _chargerBrouillons();
+    final aModifier = widget.aModifier;
+    if (aModifier != null) _prefill(aModifier);
+  }
+
+  /// Brouillons, maquette 1er déc. 2026 : la liste des
+  /// actualités est rechargée, l'onglet ne garde que les
+  /// brouillons, avec son compteur.
+  Future<void> _chargerBrouillons() async {
+    await widget.service.chargerActualitesAdmin();
+    if (mounted) setState(() {});
+  }
+
+  List<ActualiteAdmin> get _brouillons => [
+        for (final a in widget.service.actualitesAdmin)
+          if (a.brouillon) a,
+      ];
+
+  /// Préremplit tous les champs portés par le modèle, en
+  /// modification comme en reprise de brouillon. Le format
+  /// audio ou vidéo ne se retrouve pas dans le modèle, un
+  /// événement se reconnaît à sa date.
+  void _prefill(ActualiteAdmin a) {
+    _titre.text = a.titre;
+    _texte.text = a.texte;
+    _categorie = _categories.contains(a.categorie) ? a.categorie : 'Actualité';
+    _audience =
+        _audiences.any((e) => e.$1 == a.audience) ? a.audience : 'tous';
+    _epingle = a.epingle;
+    _notifier = a.notifier;
+    _etablissementId = a.etablissementId.isEmpty ? null : a.etablissementId;
+    _programmeeLe = a.programmeeLe;
+    _lieu.text = a.lieuEvenement ?? '';
+    final date = a.dateEvenement;
+    if (date != null) {
+      _mode = 'evenement';
+      _dateEvenement = DateTime(date.year, date.month, date.day);
+      if (date.hour != 0 || date.minute != 0) {
+        _heureEvenement = TimeOfDay(hour: date.hour, minute: date.minute);
+      }
+    } else {
+      _mode = 'texte';
+    }
+    _destination = _destinationParDefaut(_mode);
+  }
+
+  /// Options de Destination par format, maquette 1er déc. 2026.
+  static List<String> _optionsDestination(String mode) => switch (mode) {
+        'audio' => const ['Annonce audio', 'Enseignement', 'Actualité'],
+        'video' => const [
+            'Fil d’actualités',
+            'Accueil',
+            'Camp',
+            'Accueil et fil',
+          ],
+        'evenement' => const [
+            'Camp',
+            'Veillée',
+            'Retraite',
+            'Conférence',
+            'Culte spécial',
+          ],
+        _ => const [
+            'Fil d’actualités',
+            'Accueil',
+            'Accueil et fil',
+            'Camp',
+          ],
+      };
+
+  static String _destinationParDefaut(String mode) =>
+      _optionsDestination(mode).first;
+
+  /// Validation commune à la publication et à la modification.
+  bool _valide() {
+    if (_mode == 'evenement' && _dateEvenement == null) {
+      _message(context, tr('Choisis la date de l’événement.'));
+      return false;
+    }
+    return _formulaire.currentState!.validate();
+  }
+
+  /// Enregistrement des modifications, maquette 1er déc. 2026 :
+  /// mise à jour en place, mêmes champs que la création, sauf
+  /// l'établissement, que l'endpoint de mise à jour ne prend
+  /// pas, et le tarif, l'affiche et la destination, que le
+  /// serveur ne stocke pas.
+  Future<void> _enregistrerModification() async {
+    final aModifier = widget.aModifier;
+    if (aModifier == null || !_valide()) return;
+    setState(() => _enCours = true);
+    String? imageId;
+    if (_imageOctets != null) {
+      try {
+        imageId = await api.uploadImageBytes(
+          _imageOctets!,
+          _imageNom ?? 'couverture',
+        );
+      } catch (_) {
+        if (mounted) {
+          setState(() => _enCours = false);
+          _message(context, tr('Téléversement de l’image impossible.'));
+        }
+        return;
+      }
+    }
+    final ok = await widget.service.modifierActualite(
+      aModifier.id,
+      titre: _titre.text.trim(),
+      texte: _texte.text.trim(),
+      programmeeLe: _programmeeLe,
+      annulerProgrammation:
+          aModifier.programmeeLe != null && _programmeeLe == null,
+      categorie: _categorie,
+      audience: _audience,
+      epingle: _epingle,
+      notifier: _notifier,
+      dateEvenement: _mode == 'evenement' ? _dateEvenementComplete : null,
+      lieuEvenement:
+          _mode == 'evenement' ? _lieu.text.trim() : null,
+      imageId: imageId,
+    );
+    if (!mounted) return;
+    setState(() => _enCours = false);
+    _message(
+      context,
+      ok ? tr('Actualité modifiée.') : tr('Modification impossible.'),
+    );
+    if (ok) Navigator.of(context).pop();
+  }
+
+  /// Texte de confirmation par format et destination, maquette
+  /// 1er déc. 2026.
+  String _textePublication() {
+    if (_mode == 'audio') {
+      if (_destination == 'Annonce audio') return tr('Annonce audio publiée.');
+      if (_destination == 'Enseignement') return tr('Enseignement audio publié.');
+      return tr('Audio publié dans les actualités.');
+    }
+    if (_mode == 'video') return tr('Capsule vidéo publiée.');
+    if (_mode == 'evenement') return '$_destination publié.';
+    return tr('Actualité publiée.');
   }
 
   @override
   void dispose() {
+    _controleurOnglets.dispose();
     _titre.dispose();
     _texte.dispose();
     _lien.dispose();
     _lieu.dispose();
+    _orateur.dispose();
+    _duree.dispose();
+    _tarif.dispose();
+    _enregistreur?.liberer();
     super.dispose();
   }
 
@@ -1472,7 +2560,7 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
     final fichier = result.files.single;
     final octets = fichier.bytes;
     if (octets == null || octets.isEmpty) {
-      _message(context, 'Impossible de lire ce fichier.');
+      _message(context, tr('Impossible de lire ce fichier.'));
       return;
     }
     setState(() {
@@ -1493,17 +2581,395 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
     final fichier = result.files.single;
     final octets = fichier.bytes;
     if (octets == null || octets.isEmpty) {
-      _message(context, 'Impossible de lire ce fichier.');
+      _message(context, tr('Impossible de lire ce fichier.'));
       return;
     }
     if (octets.length > 5 * 1024 * 1024) {
-      _message(context, 'Image trop lourde, 5 Mo maximum.');
+      _message(context, tr('Image trop lourde, 5 Mo maximum.'));
       return;
     }
     setState(() {
       _imageOctets = octets;
       _imageNom = fichier.name;
     });
+  }
+
+  /// Formats du studio, maquette 29 nov. 2026 : le format se
+  /// choisit par tiroir, pas par onglets segmentés.
+  static const _formats = [
+    ('texte', 'Actualité texte', 'Un texte avec image, épinglé ou non.'),
+    ('audio', 'Message audio', 'Un fichier importé ou enregistré.'),
+    ('video', 'Capsule vidéo', 'Un lien ou un fichier MP4.'),
+    ('evenement', 'Événement', 'Une date, un horaire, un lieu.'),
+  ];
+
+  static const _iconesFormats = {
+    'texte': Icons.article_outlined,
+    'audio': Icons.mic_outlined,
+    'video': Icons.videocam_outlined,
+    'evenement': Icons.event_outlined,
+  };
+
+  String get _libelleFormat {
+    for (final f in _formats) {
+      if (f.$1 == _mode) return f.$2;
+    }
+    return 'Actualité texte';
+  }
+
+  Future<void> _choisirFormat() async {
+    final choix = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            Text(
+              tr('Choisir un format'),
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 8),
+            for (final f in _formats)
+              ListTile(
+                leading: Icon(
+                  _iconesFormats[f.$1],
+                  color: PaletteNouvelle.bleuNuit,
+                ),
+                title: Text(tr(f.$2)),
+                trailing: f.$1 == _mode
+                    ? const Icon(Icons.check, color: PaletteNouvelle.orFonce)
+                    : null,
+                onTap: () => Navigator.of(context).pop(f.$1),
+              ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                8,
+                16,
+                8 + MediaQuery.paddingOf(context).bottom,
+              ),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(tr('Fermer')),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choix != null && choix != _mode && mounted) {
+      setState(() {
+        _mode = choix;
+        final options = _optionsDestination(choix);
+        if (!options.contains(_destination)) {
+          _destination = options.first;
+        }
+      });
+    }
+  }
+
+  /// Affiche du camp, maquette 1er déc. 2026 : même limite que
+  /// l'image de couverture, 5 Mo.
+  Future<void> _choisirAffiche() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp'],
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty || !mounted) return;
+    final fichier = result.files.single;
+    final octets = fichier.bytes;
+    if (octets == null || octets.isEmpty) {
+      _message(context, tr('Impossible de lire ce fichier.'));
+      return;
+    }
+    if (octets.length > 5 * 1024 * 1024) {
+      _message(context, tr('Image trop lourde, 5 Mo maximum.'));
+      return;
+    }
+    setState(() {
+      _afficheNom = fichier.name;
+    });
+  }
+
+  /// Bouton galerie unique, maquette 1er déc. 2026 : le libellé
+  /// change selon le format, la cible aussi.
+  String get _libelleGalerie => switch (_mode) {
+        'audio' => tr('Image de couverture'),
+        'video' => tr('Importer la vidéo'),
+        _ => tr('Ajouter une photo'),
+      };
+
+  String? get _nomGalerie =>
+      _mode == 'video' ? _videoNom : _imageNom;
+
+  Future<void> _choisirGalerie() async {
+    if (_mode == 'video') {
+      await _choisirVideo();
+    } else {
+      await _choisirImage();
+    }
+  }
+
+  void _retirerGalerie() {
+    setState(() {
+      if (_mode == 'video') {
+        _videoOctets = null;
+        _videoNom = null;
+      } else {
+        _imageOctets = null;
+        _imageNom = null;
+      }
+    });
+  }
+
+  /// Publication d'un brouillon, maquette 1er déc. 2026 : le
+  /// brouillon sort tel quel, message de publication.
+  Future<void> _publierBrouillon(ActualiteAdmin a) async {
+    final publie = await widget.service.modifierActualite(
+      a.id,
+      brouillon: false,
+    );
+    if (!mounted) return;
+    _message(
+      context,
+      publie ? tr('Actualité publiée.') : tr('Publication impossible.'),
+    );
+    if (publie) _chargerBrouillons();
+  }
+
+  /// Reprendre un brouillon, maquette 1er déc. 2026 : le
+  /// formulaire se préremplit, l'onglet Créer s'ouvre.
+  void _reprendre(ActualiteAdmin a) {
+    setState(() => _prefill(a));
+    _controleurOnglets.animateTo(0);
+  }
+
+  /// Suppression d'un brouillon, maquette 1er déc. 2026 :
+  /// feuille « Supprimer ce brouillon ? », pas de dialogue.
+  Future<void> _supprimerBrouillon(ActualiteAdmin a) async {
+    final ok = await _feuilleSuppression(
+      context,
+      titre: tr('Supprimer ce brouillon ?'),
+      nom: a.titre,
+    );
+    if (!ok || !mounted) return;
+    final supprime = await widget.service.supprimerActualite(a.id);
+    if (!mounted) return;
+    _message(
+      context,
+      supprime ? tr('Brouillon supprimé.') : tr('Suppression impossible.'),
+    );
+    if (supprime) _chargerBrouillons();
+  }
+
+  /// Aperçu en feuille, maquette 1er déc. 2026 : Voir, Retour,
+  /// Publier. En modification, le bouton devient
+  /// « Enregistrer les modifications ».
+  Future<void> _voir() async {
+    final publier = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            8,
+            20,
+            16 + MediaQuery.paddingOf(context).bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                tr('Aperçu avant publication'),
+                style: const TextStyle(fontWeight: FontWeight.w800),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              _ApercuActualite(
+                mode: _mode,
+                titre: _titre.text.trim(),
+                texte: _texte.text.trim(),
+                audioNom: _audioNom,
+                lien: _lien.text.trim(),
+                categorie: _categorie,
+                imageNom: _estActualite ? _imageNom : null,
+                dateEvenement:
+                    _mode == 'evenement' ? _dateEvenementComplete : null,
+                lieuEvenement:
+                    _mode == 'evenement' ? _lieu.text.trim() : null,
+                orateur: _mode == 'audio' ? _orateur.text.trim() : null,
+                duree: _mode == 'audio' ? _duree.text.trim() : null,
+                videoNom: _mode == 'video' ? _videoNom : null,
+                miniatureNom: _mode == 'video' ? _miniatureNom : null,
+                inscriptionEnLigne:
+                    _mode == 'evenement' ? _inscriptionEnLigne : false,
+                diffusion: _ligneDiffusion,
+                tarif: _mode == 'evenement' && _destination == 'Camp'
+                    ? _tarif.text.trim()
+                    : null,
+                afficheNom: _mode == 'evenement' && _destination == 'Camp'
+                    ? _afficheNom
+                    : null,
+                enFeuille: true,
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(context).pop(false),
+                      child: Text(tr('Retour')),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 2,
+                    child: FilledButton(
+                      onPressed: _enCours
+                          ? null
+                          : () => Navigator.of(context).pop(true),
+                      child: Text(
+                        _enModification
+                            ? tr('Enregistrer les modifications')
+                            : tr('Publier'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (publier == true && mounted) _publier();
+  }
+
+  /// Ligne de diffusion de l'aperçu, maquette 1er déc. 2026 :
+  /// établissement · audience · destination.
+  String get _ligneDiffusion {
+    final etablissement = _etablissementId == null
+        ? tr('Structure')
+        : widget.service.etablissements
+                .where((e) => e.id == _etablissementId)
+                .firstOrNull
+                ?.nom ??
+            tr('Structure');
+    final audience = tr(_audiences
+            .where((a) => a.$1 == _audience)
+            .firstOrNull
+            ?.$2 ??
+        'Tous les membres');
+    return '$etablissement · $audience · $_destination';
+  }
+
+  /// Enregistrement audio, maquette 29 nov. 2026 : le même
+  /// magnétophone que la messagerie, micro demandé au moment
+  /// voulu, jamais à l'avance. La durée mesurée remplit le
+  /// champ Durée, l'orateur reste à saisir.
+  Future<void> _enregistrerAudio() async {
+    if (_enregistrementEnCours) {
+      final son = await _enregistreur?.arreter();
+      if (!mounted) return;
+      setState(() => _enregistrementEnCours = false);
+      if (son == null) return;
+      final extension = switch (son.mime) {
+        'audio/webm' => 'webm',
+        'audio/mpeg' => 'mp3',
+        'audio/ogg' => 'ogg',
+        'audio/vnd.wave' || 'audio/x-wav' => 'wav',
+        _ => 'm4a',
+      };
+      setState(() {
+        _audioOctets = son.octets;
+        _audioNom = 'enregistrement.$extension';
+        _duree.text = formaterDureeMagnetophone(
+          Duration(milliseconds: son.dureeMs),
+        );
+      });
+      return;
+    }
+    final enregistreur = _enregistreur ??= EnregistreurAudioRecord();
+    final demarre = await enregistreur.demarrer();
+    if (!mounted) return;
+    if (!demarre) {
+      _message(
+        context,
+        enregistreur.derniereErreur ??
+            tr('Enregistrement impossible, vérifie le micro.'),
+      );
+      return;
+    }
+    setState(() => _enregistrementEnCours = true);
+  }
+
+  /// Import MP4, maquette 29 nov. 2026 : 25 Mo maximum, limite
+  /// du serveur, comme les vidéos des stories. Le téléversement
+  /// a lieu à la publication, pas avant.
+  Future<void> _choisirVideo() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['mp4'],
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty || !mounted) return;
+    final fichier = result.files.single;
+    final octets = fichier.bytes;
+    if (octets == null || octets.isEmpty) {
+      _message(context, tr('Impossible de lire ce fichier.'));
+      return;
+    }
+    if (octets.length > 25 * 1024 * 1024) {
+      _message(context, tr('Vidéo trop lourde, 25 Mo maximum.'));
+      return;
+    }
+    setState(() {
+      _videoOctets = octets;
+      _videoNom = fichier.name;
+    });
+  }
+
+  /// Miniature de la capsule vidéo, maquette 29 nov. 2026 :
+  /// même limite que l'image de couverture, 5 Mo.
+  Future<void> _choisirMiniature() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp'],
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty || !mounted) return;
+    final fichier = result.files.single;
+    final octets = fichier.bytes;
+    if (octets == null || octets.isEmpty) {
+      _message(context, tr('Impossible de lire ce fichier.'));
+      return;
+    }
+    if (octets.length > 5 * 1024 * 1024) {
+      _message(context, tr('Image trop lourde, 5 Mo maximum.'));
+      return;
+    }
+    setState(() {
+      _miniatureOctets = octets;
+      _miniatureNom = fichier.name;
+    });
+  }
+
+  /// Date de l'événement avec son horaire, maquette 29 nov.
+  /// 2026 : l'heure se combine à la date, le serveur stocke
+  /// déjà un horodatage.
+  DateTime? get _dateEvenementComplete {
+    final d = _dateEvenement;
+    if (d == null) return null;
+    final h = _heureEvenement;
+    if (h == null) return d;
+    return DateTime(d.year, d.month, d.day, h.hour, h.minute);
   }
 
   /// Entoure la sélection de marqueurs, **gras** ou _italique_,
@@ -1514,8 +2980,11 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
     final debut = selection.isValid ? selection.start : texte.length;
     final fin = selection.isValid ? selection.end : texte.length;
     final choisi = texte.substring(debut, fin);
-    final nouveau =
-        texte.substring(0, debut) + avant + choisi + apres + texte.substring(fin);
+    final nouveau = texte.substring(0, debut) +
+        avant +
+        choisi +
+        apres +
+        texte.substring(fin);
     _texte.value = TextEditingValue(
       text: nouveau,
       selection:
@@ -1542,14 +3011,14 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
     setState(() {});
   }
 
-  Future<void> _publier({required bool brouillon}) async {
-    // Salve 28 nov. 2026 : validation par champ, l'erreur
-    // s'affiche sous le champ, plus seulement par message.
-    if (_mode == 'evenement' && _dateEvenement == null) {
-      _message(context, 'Choisis la date de l’événement.');
+  Future<void> _publier() async {
+    if (_enModification) {
+      await _enregistrerModification();
       return;
     }
-    if (!_formulaire.currentState!.validate()) return;
+    // Salve 28 nov. 2026 : validation par champ, l'erreur
+    // s'affiche sous le champ, plus seulement par message.
+    if (!_valide()) return;
     setState(() => _enCours = true);
     var ok = false;
     if (_mode == 'texte' || _mode == 'evenement') {
@@ -1563,7 +3032,7 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
         } catch (_) {
           if (mounted) {
             setState(() => _enCours = false);
-            _message(context, 'Téléversement de l’image impossible.');
+            _message(context, tr('Téléversement de l’image impossible.'));
           }
           return;
         }
@@ -1576,11 +3045,11 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
         programmeeLe: _programmeeLe,
         categorie: _categorie,
         epingle: _epingle,
-        brouillon: brouillon,
+        brouillon: false,
         audience: _audience,
-        dateEvenement: _mode == 'evenement' ? _dateEvenement : null,
-        lieuEvenement:
-            _mode == 'evenement' ? _lieu.text.trim() : null,
+        dateEvenement: _mode == 'evenement' ? _dateEvenementComplete : null,
+        lieuEvenement: _mode == 'evenement' ? _lieu.text.trim() : null,
+        inscriptionEnLigne: _mode == 'evenement' ? _inscriptionEnLigne : null,
         notifier: _notifier,
       );
     } else if (_mode == 'audio') {
@@ -1593,7 +3062,7 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
         if (audioId == null) {
           if (mounted) {
             setState(() => _enCours = false);
-            _message(context, 'Téléversement de l’audio impossible.');
+            _message(context, tr('Téléversement de l’audio impossible.'));
           }
           return;
         }
@@ -1602,171 +3071,790 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
         titre: _titre.text.trim(),
         texte: _texte.text.trim().isEmpty ? null : _texte.text.trim(),
         audioId: audioId,
-        lienAudio:
-            _lien.text.trim().isEmpty ? null : _lien.text.trim(),
+        lienAudio: _lien.text.trim().isEmpty ? null : _lien.text.trim(),
         etablissementId: _etablissementId,
         programmeeLe: _programmeeLe,
+        categorie: _categorie,
+        audience: _audience,
+        epingle: _epingle,
+        brouillon: false,
+        notifier: _notifier,
+        orateur: _orateur.text.trim().isEmpty ? null : _orateur.text.trim(),
+        duree: _duree.text.trim().isEmpty ? null : _duree.text.trim(),
       );
     } else {
+      // Capsule vidéo, maquette 29 nov. 2026 : un fichier MP4
+      // importé se téléverse et devient le lien, la miniature
+      // se téléverse comme une image.
+      var lienVideo = _lien.text.trim();
+      if (_videoOctets != null) {
+        final videoId = await widget.service.televerserVideo(
+          _videoOctets!,
+          _videoNom ?? 'video.mp4',
+        );
+        if (videoId == null) {
+          if (mounted) {
+            setState(() => _enCours = false);
+            _message(context, tr('Téléversement de la vidéo impossible.'));
+          }
+          return;
+        }
+        lienVideo = '/fichiers/$videoId';
+      }
+      String? miniatureId;
+      if (_miniatureOctets != null) {
+        try {
+          miniatureId = await api.uploadImageBytes(
+            _miniatureOctets!,
+            _miniatureNom ?? 'miniature',
+          );
+        } catch (_) {
+          if (mounted) {
+            setState(() => _enCours = false);
+            _message(context, tr('Téléversement de la miniature impossible.'));
+          }
+          return;
+        }
+      }
       ok = await widget.service.publierCarteVideo(
         titre: _titre.text.trim(),
-        explication:
-            _texte.text.trim().isEmpty ? null : _texte.text.trim(),
-        lienVideo: _lien.text.trim(),
+        explication: _texte.text.trim().isEmpty ? null : _texte.text.trim(),
+        lienVideo: lienVideo,
         etablissementId: _etablissementId,
         programmeeLe: _programmeeLe,
+        miniatureId: miniatureId,
+        categorie: _categorie,
+        audience: _audience,
+        epingle: _epingle,
+        brouillon: false,
+        notifier: _notifier,
       );
     }
     if (!mounted) return;
     setState(() => _enCours = false);
     _message(
       context,
-      ok
-          ? (brouillon ? 'Brouillon enregistré.' : 'Actualité publiée.')
-          : 'Publication impossible.',
+      ok ? _textePublication() : tr('Publication impossible.'),
     );
     if (ok) Navigator.of(context).pop();
   }
 
+  /// Onglet Brouillons, maquette 1er déc. 2026 : cartes
+  /// compactes, pastille du format, « Modifié le » quand le
+  /// serveur porte une date, Reprendre et Publier.
+  Widget _listeBrouillons() {
+    final brouillons = _brouillons;
+    if (brouillons.isEmpty) {
+      return ListView(
+        padding: EdgeInsets.fromLTRB(
+            20, 20, 20, 32 + MediaQuery.paddingOf(context).bottom),
+        children: [
+          Card(
+            elevation: 0,
+            color: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: const BorderSide(color: Color(0xFFE5E9F0)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Text(tr('Aucun brouillon pour le moment.')),
+            ),
+          ),
+        ],
+      );
+    }
+    return ListView.builder(
+      padding: EdgeInsets.fromLTRB(
+          20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
+      itemCount: brouillons.length,
+      itemBuilder: (context, index) => _carteBrouillon(brouillons[index]),
+    );
+  }
+
+  Widget _carteBrouillon(ActualiteAdmin a) {
+    // La date « Modifié le » n'existe pas côté serveur : elle
+    // ne s'affiche que si le modèle porte une date, jamais
+    // inventée.
+    final modifieLe = a.publieeLe ?? a.programmeeLe;
+    final estEvenement = a.dateEvenement != null;
+    return Card(
+      elevation: 0,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFFE5E9F0)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEEF2F9),
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: Text(
+                    tr(estEvenement ? 'Événement' : 'Actualité texte'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: PaletteNouvelle.bleuNuit,
+                    ),
+                  ),
+                ),
+                const Spacer(),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      if (modifieLe != null)
+                        Text(
+                          '${tr('Modifié le')} ${afficherDate(modifieLe)}',
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.black54,
+                          ),
+                        ),
+                      Text(
+                        tr('Supprimé automatiquement après 10 jours'),
+                        textAlign: TextAlign.end,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.black54,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close, size: 20),
+                  onPressed: () => _supprimerBrouillon(a),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              a.titre,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            if (a.texte.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                a.texte,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, color: Colors.black54),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton(
+                  onPressed: () => _reprendre(a),
+                  child: Text(tr('Reprendre')),
+                ),
+                OutlinedButton(
+                  onPressed: () => _publierBrouillon(a),
+                  child: Text(tr('Publier')),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return PageAdmin(
-      titre: 'Publier une actualité',
-      enfant: Form(
-        key: _formulaire,
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(20, 20, 20, 32 + MediaQuery.paddingOf(context).bottom),
-          children: [
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'texte', label: Text('Texte')),
-                ButtonSegment(value: 'audio', label: Text('Audio')),
-                ButtonSegment(value: 'video', label: Text('Vidéo')),
-                ButtonSegment(value: 'evenement', label: Text('Événement')),
+    final brouillons = _brouillons;
+    return _themeBoutonsLot(
+      context,
+      PageAdmin(
+        titre: tr('Publier une actualité'),
+        bas: PreferredSize(
+          preferredSize: const Size.fromHeight(62),
+          child: Container(
+            height: 62,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: _ongletsPilule(
+              controleur: _controleurOnglets,
+              onglets: [
+                Tab(text: tr('Créer')),
+                Tab(text: '${tr('Brouillons')} (${brouillons.length})'),
               ],
-              selected: {_mode},
-              onSelectionChanged: (v) => setState(() {
-                _mode = v.first;
-              }),
             ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _titre,
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                labelText: 'Titre *',
-                helperText: 'Le titre s’affiche dans la liste des actualités.',
-                border: OutlineInputBorder(),
-              ),
-              validator: (v) =>
-                  (v ?? '').trim().isEmpty ? 'Le titre est obligatoire.' : null,
-            ),
-            const SizedBox(height: 12),
-            if (_estActualite)
+          ),
+        ),
+        enfant: TabBarView(
+          controller: _controleurOnglets,
+          children: [
+            _formulaireCreation(),
+            _listeBrouillons(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Formulaire de création, maquette 1er déc. 2026 : carte
+  /// compositeur, galerie, blocs par format, puis Diffusion.
+  Widget _formulaireCreation() {
+    return Form(
+      key: _formulaire,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(
+            20, 20, 20, 32 + MediaQuery.paddingOf(context).bottom),
+        children: [
+              // Carte compositeur, maquette 1er déc. 2026 : avatar
+              // CP et compte officiel, format, texte, galerie,
+              // blocs par format.
+              Card(
+                elevation: 0,
+                color: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: const BorderSide(color: Color(0xFFE5E9F0)),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
               Row(
                 children: [
-                  OutlinedButton(
-                    onPressed: () => _entourer('**', '**'),
-                    child: const Text('Gras'),
+                  Container(
+                    width: 36,
+                    height: 36,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: PaletteNouvelle.bleuNuit,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: const Color(0xB3D4A11E),
+                        width: 1.5,
+                      ),
+                    ),
+                    child: const Text(
+                      'CP',
+                      style: TextStyle(
+                        fontFamily: 'Cinzel',
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFE5C158),
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 8),
-                  OutlinedButton(
-                    onPressed: () => _entourer('_', '_'),
-                    child: const Text('Italique'),
-                  ),
-                  const SizedBox(width: 8),
-                  OutlinedButton(
-                    onPressed: _insererListe,
-                    child: const Text('Liste'),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'CONNEXION PROPHÉTIQUE',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        Text(
+                          tr('Compte officiel de la structure'),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Colors.black54,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
-            if (_estActualite) const SizedBox(height: 12),
-            TextFormField(
-              controller: _texte,
-              onChanged: (_) => setState(() {}),
-              maxLines: _mode == 'video' ? 3 : 6,
-              maxLength: _estActualite ? 5000 : null,
-              decoration: InputDecoration(
-                labelText: _mode == 'video'
-                    ? 'Explication (facultatif)'
-                    : _mode == 'audio'
-                        ? 'Texte (facultatif)'
-                        : 'Texte *',
-                helperText: _mode == 'texte' || _mode == 'evenement'
-                    ? 'Le texte de l’actualité.'
-                    : 'Un court texte d’accompagnement, si besoin.',
-                border: const OutlineInputBorder(),
+              const SizedBox(height: 10),
+              // Format de publication, maquette 29 nov. 2026 : un
+              // tiroir, pas des onglets segmentés.
+              OutlinedButton(
+                onPressed: _choisirFormat,
+                child: Row(
+                  children: [
+                    Icon(_iconesFormats[_mode]),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(tr(_libelleFormat))),
+                    Text(tr('Choisir')),
+                    const Icon(Icons.keyboard_arrow_down),
+                  ],
+                ),
               ),
-              validator: (v) => _mode == 'texte' || _mode == 'evenement'
-                  ? (v ?? '').trim().isEmpty
-                      ? 'Le texte est obligatoire.'
-                      : null
-                  : null,
-            ),
-            if (_mode == 'audio') ...[
+              const SizedBox(height: 16),
+              if (_estActualite)
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => _entourer('**', '**'),
+                        child: Text(tr('Gras'),
+                            overflow: TextOverflow.ellipsis),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => _entourer('_', '_'),
+                        child: Text(tr('Italique'),
+                            overflow: TextOverflow.ellipsis),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: _insererListe,
+                        child: Text(tr('Liste'),
+                            overflow: TextOverflow.ellipsis),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text('${_texte.text.length} / 5 000'),
+                  ],
+                ),
+              if (_estActualite) const SizedBox(height: 12),
+              if (_mode == 'texte' || _mode == 'evenement')
+                TextFormField(
+                  controller: _texte,
+                  onChanged: (_) => setState(() {}),
+                  maxLines: 6,
+                  maxLength: 5000,
+                  buildCounter: (context,
+                          {required currentLength,
+                          required isFocused,
+                          maxLength}) =>
+                      null,
+                  decoration: InputDecoration(
+                    hintText: tr('Écris ton actualité ici…'),
+                    border: const OutlineInputBorder(),
+                  ),
+                  validator: (v) => (v ?? '').trim().isEmpty
+                      ? tr('Le texte est obligatoire.')
+                      : null,
+                ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
-                onPressed: _choisirAudio,
-                icon: const Icon(Icons.audio_file_outlined),
-                label: Text(
-                  _audioNom ?? 'Choisir un fichier audio',
+                onPressed: _choisirGalerie,
+                icon: const Icon(Icons.image_outlined),
+                label: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _libelleGalerie,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const Icon(Icons.keyboard_arrow_right, size: 18),
+                  ],
                 ),
               ),
-              if (_audioNom != null)
-                TextButton(
-                  onPressed: () => setState(() {
-                    _audioOctets = null;
-                    _audioNom = null;
-                  }),
-                  child: const Text('Retirer le fichier'),
+              if (_nomGalerie != null) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Icon(Icons.image_outlined, size: 16),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        _nomGalerie!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close, size: 20),
+                      onPressed: _retirerGalerie,
+                    ),
+                  ],
                 ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _lien,
-                decoration: const InputDecoration(
-                  labelText: 'Lien audio (facultatif, sans fichier)',
-                  helperText: 'Un fichier audio ou un lien, au choix.',
-                  border: OutlineInputBorder(),
+              ],
+              if (_mode == 'audio') ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _choisirAudio,
+                        icon: const Icon(Icons.audio_file_outlined),
+                        label: Text(
+                          _audioNom ?? tr('Importer audio'),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _enCours ? null : _enregistrerAudio,
+                        icon: Icon(
+                          _enregistrementEnCours
+                              ? Icons.stop
+                              : Icons.mic_outlined,
+                          color: _enregistrementEnCours ? Colors.red : null,
+                        ),
+                        label: Text(
+                          _enregistrementEnCours ? tr('Arrêter') : tr('Enregistrer'),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                validator: (v) =>
-                    _audioOctets == null && (v ?? '').trim().isEmpty
-                        ? 'Choisis un fichier audio ou un lien.'
-                        : null,
+                if (_audioNom != null)
+                  TextButton(
+                    onPressed: () => setState(() {
+                      _audioOctets = null;
+                      _audioNom = null;
+                    }),
+                    child: Text(tr('Retirer le fichier')),
+                  ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: _orateur,
+                        decoration: InputDecoration(
+                          labelText: tr('Orateur'),
+                          helperText: tr('Par exemple Enseignement.'),
+                          border: const OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextFormField(
+                        controller: _duree,
+                        decoration: InputDecoration(
+                          labelText: tr('Durée'),
+                          helperText: tr('Par exemple 18:30.'),
+                          border: const OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _lien,
+                  decoration: InputDecoration(
+                    labelText: tr('Lien audio (facultatif, sans fichier)'),
+                    helperText: tr('Un fichier audio ou un lien, au choix.'),
+                    border: const OutlineInputBorder(),
+                  ),
+                  validator: (v) =>
+                      _audioOctets == null && (v ?? '').trim().isEmpty
+                          ? tr('Choisis un fichier audio ou un lien.')
+                          : null,
+                ),
+              ],
+              if (_mode == 'video') ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _choisirMiniature,
+                  icon: const Icon(Icons.image_outlined),
+                  label: Text(_miniatureNom ?? tr('Miniature de la vidéo')),
+                ),
+                if (_miniatureNom != null)
+                  TextButton(
+                    onPressed: () => setState(() {
+                      _miniatureOctets = null;
+                      _miniatureNom = null;
+                    }),
+                    child: Text(tr('Retirer la miniature')),
+                  ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _lien,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    labelText: tr('Lien de la vidéo'),
+                    helperText:
+                        tr('Lien complet, par exemple YouTube, ou un fichier MP4.'),
+                    border: const OutlineInputBorder(),
+                  ),
+                  validator: (v) {
+                    final lien = (v ?? '').trim();
+                    if (lien.isEmpty && _videoOctets == null) {
+                      return tr('Choisis un fichier MP4 ou un lien.');
+                    }
+                    if (lien.isNotEmpty &&
+                        !lien.startsWith('http://') &&
+                        !lien.startsWith('https://')) {
+                      return tr('Le lien doit commencer par http:// ou https://.');
+                    }
+                    return null;
+                  },
+                ),
+              ],
+              if (_mode == 'evenement') ...[
+                const SizedBox(height: 12),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(tr('Date *')),
+                  subtitle: Text(
+                    _dateEvenement == null
+                        ? tr('Choisir une date')
+                        : afficherDate(_dateEvenement!),
+                  ),
+                  trailing: _dateEvenement == null
+                      ? TextButton(
+                          onPressed: () async {
+                            final d = await _choisirDate(
+                              context,
+                              DateTime.now(),
+                            );
+                            if (d != null) {
+                              setState(() => _dateEvenement = d);
+                            }
+                          },
+                          child: Text(tr('Choisir')),
+                        )
+                      : TextButton(
+                          onPressed: () =>
+                              setState(() => _dateEvenement = null),
+                          child: Text(tr('Retirer')),
+                        ),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(tr('Horaire')),
+                  subtitle: Text(
+                    _heureEvenement == null
+                        ? tr('Choisir une heure')
+                        : _heureEvenement!.format(context),
+                  ),
+                  trailing: _heureEvenement == null
+                      ? TextButton(
+                          onPressed: () async {
+                            final h = await showTimePicker(
+                              context: context,
+                              initialTime: TimeOfDay.now(),
+                            );
+                            if (h != null) {
+                              setState(() => _heureEvenement = h);
+                            }
+                          },
+                          child: Text(tr('Choisir')),
+                        )
+                      : TextButton(
+                          onPressed: () =>
+                              setState(() => _heureEvenement = null),
+                          child: Text(tr('Retirer')),
+                        ),
+                ),
+                TextFormField(
+                  controller: _lieu,
+                  decoration: InputDecoration(
+                    labelText: tr('Lieu *'),
+                    border: const OutlineInputBorder(),
+                  ),
+                  validator: (v) =>
+                      _mode == 'evenement' && (v ?? '').trim().isEmpty
+                          ? tr('Le lieu est obligatoire.')
+                          : null,
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(tr('Inscription en ligne')),
+                  value: _inscriptionEnLigne,
+                  onChanged: (v) => setState(() => _inscriptionEnLigne = v),
+                ),
+                if (_destination == 'Camp') ...[
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _tarif,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: tr('Tarif'),
+                      hintText: '15 000 FCFA',
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _choisirAffiche,
+                    icon: const Icon(Icons.image_outlined),
+                    label: Text(_afficheNom ?? tr('Affiche')),
+                  ),
+                  if (_afficheNom != null)
+                    TextButton(
+                      onPressed: () => setState(() {
+                        _afficheNom = null;
+                      }),
+                      child: Text(tr('Retirer l’affiche')),
+                    ),
+                ],
+              ],
+              // Fin de la carte compositeur.
+                    ],
+                  ),
+                ),
               ),
-            ],
-            if (_mode == 'video') ...[
-              const SizedBox(height: 12),
+              // Section Diffusion, maquette 1er déc. 2026 : Titre,
+              // Catégorie, Établissement, Audience, Destination,
+              // puis Épingler, Notification push et Programmer.
+              Padding(
+                padding: const EdgeInsets.only(top: 16, bottom: 8, left: 2),
+                child: Text(
+                  tr('Diffusion'),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: _grisTitreDense,
+                  ),
+                ),
+              ),
+              Card(
+                elevation: 0,
+                color: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: const BorderSide(color: Color(0xFFE5E9F0)),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
               TextFormField(
-                controller: _lien,
+                controller: _titre,
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  labelText: 'Lien de la vidéo *',
-                  helperText: 'Lien complet, par exemple YouTube.',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: tr('Titre *'),
+                  border: const OutlineInputBorder(),
                 ),
-                validator: (v) {
-                  final lien = (v ?? '').trim();
-                  if (lien.isEmpty) return 'Le lien de la vidéo est obligatoire.';
-                  if (!lien.startsWith('http://') &&
-                      !lien.startsWith('https://')) {
-                    return 'Le lien doit commencer par http:// ou https://.';
-                  }
-                  return null;
-                },
+                validator: (v) => (v ?? '').trim().isEmpty
+                    ? tr('Le titre est obligatoire.')
+                    : null,
               ),
-            ],
-            if (_mode == 'evenement') ...[
               const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      value: _categorie,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: tr('Catégorie'),
+                        border: const OutlineInputBorder(),
+                      ),
+                      items: [
+                        for (final c in _categories)
+                          DropdownMenuItem(
+                            value: c,
+                            child: Text(tr(c)),
+                          ),
+                      ],
+                      onChanged: (v) =>
+                          setState(() => _categorie = v ?? 'Actualité'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: DropdownButtonFormField<String?>(
+                      value: _etablissementId,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: tr('Établissement'),
+                        border: const OutlineInputBorder(),
+                      ),
+                      items: [
+                        DropdownMenuItem(
+                          value: null,
+                          child: Text(tr('Structure')),
+                        ),
+                        for (final e in widget.service.etablissements)
+                          DropdownMenuItem(value: e.id, child: Text(e.nom)),
+                      ],
+                      onChanged: (v) =>
+                          setState(() => _etablissementId = v),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      value: _audience,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: tr('Audience'),
+                        border: const OutlineInputBorder(),
+                      ),
+                      items: [
+                        for (final a in _audiences)
+                          DropdownMenuItem(
+                            value: a.$1,
+                            child: Text(tr(a.$2)),
+                          ),
+                      ],
+                      onChanged: (v) =>
+                          setState(() => _audience = v ?? 'tous'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      value: _destination,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: tr(
+                          _mode == 'evenement'
+                              ? 'Événement'
+                              : 'Destination',
+                        ),
+                        border: const OutlineInputBorder(),
+                      ),
+                      items: [
+                        for (final d in _optionsDestination(_mode))
+                          DropdownMenuItem(value: d, child: Text(tr(d))),
+                      ],
+                      onChanged: (v) => setState(
+                        () =>
+                            _destination = v ?? _destinationParDefaut(_mode),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(tr('Épingler')),
+                value: _epingle,
+                onChanged: (v) => setState(() => _epingle = v),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(tr('Notification push')),
+                value: _notifier,
+                onChanged: (v) => setState(() => _notifier = v),
+              ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Date de l’événement *'),
+                title: Text(tr('Programmer')),
                 subtitle: Text(
-                  _dateEvenement == null
-                      ? 'Choisir une date'
-                      : afficherDate(_dateEvenement!),
+                  _programmeeLe == null
+                      ? tr('Publication immédiate')
+                      : 'Programmée pour le ${afficherDate(_programmeeLe!)}',
                 ),
-                trailing: _dateEvenement == null
+                trailing: _programmeeLe == null
                     ? TextButton(
                         onPressed: () async {
                           final d = await _choisirDate(
@@ -1774,170 +3862,50 @@ class _PagePublierActualiteState extends State<PagePublierActualite> {
                             DateTime.now(),
                           );
                           if (d != null) {
-                            setState(() => _dateEvenement = d);
+                            setState(() => _programmeeLe = d);
                           }
                         },
-                        child: const Text('Choisir'),
+                        child: Text(tr('Programmer')),
                       )
                     : TextButton(
-                        onPressed: () =>
-                            setState(() => _dateEvenement = null),
-                        child: const Text('Retirer'),
+                        onPressed: () => setState(() => _programmeeLe = null),
+                        child: Text(tr('Retirer')),
                       ),
               ),
-              TextFormField(
-                controller: _lieu,
-                decoration: const InputDecoration(
-                  labelText: 'Lieu *',
-                  border: OutlineInputBorder(),
+                    ],
+                  ),
                 ),
-                validator: (v) => _mode == 'evenement' &&
-                        (v ?? '').trim().isEmpty
-                    ? 'Le lieu est obligatoire.'
-                    : null,
               ),
-            ],
-            if (_estActualite) ...[
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                value: _categorie,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Catégorie',
-                  border: OutlineInputBorder(),
-                ),
-                items: [
-                  for (final c in _categories)
-                    DropdownMenuItem(value: c, child: Text(c)),
-                ],
-                onChanged: (v) => setState(() => _categorie = v ?? 'Actualité'),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                value: _audience,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Audience',
-                  border: OutlineInputBorder(),
-                ),
-                items: [
-                  for (final a in _audiences)
-                    DropdownMenuItem(value: a.$1, child: Text(a.$2)),
-                ],
-                onChanged: (v) => setState(() => _audience = v ?? 'tous'),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: _choisirImage,
-                icon: const Icon(Icons.image_outlined),
-                label: Text(_imageNom ?? 'Image de couverture'),
-              ),
-              if (_imageNom != null)
-                TextButton(
-                  onPressed: () => setState(() {
-                    _imageOctets = null;
-                    _imageNom = null;
-                  }),
-                  child: const Text('Retirer l’image'),
-                ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Épingler en haut du fil'),
-                value: _epingle,
-                onChanged: (v) => setState(() => _epingle = v),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Notification push'),
-                value: _notifier,
-                onChanged: (v) => setState(() => _notifier = v),
-              ),
-            ],
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String?>(
-              value: _etablissementId,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Établissement (facultatif)',
-                helperText: 'Sans choix, l’actualité vaut pour la structure.',
-                border: OutlineInputBorder(),
-              ),
-              items: [
-                const DropdownMenuItem(value: null, child: Text('Structure')),
-                for (final e in widget.service.etablissements)
-                  DropdownMenuItem(value: e.id, child: Text(e.nom)),
-              ],
-              onChanged: (v) => setState(() => _etablissementId = v),
-            ),
-            const SizedBox(height: 12),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Programmation'),
-              subtitle: Text(
-                _programmeeLe == null
-                    ? 'Publication immédiate'
-                    : 'Programmée pour le ${afficherDate(_programmeeLe!)}',
-              ),
-              trailing: _programmeeLe == null
-                  ? TextButton(
-                      onPressed: () async {
-                        final d = await _choisirDate(
-                          context,
-                          DateTime.now(),
-                        );
-                        if (d != null) {
-                          setState(() => _programmeeLe = d);
-                        }
-                      },
-                      child: const Text('Programmer'),
-                    )
-                  : TextButton(
-                      onPressed: () => setState(() => _programmeeLe = null),
-                      child: const Text('Retirer'),
-                    ),
-            ),
-            const SizedBox(height: 16),
-            // Aperçu avant publication, salve 28 nov. 2026.
-            _ApercuActualite(
-              mode: _mode,
-              titre: _titre.text.trim(),
-              texte: _texte.text.trim(),
-              audioNom: _audioNom,
-              lien: _lien.text.trim(),
-              categorie: _estActualite ? _categorie : null,
-              imageNom: _estActualite ? _imageNom : null,
-              dateEvenement: _mode == 'evenement' ? _dateEvenement : null,
-              lieuEvenement:
-                  _mode == 'evenement' ? _lieu.text.trim() : null,
-            ),
-            const SizedBox(height: 16),
-            if (_estActualite)
+              const SizedBox(height: 16),
+              // Voir et Publier, maquette 1er déc. 2026 : Voir
+              // ouvre l'aperçu en feuille, pas de bouton Brouillon.
               Row(
                 children: [
                   Expanded(
-                    child: FilledButton(
-                      onPressed:
-                          _enCours ? null : () => _publier(brouillon: false),
-                      child: Text(_enCours ? 'Publication…' : 'Publier'),
+                    child: OutlinedButton(
+                      onPressed: _enCours ? null : _voir,
+                      child: Text(tr('Voir')),
                     ),
                   ),
                   const SizedBox(width: 12),
-                  OutlinedButton(
-                    onPressed:
-                        _enCours ? null : () => _publier(brouillon: true),
-                    child: const Text('Brouillon'),
+                  Expanded(
+                    flex: 2,
+                    child: FilledButton(
+                      onPressed: _enCours ? null : _publier,
+                      child: Text(
+                        _enCours
+                            ? tr('Publication…')
+                            : _enModification
+                                ? tr('Enregistrer les modifications')
+                                : tr('Publier'),
+                      ),
+                    ),
                   ),
                 ],
-              )
-            else
-              FilledButton(
-                onPressed: _enCours ? null : () => _publier(brouillon: false),
-                child: Text(_enCours ? 'Publication…' : 'Publier'),
               ),
-          ],
-        ),
-      ),
-    );
+            ],
+          ),
+      );
   }
 }
 
@@ -1954,6 +3922,15 @@ class _ApercuActualite extends StatelessWidget {
     this.imageNom,
     this.dateEvenement,
     this.lieuEvenement,
+    this.orateur,
+    this.duree,
+    this.videoNom,
+    this.miniatureNom,
+    this.inscriptionEnLigne = false,
+    this.diffusion,
+    this.tarif,
+    this.afficheNom,
+    this.enFeuille = false,
   });
   final String mode;
   final String titre;
@@ -1964,17 +3941,48 @@ class _ApercuActualite extends StatelessWidget {
   final String? imageNom;
   final DateTime? dateEvenement;
   final String? lieuEvenement;
+  final String? orateur;
+  final String? duree;
+  final String? videoNom;
+  final String? miniatureNom;
+  final bool inscriptionEnLigne;
+
+  /// Ligne de diffusion « Structure · Tous les membres ·
+  /// Destination », feuille d'aperçu, maquette 1er déc. 2026.
+  final String? diffusion;
+
+  /// Tarif du camp, ligne d'événement quand la destination
+  /// est Camp.
+  final String? tarif;
+
+  /// Nom du fichier d'affiche, ligne d'affiche de l'aperçu.
+  final String? afficheNom;
+
+  /// Vrai dans la feuille d'aperçu : en-tête CP et message
+  /// vide de la maquette.
+  final bool enFeuille;
 
   @override
   Widget build(BuildContext context) {
     final media = mode == 'audio'
         ? (audioNom ?? (lien.isEmpty ? '' : lien))
         : mode == 'video'
-            ? lien
+            ? (videoNom ?? lien)
             : '';
+    final dateTexte = dateEvenement == null
+        ? ''
+        : (dateEvenement!.hour == 0 && dateEvenement!.minute == 0)
+            ? afficherDate(dateEvenement!)
+            : '${afficherDate(dateEvenement!)} à ${dateEvenement!.hour.toString().padLeft(2, '0')}:${dateEvenement!.minute.toString().padLeft(2, '0')}';
     final evenement = [
-      if (dateEvenement != null) afficherDate(dateEvenement!),
+      if (dateTexte.isNotEmpty) dateTexte,
       if (lieuEvenement != null && lieuEvenement!.isNotEmpty) lieuEvenement!,
+      if (tarif != null && tarif!.isNotEmpty) tarif!,
+      if (inscriptionEnLigne) tr('Inscription en ligne'),
+    ].join(' · ');
+    final detailsAudio = [
+      if (orateur != null && orateur!.isNotEmpty) orateur!,
+      if (duree != null && duree!.isNotEmpty) duree!,
     ].join(' · ');
     return Container(
       padding: const EdgeInsets.all(12),
@@ -1986,28 +3994,100 @@ class _ApercuActualite extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Aperçu',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              color: PaletteNouvelle.orFonce,
+          if (enFeuille) ...[
+            Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: PaletteNouvelle.bleuNuit,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: const Color(0xB3D4A11E),
+                      width: 1.5,
+                    ),
+                  ),
+                  child: const Text(
+                    'CP',
+                    style: TextStyle(
+                      fontFamily: 'Cinzel',
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFFE5C158),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'CONNEXION PROPHÉTIQUE',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14,
+                        ),
+                      ),
+                      if (diffusion != null)
+                        Text(
+                          diffusion!,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.black54,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (categorie != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFDF8EA),
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: Text(
+                      tr(categorie!),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFFB47B17),
+                      ),
+                    ),
+                  ),
+              ],
             ),
-          ),
-          if (categorie != null) ...[
             const SizedBox(height: 6),
+          ] else ...[
             Text(
-              categorie!,
-              style: const TextStyle(
+              tr('Aperçu'),
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w800,
                 color: PaletteNouvelle.orFonce,
               ),
             ),
+            if (categorie != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                tr(categorie!),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: PaletteNouvelle.orFonce,
+                ),
+              ),
+            ],
+            const SizedBox(height: 6),
           ],
-          const SizedBox(height: 6),
           Text(
-            titre.isEmpty ? 'Titre' : titre,
+            titre.isEmpty ? tr('Titre') : titre,
             style: TextStyle(
               fontWeight: FontWeight.w700,
               color: titre.isEmpty ? Colors.black38 : PaletteNouvelle.bleuNuit,
@@ -2087,6 +4167,82 @@ class _ApercuActualite extends StatelessWidget {
               ],
             ),
           ],
+          if (detailsAudio.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              detailsAudio,
+              style: const TextStyle(
+                fontSize: 13,
+                color: Colors.black54,
+              ),
+            ),
+          ],
+          if (miniatureNom != null) ...[
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                const Icon(
+                  Icons.image_outlined,
+                  size: 16,
+                  color: PaletteNouvelle.bleuNuit,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    miniatureNom!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Colors.black54,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (afficheNom != null) ...[
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                const Icon(
+                  Icons.image_outlined,
+                  size: 16,
+                  color: PaletteNouvelle.bleuNuit,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    afficheNom!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Colors.black54,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (enFeuille &&
+              titre.isEmpty &&
+              texte.isEmpty &&
+              media.isEmpty &&
+              imageNom == null &&
+              miniatureNom == null &&
+              afficheNom == null &&
+              evenement.isEmpty &&
+              detailsAudio.isEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              tr('Rien à afficher pour le moment, ajoutez un titre ou un contenu.'),
+              style: const TextStyle(
+                fontSize: 13,
+                color: Colors.black54,
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -2116,183 +4272,260 @@ class _PageActualitesAdminState extends State<PageActualitesAdmin> {
     if (mounted) setState(() => _charge = true);
   }
 
+  /// Modification, maquette 1er déc. 2026 : rouvre Publier
+  /// prérempli de tous les champs, mise à jour en place au
+  /// retour, titre d'écran gardé « Publier une actualité ».
   Future<void> _modifier(ActualiteAdmin a) async {
-    final titre = TextEditingController(text: a.titre);
-    final texte = TextEditingController(text: a.texte);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Modifier l’actualité'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: titre,
-              decoration: const InputDecoration(labelText: 'Titre'),
-            ),
-            TextField(
-              controller: texte,
-              maxLines: 4,
-              decoration: const InputDecoration(labelText: 'Texte'),
-            ),
-          ],
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PagePublierActualite(
+          service: widget.service,
+          aModifier: a,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Enregistrer'),
-          ),
-        ],
       ),
     );
-    if (ok != true) return;
-    final modifie = await widget.service.modifierActualite(
-      a.id,
-      titre: titre.text.trim(),
-      texte: texte.text.trim(),
-    );
-    if (!mounted) return;
-    _message(
-      context,
-      modifie ? 'Actualité modifiée.' : 'Modification impossible.',
-    );
-    if (modifie) setState(() {});
-  }
-
-  /// Publication d'un brouillon, studio 28 nov. 2026 : la
-  /// sortie du brouillon sonne comme une publication, côté
-  /// serveur, sauf sans notification ou programmée.
-  Future<void> _publierBrouillon(ActualiteAdmin a) async {
-    final publie = await widget.service.modifierActualite(
-      a.id,
-      brouillon: false,
-    );
-    if (!mounted) return;
-    _message(
-      context,
-      publie ? 'Actualité publiée.' : 'Publication impossible.',
-    );
-    if (publie) setState(() {});
+    if (mounted) _charger();
   }
 
   Future<void> _supprimer(ActualiteAdmin a) async {
-    final ok = await _confirmer(
+    final ok = await _feuilleSuppression(
       context,
-      'Retirer cette actualité',
-      '« ${a.titre} » ne sera plus visible.',
+      titre: tr('Supprimer cette actualité?'),
+      nom: a.titre,
     );
     if (!ok) return;
     final supprime = await widget.service.supprimerActualite(a.id);
     if (!mounted) return;
     _message(
       context,
-      supprime ? 'Actualité retirée.' : 'Suppression impossible.',
+      supprime ? tr('Actualité supprimée.') : tr('Suppression impossible.'),
     );
     if (supprime) setState(() {});
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final actualites = widget.service.actualitesAdmin;
-    final enEchec = widget.service.erreurActualitesAdmin;
-    return PageAdmin(
-      titre: 'Actualités',
-      enfant: !_charge
-          ? const Center(child: CircularProgressIndicator())
-          : Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: () async {
-                        await Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => PagePublierActualite(
-                              service: widget.service,
-                            ),
-                          ),
-                        );
-                        _charger();
-                      },
-                      icon: const Icon(Icons.campaign_outlined),
-                      label: const Text('Publier une actualité'),
-                    ),
-                  ),
+  /// Bouton or en bas, après la liste, maquette 1er déc. 2026.
+  Widget _boutonPublier() {
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: SizedBox(
+        width: double.infinity,
+        child: FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFFD4A72C),
+            foregroundColor: PaletteNouvelle.bleuNuit,
+          ),
+          onPressed: () async {
+            await Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => PagePublierActualite(
+                  service: widget.service,
                 ),
-                Expanded(
-                  child: enEchec
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Text(
-                                  'Les actualités ne peuvent pas être chargées pour le moment.',
-                                  textAlign: TextAlign.center,
-                                ),
-                                const SizedBox(height: 12),
-                                FilledButton(
-                                  onPressed: _charger,
-                                  child: const Text('Réessayer'),
-                                ),
-                              ],
-                            ),
-                          ),
-                        )
-                      : actualites.isEmpty
-                          ? const Center(child: _Vide('Aucune actualité.'))
-                          : ListView.builder(
-                              padding:
-                                  const EdgeInsets.fromLTRB(20, 16, 20, 32),
-                              itemCount: actualites.length,
-                              itemBuilder: (context, index) {
-                                final a = actualites[index];
-                                return _Ligne(
-                                  titre: a.titre,
-                                  sousTitre: [
-                                    if (a.brouillon)
-                                      'Brouillon'
-                                    else if (a.estProgrammee)
-                                      'Programmée pour le ${afficherDate(a.programmeeLe!)}'
-                                    else if (a.publieeLe != null)
-                                      afficherDate(a.publieeLe!),
-                                    a.texte,
-                                  ].join(' · '),
-                                  trailing: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      if (a.brouillon)
-                                        IconButton(
-                                          icon: const Icon(
-                                              Icons.publish_outlined),
-                                          onPressed: () =>
-                                              _publierBrouillon(a),
-                                        ),
-                                      IconButton(
-                                        icon:
-                                            const Icon(Icons.edit_outlined),
-                                        onPressed: () => _modifier(a),
-                                      ),
-                                      IconButton(
-                                        icon: const Icon(
-                                            Icons.delete_outlined),
-                                        onPressed: () => _supprimer(a),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              },
-                            ),
+              ),
+            );
+            _charger();
+          },
+          icon: const Icon(Icons.edit_outlined),
+          label: Text(tr('Publier une actualité')),
+        ),
+      ),
+    );
+  }
+
+  /// Carte d'actualité, maquette 1er déc. 2026 : titre, méta
+  /// (format, catégorie, établissement, audience, date),
+  /// ligne date et lieu pour un événement, corps tronqué à
+  /// 140 caractères, Modifier bleu nuit et Supprimer danger.
+  Widget _carteActualite(ActualiteAdmin a) {
+    final format = _formatActualite(a);
+    final meta = [
+      format,
+      if (!format.contains(a.categorie)) a.categorie,
+      _nomEtablissementActualite(widget.service, a.etablissementId),
+      _libelleAudience(a.audience),
+      if (a.publieeLe != null)
+        afficherDate(a.publieeLe!)
+      else if (a.programmeeLe != null)
+        afficherDate(a.programmeeLe!),
+    ];
+    final dateEvenement = a.dateEvenement;
+    final ligneEvenement = dateEvenement == null
+        ? null
+        : [
+            afficherDate(dateEvenement),
+            if (a.lieuEvenement != null && a.lieuEvenement!.isNotEmpty)
+              a.lieuEvenement!,
+          ].join(' · ');
+    final corps = a.texte.length > 140
+        ? '${a.texte.substring(0, 140)}…'
+        : a.texte;
+    return Card(
+      elevation: 0,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFFE5E9F0)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              a.titre,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              meta.map((m) => tr(m)).join(' · '),
+              style: const TextStyle(fontSize: 12, color: Colors.black54),
+            ),
+            if (ligneEvenement != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                ligneEvenement,
+                style: const TextStyle(fontSize: 12, color: Colors.black54),
+              ),
+            ],
+            if (corps.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(corps, style: const TextStyle(fontSize: 13)),
+            ],
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: PaletteNouvelle.bleuNuit,
+                  ),
+                  onPressed: () => _modifier(a),
+                  child: Text(tr('Modifier')),
+                ),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFFDC2626),
+                    side: const BorderSide(color: Color(0xFFDC2626)),
+                  ),
+                  onPressed: () => _supprimer(a),
+                  child: Text(tr('Supprimer')),
                 ),
               ],
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Liste sans les brouillons, maquette 1er déc. 2026 : les
+    // brouillons vivent dans l'onglet Brouillons de Publier.
+    final publiees = widget.service.actualitesAdmin
+        .where((a) => !a.brouillon)
+        .toList();
+    final enEchec = widget.service.erreurActualitesAdmin;
+    return _themeBoutonsLot(
+      context,
+      PageAdmin(
+        titre: tr('Actualités'),
+        enfant: !_charge
+            ? const Center(child: CircularProgressIndicator())
+            : enEchec
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            tr(
+                              'Les actualités ne peuvent pas être chargées pour le moment.',
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 12),
+                          FilledButton(
+                            onPressed: _charger,
+                            child: Text(tr('Réessayer')),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+                    itemCount: publiees.isEmpty ? 2 : publiees.length + 1,
+                    itemBuilder: (context, index) {
+                      if (publiees.isEmpty) {
+                        if (index == 0) {
+                          return Card(
+                            elevation: 0,
+                            color: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              side: const BorderSide(
+                                color: Color(0xFFE5E9F0),
+                              ),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: _Vide(
+                                tr(
+                                  'Aucune actualité publiée pour le moment.',
+                                ),
+                              ),
+                            ),
+                          );
+                        }
+                        return _boutonPublier();
+                      }
+                      if (index == publiees.length) {
+                        return _boutonPublier();
+                      }
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _carteActualite(publiees[index]),
+                      );
+                    },
+                  ),
+      ),
+    );
+  }
+}
+
+/// Un chiffre du camp, maquette 1er déc. 2026 : valeur en
+/// JetBrains Mono, libellé gris en dessous.
+class _ChiffreCamp extends StatelessWidget {
+  const _ChiffreCamp({required this.valeur, required this.libelle});
+  final String valeur;
+  final String libelle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        children: [
+          Text(
+            valeur,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontFamily: 'JetBrains Mono',
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            libelle,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 11, color: Colors.black54),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -2312,9 +4545,13 @@ class _ChoixCamp extends StatelessWidget {
   Widget build(BuildContext context) {
     return DropdownButtonFormField<String>(
       value: campId,
-      decoration: const InputDecoration(
-        labelText: 'Camp',
-        border: OutlineInputBorder(),
+      // Camp avec date, 30 nov. 2026 : « KAIROS 2027 · date »
+      // dépassait du champ sur un téléphone, le texte est
+      // coupé par des points de suspension.
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: tr('Camp'),
+        border: const OutlineInputBorder(),
       ),
       items: [
         for (final e in service.evenements)
@@ -2324,6 +4561,7 @@ class _ChoixCamp extends StatelessWidget {
               e.dateDebut == null
                   ? e.nom
                   : '${e.nom} · ${afficherDate(e.dateDebut!)}',
+              overflow: TextOverflow.ellipsis,
             ),
           ),
       ],
@@ -2335,7 +4573,9 @@ class _ChoixCamp extends StatelessWidget {
 /// Camp, une seule entrée, salve 28 nov. 2026 : Prochain camp,
 /// Inscriptions et Badges regroupés, trois tuiles pour une seule
 /// activité, une seule entrée reste dans l'Espace structure.
-class PageCampAdmin extends StatelessWidget {
+/// Maquette 29 nov. 2026 : les trois entrées deviennent trois
+/// onglets, Prochain camp, Inscriptions, Badges.
+class PageCampAdmin extends StatefulWidget {
   const PageCampAdmin({
     super.key,
     required this.service,
@@ -2347,53 +4587,534 @@ class PageCampAdmin extends StatelessWidget {
   final VoidCallback? onOuvrirCamps;
 
   @override
+  State<PageCampAdmin> createState() => _PageCampAdminState();
+}
+
+class _PageCampAdminState extends State<PageCampAdmin> {
+  var _charge = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _charger();
+  }
+
+  Future<void> _charger() async {
+    await widget.service.chargerEvenements();
+    if (mounted) setState(() => _charge = true);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return PageAdmin(
-      titre: 'Camp',
-      enfant: ListView(
-        padding: EdgeInsets.fromLTRB(20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
-        children: [
-          _Ligne(
-            titre: 'Prochain camp',
-            sousTitre: 'La page publique du camp.',
-            trailing: const Icon(Icons.chevron_right),
-            onTap: onOuvrirCamps == null
-                ? null
-                : () {
-                    Navigator.of(context).pop();
-                    onOuvrirCamps!();
+    return _themeBoutonsLot(
+      context,
+      DefaultTabController(
+        length: 3,
+        child: Scaffold(
+          backgroundColor: PaletteNouvelle.papier,
+          // Même barre que PageAdmin, avec les onglets en plus.
+          appBar: AppBar(
+            title: Text(
+              tr('Camp'),
+              style: TextStyle(color: PaletteNouvelle.bleuNuit),
+            ),
+            backgroundColor: Colors.white,
+            foregroundColor: PaletteNouvelle.bleuNuit,
+            actions: [
+              BoutonAssistantEntete(
+                onPressed: () => ouvrirAssistantLot(context),
+              ),
+              const SizedBox(width: 8),
+            ],
+            bottom: PreferredSize(
+              preferredSize: const Size.fromHeight(62),
+              child: Container(
+                height: 62,
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: _ongletsPilule(
+                  onglets: [
+                    Tab(text: tr('Prochain camp')),
+                    Tab(text: tr('Inscriptions au camp')),
+                    Tab(text: tr('Badges du camp')),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          body: !_charge
+              ? const Center(child: CircularProgressIndicator())
+              : TabBarView(
+                  children: [
+                    _ProchainCamp(
+                      service: widget.service,
+                      onOuvrirCamps: widget.onOuvrirCamps,
+                      onCampChange: _charger,
+                    ),
+                    PageInscriptionsCamp(
+                        service: widget.service, integre: true),
+                    PageBadgesCamp(service: widget.service, integre: true),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Date au format AAAA-MM-JJ pour l'API des événements.
+String _dateIsoCamp(DateTime d) =>
+    '${d.year}-${d.month.toString().padLeft(2, '0')}-'
+    '${d.day.toString().padLeft(2, '0')}';
+
+/// Formulaire d'ajout et de modification d'un camp, restauré
+/// 1er déc. 2026 : reprend les champs d'avant, commit 80615c5
+/// du 28 oct. 2026, ancien lib/main.dart:8694 et 8712, nom,
+/// dates, lieu, tarif, Kairos, image, branchés sur
+/// api.createEvenement (POST /admin/evenements) et
+/// api.updateEvenement (PUT /admin/evenements/:id). Les
+/// inscriptions déjà faites ne changent pas, elles sont liées
+/// par l'identifiant du camp, pas par son nom. Sans camp, c'est
+/// une création, sinon une modification du camp donné.
+/// Fonction publique, une seule source : création sans camp,
+/// modification avec le camp existant, appelée aussi depuis
+/// l'accueil. Vrai quand l'enregistrement a abouti, pour
+/// recharger la page.
+Future<bool> formulaireCamp(
+  BuildContext context,
+  ServiceT18 service, {
+  EvenementAdmin? camp,
+}) async {
+  final nom = TextEditingController(text: camp?.nom ?? '');
+  final dates = TextEditingController(text: camp?.datesTexte ?? '');
+  final lieu = TextEditingController(text: camp?.lieu ?? '');
+  final tarif = TextEditingController(
+    text: camp == null || camp.tarifFcfa == 0 ? '' : '${camp.tarifFcfa}',
+  );
+  var estKairos = camp?.estKairos ?? false;
+  var dateDebut = camp?.dateDebut;
+  var dateFin = camp?.dateFin;
+  var datesModifiees = false;
+  List<int>? imageOctets;
+  String? imageNom;
+  final imageExistante = camp?.imageId;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => _themeBoutonsLot(
+      context,
+      StatefulBuilder(
+        builder: (context, setEtat) => AlertDialog(
+          title: Text(
+            camp == null ? tr('Nouveau camp') : tr('Modifier le camp'),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr('Dates, lieu et tarif restent « À confirmer » si vides.'),
+                  style: const TextStyle(fontSize: 13, color: Colors.black54),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: nom,
+                  decoration: const InputDecoration(
+                    labelText: 'Nom du camp',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () async {
+                          final choisie = await _choisirDate(
+                            context,
+                            dateDebut ?? DateTime.now(),
+                          );
+                          if (choisie != null) {
+                            setEtat(() {
+                              dateDebut = choisie;
+                              datesModifiees = true;
+                            });
+                          }
+                        },
+                        child: Text(
+                          dateDebut == null
+                              ? tr('Date de début')
+                              : afficherDate(dateDebut!),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () async {
+                          final choisie = await _choisirDate(
+                            context,
+                            dateFin ?? dateDebut ?? DateTime.now(),
+                          );
+                          if (choisie != null) {
+                            setEtat(() {
+                              dateFin = choisie;
+                              datesModifiees = true;
+                            });
+                          }
+                        },
+                        child: Text(
+                          dateFin == null
+                              ? tr('Date de fin')
+                              : afficherDate(dateFin!),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: dates,
+                  decoration: const InputDecoration(
+                    labelText: 'Dates',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: lieu,
+                  decoration: const InputDecoration(
+                    labelText: 'Lieu',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: tarif,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Tarif (FCFA)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                SwitchListTile(
+                  title: Text(tr('Camp National Kairos')),
+                  value: estKairos,
+                  onChanged: (v) => setEtat(() => estKairos = v),
+                ),
+                OutlinedButton(
+                  onPressed: () async {
+                    final result = await FilePicker.platform.pickFiles(
+                      type: FileType.custom,
+                      allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp'],
+                      withData: true,
+                    );
+                    if (result == null || result.files.isEmpty) return;
+                    final fichier = result.files.single;
+                    final octets = fichier.bytes;
+                    if (octets == null || octets.isEmpty) {
+                      _message(context, tr('Impossible de lire ce fichier.'));
+                      return;
+                    }
+                    if (octets.length > 5 * 1024 * 1024) {
+                      _message(context, tr('Image trop lourde, 5 Mo maximum.'));
+                      return;
+                    }
+                    setEtat(() {
+                      imageOctets = octets;
+                      imageNom = fichier.name;
+                    });
                   },
-          ),
-          _Ligne(
-            titre: 'Inscriptions au camp',
-            sousTitre: 'Inscrire, programme, versements, inscrits.',
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => PageInscriptionsCamp(service: service),
-              ),
+                  child: Text(tr('Choisir une image')),
+                ),
+                if (imageNom != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      imageNom!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: Colors.black54,
+                      ),
+                    ),
+                  ),
+                if (imageNom == null &&
+                    imageExistante != null &&
+                    imageExistante.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.network(
+                        '$kApiBaseUrl/fichiers/$imageExistante',
+                        height: 120,
+                        fit: BoxFit.cover,
+                        errorBuilder: (ctx, err, trace) =>
+                            const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
-          _Ligne(
-            titre: 'Badges du camp',
-            sousTitre: 'Pass des inscrits, visibles ou masqués.',
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => PageBadgesCamp(service: service),
-              ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(tr('Annuler')),
             ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(camp == null ? tr('Publier') : tr('Enregistrer')),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (ok != true) return false;
+  if (nom.text.trim().isEmpty) {
+    _message(context, tr('Le nom est obligatoire.'));
+    return false;
+  }
+  final tarifFcfa =
+      int.tryParse(tarif.text.replaceAll(RegExp(r'[^0-9]'), ''));
+  String? imageId;
+  if (imageOctets != null) {
+    try {
+      imageId = await api.uploadImageBytes(imageOctets!, imageNom ?? 'camp');
+    } catch (_) {
+      if (context.mounted) {
+        _message(context, tr('Téléversement de l’image impossible.'));
+      }
+      return false;
+    }
+  }
+  try {
+    if (camp == null) {
+      await api.createEvenement(
+        nom: nom.text.trim(),
+        lieu: lieu.text.trim().isEmpty ? null : lieu.text.trim(),
+        tarifFcfa: tarifFcfa,
+        estKairos: estKairos,
+        imageId: imageId,
+        datesTexte: dates.text.trim().isEmpty ? null : dates.text.trim(),
+        dateDebut: dateDebut == null ? null : _dateIsoCamp(dateDebut!),
+        dateFin: dateFin == null ? null : _dateIsoCamp(dateFin!),
+      );
+    } else {
+      await api.updateEvenement(
+        camp.id,
+        nom: nom.text.trim(),
+        lieu: lieu.text.trim().isEmpty ? null : lieu.text.trim(),
+        tarifFcfa: tarifFcfa,
+        estKairos: estKairos,
+        imageId: imageId,
+        datesTexte: dates.text.trim().isEmpty ? null : dates.text.trim(),
+        dateDebut: datesModifiees && dateDebut != null
+            ? _dateIsoCamp(dateDebut!)
+            : null,
+        dateFin:
+            datesModifiees && dateFin != null ? _dateIsoCamp(dateFin!) : null,
+      );
+    }
+  } catch (e) {
+    if (context.mounted) {
+      _message(
+        context,
+        'Publication serveur refusée ($e). La route /admin/evenements est réservée au compte administrateur général.',
+      );
+    }
+    return false;
+  }
+  await service.chargerEvenements();
+  if (context.mounted) {
+    _message(context, camp == null ? tr('Camp publié.') : tr('Camp modifié.'));
+  }
+  return true;
+}
+
+/// Prochain camp, premier onglet de l'écran Camp, maquette
+/// 29 nov. 2026 : le camp à venir, avec un renvoi vers la
+/// page publique et vers l'onglet Inscriptions.
+class _ProchainCamp extends StatelessWidget {
+  const _ProchainCamp({
+    required this.service,
+    this.onOuvrirCamps,
+    this.onCampChange,
+  });
+  final ServiceT18 service;
+  final VoidCallback? onOuvrirCamps;
+
+  /// Rechargement de la page après ajout ou modification d'un camp.
+  final VoidCallback? onCampChange;
+
+  @override
+  Widget build(BuildContext context) {
+    final camp = EvenementAdmin.prochain(service.evenements);
+    if (camp == null) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        children: [
+          _Vide(tr('Aucun camp à venir.')),
+          const SizedBox(height: 12),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFB47B17),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () async {
+              final ok = await formulaireCamp(context, service);
+              if (ok) onCampChange?.call();
+            },
+            child: Text(tr('Ajouter un camp')),
           ),
         ],
+      );
+    }
+    // Carte Prochain camp, maquette 1er déc. 2026 : édition
+    // et prix or, titre du camp, date et lieu, S'inscrire
+    // (flux d'inscription admin) et Offrir ce camp (page
+    // publique du camp).
+    final sousTitre = [
+      camp.dateDebut == null
+          ? tr('Dates à confirmer')
+          : afficherDate(camp.dateDebut!),
+      if (camp.lieu.isNotEmpty) '${camp.lieu}, Côte d’Ivoire',
+    ].join(' · ');
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        16,
+        20,
+        32 + MediaQuery.paddingOf(context).bottom,
       ),
+      children: [
+        Card(
+          elevation: 0,
+          color: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: Color(0xFFE5E9F0)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        tr('Édition Nationale'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.black54,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      formaterFcfa(camp.tarifFcfa),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFFD4A72C),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.edit_outlined, size: 20),
+                      tooltip: tr('Modifier le camp'),
+                      onPressed: () async {
+                        final ok = await formulaireCamp(
+                          context,
+                          service,
+                          camp: camp,
+                        );
+                        if (ok) onCampChange?.call();
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  camp.nom,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  sousTitre,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: Colors.black54,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFFB47B17),
+            foregroundColor: Colors.white,
+          ),
+          onPressed: () async {
+            final personne = await _choisirPersonne(context, service);
+            if (personne == null || !context.mounted) return;
+            await Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => PageInscriptionCamp(
+                  service: service,
+                  campId: camp.id,
+                  personne: personne,
+                ),
+              ),
+            );
+          },
+          child: Text(tr('S’inscrire')),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton(
+          onPressed: onOuvrirCamps == null
+              ? null
+              : () {
+                  Navigator.of(context).pop();
+                  onOuvrirCamps!();
+                },
+          child: Text(tr('Offrir ce camp')),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton(
+          onPressed: () async {
+            final ok = await formulaireCamp(context, service);
+            if (ok) onCampChange?.call();
+          },
+          child: Text(tr('Ajouter un camp')),
+        ),
+      ],
     );
   }
 }
 
 /// 5. Inscriptions à un camp, avec suivi des versements.
 class PageInscriptionsCamp extends StatefulWidget {
-  const PageInscriptionsCamp({super.key, required this.service});
+  const PageInscriptionsCamp({
+    super.key,
+    required this.service,
+    this.integre = false,
+  });
   final ServiceT18 service;
+
+  /// Vrai dans l'onglet Inscriptions de l'écran Camp : le
+  /// contenu seul, sans PageAdmin, l'écran porte déjà la barre.
+  final bool integre;
 
   @override
   State<PageInscriptionsCamp> createState() => _PageInscriptionsCampState();
@@ -2426,7 +5147,7 @@ class _PageInscriptionsCampState extends State<PageInscriptionsCamp> {
   /// l'est.
   Future<void> _inscrire() async {
     if (_campId == null) {
-      _message(context, 'Choisissez un camp.');
+      _message(context, tr('Choisissez un camp.'));
       return;
     }
     final personne = await _choisirPersonne(context, widget.service);
@@ -2443,6 +5164,41 @@ class _PageInscriptionsCampState extends State<PageInscriptionsCamp> {
     if (inscrit == true && mounted) _charger();
   }
 
+  /// Encaisser un versement en espèces, lot scanner 29 nov. 2026 :
+  /// le scanner camp s'ouvre pré-rempli du reste à payer.
+  Future<void> _encaisserInscription(InscriptionCampAdmin i) async {
+    if (_campId == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PageScannerPresence(
+          service: widget.service,
+          mode: ModeScanner.camp,
+          evenementId: _campId,
+          matriculeInitial: i.matricule,
+          solderReste: true,
+        ),
+      ),
+    );
+    if (mounted) _charger();
+  }
+
+  /// Scanner QR espèces depuis les inscriptions, maquette
+  /// 29 nov. 2026 : même scanner camp que l'Encaisser par
+  /// inscrit, sans matricule pré-rempli.
+  Future<void> _scannerInscriptions() async {
+    if (_campId == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PageScannerPresence(
+          service: widget.service,
+          mode: ModeScanner.camp,
+          evenementId: _campId,
+        ),
+      ),
+    );
+    if (mounted) _charger();
+  }
+
   /// Modifier une inscription, 9 points, point 5 :
   /// participants, hébergement, repas, transport, contact
   /// d'urgence et observations. Le serveur vérifie la garde.
@@ -2451,130 +5207,132 @@ class _PageInscriptionsCampState extends State<PageInscriptionsCamp> {
     String hebergement = i.hebergement;
     String repas = i.repas;
     String transport = i.transport;
-    final urgenceNom =
-        TextEditingController(text: i.contactUrgenceNom);
+    final urgenceNom = TextEditingController(text: i.contactUrgenceNom);
     final urgenceTelephone =
         TextEditingController(text: i.contactUrgenceTelephone);
     final observations = TextEditingController(text: i.observations);
     final ok = await showDialog<bool>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setEtat) => AlertDialog(
-          title: Text('Modifier, ${i.nomComplet}'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<int>(
-                  value: participants,
-                  decoration: const InputDecoration(
-                    labelText: 'Participants',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: [
-                    for (var n = 1; n <= 10; n++)
-                      DropdownMenuItem(value: n, child: Text('$n')),
+      builder: (context) => _themeBoutonsLot(
+          context,
+          StatefulBuilder(
+            builder: (context, setEtat) => AlertDialog(
+              title: Text('Modifier, ${i.nomComplet}'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DropdownButtonFormField<int>(
+                      value: participants,
+                      decoration: InputDecoration(
+                        labelText: tr('Participants'),
+                        border: const OutlineInputBorder(),
+                      ),
+                      items: [
+                        for (var n = 1; n <= 10; n++)
+                          DropdownMenuItem(value: n, child: Text('$n')),
+                      ],
+                      onChanged: (v) =>
+                          setEtat(() => participants = v ?? participants),
+                    ),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      value: hebergement,
+                      decoration: InputDecoration(
+                        labelText: tr('Hébergement'),
+                        border: const OutlineInputBorder(),
+                      ),
+                      items: [
+                        DropdownMenuItem(
+                          value: 'sans',
+                          child: Text(tr('Sans hébergement')),
+                        ),
+                        DropdownMenuItem(
+                          value: 'dortoir',
+                          child: Text(tr('Dortoir collectif')),
+                        ),
+                      ],
+                      onChanged: (v) =>
+                          setEtat(() => hebergement = v ?? hebergement),
+                    ),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      value: repas,
+                      decoration: InputDecoration(
+                        labelText: tr('Repas'),
+                        border: const OutlineInputBorder(),
+                      ),
+                      items: [
+                        DropdownMenuItem(
+                            value: 'sans', child: Text(tr('Sans repas'))),
+                        DropdownMenuItem(
+                          value: 'pension',
+                          child: Text(tr('Pension complète')),
+                        ),
+                      ],
+                      onChanged: (v) => setEtat(() => repas = v ?? repas),
+                    ),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      value: transport,
+                      decoration: InputDecoration(
+                        labelText: tr('Transport'),
+                        border: const OutlineInputBorder(),
+                      ),
+                      items: [
+                        DropdownMenuItem(
+                          value: 'propres_moyens',
+                          child: Text(tr('Par ses propres moyens')),
+                        ),
+                        DropdownMenuItem(
+                          value: 'car',
+                          child: Text(tr('Car de la structure')),
+                        ),
+                      ],
+                      onChanged: (v) =>
+                          setEtat(() => transport = v ?? transport),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: urgenceNom,
+                      decoration: InputDecoration(
+                        labelText: tr('Contact d’urgence, nom'),
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: urgenceTelephone,
+                      keyboardType: TextInputType.phone,
+                      decoration: InputDecoration(
+                        labelText: tr('Contact d’urgence, téléphone'),
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: observations,
+                      maxLines: 2,
+                      decoration: InputDecoration(
+                        labelText: tr('Observations'),
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
                   ],
-                  onChanged: (v) =>
-                      setEtat(() => participants = v ?? participants),
                 ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  value: hebergement,
-                  decoration: const InputDecoration(
-                    labelText: 'Hébergement',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'sans',
-                      child: Text('Sans hébergement'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'dortoir',
-                      child: Text('Dortoir collectif'),
-                    ),
-                  ],
-                  onChanged: (v) =>
-                      setEtat(() => hebergement = v ?? hebergement),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(false),
+                  child: Text(tr('Annuler')),
                 ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  value: repas,
-                  decoration: const InputDecoration(
-                    labelText: 'Repas',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: const [
-                    DropdownMenuItem(value: 'sans', child: Text('Sans repas')),
-                    DropdownMenuItem(
-                      value: 'pension',
-                      child: Text('Pension complète'),
-                    ),
-                  ],
-                  onChanged: (v) => setEtat(() => repas = v ?? repas),
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  value: transport,
-                  decoration: const InputDecoration(
-                    labelText: 'Transport',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'propres_moyens',
-                      child: Text('Par ses propres moyens'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'car',
-                      child: Text('Car de la structure'),
-                    ),
-                  ],
-                  onChanged: (v) =>
-                      setEtat(() => transport = v ?? transport),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: urgenceNom,
-                  decoration: const InputDecoration(
-                    labelText: 'Contact d’urgence, nom',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: urgenceTelephone,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'Contact d’urgence, téléphone',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: observations,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Observations',
-                    border: OutlineInputBorder(),
-                  ),
+                FilledButton(
+                  onPressed: () => Navigator.of(context).pop(true),
+                  child: Text(tr('Enregistrer')),
                 ),
               ],
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Annuler'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Enregistrer'),
-            ),
-          ],
-        ),
-      ),
+          )),
     );
     if (ok != true || !mounted) return;
     try {
@@ -2587,7 +5345,7 @@ class _PageInscriptionsCampState extends State<PageInscriptionsCamp> {
         'contact_urgence_telephone': urgenceTelephone.text.trim(),
         'observations': observations.text.trim(),
       });
-      _message(context, 'Inscription modifiée.');
+      _message(context, tr('Inscription modifiée.'));
       _charger();
     } on ApiException catch (e) {
       _message(context, e.message);
@@ -2599,13 +5357,13 @@ class _PageInscriptionsCampState extends State<PageInscriptionsCamp> {
   Future<void> _retirerInscription(InscriptionCampAdmin i) async {
     final ok = await _confirmer(
       context,
-      'Retirer cette inscription',
+      tr('Retirer cette inscription'),
       'Retirer ${i.nomComplet} de ce camp ? Les paiements déjà faits restent en base.',
     );
     if (!ok || !mounted) return;
     try {
       await api.retirerInscriptionCamp(i.id);
-      _message(context, 'Inscription retirée.');
+      _message(context, tr('Inscription retirée.'));
       _charger();
     } on ApiException catch (e) {
       _message(context, e.message);
@@ -2618,41 +5376,64 @@ class _PageInscriptionsCampState extends State<PageInscriptionsCamp> {
   Future<void> _detailInscription(InscriptionCampAdmin i) async {
     await showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(i.nomComplet),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Participants : ${i.participants}'),
-            Text(
-              'Hébergement : ${i.hebergement == 'dortoir' ? 'Dortoir collectif' : 'Sans hébergement'}',
+      builder: (context) => _themeBoutonsLot(
+          context,
+          AlertDialog(
+            title: Text(i.nomComplet),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Participants : ${i.participants}'),
+                Text(
+                  'Hébergement : ${i.hebergement == 'dortoir' ? 'Dortoir collectif' : 'Sans hébergement'}',
+                ),
+                Text(
+                    'Repas : ${i.repas == 'pension' ? 'Pension complète' : 'Sans repas'}'),
+                Text(
+                  'Transport : ${i.transport == 'car' ? 'Car de la structure' : 'Par ses propres moyens'}',
+                ),
+                if (i.badgeId.isNotEmpty) Text('Badge : ${i.badgeId}'),
+                const Divider(),
+                Text('Versements validés : ${i.versementsValides} sur 6'),
+                Text('Payé : ${formaterFcfa(i.montantPaye)}'),
+                Text('Restant : ${formaterFcfa(i.montantRestant)}'),
+                if (i.prochainVersementNumero != null)
+                  Text(
+                    'Versement suivant : ${i.prochainVersementNumero}, ${formaterFcfa(i.prochainVersementMontant ?? 0)}',
+                  )
+                else
+                  Text(tr('Versement suivant : aucun, total payé')),
+                Text(i.passVisible ? tr('Pass visible.') : tr('Pass masqué.')),
+              ],
             ),
-            Text('Repas : ${i.repas == 'pension' ? 'Pension complète' : 'Sans repas'}'),
-            Text(
-              'Transport : ${i.transport == 'car' ? 'Car de la structure' : 'Par ses propres moyens'}',
-            ),
-            if (i.badgeId.isNotEmpty) Text('Badge : ${i.badgeId}'),
-            const Divider(),
-            Text('Versements validés : ${i.versementsValides} sur 6'),
-            Text('Payé : ${formaterFcfa(i.montantPaye)}'),
-            Text('Restant : ${formaterFcfa(i.montantRestant)}'),
-            if (i.prochainVersementNumero != null)
-              Text(
-                'Versement suivant : ${i.prochainVersementNumero}, ${formaterFcfa(i.prochainVersementMontant ?? 0)}',
-              )
-            else
-              const Text('Versement suivant : aucun, total payé'),
-            Text(i.passVisible ? 'Pass visible.' : 'Pass masqué.'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Fermer'),
-          ),
-        ],
-      ),
+            actions: [
+              // Modifier et Retirer vivent ici, maquette
+              // 1er déc. 2026 : la ligne ne garde que la
+              // pastille ou le bouton Scanner QR.
+              TextButton(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  _modifierInscription(i);
+                },
+                child: Text(tr('Modifier')),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  _retirerInscription(i);
+                },
+                child: Text(
+                  tr('Retirer'),
+                  style: const TextStyle(color: Color(0xFFDC2626)),
+                ),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(tr('Fermer')),
+              ),
+            ],
+          )),
     );
   }
 
@@ -2695,115 +5476,156 @@ class _PageInscriptionsCampState extends State<PageInscriptionsCamp> {
       utf8.encode(csv),
       'text/csv',
     );
-    if (mounted) _message(context, 'Export fait.');
+    if (mounted) _message(context, tr('Export fait.'));
   }
 
   @override
   Widget build(BuildContext context) {
     final service = widget.service;
     final suivi = service.suiviVersements;
-    return PageAdmin(
-      titre: 'Inscriptions au camp',
-      enfant: !_charge
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
-              children: [
-                _ChoixCamp(
-                  service: service,
-                  campId: _campId,
-                  onChoisir: (v) {
-                    _campId = v;
-                    _charger();
-                  },
+    final contenu = !_charge
+        ? const Center(child: CircularProgressIndicator())
+        : ListView(
+            padding: EdgeInsets.fromLTRB(
+                20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
+            children: [
+              _ChoixCamp(
+                service: service,
+                campId: _campId,
+                onChoisir: (v) {
+                  _campId = v;
+                  _charger();
+                },
+              ),
+              // 3 chiffres en colonnes, maquette 1er déc. 2026 :
+              // montants en « F », police JetBrains Mono.
+              Card(
+                elevation: 0,
+                color: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: const BorderSide(color: Color(0xFFE5E9F0)),
                 ),
-                FilledButton.icon(
-                  onPressed: _inscrire,
-                  icon: const Icon(Icons.person_add_outlined),
-                  label: const Text('Inscrire une personne'),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: _campId == null
-                      ? null
-                      : () {
-                          final camp = service.evenements
-                              .where((e) => e.id == _campId)
-                              .firstOrNull;
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => PageChronogrammeAdmin(
-                                service: service,
-                                evenementId: _campId!,
-                                nomCamp: camp?.nom ?? '',
-                              ),
-                            ),
-                          );
-                        },
-                  icon: const Icon(Icons.calendar_month_outlined),
-                  label: const Text('Programme du camp'),
-                ),
-                const _TitreBloc('Versements'),
-                _Ligne(
-                  titre: 'Total payé',
-                  sousTitre: formaterFcfa(suivi.totalPaye),
-                ),
-                _Ligne(
-                  titre: 'Reste à payer',
-                  sousTitre: formaterFcfa(suivi.totalRestant),
-                ),
-                _Ligne(
-                  titre: 'Pass débloqués',
-                  sousTitre: '${suivi.passDebloques}',
-                ),
-                const _TitreBloc('Inscrits'),
-                OutlinedButton.icon(
-                  onPressed: service.inscriptionsCamp.isEmpty
-                      ? null
-                      : _exporterInscriptionsCsv,
-                  icon: const Icon(Icons.file_download_outlined),
-                  label: const Text('Exporter CSV'),
-                ),
-                const SizedBox(height: 8),
-                if (service.inscriptionsCamp.isEmpty)
-                  const _Vide('Aucune inscription pour ce camp.')
-                else
-                  for (final i in service.inscriptionsCamp)
-                    _Ligne(
-                      titre: i.nomComplet,
-                      sousTitre: [
-                        if (i.matricule.isNotEmpty) i.matricule,
-                        if (i.badgeId.isNotEmpty) i.badgeId,
-                        if (i.inscritLe != null) afficherDate(i.inscritLe!),
-                        if (i.passVisible) 'Pass visible',
-                        if (i.contactParent.isNotEmpty)
-                          'Parent : ${i.contactParent}',
-                        '${i.versementsValides} sur 6 versements, '
-                            'payé ${formaterFcfa(i.montantPaye)}, '
-                            'reste ${formaterFcfa(i.montantRestant)}',
-                      ].join(' · '),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            tooltip: 'Modifier',
-                            icon: const Icon(Icons.edit_outlined),
-                            onPressed: () => _modifierInscription(i),
-                          ),
-                          IconButton(
-                            tooltip: 'Retirer',
-                            icon: const Icon(
-                              Icons.delete_outline,
-                              color: Colors.red,
-                            ),
-                            onPressed: () => _retirerInscription(i),
-                          ),
-                        ],
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 14,
+                    horizontal: 8,
+                  ),
+                  child: Row(
+                    children: [
+                      _ChiffreCamp(
+                        valeur: formaterMontantF(suivi.totalPaye),
+                        libelle: tr('Total payé'),
                       ),
-                      onTap: () => _detailInscription(i),
+                      _ChiffreCamp(
+                        valeur: formaterMontantF(suivi.totalRestant),
+                        libelle: tr('Reste à payer'),
+                      ),
+                      _ChiffreCamp(
+                        valeur: '${suivi.passDebloques}',
+                        libelle: tr('Pass débloqués'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: _inscrire,
+                      child: Text(tr('+ Inscrire')),
                     ),
-              ],
-            ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed:
+                          _campId == null ? null : _scannerInscriptions,
+                      child: Text(tr('Scanner QR espèces')),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (service.inscriptionsCamp.isEmpty)
+                _Vide(tr('Aucune inscription pour ce camp.'))
+              else
+                for (final i in service.inscriptionsCamp)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Card(
+                      elevation: 0,
+                      color: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: const BorderSide(color: Color(0xFFE5E9F0)),
+                      ),
+                      // Ligne maquette 1er déc. 2026 : nom,
+                      // matricule · badge, pastille « Pass
+                      // débloqué » ou bouton « Scanner QR ».
+                      // L'établissement n'est pas renvoyé par
+                      // le serveur pour un inscrit, le badge
+                      // est le second identifiant réel.
+                      child: ListTile(
+                        title: Text(
+                          i.nomComplet,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(
+                          [
+                            if (i.matricule.isNotEmpty) i.matricule,
+                            if (i.badgeId.isNotEmpty) i.badgeId,
+                          ].join(' · '),
+                        ),
+                        trailing: i.passVisible
+                            ? Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFCCFBF1),
+                                  borderRadius: BorderRadius.circular(7),
+                                ),
+                                child: Text(
+                                  tr('Pass débloqué'),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF0F766E),
+                                  ),
+                                ),
+                              )
+                            : OutlinedButton(
+                                onPressed: () => _encaisserInscription(i),
+                                child: Text(tr('Scanner QR')),
+                              ),
+                        onTap: () => _detailInscription(i),
+                      ),
+                    ),
+                  ),
+              // Export CSV en bas, maquette 1er déc. 2026.
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: service.inscriptionsCamp.isEmpty
+                    ? null
+                    : _exporterInscriptionsCsv,
+                icon: const Icon(Icons.file_download_outlined),
+                label: Text(tr('Exporter CSV')),
+              ),
+            ],
+          );
+    if (widget.integre) return _themeBoutonsLot(context, contenu);
+    return _themeBoutonsLot(
+      context,
+      PageAdmin(
+        titre: tr('Inscriptions au camp'),
+        enfant: contenu,
+      ),
     );
   }
 }
@@ -2869,16 +5691,16 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
   Future<void> _inscrire() async {
     if (_urgenceNom.text.trim().isEmpty ||
         _urgenceTelephone.text.trim().isEmpty) {
-      _message(context, 'Le contact d’urgence est obligatoire.');
+      _message(context, tr('Le contact d’urgence est obligatoire.'));
       return;
     }
     if (!_consentement) {
-      _message(context, 'Le consentement est obligatoire.');
+      _message(context, tr('Le consentement est obligatoire.'));
       return;
     }
     final age = int.tryParse(_age.text.trim());
     if (_age.text.trim().isNotEmpty && age == null) {
-      _message(context, 'L’âge doit être un nombre.');
+      _message(context, tr('L’âge doit être un nombre.'));
       return;
     }
     setState(() => _enCours = true);
@@ -2886,8 +5708,7 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
       widget.campId,
       {
         if (!widget.personne.externe) 'membre_id': widget.personne.id,
-        if (widget.personne.externe)
-          'personne_externe_id': widget.personne.id,
+        if (widget.personne.externe) 'personne_externe_id': widget.personne.id,
         if (age != null) 'age': age,
         if (_sexe != null) 'sexe': _sexe,
         if (_telephone.text.trim().isNotEmpty)
@@ -2918,7 +5739,7 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
     if (!mounted) return;
     setState(() => _enCours = false);
     if (inscrite == null) {
-      _message(context, 'Inscription impossible.');
+      _message(context, tr('Inscription impossible.'));
       return;
     }
     final badgeId = (inscrite['badge_id'] ?? '').toString();
@@ -2973,77 +5794,81 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
 
   @override
   Widget build(BuildContext context) {
-    return PageAdmin(
-      titre: 'Inscrire ${widget.personne.nom}',
-      enfant: ListView(
-        padding: EdgeInsets.fromLTRB(20, 20, 20, 32 + MediaQuery.paddingOf(context).bottom),
-        children: [
-          const _TitreBloc('01 · Informations personnelles'),
-          _champ(_age, 'Âge', clavier: TextInputType.number),
-          _choix('Sexe', _sexe, const ['Femme', 'Homme'],
-              (v) => setState(() => _sexe = v)),
-          _champ(_telephone, 'Téléphone (facultatif)',
-              clavier: TextInputType.phone),
-          _champ(_email, 'E-mail', clavier: TextInputType.emailAddress),
-          _champ(_residence, 'Lieu de résidence'),
-          const _TitreBloc('02 · Études et situation professionnelle'),
-          _champ(_niveauEtude, 'Niveau d’étude'),
-          _champ(_profession, 'Profession / fonction'),
-          _champ(_structure, 'Église / structure d’appartenance'),
-          const _TitreBloc('03 · Informations médicales, confidentielles'),
-          _choix(
-            'Antécédents médicaux',
-            _antecedents,
-            const ['Oui', 'Non', 'Ne souhaite pas répondre'],
-            (v) => setState(() => _antecedents = v),
-          ),
-          if (_antecedents == 'Oui')
-            _champ(_precisionsMedicales, 'Précisions'),
-          _champ(_allergies, 'Allergies'),
-          _champ(_besoinsMedicaux, 'Autres besoins'),
-          const _TitreBloc('04 · Contact en cas d’urgence'),
-          _champ(_urgenceNom, 'Nom du contact *'),
-          _choix(
-            'Lien',
-            _urgenceLien,
-            const [
-              'Père',
-              'Mère',
-              'Conjoint(e)',
-              'Frère-Sœur',
-              'Parent-Tuteur',
-              'Ami(e)',
-              'Autre',
-            ],
-            (v) => setState(() => _urgenceLien = v),
-          ),
-          _champ(_urgenceTelephone, 'Téléphone du contact *',
-              clavier: TextInputType.phone),
-          const _TitreBloc('05 · Observations'),
-          TextField(
-            controller: _observations,
-            maxLines: 3,
-            decoration: const InputDecoration(
-              labelText: 'Observations',
-              border: OutlineInputBorder(),
+    return _themeBoutonsLot(
+      context,
+      PageAdmin(
+        titre: 'Inscrire ${widget.personne.nom}',
+        enfant: ListView(
+          padding: EdgeInsets.fromLTRB(
+              20, 20, 20, 32 + MediaQuery.paddingOf(context).bottom),
+          children: [
+            _TitreBloc(tr('01 · Informations personnelles')),
+            _champ(_age, tr('Âge'), clavier: TextInputType.number),
+            _choix('Sexe', _sexe, const ['Femme', 'Homme'],
+                (v) => setState(() => _sexe = v)),
+            _champ(_telephone, tr('Téléphone (facultatif)'),
+                clavier: TextInputType.phone),
+            _champ(_email, tr('E-mail'), clavier: TextInputType.emailAddress),
+            _champ(_residence, tr('Lieu de résidence')),
+            _TitreBloc(tr('02 · Études et situation professionnelle')),
+            _champ(_niveauEtude, tr('Niveau d’étude')),
+            _champ(_profession, tr('Profession / fonction')),
+            _champ(_structure, tr('Église / structure d’appartenance')),
+            _TitreBloc(tr('03 · Informations médicales, confidentielles')),
+            _choix(
+              tr('Antécédents médicaux'),
+              _antecedents,
+              const ['Oui', 'Non', 'Ne souhaite pas répondre'],
+              (v) => setState(() => _antecedents = v),
             ),
-          ),
-          const SizedBox(height: 12),
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _consentement,
-            onChanged: (v) => setState(() => _consentement = v ?? false),
-            title: const Text(
-              'Je confirme l’exactitude de ces informations et l’usage confidentiel des informations médicales.',
-              style: TextStyle(fontSize: 13),
+            if (_antecedents == 'Oui')
+              _champ(_precisionsMedicales, tr('Précisions')),
+            _champ(_allergies, tr('Allergies')),
+            _champ(_besoinsMedicaux, tr('Autres besoins')),
+            _TitreBloc(tr('04 · Contact en cas d’urgence')),
+            _champ(_urgenceNom, tr('Nom du contact *')),
+            _choix(
+              tr('Lien'),
+              _urgenceLien,
+              const [
+                'Père',
+                'Mère',
+                'Conjoint(e)',
+                'Frère-Sœur',
+                'Parent-Tuteur',
+                'Ami(e)',
+                'Autre',
+              ],
+              (v) => setState(() => _urgenceLien = v),
             ),
-          ),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: _enCours ? null : _inscrire,
-            child: Text(_enCours ? 'Inscription…' : 'Inscrire au camp'),
-          ),
-        ],
+            _champ(_urgenceTelephone, tr('Téléphone du contact *'),
+                clavier: TextInputType.phone),
+            _TitreBloc(tr('05 · Observations')),
+            TextField(
+              controller: _observations,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Observations',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _consentement,
+              onChanged: (v) => setState(() => _consentement = v ?? false),
+              title: Text(
+                tr('Je confirme l’exactitude de ces informations et l’usage confidentiel des informations médicales.'),
+                style: TextStyle(fontSize: 13),
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _enCours ? null : _inscrire,
+              child: Text(_enCours ? tr('Inscription…') : tr('Inscrire au camp')),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -3053,8 +5878,16 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
 /// L'impression HTML des badges de l'ancienne version n'est pas
 /// reconstruite dans cette tranche.
 class PageBadgesCamp extends StatefulWidget {
-  const PageBadgesCamp({super.key, required this.service});
+  const PageBadgesCamp({
+    super.key,
+    required this.service,
+    this.integre = false,
+  });
   final ServiceT18 service;
+
+  /// Vrai dans l'onglet Badges de l'écran Camp : le contenu
+  /// seul, sans PageAdmin, l'écran porte déjà la barre.
+  final bool integre;
 
   @override
   State<PageBadgesCamp> createState() => _PageBadgesCampState();
@@ -3082,43 +5915,126 @@ class _PageBadgesCampState extends State<PageBadgesCamp> {
   @override
   Widget build(BuildContext context) {
     final service = widget.service;
-    return PageAdmin(
-      titre: 'Badges du camp',
-      enfant: !_charge
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
-              children: [
-                _ChoixCamp(
-                  service: service,
-                  campId: _campId,
-                  onChoisir: (v) {
-                    _campId = v;
-                    _charger();
-                  },
-                ),
-                const SizedBox(height: 12),
-                if (service.inscriptionsCamp.isEmpty)
-                  const _Vide('Aucune inscription pour ce camp.')
-                else
-                  for (final i in service.inscriptionsCamp)
-                    _Ligne(
-                      titre: i.nomComplet,
-                      sousTitre: [
-                        if (i.badgeId.isNotEmpty) i.badgeId,
-                        if (i.matricule.isNotEmpty) i.matricule,
-                      ].join(' · '),
-                      trailing: Chip(
-                        label: Text(
-                          i.passVisible ? 'Pass visible' : 'Pass masqué',
+    final nomCamp = service.evenements
+        .where((e) => e.id == _campId)
+        .firstOrNull
+        ?.nom;
+    final contenu = !_charge
+        ? const Center(child: CircularProgressIndicator())
+        : ListView(
+            padding: EdgeInsets.fromLTRB(
+                20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
+            children: [
+              _ChoixCamp(
+                service: service,
+                campId: _campId,
+                onChoisir: (v) {
+                  _campId = v;
+                  _charger();
+                },
+              ),
+              const SizedBox(height: 12),
+              if (service.inscriptionsCamp.isEmpty)
+                _Vide(tr('Aucune inscription pour ce camp.'))
+              else
+                for (final i in service.inscriptionsCamp)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Card(
+                      elevation: 0,
+                      color: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: const BorderSide(color: Color(0xFFE5E9F0)),
+                      ),
+                      // Carte badge, maquette 1er déc. 2026 :
+                      // pastille QR, nom, « Pass … · camp »,
+                      // pastille QR Actif verte ou En attente
+                      // paiement ambre.
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEEF2F9),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Icon(
+                                Icons.qr_code_2_outlined,
+                                color: PaletteNouvelle.bleuNuit,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    i.nomComplet,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    [
+                                      if (i.badgeId.isNotEmpty)
+                                        'Pass ${i.badgeId}',
+                                      if (nomCamp != null) nomCamp,
+                                    ].join(' · '),
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.black54,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: i.passVisible
+                                    ? const Color(0xFFCCFBF1)
+                                    : const Color(0xFFFEF3C7),
+                                borderRadius: BorderRadius.circular(7),
+                              ),
+                              child: Text(
+                                tr(
+                                  i.passVisible
+                                      ? 'QR Actif'
+                                      : 'En attente paiement',
+                                ),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: i.passVisible
+                                      ? const Color(0xFF0F766E)
+                                      : const Color(0xFFB45309),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                        backgroundColor: i.passVisible
-                            ? PaletteNouvelle.or
-                            : Colors.grey.shade200,
                       ),
                     ),
-              ],
-            ),
+                  ),
+            ],
+          );
+    if (widget.integre) return _themeBoutonsLot(context, contenu);
+    return _themeBoutonsLot(
+      context,
+      PageAdmin(
+        titre: tr('Badges du camp'),
+        enfant: contenu,
+      ),
     );
   }
 }
@@ -3158,7 +6074,7 @@ class _PagePresencesAdminState extends State<PagePresencesAdmin> {
       parActivite.putIfAbsent(p.activiteId, () => []).add(p);
     }
     return PageAdmin(
-      titre: 'Présences',
+      titre: tr('Présences'),
       enfant: !_charge
           ? const Center(child: CircularProgressIndicator())
           : service.erreurPresences
@@ -3168,27 +6084,28 @@ class _PagePresencesAdminState extends State<PagePresencesAdmin> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text(
-                          'Les présences ne peuvent pas être chargées pour le moment.',
+                        Text(
+                          tr('Les présences ne peuvent pas être chargées pour le moment.'),
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 12),
                         FilledButton(
                           onPressed: _charger,
-                          child: const Text('Réessayer'),
+                          child: Text(tr('Réessayer')),
                         ),
                       ],
                     ),
                   ),
                 )
               : parActivite.isEmpty
-                  ? const Center(child: _Vide('Aucune présence scannée.'))
+                  ? Center(child: _Vide(tr('Aucune présence scannée.')))
                   : ListView(
-                      padding: EdgeInsets.fromLTRB(20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
+                      padding: EdgeInsets.fromLTRB(20, 16, 20,
+                          32 + MediaQuery.paddingOf(context).bottom),
                       children: [
                         for (final entree in parActivite.entries)
                           _Ligne(
-                            titre: noms[entree.key] ?? 'Activité',
+                            titre: noms[entree.key] ?? tr('Activité'),
                             sousTitre: '${entree.value.length} présence(s)',
                             trailing: const Icon(Icons.chevron_right),
                             onTap: () => Navigator.of(context).push(
@@ -3196,7 +6113,7 @@ class _PagePresencesAdminState extends State<PagePresencesAdmin> {
                                 builder: (_) => PagePresencesActiviteDetail(
                                   service: service,
                                   activiteId: entree.key,
-                                  nom: noms[entree.key] ?? 'Activité',
+                                  nom: noms[entree.key] ?? tr('Activité'),
                                 ),
                               ),
                             ),
@@ -3251,11 +6168,12 @@ class _PagePresencesActiviteDetailState
       enfant: !_charge
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
+              padding: EdgeInsets.fromLTRB(
+                  20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
               children: [
                 if (taux != null)
                   _Ligne(
-                    titre: 'Taux de présence',
+                    titre: tr('Taux de présence'),
                     sousTitre: taux.taux == null
                         ? '${taux.presents} / ${taux.inscrits}'
                         : '${taux.presents} / ${taux.inscrits} · '
@@ -3275,11 +6193,11 @@ class _PagePresencesActiviteDetailState
                     _charger();
                   },
                   icon: const Icon(Icons.qr_code_scanner_outlined),
-                  label: const Text('Scanner un QR'),
+                  label: Text(tr('Scanner un QR')),
                 ),
                 const SizedBox(height: 8),
                 if (service.presencesActivite.isEmpty)
-                  const _Vide('Aucune présence sur cette activité.')
+                  _Vide(tr('Aucune présence sur cette activité.'))
                 else
                   for (final e in service.presencesActivite)
                     _Ligne(
@@ -3307,10 +6225,6 @@ class PageDocumentsAdmin extends StatefulWidget {
 
 class _PageDocumentsAdminState extends State<PageDocumentsAdmin> {
   var _charge = false;
-  final _titre = TextEditingController();
-  final _lien = TextEditingController();
-  List<int>? _octets;
-  String? _nomFichier;
 
   @override
   void initState() {
@@ -3318,75 +6232,15 @@ class _PageDocumentsAdminState extends State<PageDocumentsAdmin> {
     _charger();
   }
 
-  @override
-  void dispose() {
-    _titre.dispose();
-    _lien.dispose();
-    super.dispose();
-  }
-
   Future<void> _charger() async {
     await widget.service.chargerDocuments();
     if (mounted) setState(() => _charge = true);
   }
 
-  Future<void> _choisirFichier() async {
-    try {
-      final choix = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: const ['pdf', 'docx', 'xlsx', 'pptx'],
-        withData: true,
-      );
-      final f = choix?.files.single;
-      final octets = f?.bytes;
-      if (octets == null || octets.isEmpty) return;
-      setState(() {
-        _octets = octets;
-        _nomFichier = f!.name;
-      });
-    } catch (_) {
-      if (mounted) _message(context, 'Choix du fichier impossible.');
-    }
-  }
-
-  Future<void> _publier() async {
-    if (_titre.text.trim().isEmpty) {
-      _message(context, 'Le titre est obligatoire.');
-      return;
-    }
-    String? fichierId;
-    if (_octets != null) {
-      fichierId = await widget.service.televerserDocument(
-        _octets!,
-        _nomFichier ?? 'document',
-      );
-      if (fichierId == null) {
-        if (mounted) _message(context, 'Envoi du fichier impossible.');
-        return;
-      }
-    }
-    final ok = await widget.service.publierDocument(
-      titre: _titre.text.trim(),
-      lien: _lien.text.trim().isEmpty ? null : _lien.text.trim(),
-      fichierId: fichierId,
-    );
-    if (!mounted) return;
-    if (ok) {
-      _titre.clear();
-      _lien.clear();
-      setState(() {
-        _octets = null;
-        _nomFichier = null;
-      });
-    }
-    _message(context, ok ? 'Document publié.' : 'Publication impossible.');
-    if (ok) setState(() {});
-  }
-
   Future<void> _supprimer(DocumentStructure d) async {
     final ok = await _confirmer(
       context,
-      'Retirer ce document',
+      tr('Retirer ce document'),
       '« ${d.titre} » ne sera plus visible.',
     );
     if (!ok) return;
@@ -3394,7 +6248,7 @@ class _PageDocumentsAdminState extends State<PageDocumentsAdmin> {
     if (!mounted) return;
     _message(
       context,
-      supprime ? 'Document retiré.' : 'Suppression impossible.',
+      supprime ? tr('Document retiré.') : tr('Suppression impossible.'),
     );
     if (supprime) setState(() {});
   }
@@ -3403,54 +6257,20 @@ class _PageDocumentsAdminState extends State<PageDocumentsAdmin> {
   Widget build(BuildContext context) {
     final documents = widget.service.documents;
     return PageAdmin(
-      titre: 'Documents',
+      titre: tr('Documents'),
       enfant: !_charge
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
+              padding: EdgeInsets.fromLTRB(
+                  20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
               children: [
-                TextField(
-                  controller: _titre,
-                  decoration: const InputDecoration(
-                    labelText: 'Titre du document',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _lien,
-                  decoration: const InputDecoration(
-                    labelText: 'Lien (facultatif)',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: _choisirFichier,
-                  icon: const Icon(Icons.attach_file),
-                  label: const Text('Choisir un fichier'),
-                ),
-                if (_nomFichier != null)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.description_outlined),
-                    title: Text(_nomFichier!),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () => setState(() {
-                        _octets = null;
-                        _nomFichier = null;
-                      }),
-                    ),
-                  ),
-                const SizedBox(height: 8),
-                FilledButton(
-                  onPressed: _publier,
-                  child: const Text('Publier le document'),
-                ),
-                const SizedBox(height: 12),
+                // Maquette, 1er déc. 2026 : aucun formulaire de
+                // publication sur cet écran, titre de section
+                // puis état vide en carte. Le retrait supprime
+                // le moyen de publier un document depuis ici.
+                _TitreSectionMaquette(tr('Documents')),
                 if (documents.isEmpty)
-                  const _Vide('Aucun document.')
+                  _CarteVide(tr('Aucun document pour le moment.'))
                 else
                   for (final d in documents)
                     _Ligne(
@@ -3500,7 +6320,7 @@ class _PageAttestationsAdminState extends State<PageAttestationsAdmin> {
 
   Future<void> _delivrer() async {
     if (_activite.text.trim().isEmpty) {
-      _message(context, 'L’activité est obligatoire.');
+      _message(context, tr('L’activité est obligatoire.'));
       return;
     }
     final membre = await _choisirMembre(context, widget.service);
@@ -3513,7 +6333,7 @@ class _PageAttestationsAdminState extends State<PageAttestationsAdmin> {
     if (!mounted) return;
     _message(
       context,
-      ok ? 'Attestation délivrée.' : 'Délivrance impossible.',
+      ok ? tr('Attestation délivrée.') : tr('Délivrance impossible.'),
     );
     if (ok) setState(() {});
   }
@@ -3521,16 +6341,15 @@ class _PageAttestationsAdminState extends State<PageAttestationsAdmin> {
   Future<void> _annuler(AttestationAdmin a) async {
     final ok = await _confirmer(
       context,
-      'Annuler cette attestation',
-      'L’annulation est enregistrée, l’attestation reste visible '
-          'comme annulée.',
+      tr('Annuler cette attestation'),
+      tr('L’annulation est enregistrée, l’attestation reste visible comme annulée.'),
     );
     if (!ok) return;
     final annulee = await widget.service.annulerAttestation(a.id);
     if (!mounted) return;
     _message(
       context,
-      annulee ? 'Attestation annulée.' : 'Annulation impossible.',
+      annulee ? tr('Attestation annulée.') : tr('Annulation impossible.'),
     );
     if (annulee) setState(() {});
   }
@@ -3539,7 +6358,7 @@ class _PageAttestationsAdminState extends State<PageAttestationsAdmin> {
     final octets = await widget.service.telechargerAttestationPdf(a.id);
     if (!mounted) return;
     if (octets == null) {
-      _message(context, 'PDF indisponible pour le moment.');
+      _message(context, tr('PDF indisponible pour le moment.'));
       return;
     }
     await downloadBytesFile(
@@ -3548,34 +6367,35 @@ class _PageAttestationsAdminState extends State<PageAttestationsAdmin> {
       'application/pdf',
     );
     if (!mounted) return;
-    _message(context, 'PDF téléchargé.');
+    _message(context, tr('PDF téléchargé.'));
   }
 
   @override
   Widget build(BuildContext context) {
     final attestations = widget.service.attestations;
     return PageAdmin(
-      titre: 'Attestations',
+      titre: tr('Attestations'),
       enfant: !_charge
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
+              padding: EdgeInsets.fromLTRB(
+                  20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
               children: [
-                const _TitreBloc('Délivrer une attestation'),
+                _TitreBloc(tr('Délivrer une attestation')),
                 DropdownButtonFormField<String>(
                   value: _type,
-                  decoration: const InputDecoration(
-                    labelText: 'Type',
+                  decoration: InputDecoration(
+                    labelText: tr('Type'),
                     border: OutlineInputBorder(),
                   ),
-                  items: const [
+                  items: [
                     DropdownMenuItem(
                       value: 'participation',
-                      child: Text('Participation'),
+                      child: Text(tr('Participation')),
                     ),
                     DropdownMenuItem(
                       value: 'benevolat',
-                      child: Text('Bénévolat'),
+                      child: Text(tr('Bénévolat')),
                     ),
                   ],
                   onChanged: (v) =>
@@ -3584,19 +6404,19 @@ class _PageAttestationsAdminState extends State<PageAttestationsAdmin> {
                 const SizedBox(height: 8),
                 TextField(
                   controller: _activite,
-                  decoration: const InputDecoration(
-                    labelText: 'Activité',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: tr('Activité'),
+                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 8),
                 FilledButton(
                   onPressed: _delivrer,
-                  child: const Text('Choisir le membre et délivrer'),
+                  child: Text(tr('Choisir le membre et délivrer')),
                 ),
-                const _TitreBloc('Attestations délivrées'),
+                _TitreBloc(tr('Attestations délivrées')),
                 if (attestations.isEmpty)
-                  const _Vide('Aucune attestation.')
+                  _Vide(tr('Aucune attestation.'))
                 else
                   for (final a in attestations)
                     _Ligne(
@@ -3604,7 +6424,7 @@ class _PageAttestationsAdminState extends State<PageAttestationsAdmin> {
                       sousTitre: [
                         if (a.membreNom.isNotEmpty) a.membreNom,
                         if (a.delivreLe != null) afficherDate(a.delivreLe!),
-                        if (a.annulee) 'Annulée',
+                        if (a.annulee) tr('Annulée'),
                       ].join(' · '),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -3654,17 +6474,21 @@ class _PageAuditAdminState extends State<PageAuditAdmin> {
   Widget build(BuildContext context) {
     final audit = widget.service.audit;
     return PageAdmin(
-      titre: 'Journal d’audit',
+      titre: tr('Journal d’audit'),
       enfant: !_charge
           ? const Center(child: CircularProgressIndicator())
-          : audit.isEmpty
-              ? const Center(child: _Vide('Aucune ligne d’audit.'))
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-                  itemCount: audit.length,
-                  itemBuilder: (context, index) {
-                    final l = audit[index];
-                    return _Ligne(
+          : ListView(
+              padding: EdgeInsets.fromLTRB(
+                  20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
+              children: [
+                _TitreSectionMaquette(tr('Journal d’audit'), or: true),
+                if (audit.isEmpty)
+                  _CarteVide(
+                    tr('Aucune entrée d’audit pour le moment.'),
+                  )
+                else
+                  for (final l in audit)
+                    _Ligne(
                       titre: l.action,
                       sousTitre: [
                         l.entite,
@@ -3672,9 +6496,21 @@ class _PageAuditAdminState extends State<PageAuditAdmin> {
                         if (l.horodatage != null) afficherDate(l.horodatage!),
                         if (l.details.isNotEmpty) l.details,
                       ].join(' · '),
-                    );
-                  },
+                    ),
+                const SizedBox(height: 10),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Text(
+                    tr('Traçabilité des actions de la structure. '
+                        'Contenu à confirmer.'),
+                    style: const TextStyle(
+                      fontSize: 13.8,
+                      color: _grisTitreDense,
+                    ),
+                  ),
                 ),
+              ],
+            ),
     );
   }
 }
@@ -3720,7 +6556,7 @@ class _PageExportsAdminState extends State<PageExportsAdmin> {
       evenementId: evenementId,
     );
     if (octets == null) {
-      if (mounted) _message(context, 'Téléchargement impossible.');
+      if (mounted) _message(context, tr('Téléchargement impossible.'));
       return;
     }
     final mime = _format == 'pdf'
@@ -3734,16 +6570,17 @@ class _PageExportsAdminState extends State<PageExportsAdmin> {
   Widget build(BuildContext context) {
     final service = widget.service;
     return PageAdmin(
-      titre: 'Exports complets',
+      titre: tr('Exports complets'),
       enfant: ListView(
-        padding: EdgeInsets.fromLTRB(20, 20, 20, 32 + MediaQuery.paddingOf(context).bottom),
+        padding: EdgeInsets.fromLTRB(
+            20, 20, 20, 32 + MediaQuery.paddingOf(context).bottom),
         children: [
           DropdownButtonFormField<String>(
             value: _format,
             isExpanded: true,
-            decoration: const InputDecoration(
-              labelText: 'Format',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: tr('Format'),
+              border: const OutlineInputBorder(),
             ),
             items: const [
               DropdownMenuItem(value: 'csv', child: Text('CSV')),
@@ -3757,8 +6594,8 @@ class _PageExportsAdminState extends State<PageExportsAdmin> {
           ),
           const SizedBox(height: 8),
           _Ligne(
-            titre: 'Membres',
-            sousTitre: 'Nom, matricule, fonction, rôle, établissement.',
+            titre: tr('Membres'),
+            sousTitre: tr('Nom, matricule, fonction, rôle, établissement.'),
             trailing: FilledButton(
               onPressed: () async {
                 if (_format == 'csv') {
@@ -3773,12 +6610,12 @@ class _PageExportsAdminState extends State<PageExportsAdmin> {
                   await _telechargerFichier('membres', 'membres.$_format');
                 }
               },
-              child: const Text('Télécharger'),
+              child: Text(tr('Télécharger')),
             ),
           ),
           _Ligne(
             titre: 'Paiements',
-            sousTitre: 'Référence, type, montant, statut, moyen, membre.',
+            sousTitre: tr('Référence, type, montant, statut, moyen, membre.'),
             trailing: FilledButton(
               onPressed: () async {
                 if (_format == 'csv') {
@@ -3794,12 +6631,12 @@ class _PageExportsAdminState extends State<PageExportsAdmin> {
                   );
                 }
               },
-              child: const Text('Télécharger'),
+              child: Text(tr('Télécharger')),
             ),
           ),
           _Ligne(
-            titre: 'Présences',
-            sousTitre: 'Toutes les présences scannées.',
+            titre: tr('Présences'),
+            sousTitre: tr('Toutes les présences scannées.'),
             trailing: FilledButton(
               onPressed: () async {
                 if (_format == 'csv') {
@@ -3815,10 +6652,10 @@ class _PageExportsAdminState extends State<PageExportsAdmin> {
                   );
                 }
               },
-              child: const Text('Télécharger'),
+              child: Text(tr('Télécharger')),
             ),
           ),
-          const _TitreBloc('Inscriptions par camp'),
+          _TitreBloc(tr('Inscriptions par camp')),
           if (!_charge)
             const Center(child: CircularProgressIndicator())
           else ...[
@@ -3846,7 +6683,7 @@ class _PageExportsAdminState extends State<PageExportsAdmin> {
                         );
                       }
                     },
-              child: const Text('Télécharger les inscriptions'),
+              child: Text(tr('Télécharger les inscriptions')),
             ),
           ],
         ],
@@ -3894,7 +6731,7 @@ class _PageAdministrateursState extends State<PageAdministrateurs> {
   Future<void> _retirerExterne(PersonneExterne p) async {
     final ok = await _confirmer(
       context,
-      'Retirer ce rôle',
+      tr('Retirer ce rôle'),
       '${p.nomComplet} ne gèrera plus l’application. Sa fiche reste.',
     );
     if (!ok) return;
@@ -3905,7 +6742,7 @@ class _PageAdministrateursState extends State<PageAdministrateurs> {
     if (!mounted) return;
     _message(
       context,
-      retire ? 'Rôle retiré.' : 'Retrait impossible.',
+      retire ? tr('Rôle retiré.') : tr('Retrait impossible.'),
     );
     if (retire) setState(() {});
   }
@@ -3929,7 +6766,7 @@ class _PageAdministrateursState extends State<PageAdministrateurs> {
       // son rôle, ou il faut désigner le rôle d'une fiche existante.
       if (personne.estNouvelle) {
         if (!mounted) return;
-        _message(context, 'Administrateur désigné.');
+        _message(context, tr('Administrateur désigné.'));
         setState(() {});
         return;
       }
@@ -3946,15 +6783,15 @@ class _PageAdministrateursState extends State<PageAdministrateurs> {
                 DropdownButtonFormField<String>(
                   value: role,
                   isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Rôle',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: tr('Rôle'),
+                    border: const OutlineInputBorder(),
                   ),
                   items: [
                     for (final (valeur, libelle) in _rolesAdmin)
                       DropdownMenuItem(
                         value: valeur,
-                        child: Text(libelle),
+                        child: Text(tr(libelle)),
                       ),
                   ],
                   onChanged: (v) => setEtat(() => role = v ?? role),
@@ -3964,8 +6801,8 @@ class _PageAdministrateursState extends State<PageAdministrateurs> {
                   DropdownButtonFormField<String?>(
                     value: etablissementId,
                     isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Établissement',
+                    decoration: InputDecoration(
+                      labelText: tr('Établissement'),
                       border: OutlineInputBorder(),
                     ),
                     items: [
@@ -3983,11 +6820,11 @@ class _PageAdministrateursState extends State<PageAdministrateurs> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('Annuler'),
+                child: Text(tr('Annuler')),
               ),
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(true),
-                child: const Text('Enregistrer'),
+                child: Text(tr('Enregistrer')),
               ),
             ],
           ),
@@ -4002,7 +6839,7 @@ class _PageAdministrateursState extends State<PageAdministrateurs> {
         },
       );
       if (!mounted) return;
-      _message(context, defini ? 'Rôle défini.' : 'Définition impossible.');
+      _message(context, defini ? tr('Rôle défini.') : tr('Définition impossible.'));
       if (defini) setState(() {});
       return;
     }
@@ -4026,15 +6863,15 @@ class _PageAdministrateursState extends State<PageAdministrateurs> {
               DropdownButtonFormField<String>(
                 value: role,
                 isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Rôle',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: tr('Rôle'),
+                  border: const OutlineInputBorder(),
                 ),
                 items: [
                   for (final (valeur, libelle) in _rolesAdmin)
                     DropdownMenuItem(
                       value: valeur,
-                      child: Text(libelle),
+                      child: Text(tr(libelle)),
                     ),
                 ],
                 onChanged: (v) => setEtat(() => role = v ?? role),
@@ -4044,9 +6881,9 @@ class _PageAdministrateursState extends State<PageAdministrateurs> {
                 DropdownButtonFormField<String?>(
                   value: etablissementId,
                   isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Établissement',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: tr('Établissement'),
+                    border: const OutlineInputBorder(),
                   ),
                   items: [
                     for (final e in widget.service.etablissements)
@@ -4060,9 +6897,9 @@ class _PageAdministrateursState extends State<PageAdministrateurs> {
               ],
               const SizedBox(height: 8),
               TextField(
-                decoration: const InputDecoration(
-                  labelText: 'Fonction admin (facultatif)',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: tr('Fonction admin (facultatif)'),
+                  border: const OutlineInputBorder(),
                 ),
                 onChanged: (v) => fonctionAdmin = v,
               ),
@@ -4071,11 +6908,11 @@ class _PageAdministrateursState extends State<PageAdministrateurs> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Annuler'),
+              child: Text(tr('Annuler')),
             ),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Enregistrer'),
+              child: Text(tr('Enregistrer')),
             ),
           ],
         ),
@@ -4089,7 +6926,7 @@ class _PageAdministrateursState extends State<PageAdministrateurs> {
       fonctionAdmin: fonctionAdmin.trim().isEmpty ? null : fonctionAdmin.trim(),
     );
     if (!mounted) return;
-    _message(context, defini ? 'Rôle défini.' : 'Définition impossible.');
+    _message(context, defini ? tr('Rôle défini.') : tr('Définition impossible.'));
     if (defini) setState(() {});
   }
 
@@ -4100,32 +6937,33 @@ class _PageAdministrateursState extends State<PageAdministrateurs> {
         .where((p) => p.roleAdmin.isNotEmpty)
         .toList();
     return PageAdmin(
-      titre: 'Administrateurs',
+      titre: tr('Administrateurs'),
       enfant: !_charge
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
+              padding: EdgeInsets.fromLTRB(
+                  20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
               children: [
                 FilledButton.icon(
                   onPressed: _definirRole,
                   icon: const Icon(Icons.person_add_outlined),
-                  label: const Text('Définir un rôle'),
+                  label: Text(tr('Définir un rôle')),
                 ),
                 const SizedBox(height: 12),
                 if (administrateurs.isEmpty && externes.isEmpty)
-                  const _Vide('Aucun administrateur désigné.')
+                  _Vide(tr('Aucun administrateur désigné.'))
                 else ...[
                   for (final m in administrateurs)
                     _Ligne(
                       titre: m.nomComplet,
                       sousTitre: [
-                        _libelleRole(m.roleCompte),
+                        tr(_libelleRole(m.roleCompte)),
                         m.matricule,
                         if (m.etablissement.isNotEmpty) m.etablissement,
                       ].join(' · '),
                     ),
                   if (externes.isNotEmpty) ...[
-                    const _TitreBloc('Hors système'),
+                    _TitreBloc(tr('Hors système')),
                     for (final p in externes)
                       _Ligne(
                         titre: p.nomComplet,
@@ -4133,11 +6971,11 @@ class _PageAdministrateursState extends State<PageAdministrateurs> {
                           p.roleAdminLibelle,
                           if (p.fonction.isNotEmpty) p.fonction,
                           if (p.etablissementNom.isNotEmpty) p.etablissementNom,
-                          'Hors système',
+                          tr('Hors système'),
                         ].join(' · '),
                         trailing: TextButton(
                           onPressed: () => _retirerExterne(p),
-                          child: const Text('Retirer'),
+                          child: Text(tr('Retirer')),
                         ),
                       ),
                   ],
@@ -4206,15 +7044,15 @@ class _PageNominationsAdminState extends State<PageNominationsAdmin> {
             children: [
               DropdownButtonFormField<String>(
                 value: fonction,
-                decoration: const InputDecoration(
-                  labelText: 'Fonction',
+                decoration: InputDecoration(
+                  labelText: tr('Fonction'),
                   border: OutlineInputBorder(),
                 ),
                 items: [
                   for (final code in codesFonctionNomination)
                     DropdownMenuItem(
                       value: code,
-                      child: Text(_libellesFonction[code] ?? code),
+                      child: Text(tr(_libellesFonction[code] ?? code)),
                     ),
                 ],
                 onChanged: (v) => setEtat(() => fonction = v ?? fonction),
@@ -4222,22 +7060,22 @@ class _PageNominationsAdminState extends State<PageNominationsAdmin> {
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 value: portee,
-                decoration: const InputDecoration(
-                  labelText: 'Portée',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: tr('Portée'),
+                  border: const OutlineInputBorder(),
                 ),
-                items: const [
+                items: [
                   DropdownMenuItem(
                     value: 'structure',
-                    child: Text('Structure'),
+                    child: Text(tr('Structure')),
                   ),
                   DropdownMenuItem(
                     value: 'etablissement',
-                    child: Text('Établissement'),
+                    child: Text(tr('Établissement')),
                   ),
                   DropdownMenuItem(
                     value: 'activite',
-                    child: Text('Activité'),
+                    child: Text(tr('Activité')),
                   ),
                 ],
                 onChanged: (v) => setEtat(() {
@@ -4250,9 +7088,9 @@ class _PageNominationsAdminState extends State<PageNominationsAdmin> {
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   value: etablissementId,
-                  decoration: const InputDecoration(
-                    labelText: 'Établissement',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: tr('Établissement'),
+                    border: const OutlineInputBorder(),
                   ),
                   items: [
                     for (final e in widget.service.etablissements)
@@ -4265,9 +7103,9 @@ class _PageNominationsAdminState extends State<PageNominationsAdmin> {
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   value: evenementId,
-                  decoration: const InputDecoration(
-                    labelText: 'Activité',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: tr('Activité'),
+                    border: const OutlineInputBorder(),
                   ),
                   items: [
                     for (final e in widget.service.evenements)
@@ -4281,11 +7119,11 @@ class _PageNominationsAdminState extends State<PageNominationsAdmin> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Annuler'),
+              child: Text(tr('Annuler')),
             ),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Nommer'),
+              child: Text(tr('Nommer')),
             ),
           ],
         ),
@@ -4301,14 +7139,14 @@ class _PageNominationsAdminState extends State<PageNominationsAdmin> {
       evenementId: evenementId,
     );
     if (!mounted) return;
-    _message(context, cree ? 'Nomination créée.' : 'Création impossible.');
+    _message(context, cree ? tr('Nomination créée.') : tr('Création impossible.'));
     if (cree) setState(() {});
   }
 
   Future<void> _revoquer(NominationAdmin n) async {
     final ok = await _confirmer(
       context,
-      'Révoquer cette nomination',
+      tr('Révoquer cette nomination'),
       '${n.nomComplet} · ${n.fonctionLibelle} · ${n.porteeLibelle}',
     );
     if (!ok) return;
@@ -4316,7 +7154,7 @@ class _PageNominationsAdminState extends State<PageNominationsAdmin> {
     if (!mounted) return;
     _message(
       context,
-      revoquee ? 'Nomination révoquée.' : 'Révocation impossible.',
+      revoquee ? tr('Nomination révoquée.') : tr('Révocation impossible.'),
     );
     if (revoquee) setState(() {});
   }
@@ -4325,20 +7163,21 @@ class _PageNominationsAdminState extends State<PageNominationsAdmin> {
   Widget build(BuildContext context) {
     final nominations = widget.service.nominations;
     return PageAdmin(
-      titre: 'Nominations',
+      titre: tr('Nominations'),
       enfant: !_charge
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
+              padding: EdgeInsets.fromLTRB(
+                  20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
               children: [
                 FilledButton.icon(
                   onPressed: _creer,
                   icon: const Icon(Icons.person_add_outlined),
-                  label: const Text('Nouvelle nomination'),
+                  label: Text(tr('Nouvelle nomination')),
                 ),
                 const SizedBox(height: 12),
                 if (nominations.isEmpty)
-                  const _Vide('Aucune nomination.')
+                  _Vide(tr('Aucune nomination.'))
                 else
                   for (final n in nominations)
                     _Ligne(
@@ -4347,11 +7186,11 @@ class _PageNominationsAdminState extends State<PageNominationsAdmin> {
                         n.fonctionLibelle,
                         n.porteeLibelle,
                         if (n.matricule.isNotEmpty) n.matricule,
-                        if (n.estExterne) 'Hors système',
+                        if (n.estExterne) tr('Hors système'),
                       ].join(' · '),
                       trailing: TextButton(
                         onPressed: () => _revoquer(n),
-                        child: const Text('Révoquer'),
+                        child: Text(tr('Révoquer')),
                       ),
                     ),
               ],
@@ -4394,61 +7233,60 @@ class _PageElectionsAdminState extends State<PageElectionsAdmin> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setEtat) => AlertDialog(
-          title: const Text('Nouvelle élection'),
+          title: Text(tr('Nouvelle élection')),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
                   controller: titre,
-                  decoration: const InputDecoration(labelText: 'Titre'),
+                  decoration: InputDecoration(labelText: tr('Titre')),
                 ),
                 TextField(
                   controller: description,
-                  decoration: const InputDecoration(
-                    labelText: 'Description (facultatif)',
+                  decoration: InputDecoration(
+                    labelText: tr('Description (facultatif)'),
                   ),
                 ),
                 TextField(
                   controller: poste,
-                  decoration: const InputDecoration(
-                    labelText: 'Poste (facultatif)',
+                  decoration: InputDecoration(
+                    labelText: tr('Poste (facultatif)'),
                   ),
                 ),
                 TextField(
                   controller: matricule,
-                  decoration: const InputDecoration(
-                    labelText: 'Matricule du premier candidat',
+                  decoration: InputDecoration(
+                    labelText: tr('Matricule du premier candidat'),
                   ),
                 ),
                 const SizedBox(height: 8),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Début'),
+                  title: Text(tr('Début')),
                   subtitle: Text(afficherDate(debut)),
                   trailing: TextButton(
                     onPressed: () async {
                       final d = await _choisirDate(context, debut);
                       if (d != null) setEtat(() => debut = d);
                     },
-                    child: const Text('Choisir'),
+                    child: Text(tr('Choisir')),
                   ),
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Fin'),
+                  title: Text(tr('Fin')),
                   subtitle: Text(afficherDate(fin)),
                   trailing: TextButton(
                     onPressed: () async {
                       final d = await _choisirDate(context, fin);
                       if (d != null) setEtat(() => fin = d);
                     },
-                    child: const Text('Choisir'),
+                    child: Text(tr('Choisir')),
                   ),
                 ),
-                const Text(
-                  'Une seule élection à la fois : la période ne doit '
-                  'chevaucher aucune autre élection.',
+                Text(
+                  tr('Une seule élection à la fois : la période ne doit chevaucher aucune autre élection.'),
                   style: TextStyle(fontSize: 13, color: Colors.black54),
                 ),
               ],
@@ -4457,11 +7295,11 @@ class _PageElectionsAdminState extends State<PageElectionsAdmin> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Annuler'),
+              child: Text(tr('Annuler')),
             ),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Créer'),
+              child: Text(tr('Créer')),
             ),
           ],
         ),
@@ -4469,7 +7307,10 @@ class _PageElectionsAdminState extends State<PageElectionsAdmin> {
     );
     if (ok != true) return;
     if (titre.text.trim().isEmpty || matricule.text.trim().isEmpty) {
-      _message(context, 'Titre et premier candidat sont obligatoires.');
+      _message(
+        context,
+        tr('Titre et premier candidat sont obligatoires.'),
+      );
       return;
     }
     final cree = await widget.service.creerElection(
@@ -4484,7 +7325,7 @@ class _PageElectionsAdminState extends State<PageElectionsAdmin> {
     if (!mounted) return;
     _message(
       context,
-      cree ? 'Élection créée.' : 'Création impossible.',
+      cree ? tr('Élection créée.') : tr('Création impossible.'),
     );
     if (cree) setState(() {});
   }
@@ -4493,20 +7334,23 @@ class _PageElectionsAdminState extends State<PageElectionsAdmin> {
   Widget build(BuildContext context) {
     final elections = widget.service.elections;
     return PageAdmin(
-      titre: 'Élections',
+      titre: tr('Nos élections'),
       enfant: !_charge
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
+              padding: EdgeInsets.fromLTRB(
+                  20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
               children: [
-                FilledButton.icon(
-                  onPressed: _creer,
-                  icon: const Icon(Icons.how_to_vote_outlined),
-                  label: const Text('Nouvelle élection'),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _creer,
+                    child: Text(tr('+ Nouvelle élection')),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 if (elections.isEmpty)
-                  const _Vide('Aucune élection.')
+                  _CarteVide(tr('Aucune élection en cours.'))
                 else
                   for (final e in elections)
                     _Ligne(
@@ -4516,7 +7360,7 @@ class _PageElectionsAdminState extends State<PageElectionsAdmin> {
                         if (e.dateDebut != null)
                           'Du ${afficherDate(e.dateDebut!)}',
                         if (e.dateFin != null) 'au ${afficherDate(e.dateFin!)}',
-                        e.enCours ? 'En cours' : 'Terminée',
+                        e.enCours ? tr('En cours') : tr('Terminée'),
                         '${e.nbVotes} voix',
                       ].join(' · '),
                       trailing: const Icon(Icons.chevron_right),
@@ -4583,7 +7427,7 @@ class _PageElectionDetailState extends State<PageElectionDetail> {
     if (ok) _matricule.clear();
     _message(
       context,
-      ok ? 'Candidat ajouté.' : 'Ajout impossible.',
+      ok ? tr('Candidat ajouté.') : tr('Ajout impossible.'),
     );
     if (ok) setState(() {});
   }
@@ -4592,8 +7436,7 @@ class _PageElectionDetailState extends State<PageElectionDetail> {
     final ok = await _confirmer(
       context,
       'Voter pour ${c.nomComplet}',
-      'Ton vote est enregistré par le serveur, un seul vote '
-          'par membre.',
+      tr('Ton vote est enregistré par le serveur, un seul vote par membre.'),
     );
     if (!ok) return;
     final vote = await widget.service.voterElection(
@@ -4603,7 +7446,7 @@ class _PageElectionDetailState extends State<PageElectionDetail> {
     if (!mounted) return;
     _message(
       context,
-      vote ? 'Vote enregistré.' : 'Vote impossible.',
+      vote ? tr('Vote enregistré.') : tr('Vote impossible.'),
     );
     if (vote) setState(() {});
   }
@@ -4616,22 +7459,23 @@ class _PageElectionDetailState extends State<PageElectionDetail> {
         ? null
         : (_resultats!['resultats'] as List?) ?? const [];
     return PageAdmin(
-      titre: election?.titre ?? 'Élection',
+      titre: election?.titre ?? tr('Élection'),
       enfant: !_charge
           ? const Center(child: CircularProgressIndicator())
           : election == null
-              ? const Center(child: _Vide('Élection introuvable.'))
+              ? Center(child: _Vide(tr('Élection introuvable.')))
               : ListView(
-                  padding: EdgeInsets.fromLTRB(20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
+                  padding: EdgeInsets.fromLTRB(
+                      20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
                   children: [
                     if (election.description.isNotEmpty)
                       Text(
                         election.description,
                         style: const TextStyle(fontSize: 15, height: 1.5),
                       ),
-                    const _TitreBloc('Candidats'),
+                    _TitreBloc(tr('Candidats')),
                     if (service.candidatsElection.isEmpty)
-                      const _Vide('Aucun candidat.')
+                      _Vide(tr('Aucun candidat.'))
                     else
                       for (final c in service.candidatsElection)
                         _Ligne(
@@ -4643,7 +7487,7 @@ class _PageElectionDetailState extends State<PageElectionDetail> {
                           trailing: election.enCours
                               ? FilledButton(
                                   onPressed: () => _voter(c),
-                                  child: const Text('Voter'),
+                                  child: Text(tr('Voter')),
                                 )
                               : null,
                         ),
@@ -4654,8 +7498,8 @@ class _PageElectionDetailState extends State<PageElectionDetail> {
                           Expanded(
                             child: TextField(
                               controller: _matricule,
-                              decoration: const InputDecoration(
-                                labelText: 'Matricule d’un candidat',
+                              decoration: InputDecoration(
+                                labelText: tr('Matricule d’un candidat'),
                                 border: OutlineInputBorder(),
                               ),
                             ),
@@ -4663,19 +7507,18 @@ class _PageElectionDetailState extends State<PageElectionDetail> {
                           const SizedBox(width: 8),
                           FilledButton(
                             onPressed: _ajouterCandidat,
-                            child: const Text('Ajouter'),
+                            child: Text(tr('Ajouter')),
                           ),
                         ],
                       ),
                     ],
-                    const _TitreBloc('Résultats'),
+                    _TitreBloc(tr('Résultats')),
                     if (resultats == null)
-                      const _Vide(
-                        'Les résultats seront disponibles après la '
-                        'fin de l’élection.',
+                      _Vide(
+                        tr('Les résultats seront disponibles après la fin de l’élection.'),
                       )
                     else if (resultats.isEmpty)
-                      const _Vide('Aucun vote pour le moment.')
+                      _Vide(tr('Aucun vote pour le moment.'))
                     else
                       for (final r in resultats)
                         if (r is Map<String, dynamic>)
@@ -4718,20 +7561,20 @@ class _PageLiensAdminState extends State<PageLiensAdmin> {
   Future<void> _valider(LienAdmin l) async {
     final ok = await widget.service.validerLien(l.id);
     if (!mounted) return;
-    _message(context, ok ? 'Lien validé.' : 'Validation impossible.');
+    _message(context, ok ? tr('Lien validé.') : tr('Validation impossible.'));
     if (ok) setState(() {});
   }
 
   Future<void> _rejeter(LienAdmin l) async {
     final ok = await _confirmer(
       context,
-      'Rejeter ce lien',
+      tr('Rejeter ce lien'),
       '${l.parentNom} · ${l.enfantNom} (${l.enfantMatricule})',
     );
     if (!ok) return;
     final rejete = await widget.service.rejeterLien(l.id);
     if (!mounted) return;
-    _message(context, rejete ? 'Lien rejeté.' : 'Rejet impossible.');
+    _message(context, rejete ? tr('Lien rejeté.') : tr('Rejet impossible.'));
     if (rejete) setState(() {});
   }
 
@@ -4739,15 +7582,16 @@ class _PageLiensAdminState extends State<PageLiensAdmin> {
   Widget build(BuildContext context) {
     final liens = widget.service.liensEnAttente;
     return PageAdmin(
-      titre: 'Liens parent-enfant',
+      titre: tr('Liens parent-enfant'),
       enfant: !_charge
           ? const Center(child: CircularProgressIndicator())
           : liens.isEmpty
-              ? const Center(
-                  child: _Vide('Aucun lien en attente de validation.'),
+              ? Center(
+                  child: _Vide(tr('Aucun lien en attente de validation.')),
                 )
               : ListView(
-                  padding: EdgeInsets.fromLTRB(20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
+                  padding: EdgeInsets.fromLTRB(
+                      20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
                   children: [
                     for (final l in liens)
                       _Ligne(
@@ -4762,7 +7606,7 @@ class _PageLiensAdminState extends State<PageLiensAdmin> {
                           children: [
                             FilledButton(
                               onPressed: () => _valider(l),
-                              child: const Text('Valider'),
+                              child: Text(tr('Valider')),
                             ),
                             const SizedBox(width: 4),
                             TextButton(
@@ -4886,7 +7730,7 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
       utf8.encode(csv),
       'text/csv',
     );
-    if (mounted) _message(context, 'Export fait.');
+    if (mounted) _message(context, tr('Export fait.'));
   }
 
   /// Import des résultats, colonnes attendues, dans l'ordre :
@@ -4907,7 +7751,7 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
         .where((l) => l.trim().isNotEmpty)
         .toList();
     if (lignes.length < 2) {
-      _message(context, 'Fichier vide ou sans ligne de données.');
+      _message(context, tr('Fichier vide ou sans ligne de données.'));
       return;
     }
     var importes = 0;
@@ -4940,8 +7784,7 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
         if (cellules.length > 6 &&
             seriesCoteIvoire.contains(cellules[6].trim()))
           'serie': cellules[6].trim(),
-        if (cellules.length > 7)
-          'rang': int.tryParse(cellules[7].trim()),
+        if (cellules.length > 7) 'rang': int.tryParse(cellules[7].trim()),
       });
       if (ok) {
         importes++;
@@ -4962,9 +7805,7 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
     for (var i = 0; i < ligne.length; i++) {
       final c = ligne[i];
       if (c == '"') {
-        if (entreGuillemets &&
-            i + 1 < ligne.length &&
-            ligne[i + 1] == '"') {
+        if (entreGuillemets && i + 1 < ligne.length && ligne[i + 1] == '"') {
           tampon.write('"');
           i++;
         } else {
@@ -5023,8 +7864,8 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
               children: [
                 DropdownButtonFormField<String>(
                   value: classe,
-                  decoration: const InputDecoration(
-                    labelText: 'Classe',
+                  decoration: InputDecoration(
+                    labelText: tr('Classe'),
                     border: OutlineInputBorder(),
                   ),
                   items: [
@@ -5037,8 +7878,8 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
                   const SizedBox(height: 8),
                   TextField(
                     controller: classeLibre,
-                    decoration: const InputDecoration(
-                      labelText: 'Classe libre',
+                    decoration: InputDecoration(
+                      labelText: tr('Classe libre'),
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -5049,8 +7890,8 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
                     value: serie.isEmpty ? null : serie,
-                    decoration: const InputDecoration(
-                      labelText: 'Série (Côte d’Ivoire)',
+                    decoration: InputDecoration(
+                      labelText: tr('Série (Côte d’Ivoire)'),
                       border: OutlineInputBorder(),
                     ),
                     items: [
@@ -5063,8 +7904,8 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
                 const SizedBox(height: 8),
                 TextField(
                   controller: annee,
-                  decoration: const InputDecoration(
-                    labelText: 'Année scolaire',
+                  decoration: InputDecoration(
+                    labelText: tr('Année scolaire'),
                     border: OutlineInputBorder(),
                   ),
                 ),
@@ -5081,8 +7922,7 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
                           padding: const EdgeInsets.only(right: 6),
                           child: TextField(
                             controller: controle,
-                            keyboardType:
-                                const TextInputType.numberWithOptions(
+                            keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
                             ),
                             decoration: InputDecoration(
@@ -5098,8 +7938,8 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
                 TextField(
                   controller: rang,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Rang dans la classe (facultatif)',
+                  decoration: InputDecoration(
+                    labelText: tr('Rang dans la classe (facultatif)'),
                     border: OutlineInputBorder(),
                   ),
                 ),
@@ -5112,14 +7952,14 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
                 if (examen) ...[
                   DropdownButtonFormField<String>(
                     value: typeExamen,
-                    decoration: const InputDecoration(
-                      labelText: 'Type d’examen',
+                    decoration: InputDecoration(
+                      labelText: tr('Type d’examen'),
                       border: OutlineInputBorder(),
                     ),
-                    items: const [
+                    items: [
                       DropdownMenuItem(value: 'bepc', child: Text('BEPC')),
                       DropdownMenuItem(value: 'bac', child: Text('BAC')),
-                      DropdownMenuItem(value: 'autre', child: Text('Autre')),
+                      DropdownMenuItem(value: 'autre', child: Text(tr('Autre'))),
                     ],
                     onChanged: (v) =>
                         setEtat(() => typeExamen = v ?? typeExamen),
@@ -5127,15 +7967,15 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
                     value: resultat,
-                    decoration: const InputDecoration(
-                      labelText: 'Résultat',
+                    decoration: InputDecoration(
+                      labelText: tr('Résultat'),
                       border: OutlineInputBorder(),
                     ),
-                    items: const [
-                      DropdownMenuItem(value: 'admis', child: Text('Admis')),
+                    items: [
+                      DropdownMenuItem(value: 'admis', child: Text(tr('Admis'))),
                       DropdownMenuItem(
                         value: 'ajourne',
-                        child: Text('Ajourné'),
+                        child: Text(tr('Ajourné')),
                       ),
                     ],
                     onChanged: (v) => setEtat(() => resultat = v ?? resultat),
@@ -5147,11 +7987,11 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Annuler'),
+              child: Text(tr('Annuler')),
             ),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Enregistrer'),
+              child: Text(tr('Enregistrer')),
             ),
           ],
         ),
@@ -5159,7 +7999,7 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
     );
     if (ok != true || !mounted) return;
     if (classe == 'Autre' && classeLibre.text.trim().isEmpty) {
-      _message(context, 'Indiquez la classe libre.');
+      _message(context, tr('Indiquez la classe libre.'));
       return;
     }
     final corps = <String, dynamic>{
@@ -5189,7 +8029,7 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
     if (!mounted) return;
     _message(
       context,
-      reussi ? 'Suivi enregistré.' : 'Enregistrement impossible.',
+      reussi ? tr('Suivi enregistré.') : tr('Enregistrement impossible.'),
     );
     if (reussi) _charger();
   }
@@ -5248,7 +8088,7 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
     final aAccompagner =
         widget.service.suivisScolaires.where((s) => s.aAccompagner).length;
     return PageAdmin(
-      titre: 'Département scolaire',
+      titre: tr('Département scolaire'),
       enfant: !_charge
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -5262,7 +8102,7 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
                 TextField(
                   controller: _recherche,
                   decoration: InputDecoration(
-                    hintText: 'Rechercher un élève…',
+                    hintText: tr('Rechercher un élève…'),
                     filled: true,
                     fillColor: Colors.white,
                     border: OutlineInputBorder(
@@ -5276,16 +8116,17 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   value: _etablissementId,
-                  decoration: const InputDecoration(
-                    labelText: 'Établissement',
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: tr('Établissement'),
                     border: OutlineInputBorder(),
                     filled: true,
                     fillColor: Colors.white,
                   ),
                   items: [
-                    const DropdownMenuItem(
+                    DropdownMenuItem(
                       value: null,
-                      child: Text('Tous les établissements'),
+                      child: Text(tr('Tous les établissements')),
                     ),
                     for (final e in widget.service.etablissements)
                       DropdownMenuItem(value: e.id, child: Text(e.nom)),
@@ -5297,7 +8138,7 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Membres du Bureau seulement'),
+                  title: Text(tr('Membres du Bureau seulement')),
                   value: _bureauSeulement,
                   onChanged: (v) {
                     _bureauSeulement = v;
@@ -5320,7 +8161,7 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
                       child: FilledButton.icon(
                         onPressed: _creer,
                         icon: const Icon(Icons.school_outlined),
-                        label: const Text('Nouveau suivi'),
+                        label: Text(tr('Nouveau suivi')),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -5328,7 +8169,7 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
                       child: OutlinedButton.icon(
                         onPressed: _exporterCsv,
                         icon: const Icon(Icons.file_download_outlined),
-                        label: const Text('Exporter CSV'),
+                        label: Text(tr('Exporter CSV')),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -5336,14 +8177,14 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
                       child: OutlinedButton.icon(
                         onPressed: _importerCsv,
                         icon: const Icon(Icons.file_upload_outlined),
-                        label: const Text('Importer CSV'),
+                        label: Text(tr('Importer CSV')),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 12),
                 if (suivis.isEmpty)
-                  const _Vide('Aucun suivi scolaire.')
+                  _Vide(tr('Aucun suivi scolaire.'))
                 else
                   for (final s in suivis)
                     Card(
@@ -5361,7 +8202,7 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
                             if (s.rang != null) 'Rang : ${s.rang}',
                             if (s.examen)
                               'Examen ${s.typeExamen} : ${s.resultatExamen}',
-                            if (s.estExterne) 'Hors système',
+                            if (s.estExterne) tr('Hors système'),
                           ].join(' · '),
                         ),
                         trailing: Row(
@@ -5377,8 +8218,8 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
                                   color: const Color(0xFFFEF3C7),
                                   borderRadius: BorderRadius.circular(20),
                                 ),
-                                child: const Text(
-                                  'À accompagner',
+                                child: Text(
+                                  tr('À accompagner'),
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
@@ -5387,7 +8228,7 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
                                 ),
                               ),
                             IconButton(
-                              tooltip: 'Matières et bulletin',
+                              tooltip: tr('Matières et bulletin'),
                               icon: const Icon(
                                 Icons.article_outlined,
                                 color: PaletteNouvelle.bleuNuit,
@@ -5412,8 +8253,7 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
                             ),
                           ],
                         ),
-                        onTap: () =>
-                            _formulaireSuivi(existant: s),
+                        onTap: () => _formulaireSuivi(existant: s),
                       ),
                     ),
               ],
@@ -5456,8 +8296,7 @@ class _FeuilleMatieresState extends State<_FeuilleMatieres> {
   }
 
   Future<void> _charger() async {
-    final matieres =
-        await widget.service.chargerMatieresSuivi(widget.suivi.id);
+    final matieres = await widget.service.chargerMatieresSuivi(widget.suivi.id);
     if (mounted) {
       setState(() {
         _matieres = matieres;
@@ -5482,8 +8321,11 @@ class _FeuilleMatieresState extends State<_FeuilleMatieres> {
     final moyenne = double.tryParse(
       _moyenne.text.trim().replaceAll(',', '.'),
     );
-    if (_matiere.text.trim().isEmpty || moyenne == null || moyenne < 0 || moyenne > 20) {
-      _message(context, 'Indiquez la matière et une moyenne de 0 à 20.');
+    if (_matiere.text.trim().isEmpty ||
+        moyenne == null ||
+        moyenne < 0 ||
+        moyenne > 20) {
+      _message(context, tr('Indiquez la matière et une moyenne de 0 à 20.'));
       return;
     }
     final coefficient =
@@ -5497,7 +8339,8 @@ class _FeuilleMatieresState extends State<_FeuilleMatieres> {
       },
     );
     if (!mounted) return;
-    _message(context, ok ? 'Matière enregistrée.' : 'Enregistrement impossible.');
+    _message(
+        context, ok ? tr('Matière enregistrée.') : tr('Enregistrement impossible.'));
     if (ok) {
       _matiere.clear();
       _moyenne.clear();
@@ -5539,7 +8382,7 @@ class _FeuilleMatieresState extends State<_FeuilleMatieres> {
           if (!_charge)
             const Center(child: CircularProgressIndicator())
           else if (_matieres.isEmpty)
-            const _Vide('Aucune moyenne par matière.')
+            _Vide(tr('Aucune moyenne par matière.'))
           else
             for (final m in _matieres)
               ListTile(
@@ -5558,7 +8401,7 @@ class _FeuilleMatieresState extends State<_FeuilleMatieres> {
                     if (mounted) {
                       _message(
                         context,
-                        ok ? 'Matière retirée.' : 'Retrait impossible.',
+                        ok ? tr('Matière retirée.') : tr('Retrait impossible.'),
                       );
                       if (ok) _charger();
                     }
@@ -5572,8 +8415,8 @@ class _FeuilleMatieresState extends State<_FeuilleMatieres> {
                 flex: 3,
                 child: TextField(
                   controller: _matiere,
-                  decoration: const InputDecoration(
-                    labelText: 'Matière',
+                  decoration: InputDecoration(
+                    labelText: tr('Matière'),
                     border: OutlineInputBorder(),
                   ),
                 ),
@@ -5585,8 +8428,8 @@ class _FeuilleMatieresState extends State<_FeuilleMatieres> {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  decoration: const InputDecoration(
-                    labelText: 'Moyenne',
+                  decoration: InputDecoration(
+                    labelText: tr('Moyenne'),
                     border: OutlineInputBorder(),
                   ),
                 ),
@@ -5611,7 +8454,7 @@ class _FeuilleMatieresState extends State<_FeuilleMatieres> {
             width: double.infinity,
             child: FilledButton(
               onPressed: _ajouter,
-              child: const Text('Ajouter la matière'),
+              child: Text(tr('Ajouter la matière')),
             ),
           ),
         ],
@@ -5651,8 +8494,7 @@ class _FeuilleAbsencesState extends State<_FeuilleAbsences> {
   }
 
   Future<void> _charger() async {
-    final absences =
-        await widget.service.chargerAbsencesSuivi(widget.suivi.id);
+    final absences = await widget.service.chargerAbsencesSuivi(widget.suivi.id);
     if (mounted) {
       setState(() {
         _absences = absences;
@@ -5663,7 +8505,7 @@ class _FeuilleAbsencesState extends State<_FeuilleAbsences> {
 
   Future<void> _ajouter() async {
     if (_date == null) {
-      _message(context, 'Choisis la date de l’absence.');
+      _message(context, tr('Choisis la date de l’absence.'));
       return;
     }
     final ok = await widget.service.enregistrerAbsenceSuivi(
@@ -5676,7 +8518,8 @@ class _FeuilleAbsencesState extends State<_FeuilleAbsences> {
       },
     );
     if (!mounted) return;
-    _message(context, ok ? 'Absence enregistrée.' : 'Enregistrement impossible.');
+    _message(
+        context, ok ? tr('Absence enregistrée.') : tr('Enregistrement impossible.'));
     if (ok) {
       _date = null;
       _motif.clear();
@@ -5715,7 +8558,7 @@ class _FeuilleAbsencesState extends State<_FeuilleAbsences> {
           if (!_charge)
             const Center(child: CircularProgressIndicator())
           else if (_absences.isEmpty)
-            const _Vide('Aucune absence.')
+            _Vide(tr('Aucune absence.'))
           else
             for (final a in _absences)
               ListTile(
@@ -5724,7 +8567,7 @@ class _FeuilleAbsencesState extends State<_FeuilleAbsences> {
                 subtitle: Text(
                   [
                     if (a.motif != null && a.motif!.isNotEmpty) a.motif!,
-                    a.justifiee ? 'Justifiée' : 'Non justifiée',
+                    a.justifiee ? tr('Justifiée') : tr('Non justifiée'),
                   ].join(' · '),
                 ),
                 trailing: IconButton(
@@ -5737,7 +8580,7 @@ class _FeuilleAbsencesState extends State<_FeuilleAbsences> {
                     if (mounted) {
                       _message(
                         context,
-                        ok ? 'Absence retirée.' : 'Retrait impossible.',
+                        ok ? tr('Absence retirée.') : tr('Retrait impossible.'),
                       );
                       if (ok) _charger();
                     }
@@ -5747,9 +8590,9 @@ class _FeuilleAbsencesState extends State<_FeuilleAbsences> {
           const SizedBox(height: 8),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Date de l’absence *'),
+            title: Text(tr('Date de l’absence *')),
             subtitle: Text(
-              _date == null ? 'Choisir une date' : afficherDate(_date!),
+              _date == null ? tr('Choisir une date') : afficherDate(_date!),
             ),
             trailing: _date == null
                 ? TextButton(
@@ -5760,23 +8603,23 @@ class _FeuilleAbsencesState extends State<_FeuilleAbsences> {
                       );
                       if (d != null) setState(() => _date = d);
                     },
-                    child: const Text('Choisir'),
+                    child: Text(tr('Choisir')),
                   )
                 : TextButton(
                     onPressed: () => setState(() => _date = null),
-                    child: const Text('Retirer'),
+                    child: Text(tr('Retirer')),
                   ),
           ),
           TextField(
             controller: _motif,
-            decoration: const InputDecoration(
-              labelText: 'Motif (facultatif)',
+            decoration: InputDecoration(
+              labelText: tr('Motif (facultatif)'),
               border: OutlineInputBorder(),
             ),
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Justifiée'),
+            title: Text(tr('Justifiée')),
             value: _justifiee,
             onChanged: (v) => setState(() => _justifiee = v),
           ),
@@ -5784,7 +8627,7 @@ class _FeuilleAbsencesState extends State<_FeuilleAbsences> {
             width: double.infinity,
             child: FilledButton(
               onPressed: _ajouter,
-              child: const Text('Ajouter l’absence'),
+              child: Text(tr('Ajouter l’absence')),
             ),
           ),
         ],
@@ -5847,7 +8690,7 @@ class _FeuilleNotesState extends State<_FeuilleNotes> {
         note < 0 ||
         note > 20 ||
         _date == null) {
-      _message(context, 'Indiquez la matière, une note de 0 à 20 et la date.');
+      _message(context, tr('Indiquez la matière, une note de 0 à 20 et la date.'));
       return;
     }
     final coefficient =
@@ -5864,7 +8707,7 @@ class _FeuilleNotesState extends State<_FeuilleNotes> {
       },
     );
     if (!mounted) return;
-    _message(context, ok ? 'Note enregistrée.' : 'Enregistrement impossible.');
+    _message(context, ok ? tr('Note enregistrée.') : tr('Enregistrement impossible.'));
     if (ok) {
       _matiere.clear();
       _note.clear();
@@ -5904,7 +8747,7 @@ class _FeuilleNotesState extends State<_FeuilleNotes> {
           if (!_charge)
             const Center(child: CircularProgressIndicator())
           else if (_notes.isEmpty)
-            const _Vide('Aucune note.')
+            _Vide(tr('Aucune note.'))
           else
             for (final n in _notes)
               ListTile(
@@ -5924,8 +8767,7 @@ class _FeuilleNotesState extends State<_FeuilleNotes> {
                       ),
                     ),
                     IconButton(
-                      icon:
-                          const Icon(Icons.delete_outline, color: Colors.red),
+                      icon: const Icon(Icons.delete_outline, color: Colors.red),
                       onPressed: () async {
                         final ok = await widget.service.retirerNoteSuivi(
                           widget.suivi.id,
@@ -5934,7 +8776,7 @@ class _FeuilleNotesState extends State<_FeuilleNotes> {
                         if (mounted) {
                           _message(
                             context,
-                            ok ? 'Note retirée.' : 'Retrait impossible.',
+                            ok ? tr('Note retirée.') : tr('Retrait impossible.'),
                           );
                           if (ok) _charger();
                         }
@@ -5950,8 +8792,8 @@ class _FeuilleNotesState extends State<_FeuilleNotes> {
                 flex: 3,
                 child: TextField(
                   controller: _matiere,
-                  decoration: const InputDecoration(
-                    labelText: 'Matière',
+                  decoration: InputDecoration(
+                    labelText: tr('Matière'),
                     border: OutlineInputBorder(),
                   ),
                 ),
@@ -5961,15 +8803,14 @@ class _FeuilleNotesState extends State<_FeuilleNotes> {
                 flex: 2,
                 child: DropdownButtonFormField<String>(
                   value: _type,
-                  decoration: const InputDecoration(
-                    labelText: 'Type',
+                  decoration: InputDecoration(
+                    labelText: tr('Type'),
                     border: OutlineInputBorder(),
                   ),
                   items: const [
                     DropdownMenuItem(value: 'devoir', child: Text('Devoir')),
                     DropdownMenuItem(
-                        value: 'interrogation',
-                        child: Text('Interrogation')),
+                        value: 'interrogation', child: Text('Interrogation')),
                   ],
                   onChanged: (v) => setState(() => _type = v ?? 'devoir'),
                 ),
@@ -5985,8 +8826,8 @@ class _FeuilleNotesState extends State<_FeuilleNotes> {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  decoration: const InputDecoration(
-                    labelText: 'Note / 20',
+                  decoration: InputDecoration(
+                    labelText: tr('Note / 20'),
                     border: OutlineInputBorder(),
                   ),
                 ),
@@ -6008,9 +8849,9 @@ class _FeuilleNotesState extends State<_FeuilleNotes> {
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Date *'),
+            title: Text(tr('Date *')),
             subtitle: Text(
-              _date == null ? 'Choisir une date' : afficherDate(_date!),
+              _date == null ? tr('Choisir une date') : afficherDate(_date!),
             ),
             trailing: _date == null
                 ? TextButton(
@@ -6021,18 +8862,18 @@ class _FeuilleNotesState extends State<_FeuilleNotes> {
                       );
                       if (d != null) setState(() => _date = d);
                     },
-                    child: const Text('Choisir'),
+                    child: Text(tr('Choisir')),
                   )
                 : TextButton(
                     onPressed: () => setState(() => _date = null),
-                    child: const Text('Retirer'),
+                    child: Text(tr('Retirer')),
                   ),
           ),
           SizedBox(
             width: double.infinity,
             child: FilledButton(
               onPressed: _ajouter,
-              child: const Text('Ajouter la note'),
+              child: Text(tr('Ajouter la note')),
             ),
           ),
         ],
@@ -6076,17 +8917,17 @@ class _PageTremplinBureauState extends State<PageTremplinBureau> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setEtat) => AlertDialog(
-          title: const Text('Nouvelle offre'),
+          title: Text(tr('Nouvelle offre')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: titre,
-                decoration: const InputDecoration(labelText: 'Titre'),
+                decoration: InputDecoration(labelText: tr('Titre')),
               ),
               DropdownButtonFormField<String>(
                 value: type,
-                decoration: const InputDecoration(labelText: 'Type'),
+                decoration: InputDecoration(labelText: tr('Type')),
                 items: const [
                   DropdownMenuItem(value: 'emploi', child: Text('Emploi')),
                   DropdownMenuItem(value: 'stage', child: Text('Stage')),
@@ -6099,20 +8940,20 @@ class _PageTremplinBureauState extends State<PageTremplinBureau> {
               ),
               TextField(
                 controller: organisme,
-                decoration: const InputDecoration(
-                  labelText: 'Organisme (facultatif)',
+                decoration: InputDecoration(
+                  labelText: tr('Organisme (facultatif)'),
                 ),
               ),
               TextField(
                 controller: ville,
-                decoration: const InputDecoration(
-                  labelText: 'Ville (facultatif)',
+                decoration: InputDecoration(
+                  labelText: tr('Ville (facultatif)'),
                 ),
               ),
               TextField(
                 controller: contact,
-                decoration: const InputDecoration(
-                  labelText: 'Contact (facultatif)',
+                decoration: InputDecoration(
+                  labelText: tr('Contact (facultatif)'),
                 ),
               ),
             ],
@@ -6120,11 +8961,11 @@ class _PageTremplinBureauState extends State<PageTremplinBureau> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Annuler'),
+              child: Text(tr('Annuler')),
             ),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Ajouter'),
+              child: Text(tr('Ajouter')),
             ),
           ],
         ),
@@ -6132,7 +8973,7 @@ class _PageTremplinBureauState extends State<PageTremplinBureau> {
     );
     if (ok != true) return;
     if (titre.text.trim().isEmpty) {
-      _message(context, 'Le titre est obligatoire.');
+      _message(context, tr('Le titre est obligatoire.'));
       return;
     }
     final ajoute = await widget.service.ajouterOffreLocale(
@@ -6147,20 +8988,20 @@ class _PageTremplinBureauState extends State<PageTremplinBureau> {
       ),
     );
     if (!mounted) return;
-    _message(context, ajoute ? 'Offre ajoutée.' : 'Ajout impossible.');
+    _message(context, ajoute ? tr('Offre ajoutée.') : tr('Ajout impossible.'));
     if (ajoute) setState(() {});
   }
 
   Future<void> _retirer(OffreOpportunite o) async {
     final ok = await _confirmer(
       context,
-      'Retirer cette offre',
+      tr('Retirer cette offre'),
       '« ${o.titre} » ne sera plus visible.',
     );
     if (!ok) return;
     final retire = await widget.service.retirerOffreLocale(o.id);
     if (!mounted) return;
-    _message(context, retire ? 'Offre retirée.' : 'Retrait impossible.');
+    _message(context, retire ? tr('Offre retirée.') : tr('Retrait impossible.'));
     if (retire) setState(() {});
   }
 
@@ -6168,26 +9009,26 @@ class _PageTremplinBureauState extends State<PageTremplinBureau> {
   Widget build(BuildContext context) {
     final offres = widget.service.offresLocales;
     return PageAdmin(
-      titre: 'Tremplin professionnel',
+      titre: tr('Tremplin professionnel'),
       enfant: !_charge
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
+              padding: EdgeInsets.fromLTRB(
+                  20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
               children: [
-                const Text(
-                  'Les offres sont stockées sur cet appareil, en '
-                  'attendant une route serveur.',
+                Text(
+                  tr('Les offres sont stockées sur cet appareil, en attendant une route serveur.'),
                   style: TextStyle(fontSize: 13, color: Colors.black54),
                 ),
                 const SizedBox(height: 12),
                 FilledButton.icon(
                   onPressed: _ajouter,
                   icon: const Icon(Icons.work_outline),
-                  label: const Text('Nouvelle offre'),
+                  label: Text(tr('Nouvelle offre')),
                 ),
                 const SizedBox(height: 12),
                 if (offres.isEmpty)
-                  const _Vide('Aucune offre pour le moment.')
+                  _Vide(tr('Aucune offre pour le moment.'))
                 else
                   for (final o in offres)
                     _Ligne(
@@ -6238,123 +9079,146 @@ class _PagePlanningResponsablesState extends State<PagePlanningResponsables> {
       '${d.year}-${d.month.toString().padLeft(2, '0')}-'
       '${d.day.toString().padLeft(2, '0')}';
 
+  /// Date « 06/12/2026 », avec zéros initiaux, maquette.
+  String _dateJJMMAAAA(DateTime d) =>
+      '${d.day.toString().padLeft(2, '0')}/'
+      '${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+  /// Date « 6 déc. 2026 » de la feuille de création, maquette.
+  static const _moisCourts = [
+    'janv.',
+    'févr.',
+    'mars',
+    'avr.',
+    'mai',
+    'juin',
+    'juil.',
+    'août',
+    'sept.',
+    'oct.',
+    'nov.',
+    'déc.',
+  ];
+
+  String _dateCourteFr(DateTime d) =>
+      '${d.day} ${tr(_moisCourts[d.month - 1])} ${d.year}';
+
+  /// Découpe « 08:00 – 12:00 » en début et fin, tiret long ou
+  /// court acceptés ; sans plage valable, rien n'est envoyé.
+  (String, String) _decoupePlage(String saisie) {
+    final parties = saisie.split(RegExp(r'[–-]'));
+    if (parties.length != 2) return ('', '');
+    final debut = parties[0].trim();
+    final fin = parties[1].trim();
+    final heure = RegExp(r'^\d{1,2}:\d{2}$');
+    if (!heure.hasMatch(debut) || !heure.hasMatch(fin)) return ('', '');
+    return (debut, fin);
+  }
+
   Future<void> _creer() async {
+    // La maquette ne montre pas comment la personne du créneau
+    // est choisie : le choix de personne existant est gardé en
+    // amont de la feuille.
     final personne = await _choisirPersonne(context, widget.service);
     if (personne == null) return;
     final activite = TextEditingController();
-    final heureDebut = TextEditingController();
-    final heureFin = TextEditingController();
+    final plage = TextEditingController();
     final roleService = TextEditingController();
     DateTime date = DateTime.now();
-    String? evenementId;
-    final ok = await showDialog<bool>(
+    final ok = await showModalBottomSheet<bool>(
       context: context,
+      isScrollControlled: true,
       builder: (context) => StatefulBuilder(
-        builder: (context, setEtat) => AlertDialog(
-          title: Text('Créneau pour ${personne.nom}'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: activite,
-                  decoration: const InputDecoration(labelText: 'Activité'),
-                ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Date'),
-                  subtitle: Text(afficherDate(date)),
-                  trailing: TextButton(
-                    onPressed: () async {
-                      final d = await _choisirDate(context, date);
-                      if (d != null) setEtat(() => date = d);
-                    },
-                    child: const Text('Choisir'),
+        builder: (context, setEtat) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              8,
+              20,
+              16 +
+                  MediaQuery.paddingOf(context).bottom +
+                  MediaQuery.viewInsetsOf(context).bottom,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    '${tr('Créneau pour')} ${personne.nom}',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                    textAlign: TextAlign.center,
                   ),
-                ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: heureDebut,
-                        decoration: const InputDecoration(
-                          labelText: 'Début (HH:MM)',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: activite,
+                    decoration: InputDecoration(
+                      labelText: tr('Activité'),
+                      hintText: tr('Ex : Accueil & Protocole culte'),
+                      border: const OutlineInputBorder(),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: heureFin,
-                        decoration: const InputDecoration(
-                          labelText: 'Fin (HH:MM)',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: roleService,
-                  decoration: const InputDecoration(
-                    labelText: 'Rôle de service (facultatif)',
-                    border: OutlineInputBorder(),
                   ),
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String?>(
-                  value: evenementId,
-                  decoration: const InputDecoration(
-                    labelText: 'Événement (facultatif)',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: [
-                    const DropdownMenuItem(
-                      value: null,
-                      child: Text('Aucun'),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(tr('Date')),
+                    subtitle: Text(_dateCourteFr(date)),
+                    trailing: TextButton(
+                      onPressed: () async {
+                        final d = await _choisirDate(context, date);
+                        if (d != null) setEtat(() => date = d);
+                      },
+                      child: Text(tr('Choisir')),
                     ),
-                    for (final e in widget.service.evenements)
-                      DropdownMenuItem(value: e.id, child: Text(e.nom)),
-                  ],
-                  onChanged: (v) => setEtat(() => evenementId = v),
-                ),
-              ],
+                  ),
+                  TextField(
+                    controller: plage,
+                    decoration: InputDecoration(
+                      labelText: tr('Plage horaire'),
+                      hintText: '08:00 – 12:00',
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: roleService,
+                    decoration: InputDecoration(
+                      labelText: tr('Rôle de service (facultatif)'),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  FilledButton(
+                    onPressed: () => Navigator.of(context).pop(true),
+                    child: Text(tr('Créer')),
+                  ),
+                ],
+              ),
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Annuler'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Créer'),
-            ),
-          ],
         ),
       ),
     );
     if (ok != true) return;
     if (activite.text.trim().isEmpty) {
-      _message(context, 'L’activité est obligatoire.');
+      _message(context, tr('L’activité est obligatoire.'));
       return;
     }
+    final (heureDebut, heureFin) = _decoupePlage(plage.text);
     final cree = await widget.service.creerPlanning({
       if (!personne.externe) 'membre_id': personne.id,
       if (personne.externe) 'personne_externe_id': personne.id,
       'activite': activite.text.trim(),
       'date': _dateIso(date),
-      if (heureDebut.text.trim().isNotEmpty)
-        'heure_debut': heureDebut.text.trim(),
-      if (heureFin.text.trim().isNotEmpty) 'heure_fin': heureFin.text.trim(),
+      if (heureDebut.isNotEmpty) 'heure_debut': heureDebut,
+      if (heureFin.isNotEmpty) 'heure_fin': heureFin,
       if (roleService.text.trim().isNotEmpty)
         'role_service': roleService.text.trim(),
-      if (evenementId != null) 'evenement_id': evenementId,
     });
     if (!mounted) return;
-    _message(context, cree ? 'Créneau créé.' : 'Création impossible.');
+    _message(
+      context,
+      cree ? tr('Créneau créé.') : tr('Création impossible.'),
+    );
     if (cree) setState(() {});
   }
 
@@ -6368,24 +9232,24 @@ class _PagePlanningResponsablesState extends State<PagePlanningResponsables> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setEtat) => AlertDialog(
-          title: const Text('Modifier le créneau'),
+          title: Text(tr('Modifier le créneau')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: activite,
-                decoration: const InputDecoration(labelText: 'Activité'),
+                decoration: InputDecoration(labelText: tr('Activité')),
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Date'),
+                title: Text(tr('Date')),
                 subtitle: Text(afficherDate(date)),
                 trailing: TextButton(
                   onPressed: () async {
                     final d = await _choisirDate(context, date);
                     if (d != null) setEtat(() => date = d);
                   },
-                  child: const Text('Choisir'),
+                  child: Text(tr('Choisir')),
                 ),
               ),
               Row(
@@ -6393,8 +9257,8 @@ class _PagePlanningResponsablesState extends State<PagePlanningResponsables> {
                   Expanded(
                     child: TextField(
                       controller: heureDebut,
-                      decoration: const InputDecoration(
-                        labelText: 'Début (HH:MM)',
+                      decoration: InputDecoration(
+                        labelText: tr('Début (HH:MM)'),
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -6403,8 +9267,8 @@ class _PagePlanningResponsablesState extends State<PagePlanningResponsables> {
                   Expanded(
                     child: TextField(
                       controller: heureFin,
-                      decoration: const InputDecoration(
-                        labelText: 'Fin (HH:MM)',
+                      decoration: InputDecoration(
+                        labelText: tr('Fin (HH:MM)'),
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -6414,8 +9278,8 @@ class _PagePlanningResponsablesState extends State<PagePlanningResponsables> {
               const SizedBox(height: 8),
               TextField(
                 controller: roleService,
-                decoration: const InputDecoration(
-                  labelText: 'Rôle de service (facultatif)',
+                decoration: InputDecoration(
+                  labelText: tr('Rôle de service (facultatif)'),
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -6424,11 +9288,11 @@ class _PagePlanningResponsablesState extends State<PagePlanningResponsables> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Annuler'),
+              child: Text(tr('Annuler')),
             ),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Enregistrer'),
+              child: Text(tr('Enregistrer')),
             ),
           ],
         ),
@@ -6450,7 +9314,7 @@ class _PagePlanningResponsablesState extends State<PagePlanningResponsables> {
     if (!mounted) return;
     _message(
       context,
-      modifie ? 'Créneau modifié.' : 'Modification impossible.',
+      modifie ? tr('Créneau modifié.') : tr('Modification impossible.'),
     );
     if (modifie) setState(() {});
   }
@@ -6459,108 +9323,84 @@ class _PagePlanningResponsablesState extends State<PagePlanningResponsables> {
   Widget build(BuildContext context) {
     final plannings = widget.service.plannings;
     return PageAdmin(
-      titre: 'Planning des responsables',
+      titre: tr('Planning des responsables'),
       enfant: !_charge
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
+              padding: EdgeInsets.fromLTRB(
+                  20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
               children: [
-                FilledButton.icon(
-                  onPressed: _creer,
-                  icon: const Icon(Icons.calendar_month_outlined),
-                  label: const Text('Nouveau créneau'),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _creer,
+                    child: Text(tr('+ Nouveau créneau')),
+                  ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 if (plannings.isEmpty)
-                  const _Vide('Aucun créneau planifié.')
+                  _CarteVide(tr('Aucun créneau planifié.'))
                 else
-                  for (final p in plannings)
-                    _Ligne(
-                      titre: p.titre,
-                      sousTitre: [
-                        p.membreNom,
-                        if (p.date != null) afficherDate(p.date!),
-                        if (p.heureDebut.isNotEmpty) p.heureDebut,
-                        if (p.heureFin.isNotEmpty) '– ${p.heureFin}',
-                        if (p.roleService.isNotEmpty) p.roleService,
-                        if (p.estExterne) 'Hors système',
-                      ].join(' · '),
-                      trailing:
-                          p.membreId.isEmpty && p.personneExterneId.isEmpty
-                              ? null
-                              : IconButton(
-                                  icon: const Icon(Icons.edit_outlined),
-                                  onPressed: () => _modifier(p),
+                  _CarteLignesCompta(
+                    enfants: [
+                      for (final p in plannings)
+                        _LigneCompta(
+                          pastille: const Icon(
+                            Icons.event_available_outlined,
+                            size: 18,
+                            color: Color(0xFFB47B17),
+                          ),
+                          titre: p.titre,
+                          titreWidget: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  p.titre,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 14.7,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
-                    ),
+                              ),
+                              if (p.heureDebut.isNotEmpty ||
+                                  p.heureFin.isNotEmpty) ...[
+                                const SizedBox(width: 8),
+                                Text(
+                                  [
+                                    p.heureDebut,
+                                    if (p.heureFin.isNotEmpty)
+                                      '– ${p.heureFin}',
+                                  ].join(' ').trim(),
+                                  style: const TextStyle(
+                                    fontSize: 14.7,
+                                    fontWeight: FontWeight.w600,
+                                    color: _grisTitreDense,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          sousTitre: [
+                            if (p.date != null) _dateJJMMAAAA(p.date!),
+                            if (p.membreNom.isNotEmpty)
+                              p.roleService.isNotEmpty
+                                  ? '${p.membreNom} (${p.roleService})'
+                                  : p.membreNom,
+                          ].join(' · '),
+                          trailing:
+                              p.membreId.isEmpty &&
+                                      p.personneExterneId.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      icon: const Icon(Icons.edit_outlined),
+                                      onPressed: () => _modifier(p),
+                                    ),
+                        ),
+                    ],
+                  ),
               ],
             ),
-    );
-  }
-}
-
-/// Réglages des notifications : les 15 catégories locales, avec
-/// leurs libellés. Le réglage est gardé sur l'appareil et envoyé
-/// avec le jeton FCM, pour que le serveur filtre avant d'envoyer.
-class PageReglagesNotifications extends StatefulWidget {
-  const PageReglagesNotifications({super.key});
-
-  @override
-  State<PageReglagesNotifications> createState() =>
-      _PageReglagesNotificationsState();
-}
-
-class _PageReglagesNotificationsState extends State<PageReglagesNotifications> {
-  @override
-  void initState() {
-    super.initState();
-    notifSettings.load();
-    notifSettings.addListener(_rafraichir);
-  }
-
-  @override
-  void dispose() {
-    notifSettings.removeListener(_rafraichir);
-    super.dispose();
-  }
-
-  void _rafraichir() {
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _basculer(String type, bool valeur) async {
-    await notifSettings.setCategory(type, valeur);
-    await PushNotifications.instance.syncCategories();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return PageAdmin(
-      titre: 'Réglages des notifications',
-      enfant: ListView(
-        padding: EdgeInsets.fromLTRB(20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
-        children: [
-          const Text(
-            'Les catégories désactivées ne sont plus envoyées par '
-            'le serveur.',
-            style: TextStyle(fontSize: 13, color: Colors.black54),
-          ),
-          const SizedBox(height: 12),
-          for (final type in NotifSettings.types)
-            Card(
-              elevation: 0,
-              color: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: SwitchListTile(
-                title: Text(notifSettings.label(type)),
-                value: notifSettings.enabled(type),
-                onChanged: (v) => _basculer(type, v),
-              ),
-            ),
-        ],
-      ),
     );
   }
 }

@@ -11,6 +11,7 @@ import 'carte_publication.dart';
 import 'modeles_connexion.dart';
 import 'modeles_t18.dart';
 import 'palette.dart';
+import '../i18n.dart';
 
 enum _FiltreNotifications { toutes, mentions, activite }
 
@@ -61,7 +62,7 @@ class _PageNotificationsConnexionState
       setState(() {
         _chargement = false;
         _erreur =
-            'Les notifications ne peuvent pas être chargées pour le moment.';
+            tr('Les notifications ne peuvent pas être chargées pour le moment.');
       });
     }
   }
@@ -123,8 +124,8 @@ class _PageNotificationsConnexionState
     if (!mounted) return;
     if (ligne == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Ce paiement ne peut pas être ouvert.'),
+        SnackBar(
+          content: Text(tr('Ce paiement ne peut pas être ouvert.')),
         ),
       );
       return;
@@ -153,12 +154,12 @@ class _PageNotificationsConnexionState
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Fermer'),
+            child: Text(tr('Fermer')),
           ),
           if (telecharger)
             FilledButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Facture'),
+              child: Text(tr('Facture')),
             ),
         ],
       ),
@@ -168,8 +169,8 @@ class _PageNotificationsConnexionState
     if (!mounted) return;
     if (octets == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Facture indisponible pour le moment.'),
+        SnackBar(
+          content: Text(tr('Facture indisponible pour le moment.')),
         ),
       );
       return;
@@ -209,7 +210,7 @@ class _PageNotificationsConnexionState
   String _heureRelative(DateTime? date) {
     if (date == null) return '';
     final ecart = DateTime.now().difference(date);
-    if (ecart.inMinutes < 1) return 'À l’instant';
+    if (ecart.inMinutes < 1) return tr('À l’instant');
     if (ecart.inMinutes < 60) return 'il y a ${ecart.inMinutes} min';
     if (ecart.inHours < 24) return 'il y a ${ecart.inHours} h';
     return formaterDateConnexion(date);
@@ -223,9 +224,9 @@ class _PageNotificationsConnexionState
     final jour = DateTime(date.year, date.month, date.day);
     final aujourdHui =
         DateTime(maintenant.year, maintenant.month, maintenant.day);
-    if (jour == aujourdHui) return 'Aujourd’hui';
+    if (jour == aujourdHui) return tr('Aujourd’hui');
     if (jour == aujourdHui.subtract(const Duration(days: 1))) {
-      return 'Hier';
+      return tr('Hier');
     }
     return formaterDateConnexion(date);
   }
@@ -291,8 +292,8 @@ class _PageNotificationsConnexionState
               color: PaletteNouvelle.bleuNuit),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: const Text(
-          'Notifications',
+        title: Text(
+          tr('Notifications'),
           style: TextStyle(
               color: PaletteNouvelle.bleuNuit, fontWeight: FontWeight.w800),
         ),
@@ -301,7 +302,7 @@ class _PageNotificationsConnexionState
             padding: const EdgeInsets.only(right: 16),
             child: TextButton(
               onPressed: _toutMarquerLu,
-              child: const Text('Tout marquer lu',
+              child: Text(tr('Tout marquer lu'),
                   style: TextStyle(color: PaletteNouvelle.bleuNuit)),
             ),
           ),
@@ -318,7 +319,7 @@ class _PageNotificationsConnexionState
                 for (final (filtre, libelle) in [
                   (_FiltreNotifications.toutes, 'Toutes'),
                   (_FiltreNotifications.mentions, 'Mentions'),
-                  (_FiltreNotifications.activite, 'Activité'),
+                  (_FiltreNotifications.activite, tr('Activité')),
                 ])
                   ChoiceChip(
                     label: Text(libelle),
@@ -363,15 +364,15 @@ class _PageNotificationsConnexionState
                                   });
                                   _charger();
                                 },
-                                child: const Text('Réessayer'),
+                                child: Text(tr('Réessayer')),
                               ),
                             ],
                           ),
                         ),
                       )
                     : filtrees.isEmpty
-                        ? const Center(
-                            child: Text('Aucune notification pour le moment.'))
+                        ? Center(
+                            child: Text(tr('Aucune notification pour le moment.')))
                         : ListView(
                             padding:
                                 EdgeInsets.fromLTRB(0, 8, 0, 24 + MediaQuery.paddingOf(context).bottom),

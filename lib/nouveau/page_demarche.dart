@@ -1,45 +1,87 @@
-// Page Démarche administrative, 9 points, point 8, 28 nov. 2026.
-// 4 démarches décidées par délégation, chacune avec les pièces
-// à fournir écrites avant de commencer, dépôt avec pièces
-// jointes, suivi Reçue, En cours, Terminée. Les demandes restent
-// privées, visibles seulement par le membre et la structure.
-// Entrée dans le tiroir et carte dans Plus, retrouvable par la
-// recherche du tiroir. États chargement, vide, erreur et hors
-// connexion.
+// Page Démarche administrative, lot « tout conforme », 1er déc.
+// 2026, maquette b8f783a : 3 onglets, feuille de choix du type,
+// mêmes 2 pièces pour tous les types, champ Motif ou précision,
+// bouton Envoyer la demande désactivé sans type, statuts dont
+// Validée, bouton Valider sur les demandes reçues. Les demandes
+// restent privées, visibles seulement par le membre et la
+// structure. Le serveur reçoit l'objet (titre du type) et la
+// description (motif), comme avant, sans champ nouveau.
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../api.dart';
+import '../i18n.dart';
 import '../print_doc.dart';
 import 'grille.dart';
 import 'palette.dart';
 
-/// Démarches, mêmes libellés et pièces que le serveur.
+/// Démarches, mêmes libellés, descriptions et exemples de motif
+/// que la maquette. Les clés `type` sont celles du serveur.
 const _demarches = [
   (
     type: 'attestation_membre',
     titre: 'Attestation de membre',
-    pieces: ['Carte de membre'],
+    description: "Justificatif d'appartenance à la structure",
+    motif: "Précisez l’établissement concerné...",
   ),
   (
     type: 'certificat_etablissement',
     titre: "Certificat d'établissement",
-    pieces: ["Pièce d'identité", "Justificatif d'appartenance à l'établissement"],
+    description: "Rattachement à un établissement de la structure",
+    motif: "Précisez l’établissement concerné...",
   ),
   (
     type: 'absence',
     titre: 'Absence',
-    pieces: ['Motif écrit', 'Justificatif si disponible'],
+    description: 'Signaler une absence à un camp ou à un programme',
+    motif: 'Précisez le camp ou le programme concerné...',
   ),
   (
     type: 'autre_secretariat',
-    titre: 'Autre demande au secrétariat',
-    pieces: ['Pièce jointe si utile'],
+    titre: 'Autre demande',
+    description: 'Demande particulière à la structure',
+    motif: 'Décrivez votre demande...',
   ),
 ];
 
-const _statuts = ['reçue', 'en cours', 'terminée'];
+/// Pièces requises, les mêmes pour tous les types, maquette.
+const _piecesRequises = [
+  'Carte de membre à jour',
+  'Justificatif de cotisation',
+];
+
+/// Libellé d'affichage d'un statut brut du serveur.
+String _libelleStatut(String brut) {
+  switch (brut.toLowerCase()) {
+    case 'validée':
+    case 'validee':
+    case 'terminée':
+    case 'terminee':
+      return tr('Validée');
+    case 'reçue':
+    case 'recue':
+      return tr('Reçue');
+    case 'en cours':
+      return tr('En cours');
+    default:
+      if (brut.isEmpty) return tr('Reçue');
+      return brut[0].toUpperCase() + brut.substring(1);
+  }
+}
+
+({String type, String titre, String description, String motif}) _infoType(
+  String type,
+) =>
+    _demarches.firstWhere(
+      (d) => d.type == type,
+      orElse: () => (
+        type: type,
+        titre: type,
+        description: '',
+        motif: 'Décrivez votre demande...',
+      ),
+    );
 
 class PageDemarches extends StatefulWidget {
   const PageDemarches({super.key});
@@ -55,12 +97,10 @@ class _PageDemarchesState extends State<PageDemarches> {
   List<Map<String, dynamic>> _demandes = [];
   List<Map<String, dynamic>> _recues = [];
   String? _typeChoisi;
-  final _objet = TextEditingController();
-  final _description = TextEditingController();
-  var _urgente = false;
-  DateTime? _debutAbsence;
-  DateTime? _finAbsence;
-  final _pieces = <PieceJointeDemarche>[];
+  final _motif = TextEditingController();
+
+  /// Pièces jointes, par nom de pièce requise.
+  final _piecesJointes = <String, PieceJointeDemarche>{};
 
   bool get _estAdmin =>
       api.role == 'admin_general' || api.role == 'admin_etablissement';
@@ -73,8 +113,7 @@ class _PageDemarchesState extends State<PageDemarches> {
 
   @override
   void dispose() {
-    _objet.dispose();
-    _description.dispose();
+    _motif.dispose();
     super.dispose();
   }
 
@@ -112,8 +151,11 @@ class _PageDemarchesState extends State<PageDemarches> {
     );
   }
 
-  String _dateCourte(DateTime d) =>
-      '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+  String _dateCourte(DateTime d) {
+    final jj = d.day.toString().padLeft(2, '0');
+    final mm = d.month.toString().padLeft(2, '0');
+    return isEn ? '$mm/$jj/${d.year}' : '$jj/$mm/${d.year}';
+  }
 
   String _dateLue(String brut) {
     final d = DateTime.tryParse(brut);
@@ -121,28 +163,112 @@ class _PageDemarchesState extends State<PageDemarches> {
     return _dateCourte(d);
   }
 
-  Future<void> _choisirDate(bool debut) async {
-    final choisie = await showDatePicker(
+  /// Feuille « Choisir une démarche », maquette : 4 lignes
+  /// titre et description, coche sur le type choisi, Fermer.
+  Future<void> _choisirType() async {
+    final choisi = await showModalBottomSheet<String>(
       context: context,
-      initialDate: DateTime.now(),
-      firstDate: DateTime(2019),
-      lastDate: DateTime(2100),
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) => SingleChildScrollView(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            10,
+            16,
+            18 + MediaQuery.paddingOf(ctx).bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE5E9F0),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              tr('Choisir une démarche'),
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: PaletteNouvelle.bleuNuit,
+              ),
+            ),
+            const SizedBox(height: 8),
+            for (final d in _demarches)
+              Card(
+                color: _typeChoisi == d.type
+                    ? const Color(0xFFFDF8EA)
+                    : Colors.white,
+                margin: const EdgeInsets.only(bottom: 8),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(
+                    color: _typeChoisi == d.type
+                        ? const Color(0xFFB47B17)
+                        : const Color(0xFFE5E9F0),
+                  ),
+                ),
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  leading: _Pastille(_iconeType(d.type)),
+                  title: Text(
+                    tr(d.titre),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: Text(tr(d.description)),
+                  trailing: _typeChoisi == d.type
+                      ? const Icon(
+                          Icons.check_circle,
+                          color: Color(0xFFB47B17),
+                          size: 18,
+                        )
+                      : null,
+                  onTap: () => Navigator.of(ctx).pop(d.type),
+                ),
+              ),
+            const SizedBox(height: 2),
+            Center(
+              child: TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                style: TextButton.styleFrom(
+                  foregroundColor: const Color(0xFFB47B17),
+                  minimumSize: const Size(0, 40),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 10,
+                  ),
+                  shape: const StadiumBorder(),
+                  textStyle: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                child: Text(tr('Fermer')),
+              ),
+            ),
+          ],
+        ),
+      ),
+      ),
     );
-    if (choisie == null) return;
-    setState(() {
-      if (debut) {
-        _debutAbsence = choisie;
-      } else {
-        _finAbsence = choisie;
-      }
-    });
+    if (choisi == null || !mounted) return;
+    setState(() => _typeChoisi = choisi);
   }
 
-  Future<void> _ajouterPiece() async {
-    if (_pieces.length >= 3) {
-      _dire('3 pièces jointes au plus.');
-      return;
-    }
+  Future<void> _ajouterPiece(String piece) async {
     final choix = await FilePicker.platform.pickFiles(
       withData: true,
     );
@@ -150,64 +276,42 @@ class _PageDemarchesState extends State<PageDemarches> {
     final octets = fichier?.bytes;
     if (fichier == null || octets == null) return;
     if (octets.length > 5 * 1024 * 1024) {
-      _dire('Pièce trop volumineuse : 5 Mo au plus.');
+      _dire(tr('Pièce trop volumineuse : 5 Mo au plus.'));
       return;
     }
     setState(() {
-      _pieces.add(PieceJointeDemarche(nom: fichier.name, octets: octets));
+      _piecesJointes[piece] =
+          PieceJointeDemarche(nom: fichier.name, octets: octets);
     });
   }
 
   Future<void> _deposer() async {
     final type = _typeChoisi;
-    if (type == null) {
-      _dire('Choisissez une démarche.');
-      return;
-    }
-    if (_objet.text.trim().isEmpty || _description.text.trim().isEmpty) {
-      _dire('Indiquez l’objet et la description.');
-      return;
-    }
-    if (type == 'absence' && (_debutAbsence == null || _finAbsence == null)) {
-      _dire('Les dates de l’absence sont obligatoires.');
-      return;
-    }
-    if (type == 'absence' &&
-        _finAbsence!.isBefore(_debutAbsence!)) {
-      _dire('La date de fin est avant la date de début.');
+    if (type == null) return;
+    if (_motif.text.trim().isEmpty) {
+      _dire(tr('Indiquez le motif ou la précision.'));
       return;
     }
     if (!api.isConnected) {
-      _dire('Serveur injoignable. Vérifiez votre connexion, puis réessayez.');
+      _dire(tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez.'));
       return;
     }
     setState(() => _occupe = true);
     try {
       await api.creerDemandeAdministrative(
         type: type,
-        objet: _objet.text.trim(),
-        description: _description.text.trim(),
-        urgente: _urgente,
-        dateDebut: _debutAbsence == null
-            ? null
-            : _debutAbsence!.toIso8601String().substring(0, 10),
-        dateFin: _finAbsence == null
-            ? null
-            : _finAbsence!.toIso8601String().substring(0, 10),
-        pieces: _pieces,
+        objet: _infoType(type).titre,
+        description: _motif.text.trim(),
+        pieces: _piecesJointes.values.toList(),
       );
       if (!mounted) return;
       setState(() {
         _occupe = false;
         _typeChoisi = null;
-        _objet.clear();
-        _description.clear();
-        _urgente = false;
-        _debutAbsence = null;
-        _finAbsence = null;
-        _pieces.clear();
+        _motif.clear();
+        _piecesJointes.clear();
       });
-      _dire('Demande envoyée à la structure.');
+      _dire(tr('Demande envoyée à la structure.'));
       await _charger();
     } catch (e) {
       if (mounted) {
@@ -215,36 +319,26 @@ class _PageDemarchesState extends State<PageDemarches> {
         _dire(
           e is ApiException
               ? e.message
-              : 'Envoi impossible pour le moment. Réessaie plus tard.',
+              : tr('Envoi impossible pour le moment. Réessaie plus tard.'),
         );
       }
     }
   }
 
-  Future<void> _changerStatut(Map<String, dynamic> demande) async {
-    final statut = await showDialog<String>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: const Text('Changer le statut'),
-        children: [
-          for (final s in _statuts)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(ctx, s),
-              child: Text(s),
-            ),
-        ],
-      ),
-    );
-    if (statut == null || !mounted) return;
+  /// Bouton « Valider » des demandes reçues, maquette : le
+  /// statut serveur passe à « terminée », affichée « Validée ».
+  /// Le serveur n'accepte que reçue, en cours, terminée :
+  /// envoyer « validée » donnait toujours une erreur 400.
+  Future<void> _valider(Map<String, dynamic> demande) async {
     try {
       await api.modifierStatutDemandeAdministrative(
         (demande['id'] ?? '').toString(),
-        statut,
+        'terminée',
       );
-      _dire('Statut mis à jour.');
+      _dire(tr('Demande validée.'));
       await _charger();
     } catch (_) {
-      _dire('Mise à jour impossible pour le moment.');
+      _dire(tr('Validation impossible pour le moment.'));
     }
   }
 
@@ -261,136 +355,238 @@ class _PageDemarchesState extends State<PageDemarches> {
       if (!mounted) return;
       await downloadBytesFile(nom, octets, 'application/octet-stream');
     } catch (_) {
-      _dire('Pièce indisponible pour le moment.');
+      _dire(tr('Pièce indisponible pour le moment.'));
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
+    return DefaultTabController(
+      length: 3,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              Grille.margePage,
+              Grille.margePage,
+              Grille.margePage,
+              0,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr('Démarche administrative'),
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: PaletteNouvelle.bleuNuit,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _OngletsPilule(
+                  onglets: [
+                    Tab(text: tr('Nouvelle demande')),
+                    Tab(text: tr('Mes demandes')),
+                    Tab(text: tr('Demandes reçues')),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: TabBarView(
+              children: [
+                _panneauNouvelle(),
+                _panneauMesDemandes(),
+                _panneauRecues(),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  EdgeInsets get _margesPanneau => EdgeInsets.fromLTRB(
         Grille.margePage,
-        Grille.margePage,
+        0,
         Grille.margePage,
         Grille.basPage + MediaQuery.paddingOf(context).bottom,
-      ),
+      );
+
+  /// Onglet « Nouvelle demande », maquette : carte du type,
+  /// carte des pièces, motif, Envoyer la demande.
+  Widget _panneauNouvelle() {
+    final info = _typeChoisi == null ? null : _infoType(_typeChoisi!);
+    final jointes = _piecesJointes.length;
+    return ListView(
+      padding: _margesPanneau,
       children: [
-        const Text(
-          'Démarche administrative',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            color: PaletteNouvelle.bleuNuit,
-          ),
-        ),
-        const SizedBox(height: Grille.section),
-        const _TitreSection('Nouvelle demande'),
-        const SizedBox(height: Grille.titreContenu),
-        for (final d in _demarches)
-          _CarteDemarche(
-            titre: d.titre,
-            pieces: d.pieces,
-            choisie: _typeChoisi == d.type,
-            onTap: () => setState(() => _typeChoisi = d.type),
-          ),
-        const SizedBox(height: Grille.titreContenu),
-        TextField(
-          controller: _objet,
-          decoration: const InputDecoration(
-            labelText: 'Objet',
-            border: OutlineInputBorder(),
-            filled: true,
-            fillColor: Colors.white,
-          ),
-        ),
-        const SizedBox(height: Grille.tuile),
-        TextField(
-          controller: _description,
-          maxLines: 3,
-          decoration: const InputDecoration(
-            labelText: 'Description',
-            border: OutlineInputBorder(),
-            filled: true,
-            fillColor: Colors.white,
-          ),
-        ),
-        const SizedBox(height: Grille.tuile),
-        SwitchListTile(
-          title: const Text('Demande urgente'),
-          value: _urgente,
-          onChanged: (v) => setState(() => _urgente = v),
-        ),
-        if (_typeChoisi == 'absence') ...[
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => _choisirDate(true),
-                  child: Text(
-                    _debutAbsence == null
-                        ? 'Date de début'
-                        : _dateCourte(_debutAbsence!),
+        Card(
+          color: Colors.white,
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(Grille.carte),
+            child: Row(
+              children: [
+                const _Pastille(LucideIcons.fileText),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        tr('Type de démarche'),
+                        style: const TextStyle(
+                          color: Colors.black54,
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        info == null
+                            ? tr('Aucun type choisi')
+                            : tr(info.titre),
+                        style: TextStyle(
+                          fontWeight: info == null
+                              ? FontWeight.w600
+                              : FontWeight.w700,
+                          color: info == null
+                              ? Colors.black54
+                              : PaletteNouvelle.bleuNuit,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-              const SizedBox(width: Grille.tuile),
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => _choisirDate(false),
+                OutlinedButton(
+                  onPressed: _choisirType,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFFB47B17),
+                    minimumSize: const Size(0, 38),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 7,
+                    ),
+                  ),
                   child: Text(
-                    _finAbsence == null
-                        ? 'Date de fin'
-                        : _dateCourte(_finAbsence!),
+                    info == null ? tr('Choisir ▾') : tr('Changer ▾'),
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: Grille.tuile),
-        ],
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: _ajouterPiece,
-                icon: const Icon(LucideIcons.paperclip, size: 18),
-                label: Text('Joindre une pièce (${_pieces.length}/3)'),
-              ),
-            ),
-          ],
-        ),
-        for (final piece in _pieces)
-          ListTile(
-            leading: const Icon(LucideIcons.fileText, size: 18),
-            title: Text(piece.nom),
-            trailing: IconButton(
-              icon: const Icon(Icons.close, size: 18),
-              onPressed: () => setState(() => _pieces.remove(piece)),
+              ],
             ),
           ),
-        const SizedBox(height: Grille.tuile),
-        SizedBox(
-          width: double.infinity,
-          height: 52,
-          child: FilledButton(
-            onPressed: _occupe ? null : _deposer,
-            child: const Text('Commencer une démarche'),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          color: Colors.white,
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(Grille.carte),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        tr('Pièces justificatives requises'),
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    _PastilleAmbre(
+                      info == null
+                          ? tr('En attente du type')
+                          : '$jointes / 2 ${tr('jointes')}',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  info == null
+                      ? tr('Choisis un type de démarche, les pièces requises s’affichent aussitôt.')
+                      : '${tr('Pièces pour :')} ${tr(info.titre)}',
+                  style: const TextStyle(color: Colors.black54),
+                ),
+                if (info != null) ...[
+                  const SizedBox(height: 8),
+                  for (final piece in _piecesRequises)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        _piecesJointes.containsKey(piece)
+                            ? LucideIcons.circleCheck
+                            : LucideIcons.paperclip,
+                        size: 18,
+                        color: _piecesJointes.containsKey(piece)
+                            ? const Color(0xFFB47B17)
+                            : PaletteNouvelle.bleuNuit,
+                      ),
+                      title: Text(tr(piece)),
+                      subtitle: _piecesJointes.containsKey(piece)
+                          ? Text(_piecesJointes[piece]!.nom)
+                          : null,
+                      trailing: _piecesJointes.containsKey(piece)
+                          ? IconButton(
+                              icon: const Icon(Icons.close, size: 18),
+                              onPressed: () => setState(
+                                () => _piecesJointes.remove(piece),
+                              ),
+                            )
+                          : TextButton(
+                              onPressed: () => _ajouterPiece(piece),
+                              child: Text(tr('Joindre')),
+                            ),
+                      onTap: _piecesJointes.containsKey(piece)
+                          ? null
+                          : () => _ajouterPiece(piece),
+                    ),
+                ],
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _motif,
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    labelText: tr('Motif ou précision'),
+                    hintText: info == null
+                        ? tr('Choisis d’abord un type de démarche...')
+                        : tr(info.motif),
+                    border: const OutlineInputBorder(),
+                    filled: true,
+                    fillColor: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: FilledButton(
+                    onPressed:
+                        (_typeChoisi == null || _occupe) ? null : _deposer,
+                    child: Text(tr('Envoyer la demande')),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: Grille.section),
-        const _TitreSection('Mes demandes'),
-        const SizedBox(height: Grille.titreContenu),
-        const Text(
-          'Vos demandes sont privées : vous seul et la structure les voyez.',
-          style: TextStyle(color: Colors.black54),
-        ),
-        const SizedBox(height: Grille.tuile),
+      ],
+    );
+  }
+
+  Widget _panneauMesDemandes() {
+    return ListView(
+      padding: _margesPanneau,
+      children: [
         if (!_charge)
           const Center(child: CircularProgressIndicator())
         else if (_erreur)
           _Erreur(reessayer: _charger)
         else if (_demandes.isEmpty)
-          const _Vide('Aucune demande pour le moment.')
+          _Vide(tr('Aucune demande pour le moment.'))
         else
           for (final d in _demandes)
             _LigneDemande(
@@ -398,55 +594,133 @@ class _PageDemarchesState extends State<PageDemarches> {
               date: _dateLue((d['cree_le'] ?? '').toString()),
               onTelechargerPiece: (piece) => _telechargerPiece(d, piece),
             ),
-        if (_estAdmin) ...[
-          const SizedBox(height: Grille.section),
-          const _TitreSection('Demandes reçues'),
-          const SizedBox(height: Grille.titreContenu),
-          if (!_charge)
-            const Center(child: CircularProgressIndicator())
-          else if (_recues.isEmpty)
-            const _Vide('Aucune demande reçue.')
-          else
-            for (final d in _recues)
-              _LigneDemande(
-                demande: d,
-                date: _dateLue((d['cree_le'] ?? '').toString()),
-                onTelechargerPiece: (piece) => _telechargerPiece(d, piece),
-                onChangerStatut: () => _changerStatut(d),
-              ),
-        ],
+      ],
+    );
+  }
+
+  Widget _panneauRecues() {
+    return ListView(
+      padding: _margesPanneau,
+      children: [
+        if (!_charge)
+          const Center(child: CircularProgressIndicator())
+        else if (_erreur)
+          _Erreur(reessayer: _charger)
+        else if (_recues.isEmpty)
+          _Vide(tr('Aucune demande reçue.'))
+        else
+          for (final d in _recues)
+            _LigneRecue(
+              demande: d,
+              onValider: _libelleStatut((d['statut'] ?? '').toString()) ==
+                      tr('Validée')
+                  ? null
+                  : () => _valider(d),
+            ),
       ],
     );
   }
 }
 
-class _TitreSection extends StatelessWidget {
-  const _TitreSection(this.titre);
-  final String titre;
+/// Onglets en pilules, maquette : conteneur blanc à bordure,
+/// rayon 999, padding 4 ; boutons 32 px, rayon 999, actif fond
+/// or #B47B17, texte blanc, poids 700, sans ombre.
+class _OngletsPilule extends StatelessWidget {
+  const _OngletsPilule({required this.onglets});
+  final List<Tab> onglets;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          titre,
-          style: const TextStyle(
-            color: PaletteNouvelle.bleuNuit,
-            fontSize: 17,
-            fontWeight: FontWeight.w800,
-          ),
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: const Color(0xFFE5E9F0)),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      padding: const EdgeInsets.all(4),
+      child: TabBar(
+        dividerColor: Colors.transparent,
+        indicator: BoxDecoration(
+          color: const Color(0xFFB47B17),
+          borderRadius: BorderRadius.circular(999),
         ),
-        const SizedBox(height: 6),
-        Container(
-          width: 28,
-          height: 3,
-          decoration: BoxDecoration(
-            color: PaletteNouvelle.or,
-            borderRadius: BorderRadius.circular(2),
-          ),
+        indicatorSize: TabBarIndicatorSize.tab,
+        labelColor: Colors.white,
+        unselectedLabelColor: const Color(0xFF475569),
+        labelStyle: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
         ),
-      ],
+        unselectedLabelStyle: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+        labelPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
+        tabs: onglets,
+      ),
+    );
+  }
+}
+
+/// Pastille maquette, comme les lignes de l'Espace structure :
+/// 36 px, fond gris bleu #EEF2F9, bordure #E5E9F0, rayon 10,
+/// icône or #B47B17, 18 px.
+class _Pastille extends StatelessWidget {
+  const _Pastille(this.icone);
+  final IconData icone;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 36,
+      height: 36,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: const Color(0xFFEEF2F9),
+        border: Border.all(color: const Color(0xFFE5E9F0)),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Icon(icone, color: const Color(0xFFB47B17), size: 18),
+    );
+  }
+}
+
+/// Icône de la feuille, maquette : document, bâtiment,
+/// calendrier, bulle.
+IconData _iconeType(String type) {
+  switch (type) {
+    case 'certificat_etablissement':
+      return LucideIcons.building;
+    case 'absence':
+      return LucideIcons.calendar;
+    case 'autre_secretariat':
+      return LucideIcons.messageCircle;
+    case 'attestation_membre':
+    default:
+      return LucideIcons.fileText;
+  }
+}
+
+class _PastilleAmbre extends StatelessWidget {
+  const _PastilleAmbre(this.texte);
+  final String texte;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFEF3C7),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        texte,
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: Color(0xFFB45309),
+        ),
+      ),
     );
   }
 }
@@ -475,50 +749,12 @@ class _Erreur extends StatelessWidget {
       color: Colors.white,
       margin: EdgeInsets.zero,
       child: ListTile(
-        title: const Text('Chargement impossible.'),
-        subtitle: const Text('Vérifiez votre connexion, puis réessayez.'),
+        title: Text(tr('Chargement impossible.')),
+        subtitle: Text(tr('Vérifiez votre connexion, puis réessayez.')),
         trailing: TextButton(
           onPressed: reessayer,
-          child: const Text('Réessayer'),
+          child: Text(tr('Réessayer')),
         ),
-      ),
-    );
-  }
-}
-
-class _CarteDemarche extends StatelessWidget {
-  const _CarteDemarche({
-    required this.titre,
-    required this.pieces,
-    required this.choisie,
-    this.onTap,
-  });
-  final String titre;
-  final List<String> pieces;
-  final bool choisie;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      color: choisie ? const Color(0xFFFBF3D5) : Colors.white,
-      margin: const EdgeInsets.only(bottom: Grille.tuile),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: choisie ? PaletteNouvelle.or : const Color(0xFFE3E7EE),
-        ),
-      ),
-      child: ListTile(
-        leading: const Icon(LucideIcons.fileText,
-            color: PaletteNouvelle.bleuNuit),
-        title: Text(titre),
-        subtitle: Text('Pièces : ${pieces.join(', ')}'),
-        trailing: choisie
-            ? const Icon(LucideIcons.circleCheck,
-                color: PaletteNouvelle.orFonce)
-            : const Icon(LucideIcons.chevronRight, color: Colors.grey),
-        onTap: onTap,
       ),
     );
   }
@@ -529,19 +765,21 @@ class _LigneDemande extends StatelessWidget {
     required this.demande,
     required this.date,
     required this.onTelechargerPiece,
-    this.onChangerStatut,
   });
   final Map<String, dynamic> demande;
   final String date;
   final ValueChanged<Map<String, dynamic>> onTelechargerPiece;
-  final VoidCallback? onChangerStatut;
 
   @override
   Widget build(BuildContext context) {
     final pieces = (demande['pieces'] as List?) ?? [];
     final reponse = (demande['reponse'] ?? '').toString();
-    final debut = (demande['date_debut'] ?? '').toString();
-    final fin = (demande['date_fin'] ?? '').toString();
+    final libelle = (demande['libelle'] ?? '').toString();
+    final titre = libelle.isNotEmpty
+        ? libelle
+        : _infoType((demande['type'] ?? '').toString()).titre;
+    final statut = _libelleStatut((demande['statut'] ?? '').toString());
+    final validee = statut == tr('Validée');
     return Card(
       color: Colors.white,
       margin: const EdgeInsets.only(bottom: Grille.tuile),
@@ -552,42 +790,54 @@ class _LigneDemande extends StatelessWidget {
           children: [
             Row(
               children: [
+                const _Pastille(LucideIcons.fileText),
+                const SizedBox(width: 11),
                 Expanded(
-                  child: Text(
-                    (demande['objet'] ?? '').toString(),
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        tr(titre),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      if (date.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          '${tr('Soumise le')} $date',
+                          style: const TextStyle(
+                            color: Colors.black54,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFBF3D5),
+                    color: validee
+                        ? const Color(0xFFCCFBF1)
+                        : const Color(0xFFFEF3C7),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
-                    (demande['statut'] ?? '').toString(),
-                    style: const TextStyle(
+                    tr(statut),
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
+                      color: validee
+                          ? const Color(0xFF0F766E)
+                          : const Color(0xFFB45309),
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              [
-                (demande['libelle'] ?? '').toString(),
-                if (date.isNotEmpty) date,
-                if (debut.isNotEmpty && fin.isNotEmpty) '$debut au $fin',
-                if ((demande['urgente'] ?? false) == true) 'Urgente',
-              ].join(' · '),
-              style: const TextStyle(color: Colors.black54, fontSize: 13),
-            ),
             if (reponse.isNotEmpty) ...[
               const SizedBox(height: 4),
-              Text('Réponse : $reponse'),
+              Text('${tr('Réponse :')} $reponse'),
             ],
             if (pieces.isNotEmpty) ...[
               const SizedBox(height: 4),
@@ -602,7 +852,7 @@ class _LigneDemande extends StatelessWidget {
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
-                          (piece['nom'] ?? 'pièce').toString(),
+                          (piece['nom'] ?? tr('pièce')).toString(),
                           style: const TextStyle(fontSize: 13),
                         ),
                       ),
@@ -610,13 +860,91 @@ class _LigneDemande extends StatelessWidget {
                   ),
                 ),
             ],
-            if (onChangerStatut != null) ...[
-              const SizedBox(height: Grille.tuile),
-              OutlinedButton(
-                onPressed: onChangerStatut,
-                child: const Text('Changer le statut'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Ligne nominative des demandes reçues, maquette : nom du
+/// demandeur, type et établissement, bouton « Valider ».
+/// Le serveur ne renvoie pas toujours le nom ni
+/// l'établissement : on lit plusieurs clés possibles et on
+/// replie sur le libellé et l'objet quand elles manquent.
+class _LigneRecue extends StatelessWidget {
+  const _LigneRecue({required this.demande, this.onValider});
+  final Map<String, dynamic> demande;
+  final VoidCallback? onValider;
+
+  static String _premier(
+    Map<String, dynamic> demande,
+    List<String> cles,
+  ) {
+    for (final cle in cles) {
+      final valeur = (demande[cle] ?? '').toString().trim();
+      if (valeur.isNotEmpty) return valeur;
+    }
+    return '';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final libelle = (demande['libelle'] ?? '').toString();
+    final titre = libelle.isNotEmpty
+        ? libelle
+        : _infoType((demande['type'] ?? '').toString()).titre;
+    final nom = _premier(demande, [
+      'demandeur_nom',
+      'nom_demandeur',
+      'membre_nom',
+      'demandeur',
+      'nom',
+    ]);
+    final etablissement = _premier(demande, [
+      'etablissement',
+      'etablissement_nom',
+      'nom_etablissement',
+    ]);
+    return Card(
+      color: Colors.white,
+      margin: const EdgeInsets.only(bottom: Grille.tuile),
+      child: Padding(
+        padding: const EdgeInsets.all(Grille.carte),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    nom.isNotEmpty
+                        ? nom
+                        : (demande['objet'] ?? '').toString(),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 2),
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(text: tr(titre)),
+                        if (etablissement.isNotEmpty)
+                          TextSpan(text: ' · $etablissement'),
+                      ],
+                    ),
+                    style: const TextStyle(
+                      color: Colors.black54,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
+            if (onValider != null)
+              FilledButton(
+                onPressed: onValider,
+                child: Text(tr('Valider')),
+              ),
           ],
         ),
       ),

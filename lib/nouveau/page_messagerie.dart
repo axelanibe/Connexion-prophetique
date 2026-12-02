@@ -15,6 +15,7 @@
 // Section Appels à part, dans son propre volet : effectués,
 // reçus et manqués en rouge, chacun avec un bouton pour
 // rappeler, badge rouge des manqués sur l'onglet Appels.
+import '../i18n.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -31,7 +32,11 @@ import 'veille_reseau.dart';
 
 class PageMessagerie extends StatefulWidget {
   const PageMessagerie(
-      {super.key, required this.service, this.onRetour, this.onOuvrirAppelEnCours});
+      {super.key,
+      required this.service,
+      this.onRetour,
+      this.onOuvrirAppelEnCours,
+      this.role});
   final ServiceMessagerie service;
 
   /// Retour vers l'accueil, fourni par la coquille à la bascule.
@@ -40,6 +45,11 @@ class PageMessagerie extends StatefulWidget {
   /// Ouvre l'écran d'appel sortant, injecté pour les tests :
   /// sans lui, l'ouvreur réel pousse EcranAppelEnCours.
   final OuvrirAppelEnCours? onOuvrirAppelEnCours;
+
+  /// Rôle de l'utilisateur courant, lu dans le jeton par la
+  /// coquille : les réponses rapides ne s'affichent que pour
+  /// un répondant de la structure.
+  final String? role;
 
   @override
   State<PageMessagerie> createState() => _PageMessagerieState();
@@ -141,7 +151,7 @@ class _PageMessagerieState extends State<PageMessagerie> {
         // Les discussions déjà affichées restent en place,
         // l'écran d'erreur ne sort que quand il n'y a rien.
         if (!contenuDejaLa) {
-          _erreur = 'La messagerie ne peut pas être chargée pour le moment.';
+          _erreur = tr('La messagerie ne peut pas être chargée pour le moment.');
         }
       });
     }
@@ -196,11 +206,11 @@ class _PageMessagerieState extends State<PageMessagerie> {
       if (autre != null && autre.isNotEmpty) return autre;
       final matricule = c.autreMatricule?.trim();
       if (matricule != null && matricule.isNotEmpty) return matricule;
-      return 'Membre de la structure';
+      return tr('Membre de la structure');
     }
-    if (c.type == 'pastorale') return 'Conversation pastorale';
-    if (c.type == 'aide') return 'Aide de la structure';
-    return 'Groupe';
+    if (c.type == 'pastorale') return tr('Conversation pastorale');
+    if (c.type == 'aide') return tr('Aide de la structure');
+    return tr('Groupe');
   }
 
   String _prenom(String nom) {
@@ -239,6 +249,7 @@ class _PageMessagerieState extends State<PageMessagerie> {
           titre: _nomAffiche(conversation),
           monMembreId: _monMembreId,
           onOuvrirAppelEnCours: widget.onOuvrirAppelEnCours,
+          role: widget.role,
         ),
       ),
     );
@@ -270,8 +281,8 @@ class _PageMessagerieState extends State<PageMessagerie> {
     } catch (_) {
       if (!mounted) return null;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('La discussion n’a pas pu être créée.')),
+        SnackBar(
+            content: Text(tr('La discussion n’a pas pu être créée.'))),
       );
       return null;
     }
@@ -282,7 +293,7 @@ class _PageMessagerieState extends State<PageMessagerie> {
       context: context,
       isScrollControlled: true,
       builder: (ctx) => _FeuilleMembres(
-        titre: 'Nouvelle discussion',
+        titre: tr('Nouvelle discussion'),
         onRechercher: widget.service.rechercherMembres,
       ),
     );
@@ -297,7 +308,7 @@ class _PageMessagerieState extends State<PageMessagerie> {
       context: context,
       isScrollControlled: true,
       builder: (ctx) => _FeuilleMembres(
-        titre: 'Nouvel appel',
+        titre: tr('Nouvel appel'),
         onRechercher: widget.service.rechercherMembres,
       ),
     );
@@ -359,8 +370,8 @@ class _PageMessagerieState extends State<PageMessagerie> {
         .firstOrNull;
     if (conversation == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('La discussion de cet appel est introuvable.')),
+        SnackBar(
+            content: Text(tr('La discussion de cet appel est introuvable.'))),
       );
       return;
     }
@@ -370,13 +381,13 @@ class _PageMessagerieState extends State<PageMessagerie> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: PaletteNouvelle.papier,
+      backgroundColor: CouleursTheme.fond(context),
       floatingActionButton: _chargement || _erreur != null
           ? null
           : _volet == VoletMessagerie.discussions
               ? FloatingActionButton(
                   key: const ValueKey('fabNouvelleDiscussion'),
-                  tooltip: 'Nouvelle discussion',
+                  tooltip: tr('Nouvelle discussion'),
                   backgroundColor: PaletteNouvelle.bleuNuit,
                   onPressed: _nouvelleDiscussion,
                   child: const Icon(LucideIcons.messageCirclePlus,
@@ -384,7 +395,7 @@ class _PageMessagerieState extends State<PageMessagerie> {
                 )
               : FloatingActionButton(
                   key: const ValueKey('fabNouvelAppel'),
-                  tooltip: 'Nouvel appel',
+                  tooltip: tr('Nouvel appel'),
                   backgroundColor: _vertAppel,
                   onPressed: _nouvelAppel,
                   child: const Icon(LucideIcons.phone, color: Colors.white),
@@ -457,28 +468,29 @@ class _Bande extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       child: Row(
         children: [
           IconButton(
-            tooltip: 'Retour',
-            icon: const Icon(LucideIcons.chevronLeft, color: PaletteNouvelle.bleuNuit),
+            tooltip: tr('Retour'),
+            icon: Icon(LucideIcons.chevronLeft,
+                color: CouleursTheme.encre(context)),
             onPressed: onRetour,
           ),
           Expanded(
             child: Text(
               volet.libelle,
-              style: const TextStyle(
-                  color: PaletteNouvelle.bleuNuit,
+              style: TextStyle(
+                  color: CouleursTheme.encre(context),
                   fontSize: 20,
                   fontWeight: FontWeight.w800),
             ),
           ),
           IconButton(
-            tooltip: 'Nouvelle discussion',
-            icon: const Icon(LucideIcons.squarePen,
-                color: PaletteNouvelle.bleuNuit),
+            tooltip: tr('Nouvelle discussion'),
+            icon: Icon(LucideIcons.squarePen,
+                color: CouleursTheme.encre(context)),
             onPressed: onNouvelleDiscussion,
           ),
         ],
@@ -499,7 +511,7 @@ class _Onglets extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
@@ -520,13 +532,13 @@ class _Onglets extends StatelessWidget {
                               ? LucideIcons.phone
                               : LucideIcons.messageCircle,
                           size: 18,
-                          color: PaletteNouvelle.bleuNuit,
+                          color: CouleursTheme.encre(context),
                         ),
                         const SizedBox(width: 6),
                         Text(
                           v.libelle,
                           style: TextStyle(
-                            color: PaletteNouvelle.bleuNuit,
+                            color: CouleursTheme.encre(context),
                             fontSize: 16,
                             fontWeight: v == volet
                                 ? FontWeight.w800
@@ -617,13 +629,13 @@ class _VoletDiscussions extends StatelessWidget {
                           size: 16,
                           color: filtre == f
                               ? Colors.white
-                              : PaletteNouvelle.bleuNuit),
+                              : CouleursTheme.encre(context)),
                     if (f == FiltreMessagerie.groupes)
                       Icon(LucideIcons.users,
                           size: 16,
                           color: filtre == f
                               ? Colors.white
-                              : PaletteNouvelle.bleuNuit),
+                              : CouleursTheme.encre(context)),
                     if (f != FiltreMessagerie.tous)
                       const SizedBox(width: 6),
                     Text(f.libelle),
@@ -632,7 +644,9 @@ class _VoletDiscussions extends StatelessWidget {
                 selected: filtre == f,
                 selectedColor: PaletteNouvelle.bleuNuit,
                 labelStyle: TextStyle(
-                  color: filtre == f ? Colors.white : PaletteNouvelle.bleuNuit,
+                  color: filtre == f
+                      ? Colors.white
+                      : CouleursTheme.encre(context),
                   fontWeight: FontWeight.w700,
                 ),
                 onSelected: (_) => onFiltre(f),
@@ -641,10 +655,10 @@ class _VoletDiscussions extends StatelessWidget {
         ),
         if (enLigne.isNotEmpty) ...[
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'En ligne',
             style: TextStyle(
-                color: PaletteNouvelle.bleuNuit,
+                color: CouleursTheme.encre(context),
                 fontSize: 14,
                 fontWeight: FontWeight.w800),
           ),
@@ -688,7 +702,7 @@ class _VoletDiscussions extends StatelessWidget {
                                   color: Colors.green,
                                   shape: BoxShape.circle,
                                   border: Border.all(
-                                      color: PaletteNouvelle.papier,
+                                      color: CouleursTheme.fond(context),
                                       width: 2),
                                 ),
                               ),
@@ -712,10 +726,10 @@ class _VoletDiscussions extends StatelessWidget {
         ],
         const SizedBox(height: 8),
         if (conversations.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 32),
             child: Center(
-                child: Text('Aucune conversation pour le moment.')),
+                child: Text(tr('Aucune conversation pour le moment.'))),
           ),
         for (final c in conversations)
           _LigneConversation(
@@ -751,12 +765,12 @@ class _LigneConversation extends StatelessWidget {
   Widget build(BuildContext context) {
     final apercu = conversation.dernierMessage ?? '';
     return Card(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: Color(0xFFE3E7EE)),
+        side: BorderSide(color: CouleursTheme.ligne(context)),
       ),
       child: ListTile(
         onTap: onOuvrir,
@@ -781,8 +795,8 @@ class _LigneConversation extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: Colors.green,
                     shape: BoxShape.circle,
-                    border:
-                        Border.all(color: Colors.white, width: 2),
+                    border: Border.all(
+                        color: CouleursTheme.carte(context), width: 2),
                   ),
                 ),
               ),
@@ -791,13 +805,13 @@ class _LigneConversation extends StatelessWidget {
         title: Row(
           children: [
             if (conversation.estDiscussionStructure)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(right: 4),
-                child: Text('ÉPINGLÉE',
+                child: Text(tr('ÉPINGLÉE'),
                     style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
-                        color: PaletteNouvelle.orFonce)),
+                        color: CouleursTheme.orTexte(context))),
               ),
             Expanded(
               child: Text(
@@ -808,12 +822,13 @@ class _LigneConversation extends StatelessWidget {
                     fontWeight: conversation.nonLus > 0
                         ? FontWeight.w800
                         : FontWeight.w600,
-                    color: PaletteNouvelle.bleuNuit),
+                    color: CouleursTheme.encre(context)),
               ),
             ),
             if (date.isNotEmpty)
               Text(date,
-                  style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                  style: TextStyle(
+                      color: CouleursTheme.doux(context), fontSize: 12)),
           ],
         ),
         subtitle: Column(
@@ -831,8 +846,8 @@ class _LigneConversation extends StatelessWidget {
                 conversation.nbMembres != null)
               Text(
                 '${conversation.nbMembres} membres',
-                style:
-                    const TextStyle(color: Colors.grey, fontSize: 12),
+                style: TextStyle(
+                    color: CouleursTheme.doux(context), fontSize: 12),
               ),
           ],
         ),
@@ -885,24 +900,24 @@ class _VoletAppels extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (appels.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
           padding: EdgeInsets.all(24),
-          child: Text('Aucun appel pour le moment.'),
+          child: Text(tr('Aucun appel pour le moment.')),
         ),
       );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Text(
-            'Récents',
+            tr('Récents'),
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: PaletteNouvelle.bleuNuit,
+              color: CouleursTheme.encre(context),
             ),
           ),
         ),
@@ -916,15 +931,15 @@ class _VoletAppels extends StatelessWidget {
         final appel = appels[i];
         final nom = appel.autreNom.isNotEmpty
             ? appel.autreNom
-            : 'Membre de la structure';
+            : tr('Membre de la structure');
         final sortant = appel.estSortant(monMembreId);
         return Card(
-          color: Colors.white,
+          color: CouleursTheme.carte(context),
           elevation: 0,
           margin: const EdgeInsets.only(bottom: 8),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
-            side: const BorderSide(color: Color(0xFFE3E7EE)),
+            side: BorderSide(color: CouleursTheme.ligne(context)),
           ),
           child: ListTile(
             leading: CircleAvatar(
@@ -937,9 +952,9 @@ class _VoletAppels extends StatelessWidget {
               nom,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                   fontWeight: FontWeight.w600,
-                  color: PaletteNouvelle.bleuNuit),
+                  color: CouleursTheme.encre(context)),
             ),
             subtitle: Row(
               children: [
@@ -948,7 +963,7 @@ class _VoletAppels extends StatelessWidget {
                   size: 14,
                   color: appel.manque
                       ? PaletteNouvelle.rougeBadge
-                      : Colors.grey,
+                      : CouleursTheme.doux(context),
                 ),
                 const SizedBox(width: 4),
                 Expanded(
@@ -959,7 +974,7 @@ class _VoletAppels extends StatelessWidget {
                     style: TextStyle(
                         color: appel.manque
                             ? PaletteNouvelle.rougeBadge
-                            : Colors.grey),
+                            : CouleursTheme.doux(context)),
                   ),
                 ),
               ],
@@ -973,11 +988,11 @@ class _VoletAppels extends StatelessWidget {
                 minimumSize: const Size(0, 38),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                side: const BorderSide(color: Color(0xFFE3E7EE)),
-                foregroundColor: PaletteNouvelle.bleuNuit,
+                side: BorderSide(color: CouleursTheme.ligne(context)),
+                foregroundColor: CouleursTheme.encre(context),
               ),
               icon: const Icon(LucideIcons.phone, size: 16),
-              label: const Text('Rappeler',
+              label: Text(tr('Rappeler'),
                   style: TextStyle(fontSize: 12)),
               onPressed: () => onRappeler(appel),
             ),
@@ -1038,7 +1053,7 @@ class _FeuilleMembresState extends State<_FeuilleMembres> {
       if (!mounted) return;
       setState(() {
         _rechercheEnCours = false;
-        _erreur = 'La liste des membres ne peut pas être chargée.';
+        _erreur = tr('La liste des membres ne peut pas être chargée.');
       });
     }
   }
@@ -1075,7 +1090,7 @@ class _FeuilleMembresState extends State<_FeuilleMembres> {
       if (!mounted) return;
       setState(() {
         _rechercheEnCours = false;
-        _erreur = 'La recherche ne peut pas aboutir pour le moment.';
+        _erreur = tr('La recherche ne peut pas aboutir pour le moment.');
       });
     }
   }
@@ -1093,19 +1108,19 @@ class _FeuilleMembresState extends State<_FeuilleMembres> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(widget.titre,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w800,
-                  color: PaletteNouvelle.bleuNuit)),
+                  color: CouleursTheme.encre(context))),
           const SizedBox(height: 12),
           TextField(
             autofocus: true,
             textInputAction: TextInputAction.search,
             onChanged: _rechercherEnDirect,
             onSubmitted: _rechercher,
-            decoration: const InputDecoration(
-              hintText: 'Rechercher un membre…',
-              helperText: 'Dès 1 lettre, un prénom ou un mot du nom suffit.',
+            decoration: InputDecoration(
+              hintText: tr('Rechercher un membre…'),
+              helperText: tr('Dès 1 lettre, un prénom ou un mot du nom suffit.'),
               prefixIcon: Icon(LucideIcons.search),
               border: OutlineInputBorder(),
             ),
@@ -1128,8 +1143,9 @@ class _FeuilleMembresState extends State<_FeuilleMembres> {
               child: Text(
                 _aCherche
                     ? 'Aucun membre trouvé pour « ${_saisie.trim()} ».'
-                    : 'Aucun membre pour le moment.',
-                style: const TextStyle(color: Colors.black54),
+                    : tr('Aucun membre pour le moment.'),
+                style: TextStyle(
+                    color: CouleursTheme.doux(context)),
               ),
             ),
           ConstrainedBox(
@@ -1169,21 +1185,21 @@ class _FeuilleChoixAppel extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Nouvel appel',
+          Text(tr('Nouvel appel'),
               style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w800,
-                  color: PaletteNouvelle.bleuNuit)),
+                  color: CouleursTheme.encre(context))),
           const SizedBox(height: 8),
           ListTile(
-            leading: const Icon(LucideIcons.phone,
-                color: PaletteNouvelle.bleuNuit),
+            leading: Icon(LucideIcons.phone,
+                color: CouleursTheme.encre(context)),
             title: const Text('Appel vocal'),
             onTap: () => Navigator.of(context).pop('audio'),
           ),
           ListTile(
-            leading: const Icon(LucideIcons.video,
-                color: PaletteNouvelle.bleuNuit),
+            leading: Icon(LucideIcons.video,
+                color: CouleursTheme.encre(context)),
             title: const Text('Appel vidéo'),
             onTap: () => Navigator.of(context).pop('video'),
           ),
@@ -1212,7 +1228,7 @@ class _EtatErreur extends StatelessWidget {
               style: FilledButton.styleFrom(
                   backgroundColor: PaletteNouvelle.bleuNuit),
               onPressed: onReessayer,
-              child: const Text('Réessayer'),
+              child: Text(tr('Réessayer')),
             ),
           ],
         ),

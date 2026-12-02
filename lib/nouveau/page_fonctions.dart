@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import 'palette.dart';
 import 'service_t9.dart';
+import '../i18n.dart';
 
 class PageFonctions extends StatefulWidget {
   const PageFonctions({super.key, required this.service});
@@ -46,12 +47,12 @@ class _PageFonctionsState extends State<PageFonctions> {
           child: ListTile(
             leading:
                 const Icon(Icons.badge_outlined, color: PaletteNouvelle.or),
-            title: const Text(
-              'Ma fonction',
+            title: Text(
+              tr('Ma fonction'),
               style: TextStyle(color: Colors.white70, fontSize: 13),
             ),
             subtitle: Text(
-              actuelle.isEmpty ? 'Aucun' : actuelle,
+              actuelle.isEmpty ? tr('Aucun') : actuelle,
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 18,
@@ -61,8 +62,8 @@ class _PageFonctionsState extends State<PageFonctions> {
           ),
         ),
         const SizedBox(height: 16),
-        const Text(
-          'Mes responsabilités',
+        Text(
+          tr('Mes responsabilités'),
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w700,
@@ -71,10 +72,10 @@ class _PageFonctionsState extends State<PageFonctions> {
         ),
         const SizedBox(height: 8),
         if (nominations.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
             child: Text(
-              'Aucune responsabilité affectée.',
+              tr('Aucune responsabilité affectée.'),
               style: TextStyle(fontSize: 14, color: Colors.black54),
             ),
           )

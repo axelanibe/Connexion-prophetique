@@ -1,20 +1,37 @@
-// Page Don et entraide, 9 points, point 3, 28 nov. 2026.
-// Une seule page, deux actions : Faire un don et Demander une
-// aide. Le don reprend l'ancienne page : montant libre, objet
-// du don, cotisation 1 000 FCFA, historique avec statut et reçu,
-// jauge Objectif de don. La demande d'aide est privée à la
-// structure, rien de public, visible seulement par le membre et
-// la structure. États chargement, vide, erreur et hors connexion.
+// Page Don et entraide, lot « tout conforme », 1er déc. 2026,
+// maquette b8f783a : 2 onglets, partie Collectes d'entraide,
+// carte Faire un don ou cotiser, objectif en « F », demande
+// d'aide avec placeholder maquette, lignes Mes dons avec objet
+// et date. Les collectes n'ont ni endpoint ni modèle côté code
+// ou serveur : la section est construite avec un état vide
+// propre, sans collecte ni montant inventés. Le don reprend le
+// circuit existant (montant libre, objet, cotisation 1 000 FCFA,
+// historique avec statut et reçu, jauge Objectif de don). La
+// demande d'aide est privée à la structure, rien de public.
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../api.dart';
+import '../i18n.dart';
 import '../print_doc.dart';
 import 'grille.dart';
 import 'page_verification_paiement.dart';
 import 'paiement_carte.dart'
-    show choisirMoyenPaiementFeuille, fcfa, ouvrirUrlPaiement;
+    show choisirMoyenPaiementFeuille, ouvrirUrlPaiement;
 import 'palette.dart';
+
+/// Montant en « F », maquette : « 95 000 F », « 5 000 F ».
+String _montantF(int montant) => '${_milliers(montant)} F';
+
+/// Milliers séparés par des espaces, « 95 000 ».
+String _milliers(int montant) {
+  final chiffres = montant.abs().toString();
+  final groupes = <String>[];
+  for (var i = chiffres.length; i > 0; i -= 3) {
+    groupes.insert(0, chiffres.substring(i - 3 < 0 ? 0 : i - 3, i));
+  }
+  return groupes.join(' ');
+}
 
 /// Motifs de demande d'aide, mêmes libellés que le serveur.
 const motifsAide = [
@@ -41,10 +58,14 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
   var _charge = false;
   var _erreur = false;
   var _occupe = false;
-  var _limiteDons = 20;
   Map<String, dynamic>? _objectif;
   List<Map<String, dynamic>> _dons = [];
   List<Map<String, dynamic>> _demandes = [];
+
+  /// Collectes d'entraide en cours, maquette : aucun endpoint
+  /// ni modèle côté code ou serveur, la liste reste vide et
+  /// l'écran montre l'état vide, sans rien inventer.
+  List<Map<String, dynamic>> get _collectes => const [];
 
   @override
   void initState() {
@@ -89,16 +110,8 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
   void _dire(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
+      SnackBar(content: Text(tr(message))),
     );
-  }
-
-  String _statutDon(Map<String, dynamic> p) {
-    final statut = (p['statut'] ?? '').toString();
-    if (statut == 'confirme') return 'Confirmé';
-    if (statut == 'en_attente') return 'En attente';
-    if (statut == 'refuse') return 'Refusé';
-    return statut.isEmpty ? 'En attente' : statut;
   }
 
   String _dateCourte(String brut) {
@@ -123,10 +136,10 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
       if (url.isNotEmpty) {
         final ouvert = await ouvrirUrlPaiement(url);
         if (!ouvert && mounted) {
-          _dire('Impossible d’ouvrir la page de paiement.');
+          _dire(tr('Impossible d’ouvrir la page de paiement.'));
         }
       } else if (method == 'mtn' && mounted) {
-        _dire('Validez le paiement sur votre téléphone MTN MoMo.');
+        _dire(tr('Validez le paiement sur votre téléphone MTN MoMo.'));
       }
       if (!mounted) return;
       await Navigator.of(context).push(
@@ -140,7 +153,7 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
       );
       await _charger();
     } catch (_) {
-      _dire('Paiement impossible pour le moment. Réessaie plus tard.');
+      _dire(tr('Paiement impossible pour le moment. Réessaie plus tard.'));
     }
   }
 
@@ -148,11 +161,11 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
     if (_occupe) return;
     final montant = int.tryParse(_montant.text.trim().replaceAll(' ', ''));
     if (montant == null || montant < 100) {
-      _dire('Indiquez un montant de 100 FCFA au moins.');
+      _dire(tr('Indiquez un montant de 100 FCFA au moins.'));
       return;
     }
     if (!api.isConnected) {
-      _dire('Serveur injoignable. Vérifiez votre connexion, puis réessayez.');
+      _dire(tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez.'));
       return;
     }
     setState(() => _occupe = true);
@@ -162,7 +175,7 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
       if (reference.isEmpty) {
         if (mounted) {
           setState(() => _occupe = false);
-          _dire('Don impossible pour le moment. Réessaie plus tard.');
+          _dire(tr('Don impossible pour le moment. Réessaie plus tard.'));
         }
         return;
       }
@@ -171,7 +184,7 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
     } catch (_) {
       if (mounted) {
         setState(() => _occupe = false);
-        _dire('Don impossible pour le moment. Réessaie plus tard.');
+        _dire(tr('Don impossible pour le moment. Réessaie plus tard.'));
       }
     }
   }
@@ -179,7 +192,7 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
   Future<void> _payerCotisation() async {
     if (_occupe) return;
     if (!api.isConnected) {
-      _dire('Serveur injoignable. Vérifiez votre connexion, puis réessayez.');
+      _dire(tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez.'));
       return;
     }
     setState(() => _occupe = true);
@@ -189,7 +202,7 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
       if (reference.isEmpty) {
         if (mounted) {
           setState(() => _occupe = false);
-          _dire('Cotisation impossible pour le moment. Réessaie plus tard.');
+          _dire(tr('Cotisation impossible pour le moment. Réessaie plus tard.'));
         }
         return;
       }
@@ -198,7 +211,7 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
     } catch (_) {
       if (mounted) {
         setState(() => _occupe = false);
-        _dire('Cotisation impossible pour le moment. Réessaie plus tard.');
+        _dire(tr('Cotisation impossible pour le moment. Réessaie plus tard.'));
       }
     }
   }
@@ -206,11 +219,11 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
   Future<void> _demanderAide() async {
     if (_occupe) return;
     if (_descriptionAide.text.trim().length < 10) {
-      _dire('Décrivez votre besoin en quelques mots.');
+      _dire(tr('Décrivez votre besoin en quelques mots.'));
       return;
     }
     if (!api.isConnected) {
-      _dire('Serveur injoignable. Vérifiez votre connexion, puis réessayez.');
+      _dire(tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez.'));
       return;
     }
     setState(() => _occupe = true);
@@ -221,12 +234,12 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
         _occupe = false;
         _descriptionAide.clear();
       });
-      _dire('Demande envoyée à la structure. Elle reste privée.');
+      _dire(tr('Demande envoyée à la structure. Elle reste privée.'));
       await _charger();
     } catch (_) {
       if (mounted) {
         setState(() => _occupe = false);
-        _dire('Envoi impossible pour le moment. Réessaie plus tard.');
+        _dire(tr('Envoi impossible pour le moment. Réessaie plus tard.'));
       }
     }
   }
@@ -239,164 +252,288 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
       if (!mounted) return;
       await downloadBytesFile('recu-$reference.pdf', octets, 'application/pdf');
     } catch (_) {
-      _dire('Reçu indisponible pour le moment.');
+      _dire(tr('Reçu indisponible pour le moment.'));
     }
   }
 
   @override
+  @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
+    return DefaultTabController(
+      length: 2,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              Grille.margePage,
+              Grille.margePage,
+              Grille.margePage,
+              0,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr('Don et entraide'),
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: PaletteNouvelle.bleuNuit,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _OngletsPilule(
+                  onglets: [
+                    Tab(text: tr('Contribuer & Entraide')),
+                    Tab(text: tr('Mes dons & Demandes')),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: TabBarView(
+              children: [
+                _panneauContribuer(),
+                _panneauSuivi(),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  EdgeInsets get _margesPanneau => EdgeInsets.fromLTRB(
         Grille.margePage,
-        Grille.margePage,
+        0,
         Grille.margePage,
         Grille.basPage + MediaQuery.paddingOf(context).bottom,
-      ),
+      );
+
+  /// Onglet « Contribuer & Entraide », maquette : collectes,
+  /// carte Faire un don ou cotiser, objectif de don.
+  Widget _panneauContribuer() {
+    return ListView(
+      padding: _margesPanneau,
       children: [
-        const Text(
-          'Don et entraide',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            color: PaletteNouvelle.bleuNuit,
-          ),
-        ),
-        const SizedBox(height: Grille.section),
-        const _TitreSection('Faire un don'),
-        const SizedBox(height: Grille.titreContenu),
-        TextField(
-          controller: _montant,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            labelText: 'Montant, FCFA',
-            hintText: 'Montant libre',
-            border: OutlineInputBorder(),
-            filled: true,
-            fillColor: Colors.white,
-          ),
-        ),
-        const SizedBox(height: Grille.tuile),
-        TextField(
-          controller: _objet,
-          decoration: const InputDecoration(
-            labelText: 'Objet du don (facultatif)',
-            hintText: 'Don libre, Camp, Action sociale…',
-            border: OutlineInputBorder(),
-            filled: true,
-            fillColor: Colors.white,
-          ),
-        ),
-        const SizedBox(height: Grille.tuile),
-        SizedBox(
-          width: double.infinity,
-          height: 52,
-          child: FilledButton(
-            onPressed: _occupe ? null : _faireDon,
-            style: FilledButton.styleFrom(
-              backgroundColor: PaletteNouvelle.or,
-              foregroundColor: PaletteNouvelle.bleuNuit,
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                tr('Collectes d’entraide en cours'),
+                style: const TextStyle(
+                  color: Color(0xFF475569),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ),
-            child: const Text('Continuer vers le paiement'),
+            OutlinedButton(
+              onPressed: () => _dire(
+                tr('La création de collecte n’est pas encore disponible.'),
+              ),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+              ),
+              child: Text(tr('+ Collecte d’entraide')),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (!_charge)
+          const Center(child: CircularProgressIndicator())
+        else if (_erreur)
+          _Erreur(reessayer: _charger)
+        else if (_collectes.isEmpty)
+          _Vide(tr('Aucune collecte d’entraide en cours.'))
+        else
+          for (final collecte in _collectes)
+            _CarteCollecte(
+              collecte: collecte,
+              onMontant: (montant) =>
+                  setState(() => _montant.text = '$montant'),
+            ),
+        const SizedBox(height: 12),
+        Card(
+          color: Colors.white,
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(Grille.carte),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr('Faire un don ou cotiser'),
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _montant,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: tr('Montant · FCFA'),
+                    hintText: tr('Montant libre'),
+                    border: const OutlineInputBorder(),
+                    filled: true,
+                    fillColor: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: Grille.tuile),
+                TextField(
+                  controller: _objet,
+                  decoration: InputDecoration(
+                    labelText: tr('Objet du don (facultatif)'),
+                    hintText: tr('Don libre, Camp, Action sociale…'),
+                    border: const OutlineInputBorder(),
+                    filled: true,
+                    fillColor: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: Grille.tuile),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 52,
+                        child: FilledButton(
+                          onPressed: _occupe ? null : _faireDon,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFFB47B17),
+                            foregroundColor: Colors.white,
+                          ),
+                          child: Text(tr('Continuer')),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: SizedBox(
+                        height: 52,
+                        child: OutlinedButton.icon(
+                          onPressed: _occupe ? null : _payerCotisation,
+                          icon: const Icon(LucideIcons.wallet, size: 18),
+                          label: Text(tr('Cotisation : 1 000 F')),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: Grille.tuile),
-        SizedBox(
-          width: double.infinity,
-          height: 52,
-          child: OutlinedButton.icon(
-            onPressed: _occupe ? null : _payerCotisation,
-            icon: const Icon(LucideIcons.wallet, size: 18),
-            label: const Text('Payer ma cotisation : 1 000 FCFA'),
-          ),
-        ),
-        const SizedBox(height: Grille.section),
-        const _TitreSection('Objectif de don'),
-        const SizedBox(height: Grille.titreContenu),
+        const SizedBox(height: 12),
         if (!_charge)
           const Center(child: CircularProgressIndicator())
         else if (_objectif == null)
-          const _Vide('Aucun objectif de don pour le moment.')
+          _Vide(tr('Aucun objectif de don pour le moment.'))
         else
           _JaugeObjectif(objectif: _objectif!),
+      ],
+    );
+  }
+
+  /// Onglet « Mes dons & Demandes », maquette : demande
+  /// d'aide, Mes dons, Mes demandes d'aide.
+  Widget _panneauSuivi() {
+    return ListView(
+      padding: _margesPanneau,
+      children: [
+        Card(
+          color: Colors.white,
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(Grille.carte),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr('Demander une aide'),
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  tr('Envoi privé à la structure. Rien de public.'),
+                  style: const TextStyle(
+                    color: Colors.black54,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  value: _motifAide,
+                  decoration: InputDecoration(
+                    labelText: tr('Motif'),
+                    border: const OutlineInputBorder(),
+                    filled: true,
+                    fillColor: Colors.white,
+                  ),
+                  items: [
+                    for (final m in motifsAide)
+                      DropdownMenuItem(value: m, child: Text(tr(m))),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setState(() => _motifAide = v);
+                  },
+                ),
+                const SizedBox(height: Grille.tuile),
+                TextField(
+                  controller: _descriptionAide,
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    hintText: tr('Description courte de votre besoin...'),
+                    border: const OutlineInputBorder(),
+                    filled: true,
+                    fillColor: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: Grille.tuile),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: FilledButton.icon(
+                    onPressed: _occupe ? null : _demanderAide,
+                    icon: const Icon(LucideIcons.handHeart, size: 18),
+                    label: Text(tr('Envoyer ma demande')),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
         const SizedBox(height: Grille.section),
-        const _TitreSection('Demander une aide'),
-        const SizedBox(height: Grille.titreContenu),
-        const Text(
-          'Envoi privé à la structure. Rien de public.',
-          style: TextStyle(color: Colors.black54),
-        ),
-        const SizedBox(height: Grille.tuile),
-        DropdownButtonFormField<String>(
-          value: _motifAide,
-          decoration: const InputDecoration(
-            labelText: 'Motif',
-            border: OutlineInputBorder(),
-            filled: true,
-            fillColor: Colors.white,
-          ),
-          items: [
-            for (final m in motifsAide)
-              DropdownMenuItem(value: m, child: Text(m)),
-          ],
-          onChanged: (v) {
-            if (v != null) setState(() => _motifAide = v);
-          },
-        ),
-        const SizedBox(height: Grille.tuile),
-        TextField(
-          controller: _descriptionAide,
-          maxLines: 3,
-          decoration: const InputDecoration(
-            labelText: 'Description courte',
-            border: OutlineInputBorder(),
-            filled: true,
-            fillColor: Colors.white,
-          ),
-        ),
-        const SizedBox(height: Grille.tuile),
-        SizedBox(
-          width: double.infinity,
-          height: 52,
-          child: FilledButton.icon(
-            onPressed: _occupe ? null : _demanderAide,
-            icon: const Icon(LucideIcons.handHeart, size: 18),
-            label: const Text('Envoyer ma demande'),
-          ),
-        ),
-        const SizedBox(height: Grille.section),
-        const _TitreSection('Mes dons'),
+        _TitreSection(tr('Mes dons')),
         const SizedBox(height: Grille.titreContenu),
         if (!_charge)
           const Center(child: CircularProgressIndicator())
         else if (_erreur)
           _Erreur(reessayer: _charger)
         else if (_dons.isEmpty)
-          const _Vide('Aucun don pour le moment.')
-        else ...[
-          for (final don in _dons.take(_limiteDons))
+          _Vide(tr('Aucun don pour le moment.'))
+        else
+          for (final don in _dons)
             _LigneDon(
               don: don,
-              statut: _statutDon(don),
               date: _dateCourte((don['cree_le'] ?? '').toString()),
               onRecu: don['statut'] == 'confirme'
                   ? () => _telechargerRecu(don)
                   : null,
             ),
-          if (_dons.length > _limiteDons)
-            TextButton(
-              onPressed: () => setState(() => _limiteDons += 20),
-              child: const Text('Voir plus'),
-            ),
-        ],
         const SizedBox(height: Grille.section),
-        const _TitreSection('Mes demandes d’aide'),
+        _TitreSection(tr('Mes demandes d’aide')),
         const SizedBox(height: Grille.titreContenu),
         if (!_charge)
           const Center(child: CircularProgressIndicator())
         else if (_erreur)
           _Erreur(reessayer: _charger)
         else if (_demandes.isEmpty)
-          const _Vide('Aucune demande d’aide.')
+          _Vide(tr('Aucune demande d’aide.'))
         else
           for (final d in _demandes)
             _LigneDemande(
@@ -408,33 +545,163 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
   }
 }
 
+/// Onglets en pilules, maquette : conteneur blanc à bordure,
+/// rayon 16, padding 5 ; actif fond or #B47B17, texte blanc.
+class _OngletsPilule extends StatelessWidget {
+  const _OngletsPilule({required this.onglets});
+  final List<Tab> onglets;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: const Color(0xFFE5E9F0)),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      padding: const EdgeInsets.all(5),
+      child: TabBar(
+        dividerColor: Colors.transparent,
+        indicator: BoxDecoration(
+          color: const Color(0xFFB47B17),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        indicatorSize: TabBarIndicatorSize.tab,
+        labelColor: Colors.white,
+        unselectedLabelColor: const Color(0xFF475569),
+        labelStyle: const TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+        ),
+        unselectedLabelStyle: const TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+        ),
+        labelPadding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+        tabs: onglets,
+      ),
+    );
+  }
+}
+
+/// Carte d'une collecte d'entraide, maquette : pastilles,
+/// titre, montants et donateurs, barre or, montants rapides.
+/// Ne s'affiche qu'avec des données réelles, jamais avec
+/// des valeurs inventées.
+class _CarteCollecte extends StatelessWidget {
+  const _CarteCollecte({required this.collecte, required this.onMontant});
+  final Map<String, dynamic> collecte;
+  final ValueChanged<int> onMontant;
+
+  @override
+  Widget build(BuildContext context) {
+    final titre = (collecte['titre'] ?? collecte['libelle'] ?? '').toString();
+    final total = (collecte['total_fcfa'] as num?)?.toInt() ?? 0;
+    final cible = (collecte['cible_fcfa'] as num?)?.toInt() ?? 0;
+    final donateurs = (collecte[tr('donateurs')] as num?)?.toInt() ?? 0;
+    final progression = cible > 0 ? (total / cible).clamp(0.0, 1.0) : 0.0;
+    return Card(
+      color: Colors.white,
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(Grille.carte),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF9E0),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    tr('Entraide structure'),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFFB47B17),
+                    ),
+                  ),
+                ),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEEF2FA),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    tr('Bénéficiaire protégé'),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF475569),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              titre,
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${_milliers(total)} FCFA sur ${_milliers(cible)} FCFA · $donateurs ${tr('donateurs')}',
+              style: const TextStyle(color: Colors.black54, fontSize: 13),
+            ),
+            const SizedBox(height: Grille.tuile),
+            LinearProgressIndicator(
+              value: progression,
+              backgroundColor: const Color(0xFFE5E9F0),
+              color: PaletteNouvelle.or,
+              minHeight: 8,
+              borderRadius: BorderRadius.circular(4),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                for (final montant in [1000, 2500, 5000])
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        right: montant == 5000 ? 0 : 8,
+                      ),
+                      child: OutlinedButton(
+                        onPressed: () => onMontant(montant),
+                        child: Text('+ ${_montantF(montant)}'),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Titre de section, maquette : gris, sans soulignement or.
 class _TitreSection extends StatelessWidget {
   const _TitreSection(this.titre);
   final String titre;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          titre,
-          style: const TextStyle(
-            color: PaletteNouvelle.bleuNuit,
-            fontSize: 17,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Container(
-          width: 28,
-          height: 3,
-          decoration: BoxDecoration(
-            color: PaletteNouvelle.or,
-            borderRadius: BorderRadius.circular(2),
-          ),
-        ),
-      ],
+    return Text(
+      titre,
+      style: const TextStyle(
+        color: Color(0xFF475569),
+        fontSize: 15,
+        fontWeight: FontWeight.w800,
+      ),
     );
   }
 }
@@ -463,11 +730,11 @@ class _Erreur extends StatelessWidget {
       color: Colors.white,
       margin: EdgeInsets.zero,
       child: ListTile(
-        title: const Text('Chargement impossible.'),
-        subtitle: const Text('Vérifiez votre connexion, puis réessayez.'),
+        title: Text(tr('Chargement impossible.')),
+        subtitle: Text(tr('Vérifiez votre connexion, puis réessayez.')),
         trailing: TextButton(
           onPressed: reessayer,
-          child: const Text('Réessayer'),
+          child: Text(tr('Réessayer')),
         ),
       ),
     );
@@ -481,7 +748,12 @@ class _JaugeObjectif extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final libelle = (objectif['libelle'] ?? 'Objectif de don').toString();
+    final brut = (objectif['libelle'] ?? '').toString();
+    final libelle = brut.isEmpty
+        ? tr('Objectif de don')
+        : brut.startsWith(tr('Objectif de don'))
+            ? brut
+            : '${tr('Objectif de don')} · $brut';
     final cible = (objectif['cible_fcfa'] as num?)?.toInt() ?? 0;
     final total = (objectif['total_fcfa'] as num?)?.toInt() ?? 0;
     final progression = cible > 0 ? (total / cible).clamp(0.0, 1.0) : 0.0;
@@ -497,18 +769,18 @@ class _JaugeObjectif extends StatelessWidget {
               libelle,
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
+            const SizedBox(height: 6),
+            Text(
+              '${_milliers(total)} / ${_milliers(cible)} F',
+              style: const TextStyle(color: Colors.black54),
+            ),
             const SizedBox(height: Grille.tuile),
             LinearProgressIndicator(
               value: progression,
-              backgroundColor: const Color(0xFFE3E7EE),
+              backgroundColor: const Color(0xFFE5E9F0),
               color: PaletteNouvelle.or,
               minHeight: 8,
               borderRadius: BorderRadius.circular(4),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${fcfa(total)} sur ${fcfa(cible)}',
-              style: const TextStyle(color: Colors.black54),
             ),
           ],
         ),
@@ -520,32 +792,47 @@ class _JaugeObjectif extends StatelessWidget {
 class _LigneDon extends StatelessWidget {
   const _LigneDon({
     required this.don,
-    required this.statut,
     required this.date,
     this.onRecu,
   });
   final Map<String, dynamic> don;
-  final String statut;
   final String date;
   final VoidCallback? onRecu;
 
   @override
   Widget build(BuildContext context) {
     final montant = (don['montant_fcfa'] as num?)?.toInt() ?? 0;
+    final objet = (don['objet'] ?? don['motif'] ?? '').toString();
+    final titre = objet.isEmpty
+        ? tr('Don')
+        : objet;
     return Card(
       color: Colors.white,
       margin: const EdgeInsets.only(bottom: Grille.tuile),
-      child: ListTile(
-        title: Text(fcfa(montant)),
-        subtitle: Text(
-          [statut, if (date.isNotEmpty) date].join(' · '),
-        ),
-        trailing: onRecu == null
-            ? null
-            : TextButton(
-                onPressed: onRecu,
-                child: const Text('Reçu'),
+      child: Padding(
+        padding: const EdgeInsets.all(Grille.carte),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                date.isEmpty ? titre : '$titre ($date)',
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              _montantF(montant),
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+            if (onRecu != null) ...[
+              const SizedBox(width: 4),
+              TextButton(
+                onPressed: onRecu,
+                child: Text(tr('Reçu')),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -563,12 +850,12 @@ class _LigneDemande extends StatelessWidget {
       color: Colors.white,
       margin: const EdgeInsets.only(bottom: Grille.tuile),
       child: ListTile(
-        title: Text((demande['motif'] ?? '').toString()),
+        title: Text(tr((demande['motif'] ?? '').toString())),
         subtitle: Text(
           [
-            (demande['statut'] ?? '').toString(),
+            tr((demande['statut'] ?? '').toString()),
             if (date.isNotEmpty) date,
-            if (reponse.isNotEmpty) 'Réponse : $reponse',
+            if (reponse.isNotEmpty) '${tr('Réponse :')} $reponse',
           ].join(' · '),
         ),
       ),

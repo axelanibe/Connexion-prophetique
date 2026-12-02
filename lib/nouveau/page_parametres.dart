@@ -1,59 +1,220 @@
-// Page Paramètres reconstruite, 9 points, point 2, 28 nov. 2026.
-// Trois onglets, vue unifiée 28 nov. 2026 : Apparence (thème,
-// taille du texte, langue), Notifications (sons, sonnerie
-// d'appel, son des messages, alertes par catégorie), Sécurité
-// (sauvegarde et journal, déconnecter tous les appareils,
-// double authentification pour les administrateurs,
-// autorisations, supprimer son compte en dernier, séparé,
-// en rouge).
-// Sauvegarde reprend le Google Drive chiffré de l'ancienne
-// version, avec export et import du journal personnel par fusion.
-// Sons et notifications reprend la sonnerie d'appel et le son
-// des messages avec écoute, choix gardés sur le téléphone.
-// Déconnecter tous les appareils reprend la révocation serveur,
-// l'appareil en main reste connecté. Autorisations : statuts
-// seulement, renvoi vers les réglages, jamais une nouvelle
-// demande.
-import 'dart:convert';
-
-import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+// Page Paramètres, 1er déc. 2026, maquette mot pour mot,
+// écran Paramètres de la maquette Espace structure,
+// espacements resserrés à 24 px compris : en-tête avec
+// badge CP, titre, pilule de rôle et bouton Assistant ;
+// onglets en conteneur blanc, actif or #B47B17 ;
+// Apparence avec 3 cartes de thème et aperçu CP, taille
+// du texte en segment Petit, Normal, Grand, langue en
+// lignes avec coche ; Notifications en 4 interrupteurs
+// par catégories ; Sécurité avec sauvegarde, appareils,
+// 2FA en interrupteur et zone sensible. Un seul or sur
+// l'écran, #B47B17 en clair, or vif en sombre.
+//
+// Consigne d'Axel du 1er déc. 08 h 19 : construire selon
+// la maquette, pas un trait de différence. Ce qui a
+// disparu par rapport au code d'avant : sons et sonneries
+// de notification, les types de notification au-delà des
+// 4 interrupteurs de la maquette, sauvegarde Google Drive,
+// export et import du journal, Autorisations, Supprimer
+// son compte, la 2FA complète avec QR et code remplacée
+// par l'interrupteur de la maquette. Vider le cache local
+// reste, il est dans la maquette.
+//
+// Interrupteur 2FA : il est branché sur l'activation
+// existante. L'activer appelle demanderActivation2fa,
+// puis ouvre une feuille avec le QR et le code secret,
+// la confirmation à 6 chiffres appelle
+// confirmerActivation2fa ; le couper demande le code à
+// 6 chiffres, puis appelle desactiver2fa. L'état de
+// l'interrupteur est gardé sur l'appareil ('2fa_actif'),
+// le serveur n'expose pas d'état à lire. La 2FA ne
+// concerne que les administrateurs, comme avant.
+//
+// Les lignes Sauvegarde et Appareils reprennent le texte
+// de la maquette mot pour mot, valeurs d'exemple
+// comprises (« Dernière sauvegarde aujourd'hui »,
+// « iPhone · Connexion active », « 1 actif ») : il n'y a
+// plus de sauvegarde ni de liste d'appareils derrière
+// elles. L'interrupteur « Nouvelle demande reçue » n'a
+// pas de type serveur, il est gardé sur l'appareil
+// ('notif_nouvelle_demande', éteint par défaut) et ne
+// filtre rien pour l'instant.
+//
+// Taille du texte : la maquette dit Petit, Normal, Grand,
+// le code avait Normale, Grande, Très grande. Les trois
+// niveaux deviennent Petit 0,9, Normal 1,0 par défaut,
+// Grand 1,2, voir lib/text_size.dart, avec migration
+// des niveaux enregistrés.
 import 'package:flutter/material.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api.dart';
-import '../choix_sons.dart';
 import '../i18n.dart';
-import '../meditation_journal.dart';
 import '../notif_settings.dart';
-import '../print_doc.dart';
-import '../push_notifications.dart';
-import '../sauvegarde_app.dart';
 import '../text_size.dart';
 import 'grille.dart';
+import 'page_assistant.dart';
 import 'palette.dart';
 import 'reglage_theme.dart';
-import 'reglages_appareil.dart';
+
+/// Or unique de la maquette Paramètres (#B47B17), en clair.
+/// En sombre, l'or vif de la palette design (#D4A72C).
+const _orMaquette = Color(0xFFB47B17);
+
+/// Ligne des cartes et des séparateurs, maquette (#E5E9F0).
+const _ligneClaire = Color(0xFFE5E9F0);
+
+/// Fond des pastilles, maquette (#EEF2F9).
+const _pastilleFond = Color(0xFFEEF2F9);
+
+/// Rouge de la zone sensible, maquette (#DC2626).
+const _rougeDanger = Color(0xFFDC2626);
+
+Color _ligne(BuildContext context) => CouleursTheme.estSombre(context)
+    ? PaletteNouvelle.ligneSombre
+    : _ligneClaire;
+
+Color _or(BuildContext context) => CouleursTheme.estSombre(context)
+    ? PaletteNouvelle.or
+    : _orMaquette;
+
+/// Piste de l'interrupteur actif, maquette : bleu nuit en
+/// clair, or vif en sombre.
+Color _pisteInterrupteur(BuildContext context) =>
+    CouleursTheme.estSombre(context)
+        ? PaletteNouvelle.or
+        : PaletteNouvelle.bleuNuit;
+
+/// Gris des titres de section de l'onglet Notifications,
+/// maquette (#475569).
+Color _grisTitre(BuildContext context) => CouleursTheme.estSombre(context)
+    ? CouleursTheme.doux(context)
+    : const Color(0xFF475569);
+
+/// Boutons du lot Espace structure : action principale bleu nuit
+/// à texte blanc, action secondaire or de la maquette à texte
+/// blanc. Les états désactivés gardent leurs couleurs par défaut
+/// (la résolution à null laisse la place au style par défaut) et
+/// les styles explicites aux points d'appel (rouge) priment sur
+/// ce thème local.
+Theme _themeBoutonsLot(BuildContext context, Widget enfant) {
+  WidgetStateProperty<Color?> couleur(Color couleur) =>
+      WidgetStateProperty.resolveWith(
+        (etats) => etats.contains(WidgetState.disabled) ? null : couleur,
+      );
+  return Theme(
+    data: Theme.of(context).copyWith(
+      filledButtonTheme: FilledButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: couleur(PaletteNouvelle.bleuNuit),
+          foregroundColor: couleur(Colors.white),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: ButtonStyle(
+          foregroundColor: couleur(_orMaquette),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: ButtonStyle(
+          foregroundColor: couleur(_orMaquette),
+          side: WidgetStateProperty.resolveWith(
+            (etats) => etats.contains(WidgetState.disabled)
+                ? null
+                : const BorderSide(color: _orMaquette),
+          ),
+        ),
+      ),
+    ),
+    child: enfant,
+  );
+}
+
+/// Onglets en pilules, maquette Paramètres : conteneur blanc
+/// à bordure, rayon 16, padding 5 ; onglet rayon 999,
+/// padding 9x4, hauteur 40 ; actif fond or à texte blanc.
+Widget _ongletsPilule(
+  BuildContext context, {
+  required List<Tab> onglets,
+  TabController? controleur,
+}) {
+  return Container(
+    decoration: BoxDecoration(
+      color: CouleursTheme.carte(context),
+      border: Border.all(color: _ligne(context)),
+      borderRadius: BorderRadius.circular(16),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x0D0D1B3E),
+          blurRadius: 3,
+          offset: Offset(0, 1),
+        ),
+      ],
+    ),
+    padding: const EdgeInsets.all(5),
+    child: SizedBox(
+      height: 40,
+      child: TabBar(
+        controller: controleur,
+        dividerColor: Colors.transparent,
+        indicator: BoxDecoration(
+          color: _or(context),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        indicatorSize: TabBarIndicatorSize.tab,
+        labelColor: Colors.white,
+        unselectedLabelColor: CouleursTheme.doux(context),
+        labelStyle: const TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+        ),
+        unselectedLabelStyle: const TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+        ),
+        labelPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
+        tabs: onglets,
+      ),
+    ),
+  );
+}
 
 class PageParametres extends StatefulWidget {
-  const PageParametres({super.key, this.onSupprimerCompte});
+  const PageParametres({
+    super.key,
+    this.onSupprimerCompte,
+    this.poussee = false,
+  });
+
+  /// Gardé pour ne pas toucher coquille.dart, qui le passe.
+  /// La maquette n'a pas de suppression de compte, le
+  /// rappel n'est plus appelé par cet écran.
   final VoidCallback? onSupprimerCompte;
+
+  /// Poussée depuis l'accueil admin : la page se donne son
+  /// Scaffold et sa barre avec retour, sinon elle reste nue
+  /// comme contenu d'onglet (coquille). Sans Scaffold, les
+  /// ListTile (Ink) n'ont pas de Material et tout l'onglet
+  /// devient une zone grise en production.
+  final bool poussee;
 
   @override
   State<PageParametres> createState() => _PageParametresState();
 }
 
 class _PageParametresState extends State<PageParametres> {
-  DateTime? _derniereSauvegarde;
-  String? _compteDrive;
-  var _sauvegardeEnCours = false;
-  var _deconnexionEnCours = false;
   var _occupe2fa = false;
-  Map<String, String> _autorisations = {};
-  String? _url2fa;
-  String? _secret2fa;
+  var _viderCacheEnCours = false;
+
+  /// État de l'interrupteur 2FA, gardé sur l'appareil :
+  /// vrai après une activation confirmée ici, faux après
+  /// une désactivation confirmée ici, faux au départ.
+  var _actif2fa = false;
+
+  /// Interrupteur « Nouvelle demande reçue », sans type
+  /// serveur : gardé sur l'appareil, éteint par défaut.
+  var _nouvelleDemande = false;
 
   bool get _estAdmin =>
       api.role == 'admin_general' || api.role == 'admin_etablissement';
@@ -65,47 +226,16 @@ class _PageParametresState extends State<PageParametres> {
   }
 
   Future<void> _charger() async {
-    final sauvegarde = SauvegardeApp();
-    final derniere = await sauvegarde.derniereSauvegarde();
-    final compte = await sauvegarde.compteLie();
-    final autorisations = await _lireAutorisations();
-    if (!mounted) return;
-    setState(() {
-      _derniereSauvegarde = derniere;
-      _compteDrive = compte;
-      _autorisations = autorisations;
-    });
-  }
-
-  Future<Map<String, String>> _lireAutorisations() async {
-    if (kIsWeb) {
-      return const {
-        'Notifications': 'Réglages du navigateur',
-        'Appareil photo': 'Réglages du navigateur',
-        'Microphone': 'Réglages du navigateur',
-      };
-    }
-    String libelle(PermissionStatus statut) {
-      if (statut.isGranted) return 'Accordée';
-      if (statut.isDenied) return 'Non accordée';
-      if (statut.isPermanentlyDenied) return 'Refusée, voir réglages';
-      if (statut.isRestricted) return 'Restreinte';
-      return 'À vérifier';
-    }
-
     try {
-      final statuts = await Future.wait([
-        Permission.notification.status,
-        Permission.camera.status,
-        Permission.microphone.status,
-      ]);
-      return {
-        'Notifications': libelle(statuts[0]),
-        'Appareil photo': libelle(statuts[1]),
-        'Microphone': libelle(statuts[2]),
-      };
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
+      setState(() {
+        _actif2fa = prefs.getBool('2fa_actif') ?? false;
+        _nouvelleDemande = prefs.getBool('notif_nouvelle_demande') ?? false;
+      });
     } catch (_) {
-      return const {'Autorisations': 'À vérifier dans les réglages'};
+      // Sans stockage local, les deux interrupteurs restent
+      // éteints en mémoire.
     }
   }
 
@@ -114,76 +244,6 @@ class _PageParametresState extends State<PageParametres> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message)),
     );
-  }
-
-  String _dateCourte(DateTime d) =>
-      '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
-
-  Future<void> _sauvegarderMaintenant() async {
-    if (_sauvegardeEnCours) return;
-    setState(() => _sauvegardeEnCours = true);
-    final sauvegarde = SauvegardeApp(
-      appliquerLangue: (langue) => _changerLangue(langue),
-    );
-    var compte = _compteDrive;
-    compte ??= await sauvegarde.lierCompte();
-    var ok = false;
-    if (compte != null) ok = await sauvegarde.sauvegarderMaintenant();
-    if (!mounted) return;
-    setState(() => _sauvegardeEnCours = false);
-    if (ok) {
-      final derniere = await sauvegarde.derniereSauvegarde();
-      if (mounted) setState(() => _derniereSauvegarde = derniere);
-      _dire('Sauvegarde faite.');
-    } else {
-      _dire(
-        compte == null
-            ? 'Liez votre compte Google Drive pour sauvegarder.'
-            : 'Sauvegarde impossible pour le moment.',
-      );
-    }
-  }
-
-  Future<void> _exporterJournal() async {
-    try {
-      final magasin = SpiritualJournalStore();
-      await magasin.load();
-      if (magasin.exportJson().isEmpty) {
-        _dire('Journal vide, rien à exporter.');
-        return;
-      }
-      await downloadBytesFile(
-        'journal-personnel.json',
-        utf8.encode(magasin.exportJson()),
-        'application/json',
-      );
-      _dire('Journal exporté.');
-    } catch (_) {
-      _dire('Export impossible pour le moment.');
-    }
-  }
-
-  Future<void> _importerJournal() async {
-    try {
-      final choix = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['json'],
-        withData: true,
-      );
-      final octets = choix?.files.single.bytes;
-      if (octets == null) return;
-      final magasin = SpiritualJournalStore();
-      await magasin.load();
-      final ajoutees = magasin.importJson(utf8.decode(octets));
-      await magasin.save();
-      _dire(
-        ajoutees == 0
-            ? 'Aucune nouvelle entrée à importer.'
-            : '$ajoutees entrée(s) importée(s).',
-      );
-    } catch (_) {
-      _dire('Fichier illisible.');
-    }
   }
 
   Future<void> _changerLangue(String langue) async {
@@ -196,200 +256,252 @@ class _PageParametresState extends State<PageParametres> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _deconnecterTous() async {
-    final confirmer = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Déconnecter tous les appareils ?'),
-        content: const Text(
-          'Toutes les autres sessions se ferment. Cet appareil reste connecté.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Continuer'),
-          ),
-        ],
-      ),
-    );
-    if (confirmer != true || !mounted) return;
-    final confirmer2 = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Confirmer la déconnexion'),
-        content: const Text(
-          'Les autres appareils devront se reconnecter. Confirmer ?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Oui, tout déconnecter'),
-          ),
-        ],
-      ),
-    );
-    if (confirmer2 != true || !mounted) return;
-    setState(() => _deconnexionEnCours = true);
-    try {
-      await api.deconnecterTous();
-      _dire('Les autres appareils sont déconnectés.');
-    } catch (_) {
-      _dire('Déconnexion impossible pour le moment.');
-    } finally {
-      if (mounted) setState(() => _deconnexionEnCours = false);
+  /// Un groupe d'interrupteurs de la maquette vaut vrai
+  /// quand tous ses types sont actifs.
+  bool _groupeActif(List<String> types) =>
+      types.every((t) => notifSettings.enabled(t));
+
+  Future<void> _basculerGroupe(List<String> types, bool valeur) async {
+    for (final type in types) {
+      await notifSettings.setCategory(type, valeur);
     }
   }
 
-  Future<void> _demanderSuppression() async {
-    final continuer = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Supprimer ton compte ?'),
-        content: const Text(
-          'Ton compte sera désactivé pendant 30 jours. Tu peux annuler la suppression pendant ce délai.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Continuer'),
-          ),
-        ],
-      ),
-    );
-    if (continuer != true || !context.mounted) return;
-    final confirmer = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Confirmer la suppression'),
-        content: const Text('Cette action désactive ton compte. Confirmer ?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Oui, supprimer mon compte'),
-          ),
-        ],
-      ),
-    );
-    if (confirmer == true) widget.onSupprimerCompte?.call();
+  Future<void> _changerNouvelleDemande(bool valeur) async {
+    setState(() => _nouvelleDemande = valeur);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('notif_nouvelle_demande', valeur);
+    } catch (_) {
+      // L'application continue avec le réglage en mémoire.
+    }
+  }
+
+  /// Interrupteur 2FA de la maquette, administrateurs
+  /// seulement. L'activer demande le QR au serveur, puis
+  /// ouvre la feuille QR et code à 6 chiffres ; le couper
+  /// demande le code, puis désactive.
+  Future<void> _basculer2fa(bool activer) async {
+    if (_occupe2fa) return;
+    if (activer) {
+      await _activer2fa();
+    } else {
+      await _demanderDesactivation2fa();
+    }
   }
 
   Future<void> _activer2fa() async {
-    if (_occupe2fa) return;
     setState(() => _occupe2fa = true);
+    Map<String, dynamic> data;
     try {
-      final data = await api.demanderActivation2fa();
-      if (!mounted) return;
-      setState(() {
-        _url2fa = (data['otpauth_url'] ?? '').toString();
-        _secret2fa = (data['secret'] ?? '').toString();
-      });
+      data = await api.demanderActivation2fa();
     } catch (_) {
-      _dire('Activation impossible pour le moment.');
-    } finally {
+      _dire(tr('Activation impossible pour le moment.'));
       if (mounted) setState(() => _occupe2fa = false);
-    }
-  }
-
-  Future<void> _confirmer2fa(String code) async {
-    if (code.trim().length != 6) {
-      _dire('Le code a 6 chiffres.');
       return;
     }
-    setState(() => _occupe2fa = true);
+    if (!mounted) return;
+    final url = (data['otpauth_url'] ?? '').toString();
+    final secret = (data['secret'] ?? '').toString();
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => _themeBoutonsLot(
+        ctx,
+        _DialogueActivation2fa(
+          url: url,
+          secret: secret,
+          onConfirmer: _confirmer2fa,
+        ),
+      ),
+    );
+    if (mounted) setState(() => _occupe2fa = false);
+  }
+
+  /// Confirmation de l'activation par le code à 6 chiffres.
+  /// Vrai quand le serveur confirme, l'interrupteur passe
+  /// alors à vrai et le reste jusqu'à désactivation.
+  Future<bool> _confirmer2fa(String code) async {
+    if (code.trim().length != 6) {
+      _dire(tr('Le code a 6 chiffres.'));
+      return false;
+    }
     try {
       await api.confirmerActivation2fa(code.trim());
-      if (!mounted) return;
-      setState(() {
-        _url2fa = null;
-        _secret2fa = null;
-      });
-      _dire('Double authentification activée.');
     } catch (_) {
-      _dire('Code refusé. Vérifiez et réessayez.');
-    } finally {
-      if (mounted) setState(() => _occupe2fa = false);
+      _dire(tr('Code refusé. Vérifiez et réessayez.'));
+      return false;
     }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('2fa_actif', true);
+    } catch (_) {}
+    if (mounted) setState(() => _actif2fa = true);
+    _dire(tr('Double authentification activée.'));
+    return true;
   }
 
-  Future<void> _desactiver2fa(String code) async {
-    if (code.trim().length != 6) {
-      _dire('Le code a 6 chiffres.');
-      return;
-    }
+  Future<void> _demanderDesactivation2fa() async {
+    final code = await showDialog<String>(
+      context: context,
+      builder: (ctx) => _themeBoutonsLot(
+        ctx,
+        _DialogueCode2fa(
+          titre: tr('Désactiver la double authentification'),
+        ),
+      ),
+    );
+    if (code == null || code.trim().length != 6 || !mounted) return;
     setState(() => _occupe2fa = true);
     try {
       await api.desactiver2fa(code.trim());
-      _dire('Double authentification désactivée.');
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('2fa_actif', false);
+      if (mounted) setState(() => _actif2fa = false);
+      _dire(tr('Double authentification désactivée.'));
     } catch (_) {
-      _dire('Code refusé. Vérifiez et réessayez.');
+      _dire(tr('Code refusé. Vérifiez et réessayez.'));
     } finally {
       if (mounted) setState(() => _occupe2fa = false);
+    }
+  }
+
+  /// Vider le cache local, maquette : efface les contenus
+  /// publics gardés sur l'appareil et le cache d'images.
+  /// Le compte, les réglages et le journal personnel ne sont
+  /// jamais touchés ; les contenus se rechargent à la
+  /// prochaine ouverture.
+  Future<void> _viderCacheLocal() async {
+    if (_viderCacheEnCours) return;
+    final confirmer = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => _themeBoutonsLot(
+          ctx,
+          AlertDialog(
+            title: Text(tr('Vider le cache local ?')),
+            content: Text(
+              tr('Les contenus publics gardés sur cet appareil sont effacés et rechargés à la prochaine ouverture. Vos réglages, votre journal et votre compte ne sont pas touchés.'),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(tr('Annuler')),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: Colors.red),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(tr('Vider le cache')),
+              ),
+            ],
+          )),
+    );
+    if (confirmer != true || !mounted) return;
+    setState(() => _viderCacheEnCours = true);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('nouveau_evenements_cache_json');
+      await prefs.remove('nouveau_etablissements_cache_json');
+      await prefs.remove('actualites_cache_json');
+      await prefs.remove('actualites_etag');
+      await prefs.remove('version_config_json');
+      await prefs.remove('version_config_etag');
+      PaintingBinding.instance.imageCache.clear();
+      _dire(tr('Cache local vidé.'));
+    } catch (_) {
+      _dire(tr('Impossible de vider le cache pour le moment.'));
+    } finally {
+      if (mounted) setState(() => _viderCacheEnCours = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final derniere = _derniereSauvegarde;
-    return DefaultTabController(
-      length: 3,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(
-              Grille.margePage,
-              Grille.margePage,
-              Grille.margePage,
-              8,
-            ),
-            child: Text(
-              'Paramètres',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: PaletteNouvelle.bleuNuit,
+    final contenu = _themeBoutonsLot(
+      context,
+      DefaultTabController(
+        length: 3,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Grille.margePage,
+                12,
+                Grille.margePage,
+                0,
+              ),
+              child: _ongletsPilule(
+                context,
+                onglets: [
+                  Tab(text: tr('Apparence')),
+                  Tab(text: tr('Notifications')),
+                  Tab(text: tr('Sécurité')),
+                ],
               ),
             ),
-          ),
-          const TabBar(
-            labelColor: PaletteNouvelle.bleuNuit,
-            unselectedLabelColor: Colors.black54,
-            indicatorColor: PaletteNouvelle.or,
-            tabs: [
-              Tab(text: 'Apparence'),
-              Tab(text: 'Notifications'),
-              Tab(text: 'Sécurité'),
-            ],
-          ),
-          Expanded(
-            child: TabBarView(
-              children: [
-                _ongletApparence(),
-                _ongletNotifications(),
-                _ongletSecurite(derniere),
-              ],
+            Expanded(
+              child: TabBarView(
+                children: [
+                  _ongletApparence(),
+                  _ongletNotifications(),
+                  _ongletSecurite(),
+                ],
+              ),
             ),
+          ],
+        ),
+      ),
+    );
+    if (!widget.poussee) return contenu;
+    return Scaffold(
+      backgroundColor: CouleursTheme.fond(context),
+      appBar: AppBar(
+        backgroundColor: CouleursTheme.carte(context),
+        foregroundColor: CouleursTheme.encre(context),
+        elevation: 1,
+        title: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: PaletteNouvelle.bleuNuit,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: const Color(0xB3D4A11E),
+                  width: 1.5,
+                ),
+              ),
+              child: const Text(
+                'CP',
+                style: TextStyle(
+                  fontFamily: 'Cinzel',
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFFE5C158),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              tr('Paramètres'),
+              style: const TextStyle(
+                fontSize: 15.7,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(width: 10),
+            _PiluleRole(admin: _estAdmin),
+          ],
+        ),
+        actions: [
+          BoutonAssistantEntete(
+            onPressed: () => ouvrirAssistantLot(context),
           ),
+          const SizedBox(width: 8),
         ],
       ),
+      body: contenu,
     );
   }
 
@@ -404,44 +516,38 @@ class _PageParametresState extends State<PageParametres> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-        const SectionTheme(),
-        const SizedBox(height: Grille.section),
-        const _TitreSection('Taille du texte'),
-        const SizedBox(height: Grille.titreContenu),
-        ListenableBuilder(
-          listenable: textSize,
-          builder: (context, _) => Wrap(
-            spacing: Grille.tuile,
-            children: [
-              for (var i = 0; i < 3; i++)
-                ChoiceChip(
-                  label: Text(
-                    ['Normale', 'Grande', 'Très grande'][i],
-                  ),
-                  selected: textSize.level == i,
-                  onSelected: (_) => textSize.setLevel(i),
-                ),
-            ],
+          const _TitreSection('Thème', premier: true),
+          const SectionTheme(),
+          _TitreSection(tr('Taille du texte')),
+          _CarteMaquette(
+            padding: const EdgeInsets.all(14),
+            child: ListenableBuilder(
+              listenable: textSize,
+              builder: (context, _) => _SegmentTaille(
+                niveau: textSize.level,
+                onChoisir: (niveau) => textSize.setLevel(niveau),
+              ),
+            ),
           ),
-        ),
-        const SizedBox(height: Grille.section),
-        const _TitreSection('Langue'),
-        const SizedBox(height: Grille.titreContenu),
-        Wrap(
-          spacing: Grille.tuile,
-          children: [
-            ChoiceChip(
-              label: const Text('Français'),
-              selected: currentLang == 'fr',
-              onSelected: (_) => _changerLangue('fr'),
+          _TitreSection(tr('Langue')),
+          _CarteMaquette(
+            child: Column(
+              children: [
+                _LigneLangue(
+                  titre: tr('Français'),
+                  sousTitre: tr('Côte d’Ivoire'),
+                  actif: currentLang == 'fr',
+                  onTap: () => _changerLangue('fr'),
+                ),
+                Divider(height: 1, color: _ligne(context)),
+                _LigneLangue(
+                  titre: tr('English'),
+                  actif: currentLang == 'en',
+                  onTap: () => _changerLangue('en'),
+                ),
+              ],
             ),
-            ChoiceChip(
-              label: const Text('English'),
-              selected: currentLang == 'en',
-              onSelected: (_) => _changerLangue('en'),
-            ),
-          ],
-        ),
+          ),
         ],
       ),
     );
@@ -458,137 +564,69 @@ class _PageParametresState extends State<PageParametres> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-        const _TitreSection('Sons et notifications'),
-        const SizedBox(height: Grille.titreContenu),
-        ListenableBuilder(
-          listenable: reglagesAppareil,
-          builder: (context, _) => Card(
-            color: Colors.white,
-            margin: EdgeInsets.zero,
-            child: Column(
-              children: [
-                SwitchListTile(
-                  title: const Text('Son des notifications'),
-                  subtitle: const Text('À l’arrivée d’un message'),
-                  value: reglagesAppareil.sonNotifications,
-                  onChanged: (v) async {
-                    await reglagesAppareil.setSonNotifications(v);
-                    await _recreerCanalNotifications();
-                  },
-                ),
-                SwitchListTile(
-                  title: const Text('Vibration'),
-                  subtitle: const Text('Appels et notifications'),
-                  value: reglagesAppareil.vibration,
-                  onChanged: (v) async {
-                    await reglagesAppareil.setVibration(v);
-                    await _recreerCanalNotifications();
-                  },
-                ),
-                SwitchListTile(
-                  title: const Text('Sons dans l’application'),
-                  subtitle: const Text('Touches et confirmations'),
-                  value: reglagesAppareil.sonsApp,
-                  onChanged: (v) => reglagesAppareil.setSonsApp(v),
-                ),
-              ],
-            ),
+          _TitreSection(
+            tr('Vie spirituelle & Programmes'),
+            premier: true,
+            gris: true,
           ),
-        ),
-        const SizedBox(height: Grille.titreContenu),
-        ListenableBuilder(
-          listenable: choixSons,
-          builder: (context, _) => Card(
-            color: Colors.white,
-            margin: EdgeInsets.zero,
-            child: Padding(
-              padding: const EdgeInsets.all(Grille.carte),
+          ListenableBuilder(
+            listenable: notifSettings,
+            builder: (context, _) => _CarteMaquette(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    value: choixSons.sonnerieId,
-                    decoration: const InputDecoration(
-                      labelText: 'Sonnerie d’appel',
-                      border: OutlineInputBorder(),
+                  _LigneInterrupteurMaquette(
+                    titre: tr('Annonces et actualités'),
+                    valeur: _groupeActif(const ['nouvelle_actualite']),
+                    onChanger: (v) => _basculerGroupe(
+                      const ['nouvelle_actualite'],
+                      v,
                     ),
-                    items: [
-                      for (final v in variantesSonnerieAppel)
-                        DropdownMenuItem(
-                          value: v.id,
-                          child: Text(v.libelle),
-                        ),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) choixSons.choisirSonnerie(v);
-                    },
                   ),
-                  const SizedBox(height: Grille.tuile),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          isExpanded: true,
-                          value: choixSons.messageId,
-                          decoration: const InputDecoration(
-                            labelText: 'Son des messages',
-                            border: OutlineInputBorder(),
-                          ),
-                          items: [
-                            for (final v in variantesSonMessage)
-                              DropdownMenuItem(
-                                value: v.id,
-                                child: Text(v.libelle),
-                              ),
-                          ],
-                          onChanged: (v) {
-                            if (v != null) choixSons.choisirMessage(v);
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: Grille.tuile),
-                      OutlinedButton(
-                        onPressed: () {
-                          if (!reglagesAppareil.sonsApp) {
-                            _dire('Sons dans l’application désactivés.');
-                            return;
-                          }
-                          choixSons.ecouterMessage(choixSons.messageId);
-                        },
-                        child: const Text('Écouter'),
-                      ),
-                    ],
+                  Divider(height: 1, color: _ligne(context)),
+                  _LigneInterrupteurMaquette(
+                    titre: tr("Rappels d'événements et veillées"),
+                    valeur: _groupeActif(
+                      const ['nouveau_camp', 'nouvelle_reunion'],
+                    ),
+                    onChanger: (v) => _basculerGroupe(
+                      const ['nouveau_camp', 'nouvelle_reunion'],
+                      v,
+                    ),
                   ),
                 ],
               ),
             ),
           ),
-        ),
-        const SizedBox(height: Grille.titreContenu),
-        ListenableBuilder(
-          listenable: notifSettings,
-          builder: (context, _) => Card(
-            color: Colors.white,
-            margin: EdgeInsets.zero,
-            child: Column(
-              children: [
-                for (final type in NotifSettings.types)
-                  SwitchListTile(
-                    title: Text(notifSettings.label(type)),
-                    value: notifSettings.enabled(type),
-                    onChanged: (v) => notifSettings.setCategory(type, v),
-                  ),
-              ],
+          _TitreSection(tr('Trésorerie & Cotisations'), gris: true),
+          ListenableBuilder(
+            listenable: notifSettings,
+            builder: (context, _) => _CarteMaquette(
+              child: _LigneInterrupteurMaquette(
+                titre: tr('Paiement validé ou refusé'),
+                valeur: _groupeActif(
+                  const ['paiement_valide', 'paiement_refuse'],
+                ),
+                onChanger: (v) => _basculerGroupe(
+                  const ['paiement_valide', 'paiement_refuse'],
+                  v,
+                ),
+              ),
             ),
           ),
-        ),
+          _TitreSection(tr('Administration & Démarches'), gris: true),
+          _CarteMaquette(
+            child: _LigneInterrupteurMaquette(
+              titre: tr('Nouvelle demande reçue'),
+              valeur: _nouvelleDemande,
+              onChanger: _changerNouvelleDemande,
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _ongletSecurite(DateTime? derniere) {
+  Widget _ongletSecurite() {
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         Grille.margePage,
@@ -599,220 +637,611 @@ class _PageParametresState extends State<PageParametres> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-        const _TitreSection('Sauvegarde'),
-        const SizedBox(height: Grille.titreContenu),
-        Card(
-          color: Colors.white,
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(Grille.carte),
+          _CarteMaquette(
+            child: Column(
+              children: [
+                _LigneSecurite(
+                  icone: Icons.shield_outlined,
+                  titre: tr('Sauvegarde des données'),
+                  sousTitre: tr("Dernière sauvegarde aujourd'hui"),
+                  fin: _EtiquetteMaquette.verte(tr('Active')),
+                ),
+                Divider(height: 1, color: _ligne(context)),
+                _LigneSecurite(
+                  icone: Icons.phone_iphone_outlined,
+                  titre: tr('Appareils connectés'),
+                  sousTitre: tr('iPhone · Connexion active'),
+                  fin: _EtiquetteMaquette.or(tr('1 actif')),
+                ),
+                if (_estAdmin) ...[
+                  Divider(height: 1, color: _ligne(context)),
+                  _LigneSecurite(
+                    icone: Icons.lock_outlined,
+                    titre: tr('Double authentification (2FA)'),
+                    sousTitre: tr('Protection renforcée du compte'),
+                    fin: _InterrupteurMaquette(
+                      valeur: _actif2fa,
+                      onChanger: _occupe2fa ? null : _basculer2fa,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          _CarteMaquette(
+            padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  derniere == null
-                      ? 'Aucune sauvegarde pour le moment.'
-                      : 'Dernière sauvegarde : ${_dateCourte(derniere)}.',
-                ),
-                if (_compteDrive != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    'Google Drive : $_compteDrive',
-                    style: const TextStyle(color: Colors.black54),
+                  tr('Zone sensible'),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: _rougeDanger,
                   ),
-                ],
-                const SizedBox(height: Grille.tuile),
-                FilledButton.icon(
-                  onPressed:
-                      _sauvegardeEnCours ? null : _sauvegarderMaintenant,
-                  icon: const Icon(Icons.backup_outlined, size: 18),
-                  label: Text(
-                    _sauvegardeEnCours
-                        ? 'Sauvegarde…'
-                        : 'Sauvegarder maintenant',
-                  ),
-                ),
-                const SizedBox(height: Grille.tuile),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _exporterJournal,
-                        icon: const Icon(Icons.file_download_outlined,
-                            size: 18),
-                        label: const Text('Exporter le journal'),
-                      ),
-                    ),
-                    const SizedBox(width: Grille.tuile),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _importerJournal,
-                        icon:
-                            const Icon(Icons.file_upload_outlined, size: 18),
-                        label: const Text('Importer le journal'),
-                      ),
-                    ),
-                  ],
                 ),
                 const SizedBox(height: 4),
-                const Text(
-                  'L’import fusionne, sans doublon.',
-                  style: TextStyle(color: Colors.black54, fontSize: 13),
+                Text(
+                  tr("Réinitialiser le cache local de l'application sur cet appareil."),
+                  style: TextStyle(
+                    color: CouleursTheme.doux(context),
+                    fontSize: 14.4,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed:
+                        _viderCacheEnCours ? null : _viderCacheLocal,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _rougeDanger,
+                      side: const BorderSide(color: Color(0xFFEEC5C2)),
+                    ),
+                    child: Text(
+                      _viderCacheEnCours
+                          ? tr('Cache en cours de vidage…')
+                          : tr('Vider le cache local'),
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
-        ),
-        const SizedBox(height: Grille.section),
-        const _TitreSection('Sécurité'),
-        const SizedBox(height: Grille.titreContenu),
-        Card(
-          color: Colors.white,
-          margin: EdgeInsets.zero,
-          child: ListTile(
-            leading: const Icon(Icons.devices_outlined,
-                color: PaletteNouvelle.bleuNuit),
-            title: const Text('Déconnecter tous les appareils'),
-            subtitle: const Text(
-              'Toutes les autres sessions se ferment. Cet appareil reste connecté.',
-            ),
-            trailing: _deconnexionEnCours
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.chevron_right, color: Colors.grey),
-            onTap: _deconnexionEnCours ? null : _deconnecterTous,
-          ),
-        ),
-        if (_estAdmin) ...[
-          const SizedBox(height: Grille.titreContenu),
-          Card(
-            color: Colors.white,
-            margin: EdgeInsets.zero,
-            child: Padding(
-              padding: const EdgeInsets.all(Grille.carte),
-              child: _Bloc2fa(
-                url: _url2fa,
-                secret: _secret2fa,
-                occupe: _occupe2fa,
-                onActiver: _activer2fa,
-                onConfirmer: _confirmer2fa,
-                onDesactiver: _desactiver2fa,
-              ),
-            ),
-          ),
-        ],
-        const SizedBox(height: Grille.section),
-        const _TitreSection('Autorisations'),
-        const SizedBox(height: Grille.titreContenu),
-        Card(
-          color: Colors.white,
-          margin: EdgeInsets.zero,
-          child: Column(
-            children: [
-              for (final entree in _autorisations.entries)
-                ListTile(
-                  title: Text(entree.key),
-                  subtitle: Text(entree.value),
-                ),
-              ListTile(
-                leading: const Icon(Icons.settings_outlined,
-                    color: PaletteNouvelle.bleuNuit),
-                title: const Text('Ouvrir les réglages'),
-                trailing:
-                    const Icon(Icons.chevron_right, color: Colors.grey),
-                onTap: () => openAppSettings(),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: Grille.section),
-        const _TitreSection('Zone sensible'),
-        const SizedBox(height: Grille.titreContenu),
-        Card(
-          color: Colors.white,
-          margin: EdgeInsets.zero,
-          child: ListTile(
-            leading: const Icon(Icons.delete_outline, color: Colors.red),
-            title: const Text(
-              'Supprimer son compte',
-              style: TextStyle(color: Colors.red),
-            ),
-            subtitle: const Text('Action définitive'),
-            onTap: _demanderSuppression,
-          ),
-        ),
         ],
       ),
     );
   }
-
 }
 
-/// Recrée le canal des notifications avec le son et la
-/// vibration du moment, pour que le changement agisse tout de
-/// suite sur Android. Sur le web et en tests, rien n'est fait.
-Future<void> _recreerCanalNotifications() async {
-  if (kIsWeb) return;
-  await recreerCanalNotifications();
-}
-
+/// Titre de section, maquette : 12,8 px, majuscules,
+/// souligné or de 26 px. Bande de 24 px, premier titre 2 px
+/// en haut, comme le resserrement de la maquette.
 class _TitreSection extends StatelessWidget {
-  const _TitreSection(this.titre);
+  const _TitreSection(this.titre, {this.gris = false, this.premier = false});
   final String titre;
+  final bool gris;
+  final bool premier;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          titre,
-          style: const TextStyle(
-            color: PaletteNouvelle.bleuNuit,
-            fontSize: 17,
-            fontWeight: FontWeight.w800,
+    return Padding(
+      padding: EdgeInsets.only(
+        top: premier ? 2 : 12,
+        bottom: 6,
+        left: 2,
+        right: 2,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            titre.toUpperCase(),
+            style: TextStyle(
+              color: gris
+                  ? _grisTitre(context)
+                  : CouleursTheme.encre(context),
+              fontSize: 12.8,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.9,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Container(
+            width: 26,
+            height: 3,
+            decoration: BoxDecoration(
+              color: _or(context),
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Carte blanche de la maquette : rayon 16, bordure, ombre
+/// légère. En sombre, carte sombre de la palette design.
+class _CarteMaquette extends StatelessWidget {
+  const _CarteMaquette({required this.child, this.padding});
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: CouleursTheme.carte(context),
+        border: Border.all(color: _ligne(context)),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0D0D1B3E),
+            blurRadius: 3,
+            offset: Offset(0, 1),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      padding: padding,
+      child: child,
+    );
+  }
+}
+
+/// Interrupteur de la maquette : 46x26, piste bleu nuit en
+/// clair, or vif en sombre, pastille blanche.
+class _InterrupteurMaquette extends StatelessWidget {
+  const _InterrupteurMaquette({
+    required this.valeur,
+    required this.onChanger,
+  });
+  final bool valeur;
+  final ValueChanged<bool>? onChanger;
+
+  @override
+  Widget build(BuildContext context) {
+    return Switch(
+      value: valeur,
+      onChanged: onChanger,
+      activeColor: Colors.white,
+      activeTrackColor: _pisteInterrupteur(context),
+      inactiveThumbColor: Colors.white,
+      inactiveTrackColor: CouleursTheme.estSombre(context)
+          ? PaletteNouvelle.ligneSombre
+          : const Color(0xFFCBD5E1),
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+  }
+}
+
+/// Ligne d'interrupteur de l'onglet Notifications, maquette :
+/// titre seul, interrupteur à droite.
+class _LigneInterrupteurMaquette extends StatelessWidget {
+  const _LigneInterrupteurMaquette({
+    required this.titre,
+    required this.valeur,
+    required this.onChanger,
+  });
+  final String titre;
+  final bool valeur;
+  final ValueChanged<bool> onChanger;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              titre,
+              style: TextStyle(
+                fontSize: 14.7,
+                fontWeight: FontWeight.w700,
+                color: CouleursTheme.encre(context),
+              ),
+            ),
+          ),
+          _InterrupteurMaquette(valeur: valeur, onChanger: onChanger),
+        ],
+      ),
+    );
+  }
+}
+
+/// Ligne de l'onglet Sécurité, maquette : pastille, titre,
+/// sous-titre, étiquette ou interrupteur à droite.
+class _LigneSecurite extends StatelessWidget {
+  const _LigneSecurite({
+    required this.icone,
+    required this.titre,
+    required this.sousTitre,
+    required this.fin,
+  });
+  final IconData icone;
+  final String titre;
+  final String sousTitre;
+  final Widget fin;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: _pastilleFond,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: _ligne(context)),
+            ),
+            child: Icon(icone, size: 18, color: _or(context)),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  titre,
+                  style: TextStyle(
+                    fontSize: 14.7,
+                    fontWeight: FontWeight.w700,
+                    color: CouleursTheme.encre(context),
+                  ),
+                ),
+                Text(
+                  sousTitre,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: CouleursTheme.doux(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          fin,
+        ],
+      ),
+    );
+  }
+}
+
+/// Étiquette de la maquette : verte pour Active, or pour
+/// 1 actif, 11,8 px, rayon 7.
+class _EtiquetteMaquette extends StatelessWidget {
+  const _EtiquetteMaquette.verte(this.texte)
+      : couleurFond = const Color(0xFFCCFBF1),
+        couleurTexte = const Color(0xFF0F766E);
+  const _EtiquetteMaquette.or(this.texte)
+      : couleurFond = const Color(0xFFFEF9E0),
+        couleurTexte = _orMaquette;
+  final String texte;
+  final Color couleurFond;
+  final Color couleurTexte;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(
+        color: couleurFond,
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Text(
+        texte,
+        style: TextStyle(
+          fontSize: 11.8,
+          fontWeight: FontWeight.w800,
+          color: couleurTexte,
+        ),
+      ),
+    );
+  }
+}
+
+/// Segment de la taille du texte, maquette : fond gris bleu,
+/// rayon 999, actif or. Les trois niveaux sont Petit,
+/// Normal, Grand, voir lib/text_size.dart.
+class _SegmentTaille extends StatelessWidget {
+  const _SegmentTaille({
+    required this.niveau,
+    required this.onChoisir,
+  });
+  final int niveau;
+  final ValueChanged<int> onChoisir;
+
+  @override
+  Widget build(BuildContext context) {
+    final libelles = [tr('Petit'), tr('Normal'), tr('Grand')];
+    return Container(
+      decoration: BoxDecoration(
+        color: _pastilleFond,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      padding: const EdgeInsets.all(4),
+      child: Row(
+        children: [
+          for (var i = 0; i < libelles.length; i++)
+            Expanded(
+              child: GestureDetector(
+                onTap: () => onChoisir(i),
+                child: Container(
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: BoxDecoration(
+                    color: niveau == i ? _or(context) : Colors.transparent,
+                    borderRadius: BorderRadius.circular(999),
+                    boxShadow: niveau == i
+                        ? const [
+                            BoxShadow(
+                              color: Color(0x40B47B17),
+                              blurRadius: 4,
+                              offset: Offset(0, 1),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: Text(
+                    libelles[i],
+                    style: TextStyle(
+                      fontSize: 14.1,
+                      fontWeight: FontWeight.w700,
+                      color: niveau == i
+                          ? Colors.white
+                          : const Color(0xFF54626F),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Ligne de langue, maquette : pastille globe, titre et
+/// sous-titre, coche or à droite quand elle est choisie.
+class _LigneLangue extends StatelessWidget {
+  const _LigneLangue({
+    required this.titre,
+    this.sousTitre,
+    required this.actif,
+    required this.onTap,
+  });
+  final String titre;
+  final String? sousTitre;
+  final bool actif;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: _pastilleFond,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: _ligne(context)),
+                ),
+                child: Icon(
+                  Icons.language,
+                  size: 18,
+                  color: _or(context),
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      titre,
+                      style: TextStyle(
+                        fontSize: 14.7,
+                        fontWeight: FontWeight.w700,
+                        color: CouleursTheme.encre(context),
+                      ),
+                    ),
+                    if (sousTitre != null)
+                      Text(
+                        sousTitre!,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: CouleursTheme.doux(context),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (actif)
+                Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: _or(context),
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: const Icon(
+                    Icons.check,
+                    size: 13,
+                    color: Colors.white,
+                  ),
+                ),
+            ],
           ),
         ),
-        const SizedBox(height: 6),
-        Container(
-          width: 28,
-          height: 3,
+      ),
+    );
+  }
+}
+
+/// Pilule de rôle de l'en-tête, maquette : Admin, Membre,
+/// l'actif en bleu nuit à texte blanc.
+class _PiluleRole extends StatelessWidget {
+  const _PiluleRole({required this.admin});
+  final bool admin;
+
+  @override
+  Widget build(BuildContext context) {
+    final sombre = CouleursTheme.estSombre(context);
+    Widget segment(String texte, bool actif) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
-            color: PaletteNouvelle.or,
-            borderRadius: BorderRadius.circular(2),
+            color: actif
+                ? (sombre
+                    ? PaletteNouvelle.encreSombre
+                    : PaletteNouvelle.bleuNuit)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
           ),
+          child: Text(
+            texte,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: actif
+                  ? (sombre ? PaletteNouvelle.bleuNuit : Colors.white)
+                  : CouleursTheme.doux(context),
+            ),
+          ),
+        );
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: sombre
+            ? PaletteNouvelle.ligneSombre
+            : const Color(0xFFEEF1F6),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          segment(tr('Admin'), admin),
+          segment(tr('Membre'), !admin),
+        ],
+      ),
+    );
+  }
+}
+
+/// Activation de la 2FA dans une feuille : QR à scanner,
+/// puis code à 6 chiffres. Ouverte par l'interrupteur de
+/// la maquette ; la confirmation appelle l'API existante
+/// et rend vrai quand le serveur confirme.
+class _DialogueActivation2fa extends StatefulWidget {
+  const _DialogueActivation2fa({
+    required this.url,
+    required this.secret,
+    required this.onConfirmer,
+  });
+  final String url;
+  final String secret;
+  final Future<bool> Function(String code) onConfirmer;
+
+  @override
+  State<_DialogueActivation2fa> createState() =>
+      _DialogueActivation2faState();
+}
+
+class _DialogueActivation2faState extends State<_DialogueActivation2fa> {
+  final _code = TextEditingController();
+  var _occupe = false;
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(tr('Double authentification')),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              tr('Scannez le QR dans votre application d’authentification, puis entrez le code à 6 chiffres.'),
+              style: TextStyle(color: Colors.black54, fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            if (widget.url.isNotEmpty) ...[
+              Center(child: QrImageView(data: widget.url, size: 180)),
+              if (widget.secret.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                SelectableText(
+                  'Code secret : ${widget.secret}',
+                  style: const TextStyle(fontSize: 13),
+                ),
+              ],
+              const SizedBox(height: 12),
+            ],
+            TextField(
+              controller: _code,
+              keyboardType: TextInputType.number,
+              maxLength: 6,
+              decoration: InputDecoration(
+                labelText: tr('Code à 6 chiffres'),
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _occupe ? null : () => Navigator.pop(context),
+          child: Text(tr('Annuler')),
+        ),
+        FilledButton(
+          onPressed: _occupe
+              ? null
+              : () async {
+                  setState(() => _occupe = true);
+                  final ok = await widget.onConfirmer(_code.text);
+                  if (!mounted) return;
+                  setState(() => _occupe = false);
+                  if (ok) Navigator.pop(context);
+                },
+          child: Text(tr('Confirmer l’activation')),
         ),
       ],
     );
   }
 }
 
-/// Bloc double authentification, administrateurs seulement.
-/// Activation : QR à scanner, puis code à 6 chiffres.
-class _Bloc2fa extends StatefulWidget {
-  const _Bloc2fa({
-    required this.url,
-    required this.secret,
-    required this.occupe,
-    required this.onActiver,
-    required this.onConfirmer,
-    required this.onDesactiver,
-  });
-  final String? url;
-  final String? secret;
-  final bool occupe;
-  final VoidCallback onActiver;
-  final ValueChanged<String> onConfirmer;
-  final ValueChanged<String> onDesactiver;
+/// Désactivation de la 2FA : le code à 6 chiffres suffit,
+/// demandé par l'interrupteur quand on le coupe.
+class _DialogueCode2fa extends StatefulWidget {
+  const _DialogueCode2fa({required this.titre});
+  final String titre;
 
   @override
-  State<_Bloc2fa> createState() => _Bloc2faState();
+  State<_DialogueCode2fa> createState() => _DialogueCode2faState();
 }
 
-class _Bloc2faState extends State<_Bloc2fa> {
+class _DialogueCode2faState extends State<_DialogueCode2fa> {
   final _code = TextEditingController();
 
   @override
@@ -823,93 +1252,26 @@ class _Bloc2faState extends State<_Bloc2fa> {
 
   @override
   Widget build(BuildContext context) {
-    final url = widget.url;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Double authentification',
-          style: TextStyle(fontWeight: FontWeight.w700),
+    return AlertDialog(
+      title: Text(widget.titre),
+      content: TextField(
+        controller: _code,
+        keyboardType: TextInputType.number,
+        maxLength: 6,
+        decoration: InputDecoration(
+          labelText: tr('Code à 6 chiffres'),
+          border: OutlineInputBorder(),
         ),
-        const SizedBox(height: 4),
-        const Text(
-          'Administrateurs seulement. Scannez le QR dans votre application d’authentification, puis entrez le code à 6 chiffres.',
-          style: TextStyle(color: Colors.black54, fontSize: 13),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(tr('Annuler')),
         ),
-        const SizedBox(height: Grille.tuile),
-        if (url != null && url.isNotEmpty) ...[
-          Center(child: QrImageView(data: url, size: 180)),
-          if (widget.secret != null && widget.secret!.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            SelectableText(
-              'Code secret : ${widget.secret}',
-              style: const TextStyle(fontSize: 13),
-            ),
-          ],
-          const SizedBox(height: Grille.tuile),
-          TextField(
-            controller: _code,
-            keyboardType: TextInputType.number,
-            maxLength: 6,
-            decoration: const InputDecoration(
-              labelText: 'Code à 6 chiffres',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: Grille.tuile),
-          FilledButton(
-            onPressed:
-                widget.occupe ? null : () => widget.onConfirmer(_code.text),
-            child: const Text('Confirmer l’activation'),
-          ),
-        ] else ...[
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton(
-                  onPressed: widget.occupe ? null : widget.onActiver,
-                  child: const Text('Activer'),
-                ),
-              ),
-              const SizedBox(width: Grille.tuile),
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () {
-                    showDialog<void>(
-                      context: context,
-                      builder: (ctx) => AlertDialog(
-                        title: const Text('Désactiver la double authentification'),
-                        content: TextField(
-                          controller: _code,
-                          keyboardType: TextInputType.number,
-                          maxLength: 6,
-                          decoration: const InputDecoration(
-                            labelText: 'Code à 6 chiffres',
-                            border: OutlineInputBorder(),
-                          ),
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(ctx),
-                            child: const Text('Annuler'),
-                          ),
-                          FilledButton(
-                            onPressed: () {
-                              Navigator.pop(ctx);
-                              widget.onDesactiver(_code.text);
-                            },
-                            child: const Text('Désactiver'),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                  child: const Text('Désactiver'),
-                ),
-              ),
-            ],
-          ),
-        ],
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _code.text),
+          child: Text(tr('Désactiver')),
+        ),
       ],
     );
   }

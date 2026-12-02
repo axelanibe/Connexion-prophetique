@@ -12,6 +12,7 @@ import '../meditation_journal.dart';
 import '../parcours_bible.dart';
 import 'palette.dart';
 import 'service_bible.dart';
+import '../i18n.dart';
 
 class PageMeditation extends StatefulWidget {
   const PageMeditation({
@@ -81,8 +82,8 @@ class _PageMeditationState extends State<PageMeditation> {
         builder: (_) => Scaffold(
           backgroundColor: PaletteNouvelle.papier,
           appBar: AppBar(
-            title: const Text(
-              'Plan de lecture',
+            title: Text(
+              tr('Plan de lecture'),
               style: TextStyle(color: PaletteNouvelle.bleuNuit),
             ),
             backgroundColor: Colors.white,
@@ -143,8 +144,8 @@ class _PageMeditationState extends State<PageMeditation> {
     return ListView(
       padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
       children: [
-        const Text(
-          'Méditation',
+        Text(
+          tr('Méditation'),
           style: TextStyle(
             fontFamily: 'Cinzel',
             fontSize: 28,
@@ -161,8 +162,8 @@ class _PageMeditationState extends State<PageMeditation> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'MÉDITATION DU JOUR',
+                Text(
+                  tr('MÉDITATION DU JOUR'),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
@@ -198,8 +199,8 @@ class _PageMeditationState extends State<PageMeditation> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text(
-                  'RÉFLEXION',
+                Text(
+                  tr('RÉFLEXION'),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
@@ -223,8 +224,8 @@ class _PageMeditationState extends State<PageMeditation> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'PRIÈRE',
+                      Text(
+                        tr('PRIÈRE'),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
@@ -244,8 +245,8 @@ class _PageMeditationState extends State<PageMeditation> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text(
-                  'QUESTION DU JOUR',
+                Text(
+                  tr('QUESTION DU JOUR'),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
@@ -256,8 +257,8 @@ class _PageMeditationState extends State<PageMeditation> {
                 const SizedBox(height: 4),
                 Text(med.question, style: const TextStyle(height: 1.5)),
                 const SizedBox(height: 12),
-                const Text(
-                  'PETIT PAS',
+                Text(
+                  tr('PETIT PAS'),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
@@ -277,14 +278,14 @@ class _PageMeditationState extends State<PageMeditation> {
                       icon: Icon(
                         _ecoute ? Icons.stop_outlined : Icons.play_arrow_outlined,
                       ),
-                      label: Text(_ecoute ? 'Arrêter' : 'Écouter'),
+                      label: Text(_ecoute ? tr('Arrêter') : tr('Écouter')),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => widget.serviceBible.partager(
                         meditationShareText(med, texteVerset, reference),
                       ),
                       icon: const Icon(Icons.share_outlined),
-                      label: const Text('Partager'),
+                      label: Text(tr('Partager')),
                     ),
                   ],
                 ),
@@ -297,16 +298,16 @@ class _PageMeditationState extends State<PageMeditation> {
                       onPressed: () => widget.onNoter(
                         onglet: 2,
                         prefill: {
-                          'type': 'Révélation',
+                          'type': tr('Révélation'),
                           'titre': 'Suite à $reference',
                           'description': '',
-                          'horizon': 'Court terme',
-                          'statut': 'En attente',
+                          'horizon': tr('Court terme'),
+                          'statut': tr('En attente'),
                           'confirme': '',
                         },
                       ),
                       icon: const Icon(Icons.lightbulb_outlined),
-                      label: const Text('Noter une révélation'),
+                      label: Text(tr('Noter une révélation')),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => widget.onNoter(
@@ -324,7 +325,7 @@ class _PageMeditationState extends State<PageMeditation> {
                         },
                       ),
                       icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Préparer un message'),
+                      label: Text(tr('Préparer un message')),
                     ),
                   ],
                 ),
@@ -333,8 +334,8 @@ class _PageMeditationState extends State<PageMeditation> {
           ),
         ),
         const SizedBox(height: 16),
-        const Text(
-          'Plan de lecture',
+        Text(
+          tr('Plan de lecture'),
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w800,
@@ -391,7 +392,7 @@ class _PageMeditationState extends State<PageMeditation> {
                               : Icons.check_outlined,
                         ),
                         label: Text(
-                          luAujourdhui ? 'Jour lu' : 'Marquer lu',
+                          luAujourdhui ? tr('Jour lu') : tr('Marquer lu'),
                         ),
                       ),
                     ),
@@ -400,7 +401,7 @@ class _PageMeditationState extends State<PageMeditation> {
                       child: OutlinedButton.icon(
                         onPressed: _ouvrirPlan,
                         icon: const Icon(Icons.calendar_month_outlined),
-                        label: const Text('Voir tout le plan'),
+                        label: Text(tr('Voir tout le plan')),
                       ),
                     ),
                   ],
@@ -416,7 +417,7 @@ class _PageMeditationState extends State<PageMeditation> {
           child: FilledButton.icon(
             onPressed: widget.onOuvrirJournal,
             icon: const Icon(Icons.book_outlined),
-            label: const Text('Ouvrir mon journal'),
+            label: Text(tr('Ouvrir mon journal')),
           ),
         ),
       ],

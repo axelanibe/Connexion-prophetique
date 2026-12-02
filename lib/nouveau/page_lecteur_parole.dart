@@ -14,6 +14,7 @@ import 'modeles_parole.dart';
 import 'page_parole.dart';
 import 'palette.dart';
 import 'service_parole.dart';
+import '../i18n.dart';
 
 class PageLecteurParole extends StatefulWidget {
   const PageLecteurParole({super.key, required this.service});
@@ -57,9 +58,9 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
           child: Column(
             children: [
               _bande(context),
-              const Expanded(
+              Expanded(
                 child: Center(
-                  child: Text('Aucun audio en lecture.',
+                  child: Text(tr('Aucun audio en lecture.'),
                       style: TextStyle(color: Colors.white)),
                 ),
               ),
@@ -118,8 +119,8 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                     children: [
                       IconButton(
                         tooltip: _service.estFavori(piste)
-                            ? 'Retirer des enregistrements'
-                            : 'Enregistrer',
+                            ? tr('Retirer des enregistrements')
+                            : tr('Enregistrer'),
                         icon: _service.estFavori(piste)
                             ? const IconeMarquePagePlein(
                                 taille: 26,
@@ -170,8 +171,8 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                 color: Colors.white, size: 32),
             onPressed: () => Navigator.pop(context),
           ),
-          const Text(
-            'En lecture',
+          Text(
+            tr('En lecture'),
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w700,
@@ -300,7 +301,7 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
           children: [
             TextButton(
               onPressed: () => _service.reculer15(),
-              child: Text('−15 s',
+              child: Text(tr('−15 s'),
                   style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
@@ -333,7 +334,7 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
             ),
             TextButton(
               onPressed: () => _service.avancer15(),
-              child: Text('+15 s',
+              child: Text(tr('+15 s'),
                   style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
@@ -370,17 +371,17 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
               ),
             ),
             const SizedBox(height: 12),
-            const Text('File d’attente',
+            Text(tr('File d’attente'),
                 style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
                     color: PaletteNouvelle.bleuNuit)),
             const SizedBox(height: 12),
             if (file.isEmpty)
-              const EtatVide(
+              EtatVide(
                 icone: Icon(Icons.queue_music,
                     color: PaletteNouvelle.or, size: 28),
-                texte: 'File d’attente vide.',
+                texte: tr('File d’attente vide.'),
               )
             else
               SizedBox(

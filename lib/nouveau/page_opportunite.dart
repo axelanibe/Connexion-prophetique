@@ -12,6 +12,7 @@ import 'icones_exactes.dart';
 import 'modeles_t9.dart';
 import 'palette.dart';
 import 'service_t9.dart';
+import '../i18n.dart';
 
 class PageOpportunite extends StatefulWidget {
   const PageOpportunite({super.key, required this.service});
@@ -71,7 +72,7 @@ class _PageOpportuniteState extends State<PageOpportunite> {
           value: _paysFiltre,
           isExpanded: true,
           decoration: InputDecoration(
-            labelText: 'Pays',
+            labelText: tr('Pays'),
             filled: true,
             fillColor: CouleursTheme.carte(context),
             border: const OutlineInputBorder(borderSide: BorderSide.none),
@@ -79,7 +80,7 @@ class _PageOpportuniteState extends State<PageOpportunite> {
           items: [
             if (pays.isNotEmpty)
               DropdownMenuItem(value: pays, child: Text('Mon pays ($pays)')),
-            const DropdownMenuItem(value: 'tous', child: Text('Tous les pays')),
+            DropdownMenuItem(value: 'tous', child: Text(tr('Tous les pays'))),
             for (final p in kPaysResidence.where((e) => e != pays))
               DropdownMenuItem(value: p, child: Text(p)),
           ],
@@ -90,13 +91,13 @@ class _PageOpportuniteState extends State<PageOpportunite> {
           value: _typeFiltre,
           isExpanded: true,
           decoration: InputDecoration(
-            labelText: 'Type',
+            labelText: tr('Type'),
             filled: true,
             fillColor: CouleursTheme.carte(context),
             border: const OutlineInputBorder(borderSide: BorderSide.none),
           ),
           items: [
-            const DropdownMenuItem(value: 'tous', child: Text('Tous')),
+            DropdownMenuItem(value: 'tous', child: Text(tr('Tous'))),
             for (final t in typesOffre)
               DropdownMenuItem(value: t, child: Text(t)),
           ],
@@ -110,7 +111,7 @@ class _PageOpportuniteState extends State<PageOpportunite> {
               couleur: CouleursTheme.orTexte(context),
             ),
             texte:
-                'Aucune offre publiée pour le moment. La structure publie les offres depuis le Bureau, elles apparaissent ici selon votre pays.',
+                tr('Aucune offre publiée pour le moment. La structure publie les offres depuis le Bureau, elles apparaissent ici selon votre pays.'),
           )
         else
           for (final o in visibles) _TuileOffre(o),

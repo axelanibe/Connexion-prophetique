@@ -16,6 +16,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../i18n.dart';
 import '../meditation_journal.dart';
 import '../print_doc.dart';
 import 'palette.dart';
@@ -50,6 +51,7 @@ class _PageJournalState extends State<PageJournal> {
   var _recherche = '';
   var _rechercheToutes = false;
   var _formulaireOuvert = false;
+  var _formulaireNouveau = true;
   var _formulaireCategorie = 'reves';
   String? _modificationId;
   Map<String, String> _formulaireChamps = {};
@@ -62,12 +64,46 @@ class _PageJournalState extends State<PageJournal> {
     'Messages',
     'Notes libres',
   ];
-  static const _libellesAjout = {
-    'reves': 'Noter un rêve ou un songe',
-    'projets': 'Noter un projet',
-    'orientations': 'Noter une orientation ou une révélation',
-    'messages': 'Préparer un message',
-  };
+
+  /// Rubriques de la feuille « Nouvelle note », maquette :
+  /// singulier, pluriel, description, icône, dans l'ordre.
+  static const _rubriquesFeuille = [
+    (
+      categorie: 'messages',
+      singulier: 'Message',
+      pluriel: 'Messages',
+      description: 'Un message que tu prépares',
+      icone: Icons.chat_bubble_outline,
+    ),
+    (
+      categorie: 'reves',
+      singulier: 'Rêve',
+      pluriel: 'Rêves',
+      description: 'Un rêve à garder',
+      icone: Icons.nightlight_outlined,
+    ),
+    (
+      categorie: 'orientations',
+      singulier: 'Orientation',
+      pluriel: 'Orientations',
+      description: 'Une orientation reçue',
+      icone: Icons.book_outlined,
+    ),
+    (
+      categorie: 'projets',
+      singulier: 'Projet',
+      pluriel: 'Projets',
+      description: 'Un projet à suivre',
+      icone: Icons.article_outlined,
+    ),
+    (
+      categorie: 'libres',
+      singulier: 'Notes libres',
+      pluriel: 'Notes libres',
+      description: 'Une note simple, titre et texte',
+      icone: Icons.edit_outlined,
+    ),
+  ];
   static const _horizons = ['Court terme', 'Moyen terme', 'Long terme'];
   static const _statuts = ['En attente', 'En cours', 'Accompli'];
 
@@ -89,7 +125,7 @@ class _PageJournalState extends State<PageJournal> {
     if (!mounted) return;
     setState(() {
       _charge = true;
-      if (widget.openForm && widget.prefill != null && _onglet <= 3) {
+      if (widget.openForm && widget.prefill != null) {
         _ouvrirFormulaire(
           kJournalCategories[_onglet],
           prefill: widget.prefill,
@@ -138,6 +174,12 @@ class _PageJournalState extends State<PageJournal> {
           'lien': '',
           'date': aujourdHui,
         };
+      case 'libres':
+        return {
+          'titre': '',
+          'note': '',
+          'date': aujourdHui,
+        };
       case 'reves':
       default:
         return {
@@ -155,6 +197,7 @@ class _PageJournalState extends State<PageJournal> {
     Map<String, dynamic>? entree,
     Map<String, dynamic>? prefill,
     String repriseEtape = '',
+    bool? nouveau,
   }) {
     final base = _defauts(categorie);
     if (entree != null) {
@@ -171,14 +214,123 @@ class _PageJournalState extends State<PageJournal> {
       _formulaireCategorie = categorie;
       _formulaireChamps = base;
       _modificationId = entree == null ? null : '${entree['id']}';
+      _formulaireNouveau = nouveau ?? entree == null;
       _formulaireOuvert = true;
       _repriseEtape = repriseEtape;
     });
   }
 
+  /// Feuille « Nouvelle note », maquette : la note se crée dans
+  /// la liste et son formulaire s'ouvre aussitôt, en nouveau.
+  Future<void> _ouvrirFeuilleNouvelleNote() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) => SizedBox(
+        // Feuille plafonnée : 104 px libres en haut, le titre
+        // « Mon journal personnel » reste visible, défilement
+        // interne gardé.
+        height: MediaQuery.sizeOf(ctx).height - 104,
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              8,
+              16,
+              16 + MediaQuery.paddingOf(ctx).bottom,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE5E9F0),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  tr('Nouvelle note'),
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: PaletteNouvelle.bleuNuit,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  tr('Choisis la rubrique, la note se crée et son formulaire s’ouvre aussitôt.'),
+                  style: const TextStyle(color: Colors.black54),
+                ),
+                const SizedBox(height: 8),
+                for (final r in _rubriquesFeuille)
+                  Card(
+                    color: Colors.white,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: const BorderSide(
+                        color: Color(0xFFE5E9F0),
+                      ),
+                    ),
+                    child: ListTile(
+                      leading: Icon(
+                        r.icone,
+                        color: PaletteNouvelle.bleuNuit,
+                      ),
+                      title: Text(
+                        tr(r.singulier),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: Text(tr(r.description)),
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        _creerNote(r.categorie);
+                      },
+                    ),
+                  ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: Text(tr('Fermer')),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Crée la note dans la liste, puis ouvre son formulaire.
+  void _creerNote(String categorie) {
+    final entree = <String, dynamic>{
+      ..._defauts(categorie),
+      'id': journalNewId(),
+      'date': journalTodayIso(),
+    };
+    _magasin.data[categorie]!.insert(0, entree);
+    _magasin.save();
+    setState(() => _onglet = kJournalCategories.indexOf(categorie));
+    _ouvrirFormulaire(categorie, entree: entree, nouveau: true);
+  }
+
   void _fermerFormulaire() {
     setState(() {
       _formulaireOuvert = false;
+      _formulaireNouveau = true;
       _modificationId = null;
       _repriseEtape = '';
     });
@@ -196,8 +348,7 @@ class _PageJournalState extends State<PageJournal> {
       'date': date.isEmpty ? journalTodayIso() : date,
     };
     final liste = _magasin.data[categorie]!;
-    final index =
-        liste.indexWhere((e) => '${e['id']}' == '${entree['id']}');
+    final index = liste.indexWhere((e) => '${e['id']}' == '${entree['id']}');
     if (index >= 0) {
       liste[index] = entree;
     } else {
@@ -205,7 +356,7 @@ class _PageJournalState extends State<PageJournal> {
     }
     _magasin.save();
     _fermerFormulaire();
-    _message('Enregistré.');
+    _message(tr('Enregistré.'));
   }
 
   Future<void> _confirmerSuppression(
@@ -215,16 +366,16 @@ class _PageJournalState extends State<PageJournal> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Supprimer cette entrée ?'),
+        title: Text(tr('Supprimer cette entrée ?')),
         content: Text((entree['titre'] ?? '').toString()),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Supprimer'),
+            child: Text(tr('Supprimer')),
           ),
         ],
       ),
@@ -240,8 +391,7 @@ class _PageJournalState extends State<PageJournal> {
   /// d'une orientation, et ouvre son brouillon à la première
   /// étape encore vide.
   void _lierAMessage(String categorie, Map<String, dynamic> entree) {
-    final message =
-        SpiritualJournalStore.messageFromEntry(categorie, entree);
+    final message = SpiritualJournalStore.messageFromEntry(categorie, entree);
     _magasin.data['messages']!.insert(0, message);
     _magasin.save();
     setState(() => _onglet = 3);
@@ -251,7 +401,7 @@ class _PageJournalState extends State<PageJournal> {
       repriseEtape:
           SpiritualJournalStore.firstIncompleteMessageSection(message),
     );
-    _message('Message créé à partir de cette entrée.');
+    _message(tr('Message créé à partir de cette entrée.'));
   }
 
   /// Reprendre : rouvre le brouillon du message à la première
@@ -260,14 +410,13 @@ class _PageJournalState extends State<PageJournal> {
     _ouvrirFormulaire(
       'messages',
       entree: entree,
-      repriseEtape:
-          SpiritualJournalStore.firstIncompleteMessageSection(entree),
+      repriseEtape: SpiritualJournalStore.firstIncompleteMessageSection(entree),
     );
   }
 
   Future<void> _exporter() async {
     if (_magasin.total == 0) {
-      _message('Journal vide, rien à exporter.');
+      _message(tr('Journal vide, rien à exporter.'));
       return;
     }
     await downloadBytesFile(
@@ -293,7 +442,7 @@ class _PageJournalState extends State<PageJournal> {
           (decode['type'] != 'journal-spirituel' &&
               !decode.containsKey('reves') &&
               !decode.containsKey('messages'))) {
-        _message('Ce fichier n’est pas une sauvegarde de journal.');
+        _message(tr('Ce fichier n’est pas une sauvegarde de journal.'));
         return;
       }
       final ajoutees = _magasin.importJson(brut);
@@ -302,34 +451,27 @@ class _PageJournalState extends State<PageJournal> {
       setState(() {});
       _message(
         ajoutees == 0
-            ? 'Aucune nouvelle entrée à importer.'
-            : '$ajoutees entrée(s) importée(s).',
+            ? tr('Aucune nouvelle entrée à importer.')
+            : '$ajoutees ${tr('entrée(s) importée(s).')}',
       );
     } catch (_) {
       if (!mounted) return;
-      _message('Fichier illisible.');
+      _message(tr('Fichier illisible.'));
     }
   }
 
   String _date(String iso) {
     if (iso.length < 10) return iso;
-    return '${iso.substring(8, 10)}/${iso.substring(5, 7)}/${iso.substring(0, 4)}';
-  }
-
-  /// Premier texte d'une entrée, pour la liste simple des
-  /// Notes libres.
-  String _texteSimple(Map<String, dynamic> e) {
-    for (final cle in ['recit', 'description', 'accroche']) {
-      final t = (e[cle] ?? '').toString().trim();
-      if (t.isNotEmpty) return t;
-    }
-    return '';
+    final jj = iso.substring(8, 10);
+    final mm = iso.substring(5, 7);
+    final aaaa = iso.substring(0, 4);
+    return isEn ? '$mm/$jj/$aaaa' : '$jj/$mm/$aaaa';
   }
 
   Widget _etiquetteChamp(String texte) => Padding(
         padding: const EdgeInsets.only(bottom: 4),
         child: Text(
-          texte,
+          tr(texte),
           style: const TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w800,
@@ -352,8 +494,9 @@ class _PageJournalState extends State<PageJournal> {
           autofocus: _repriseEtape.isNotEmpty && _repriseEtape == libelle,
           onChanged: (v) => _formulaireChamps[cle] = v,
           validator: cle == 'titre'
-              ? (v) =>
-                  (v ?? '').trim().isEmpty ? 'Le titre est obligatoire.' : null
+              ? (v) => (v ?? '').trim().isEmpty
+                  ? tr('Le titre est obligatoire.')
+                  : null
               : null,
           decoration: InputDecoration(
             filled: true,
@@ -373,8 +516,9 @@ class _PageJournalState extends State<PageJournal> {
     String cle,
     List<String> options,
   ) {
-    final valeur =
-        options.contains(_formulaireChamps[cle]) ? _formulaireChamps[cle]! : options.first;
+    final valeur = options.contains(_formulaireChamps[cle])
+        ? _formulaireChamps[cle]!
+        : options.first;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -383,7 +527,7 @@ class _PageJournalState extends State<PageJournal> {
           value: valeur,
           isExpanded: true,
           items: options
-              .map((o) => DropdownMenuItem(value: o, child: Text(o)))
+              .map((o) => DropdownMenuItem(value: o, child: Text(tr(o))))
               .toList(),
           onChanged: (v) {
             if (v != null) _formulaireChamps[cle] = v;
@@ -444,17 +588,17 @@ class _PageJournalState extends State<PageJournal> {
 
   Widget _champLien() {
     final options = <DropdownMenuItem<String>>[
-      const DropdownMenuItem(value: '', child: Text('Aucun')),
+      DropdownMenuItem(value: '', child: Text(tr('Aucun'))),
       for (final e in _magasin.data['reves'] ?? const [])
         DropdownMenuItem(
           value: 'reves:${e['id']}',
-          child: Text('Rêve : ${e['titre']}'),
+          child: Text('${tr('Rêve')} : ${e['titre']}'),
         ),
       for (final e in (_magasin.data['orientations'] ?? const [])
           .where((e) => (e['type'] ?? '') == 'Révélation'))
         DropdownMenuItem(
           value: 'orientations:${e['id']}',
-          child: Text('Révélation : ${e['titre']}'),
+          child: Text('${tr('Révélation')} : ${e['titre']}'),
         ),
     ];
     final valeur = options.any((o) => o.value == _formulaireChamps['lien'])
@@ -488,7 +632,7 @@ class _PageJournalState extends State<PageJournal> {
     switch (_formulaireCategorie) {
       case 'projets':
         return [
-          _champTexte('Titre *', 'titre'),
+          _champTexte('Titre', 'titre'),
           _champTexte('Description', 'description', lignes: 3),
           _champChoix('Horizon', 'horizon', _horizons),
           _champChoix('Statut', 'statut', _statuts),
@@ -497,7 +641,7 @@ class _PageJournalState extends State<PageJournal> {
       case 'orientations':
         return [
           _champChoix('Type', 'type', const ['Orientation', 'Révélation']),
-          _champTexte('Titre *', 'titre'),
+          _champTexte('Titre', 'titre'),
           _champTexte('Description', 'description', lignes: 3),
           _champChoix('Horizon', 'horizon', _horizons),
           _champChoix('Statut', 'statut', _statuts),
@@ -509,7 +653,7 @@ class _PageJournalState extends State<PageJournal> {
         ];
       case 'messages':
         return [
-          _champTexte('Titre *', 'titre'),
+          _champTexte('Titre', 'titre'),
           _champTexte('Public visé', 'public'),
           _champTexte('Durée estimée (minutes)', 'duree'),
           _champTexte('Thème et passages clés', 'theme'),
@@ -520,10 +664,15 @@ class _PageJournalState extends State<PageJournal> {
           _champLien(),
           _champDate(),
         ];
+      case 'libres':
+        return [
+          _champTexte('Titre', 'titre'),
+          _champTexte('Note', 'note', lignes: 5),
+        ];
       case 'reves':
       default:
         return [
-          _champTexte('Titre *', 'titre'),
+          _champTexte('Titre', 'titre'),
           _champDate(),
           _champTexte('Récit : ce qui a été vu', 'recit', lignes: 4),
           _champTexte('Symboles et versets associés', 'symboles'),
@@ -549,20 +698,15 @@ class _PageJournalState extends State<PageJournal> {
       );
 
   /// Petit bilan privé, en haut du journal, sans rien envoyer,
-  /// sans rien publier.
+  /// sans rien publier. Maquette : 4 tuiles cliquables, nombre
+  /// au-dessus du libellé, tuile de l'onglet actif bordure or.
   Widget _carteBilan() {
-    const icones = {
-      'reves': Icons.nightlight_outlined,
-      'projets': Icons.flag_outlined,
-      'orientations': Icons.explore_outlined,
-      'messages': Icons.edit_outlined,
-    };
-    const libelles = {
-      'reves': 'Rêves',
-      'projets': 'Projets',
-      'orientations': 'Orientations',
-      'messages': 'Messages',
-    };
+    const tuiles = [
+      ('reves', 'Rêves'),
+      ('projets', 'Projets'),
+      ('orientations', 'Orientations'),
+      ('messages', 'Messages'),
+    ];
     return Card(
       color: Colors.white,
       margin: EdgeInsets.zero,
@@ -571,17 +715,17 @@ class _PageJournalState extends State<PageJournal> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(
+                const Icon(
                   Icons.lock_outlined,
                   size: 20,
                   color: PaletteNouvelle.orFonce,
                 ),
-                SizedBox(width: 8),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Bilan privé',
+                    tr('Bilan privé'),
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
@@ -592,54 +736,69 @@ class _PageJournalState extends State<PageJournal> {
               ],
             ),
             const SizedBox(height: 4),
-            const Text(
-              'Sur cet appareil seulement, rien n’est envoyé ni publié.',
-              style: TextStyle(color: Colors.black54),
+            Text(
+              tr('Sur cet appareil seulement, rien n’est envoyé ni publié.'),
+              style: const TextStyle(color: Colors.black54),
             ),
             const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+            Row(
               children: [
-                for (final cat in kJournalCategories)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: PaletteNouvelle.or.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: PaletteNouvelle.or.withValues(alpha: 0.4),
+                for (var i = 0; i < tuiles.length; i++)
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        right: i == tuiles.length - 1 ? 0 : 8,
                       ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          icones[cat]!,
-                          size: 18,
-                          color: PaletteNouvelle.orFonce,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '${_magasin.count(cat)}',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            color: PaletteNouvelle.bleuNuit,
+                      child: InkWell(
+                        onTap: () => setState(() {
+                          _onglet = i;
+                          _formulaireOuvert = false;
+                        }),
+                        borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 9),
+                          decoration: BoxDecoration(
+                            color: _onglet == i
+                                ? const Color(0xFFFDF8EA)
+                                : Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: _onglet == i
+                                  ? const Color(0xFFB47B17)
+                                  : const Color(0xFFE5E9F0),
+                              width: 1.5,
+                            ),
+                          ),
+                          child: Column(
+                            children: [
+                              Text(
+                                '${_magasin.count(tuiles[i].$1)}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 18,
+                                  color: PaletteNouvelle.bleuNuit,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                tr(tuiles[i].$2),
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.black54,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        Text(libelles[cat]!),
-                      ],
+                      ),
                     ),
                   ),
               ],
             ),
             const SizedBox(height: 8),
             Text(
-              'Orientations accomplies : ${_magasin.accomplishedOrientations}',
+              '${tr('Orientations accomplies :')} ${_magasin.accomplishedOrientations}',
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           ],
@@ -654,12 +813,12 @@ class _PageJournalState extends State<PageJournal> {
     final dateLibelle = analysee == null ? dateBrute : _date(dateBrute);
     final pastilles = <Widget>[];
     if (categorie == 'orientations') {
-      pastilles.add(_pastille((e['type'] ?? '').toString()));
-      pastilles.add(_pastille((e['horizon'] ?? '').toString()));
-      pastilles.add(_pastille((e['statut'] ?? '').toString()));
+      pastilles.add(_pastille(tr((e['type'] ?? '').toString())));
+      pastilles.add(_pastille(tr((e['horizon'] ?? '').toString())));
+      pastilles.add(_pastille(tr((e['statut'] ?? '').toString())));
     } else if (categorie == 'projets') {
-      pastilles.add(_pastille((e['horizon'] ?? '').toString()));
-      pastilles.add(_pastille((e['statut'] ?? '').toString()));
+      pastilles.add(_pastille(tr((e['horizon'] ?? '').toString())));
+      pastilles.add(_pastille(tr((e['statut'] ?? '').toString())));
     }
     Widget ligneCorps(String libelle, String valeur) => valeur.isEmpty
         ? const SizedBox.shrink()
@@ -680,13 +839,13 @@ class _PageJournalState extends State<PageJournal> {
     final corps = <Widget>[];
     if (categorie == 'reves') {
       corps.add(Text((e['recit'] ?? '').toString()));
-      corps.add(ligneCorps('Symboles', (e['symboles'] ?? '').toString()));
+      corps.add(ligneCorps(tr('Symboles'), (e['symboles'] ?? '').toString()));
       if ((e['interp'] ?? '').toString().isNotEmpty) {
         corps.add(
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
-              'Interprétation : ${(e['interp'] ?? '').toString()}',
+              '${tr('Interprétation :')} ${(e['interp'] ?? '').toString()}',
               style: const TextStyle(fontStyle: FontStyle.italic),
             ),
           ),
@@ -694,11 +853,14 @@ class _PageJournalState extends State<PageJournal> {
       }
     } else if (categorie == 'projets' || categorie == 'orientations') {
       corps.add(Text((e['description'] ?? '').toString()));
-      corps.add(ligneCorps('Confirmé par', (e['confirme'] ?? '').toString()));
+      corps.add(
+          ligneCorps(tr('Confirmé par'), (e['confirme'] ?? '').toString()));
+    } else if (categorie == 'libres') {
+      corps.add(Text((e['note'] ?? '').toString()));
     } else {
       final meta = [
         if ((e['public'] ?? '').toString().isNotEmpty)
-          'Public : ${e['public']}',
+          '${tr('Public :')} ${e['public']}',
         if ((e['duree'] ?? '').toString().isNotEmpty) '${e['duree']} min',
       ].join(' · ');
       if (meta.isNotEmpty) {
@@ -720,12 +882,13 @@ class _PageJournalState extends State<PageJournal> {
           ),
         );
       }
-      corps.add(ligneCorps('Accroche', (e['accroche'] ?? '').toString()));
-      corps.add(ligneCorps('Points', (e['points'] ?? '').toString()));
+      corps.add(ligneCorps(tr('Accroche'), (e['accroche'] ?? '').toString()));
+      corps.add(ligneCorps(tr('Points'), (e['points'] ?? '').toString()));
       corps.add(
-        ligneCorps('Illustration', (e['illustration'] ?? '').toString()),
+        ligneCorps(tr('Illustration'), (e['illustration'] ?? '').toString()),
       );
-      corps.add(ligneCorps('Conclusion', (e['conclusion'] ?? '').toString()));
+      corps.add(
+          ligneCorps(tr('Conclusion'), (e['conclusion'] ?? '').toString()));
       final lien = (e['lien'] ?? '').toString();
       if (lien.isNotEmpty) {
         final cible = journalLinkLabel(_magasin.data, lien);
@@ -734,7 +897,7 @@ class _PageJournalState extends State<PageJournal> {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                'Lié à : $cible',
+                '${tr('Lié à :')} $cible',
                 style: const TextStyle(color: Colors.black54, fontSize: 13),
               ),
             ),
@@ -742,119 +905,88 @@ class _PageJournalState extends State<PageJournal> {
         }
       }
     }
-    return Card(
-      color: Colors.white,
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    (e['titre'] ?? '').toString(),
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: PaletteNouvelle.bleuNuit,
+    return InkWell(
+      onTap: () => _ouvrirFormulaire(categorie, entree: e),
+      borderRadius: BorderRadius.circular(12),
+      child: Card(
+        color: Colors.white,
+        margin: const EdgeInsets.only(bottom: 8),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      (e['titre'] ?? '').toString(),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: PaletteNouvelle.bleuNuit,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  dateLibelle,
-                  style: const TextStyle(color: Colors.black54, fontSize: 13),
-                ),
-              ],
-            ),
-            if (pastilles.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Wrap(spacing: 6, runSpacing: 6, children: pastilles),
-            ],
-            const SizedBox(height: 8),
-            ...corps,
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 4,
-              runSpacing: 4,
-              alignment: WrapAlignment.end,
-              children: [
-                if (categorie == 'messages') ...[
-                  TextButton.icon(
-                    onPressed: () => _reprendreMessage(e),
-                    icon: const Icon(Icons.play_arrow_outlined, size: 18),
-                    label: const Text('Reprendre'),
-                  ),
-                  TextButton.icon(
-                    onPressed: () async {
-                      await Clipboard.setData(
-                        ClipboardData(text: journalMessageText(e)),
-                      );
-                      if (mounted) _message('Copié.');
-                    },
-                    icon: const Icon(Icons.copy_outlined, size: 18),
-                    label: const Text('Copier le texte'),
+                  const SizedBox(width: 8),
+                  Text(
+                    dateLibelle,
+                    style: const TextStyle(color: Colors.black54, fontSize: 13),
                   ),
                 ],
-                if (categorie == 'reves' || categorie == 'orientations')
-                  TextButton.icon(
-                    onPressed: () => _lierAMessage(categorie, e),
-                    icon: const Icon(Icons.link_outlined, size: 18),
-                    label: const Text('Lier à un message'),
-                  ),
-                TextButton.icon(
-                  onPressed: () => _ouvrirFormulaire(categorie, entree: e),
-                  icon: const Icon(Icons.edit_outlined, size: 18),
-                  label: const Text('Modifier'),
-                ),
-                TextButton.icon(
-                  onPressed: () => _confirmerSuppression(categorie, e),
-                  icon: const Icon(Icons.delete_outline, size: 18),
-                  label: const Text('Supprimer'),
-                ),
+              ),
+              if (pastilles.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(spacing: 6, runSpacing: 6, children: pastilles),
               ],
-            ),
-          ],
+              const SizedBox(height: 8),
+              ...corps,
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 4,
+                runSpacing: 4,
+                alignment: WrapAlignment.end,
+                children: [
+                  if (categorie == 'messages') ...[
+                    TextButton.icon(
+                      onPressed: () => _reprendreMessage(e),
+                      icon: const Icon(Icons.play_arrow_outlined, size: 18),
+                      label: Text(tr('Reprendre')),
+                    ),
+                    TextButton.icon(
+                      onPressed: () async {
+                        await Clipboard.setData(
+                          ClipboardData(text: journalMessageText(e)),
+                        );
+                        if (mounted) _message(tr('Copié.'));
+                      },
+                      icon: const Icon(Icons.copy_outlined, size: 18),
+                      label: Text(tr('Copier le texte')),
+                    ),
+                  ],
+                  if (categorie == 'reves' || categorie == 'orientations')
+                    TextButton.icon(
+                      onPressed: () => _lierAMessage(categorie, e),
+                      icon: const Icon(Icons.link_outlined, size: 18),
+                      label: Text(tr('Lier à un message')),
+                    ),
+                  TextButton.icon(
+                    onPressed: () => _ouvrirFormulaire(categorie, entree: e),
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    label: Text(tr('Modifier')),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => _confirmerSuppression(categorie, e),
+                    icon: const Icon(Icons.delete_outline, size: 18),
+                    label: Text(tr('Supprimer')),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
-  }
-
-  Future<void> _ouvrirNoteLibre(
-    String categorie,
-    Map<String, dynamic> e,
-  ) async {
-    final choix = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text((e['titre'] ?? '').toString()),
-        content: SingleChildScrollView(
-          child: Text(_texteSimple(e)),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop('fermer'),
-            child: const Text('Fermer'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop('modifier'),
-            child: const Text('Modifier'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop('supprimer'),
-            child: const Text('Supprimer'),
-          ),
-        ],
-      ),
-    );
-    if (choix == 'supprimer') {
-      await _confirmerSuppression(categorie, e);
-    } else if (choix == 'modifier') {
-      setState(() => _onglet = kJournalCategories.indexOf(categorie));
-      _ouvrirFormulaire(categorie, entree: e);
-    }
   }
 
   @override
@@ -862,68 +994,28 @@ class _PageJournalState extends State<PageJournal> {
     if (!_charge) {
       return const Center(child: CircularProgressIndicator());
     }
-    final categorie =
-        _onglet <= 3 ? kJournalCategories[_onglet] : null;
+    if (_formulaireOuvert) return _vueFormulaire();
+    final categorie = kJournalCategories[_onglet];
     final resultats = _magasin.search(
       _recherche,
       category: _rechercheToutes ? null : categorie,
     );
     final enRecherche = _recherche.trim().isNotEmpty;
     return ListView(
-      padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(
+          16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
       children: [
-        const Text(
-          'Journal personnel',
-          style: TextStyle(
+        Text(
+          tr('Mon journal personnel'),
+          style: const TextStyle(
             fontFamily: 'Cinzel',
             fontSize: 28,
             fontWeight: FontWeight.w700,
             color: PaletteNouvelle.bleuNuit,
           ),
         ),
-        const SizedBox(height: 4),
-        const Text(
-          'Votre journal spirituel, pour vous seul. Il reste sur votre appareil, il n’est pas envoyé au serveur et n’est jamais partagé.',
-          style: TextStyle(color: Colors.black54),
-        ),
         const SizedBox(height: 12),
         _carteBilan(),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _rechercheControleur,
-          onChanged: (v) => setState(() => _recherche = v),
-          decoration: InputDecoration(
-            hintText: 'Rechercher par mot, par date, par catégorie…',
-            prefixIcon: const Icon(Icons.search_outlined),
-            filled: true,
-            fillColor: Colors.white,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide.none,
-            ),
-          ),
-        ),
-        if (enRecherche) ...[
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${resultats.length} ${resultats.length == 1 ? 'résultat' : 'résultats'}',
-                ),
-              ),
-              TextButton(
-                onPressed: () =>
-                    setState(() => _rechercheToutes = !_rechercheToutes),
-                child: Text(
-                  _rechercheToutes
-                      ? 'Toutes les catégories'
-                      : 'Cet onglet seulement',
-                ),
-              ),
-            ],
-          ),
-        ],
         const SizedBox(height: 12),
         SingleChildScrollView(
           padding: EdgeInsets.zero,
@@ -934,9 +1026,9 @@ class _PageJournalState extends State<PageJournal> {
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
-                    label: Text(_libellesOnglets[i]),
+                    label: Text(tr(_libellesOnglets[i])),
                     selected: _onglet == i,
-                    selectedColor: PaletteNouvelle.bleuNuit,
+                    selectedColor: const Color(0xFFB47B17),
                     labelStyle: TextStyle(
                       color: _onglet == i
                           ? Colors.white
@@ -952,182 +1044,212 @@ class _PageJournalState extends State<PageJournal> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
-        if (_onglet == 4) ...[
-          const Text(
-            'Toutes les notes, en liste simple. Un toucher ouvre la note, avec sa modification et sa suppression.',
-            style: TextStyle(color: Colors.black54),
+        const SizedBox(height: 8),
+        Text(
+          '${tr('Mon journal')} • ${tr(_libellesOnglets[_onglet])}',
+          style: const TextStyle(
+            color: Colors.black54,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
           ),
-          const SizedBox(height: 12),
-          if (resultats.isEmpty)
-            Text(
-              enRecherche
-                  ? 'Aucun résultat pour cette recherche.'
-                  : 'Aucune note pour le moment.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.black54),
-            )
-          else
-            for (final (cat, e) in resultats)
-              Card(
-                color: Colors.white,
-                margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  leading: const Icon(
-                    Icons.book_outlined,
-                    color: PaletteNouvelle.bleuNuit,
-                  ),
-                  title: Text((e['titre'] ?? '').toString()),
-                  subtitle: Text(
-                    '${kJournalCategoryLabels[cat] ?? cat} · ${_date((e['date'] ?? '').toString())}',
-                  ),
-                  onTap: () => _ouvrirNoteLibre(cat, e),
-                ),
-              ),
-        ],
-        if (_onglet <= 3) ...[
-          if (!_formulaireOuvert)
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: FilledButton.icon(
-                onPressed: () => _ouvrirFormulaire(categorie!),
-                icon: const Icon(Icons.add_outlined),
-                label: Text(_libellesAjout[categorie]!),
-              ),
-            )
-          else
-            Card(
-              key: ValueKey(
-                  '${_modificationId ?? 'nouveau'}-$_formulaireCategorie'),
-              color: Colors.white,
-              margin: EdgeInsets.zero,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Form(
-                  key: _formulaire,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${_modificationId == null ? 'Nouveau' : 'Modifier'} : ${kJournalCategoryLabels[_formulaireCategorie]}',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: PaletteNouvelle.bleuNuit,
-                        ),
-                      ),
-                      if (_repriseEtape.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: PaletteNouvelle.or.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: PaletteNouvelle.or.withValues(alpha: 0.4),
-                            ),
-                          ),
-                          child: Text(
-                            'Reprise : prochaine étape, $_repriseEtape.',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 12),
-                      ..._champsFormulaire(),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: SizedBox(
-                              height: 52,
-                              child: FilledButton(
-                                onPressed: _enregistrerFormulaire,
-                                child: const Text('Enregistrer'),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          SizedBox(
-                            height: 52,
-                            child: OutlinedButton(
-                              onPressed: _fermerFormulaire,
-                              child: const Text('Annuler'),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          const SizedBox(height: 16),
-          if (resultats.isEmpty)
-            Text(
-              enRecherche
-                  ? 'Aucun résultat pour cette recherche.'
-                  : 'Aucune entrée pour le moment.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.black54),
-            )
-          else ...[
-            if (!enRecherche)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  '${resultats.length} ${resultats.length == 1 ? 'entrée' : 'entrées'}',
-                  style: const TextStyle(color: Colors.black54),
-                ),
-              ),
-            for (final (catEntree, e) in resultats) ...[
-              if (enRecherche && _rechercheToutes)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text(
-                    kJournalCategoryLabels[catEntree]!,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: PaletteNouvelle.orFonce,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              _carteEntree(catEntree, e),
-            ],
-          ],
-        ],
-        const SizedBox(height: 16),
+        ),
+        const SizedBox(height: 12),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: SizedBox(
-                height: 52,
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.upload_outlined),
-                  label: const Text('Exporter'),
-                  onPressed: _exporter,
+              child: TextField(
+                controller: _rechercheControleur,
+                onChanged: (v) => setState(() => _recherche = v),
+                decoration: InputDecoration(
+                  hintText: tr('Rechercher par mot, date, catégorie…'),
+                  prefixIcon: const Icon(Icons.search_outlined),
+                  filled: true,
+                  fillColor: Colors.white,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
                 ),
               ),
             ),
             const SizedBox(width: 8),
-            Expanded(
-              child: SizedBox(
-                height: 52,
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.download_outlined),
-                  label: const Text('Importer'),
-                  onPressed: _importer,
+            SizedBox(
+              height: 52,
+              child: FilledButton(
+                onPressed: _ouvrirFeuilleNouvelleNote,
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFB47B17),
+                  foregroundColor: Colors.white,
                 ),
+                child: Text(tr('+ Nouvelle note')),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        const Text(
-          'Sauvegarde : exportez votre journal, gardez le fichier dans Drive ou Fichiers, puis importez-le sur un nouvel appareil. Rien n’est envoyé automatiquement.',
-          style: TextStyle(color: Colors.black54),
+        if (enRecherche) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${resultats.length} ${resultats.length == 1 ? tr('résultat') : tr('résultats')}',
+                ),
+              ),
+              TextButton(
+                onPressed: () =>
+                    setState(() => _rechercheToutes = !_rechercheToutes),
+                child: Text(
+                  _rechercheToutes
+                      ? tr('Toutes les catégories')
+                      : tr('Cet onglet seulement'),
+                ),
+              ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 12),
+        if (resultats.isEmpty)
+          Card(
+            color: Colors.white,
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                enRecherche
+                    ? tr('Aucun résultat pour cette recherche.')
+                    : tr('Aucune entrée pour le moment.'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.black54),
+              ),
+            ),
+          )
+        else
+          for (final (catEntree, e) in resultats) ...[
+            if (enRecherche && _rechercheToutes)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  tr(kJournalCategoryLabels[catEntree]!),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: PaletteNouvelle.orFonce,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            _carteEntree(catEntree, e),
+          ],
+        const SizedBox(height: 16),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            TextButton.icon(
+              onPressed: _exporter,
+              icon: const Icon(Icons.upload_outlined, size: 15),
+              label: Text(tr('Exporter')),
+            ),
+            TextButton.icon(
+              onPressed: _importer,
+              icon: const Icon(Icons.download_outlined, size: 15),
+              label: Text(tr('Importer')),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// Vue formulaire séparée, maquette : retour à la liste,
+  /// rattachement, titre court, Enregistrer et Annuler.
+  Widget _vueFormulaire() {
+    final libelle =
+        kJournalCategoryLabels[_formulaireCategorie] ?? _formulaireCategorie;
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+          16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: _fermerFormulaire,
+            child: Text(tr('← Retour à la liste')),
+          ),
+        ),
+        Card(
+          key:
+              ValueKey('${_modificationId ?? 'nouveau'}-$_formulaireCategorie'),
+          color: Colors.white,
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Form(
+              key: _formulaire,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${_formulaireNouveau ? tr('Nouveau') : tr('Modifier')} : ${tr(libelle)}',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: PaletteNouvelle.bleuNuit,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${tr('Mon journal')} • ${tr(libelle)}',
+                    style: const TextStyle(
+                      color: Colors.black54,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (_repriseEtape.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: PaletteNouvelle.or.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: PaletteNouvelle.or.withValues(alpha: 0.4),
+                        ),
+                      ),
+                      child: Text(
+                        '${tr('Reprise : prochaine étape,')} ${tr(_repriseEtape)}.',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  ..._champsFormulaire(),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SizedBox(
+                          height: 52,
+                          child: FilledButton(
+                            onPressed: _enregistrerFormulaire,
+                            child: Text(tr('Enregistrer')),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        height: 52,
+                        child: OutlinedButton(
+                          onPressed: _fermerFormulaire,
+                          child: Text(tr('Annuler')),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ],
     );

@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'modeles_t18.dart';
 import 'palette.dart';
 import 'service_t18.dart';
+import '../i18n.dart';
 
 class PageElectionMembre extends StatefulWidget {
   const PageElectionMembre({super.key, required this.service});
@@ -59,17 +60,17 @@ class _PageElectionMembreState extends State<PageElectionMembre> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Voter pour ${c.nom}'),
-        content: const Text(
-          'Ton vote est enregistré par le serveur, un seul vote par membre, privé.',
+        content: Text(
+          tr('Ton vote est enregistré par le serveur, un seul vote par membre, privé.'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Voter'),
+            child: Text(tr('Voter')),
           ),
         ],
       ),
@@ -82,11 +83,11 @@ class _PageElectionMembreState extends State<PageElectionMembre> {
     setState(() => _voteEnCours = false);
     final actuelle = widget.service.electionActuelle;
     if (vote) {
-      _message('Vote enregistré.');
+      _message(tr('Vote enregistré.'));
     } else if (actuelle?.aVote == true) {
-      _message('Tu as déjà voté pour cette élection.');
+      _message(tr('Tu as déjà voté pour cette élection.'));
     } else {
-      _message('Vote impossible pour le moment.');
+      _message(tr('Vote impossible pour le moment.'));
     }
   }
 
@@ -96,8 +97,8 @@ class _PageElectionMembreState extends State<PageElectionMembre> {
     return ListView(
       padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
       children: [
-        const Text(
-          'Élections',
+        Text(
+          tr('Élections'),
           style: TextStyle(
             fontFamily: 'Cinzel',
             fontSize: 28,
@@ -113,23 +114,23 @@ class _PageElectionMembreState extends State<PageElectionMembre> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  'L’élection ne peut pas être chargée pour le moment.',
+                Text(
+                  tr('L’élection ne peut pas être chargée pour le moment.'),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 12),
                 FilledButton(
                   onPressed: _charger,
-                  child: const Text('Réessayer'),
+                  child: Text(tr('Réessayer')),
                 ),
               ],
             ),
           )
         else if (election == null)
-          const Center(
+          Center(
             child: Padding(
               padding: EdgeInsets.symmetric(vertical: 24),
-              child: Text('Aucune élection en cours.'),
+              child: Text(tr('Aucune élection en cours.')),
             ),
           )
         else ...[
@@ -182,7 +183,7 @@ class _PageElectionMembreState extends State<PageElectionMembre> {
                       ),
                       child: Text(
                         election.nomMonCandidat == null
-                            ? 'Ton vote est enregistré.'
+                            ? tr('Ton vote est enregistré.')
                             : 'Ton vote : ${election.nomMonCandidat}.',
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
@@ -195,9 +196,9 @@ class _PageElectionMembreState extends State<PageElectionMembre> {
           const SizedBox(height: 16),
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Scores en direct',
+                  tr('Scores en direct'),
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
@@ -208,13 +209,13 @@ class _PageElectionMembreState extends State<PageElectionMembre> {
               TextButton.icon(
                 onPressed: _charger,
                 icon: const Icon(Icons.refresh_outlined, size: 18),
-                label: const Text('Actualiser'),
+                label: Text(tr('Actualiser')),
               ),
             ],
           ),
           const SizedBox(height: 8),
           if (election.candidats.isEmpty)
-            const Text('Aucun candidat pour le moment.')
+            Text(tr('Aucun candidat pour le moment.'))
           else
             for (final c in election.candidats)
               _LigneCandidat(
@@ -281,8 +282,8 @@ class _LigneCandidat extends StatelessWidget {
                       color: PaletteNouvelle.or,
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: const Text(
-                      'TON VOTE',
+                    child: Text(
+                      tr('TON VOTE'),
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
@@ -320,7 +321,7 @@ class _LigneCandidat extends StatelessWidget {
                 width: double.infinity,
                 child: FilledButton(
                   onPressed: voteEnCours ? null : onVoter,
-                  child: const Text('Voter'),
+                  child: Text(tr('Voter')),
                 ),
               ),
             ],

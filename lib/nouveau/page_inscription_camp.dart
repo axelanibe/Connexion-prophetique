@@ -17,6 +17,7 @@ import 'grille.dart';
 import 'page_accueil.dart' show ActiviteAVenir;
 import 'palette.dart';
 import 'paiement_carte.dart' show fcfa;
+import '../i18n.dart';
 
 const _liensUrgence = [
   'Père',
@@ -173,12 +174,12 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
   String? _validerAge(String? v) {
     if (v == null || v.trim().isEmpty) return null;
     final age = int.tryParse(v.trim());
-    if (age == null || age < 0 || age > 120) return 'Âge invalide.';
+    if (age == null || age < 0 || age > 120) return tr('Âge invalide.');
     return null;
   }
 
   String? _obligatoire(String? v) =>
-      v == null || v.trim().isEmpty ? 'Champ obligatoire.' : null;
+      v == null || v.trim().isEmpty ? tr('Champ obligatoire.') : null;
 
   int get _total => widget.activite.tarifFcfa * _participants;
 
@@ -228,8 +229,8 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
   Future<void> _envoyer() async {
     if (!_consentement) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Cochez le consentement pour vous inscrire.'),
+        SnackBar(
+          content: Text(tr('Cochez le consentement pour vous inscrire.')),
         ),
       );
       return;
@@ -258,8 +259,8 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
       if (!mounted) return;
       setState(() => _occupe = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Serveur injoignable. Inscription non enregistrée.'),
+        SnackBar(
+          content: Text(tr('Serveur injoignable. Inscription non enregistrée.')),
         ),
       );
     }
@@ -314,58 +315,58 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
       );
 
   String _libelleHebergement(String v) =>
-      v == 'dortoir' ? 'Dortoir collectif' : 'Sans hébergement';
+      v == 'dortoir' ? tr('Dortoir collectif') : tr('Sans hébergement');
 
   String _libelleRepas(String v) =>
-      v == 'pension' ? 'Pension complète' : 'Sans repas';
+      v == 'pension' ? tr('Pension complète') : tr('Sans repas');
 
   String _libelleTransport(String v) =>
-      v == 'car' ? 'Car de la structure' : 'Par ses propres moyens';
+      v == 'car' ? tr('Car de la structure') : tr('Par ses propres moyens');
 
   Widget _etapeParticipant() => Form(
         key: _cleEtape0,
         child: Column(
           children: [
-            _champ(_age, libelle: 'Âge', validateur: _validerAge,
+            _champ(_age, libelle: tr('Âge'), validateur: _validerAge,
                 clavier: TextInputType.number),
             _menu<String>(
-              libelle: 'Sexe',
+              libelle: tr('Sexe'),
               valeur: _sexe.isEmpty ? null : _sexe,
               choix: const ['Femme', 'Homme'],
               texte: (v) => v,
               onChange: (v) => setState(() => _sexe = v ?? ''),
             ),
             _champ(_telephone,
-                libelle: 'Téléphone', clavier: TextInputType.phone),
+                libelle: tr('Téléphone'), clavier: TextInputType.phone),
             _champ(_email,
-                libelle: 'E-mail', clavier: TextInputType.emailAddress),
-            _champ(_residence, libelle: 'Lieu de résidence'),
-            _champ(_niveauEtude, libelle: 'Niveau d’étude'),
-            _champ(_profession, libelle: 'Profession'),
-            _champ(_structure, libelle: 'Structure d’appartenance'),
+                libelle: tr('E-mail'), clavier: TextInputType.emailAddress),
+            _champ(_residence, libelle: tr('Lieu de résidence')),
+            _champ(_niveauEtude, libelle: tr('Niveau d’étude')),
+            _champ(_profession, libelle: tr('Profession')),
+            _champ(_structure, libelle: tr('Structure d’appartenance')),
             _menu<int>(
-              libelle: 'Participants',
+              libelle: tr('Participants'),
               valeur: _participants,
               choix: List.generate(10, (i) => i + 1),
               texte: (v) => '$v',
               onChange: (v) => setState(() => _participants = v ?? 1),
             ),
             _menu<String>(
-              libelle: 'Hébergement',
+              libelle: tr('Hébergement'),
               valeur: _hebergement,
               choix: const ['sans', 'dortoir'],
               texte: _libelleHebergement,
               onChange: (v) => setState(() => _hebergement = v ?? 'sans'),
             ),
             _menu<String>(
-              libelle: 'Repas',
+              libelle: tr('Repas'),
               valeur: _repas,
               choix: const ['sans', 'pension'],
               texte: _libelleRepas,
               onChange: (v) => setState(() => _repas = v ?? 'sans'),
             ),
             _menu<String>(
-              libelle: 'Transport',
+              libelle: tr('Transport'),
               valeur: _transport,
               choix: const ['propres_moyens', 'car'],
               texte: _libelleTransport,
@@ -381,27 +382,27 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
         child: Column(
           children: [
             _menu<String>(
-              libelle: 'Antécédents médicaux',
+              libelle: tr('Antécédents médicaux'),
               valeur: _antecedents.isEmpty ? null : _antecedents,
               choix: const ['Oui', 'Non', 'Ne souhaite pas répondre'],
               texte: (v) => v,
               onChange: (v) => setState(() => _antecedents = v ?? ''),
             ),
             _champ(_precisionsMedicales,
-                libelle: 'Précisions médicales', lignes: 2),
-            _champ(_allergies, libelle: 'Allergies', lignes: 2),
-            _champ(_besoinsMedicaux, libelle: 'Besoins médicaux', lignes: 2),
+                libelle: tr('Précisions médicales'), lignes: 2),
+            _champ(_allergies, libelle: tr('Allergies'), lignes: 2),
+            _champ(_besoinsMedicaux, libelle: tr('Besoins médicaux'), lignes: 2),
             _champ(_urgenceNom,
-                libelle: 'Contact d’urgence, nom', validateur: _obligatoire),
+                libelle: tr('Contact d’urgence, nom'), validateur: _obligatoire),
             _menu<String>(
-              libelle: 'Contact d’urgence, lien',
+              libelle: tr('Contact d’urgence, lien'),
               valeur: _urgenceLien.isEmpty ? null : _urgenceLien,
               choix: _liensUrgence,
               texte: (v) => v,
               onChange: (v) => setState(() => _urgenceLien = v ?? ''),
             ),
             _champ(_urgenceTelephone,
-                libelle: 'Contact d’urgence, téléphone',
+                libelle: tr('Contact d’urgence, téléphone'),
                 validateur: _obligatoire,
                 clavier: TextInputType.phone),
             _champ(_observations, libelle: 'Observations', lignes: 2),
@@ -430,17 +431,17 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
               padding: const EdgeInsets.all(Grille.carte),
               child: Column(
                 children: [
-                  _ligneRecap('Camp', widget.activite.titre),
-                  _ligneRecap('Participants', '$_participants'),
-                  _ligneRecap('Hébergement', _libelleHebergement(_hebergement)),
-                  _ligneRecap('Repas', _libelleRepas(_repas)),
-                  _ligneRecap('Transport', _libelleTransport(_transport)),
+                  _ligneRecap(tr('Camp'), widget.activite.titre),
+                  _ligneRecap(tr('Participants'), '$_participants'),
+                  _ligneRecap(tr('Hébergement'), _libelleHebergement(_hebergement)),
+                  _ligneRecap(tr('Repas'), _libelleRepas(_repas)),
+                  _ligneRecap(tr('Transport'), _libelleTransport(_transport)),
                   _ligneRecap(
-                    'Tarif par participant',
+                    tr('Tarif par participant'),
                     fcfa(widget.activite.tarifFcfa),
                   ),
                   const Divider(),
-                  _ligneRecap('Total à payer', fcfa(_total)),
+                  _ligneRecap(tr('Total à payer'), fcfa(_total)),
                 ],
               ),
             ),
@@ -448,15 +449,13 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
           const SizedBox(height: Grille.section),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text(
-              'Je consens à mon inscription à ce camp et au traitement de mes informations pour son organisation.',
+            title: Text(tr('Je consens à mon inscription à ce camp et au traitement de mes informations pour son organisation.'),
             ),
             value: _consentement,
             onChanged: (v) => setState(() => _consentement = v ?? false),
           ),
           if (widget.activite.tarifFcfa > 0)
-            const Text(
-              'Le paiement se fait en 6 versements, le pass est généré une fois le total payé.',
+            Text(tr('Le paiement se fait en 6 versements, le pass est généré une fois le total payé.'),
               style: TextStyle(color: Colors.black54),
             ),
         ],
@@ -465,12 +464,14 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
   @override
   Widget build(BuildContext context) {
     final a = widget.activite;
-    const titres = ['Participant', 'Santé et contacts', 'Paiement et badge'];
+    final titres = [tr('Participant'), tr('Santé et contacts'), tr('Paiement et badge')];
     return Scaffold(
       backgroundColor: PaletteNouvelle.papier,
       appBar: AppBar(
         backgroundColor: Colors.white,
-        title: Text('Inscription, ${a.titre}'),
+        foregroundColor: PaletteNouvelle.bleuNuit,
+        title: Text('Inscription, ${a.titre}',
+            style: const TextStyle(color: PaletteNouvelle.bleuNuit)),
       ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(
@@ -481,24 +482,23 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
         ),
         children: [
           Text(
-            a.lieu.isEmpty ? 'Lieu : À confirmer' : a.lieu,
+            a.lieu.isEmpty ? tr('Lieu : À confirmer') : a.lieu,
             style: const TextStyle(color: Colors.black54),
           ),
           if (a.dateDebut == null)
-            const Text(
-              'Dates : À confirmer',
+            Text(tr('Dates : À confirmer'),
               style: TextStyle(color: Colors.black54),
             ),
           const SizedBox(height: Grille.section),
           if (_inscrit) ...[
-            const Card(
+            Card(
               color: Colors.white,
               margin: EdgeInsets.zero,
               child: ListTile(
                 leading: Icon(Icons.check_circle, color: Colors.green),
-                title: Text('Inscription enregistrée.'),
+                title: Text(tr('Inscription enregistrée.')),
                 subtitle: Text(
-                  'Votre badge est visible dans la Galerie.',
+                  tr('Votre badge est visible dans la Galerie.'),
                 ),
               ),
             ),
@@ -508,7 +508,7 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
                 color: Colors.white,
                 margin: EdgeInsets.zero,
                 child: ListTile(
-                  title: const Text('Code pass'),
+                  title: Text(tr('Code pass')),
                   subtitle: Text(_codePass),
                 ),
               ),
@@ -519,7 +519,7 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
               height: 52,
               child: FilledButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Retour au camp'),
+                child: Text(tr('Retour au camp')),
               ),
             ),
           ] else ...[
@@ -562,7 +562,7 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
                   Expanded(
                     child: OutlinedButton(
                       onPressed: () => setState(() => _etape--),
-                      child: const Text('Retour'),
+                      child: Text(tr('Retour')),
                     ),
                   ),
                 if (_etape > 0) const SizedBox(width: Grille.tuile),
@@ -573,18 +573,17 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
                         : (_etape < 2 ? _suivant : _envoyer),
                     child: Text(
                       _occupe
-                          ? 'Envoi…'
+                          ? tr('Envoi…')
                           : _etape < 2
-                              ? 'Continuer'
-                              : 'Confirmer l’inscription',
+                              ? tr('Continuer')
+                              : tr('Confirmer l’inscription'),
                     ),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: Grille.tuile),
-            const Text(
-              'Votre brouillon est conservé sur cet appareil.',
+            Text(tr('Votre brouillon est conservé sur cet appareil.'),
               style: TextStyle(color: Colors.black54, fontSize: 12),
             ),
           ],

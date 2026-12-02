@@ -8,6 +8,7 @@ import '../api.dart';
 import 'grille.dart';
 import 'modeles_profil.dart';
 import 'palette.dart';
+import '../i18n.dart';
 
 /// Une présence du membre, ligne de GET /moi/presences.
 class PresenceMembre {
@@ -49,12 +50,12 @@ class PresenceMembre {
   final String? activiteType;
 
   String get libelleStatut =>
-      statut == 'annule' ? 'Annulée' : 'Présent';
+      statut == 'annule' ? tr('Annulée') : tr('Présent');
 
   String get libelleMethode {
     switch (methode) {
       case 'scan':
-        return 'Scan';
+        return tr('Scan');
       case 'manuel':
         return 'Saisie';
       case 'confirmation':
@@ -115,8 +116,8 @@ class _PageMesPresencesState extends State<PageMesPresences> {
         Grille.basPage + MediaQuery.paddingOf(context).bottom,
       ),
       children: [
-        const Text(
-          'Mes présences',
+        Text(
+          tr('Mes présences'),
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w700,
@@ -124,8 +125,8 @@ class _PageMesPresencesState extends State<PageMesPresences> {
           ),
         ),
         const SizedBox(height: 4),
-        const Text(
-          'Mes présences aux activités, cultes et camps.',
+        Text(
+          tr('Mes présences aux activités, cultes et camps.'),
           style: TextStyle(color: Colors.black54),
         ),
         const SizedBox(height: Grille.section),
@@ -134,14 +135,14 @@ class _PageMesPresencesState extends State<PageMesPresences> {
         else if (_erreur)
           _Erreur(reessayer: _charger)
         else if (_presences.isEmpty)
-          const _Vide('Aucune présence.')
+          _Vide(tr('Aucune présence.'))
         else
           for (final p in _presences)
             Card(
               color: Colors.white,
               margin: const EdgeInsets.only(bottom: Grille.tuile),
               child: ListTile(
-                title: Text(p.activiteNom ?? 'Activité'),
+                title: Text(p.activiteNom ?? tr('Activité')),
                 subtitle: Text(
                   [
                     if (p.activiteDate != null)
@@ -195,14 +196,14 @@ class _Erreur extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text(
-            'Les présences ne peuvent pas être chargées pour le moment.',
+          Text(
+            tr('Les présences ne peuvent pas être chargées pour le moment.'),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 12),
           FilledButton(
             onPressed: reessayer,
-            child: const Text('Réessayer'),
+            child: Text(tr('Réessayer')),
           ),
         ],
       ),

@@ -10,6 +10,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'modeles_connexion.dart';
 import 'palette.dart';
+import '../i18n.dart';
 
 class PageDecouvrir extends StatefulWidget {
   const PageDecouvrir({super.key, required this.service});
@@ -85,7 +86,7 @@ class _PageDecouvrirState extends State<PageDecouvrir> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Le suivi n’a pas pu être fait.')),
+        SnackBar(content: Text(tr('Le suivi n’a pas pu être fait.'))),
       );
     }
   }
@@ -103,7 +104,10 @@ class _PageDecouvrirState extends State<PageDecouvrir> {
     return Scaffold(
       backgroundColor: PaletteNouvelle.papier,
       appBar: AppBar(
-        title: const Text('Découvrir'),
+        title: Text(tr('Découvrir'),
+            style: TextStyle(
+                color: PaletteNouvelle.bleuNuit,
+                fontWeight: FontWeight.w800)),
         backgroundColor: Colors.white,
         foregroundColor: PaletteNouvelle.bleuNuit,
         elevation: 1,
@@ -114,9 +118,9 @@ class _PageDecouvrirState extends State<PageDecouvrir> {
           TextField(
             textInputAction: TextInputAction.search,
             onChanged: _rechercherEnDirect,
-            decoration: const InputDecoration(
-              hintText: 'Rechercher un membre…',
-              helperText: 'Dès 1 lettre, un prénom ou un mot du nom suffit.',
+            decoration: InputDecoration(
+              hintText: tr('Rechercher un membre…'),
+              helperText: tr('Dès 1 lettre, un prénom ou un mot du nom suffit.'),
               prefixIcon: Icon(LucideIcons.search),
               border: OutlineInputBorder(),
               filled: true,
@@ -131,15 +135,15 @@ class _PageDecouvrirState extends State<PageDecouvrir> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    'Les membres ne peuvent pas être chargés pour le moment.',
+                  Text(
+                    tr('Les membres ne peuvent pas être chargés pour le moment.'),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 12),
                   FilledButton(
                     onPressed: () => _charger(
                         q: _saisie.trim().isEmpty ? null : _saisie.trim()),
-                    child: const Text('Réessayer'),
+                    child: Text(tr('Réessayer')),
                   ),
                 ],
               ),
@@ -150,7 +154,7 @@ class _PageDecouvrirState extends State<PageDecouvrir> {
                 padding: const EdgeInsets.symmetric(vertical: 24),
                 child: Text(
                   _saisie.trim().isEmpty
-                      ? 'Aucun membre pour le moment.'
+                      ? tr('Aucun membre pour le moment.')
                       : 'Aucun membre trouvé pour « ${_saisie.trim()} ».',
                   textAlign: TextAlign.center,
                 ),
@@ -158,10 +162,10 @@ class _PageDecouvrirState extends State<PageDecouvrir> {
             )
           else ...[
             if (_saisie.trim().isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(bottom: 8),
                 child: Text(
-                  'Membres à découvrir',
+                  tr('Membres à découvrir'),
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
@@ -209,7 +213,7 @@ class _PageDecouvrirState extends State<PageDecouvrir> {
                               color: PaletteNouvelle.bleuNuit)
                           : null,
                     ),
-                    child: Text(m.suiviParMoi ? 'Suivi' : 'Suivre'),
+                    child: Text(m.suiviParMoi ? tr('Suivi') : tr('Suivre')),
                   ),
                 ),
               ),

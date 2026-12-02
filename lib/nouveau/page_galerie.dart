@@ -16,6 +16,7 @@ import '../telechargement_image.dart';
 import 'modeles_t9.dart';
 import 'palette.dart';
 import 'service_t9.dart';
+import '../i18n.dart';
 
 class PageGalerie extends StatefulWidget {
   const PageGalerie({super.key, required this.service});
@@ -51,9 +52,9 @@ class _PageGalerieState extends State<PageGalerie> {
     return ListView(
       padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
       children: [
-        const _TitreSection('Badges de camp'),
+        _TitreSection(tr('Badges de camp')),
         if (badges.isEmpty && enAttente.isEmpty)
-          const _Vide('Aucune inscription à un camp pour le moment.')
+          _Vide(tr('Aucune inscription à un camp pour le moment.'))
         else ...[
           for (final i in badges)
             _TuileBadge(
@@ -78,7 +79,7 @@ class _PageGalerieState extends State<PageGalerie> {
                 leading: const Icon(Icons.badge_outlined,
                     color: PaletteNouvelle.bleuNuit),
                 title: Text(i.nom),
-                subtitle: const Text('Badge disponible après le paiement complet.'),
+                subtitle: Text(tr('Badge disponible après le paiement complet.')),
               ),
             ),
         ],
@@ -180,7 +181,7 @@ class BadgeCampVisuel extends StatelessWidget {
             ),
           if (kairos) ...[
             const SizedBox(height: 2),
-            const Row(
+            Row(
               children: [
                 Expanded(
                   child: Divider(color: PaletteNouvelle.bleuNuit),
@@ -188,7 +189,7 @@ class BadgeCampVisuel extends StatelessWidget {
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: 8),
                   child: Text(
-                    'Se disposer • S’aligner • Rayonner',
+                    tr('Se disposer • S’aligner • Rayonner'),
                     style: TextStyle(
                       color: PaletteNouvelle.bleuNuit,
                       fontSize: 12,
@@ -373,8 +374,8 @@ class BadgeCampVisuel extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           if (kairos)
-            const Text(
-              'Ensemble pour une génération transformée par Dieu',
+            Text(
+              tr('Ensemble pour une génération transformée par Dieu'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: PaletteNouvelle.bleuNuit,
@@ -457,7 +458,7 @@ class _PageBadgeCampState extends State<PageBadgeCamp> {
       if (png == null || png.isEmpty) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Impossible de créer l’image du badge.')),
+            SnackBar(content: Text(tr('Impossible de créer l’image du badge.'))),
           );
         }
         return;
@@ -466,21 +467,21 @@ class _PageBadgeCampState extends State<PageBadgeCamp> {
       if (await saveToGallery(png, base)) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Badge enregistré dans la galerie.')),
+            SnackBar(content: Text(tr('Badge enregistré dans la galerie.'))),
           );
         }
       } else {
         await telechargerImage(png, '$base.png', 'image/png');
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Badge téléchargé.')),
+            SnackBar(content: Text(tr('Badge téléchargé.'))),
           );
         }
       }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Impossible de télécharger le badge.')),
+          SnackBar(content: Text(tr('Impossible de télécharger le badge.'))),
         );
       }
     } finally {
@@ -519,7 +520,7 @@ class _PageBadgeCampState extends State<PageBadgeCamp> {
               ),
               onPressed: _enCours ? null : _telecharger,
               icon: const Icon(Icons.download_outlined),
-              label: const Text('Télécharger'),
+              label: Text(tr('Télécharger')),
             ),
           ),
         ],

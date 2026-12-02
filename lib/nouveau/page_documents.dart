@@ -12,6 +12,7 @@ import '../print_doc.dart';
 import 'modeles_t9.dart';
 import 'palette.dart';
 import 'service_t9.dart';
+import '../i18n.dart';
 
 class PageDocuments extends StatefulWidget {
   const PageDocuments({
@@ -49,7 +50,7 @@ class _PageDocumentsState extends State<PageDocuments> {
     setState(() => _enCours = false);
     if (octets == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Impossible pour le moment.')),
+        SnackBar(content: Text(tr('Impossible pour le moment.'))),
       );
       return;
     }
@@ -76,7 +77,7 @@ class _PageDocumentsState extends State<PageDocuments> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Impossible pour le moment.')),
+          SnackBar(content: Text(tr('Impossible pour le moment.'))),
         );
       }
     }
@@ -91,22 +92,22 @@ class _PageDocumentsState extends State<PageDocuments> {
     return ListView(
       padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
       children: [
-        const _TitreSection('Ma carte de membre'),
+        _TitreSection(tr('Ma carte de membre')),
         Card(
           color: Colors.white,
           margin: EdgeInsets.zero,
           child: ListTile(
             leading: const Icon(Icons.badge_outlined,
                 color: PaletteNouvelle.bleuNuit),
-            title: const Text('Carte de membre'),
+            title: Text(tr('Carte de membre')),
             trailing: const Icon(Icons.chevron_right, color: Colors.grey),
             onTap: widget.onVoirCarte,
           ),
         ),
         const SizedBox(height: 16),
-        const _TitreSection('Mes certificats et attestations'),
+        _TitreSection(tr('Mes certificats et attestations')),
         if (s.attestations.isEmpty)
-          const _Vide('Aucun certificat pour le moment.')
+          _Vide(tr('Aucun certificat pour le moment.'))
         else
           for (final a in s.attestations)
             Card(
@@ -119,7 +120,7 @@ class _PageDocumentsState extends State<PageDocuments> {
                 subtitle: Text(
                   [if (a.reference.isNotEmpty) a.reference,
                    if (a.activite.isNotEmpty) a.activite,
-                   if (a.annulee) 'Annulée']
+                   if (a.annulee) tr('Annulée')]
                       .join(' · '),
                 ),
                 trailing: a.annulee
@@ -133,9 +134,9 @@ class _PageDocumentsState extends State<PageDocuments> {
               ),
             ),
         const SizedBox(height: 16),
-        const _TitreSection('Documents de la structure'),
+        _TitreSection(tr('Documents de la structure')),
         if (s.documents.isEmpty)
-          const _Vide('Aucun document pour le moment.')
+          _Vide(tr('Aucun document pour le moment.'))
         else
           for (final d in s.documents)
             Card(
