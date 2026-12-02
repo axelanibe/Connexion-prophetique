@@ -911,6 +911,61 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     }
   }
 
+  Future<void> _ouvrirStatistiquesJoueurFootball(
+    Map<String, dynamic> joueur,
+  ) async {
+    final joueurId = joueur['id']?.toString() ?? '';
+    if (joueurId.isEmpty) {
+      _message('Identifiant du joueur indisponible.');
+      return;
+    }
+    try {
+      final stats = await api.fetchStatistiquesJoueurFootball(_id, joueurId);
+      if (!mounted) return;
+      final nom = stats['nom_complet']?.toString() ??
+          joueur['nom_complet']?.toString() ?? 'Joueur';
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('Statistiques · $nom'),
+          content: SizedBox(
+            width: 360,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Équipe : ${stats['equipe'] ?? '—'}'),
+                const SizedBox(height: 8),
+                Text('Feuilles de match validées : ${stats['matchs'] ?? 0}'),
+                Text('Buts : ${stats['buts'] ?? 0}'),
+                Text('Cartons jaunes : ${stats['cartons_jaunes'] ?? 0}'),
+                Text('Cartons rouges : ${stats['cartons_rouges'] ?? 0}'),
+                Text('Entrées en jeu : ${stats['entrees'] ?? 0}'),
+                Text('Sorties : ${stats['sorties'] ?? 0}'),
+                const SizedBox(height: 8),
+                const Text(
+                  'Les présences sont comptées à partir des feuilles validées; '
+                  'elles ne représentent pas le temps de jeu.',
+                  style: TextStyle(fontSize: 12, color: Colors.black54),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Fermer'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      _message(e is ApiException
+          ? e.message
+          : 'Chargement des statistiques impossible.');
+    }
+  }
+
   Future<void> _ouvrirEffectifFootball(Map<String, dynamic> equipe) async {
     final equipeId = equipe['id']?.toString() ?? '';
     if (equipeId.isEmpty) return;
