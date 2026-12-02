@@ -882,11 +882,11 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     ];
     if (filtre.saison_id) {
       params.push(filtre.saison_id);
-      where.push(`c.saison_id = ${params.length}`);
+      where.push(`c.saison_id = $${params.length}`);
     }
     if (filtre.discipline) {
       params.push(filtre.discipline);
-      where.push(`c.discipline = ${params.length}`);
+      where.push(`c.discipline = $${params.length}`);
     }
     const competitions = (await q(
       `SELECT c.id, c.titre, c.discipline, c.saison_id, s.nom AS saison,
