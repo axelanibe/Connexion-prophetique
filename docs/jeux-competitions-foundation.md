@@ -9,6 +9,9 @@ Cette tranche branche les premières fonctions de gestion du module dans l'API F
 - `server-production/src/routes_competitions.js` : routes API initiales.
 - `server-production/server.js` : enregistrement du module, extension additive du contrôle de nomination pour accepter un contexte établissement, et création idempotente des tables au démarrage selon la convention du serveur.
 - `server-production/tests/competitions.test.js` : tests unitaires.
+- `lib/api.dart` : méthodes client pour les saisons, compétitions, inscriptions et homologations.
+- `lib/nouveau/page_competitions.dart` : premier écran membre, consultation, filtres, inscription et création réservée aux responsables.
+- `lib/nouveau/destinations.dart`, `page_plus.dart`, `coquille.dart`, `racine.dart` : intégration de l'entrée dans la navigation « Plus ».
 - `docs/jeux-competitions-foundation.md` : cette documentation.
 
 ## Routes initiales
@@ -62,6 +65,7 @@ La contrainte SQL interdit d'activer ce drapeau avant la fin et l'homologation. 
 ## Limites de cette tranche
 
 - Les questions, questionnaires, tentatives et corrections du quiz ne sont pas encore implémentés.
+- Le premier écran mobile est branché à l'API : liste, filtres, inscription, création d'une compétition ouverte pour un responsable nommé et création d'une saison par l'administrateur général.
 - Le module complet de football (équipes, effectifs, matchs, compositions, événements, feuilles de match et statistiques) reste à développer.
 - Le calcul et la publication des classements individuels, équipes et délégations restent à développer.
 - Les scores reçus du client ne sont pas considérés comme autoritaires.
