@@ -90,13 +90,15 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
   app.patch('/competitions/saisons/:id/statut', { preHandler: adminG }, async (req) => {
     const { id } = idSchema.parse(req.params);
     const b = z.object({ statut: z.enum(['ouverte', 'cloturee', 'archivee']) }).parse(req.body ?? {});
-    const row = (await q(
-      'UPDATE competition_saisons SET statut = $2, modifie_le = now() WHERE id = $1 RETURNING id, nom, statut',
-      [id, b.statut],
-    )).rows[0];
-    if (!row) throw httpError(404, 'Saison introuvable.');
-    await audit(q, req, 'competition.saison.statut.modifie', 'competition_saisons', id, { statut: b.statut });
-    return row;
+    return tx(async (c) => {
+      const row = (await c.query(
+        'UPDATE competition_saisons SET statut = $2, modifie_le = now() WHERE id = $1 RETURNING id, nom, statut',
+        [id, b.statut],
+      )).rows[0];
+      if (!row) throw httpError(404, 'Saison introuvable.');
+      await audit(c, req, 'competition.saison.statut.modifie', 'competition_saisons', id, { statut: b.statut });
+      return row;
+    });
   });
 
   app.post('/competitions', { preHandler: membreG }, async (req, reply) => {
