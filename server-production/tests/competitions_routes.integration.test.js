@@ -225,3 +225,93 @@ test('API football : refuse un score invalide avant toute écriture', async (t) 
   assert.equal(response.statusCode, 400);
   assert.equal(ecritures, 0);
 });
+
+
+test('API football : modifie la programmation uniquement avant la soumission du score', async (t) => {
+  let auditEvent;
+  let update;
+  const q = async (sql) => {
+    if (sql.includes('SELECT id, portee, etablissement_id, evenement_id, delegation_id, discipline')) {
+      return { rows: [{ id: footballId, discipline: 'football', statut: 'en_cours', delegation_id: delegationId }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({ query: async (sql, params) => {
+    update = { sql, params };
+    return { rows: [{ id: matchId, journee: 3, date_prevue: '2026-12-10T18:00:00.000Z', lieu: 'Stade municipal', statut: 'planifie' }] };
+  } });
+  const app = creerApi(q, { tx, user: utilisateurAdmin });
+  // Le hook d'audit est remplacé par le harnais commun ; l'assertion porte sur le verrou SQL.
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'PATCH',
+    url: `/competitions/${footballId}/football/matchs/${matchId}`,
+    payload: { journee: 3, date_prevue: '2026-12-10T18:00:00.000Z', lieu: 'Stade municipal' },
+  });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().statut, 'planifie');
+  assert.match(update.sql, /statut = 'planifie'/);
+  assert.deepEqual(update.params, [matchId, footballId, 3, '2026-12-10T18:00:00.000Z', 'Stade municipal']);
+});
+
+test('API football : valide un score soumis et refuse une rencontre non soumise', async (t) => {
+  let update;
+  const q = async (sql) => {
+    if (sql.includes('SELECT id, portee, etablissement_id, evenement_id, delegation_id, discipline')) {
+      return { rows: [{ id: footballId, discipline: 'football', statut: 'en_cours', delegation_id: delegationId }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({ query: async (sql, params) => {
+    update = { sql, params };
+    return { rows: [{ id: matchId, score_domicile: 2, score_exterieur: 1, statut: 'valide' }] };
+  } });
+  const app = creerApi(q, { tx, user: utilisateurAdmin });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/admin/competitions/${footballId}/football/matchs/${matchId}/valider`,
+  });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().statut, 'valide');
+  assert.match(update.sql, /statut = 'soumis'/);
+  assert.deepEqual(update.params, [matchId, footballId, utilisateurAdmin.sub]);
+});
+
+test('API football : conteste un score soumis avec un motif obligatoire', async (t) => {
+  let update;
+  let ecritures = 0;
+  const q = async (sql) => {
+    if (sql.includes('SELECT id, portee, etablissement_id, evenement_id, delegation_id, discipline')) {
+      return { rows: [{ id: footballId, discipline: 'football', statut: 'en_cours', delegation_id: delegationId }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({ query: async (sql, params) => {
+    ecritures += 1;
+    update = { sql, params };
+    return { rows: [{ id: matchId, statut: 'conteste', motif_contestation: 'Score à vérifier' }] };
+  } });
+  const app = creerApi(q, { tx, user: utilisateurAdmin });
+  t.after(() => app.close());
+
+  const invalide = await app.inject({
+    method: 'POST',
+    url: `/admin/competitions/${footballId}/football/matchs/${matchId}/contester`,
+    payload: { motif: 'non' },
+  });
+  assert.equal(invalide.statusCode, 400);
+  assert.equal(ecritures, 0);
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/admin/competitions/${footballId}/football/matchs/${matchId}/contester`,
+    payload: { motif: 'Score à vérifier' },
+  });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().statut, 'conteste');
+  assert.match(update.sql, /statut = 'soumis'/);
+  assert.deepEqual(update.params, [matchId, footballId, 'Score à vérifier']);
+});
