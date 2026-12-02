@@ -11,6 +11,7 @@ const delegationId = '44444444-4444-4444-8444-444444444444';
 const equipeA = '55555555-5555-4555-8555-555555555555';
 const equipeB = '66666666-6666-4666-8666-666666666666';
 const matchId = '88888888-8888-4888-8888-888888888888';
+const utilisateurAdmin = { sub: 'admin-test', mid: '77777777-7777-4777-8777-777777777777', role: 'admin_general' };
 
 function creerApi(q, options = {}) {
   const app = Fastify();
@@ -64,7 +65,7 @@ test('API palmarès national : exécute réellement les classements homologués 
     }
     throw new Error(`Requête inattendue dans le test : ${sql}`);
   };
-  const app = creerApi(q);
+  const app = creerApi(q, { user: utilisateurAdmin });
   t.after(() => app.close());
 
   const response = await app.inject({ method: 'GET', url: '/classements-nationaux' });
@@ -138,7 +139,7 @@ test('API football : crée une rencontre après contrôle du périmètre des deu
     return { rows: [{ id: matchId, competition_id: footballId, equipe_domicile_id: equipeA,
       equipe_exterieur_id: equipeB, journee: 2, statut: 'planifie' }] };
   } });
-  const app = creerApi(q, { tx });
+  const app = creerApi(q, { tx, user: utilisateurAdmin });
   t.after(() => app.close());
 
   const response = await app.inject({
