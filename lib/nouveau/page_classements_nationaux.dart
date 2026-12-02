@@ -33,9 +33,12 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
     if (mounted) setState(() { _chargement = true; _erreur = false; });
     try {
       final delegations = await api.fetchCompetitionDelegations();
+      final delegationId = delegations.any(
+        (d) => d['id']?.toString() == _delegationId,
+      ) ? _delegationId : 'toutes';
       final data = await api.fetchClassementsNationaux(
         discipline: _discipline == 'tous' ? null : _discipline,
-        delegationId: _delegationId == 'toutes' ? null : _delegationId,
+        delegationId: delegationId == 'toutes' ? null : delegationId,
       );
       final classements = data['classements'] is Map
           ? Map<String, dynamic>.from(data['classements'] as Map)
@@ -49,6 +52,7 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
       if (!mounted) return;
       setState(() {
         _delegations = delegations;
+        _delegationId = delegationId;
         _quiz = lire('quiz_biblique');
         _football = lire('football');
         _chargement = false;
