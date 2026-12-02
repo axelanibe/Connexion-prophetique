@@ -4,13 +4,15 @@ Cette tranche branche les premières fonctions de gestion du module dans l'API F
 
 ## Fichiers ajoutés ou modifiés
 
-- `server-production/migrations/20261202_jeux_competitions.sql` : migration PostgreSQL additive et transactionnelle, incluant la fonction `responsable_competitions`.
-- `server-production/src/competitions.js` : règles métier pures et validations.
-- `server-production/src/routes_competitions.js` : routes API initiales.
+- `server-production/migrations/20261202_jeux_competitions.sql` : migration PostgreSQL additive de la fondation.
+- `server-production/migrations/20261203_competitions_delegations.sql` : migration de référence pour le référentiel hiérarchique des délégations.
+- `server-production/server.js` : migration de démarrage idempotente des tables de délégations et de leur lien aux compétitions ; le serveur ne lit pas automatiquement les fichiers SQL du dossier `migrations`.
+- `server-production/src/competitions.js` : règles métier pures, validations de compétition et contrôle de hiérarchie des délégations.
+- `server-production/src/routes_competitions.js` : routes API initiales, administration du référentiel, affectations des membres et création de compétitions par les responsables de délégation.
 - `server-production/server.js` : enregistrement du module, extension additive du contrôle de nomination pour accepter un contexte établissement, et création idempotente des tables au démarrage selon la convention du serveur.
 - `server-production/tests/competitions.test.js` : tests unitaires.
 - `lib/api.dart` : méthodes client pour les saisons, compétitions, inscriptions et homologations.
-- `lib/nouveau/page_competitions.dart` : premier écran membre, consultation, filtres, inscription et création réservée aux responsables.
+- `lib/nouveau/page_competitions.dart` : écran membre, consultation, filtres, inscription, création et interface d'administration des délégations pour l'administrateur général.
 - `lib/nouveau/destinations.dart`, `page_plus.dart`, `coquille.dart`, `racine.dart` : intégration de l'entrée dans la navigation « Plus ».
 - `docs/jeux-competitions-foundation.md` : cette documentation.
 
@@ -29,6 +31,11 @@ Cette tranche branche les premières fonctions de gestion du module dans l'API F
 | PATCH | `/competitions/:id/statut` | Responsable nommé dans le périmètre |
 | POST | `/competitions/:id/soumettre-homologation` | Responsable nommé dans le périmètre |
 | POST | `/admin/competitions/:id/homologation` | Administrateur général |
+| GET | `/delegations` | Utilisateur authentifié |
+| POST | `/admin/delegations` | Administrateur général |
+| POST | `/admin/delegations/:id/membres` | Administrateur général |
+| POST | `/admin/delegations/:id/responsables` | Administrateur général |
+| POST | `/delegations/:id/competitions` | Responsable actif de la délégation |
 
 ## Périmètres et permissions
 
@@ -41,7 +48,7 @@ La fonction `responsable_competitions` est ajoutée au catalogue serveur avec le
 
 Cette fonction doit être attribuée par une nomination existante, à portée structure, établissement ou activité. Les gardes réutilisent le système de nominations ; elles n'accordent pas de pouvoir au-delà de la portée attribuée. L'homologation nationale et la publication du classement restent réservées à l'administration générale.
 
-Les établissements ne sont pas assimilés automatiquement à des délégations nationales. Le périmètre établissement est utilisé uniquement comme périmètre technique existant, dans l'attente de la validation de la hiérarchie nationale des délégations.
+Les établissements ne sont pas assimilés automatiquement à des délégations nationales. Un référentiel séparé est créé avec les niveaux national > régional > local. Les parents doivent respecter strictement cette hiérarchie. Un membre ne peut avoir qu'un rattachement actif à la fois ; les anciennes affectations sont conservées dans l'historique. Les nominations de responsables sont spécifiques à une délégation et deviennent inopérantes dès que le membre n'y est plus rattaché.
 
 ## Modèle initial
 
@@ -70,7 +77,9 @@ La contrainte SQL interdit d'activer ce drapeau avant la fin et l'homologation. 
 - Le calcul et la publication des classements individuels, équipes et délégations restent à développer.
 - Les scores reçus du client ne sont pas considérés comme autoritaires.
 - Les délégations ne sont pas encore une entité métier distincte ; leur correspondance doit être validée avant le classement national.
-- Le premier formulaire mobile crée uniquement des compétitions de portée structure ; le rattachement explicite aux délégations et les responsables de délégation constituent la prochaine tranche.
+- L'administrateur général peut créer les délégations, rattacher un membre et le nommer responsable des compétitions.
+- Un responsable ne peut créer et gérer des compétitions que dans sa délégation active ; l'homologation nationale reste exclusivement administrative.
+- Les compétitions de délégation sont filtrables dans l'API et leur nom apparaît sur les cartes mobiles.
 
 ## Vérifications et déploiement
 
