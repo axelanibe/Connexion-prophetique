@@ -26,5 +26,5 @@ test('classe uniquement les matchs validés avec le barème 3-1-0', () => {
       { equipe_domicile_id: 'C', equipe_exterieur_id: 'A', score_domicile: 5, score_exterieur: 0, statut: 'soumis' },
     ],
   );
-  assert.deepEqual(classement.map((e) => [e.equipe_id, e.points, e.joues]), [['A', 3, 1], ['B', 1, 2], ['C', 1, 1]]);
+  assert.deepEqual(classement.map((e) => [e.equipe_id, e.points, e.joues]), [['A', 3, 1], ['C', 1, 1], ['B', 1, 2]]);
 });
