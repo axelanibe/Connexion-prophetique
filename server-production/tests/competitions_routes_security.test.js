@@ -71,3 +71,31 @@ test('Homologation : une demande en attente ou homologuée verrouille les transi
   assert.ok(soumission.includes("competition.statut_homologation === 'en_attente'"),
     'une deuxième demande ne peut pas être déposée pendant une demande en cours');
 });
+
+
+test('Archives : seules les saisons peuvent être archivées par l’administration générale', () => {
+  const debut = routes.indexOf("app.patch('/competitions/saisons/:id/statut'");
+  const fin = routes.indexOf("app.post('/competitions'", debut);
+  assert.ok(debut >= 0 && fin > debut, 'route de statut de saison présente');
+  const archivage = routes.slice(debut, fin);
+  assert.ok(archivage.includes('{ preHandler: adminG }'), 'archivage réservé à admin_general');
+  assert.ok(archivage.includes("z.enum(['ouverte', 'cloturee', 'archivee'])"),
+    'seuls les statuts de saison autorisés sont acceptés');
+  assert.ok(archivage.includes('competition.saison.statut.modifie'), 'action inscrite au journal d’audit');
+  assert.ok(!archivage.includes('DELETE FROM'), 'aucune donnée de saison n’est supprimée');
+});
+
+test('Archives : les saisons archivées et leurs compétitions terminées restent consultables', () => {
+  const debutSaisons = routes.indexOf("app.get('/competitions/saisons'");
+  const finSaisons = routes.indexOf("app.post('/competitions/saisons'", debutSaisons);
+  const listeSaisons = routes.slice(debutSaisons, finSaisons);
+  assert.ok(listeSaisons.includes('statut'), 'le statut archivee reste visible dans la liste des saisons');
+
+  const debutCompetitions = routes.indexOf("app.get('/competitions'");
+  const finCompetitions = routes.indexOf("app.get('/competitions/:id'", debutCompetitions);
+  const listeCompetitions = routes.slice(debutCompetitions, finCompetitions);
+  assert.ok(listeCompetitions.includes("c.statut IN ('ouverte','en_cours','terminee')"),
+    'les compétitions terminées restent consultables');
+  assert.ok(!listeCompetitions.includes("s.statut <> 'archivee'"),
+    'une saison archivée ne masque pas ses compétitions');
+});
