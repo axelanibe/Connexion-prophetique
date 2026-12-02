@@ -5745,14 +5745,22 @@ app.get('/quiz/prochaine', { preHandler: membreG }, async (req) => {
 app.post('/quiz/repondre', { preHandler: membreG }, async (req) => {
   const b = z.object({ question_id: z.string().uuid(), choix_id: z.string().uuid() }).parse(req.body);
   return tx(async (c) => {
-    const bonne = (
+    // Vérifier côté serveur que la question est active et que le choix soumis
+    // appartient bien à cette question. Ne jamais accepter un UUID de choix
+    // valide provenant d'une autre question.
+    const resultat = (
       await c.query(
-        `SELECT ch.id AS bonne_id, qq.reference_verset, qq.explication FROM quiz_choix ch
-         JOIN quiz_questions qq ON qq.id = ch.question_id WHERE ch.question_id = $1 AND ch.est_correct`,
-        [b.question_id],
+        `SELECT bonne.id AS bonne_id, soumis.id AS soumis_id,
+                qq.reference_verset, qq.explication
+         FROM quiz_questions qq
+         JOIN quiz_choix bonne ON bonne.question_id = qq.id AND bonne.est_correct
+         JOIN quiz_choix soumis ON soumis.question_id = qq.id AND soumis.id = $2
+         WHERE qq.id = $1 AND qq.actif`,
+        [b.question_id, b.choix_id],
       )
     ).rows[0];
-    if (!bonne) throw httpError(404, 'Question introuvable.');
+    if (!resultat) throw httpError(400, 'Choix invalide pour cette question ou question inactive.');
+    const bonne = resultat;
     const cur = (await c.query('SELECT COALESCE(max(cycle),1) AS c FROM quiz_vus WHERE membre_id = $1', [req.user.mid])).rows[0].c;
     const dejaVue = (await c.query('SELECT 1 FROM quiz_vus WHERE membre_id=$1 AND question_id=$2 AND cycle=$3', [req.user.mid, b.question_id, cur])).rows[0];
     await c.query('INSERT INTO quiz_vus (membre_id, question_id, cycle) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [
