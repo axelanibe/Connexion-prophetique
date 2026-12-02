@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'carte_publication.dart';
 import 'modeles_connexion.dart';
 import 'palette.dart';
+import '../i18n.dart';
 
 class PageProfilConnexion extends StatefulWidget {
   const PageProfilConnexion({
@@ -57,7 +58,7 @@ class _PageProfilConnexionState extends State<PageProfilConnexion> {
       if (!mounted) return;
       setState(() {
         _chargement = false;
-        _erreur = 'Ce profil ne peut pas être chargé pour le moment.';
+        _erreur = tr('Ce profil ne peut pas être chargé pour le moment.');
       });
     }
   }
@@ -95,7 +96,7 @@ class _PageProfilConnexionState extends State<PageProfilConnexion> {
       if (!mounted) return;
       setState(() => _suiviEnCours = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Le suivi n’a pas pu être changé.')),
+        SnackBar(content: Text(tr('Le suivi n’a pas pu être changé.'))),
       );
     }
   }
@@ -112,13 +113,13 @@ class _PageProfilConnexionState extends State<PageProfilConnexion> {
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text('Bloquer ${profil.nomComplet} ?'),
-          content: const Text(
-            'Ses publications disparaîtront de ton fil, et vous ne pourrez plus interagir.',
+          content: Text(
+            tr('Ses publications disparaîtront de ton fil, et vous ne pourrez plus interagir.'),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Annuler'),
+              child: Text(tr('Annuler')),
             ),
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(true),
@@ -145,7 +146,7 @@ class _PageProfilConnexionState extends State<PageProfilConnexion> {
       if (!mounted) return;
       setState(() => _blocageEnCours = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Le blocage n’a pas pu être changé.')),
+        SnackBar(content: Text(tr('Le blocage n’a pas pu être changé.'))),
       );
     }
   }
@@ -188,7 +189,7 @@ class _PageProfilConnexionState extends State<PageProfilConnexion> {
               ? Center(
                   child: Padding(
                     padding: const EdgeInsets.all(24),
-                    child: Text(_erreur ?? 'Profil introuvable.',
+                    child: Text(_erreur ?? tr('Profil introuvable.'),
                         textAlign: TextAlign.center),
                   ),
                 )
@@ -201,7 +202,7 @@ class _PageProfilConnexionState extends State<PageProfilConnexion> {
                       blocageEnCours: _blocageEnCours,
                       onSuivi: _basculerSuivi,
                       onBloquer: _basculerBlocage,
-                      onAbonnes: () => _ouvrirListe('Abonnés',
+                      onAbonnes: () => _ouvrirListe(tr('Abonnés'),
                           () => widget.service.chargerAbonnes(profil.id)),
                       onAbonnements: () => _ouvrirListe('Abonnements',
                           () => widget.service.chargerAbonnements(profil.id)),
@@ -216,7 +217,7 @@ class _PageProfilConnexionState extends State<PageProfilConnexion> {
                         ),
                         const SizedBox(width: 8),
                         _Onglet(
-                          libelle: 'À propos',
+                          libelle: tr('À propos'),
                           actif: _onglet == 1,
                           onTap: () => setState(() => _onglet = 1),
                         ),
@@ -225,11 +226,11 @@ class _PageProfilConnexionState extends State<PageProfilConnexion> {
                     const SizedBox(height: 12),
                     if (_onglet == 0) ...[
                       if (_publications.isEmpty)
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.symmetric(vertical: 24),
                           child: Center(
                               child:
-                                  Text('Aucune publication pour le moment.')),
+                                  Text(tr('Aucune publication pour le moment.'))),
                         ),
                       for (final p in _publications) ...[
                         CartePublicationConnexion(
@@ -244,7 +245,7 @@ class _PageProfilConnexionState extends State<PageProfilConnexion> {
                         Center(
                           child: TextButton(
                             onPressed: _chargerPlus,
-                            child: const Text('Afficher plus'),
+                            child: Text(tr('Afficher plus')),
                           ),
                         ),
                     ] else
@@ -313,10 +314,10 @@ class _EnteteProfil extends StatelessWidget {
             alignment: WrapAlignment.center,
             children: [
               _Compteur(valeur: profil.nbPublications, libelle: 'Publications'),
-              _Compteur(valeur: profil.nbReactions, libelle: 'Réactions'),
+              _Compteur(valeur: profil.nbReactions, libelle: tr('Réactions')),
               _Compteur(
                   valeur: profil.nbAbonnes,
-                  libelle: 'Abonnés',
+                  libelle: tr('Abonnés'),
                   onTap: onAbonnes),
               _Compteur(
                   valeur: profil.nbAbonnements,
@@ -333,7 +334,7 @@ class _EnteteProfil extends StatelessWidget {
                 foregroundColor: PaletteNouvelle.bleuNuit,
               ),
               onPressed: suiviEnCours ? null : onSuivi,
-              child: Text(profil.suiviParMoi ? 'Suivi' : 'Suivre'),
+              child: Text(profil.suiviParMoi ? tr('Suivi') : tr('Suivre')),
             ),
             const SizedBox(height: 8),
             OutlinedButton(
@@ -342,7 +343,7 @@ class _EnteteProfil extends StatelessWidget {
                 side: const BorderSide(color: Colors.white54),
               ),
               onPressed: blocageEnCours ? null : onBloquer,
-              child: Text(profil.bloqueParMoi ? 'Débloquer' : 'Bloquer'),
+              child: Text(profil.bloqueParMoi ? tr('Débloquer') : 'Bloquer'),
             ),
           ],
         ],
@@ -407,12 +408,12 @@ class _APropos extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lignes = <(String, String)>[
-      if (profil.presentation.isNotEmpty) ('Présentation', profil.presentation),
+      if (profil.presentation.isNotEmpty) (tr('Présentation'), profil.presentation),
       if (profil.etablissementNom.isNotEmpty)
-        ('Établissement', profil.etablissementNom),
-      if (profil.fonction.isNotEmpty) ('Fonction', profil.fonction),
+        (tr('Établissement'), profil.etablissementNom),
+      if (profil.fonction.isNotEmpty) (tr('Fonction'), profil.fonction),
       if (profil.inscritLe != null)
-        ('Membre depuis', formaterDateConnexion(profil.inscritLe)),
+        (tr('Membre depuis'), formaterDateConnexion(profil.inscritLe)),
     ];
     return Container(
       padding: const EdgeInsets.all(16),
@@ -424,7 +425,7 @@ class _APropos extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (lignes.isEmpty) const Text('Aucune information pour le moment.'),
+          if (lignes.isEmpty) Text(tr('Aucune information pour le moment.')),
           for (final (titre, valeur) in lignes) ...[
             Text(titre,
                 style: const TextStyle(
@@ -466,9 +467,9 @@ class _FeuilleMembres extends StatelessWidget {
             ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 320),
               child: membres.isEmpty
-                  ? const Padding(
+                  ? Padding(
                       padding: EdgeInsets.symmetric(vertical: 16),
-                      child: Text('Personne pour le moment.'),
+                      child: Text(tr('Personne pour le moment.')),
                     )
                   : ListView(
                       shrinkWrap: true,

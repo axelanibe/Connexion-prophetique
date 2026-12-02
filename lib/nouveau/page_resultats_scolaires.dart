@@ -13,6 +13,7 @@ import 'grille.dart';
 import 'modeles_profil.dart';
 import 'modeles_t18.dart';
 import 'palette.dart';
+import '../i18n.dart';
 
 class PageMesResultatsScolaires extends StatefulWidget {
   const PageMesResultatsScolaires({super.key});
@@ -66,8 +67,7 @@ class _PageMesResultatsScolairesState
         Grille.basPage + MediaQuery.paddingOf(context).bottom,
       ),
       children: [
-        const Text(
-          'Mes résultats scolaires',
+        Text(tr('Mes résultats scolaires'),
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w700,
@@ -75,8 +75,7 @@ class _PageMesResultatsScolairesState
           ),
         ),
         const SizedBox(height: 4),
-        const Text(
-          'Mes moyennes par trimestre, pour moi seulement.',
+        Text(tr('Mes moyennes par trimestre, pour moi seulement.'),
           style: TextStyle(color: Colors.black54),
         ),
         const SizedBox(height: Grille.section),
@@ -85,7 +84,7 @@ class _PageMesResultatsScolairesState
         else if (_erreur)
           _Erreur(reessayer: _charger)
         else if (_suivis.isEmpty)
-          const _Vide('Aucun résultat scolaire.')
+          _Vide(tr('Aucun résultat scolaire.'))
         else
           for (final s in _suivis)
             Card(
@@ -145,11 +144,11 @@ class _Erreur extends StatelessWidget {
       color: Colors.white,
       margin: EdgeInsets.zero,
       child: ListTile(
-        title: const Text('Chargement impossible.'),
-        subtitle: const Text('Vérifiez votre connexion, puis réessayez.'),
+        title: Text(tr('Chargement impossible.')),
+        subtitle: Text(tr('Vérifiez votre connexion, puis réessayez.')),
         trailing: TextButton(
           onPressed: reessayer,
-          child: const Text('Réessayer'),
+          child: Text(tr('Réessayer')),
         ),
       ),
     );
@@ -216,27 +215,27 @@ class _PageBulletinState extends State<_PageBulletin> {
     final s = widget.suivi;
     final generale = _moyenneGenerale;
     final csv = construireCsv(
-      const ['Matière', 'Moyenne', 'Coefficient'],
+      [tr('Matière'), tr('Moyenne'), 'Coefficient'],
       [
         for (final m in _matieres) [m.matiere, m.moyenne, m.coefficient],
         [],
-        ['Moyenne générale', generale?.toStringAsFixed(2) ?? '', ''],
+        [tr('Moyenne générale'), generale?.toStringAsFixed(2) ?? '', ''],
         ['Rang', s.rang, ''],
-        ['Moyenne annuelle', s.moyenneAnnuelle, ''],
-        ['Classe', s.classeAffichee, ''],
-        ['Année scolaire', s.anneeScolaire, ''],
+        [tr('Moyenne annuelle'), s.moyenneAnnuelle, ''],
+        [tr('Classe'), s.classeAffichee, ''],
+        [tr('Année scolaire'), s.anneeScolaire, ''],
         [],
         ['Absences'],
-        ['Date', 'Motif', 'Justifiée'],
+        [tr('Date'), tr('Motif'), tr('Justifiée')],
         for (final a in _absences)
           [
             afficherDate(a.dateAbsence),
             a.motif ?? '',
-            a.justifiee ? 'Oui' : 'Non',
+            a.justifiee ? tr('Oui') : tr('Non'),
           ],
         [],
         ['Notes'],
-        ['Matière', 'Type', 'Note', 'Date', 'Coefficient'],
+        [tr('Matière'), tr('Type'), tr('Note'), tr('Date'), 'Coefficient'],
         for (final n in _notes)
           [
             n.matiere,
@@ -254,7 +253,7 @@ class _PageBulletinState extends State<_PageBulletin> {
     );
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Bulletin téléchargé.')),
+        SnackBar(content: Text(tr('Bulletin téléchargé.'))),
       );
     }
   }
@@ -267,7 +266,9 @@ class _PageBulletinState extends State<_PageBulletin> {
       backgroundColor: PaletteNouvelle.papier,
       appBar: AppBar(
         backgroundColor: Colors.white,
-        title: const Text('Bulletin'),
+        foregroundColor: PaletteNouvelle.bleuNuit,
+        title: const Text('Bulletin',
+            style: TextStyle(color: PaletteNouvelle.bleuNuit)),
       ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(
@@ -303,30 +304,30 @@ class _PageBulletinState extends State<_PageBulletin> {
               child: Column(
                 children: [
                   _LigneBulletin(
-                    'Trimestre 1',
-                    s.moyenneT1?.toString() ?? 'Non renseignée',
+                    tr('Trimestre 1'),
+                    s.moyenneT1?.toString() ?? tr('Non renseignée'),
                   ),
                   _LigneBulletin(
-                    'Trimestre 2',
-                    s.moyenneT2?.toString() ?? 'Non renseignée',
+                    tr('Trimestre 2'),
+                    s.moyenneT2?.toString() ?? tr('Non renseignée'),
                   ),
                   _LigneBulletin(
-                    'Trimestre 3',
-                    s.moyenneT3?.toString() ?? 'Non renseignée',
+                    tr('Trimestre 3'),
+                    s.moyenneT3?.toString() ?? tr('Non renseignée'),
                   ),
                   _LigneBulletin(
-                    'Moyenne annuelle',
-                    s.moyenneAnnuelle?.toString() ?? 'Non calculée',
+                    tr('Moyenne annuelle'),
+                    s.moyenneAnnuelle?.toString() ?? tr('Non calculée'),
                   ),
                   _LigneBulletin(
-                    'Moyenne générale',
+                    tr('Moyenne générale'),
                     generale == null
-                        ? 'Non calculée'
+                        ? tr('Non calculée')
                         : generale.toStringAsFixed(2),
                   ),
                   _LigneBulletin(
                     'Rang',
-                    s.rang?.toString() ?? 'Non renseigné',
+                    s.rang?.toString() ?? tr('Non renseigné'),
                   ),
                   if (s.examen)
                     _LigneBulletin(
@@ -338,8 +339,7 @@ class _PageBulletinState extends State<_PageBulletin> {
             ),
           ),
           const SizedBox(height: Grille.section),
-          const Text(
-            'Moyennes par matière',
+          Text(tr('Moyennes par matière'),
             style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w800,
@@ -350,7 +350,7 @@ class _PageBulletinState extends State<_PageBulletin> {
           if (!_charge)
             const Center(child: CircularProgressIndicator())
           else if (_matieres.isEmpty)
-            const _Vide('Aucune moyenne par matière.')
+            _Vide(tr('Aucune moyenne par matière.'))
           else
             for (final m in _matieres)
               Card(
@@ -383,7 +383,7 @@ class _PageBulletinState extends State<_PageBulletin> {
           if (!_charge)
             const Center(child: CircularProgressIndicator())
           else if (_absences.isEmpty)
-            const _Vide('Aucune absence.')
+            _Vide(tr('Aucune absence.'))
           else
             for (final a in _absences)
               Card(
@@ -393,7 +393,7 @@ class _PageBulletinState extends State<_PageBulletin> {
                   title: Text(afficherDate(a.dateAbsence)),
                   subtitle: Text(a.motif ?? ''),
                   trailing: Text(
-                    a.justifiee ? 'Justifiée' : 'Non justifiée',
+                    a.justifiee ? tr('Justifiée') : tr('Non justifiée'),
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -411,7 +411,7 @@ class _PageBulletinState extends State<_PageBulletin> {
           if (!_charge)
             const Center(child: CircularProgressIndicator())
           else if (_notes.isEmpty)
-            const _Vide('Aucune note.')
+            _Vide(tr('Aucune note.'))
           else
             for (final n in _notes)
               Card(
@@ -438,7 +438,7 @@ class _PageBulletinState extends State<_PageBulletin> {
             child: FilledButton.icon(
               onPressed: _telecharger,
               icon: const Icon(Icons.file_download_outlined, size: 18),
-              label: const Text('Télécharger le bulletin'),
+              label: Text(tr('Télécharger le bulletin')),
             ),
           ),
         ],

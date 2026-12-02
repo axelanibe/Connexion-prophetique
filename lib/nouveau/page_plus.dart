@@ -1,6 +1,7 @@
 // Page Plus de la nouvelle coquille, tranche T1, 26 nov. 2026.
 // Entrées dans l'ordre de la maquette. Les pages elles-mêmes
 // arrivent en T9, elles s'ouvrent en état neutre pour l'instant.
+import '../i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -9,13 +10,16 @@ import 'palette.dart';
 
 class _EntreePlus {
   const _EntreePlus(this.titre, this.icone, this.destination, {this.sousTitre});
+  /// Clé française, traduite par tr() à l'affichage seulement,
+  /// sinon la bascule de langue ne la retraduit pas.
   final String titre;
   final IconData icone;
   final DestinationNouvelle destination;
+  /// Clé française du sous-titre, même règle que [titre].
   final String? sousTitre;
 }
 
-const _entreesPlus = [
+final _entreesPlus = [
   _EntreePlus('Croissance spirituelle', LucideIcons.sprout, DestinationNouvelle.croissance),
   _EntreePlus('Galerie', LucideIcons.image, DestinationNouvelle.galerie),
   _EntreePlus('Mes fonctions', LucideIcons.briefcase, DestinationNouvelle.fonctions),
@@ -38,10 +42,10 @@ class PagePlus extends StatelessWidget {
     return ListView(
       padding: EdgeInsets.only(top: 8, bottom: 8 + MediaQuery.paddingOf(context).bottom),
       children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: Text(
-            'Plus',
+            tr('Plus'),
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w700,
@@ -51,9 +55,22 @@ class PagePlus extends StatelessWidget {
         ),
         for (final e in _entreesPlus)
           ListTile(
-            leading: Icon(e.icone, color: PaletteNouvelle.bleuNuit),
-            title: Text(e.titre),
-            subtitle: e.sousTitre == null ? null : Text(e.sousTitre!),
+            // Icône comme les lignes de l'Espace structure : trait
+            // fin or #B47B17 sur pastille gris bleu #EEF2F9, 36 px,
+            // bordure #E5E9F0.
+            leading: Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: const Color(0xFFEEF2F9),
+                border: Border.all(color: const Color(0xFFE5E9F0)),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(e.icone, color: const Color(0xFFB47B17), size: 18),
+            ),
+            title: Text(tr(e.titre)),
+            subtitle: e.sousTitre == null ? null : Text(tr(e.sousTitre!)),
             trailing: const Icon(LucideIcons.chevronRight, color: Colors.grey),
             onTap: () => onNaviguer(e.destination),
           ),

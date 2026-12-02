@@ -13,6 +13,7 @@ import '../api.dart';
 import 'modeles_t14.dart';
 import 'modeles_t18.dart';
 import 'modeles_t9.dart';
+import '../i18n.dart';
 
 /// Contrat du service T18, pour les pages et les tests.
 abstract class ServiceT18 {
@@ -36,6 +37,40 @@ abstract class ServiceT18 {
     String? waveTransactionId,
     String? moyen,
   });
+
+  /// Refus d'un paiement en attente, avec motif, lot scanner
+  /// 29 nov. 2026. La route existe, elle n'était branchée nulle part.
+  Future<bool> refuserPaiement(String id, {String? motif});
+
+  /// Réintégration d'un paiement refusé, lot scanner 29 nov. 2026.
+  Future<bool> reintegrerPaiement(String id);
+
+  /// Validation de tous les paiements en attente, un par un côté
+  /// serveur, lot scanner 29 nov. 2026. Renvoie les compteurs.
+  Future<Map<String, dynamic>?> toutValiderPaiements();
+
+  /// Fiche de l'inscrit au camp, depuis le pass scanné ou le
+  /// matricule, lot scanner 29 nov. 2026. Lecture seule.
+  Future<FicheCampEspeces?> resoudreCampEspeces(
+    String code, {
+    String? evenementId,
+  });
+
+  /// Encaissement espèces d'un versement de camp, lot scanner
+  /// 29 nov. 2026. Renvoie la réponse du serveur, référence incluse.
+  Future<Map<String, dynamic>?> encaisserCampEspeces({
+    required String code,
+    String? evenementId,
+    required bool total,
+  });
+
+  /// Encaissement espèces de la carte de membre, 1 000 FCFA,
+  /// lot scanner 29 nov. 2026.
+  Future<Map<String, dynamic>?> encaisserCarteEspeces(String matricule);
+
+  /// Reçu de caisse (facture PDF) d'un paiement confirmé, lot
+  /// scanner 29 nov. 2026. Lève ApiException, 409 avant validation.
+  Future<List<int>> telechargerRecu(String reference);
   Map<String, dynamic> get totauxPaiements;
   Future<void> chargerTotauxPaiements();
   int get nbEnLigne;
@@ -59,6 +94,7 @@ abstract class ServiceT18 {
     String? audience,
     DateTime? dateEvenement,
     String? lieuEvenement,
+    bool? inscriptionEnLigne,
     bool? notifier,
   });
 
@@ -72,6 +108,13 @@ abstract class ServiceT18 {
     String? lienAudio,
     String? etablissementId,
     DateTime? programmeeLe,
+    String? categorie,
+    String? audience,
+    bool? epingle,
+    bool? brouillon,
+    bool? notifier,
+    String? orateur,
+    String? duree,
   });
 
   /// Carte vidéo, correction de suivi 27 nov. 2026 : même
@@ -82,11 +125,21 @@ abstract class ServiceT18 {
     required String lienVideo,
     String? etablissementId,
     DateTime? programmeeLe,
+    String? miniatureId,
+    String? categorie,
+    String? audience,
+    bool? epingle,
+    bool? brouillon,
+    bool? notifier,
   });
 
   /// Téléversement d'un audio, renvoie l'identifiant du
   /// fichier, null en cas d'échec.
   Future<String?> televerserAudio(List<int> octets, String nomFichier);
+
+  /// Téléversement d'une capsule vidéo MP4, renvoie
+  /// l'identifiant du fichier, null en cas d'échec.
+  Future<String?> televerserVideo(List<int> octets, String nomFichier);
   Future<bool> modifierActualite(
     String id, {
     String? titre,
@@ -94,6 +147,13 @@ abstract class ServiceT18 {
     DateTime? programmeeLe,
     bool annulerProgrammation = false,
     bool? brouillon,
+    String? categorie,
+    String? audience,
+    bool? epingle,
+    bool? notifier,
+    DateTime? dateEvenement,
+    String? lieuEvenement,
+    String? imageId,
   });
   Future<bool> supprimerActualite(String id);
 
@@ -459,6 +519,88 @@ class ServiceT18Reel implements ServiceT18 {
   }
 
   @override
+  Future<bool> refuserPaiement(String id, {String? motif}) async {
+    try {
+      await _api.refuseAdminPayment(id, motif: motif);
+      await chargerPaiementsEnAttente();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> reintegrerPaiement(String id) async {
+    try {
+      await _api.reintegrerAdminPayment(id);
+      await chargerPaiementsEnAttente();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>?> toutValiderPaiements() async {
+    try {
+      final r = await _api.toutValiderAdmin();
+      await chargerPaiementsEnAttente();
+      await chargerTotauxPaiements();
+      return r;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<FicheCampEspeces?> resoudreCampEspeces(
+    String code, {
+    String? evenementId,
+  }) async {
+    try {
+      final j = await _api.resoudreCampEspeces(
+        code,
+        evenementId: evenementId,
+      );
+      return FicheCampEspeces.depuisJson(j);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>?> encaisserCampEspeces({
+    required String code,
+    String? evenementId,
+    required bool total,
+  }) async {
+    try {
+      return await _api.encaisserCampEspeces(
+        code: code,
+        evenementId: evenementId,
+        total: total,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>?> encaisserCarteEspeces(
+    String matricule,
+  ) async {
+    try {
+      return await _api.encaisserCarteEspeces(matricule);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<List<int>> telechargerRecu(String reference) =>
+      _api.downloadFactureAdmin(reference);
+
+  @override
   Map<String, dynamic> totauxPaiements = const {};
 
   @override
@@ -513,6 +655,7 @@ class ServiceT18Reel implements ServiceT18 {
     String? audience,
     DateTime? dateEvenement,
     String? lieuEvenement,
+    bool? inscriptionEnLigne,
     bool? notifier,
   }) async {
     try {
@@ -528,6 +671,7 @@ class ServiceT18Reel implements ServiceT18 {
         audience: audience,
         dateEvenement: dateEvenement,
         lieuEvenement: lieuEvenement,
+        inscriptionEnLigne: inscriptionEnLigne,
         notifier: notifier,
       );
       await chargerActualitesAdmin();
@@ -548,6 +692,13 @@ class ServiceT18Reel implements ServiceT18 {
     String? lienAudio,
     String? etablissementId,
     DateTime? programmeeLe,
+    String? categorie,
+    String? audience,
+    bool? epingle,
+    bool? brouillon,
+    bool? notifier,
+    String? orateur,
+    String? duree,
   }) async {
     try {
       await _api.createAnnonceAudio(
@@ -557,6 +708,13 @@ class ServiceT18Reel implements ServiceT18 {
         lienAudio: lienAudio,
         etablissementId: etablissementId,
         programmeeLe: programmeeLe,
+        categorie: categorie,
+        audience: audience,
+        epingle: epingle,
+        brouillon: brouillon,
+        notifier: notifier,
+        orateur: orateur,
+        duree: duree,
       );
       return true;
     } catch (_) {
@@ -574,6 +732,12 @@ class ServiceT18Reel implements ServiceT18 {
     required String lienVideo,
     String? etablissementId,
     DateTime? programmeeLe,
+    String? miniatureId,
+    String? categorie,
+    String? audience,
+    bool? epingle,
+    bool? brouillon,
+    bool? notifier,
   }) async {
     try {
       await _api.createCarteVideo(
@@ -582,6 +746,12 @@ class ServiceT18Reel implements ServiceT18 {
         lienVideo: lienVideo,
         etablissementId: etablissementId,
         programmeeLe: programmeeLe,
+        miniatureId: miniatureId,
+        categorie: categorie,
+        audience: audience,
+        epingle: epingle,
+        brouillon: brouillon,
+        notifier: notifier,
       );
       return true;
     } catch (_) {
@@ -600,6 +770,17 @@ class ServiceT18Reel implements ServiceT18 {
     }
   }
 
+  /// Téléversement d'une capsule vidéo MP4, renvoie
+  /// l'identifiant du fichier, null en cas d'échec.
+  @override
+  Future<String?> televerserVideo(List<int> octets, String nomFichier) async {
+    try {
+      return await _api.uploadVideo(bytes: octets, filename: nomFichier);
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   Future<bool> modifierActualite(
     String id, {
@@ -608,6 +789,13 @@ class ServiceT18Reel implements ServiceT18 {
     DateTime? programmeeLe,
     bool annulerProgrammation = false,
     bool? brouillon,
+    String? categorie,
+    String? audience,
+    bool? epingle,
+    bool? notifier,
+    DateTime? dateEvenement,
+    String? lieuEvenement,
+    String? imageId,
   }) async {
     try {
       await _api.updateActualite(
@@ -617,6 +805,13 @@ class ServiceT18Reel implements ServiceT18 {
         programmeeLe: programmeeLe,
         annulerProgrammation: annulerProgrammation,
         brouillon: brouillon,
+        categorie: categorie,
+        epingle: epingle,
+        audience: audience,
+        dateEvenement: dateEvenement,
+        lieuEvenement: lieuEvenement,
+        notifier: notifier,
+        imageId: imageId,
       );
       await chargerActualitesAdmin();
       return true;
@@ -1065,7 +1260,7 @@ class ServiceT18Reel implements ServiceT18 {
 
   @override
   String exporterMembresCsv(List<MembreAdmin> membres) => _csv([
-        ['Nom', 'Matricule', 'Fonction', 'Rôle', 'Établissement'],
+        [tr('Nom'), tr('Matricule'), tr('Fonction'), tr('Rôle'), tr('Établissement')],
         for (final m in membres)
           [
             m.nomComplet,
@@ -1078,7 +1273,7 @@ class ServiceT18Reel implements ServiceT18 {
 
   @override
   String exporterPaiementsCsv() => _csv([
-        ['Référence', 'Type', 'Montant FCFA', 'Statut', 'Moyen', 'Membre'],
+        [tr('Référence'), tr('Type'), tr('Montant FCFA'), tr('Statut'), tr('Moyen'), tr('Membre')],
         for (final p in paiementsTous)
           [
             p.reference,
@@ -1092,7 +1287,7 @@ class ServiceT18Reel implements ServiceT18 {
 
   @override
   String exporterPresencesCsv() => _csv([
-        ['Activité', 'Statut', 'Scanné le', 'Méthode', 'Scanné par'],
+        [tr('Activité'), tr('Statut'), tr('Scanné le'), tr('Méthode'), tr('Scanné par')],
         for (final p in presences)
           [
             p.activiteId,
@@ -1105,7 +1300,7 @@ class ServiceT18Reel implements ServiceT18 {
 
   @override
   String exporterInscriptionsCsv() => _csv([
-        ['Nom', 'Matricule', 'Inscrit le', 'Pass visible'],
+        [tr('Nom'), tr('Matricule'), tr('Inscrit le'), tr('Pass visible')],
         for (final i in inscriptionsCamp)
           [
             i.nomComplet,

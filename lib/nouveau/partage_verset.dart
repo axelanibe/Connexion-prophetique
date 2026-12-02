@@ -12,6 +12,7 @@ import 'package:share_plus/share_plus.dart';
 
 import 'page_accueil.dart' show VersetPriere;
 import 'palette.dart';
+import '../i18n.dart';
 
 /// Partage de la carte image du verset, en un toucher :
 /// la carte visuelle est capturée en PNG et partagée avec
@@ -86,7 +87,7 @@ class _DialoguePartageVersetState
         widget.verset,
         _cleFrontiere,
       );
-      if (!ok && mounted) _dire('Impossible de partager l’image du verset.');
+      if (!ok && mounted) _dire(tr('Impossible de partager l’image du verset.'));
     } finally {
       if (mounted) setState(() => _occupe = false);
     }
@@ -122,8 +123,8 @@ class _DialoguePartageVersetState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'PRIÈRE DU JOUR',
+                  Text(
+                    tr('PRIÈRE DU JOUR'),
                     style: TextStyle(
                       color: PaletteNouvelle.or,
                       fontSize: 12,
@@ -176,7 +177,7 @@ class _DialoguePartageVersetState
                 backgroundColor: PaletteNouvelle.bleuNuit,
               ),
               icon: const Icon(Icons.share_outlined, size: 18),
-              label: const Text('Partager l’image'),
+              label: Text(tr('Partager l’image')),
             ),
           ),
           const SizedBox(height: 8),
@@ -185,7 +186,7 @@ class _DialoguePartageVersetState
             child: OutlinedButton.icon(
               onPressed: _occupe ? null : _partagerTexte,
               icon: const Icon(Icons.text_fields_outlined, size: 18),
-              label: const Text('Partager le texte'),
+              label: Text(tr('Partager le texte')),
             ),
           ),
         ],

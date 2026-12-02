@@ -15,6 +15,7 @@ import '../appel_en_cours.dart';
 import '../app_models.dart';
 import '../audio.dart';
 import '../bible.dart';
+import '../i18n.dart';
 import '../models.dart';
 import '../push_notifications.dart';
 import '../services.dart';
@@ -26,6 +27,7 @@ import 'destinations.dart';
 import 'lecture_livre.dart';
 import 'modeles_connexion.dart';
 import 'modeles_messagerie.dart';
+import 'modeles_t18.dart';
 import 'page_a_propos.dart';
 import 'page_abonnement.dart';
 import 'page_accueil.dart';
@@ -58,6 +60,7 @@ import 'page_opportunite.dart';
 import 'page_parole.dart';
 import 'page_profil.dart';
 import 'page_election_membre.dart';
+import 'page_espace_admin.dart';
 import 'page_etablissements.dart';
 import 'page_structure.dart';
 import 'page_suivi.dart';
@@ -348,6 +351,42 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     setState(() => _activites = activitesDepuisEvenements(lignes));
   }
 
+  /// Ajout d'un camp depuis l'accueil, même formulaire que
+  /// l'Espace structure. Après enregistrement, l'accueil
+  /// recharge ses activités.
+  Future<void> _ajouterCamp(BuildContext context) async {
+    final ok = await formulaireCamp(context, _serviceT18);
+    if (ok && mounted) await _chargerActivites();
+  }
+
+  /// Modification d'un camp depuis l'accueil ou l'onglet
+  /// Camps, formulaire pré-rempli avec l'activité.
+  Future<void> _modifierCamp(
+    BuildContext context,
+    ActiviteAVenir activite,
+  ) async {
+    final ok = await formulaireCamp(
+      context,
+      _serviceT18,
+      camp: _evenementAdminDe(activite),
+    );
+    if (ok && mounted) await _chargerActivites();
+  }
+
+  /// Activité de l'accueil vers le camp du formulaire.
+  EvenementAdmin _evenementAdminDe(ActiviteAVenir a) => EvenementAdmin(
+        id: a.evenementId,
+        nom: a.titre,
+        dateDebut: a.dateDebut,
+        dateFin: a.dateFin,
+        datesTexte: a.datesTexte,
+        imageId: a.imageId.isEmpty ? null : a.imageId,
+        lieu: a.lieu,
+        tarifFcfa: a.tarifFcfa,
+        inscrits: a.inscrits,
+        estKairos: a.estKairos,
+      );
+
   void _allerAccueil() => _cleCoquille.currentState?.allerAccueil();
 
   /// Profil ouvert depuis les notifications de la cloche.
@@ -510,14 +549,6 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     );
   }
 
-  void _ouvrirTemoignages() {
-    setState(() {
-      _filtreConnexion = FiltreConnexion.temoignages;
-      _cleConnexion++;
-    });
-    _allerOnglet(2);
-  }
-
   void _ouvrirAssistant() {
     final prenom = (widget.membre?.name ?? '').split(' ').firstOrNull ?? '';
     showModalBottomSheet<void>(
@@ -529,6 +560,22 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       builder: (_) => FeuilleAssistant(
         service: _serviceAssistant,
         prenomMembre: prenom.isEmpty ? null : prenom,
+        cotisationChargee: _etatCotisation.chargee,
+        cotisationPayee: _etatCotisation.payee,
+        cotisationEnAttente: _etatCotisation.enAttente,
+        activites: _activites,
+        onPayerCotisation: _payerCotisation,
+        // Rappel, 2 déc. 2026 : le bouton « Voir » d'un
+        // événement cité ferme la feuille, puis ouvre
+        // l'onglet Camps sur cet événement, même patron que
+        // les cartes d'Activités à venir de l'accueil. La
+        // fiche du camp tranche elle-même, inscription,
+        // badge ou versement, jamais d'inscription directe.
+        onVoirActivite: (a) {
+          Navigator.of(context).pop();
+          setState(() => _campOuvertId = a.evenementId);
+          _ouvrirDestination(DestinationNouvelle.camps);
+        },
       ),
     );
   }
@@ -567,16 +614,17 @@ class _RacineNouvelleState extends State<RacineNouvelle>
         onGererQuestionsQuiz: () =>
             gererQuestionsQuiz(context, onChange: _chargerQuizAjoutes),
         onStructure: () => _ouvrirDestination(DestinationNouvelle.structure),
-        onTemoignages: _ouvrirTemoignages,
+        onChainePriere: () =>
+            _ouvrirDestination(DestinationNouvelle.chainePriere),
         onCotisations: () =>
             _ouvrirDestination(DestinationNouvelle.cotisations),
         onParoleVivante: () =>
             _ouvrirDestination(DestinationNouvelle.paroleVivante),
-        cotisationChargee: _etatCotisation.chargee,
-        cotisationPayee: _etatCotisation.payee,
-        cotisationEnAttente: _etatCotisation.enAttente,
-        onPayerCotisation: _payerCotisation,
         onVoirCamps: () => _ouvrirDestination(DestinationNouvelle.camps),
+        campsEstAdmin:
+            api.role == 'admin_general' || api.role == 'admin_etablissement',
+        onAjouterCamp: () => _ajouterCamp(context),
+        onModifierCamp: (a) => _modifierCamp(context, a),
         activites: [
           for (final a in _activites)
             a.avecTap(() {
@@ -596,6 +644,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       messagerie: PageMessagerie(
         service: _serviceMessagerie,
         onRetour: _allerAccueil,
+        role: api.role,
       ),
       // Correctif global, 27 nov. 2026 : la cloche ouvre les
       // notifications, dont la cotisation soldée, avec son détail.
@@ -632,6 +681,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       ),
       bible: PageBibleNouvelle(
         service: _serviceBible,
+        lang: currentLang,
         livreInitial: _bibleLivre,
         chapitreInitial: _bibleChapitre,
       ),
@@ -655,7 +705,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
             _ouvrirDestination(DestinationNouvelle.cotisations),
       ),
       chainePriere: PageChainePriere(service: _serviceT9),
-      suivi: PageSuivi(service: _serviceT9),
+      suivi: PageParrainagePrieres(service: _serviceT9),
       opportunite: PageOpportunite(service: _serviceT9),
       documents: PageDocuments(
         service: _serviceT9,
@@ -740,6 +790,9 @@ class _RacineNouvelleState extends State<RacineNouvelle>
         evenementInitialId: _campOuvertId,
         onInitialConsomme: () => _campOuvertId = null,
         onVoirBadge: () => _ouvrirDestination(DestinationNouvelle.galerie),
+        campsEstAdmin:
+            api.role == 'admin_general' || api.role == 'admin_etablissement',
+        onModifierCamp: (a) => _modifierCamp(context, a),
       ),
       donEntraide: const PageDonEntraide(),
       demarche: const PageDemarches(),

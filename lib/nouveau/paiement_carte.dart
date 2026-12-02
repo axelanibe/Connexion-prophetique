@@ -25,6 +25,7 @@ import '../api.dart';
 import 'page_verification_paiement.dart';
 import 'palette.dart';
 import 'grille.dart';
+import '../i18n.dart';
 
 /// Montant unique de la carte de membre, imposé par le serveur.
 const int kMontantCarteFcfa = 1000;
@@ -95,7 +96,7 @@ class MoyenPaiementCarte {
   }
 }
 
-const moyensPaiementCarte = <MoyenPaiementCarte>[
+final moyensPaiementCarte = <MoyenPaiementCarte>[
   MoyenPaiementCarte(
       id: 'wave',
       label: 'Wave',
@@ -113,7 +114,7 @@ const moyensPaiementCarte = <MoyenPaiementCarte>[
       disponible: false),
   MoyenPaiementCarte(
       id: 'cinetpay',
-      label: 'Carte bancaire',
+      label: tr('Carte bancaire'),
       icone: LucideIcons.creditCard,
       disponible: false),
 ];
@@ -218,8 +219,8 @@ class _FeuillePaiementCarteState extends State<_FeuillePaiementCarte> {
                               PaletteNouvelle.or.withValues(alpha: 0.20),
                           borderRadius: BorderRadius.circular(20),
                         ),
-                        child: const Text(
-                          'Activation membre',
+                        child: Text(
+                          tr('Activation membre'),
                           style: TextStyle(
                             color: PaletteNouvelle.bleuNuit,
                             fontSize: 10,
@@ -229,16 +230,16 @@ class _FeuillePaiementCarteState extends State<_FeuillePaiementCarte> {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      const Text(
-                        'Créer ma carte membre',
+                      Text(
+                        tr('Créer ma carte membre'),
                         style: TextStyle(
                           color: PaletteNouvelle.bleuNuit,
                           fontSize: 20,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
-                      const Text(
-                        'Émission officielle avec identifiant unique et QR code.',
+                      Text(
+                        tr('Émission officielle avec identifiant unique et QR code.'),
                         style: TextStyle(color: Colors.grey, fontSize: 12),
                       ),
                     ],
@@ -265,7 +266,7 @@ class _FeuillePaiementCarteState extends State<_FeuillePaiementCarte> {
                       children: [
                         Text(
                           widget.nomMembre.isEmpty
-                              ? 'Carte de membre'
+                              ? tr('Carte de membre')
                               : widget.nomMembre,
                           style: const TextStyle(
                             color: PaletteNouvelle.bleuNuit,
@@ -273,8 +274,8 @@ class _FeuillePaiementCarteState extends State<_FeuillePaiementCarte> {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const Text(
-                          'Frais de création de carte • Sans abonnement',
+                        Text(
+                          tr('Frais de création de carte • Sans abonnement'),
                           style: TextStyle(color: Colors.grey, fontSize: 11),
                         ),
                       ],
@@ -300,8 +301,8 @@ class _FeuillePaiementCarteState extends State<_FeuillePaiementCarte> {
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
-              'Moyen de paiement',
+            Text(
+              tr('Moyen de paiement'),
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
@@ -419,8 +420,8 @@ class _TuileMoyen extends StatelessWidget {
                     ),
                   ),
                   if (!moyen.disponible)
-                    const Text(
-                      'Bientôt',
+                    Text(
+                      tr('Bientôt'),
                       style: TextStyle(
                         color: PaletteNouvelle.orFonce,
                         fontSize: 10,
@@ -451,7 +452,7 @@ Future<String?> payerCarte(BuildContext c, {String nomMembre = ''}) async {
   }
 
   if (!api.isConnected) {
-    dire('Serveur injoignable. Vérifiez votre connexion, puis réessayez.');
+    dire(tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez.'));
     return null;
   }
   var moyens = moyensPaiementCarte;
@@ -474,7 +475,7 @@ Future<String?> payerCarte(BuildContext c, {String nomMembre = ''}) async {
     reference = null;
   }
   if (reference == null) {
-    dire('Demande impossible pour le moment. Réessaie plus tard.');
+    dire(tr('Demande impossible pour le moment. Réessaie plus tard.'));
     return null;
   }
   String? url;
@@ -483,16 +484,16 @@ Future<String?> payerCarte(BuildContext c, {String nomMembre = ''}) async {
     url = (paye['url'] ?? '').toString();
     if (url.isEmpty) url = null;
   } catch (_) {
-    dire('Paiement impossible pour le moment. Réessaie plus tard.');
+    dire(tr('Paiement impossible pour le moment. Réessaie plus tard.'));
     return reference;
   }
   if (url != null) {
     final ok = await ouvrirUrlPaiement(url);
     if (!ok && c.mounted) {
-      dire('Impossible d’ouvrir la page de paiement. Vérifiez votre connexion.');
+      dire(tr('Impossible d’ouvrir la page de paiement. Vérifiez votre connexion.'));
     }
   } else if (method == 'mtn' && c.mounted) {
-    dire('Validez le paiement sur votre téléphone MTN MoMo.');
+    dire(tr('Validez le paiement sur votre téléphone MTN MoMo.'));
   }
   if (!c.mounted) return reference;
   await Navigator.of(c).push(
@@ -525,7 +526,7 @@ Future<String?> payerCotisation(BuildContext c, {String nomMembre = ''}) async {
   }
 
   if (!api.isConnected) {
-    dire('Serveur injoignable. Vérifiez votre connexion, puis réessayez.');
+    dire(tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez.'));
     return null;
   }
   var moyens = moyensPaiementCarte;
@@ -548,7 +549,7 @@ Future<String?> payerCotisation(BuildContext c, {String nomMembre = ''}) async {
     reference = null;
   }
   if (reference == null) {
-    dire('Demande impossible pour le moment. Réessaie plus tard.');
+    dire(tr('Demande impossible pour le moment. Réessaie plus tard.'));
     return null;
   }
   String? url;
@@ -557,16 +558,16 @@ Future<String?> payerCotisation(BuildContext c, {String nomMembre = ''}) async {
     url = (paye['url'] ?? '').toString();
     if (url.isEmpty) url = null;
   } catch (_) {
-    dire('Paiement impossible pour le moment. Réessaie plus tard.');
+    dire(tr('Paiement impossible pour le moment. Réessaie plus tard.'));
     return reference;
   }
   if (url != null) {
     final ok = await ouvrirUrlPaiement(url);
     if (!ok && c.mounted) {
-      dire('Impossible d’ouvrir la page de paiement. Vérifiez votre connexion.');
+      dire(tr('Impossible d’ouvrir la page de paiement. Vérifiez votre connexion.'));
     }
   } else if (method == 'mtn' && c.mounted) {
-    dire('Validez le paiement sur votre téléphone MTN MoMo.');
+    dire(tr('Validez le paiement sur votre téléphone MTN MoMo.'));
   }
   if (!c.mounted) return reference;
   await Navigator.of(c).push(

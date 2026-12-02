@@ -16,6 +16,7 @@ import 'avatar_membre.dart';
 import 'modeles_profil.dart';
 import 'palette.dart';
 import 'service_profil.dart';
+import '../i18n.dart';
 
 class PageMonProfilNouvelle extends StatefulWidget {
   const PageMonProfilNouvelle({
@@ -131,9 +132,9 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
     if (!mounted) return;
     if (ok) {
       setState(() {});
-      _dire('Photo mise à jour.');
+      _dire(tr('Photo mise à jour.'));
     } else {
-      _dire('Photo non enregistrée, vérifiez votre connexion.');
+      _dire(tr('Photo non enregistrée, vérifiez votre connexion.'));
     }
   }
 
@@ -158,7 +159,7 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
         await _service.demanderChangementEmail(nouvelEmail);
     if (!mounted) return false;
     if (!envoye) {
-      _dire('Envoi impossible pour le moment. Vérifie l’adresse, puis réessaie.');
+      _dire(tr('Envoi impossible pour le moment. Vérifie l’adresse, puis réessaie.'));
       return false;
     }
     var code = '';
@@ -177,7 +178,7 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Vérifie ton nouvel e-mail',
+              Text(tr('Vérifie ton nouvel e-mail'),
                   style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
@@ -190,7 +191,7 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
                 keyboardType: TextInputType.number,
                 maxLength: 6,
                 onChanged: (v) => code = v,
-                decoration: _dec(hint: 'Code à 6 chiffres'),
+                decoration: _dec(hint: tr('Code à 6 chiffres')),
               ),
               if (erreur.isNotEmpty)
                 Padding(
@@ -212,10 +213,10 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
                       Navigator.pop(ctx, true);
                     } else {
                       setS(() =>
-                          erreur = 'Code invalide ou expiré. Vérifie le code reçu.');
+                          erreur = tr('Code invalide ou expiré. Vérifie le code reçu.'));
                     }
                   },
-                  child: const Text('Confirmer'),
+                  child: Text(tr('Confirmer')),
                 ),
               ),
             ],
@@ -225,7 +226,7 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
     );
     if (confirme == true && mounted) {
       setState(() {});
-      _dire('E-mail modifié.');
+      _dire(tr('E-mail modifié.'));
       return true;
     }
     return false;
@@ -259,11 +260,11 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
       if (!mounted) return;
       setState(() {});
       if (!resultat.reussi) {
-        _dire('Certains champs n’ont pas pu être envoyés au serveur.');
+        _dire(tr('Certains champs n’ont pas pu être envoyés au serveur.'));
       } else if (resultat.gardeLocalSeulement) {
-        _dire('Informations mises à jour. Nom ou ville gardés sur cet appareil seulement.');
+        _dire(tr('Informations mises à jour. Nom ou ville gardés sur cet appareil seulement.'));
       } else {
-        _dire('Informations mises à jour.');
+        _dire(tr('Informations mises à jour.'));
       }
     } finally {
       if (mounted) setState(() => _enregistrement = false);
@@ -306,8 +307,8 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
     }
     final m = _service.membre;
     if (m == null) {
-      return const Center(
-          child: Text('Connectez-vous pour voir votre profil.'));
+      return Center(
+          child: Text(tr('Connectez-vous pour voir votre profil.')));
     }
     _remplir();
     final etabs = <String>{
@@ -335,7 +336,7 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
               onPressed: widget.onRetourCarte,
               icon: const Icon(Icons.arrow_back,
                   color: PaletteNouvelle.bleuNuit),
-              label: const Text('Retour vers la carte',
+              label: Text(tr('Retour vers la carte'),
                   style: TextStyle(color: PaletteNouvelle.bleuNuit)),
             ),
           ),
@@ -348,7 +349,7 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
                 onPressed: _changerPhoto,
                 icon: const Icon(Icons.photo_camera_outlined,
                     color: PaletteNouvelle.bleuNuit),
-                label: const Text('Changer la photo',
+                label: Text(tr('Changer la photo'),
                     style: TextStyle(color: PaletteNouvelle.bleuNuit)),
               ),
             ],
@@ -356,17 +357,17 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
         ),
         const SizedBox(height: 8),
         _champ(
-            'Nom',
+            tr('Nom'),
             TextField(
                 key: const ValueKey('champNom'),
                 controller: _nom,
-                decoration: _dec(hint: 'Nom et prénom'))),
+                decoration: _dec(hint: tr('Nom et prénom')))),
         _champ(
-          'Établissement',
+          tr('Établissement'),
           _service.etablissements.isEmpty
               ? TextField(
                   controller: _etabTexte,
-                  decoration: _dec(hint: 'Établissement'))
+                  decoration: _dec(hint: tr('Établissement')))
               : DropdownButtonFormField<String>(
                   value: _etab,
                   items: [
@@ -378,7 +379,7 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
                 ),
         ),
         _champ(
-          'Fonction',
+          tr('Fonction'),
           DropdownButtonFormField<String>(
             value: _fonction,
             items: [
@@ -390,7 +391,7 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
           ),
         ),
         _champ(
-          'Date de naissance',
+          tr('Date de naissance'),
           InkWell(
             key: const ValueKey('champNaissance'),
             onTap: _choisirNaissance,
@@ -398,7 +399,7 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
               decoration: _dec(),
               child: Text(
                 _naissance == null
-                    ? 'À renseigner'
+                    ? tr('À renseigner')
                     : afficherDate(_naissance!),
                 style: TextStyle(
                     color: _naissance == null
@@ -409,23 +410,23 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
           ),
         ),
         _champ(
-            'Téléphone',
+            tr('Téléphone'),
             TextField(
                 controller: _telephone,
                 keyboardType: TextInputType.phone,
-                decoration: _dec(hint: 'Numéro de téléphone'))),
+                decoration: _dec(hint: tr('Numéro de téléphone')))),
         _champ(
-            'E-mail',
+            tr('E-mail'),
             TextField(
                 controller: _email,
                 keyboardType: TextInputType.emailAddress,
-                decoration: _dec(hint: 'Adresse e-mail'))),
+                decoration: _dec(hint: tr('Adresse e-mail')))),
         _champ(
-            'Ville de résidence',
+            tr('Ville de résidence'),
             TextField(
                 controller: _ville, decoration: _dec(hint: 'Ville'))),
         _champ(
-          'Pays de résidence',
+          tr('Pays de résidence'),
           DropdownButtonFormField<String>(
             value: _pays,
             items: [
@@ -442,13 +443,13 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
             backgroundColor: PaletteNouvelle.bleuNuit,
             padding: const EdgeInsets.symmetric(vertical: 14),
           ),
-          child: Text(_enregistrement ? 'Enregistrement…' : 'Enregistrer'),
+          child: Text(_enregistrement ? tr('Enregistrement…') : tr('Enregistrer')),
         ),
         const SizedBox(height: 12),
         OutlinedButton(
           key: const ValueKey('boutonCarte'),
           onPressed: widget.onVoirCarte,
-          child: const Text('Ma carte',
+          child: Text(tr('Ma carte'),
               style: TextStyle(color: PaletteNouvelle.bleuNuit)),
         ),
       ],

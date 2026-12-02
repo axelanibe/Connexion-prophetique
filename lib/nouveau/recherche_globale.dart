@@ -17,6 +17,7 @@ import 'modeles_connexion.dart';
 import 'modeles_librairie.dart';
 import 'page_profil_connexion.dart';
 import 'palette.dart';
+import '../i18n.dart';
 
 class PageRechercheGlobale extends StatefulWidget {
   const PageRechercheGlobale({
@@ -140,8 +141,8 @@ class _PageRechercheGlobaleState extends State<PageRechercheGlobale> {
           controller: _recherche,
           autofocus: true,
           onChanged: _surRequete,
-          decoration: const InputDecoration(
-            hintText: 'Rechercher',
+          decoration: InputDecoration(
+            hintText: tr('Rechercher'),
             border: InputBorder.none,
           ),
         ),
@@ -149,14 +150,14 @@ class _PageRechercheGlobaleState extends State<PageRechercheGlobale> {
       body: _charge
           ? const Center(child: CircularProgressIndicator())
           : vide
-              ? const Center(
-                  child: Text('Livres, membres, versets et actualités.'))
+              ? Center(
+                  child: Text(tr('Livres, membres, versets et actualités.')))
               : ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
                     if (_livresFiltres.isNotEmpty)
                       _Section(
-                        titre: 'Livres',
+                        titre: tr('Livres'),
                         enfants: [
                           for (final livre in _livresFiltres)
                             ListTile(
@@ -169,7 +170,7 @@ class _PageRechercheGlobaleState extends State<PageRechercheGlobale> {
                       ),
                     if (_membres.isNotEmpty)
                       _Section(
-                        titre: 'Membres',
+                        titre: tr('Membres'),
                         enfants: [
                           for (final membre in _membres)
                             ListTile(
@@ -213,7 +214,7 @@ class _PageRechercheGlobaleState extends State<PageRechercheGlobale> {
                       ),
                     if (_actualitesFiltrees.isNotEmpty)
                       _Section(
-                        titre: 'Actualités',
+                        titre: tr('Actualités'),
                         enfants: [
                           for (final actu in _actualitesFiltrees)
                             ListTile(
@@ -231,9 +232,9 @@ class _PageRechercheGlobaleState extends State<PageRechercheGlobale> {
                         _membres.isEmpty &&
                         _versets.isEmpty &&
                         _actualitesFiltrees.isEmpty)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.only(top: 32),
-                        child: Text('Aucun résultat.',
+                        child: Text(tr('Aucun résultat.'),
                             textAlign: TextAlign.center),
                       ),
                   ],

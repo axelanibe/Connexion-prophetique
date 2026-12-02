@@ -5,6 +5,7 @@
 // d'une lecture, règle d'or read-heavy.
 import '../api.dart';
 import 'modeles_compta.dart';
+import '../i18n.dart';
 
 List<Map<String, dynamic>> _items(dynamic data) {
   if (data is List) {
@@ -500,46 +501,46 @@ class ServiceComptaReel implements ServiceCompta {
             : const <String, dynamic>{};
         return [
           ComptaEtatLigne(
-              libelle: 'Trésorerie et actif',
+              libelle: tr('Trésorerie et actif'),
               montantMinor: entier(actif['total'])),
           ComptaEtatLigne(
               libelle: 'Fonds associatifs',
               montantMinor: entier(passif['fonds_associatifs'])),
           ComptaEtatLigne(
-              libelle: 'Dettes à court terme',
+              libelle: tr('Dettes à court terme'),
               montantMinor: entier(passif['dettes'])),
           ComptaEtatLigne(
-              libelle: 'Excédent de la période',
+              libelle: tr('Excédent de la période'),
               montantMinor: entier(passif['excedent_periode'])),
           ComptaEtatLigne(
-              libelle: 'Total passif et actif net',
+              libelle: tr('Total passif et actif net'),
               montantMinor: entier(passif['total'])),
         ];
       case 'resultat':
         return [
           ComptaEtatLigne(
-              libelle: 'Produits, dons et cotisations',
+              libelle: tr('Produits, dons et cotisations'),
               montantMinor: entier(data['produits_minor'])),
           ComptaEtatLigne(
               libelle: 'Charges',
               montantMinor: entier(data['charges_minor'])),
           ComptaEtatLigne(
-              libelle: 'Excédent de la période',
+              libelle: tr('Excédent de la période'),
               montantMinor: entier(data['excedent_minor'])),
         ];
       case 'tresorerie':
         return [
           ComptaEtatLigne(
-              libelle: "Entrées d'exploitation",
+              libelle: tr("Entrées d'exploitation"),
               montantMinor: entier(data['entrees_exploitation_minor'])),
           ComptaEtatLigne(
-              libelle: "Sorties d'exploitation",
+              libelle: tr("Sorties d'exploitation"),
               montantMinor: entier(data['sorties_exploitation_minor'])),
           ComptaEtatLigne(
               libelle: 'Variation nette',
               montantMinor: entier(data['variation_nette_minor'])),
           ComptaEtatLigne(
-              libelle: 'Solde de clôture',
+              libelle: tr('Solde de clôture'),
               montantMinor: entier(data['solde_cloture_minor'])),
         ];
       default:
@@ -579,15 +580,15 @@ class ServiceComptaReel implements ServiceCompta {
           }
         }
       }
-      return 'Selon taux du jour';
+      return tr('Selon taux du jour');
     }
 
-    const roles = {
-      'XOF': 'Devise par défaut des opérations',
-      'CAD': 'Devise de référence, bilans consolidés',
-      'USD': 'Devise acceptée en opération',
-      'EUR': 'Devise acceptée en opération',
-      'XAF': 'Devise acceptée en opération',
+    final roles = {
+      'XOF': tr('Devise par défaut des opérations'),
+      'CAD': tr('Devise de référence, bilans consolidés'),
+      'USD': tr('Devise acceptée en opération'),
+      'EUR': tr('Devise acceptée en opération'),
+      'XAF': tr('Devise acceptée en opération'),
     };
     return [
       for (final code in ['XOF', 'CAD', 'USD', 'EUR', 'XAF'])

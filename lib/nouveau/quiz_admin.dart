@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import 'palette.dart';
 import 'quiz_ajoutes.dart';
+import '../i18n.dart';
 
 /// Ajouter une question, administrateur général seulement.
 /// La feuille valide comme l'ancienne version, puis appelle
@@ -47,8 +48,8 @@ Future<void> gererQuestionsQuiz(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Questions ajoutées',
+          Text(
+            tr('Questions ajoutées'),
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w800,
@@ -56,13 +57,13 @@ Future<void> gererQuestionsQuiz(
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
-            'Seules les questions ajoutées par la structure apparaissent ici. Les questions de la banque ne sont jamais modifiées.',
+          Text(
+            tr('Seules les questions ajoutées par la structure apparaissent ici. Les questions de la banque ne sont jamais modifiées.'),
             style: TextStyle(color: Colors.grey, fontSize: 14),
           ),
           const SizedBox(height: 12),
           if (questions.isEmpty)
-            const Text('Aucune question ajoutée pour le moment.')
+            Text(tr('Aucune question ajoutée pour le moment.'))
           else
             SizedBox(
               height: MediaQuery.of(ctx).size.height * 0.6,
@@ -90,18 +91,18 @@ Future<void> gererQuestionsQuiz(
                           final confirmer = await showDialog<bool>(
                             context: ctx,
                             builder: (dctx) => AlertDialog(
-                              title: const Text('Supprimer la question ?'),
+                              title: Text(tr('Supprimer la question ?')),
                               content: Text(q.question),
                               actions: [
                                 TextButton(
                                   onPressed: () =>
                                       Navigator.of(dctx).pop(false),
-                                  child: const Text('Annuler'),
+                                  child: Text(tr('Annuler')),
                                 ),
                                 FilledButton(
                                   onPressed: () =>
                                       Navigator.of(dctx).pop(true),
-                                  child: const Text('Supprimer'),
+                                  child: Text(tr('Supprimer')),
                                 ),
                               ],
                             ),
@@ -112,14 +113,14 @@ Future<void> gererQuestionsQuiz(
                           onChange();
                         }
                       },
-                      itemBuilder: (_) => const [
+                      itemBuilder: (_) => [
                         PopupMenuItem(
                           value: 'modifier',
-                          child: Text('Modifier'),
+                          child: Text(tr('Modifier')),
                         ),
                         PopupMenuItem(
                           value: 'supprimer',
-                          child: Text('Supprimer'),
+                          child: Text(tr('Supprimer')),
                         ),
                       ],
                     ),
@@ -178,8 +179,8 @@ Future<QuestionQuizAjoutee?> _feuilleQuestion(
             children: [
               Text(
                 existante == null
-                    ? 'Nouvelle question'
-                    : 'Modifier la question',
+                    ? tr('Nouvelle question')
+                    : tr('Modifier la question'),
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
@@ -187,11 +188,11 @@ Future<QuestionQuizAjoutee?> _feuilleQuestion(
                 ),
               ),
               const SizedBox(height: 12),
-              _Champ(controller: personnage, label: 'Personnage'),
+              _Champ(controller: personnage, label: tr('Personnage')),
               const SizedBox(height: 8),
               _Champ(
                 controller: question,
-                label: 'Question',
+                label: tr('Question'),
                 lignes: 2,
               ),
               const SizedBox(height: 8),
@@ -204,17 +205,17 @@ Future<QuestionQuizAjoutee?> _feuilleQuestion(
               ],
               _Champ(
                 controller: bonneReponse,
-                label: 'Bonne réponse (A, B, C ou D)',
+                label: tr('Bonne réponse (A, B, C ou D)'),
               ),
               const SizedBox(height: 8),
               _Champ(
                 controller: reference,
-                label: 'Référence du verset',
+                label: tr('Référence du verset'),
               ),
               const SizedBox(height: 8),
               _Champ(
                 controller: explication,
-                label: 'Courte explication (facultative)',
+                label: tr('Courte explication (facultative)'),
                 lignes: 2,
               ),
               if (erreur.isNotEmpty) ...[
@@ -258,7 +259,7 @@ Future<QuestionQuizAjoutee?> _feuilleQuestion(
                     );
                   },
                   child: Text(
-                    existante == null ? 'Ajouter' : 'Enregistrer',
+                    existante == null ? tr('Ajouter') : tr('Enregistrer'),
                   ),
                 ),
               ),

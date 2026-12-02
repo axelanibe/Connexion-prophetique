@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models.dart' show Quiz, QuizQuestion;
+import '../i18n.dart';
 
 /// Une question ajoutée par la structure : personnage,
 /// question, quatre choix, bonne réponse, référence du
@@ -88,14 +89,14 @@ String? validerQuestionQuizAjoutee({
   required List<String> choix,
   required String bonneReponse,
 }) {
-  if (personnage.trim().isEmpty) return 'Indiquez le personnage.';
-  if (question.trim().isEmpty) return 'Indiquez la question.';
+  if (personnage.trim().isEmpty) return tr('Indiquez le personnage.');
+  if (question.trim().isEmpty) return tr('Indiquez la question.');
   if (choix.length < 4 || choix.any((c) => c.trim().isEmpty)) {
-    return 'Indiquez les quatre choix.';
+    return tr('Indiquez les quatre choix.');
   }
   final lettre = bonneReponse.trim().toUpperCase();
   if (lettre.length != 1 || 'ABCD'.indexOf(lettre) < 0) {
-    return 'La bonne réponse doit être A, B, C ou D.';
+    return tr('La bonne réponse doit être A, B, C ou D.');
   }
   return null;
 }

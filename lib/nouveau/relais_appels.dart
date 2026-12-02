@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../appels_screens.dart' deferred as appels;
+import '../i18n.dart';
 
 /// Ouvre l'écran d'appel sortant, construit par l'appelant.
 /// Défaut : pousser la page sur le navigateur courant.
@@ -51,23 +52,23 @@ Future<void> expliquerAutorisationsRefusees(
   await showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text(video ? 'Micro ou caméra refusé' : 'Micro refusé'),
+      title: Text(video ? tr('Micro ou caméra refusé') : tr('Micro refusé')),
       content: Text(
         video
-            ? 'Pour appeler en vidéo, autorise le micro et la caméra dans les réglages de ton téléphone, puis reviens ici.'
-            : 'Pour appeler, autorise le micro dans les réglages de ton téléphone, puis reviens ici.',
+            ? tr('Pour appeler en vidéo, autorise le micro et la caméra dans les réglages de ton téléphone, puis reviens ici.')
+            : tr('Pour appeler, autorise le micro dans les réglages de ton téléphone, puis reviens ici.'),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Fermer'),
+          child: Text(tr('Fermer')),
         ),
         FilledButton(
           onPressed: () {
             Navigator.of(context).pop();
             openAppSettings();
           },
-          child: const Text('Ouvrir les réglages'),
+          child: Text(tr('Ouvrir les réglages')),
         ),
       ],
     ),

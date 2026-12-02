@@ -6,6 +6,7 @@
 // et Se déconnecter. Les données du membre viennent de la session.
 import 'dart:math' as math;
 
+import '../i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -30,7 +31,7 @@ class BadgeCarteEnAttente extends StatelessWidget {
         color: PaletteNouvelle.or,
         borderRadius: BorderRadius.circular(20),
       ),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(LucideIcons.clock,
@@ -38,7 +39,7 @@ class BadgeCarteEnAttente extends StatelessWidget {
           SizedBox(width: 6),
           Flexible(
             child: Text(
-              'En attente de validation',
+              tr('En attente de validation'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -56,6 +57,8 @@ class BadgeCarteEnAttente extends StatelessWidget {
 
 class _Entree {
   const _Entree(this.titre, this.icone, this.destination, {this.iconeWidget});
+  /// Clé française, traduite par tr() à l'affichage seulement,
+  /// sinon la bascule de langue ne la retraduit pas.
   final String titre;
   final IconData icone;
   final DestinationNouvelle destination;
@@ -64,28 +67,29 @@ class _Entree {
   final Widget? iconeWidget;
 }
 
-const _entreesMonEspace = [
+final _entreesMonEspace = [
   _Entree('Mon profil', LucideIcons.user, DestinationNouvelle.profil),
   _Entree('Journal personnel', LucideIcons.bookOpen, DestinationNouvelle.journal),
   _Entree(
     'Opportunité',
     LucideIcons.search,
     DestinationNouvelle.opportunite,
-    iconeWidget: IconeLoupeHorloge(taille: 24),
+    iconeWidget:
+        const IconeLoupeHorloge(taille: 18, couleur: Color(0xFFB47B17)),
   ),
   _Entree('Suivi', LucideIcons.heart, DestinationNouvelle.suivi),
   _Entree('Démarche administrative', LucideIcons.fileText, DestinationNouvelle.demarche),
   _Entree('Mes résultats scolaires', LucideIcons.graduationCap, DestinationNouvelle.resultatsScolaires),
 ];
 
-const _entreesQuotidien = [
+final _entreesQuotidien = [
   _Entree('Méditation', LucideIcons.sun, DestinationNouvelle.meditation),
   _Entree('Chaîne de prière', LucideIcons.link, DestinationNouvelle.chainePriere),
   _Entree('Élections', LucideIcons.vote, DestinationNouvelle.elections),
   _Entree('Don et entraide', LucideIcons.heartHandshake, DestinationNouvelle.donEntraide),
 ];
 
-const _entreesBas = [
+final _entreesBas = [
   _Entree('Paramètres', LucideIcons.settings, DestinationNouvelle.parametres),
   _Entree('À propos', LucideIcons.info, DestinationNouvelle.aPropos),
 ];
@@ -117,7 +121,7 @@ class _TiroirNouveauState extends State<TiroirNouveau> {
     final toutes = [..._entreesMonEspace, ..._entreesQuotidien, ..._entreesBas];
     final q = _recherche.trim().toLowerCase();
     if (q.isEmpty) return toutes;
-    return toutes.where((e) => e.titre.toLowerCase().contains(q)).toList();
+    return toutes.where((e) => tr(e.titre).toLowerCase().contains(q)).toList();
   }
 
   void _aller(DestinationNouvelle destination) {
@@ -147,7 +151,7 @@ class _TiroirNouveauState extends State<TiroirNouveau> {
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
             child: TextField(
               decoration: InputDecoration(
-                hintText: 'Rechercher…',
+                hintText: tr('Rechercher…'),
                 prefixIcon: Icon(LucideIcons.search,
                     color: CouleursTheme.doux(context)),
                 filled: true,
@@ -164,9 +168,9 @@ class _TiroirNouveauState extends State<TiroirNouveau> {
           if (rechercheActive)
             ...filtrees.map((e) => _TuileEntree(e, onTap: () => _aller(e.destination)))
           else ...[
-            const _TitreGroupe('Mon espace'),
+            _TitreGroupe(tr('Mon espace')),
             ..._entreesMonEspace.map((e) => _TuileEntree(e, onTap: () => _aller(e.destination))),
-            const _TitreGroupe('Au quotidien'),
+            _TitreGroupe(tr('Au quotidien')),
             ..._entreesQuotidien.map((e) => _TuileEntree(e, onTap: () => _aller(e.destination))),
             const Divider(height: 1),
             ..._entreesBas.map((e) => _TuileEntree(e, onTap: () => _aller(e.destination))),
@@ -175,7 +179,7 @@ class _TiroirNouveauState extends State<TiroirNouveau> {
           ListTile(
             leading: Icon(LucideIcons.logOut,
                 color: CouleursTheme.encre(context)),
-            title: const Text('Se déconnecter'),
+            title: Text(tr('Se déconnecter')),
             onTap: () {
               Navigator.of(context).pop();
               widget.onDeconnexion?.call();
@@ -216,9 +220,23 @@ class _TuileEntree extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: entree.iconeWidget ??
-          Icon(entree.icone, color: CouleursTheme.encre(context)),
-      title: Text(entree.titre),
+      // Icône comme les lignes de l'Espace structure : trait
+      // fin or #B47B17 sur pastille gris bleu #EEF2F9, 36 px,
+      // bordure #E5E9F0. L'icône SVG sur mesure de l'entrée,
+      // quand elle existe, prend la place de l'icône Lucide.
+      leading: Container(
+        width: 36,
+        height: 36,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: const Color(0xFFEEF2F9),
+          border: Border.all(color: const Color(0xFFE5E9F0)),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: entree.iconeWidget ??
+            Icon(entree.icone, color: const Color(0xFFB47B17), size: 18),
+      ),
+      title: Text(tr(entree.titre)),
       onTap: onTap,
     );
   }
@@ -291,7 +309,7 @@ class _CarteMembre extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  m == null || m.etab.isEmpty ? 'à confirmer' : m.etab,
+                  m == null || m.etab.isEmpty ? tr('à confirmer') : m.etab,
                   style: const TextStyle(fontSize: 13, color: Colors.white70),
                 ),
                 const SizedBox(height: 2),
@@ -300,8 +318,8 @@ class _CarteMembre extends StatelessWidget {
                   style: const TextStyle(fontSize: 13, color: Colors.white70),
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Ma carte',
+                Text(
+                  tr('Ma carte'),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -316,14 +334,14 @@ class _CarteMembre extends StatelessWidget {
               child: IgnorePointer(
                 child: Container(
                   color: Colors.black.withValues(alpha: 0.55),
-                  child: const Column(
+                  child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(LucideIcons.lock,
                           color: PaletteNouvelle.or, size: 32),
                       SizedBox(height: 4),
                       Text(
-                        'Carte verrouillée',
+                        tr('Carte verrouillée'),
                         style: TextStyle(
                           color: PaletteNouvelle.or,
                           fontSize: 13,

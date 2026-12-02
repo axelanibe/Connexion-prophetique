@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import 'paiement_carte.dart';
 import 'palette.dart';
+import '../i18n.dart';
 
 class PageVerificationPaiement extends StatefulWidget {
   const PageVerificationPaiement({
@@ -50,9 +51,9 @@ class _PageVerificationPaiementState extends State<PageVerificationPaiement> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
               content: Text(
-                  'Vérification impossible pour le moment. Réessaie plus tard.')),
+                  tr('Vérification impossible pour le moment. Réessaie plus tard.'))),
         );
       }
     } finally {
@@ -65,7 +66,7 @@ class _PageVerificationPaiementState extends State<PageVerificationPaiement> {
     return Scaffold(
       backgroundColor: PaletteNouvelle.papier,
       appBar: AppBar(
-        title: const Text('Vérifier mon paiement'),
+        title: Text(tr('Vérifier mon paiement')),
         backgroundColor: Colors.white,
         foregroundColor: PaletteNouvelle.bleuNuit,
       ),
@@ -78,7 +79,7 @@ class _PageVerificationPaiementState extends State<PageVerificationPaiement> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Création de carte de membre (paiement unique)',
+                  Text(tr('Création de carte de membre (paiement unique)'),
                       style:
                           TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 8),
@@ -92,8 +93,8 @@ class _PageVerificationPaiementState extends State<PageVerificationPaiement> {
                   const SizedBox(height: 8),
                   Text(
                     _confirme
-                        ? 'Paiement confirmé, ta carte arrive.'
-                        : 'En attente de confirmation.',
+                        ? tr('Paiement confirmé, ta carte arrive.')
+                        : tr('En attente de confirmation.'),
                     style: TextStyle(
                         color: _confirme
                             ? Colors.green
@@ -106,11 +107,11 @@ class _PageVerificationPaiementState extends State<PageVerificationPaiement> {
           ),
           const SizedBox(height: 12),
           if (!_confirme)
-            const Card(
+            Card(
               child: Padding(
                 padding: EdgeInsets.all(16),
                 child: Text(
-                    'Ce paiement n’est pas encore confirmé. Un lien ou une capture seul ne suffit jamais à le marquer comme payé. La structure le vérifie après contrôle de son compte, puis le valide. Communiquez-lui cette référence. Aucun reçu téléchargeable avant confirmation.'),
+                    tr('Ce paiement n’est pas encore confirmé. Un lien ou une capture seul ne suffit jamais à le marquer comme payé. La structure le vérifie après contrôle de son compte, puis le valide. Communiquez-lui cette référence. Aucun reçu téléchargeable avant confirmation.')),
               ),
             ),
           const SizedBox(height: 12),
@@ -126,10 +127,10 @@ class _PageVerificationPaiementState extends State<PageVerificationPaiement> {
                       ? () => Navigator.of(context).pop()
                       : _actualiser,
               child: Text(_actualisation
-                  ? 'Vérification…'
+                  ? tr('Vérification…')
                   : _confirme
-                      ? 'Voir ma carte'
-                      : 'Actualiser'),
+                      ? tr('Voir ma carte')
+                      : tr('Actualiser')),
             ),
           ),
         ],

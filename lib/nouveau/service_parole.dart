@@ -27,6 +27,7 @@ import '../audio.dart';
 import 'modeles_parole.dart';
 import 'stockage_audio.dart';
 import 'stockage_audio_types.dart';
+import '../i18n.dart';
 
 /// Contrat du service Parole vivante, pour la page et ses tests.
 abstract class ServiceParoleVivante {
@@ -276,8 +277,8 @@ class ServiceParoleVivanteReel implements ServiceParoleVivante {
         AudioParoleVivante(
           id: (e['id'] ?? '').toString(),
           titre: (e['titre'] ?? '').toString(),
-          orateur: 'Sur mon appareil',
-          categorie: 'Fichier local',
+          orateur: tr('Sur mon appareil'),
+          categorie: tr('Fichier local'),
           dureeTexte: (e['duree'] ?? '').toString().isEmpty
               ? null
               : (e['duree'] ?? '').toString(),
@@ -371,10 +372,10 @@ class ServiceParoleVivanteReel implements ServiceParoleVivante {
         await _lecteur.setUrl(url);
         return;
       }
-      if (audio.estLocal) throw StateError('Fichier local introuvable.');
+      if (audio.estLocal) throw StateError(tr('Fichier local introuvable.'));
     }
     final url = audio.urlLecture;
-    if (url == null) throw StateError('Aucun fichier audio.');
+    if (url == null) throw StateError(tr('Aucun fichier audio.'));
     await playStreamingUrl(_lecteur, url);
   }
 
@@ -575,7 +576,7 @@ class ServiceParoleVivanteReel implements ServiceParoleVivante {
   @override
   Future<void> telecharger(AudioParoleVivante audio) async {
     if (audio.audioId == null || audio.audioId!.isEmpty) {
-      throw StateError('Aucun fichier à télécharger.');
+      throw StateError(tr('Aucun fichier à télécharger.'));
     }
     if (estTelecharge(audio)) return;
     final octets = await _api.fetchFichierOctets(audio.audioId!);
@@ -606,8 +607,8 @@ class ServiceParoleVivanteReel implements ServiceParoleVivante {
       AudioParoleVivante(
         id: id,
         titre: titreDepuisNomFichier(fichier.nom),
-        orateur: 'Sur mon appareil',
-        categorie: 'Fichier local',
+        orateur: tr('Sur mon appareil'),
+        categorie: tr('Fichier local'),
         estLocal: true,
         extensionFichier: fichier.extension,
         tailleOctets: fichier.octets.length,
