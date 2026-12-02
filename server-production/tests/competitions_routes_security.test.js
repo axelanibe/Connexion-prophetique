@@ -44,3 +44,14 @@ test('Palmarès national : seules les compétitions terminées et homologuées s
   assert.ok(palmares.includes('quiz_biblique: []') && palmares.includes('football: []'),
     'classements séparés par discipline');
 });
+
+test('Homologation : les résultats de quiz et les rencontres football doivent être finalisés', () => {
+  const debut = routes.indexOf("app.post('/competitions/:id/soumettre-homologation'");
+  const fin = routes.indexOf("app.patch('/competitions/:id/statut'", debut);
+  assert.ok(debut >= 0 && fin > debut, 'route de soumission à homologation présente');
+  const homologation = routes.slice(debut, fin);
+  assert.ok(homologation.includes('competition_football_matchs'), 'contrôle des rencontres football');
+  assert.ok(homologation.includes("statut <> 'valide'"), 'tous les scores doivent être validés');
+  assert.ok(homologation.includes('competition_quiz_tentatives'), 'contrôle des tentatives quiz');
+  assert.ok(homologation.includes('tentatives_actives'), 'aucune tentative ne doit rester active');
+});
