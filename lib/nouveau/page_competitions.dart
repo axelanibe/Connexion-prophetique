@@ -19,6 +19,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
   var _action = false;
   var _saisons = <Map<String, dynamic>>[];
   var _competitions = <Map<String, dynamic>>[];
+  var _delegations = <Map<String, dynamic>>[];
   String? _saisonId;
   String? _discipline;
 
@@ -40,10 +41,14 @@ class _PageCompetitionsState extends State<PageCompetitions> {
         saisonId: _saisonId,
         discipline: _discipline,
       );
+      final delegations = api.role == 'admin_general'
+          ? await api.fetchCompetitionDelegations()
+          : <Map<String, dynamic>>[];
       if (!mounted) return;
       setState(() {
         _saisons = saisons;
         _competitions = competitions;
+        _delegations = delegations;
         _chargement = false;
       });
     } catch (_) {
@@ -158,6 +163,183 @@ class _PageCompetitionsState extends State<PageCompetitions> {
     }
   }
 
+  Future<void> _gererDelegations() async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(tr('Délégations')),
+        content: SizedBox(
+          width: 420,
+          child: _delegations.isEmpty
+              ? Text(tr('Aucune délégation créée.'))
+              : ListView(
+                  shrinkWrap: true,
+                  children: _delegations.map((d) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.account_tree_outlined),
+                    title: Text(d['nom']?.toString() ?? ''),
+                    subtitle: Text('${d['niveau'] ?? ''} · ${d['code'] ?? ''}'),
+                    trailing: IconButton(
+                      tooltip: tr('Affecter un membre'),
+                      icon: const Icon(Icons.person_add_alt_1),
+                      onPressed: () {
+                        Navigator.pop(dialogContext);
+                        _affecterMembreDelegation(d);
+                      },
+                    ),
+                  )).toList(),
+                ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext),
+            child: Text(tr('Fermer'))),
+          FilledButton.icon(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              _creerDelegation();
+            },
+            icon: const Icon(Icons.add),
+            label: Text(tr('Créer')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _creerDelegation() async {
+    final code = TextEditingController();
+    final nom = TextEditingController();
+    String niveau = 'national';
+    String? parentId;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, rafraichir) {
+          final parents = _delegations.where((d) =>
+            (niveau == 'regional' && d['niveau'] == 'national') ||
+            (niveau == 'local' && d['niveau'] == 'regional')).toList();
+          if (!parents.any((d) => d['id'].toString() == parentId)) parentId = null;
+          return AlertDialog(
+            title: Text(tr('Créer une délégation')),
+            content: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                TextField(controller: code, textCapitalization: TextCapitalization.characters,
+                  decoration: InputDecoration(labelText: tr('Code unique'))),
+                TextField(controller: nom,
+                  decoration: InputDecoration(labelText: tr('Nom de la délégation'))),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  value: niveau,
+                  decoration: InputDecoration(labelText: tr('Niveau')),
+                  items: [
+                    DropdownMenuItem(value: 'national', child: Text(tr('National'))),
+                    DropdownMenuItem(value: 'regional', child: Text(tr('Régional'))),
+                    DropdownMenuItem(value: 'local', child: Text(tr('Local'))),
+                  ],
+                  onChanged: (v) => rafraichir(() { niveau = v ?? 'national'; parentId = null; }),
+                ),
+                if (niveau != 'national') ...[
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: parentId,
+                    decoration: InputDecoration(labelText: tr('Délégation parente')),
+                    items: parents.map((d) => DropdownMenuItem(
+                      value: d['id'].toString(),
+                      child: Text(d['nom']?.toString() ?? ''),
+                    )).toList(),
+                    onChanged: (v) => rafraichir(() => parentId = v),
+                  ),
+                ],
+              ]),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(tr('Annuler'))),
+              FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(tr('Enregistrer'))),
+            ],
+          );
+        },
+      ),
+    );
+    if (ok == true && mounted) {
+      try {
+        await api.creerCompetitionDelegation(
+          code: code.text.trim(), nom: nom.text.trim(),
+          niveau: niveau, parentId: parentId,
+        );
+        _message(tr('Délégation créée.'));
+        await _charger();
+      } catch (e) {
+        _message(e is ApiException ? e.message : tr('Création impossible.'));
+      }
+    }
+    code.dispose();
+    nom.dispose();
+  }
+
+  Future<void> _affecterMembreDelegation(Map<String, dynamic> delegation) async {
+    try {
+      final membres = await api.fetchAdminMembres();
+      if (!mounted) return;
+      if (membres.isEmpty) {
+        _message(tr('Aucun membre disponible.'));
+        return;
+      }
+      String? membreId;
+      var responsable = true;
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, rafraichir) => AlertDialog(
+            title: Text(tr('Affecter un membre')),
+            content: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(delegation['nom']?.toString() ?? ''),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: membreId,
+                isExpanded: true,
+                decoration: InputDecoration(labelText: tr('Membre')),
+                items: membres.map((m) => DropdownMenuItem(
+                  value: m['id'].toString(),
+                  child: Text('${m['nom_complet'] ?? ''} · ${m['matricule'] ?? ''}',
+                    overflow: TextOverflow.ellipsis),
+                )).toList(),
+                onChanged: (v) => rafraichir(() => membreId = v),
+              ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: responsable,
+                onChanged: (v) => rafraichir(() => responsable = v ?? false),
+                title: Text(tr('Nommer responsable des compétitions')),
+                controlAffinity: ListTileControlAffinity.leading,
+              ),
+            ]),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(tr('Annuler'))),
+              FilledButton(onPressed: membreId == null ? null : () => Navigator.pop(dialogContext, true),
+                child: Text(tr('Confirmer'))),
+            ],
+          ),
+        ),
+      );
+      if (ok == true && membreId != null) {
+        await api.affecterMembreDelegation(
+          delegationId: delegation['id'].toString(), membreId: membreId!,
+        );
+        if (responsable) {
+          await api.nommerResponsableDelegation(
+            delegationId: delegation['id'].toString(), membreId: membreId!,
+          );
+        }
+        _message(tr('Affectation enregistrée.'));
+      }
+    } catch (e) {
+      _message(e is ApiException ? e.message : tr('Affectation impossible.'));
+    }
+  }
+
   Future<void> _creerSaison() async {
     if (api.role != 'admin_general') return;
     final nom = TextEditingController();
@@ -215,6 +397,10 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                 IconButton(onPressed: _action ? null : _creerCompetition,
                   tooltip: tr('Créer une compétition'),
                   icon: const Icon(Icons.add_circle_outline)),
+              if (api.role == 'admin_general')
+                IconButton(onPressed: _action ? null : _gererDelegations,
+                  tooltip: tr('Gérer les délégations'),
+                  icon: const Icon(Icons.account_tree_outlined)),
               if (api.role == 'admin_general')
                 IconButton(onPressed: _action ? null : _creerSaison,
                   tooltip: tr('Créer une saison'),
