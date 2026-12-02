@@ -3278,6 +3278,46 @@ class ApiClient {
         if (motif != null && motif.isNotEmpty) 'motif': motif,
       });
 
+  // Délégations : le référentiel national est distinct des établissements.
+  // Les affectations et nominations sont réservées à l'administration générale.
+  Future<List<Map<String, dynamic>>> fetchCompetitionDelegations() =>
+      _list('/delegations');
+
+  Future<Map<String, dynamic>> creerCompetitionDelegation({
+    required String code,
+    required String nom,
+    required String niveau,
+    String? parentId,
+  }) =>
+      _post('/admin/delegations', {
+        'code': code,
+        'nom': nom,
+        'niveau': niveau,
+        if (parentId != null) 'parent_id': parentId,
+      });
+
+  Future<Map<String, dynamic>> affecterMembreDelegation({
+    required String delegationId,
+    required String membreId,
+  }) =>
+      _post('/admin/delegations/$delegationId/membres', {'membre_id': membreId});
+
+  Future<Map<String, dynamic>> nommerResponsableDelegation({
+    required String delegationId,
+    required String membreId,
+    String permission = 'gerer_competitions',
+  }) =>
+      _post('/admin/delegations/$delegationId/responsables', {
+        'membre_id': membreId,
+        'permission': permission,
+      });
+
+  Future<Map<String, dynamic>> creerCompetitionDelegation({
+    required String delegationId,
+    required Map<String, dynamic> donnees,
+  }) =>
+      _post('/delegations/$delegationId/competitions', donnees);
+
   // Élections, carte 76, 7 nov. 2026 : visible seulement pendant
   // la période décidée par la structure. Hors période, le serveur
   // renvoie { election: null } : aucune tuile, aucun menu, aucune
