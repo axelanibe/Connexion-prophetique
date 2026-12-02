@@ -234,9 +234,6 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     if (['en_attente', 'homologuee'].includes(competition.statut_homologation)) {
       throw httpError(409, 'Le statut est verrouillé pendant ou après l’homologation nationale. Faites d’abord statuer l’administration générale.');
     }
-    if (b.statut === 'terminee' && competition.statut_homologation === 'homologuee') {
-      // Une homologation existante est conservée, mais le classement n'est activé qu'après validation nationale.
-    }
     const row = await tx(async (c) => {
       const updated = (await c.query('UPDATE competitions SET statut = $2, compte_classement_national = false, modifie_le = now() WHERE id = $1 RETURNING id, statut, statut_homologation, compte_classement_national', [id, b.statut])).rows[0];
       await audit(c, req, 'competition.statut.modifie', 'competitions', id, { statut: b.statut });
