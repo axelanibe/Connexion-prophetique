@@ -16,6 +16,7 @@ const utilisateurAdmin = { sub: 'admin-test', mid: '77777777-7777-4777-8777-7777
 function creerApi(q, options = {}) {
   const app = Fastify();
   app.setErrorHandler((error, _req, reply) => {
+    console.error('Erreur API test:', error);
     const status = error.statusCode ?? (error.name === 'ZodError' ? 400 : 500);
     reply.code(status).send({ message: error.message });
   });
