@@ -70,6 +70,7 @@ La contrainte SQL interdit d'activer ce drapeau avant la fin et l'homologation. 
 - Le calcul et la publication des classements individuels, équipes et délégations restent à développer.
 - Les scores reçus du client ne sont pas considérés comme autoritaires.
 - Les délégations ne sont pas encore une entité métier distincte ; leur correspondance doit être validée avant le classement national.
+- Le premier formulaire mobile crée uniquement des compétitions de portée structure ; le rattachement explicite aux délégations et les responsables de délégation constituent la prochaine tranche.
 
 ## Vérifications et déploiement
 
