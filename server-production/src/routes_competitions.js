@@ -227,7 +227,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const { id } = idSchema.parse(req.params);
     const competition = await contexteCompetition(id);
     if (competition.discipline !== 'quiz_biblique') throw httpError(409, 'Cette compétition ne propose pas de quiz biblique.');
-    await exigerPerimetre(req, 'competitions.lire', competition);
+    await exigerPerimetre(req, 'competitions.modifier', competition);
     return (await q(
       `SELECT id, ordre, type, enonce, options, reponse_correcte, reponses_acceptees, points, penalite, publiee
        FROM competition_quiz_questions WHERE competition_id = $1 ORDER BY ordre, cree_le`,
