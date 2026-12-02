@@ -817,6 +817,41 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     });
   });
 
+  // Statistiques individuelles calculées uniquement sur les rencontres à score validé.
+  app.get('/competitions/:id/football/joueurs/:joueurId/statistiques', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const { joueurId } = z.object({ joueurId: z.string().uuid() }).parse(req.params);
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
+    const joueur = (await q(
+      `SELECT j.id, j.equipe_id, e.nom AS equipe, m.nom_complet AS joueur
+       FROM competition_football_joueurs j
+       JOIN competition_football_equipes e ON e.id = j.equipe_id AND e.competition_id = j.competition_id
+       JOIN membres m ON m.id = j.membre_id
+       WHERE j.id = $1 AND j.competition_id = $2`,
+      [joueurId, id],
+    )).rows[0];
+    if (!joueur) throw httpError(404, 'Joueur introuvable dans cette compétition.');
+    const stats = (await q(
+      `SELECT
+         count(DISTINCT f.match_id)::int AS feuilles_validees,
+         count(*) FILTER (WHERE ev.type = 'but')::int AS buts,
+         count(*) FILTER (WHERE ev.type = 'carton_jaune')::int AS cartons_jaunes,
+         count(*) FILTER (WHERE ev.type = 'carton_rouge')::int AS cartons_rouges,
+         count(*) FILTER (WHERE ev.type = 'remplacement' AND ev.joueur_id = $2)::int AS entrees,
+         count(*) FILTER (WHERE ev.type = 'remplacement' AND ev.joueur_remplace_id = $2)::int AS sorties
+       FROM competition_football_matchs mf
+       LEFT JOIN competition_football_feuilles_match f
+         ON f.match_id = mf.id AND f.competition_id = mf.competition_id AND f.joueur_id = $2
+       LEFT JOIN competition_football_evenements ev
+         ON ev.match_id = mf.id AND ev.competition_id = mf.competition_id
+         AND (ev.joueur_id = $2 OR ev.joueur_remplace_id = $2)
+       WHERE mf.competition_id = $1 AND mf.statut = 'valide'`,
+      [id, joueurId],
+    )).rows[0];
+    return { joueur: joueur.joueur, equipe: joueur.equipe, statistiques: stats };
+  });
+
   app.get('/competitions/:id/football/classement', { preHandler: membreG }, async (req) => {
     const { id } = idSchema.parse(req.params);
     const competition = await contexteCompetition(id);
