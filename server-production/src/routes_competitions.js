@@ -1336,15 +1336,22 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const { id } = idSchema.parse(req.params);
     const b = z.object({ decision: z.enum(['homologuee', 'refusee']), motif: z.string().max(2000).optional() }).parse(req.body ?? {});
     const competition = await contexteCompetition(id);
-    if (b.decision === 'homologuee' && competition.statut !== 'terminee') throw httpError(409, 'Seule une compétition terminée peut être homologuée.');
+    if (competition.statut_homologation !== 'en_attente') {
+      throw httpError(409, 'Aucune demande d’homologation en attente pour cette compétition.');
+    }
+    if (b.decision === 'homologuee' && competition.statut !== 'terminee') {
+      throw httpError(409, 'Seule une compétition terminée peut être homologuée.');
+    }
     return tx(async (c) => {
+      // Verrou optimiste : une seule décision nationale peut traiter la demande en attente.
       const updated = (await c.query(
         `UPDATE competitions SET statut_homologation = $2,
            compte_classement_national = ($2 = 'homologuee' AND statut = 'terminee'),
-           modifie_le = now() WHERE id = $1
+           modifie_le = now() WHERE id = $1 AND statut_homologation = 'en_attente'
          RETURNING id, statut, statut_homologation, compte_classement_national`,
         [id, b.decision],
       )).rows[0];
+      if (!updated) throw httpError(409, 'La demande d’homologation a déjà été traitée.');
       await c.query(
         'INSERT INTO competition_homologations (competition_id, decision, motif, decide_par) VALUES ($1,$2,$3,$4)',
         [id, b.decision, b.motif ?? null, req.user.sub],
