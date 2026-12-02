@@ -536,7 +536,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const competition = await contexteCompetition(id);
     if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
     return (await q(
-      `SELECT m.id, m.journee, m.date_prevue, m.lieu, m.statut,
+      `SELECT m.id, m.equipe_domicile_id, m.equipe_exterieur_id, m.journee, m.date_prevue, m.lieu, m.statut,
          m.score_domicile, m.score_exterieur, m.motif_contestation, d.nom AS equipe_domicile,
          e.nom AS equipe_exterieur, m.soumis_le, m.valide_le
        FROM competition_football_matchs m
