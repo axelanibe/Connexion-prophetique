@@ -219,3 +219,21 @@ test('Football : la programmation est modifiable uniquement avant la soumission 
   assert.ok(programmation.includes('competition.football.match.programmation.modifiee'),
     'modification inscrite au journal d’audit');
 });
+
+test('Football : édition des équipes et retrait logique des joueurs protégés', () => {
+  const equipeDebut = routes.indexOf("app.patch('/competitions/:id/football/equipes/:equipeId'");
+  const joueursDebut = routes.indexOf("app.delete('/competitions/:id/football/equipes/:equipeId/joueurs/:joueurId'");
+  const matchsDebut = routes.indexOf("app.get('/competitions/:id/football/matchs'");
+  assert.ok(equipeDebut >= 0 && joueursDebut > equipeDebut && matchsDebut > joueursDebut,
+    'routes d’édition équipe et de retrait joueur présentes');
+  const edition = routes.slice(equipeDebut, joueursDebut);
+  assert.ok(edition.includes("exigerPerimetre(req, 'competitions.football.gerer', competition);"),
+    'édition équipe réservée au gestionnaire');
+  assert.ok(edition.includes('validerEquipeFootball'), 'validation métier équipe réutilisée');
+  const retrait = routes.slice(joueursDebut, matchsDebut);
+  assert.ok(retrait.includes("exigerPerimetre(req, 'competitions.football.gerer', competition);"),
+    'retrait joueur réservé au gestionnaire');
+  assert.ok(retrait.includes("SET actif = false"), 'retrait logique sans suppression de l’historique');
+  assert.ok(retrait.includes("m.statut = 'planifie'"), 'retrait bloqué si une feuille de match planifiée utilise le joueur');
+  assert.ok(retrait.includes('competition.football.joueur.retiré'), 'retrait journalisé');
+});
