@@ -78,6 +78,7 @@ import { SQL_CONVERSATIONS_LISTE, SQL_PARTICIPANTS_CONVERSATION, formaterConvers
 import { TYPES_NOTE_DEVOIR, validerAbsenceScolaire, validerNoteDevoir } from './src/suivi_scolaire_absences_notes.js';
 import { registerCertificatRoutes } from './src/routes_certificats.js';
 import { registerComptaRoutes } from './src/compta.js';
+import { registerCompetitionRoutes } from './src/routes_competitions.js';
 // Appels audio et vidéo, 16 nov. 2026 : constantes et aides pures,
 // registre des sockets de signalisation.
 import {
@@ -852,7 +853,7 @@ const nominationAccorde = (actives, permission, { evenementIds = null, etablisse
   }
   return false;
 });
-const exigerNomination = async (req, permission, { evenementId, membreId, obligatoire } = {}) => {
+const exigerNomination = async (req, permission, { evenementId, membreId, etablissementId: etablissementContexte, obligatoire } = {}) => {
   if (req.user.role === 'admin_general') return;
   const actives = await nominationsActives(req);
   if (!actives.length) {
@@ -869,6 +870,8 @@ const exigerNomination = async (req, permission, { evenementId, membreId, obliga
     evenementIds = (await q('SELECT evenement_id FROM inscriptions WHERE membre_id = $1', [membreId])).rows.map((r) => r.evenement_id);
     const m = (await q('SELECT etablissement_id FROM membres WHERE id = $1', [membreId])).rows[0];
     etablissementId = m?.etablissement_id ?? null;
+  } else if (etablissementContexte != null) {
+    etablissementId = etablissementContexte;
   }
   if (!nominationAccorde(actives, permission, { evenementIds, etablissementId })) throw httpError(403, 'Cette nomination ne permet pas cette action.');
 };
@@ -952,6 +955,10 @@ registerComptaRoutes(app, {
   z, q, tx, guard, audit, httpError, membreG,
   genererXlsx, genererPdfExport, notifierMembre,
 });
+
+// Jeux & Compétitions : routes API isolées, permissions via nominations
+// et homologation nationale réservée à l'administrateur général.
+registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, httpError, audit, exigerNomination });
 
 // ───────────────────────── Authentification ─────────────────────────
 const DUMMY_HASH = await argon2.hash('mot-de-passe-factice', { type: argon2.argon2id });
@@ -16295,6 +16302,72 @@ try {
      WHERE code IN ('secretariat', 'direction') AND NOT (permissions @> '["membres.inscrire"]'::jsonb)`,
   );
 } catch (e) { app.log.warn({ err: e, migration: 'UPDATE fonctions_admin membres.inscrire' }, 'Échec de migration — poursuite du démarrage'); }
+
+// Jeux & Compétitions : catalogue de fonction dédié. Les permissions
+// restent limitées au périmètre de la nomination (structure, établissement,
+// activité). L'homologation et la publication du classement national
+// ne sont volontairement pas accordées à cette fonction locale.
+try {
+  await q(
+    `INSERT INTO fonctions_admin (code, libelle, description, droits, permissions, ordre)
+     VALUES ('responsable_competitions', 'Responsable Jeux & Compétitions',
+       'Organise les compétitions dans le périmètre de sa nomination.',
+       '["Créer et gérer les compétitions de son périmètre", "Suivre les inscriptions", "Organiser les épreuves de football"]'::jsonb,
+       '["competitions.lire", "competitions.creer", "competitions.modifier", "competitions.inscrire", "competitions.football.gerer"]'::jsonb,
+       30)
+     ON CONFLICT (code) DO NOTHING`
+  );
+} catch (e) { app.log.warn({ err: e, migration: 'seed fonction responsable_competitions' }, 'Échec de migration — poursuite du démarrage'); }
+
+// Jeux & Compétitions : schéma additif, tables créées sans toucher aux
+// données existantes. Les compétitions locales homologuées seules peuvent
+// alimenter le classement national.
+try {
+  await q(`CREATE TABLE IF NOT EXISTS competition_saisons (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), nom text NOT NULL CHECK (length(trim(nom)) BETWEEN 3 AND 120),
+    date_debut date NOT NULL, date_fin date NOT NULL,
+    statut text NOT NULL DEFAULT 'brouillon' CHECK (statut IN ('brouillon','ouverte','cloturee','archivee')),
+    cree_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    cree_le timestamptz NOT NULL DEFAULT now(), modifie_le timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT ck_competition_saison_dates CHECK (date_fin >= date_debut)
+  )`);
+  await q(`CREATE UNIQUE INDEX IF NOT EXISTS ux_competition_saison_nom ON competition_saisons (lower(nom))`);
+  await q(`CREATE TABLE IF NOT EXISTS competitions (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), saison_id uuid NOT NULL REFERENCES competition_saisons(id) ON DELETE RESTRICT,
+    titre text NOT NULL CHECK (length(trim(titre)) BETWEEN 3 AND 160), description text NOT NULL DEFAULT '',
+    discipline text NOT NULL CHECK (discipline IN ('quiz_biblique','football','autre')),
+    portee text NOT NULL DEFAULT 'structure' CHECK (portee IN ('structure','etablissement','activite')),
+    etablissement_id uuid REFERENCES etablissements(id) ON DELETE RESTRICT,
+    evenement_id uuid REFERENCES evenements(id) ON DELETE RESTRICT,
+    statut text NOT NULL DEFAULT 'brouillon' CHECK (statut IN ('brouillon','ouverte','en_cours','terminee','annulee')),
+    statut_homologation text NOT NULL DEFAULT 'non_soumise' CHECK (statut_homologation IN ('non_soumise','en_attente','homologuee','refusee')),
+    compte_classement_national boolean NOT NULL DEFAULT false,
+    date_debut timestamptz, date_fin timestamptz,
+    cree_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    cree_le timestamptz NOT NULL DEFAULT now(), modifie_le timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT ck_competition_portee CHECK ((portee='structure' AND etablissement_id IS NULL AND evenement_id IS NULL) OR (portee='etablissement' AND etablissement_id IS NOT NULL AND evenement_id IS NULL) OR (portee='activite' AND evenement_id IS NOT NULL AND etablissement_id IS NULL)),
+    CONSTRAINT ck_competition_dates CHECK (date_fin IS NULL OR date_debut IS NULL OR date_fin >= date_debut),
+    CONSTRAINT ck_competition_homologation_nationale CHECK (compte_classement_national = false OR (statut='terminee' AND statut_homologation='homologuee'))
+  )`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_competitions_saison ON competitions (saison_id, cree_le DESC)`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_competitions_classement ON competitions (saison_id, discipline) WHERE compte_classement_national`);
+  await q(`CREATE TABLE IF NOT EXISTS competition_inscriptions (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), competition_id uuid NOT NULL REFERENCES competitions(id) ON DELETE RESTRICT,
+    membre_id uuid NOT NULL REFERENCES membres(id) ON DELETE RESTRICT,
+    statut text NOT NULL DEFAULT 'inscrit' CHECK (statut IN ('inscrit','confirme','retire','disqualifie')),
+    inscrit_le timestamptz NOT NULL DEFAULT now(), UNIQUE (competition_id, membre_id)
+  )`);
+  await q(`CREATE TABLE IF NOT EXISTS competition_homologations (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), competition_id uuid NOT NULL REFERENCES competitions(id) ON DELETE RESTRICT,
+    decision text NOT NULL CHECK (decision IN ('soumise','homologuee','refusee','suspendue')),
+    motif text, decide_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL, decide_le timestamptz NOT NULL DEFAULT now()
+  )`);
+  await q(`CREATE TABLE IF NOT EXISTS competition_journal (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), competition_id uuid REFERENCES competitions(id) ON DELETE RESTRICT,
+    acteur_id uuid REFERENCES utilisateurs(id) ON DELETE SET NULL, action text NOT NULL,
+    details jsonb NOT NULL DEFAULT '{}'::jsonb, cree_le timestamptz NOT NULL DEFAULT now()
+  )`);
+} catch (e) { app.log.error({ err: e, migration: 'Jeux & Compétitions schema' }, 'Échec de création du schéma Jeux & Compétitions'); }
 
 // Suppression douce de son propre compte, carte 92, 7 nov. 2026 :
 // date d'effacement a +30 jours, sur utilisateurs, jamais
