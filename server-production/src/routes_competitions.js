@@ -220,6 +220,19 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
 
 
 
+  // Vue privée du gestionnaire : les réponses correctes ne sont jamais renvoyées aux participants.
+  app.get('/competitions/:id/quiz/administration/questions', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'quiz_biblique') throw httpError(409, 'Cette compétition ne propose pas de quiz biblique.');
+    await exigerPerimetre(req, 'competitions.lire', competition);
+    return (await q(
+      `SELECT id, ordre, type, enonce, options, reponse_correcte, reponses_acceptees, points, penalite, publiee
+       FROM competition_quiz_questions WHERE competition_id = $1 ORDER BY ordre, cree_le`,
+      [id],
+    )).rows;
+  });
+
   // Quiz biblique : la correction et le barème restent côté serveur.
   app.get('/competitions/:id/quiz/questions', { preHandler: membreG }, async (req) => {
     const { id } = idSchema.parse(req.params);
@@ -247,6 +260,9 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const competition = await contexteCompetition(id);
     if (competition.discipline !== 'quiz_biblique') throw httpError(409, 'Cette compétition ne propose pas de quiz biblique.');
     await exigerPerimetre(req, 'competitions.modifier', competition);
+    if ((await q('SELECT 1 FROM competition_quiz_tentatives WHERE competition_id = $1 LIMIT 1', [id])).rows[0]) {
+      throw httpError(409, 'Le questionnaire est verrouillé dès la première tentative.');
+    }
     const b = z.object({
       type: z.enum(['qcm', 'vrai_faux', 'reponse_courte']),
       enonce: z.string().trim().min(3).max(2000),
@@ -282,6 +298,9 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const { questionId } = z.object({ questionId: z.string().uuid() }).parse(req.params);
     const competition = await contexteCompetition(id);
     await exigerPerimetre(req, 'competitions.modifier', competition);
+    if ((await q('SELECT 1 FROM competition_quiz_tentatives WHERE competition_id = $1 LIMIT 1', [id])).rows[0]) {
+      throw httpError(409, 'La publication des questions est verrouillée dès la première tentative.');
+    }
     const b = z.object({ publiee: z.boolean() }).parse(req.body ?? {});
     return tx(async (c) => {
       const row = (await c.query(
@@ -301,6 +320,9 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const competition = await contexteCompetition(id);
     if (competition.discipline !== 'quiz_biblique') throw httpError(409, 'Cette compétition ne propose pas de quiz biblique.');
     await exigerPerimetre(req, 'competitions.modifier', competition);
+    if ((await q('SELECT 1 FROM competition_quiz_tentatives WHERE competition_id = $1 LIMIT 1', [id])).rows[0]) {
+      throw httpError(409, 'La durée est verrouillée dès la première tentative.');
+    }
     const b = z.object({ duree_minutes: z.number().int().min(1).max(180) }).parse(req.body ?? {});
     const row = await tx(async (c) => {
       const updated = (await c.query(
