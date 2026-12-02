@@ -295,3 +295,16 @@ test('Football : le classement de compétition ne retient que les scores validé
     'le barème centralisé est réutilisé');
 });
 
+
+test('Homologation nationale : une décision exige une demande en attente et ne peut être traitée deux fois', () => {
+  const debut = routes.indexOf("app.post('/admin/competitions/:id/homologation'");
+  const fin = routes.indexOf('});', debut);
+  assert.ok(debut >= 0 && fin > debut, 'route de décision nationale présente');
+  const decision = routes.slice(debut, fin);
+  assert.ok(decision.includes("competition.statut_homologation !== 'en_attente'"),
+    'une homologation directe sans demande préalable est refusée');
+  assert.ok(decision.includes("WHERE id = $1 AND statut_homologation = 'en_attente'"),
+    'la mise à jour est conditionnelle pour empêcher deux décisions concurrentes');
+  assert.ok(decision.includes("if (!updated) throw httpError(409"),
+    'une demande déjà traitée ne peut pas être décidée une seconde fois');
+});
