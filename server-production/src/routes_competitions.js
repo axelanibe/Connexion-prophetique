@@ -40,8 +40,8 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
   }
 
   app.get('/competitions/saisons', { preHandler: membreG }, async () => (
-    await q('SELECT id, nom, date_debut::text, date_fin::text, statut FROM competition_saisons ORDER BY date_debut DESC')
-  )).rows;
+    (await q('SELECT id, nom, date_debut::text, date_fin::text, statut FROM competition_saisons ORDER BY date_debut DESC')).rows
+  ));
 
   app.post('/competitions/saisons', { preHandler: adminG }, async (req, reply) => {
     const b = saisonSchema.parse(req.body ?? {});
