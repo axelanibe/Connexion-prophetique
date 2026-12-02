@@ -9,6 +9,7 @@ import 'modeles_t14.dart';
 import 'paiement_carte.dart' show fcfa;
 import 'palette.dart';
 import 'service_t14.dart';
+import '../i18n.dart';
 
 class PageCotisations extends StatefulWidget {
   const PageCotisations({super.key, required this.service});
@@ -42,8 +43,8 @@ class _PageCotisationsState extends State<PageCotisations> {
     setState(() => _telechargementEnCours = null);
     if (octets == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Facture indisponible pour le moment.')),
+        SnackBar(
+            content: Text(tr('Facture indisponible pour le moment.'))),
       );
       return;
     }
@@ -54,7 +55,7 @@ class _PageCotisationsState extends State<PageCotisations> {
     );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Facture téléchargée.')),
+      SnackBar(content: Text(tr('Facture téléchargée.'))),
     );
   }
 
@@ -78,10 +79,10 @@ class _PageCotisationsState extends State<PageCotisations> {
     return ListView(
       padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
       children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.only(bottom: 8),
           child: Text(
-            'Mes paiements',
+            tr('Mes paiements'),
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
@@ -90,11 +91,11 @@ class _PageCotisationsState extends State<PageCotisations> {
           ),
         ),
         if (paiements.isEmpty)
-          const Card(
+          Card(
             color: Colors.white,
             margin: EdgeInsets.zero,
             child: ListTile(
-              title: Text('Aucun paiement pour le moment.'),
+              title: Text(tr('Aucun paiement pour le moment.')),
             ),
           )
         else
@@ -173,7 +174,7 @@ class _PageCotisationsState extends State<PageCotisations> {
                             : TextButton.icon(
                                 onPressed: () => _telecharger(p),
                                 icon: const Icon(Icons.receipt_outlined),
-                                label: const Text('Facture'),
+                                label: Text(tr('Facture')),
                               ),
                       ),
                     ],

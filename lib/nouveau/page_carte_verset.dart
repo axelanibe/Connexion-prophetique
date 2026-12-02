@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'page_accueil.dart' show VersetPriere;
 import 'palette.dart';
 import 'partage_verset.dart';
+import '../i18n.dart';
 
 class PageCarteVerset extends StatefulWidget {
   const PageCarteVerset({super.key, required this.verset});
@@ -37,7 +38,7 @@ class _PageCarteVersetState extends State<PageCarteVerset> {
     setState(() => _occupe = false);
     if (!ok) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Impossible de partager l’image du verset.')),
+        SnackBar(content: Text(tr('Impossible de partager l’image du verset.'))),
       );
     }
   }
@@ -82,7 +83,7 @@ class _PageCarteVersetState extends State<PageCarteVerset> {
                         borderRadius: BorderRadius.circular(999),
                       ),
                     ),
-                    child: const Text('← Prière du jour'),
+                    child: Text(tr('← Prière du jour')),
                   ),
                 ),
                 Expanded(
@@ -106,8 +107,8 @@ class _PageCarteVersetState extends State<PageCarteVerset> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Spacer(),
-                          const Text(
-                            'PRIÈRE DU JOUR',
+                          Text(
+                            tr('PRIÈRE DU JOUR'),
                             style: TextStyle(
                               color: PaletteNouvelle.or,
                               fontSize: 12,
@@ -163,8 +164,8 @@ class _PageCarteVersetState extends State<PageCarteVerset> {
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                     icon: const Icon(Icons.share_outlined, size: 18),
-                    label: const Text(
-                      'Partager',
+                    label: Text(
+                      tr('Partager'),
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),

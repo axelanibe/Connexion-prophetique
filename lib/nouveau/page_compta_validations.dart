@@ -2,6 +2,7 @@
 // Deux onglets, En attente du comptable et En attente de
 // l'administrateur général, étapes 1 à 5 visibles, valider
 // et rejeter avec motif obligatoire.
+import '../i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -64,7 +65,7 @@ class _PageComptaValidationsState extends State<PageComptaValidations>
     try {
       await widget.service.valider(t.id, etape);
       if (!mounted) return;
-      messageCompta(context, 'Validation enregistrée.');
+      messageCompta(context, tr('Validation enregistrée.'));
       _charger();
     } catch (e) {
       if (!mounted) return;
@@ -77,28 +78,28 @@ class _PageComptaValidationsState extends State<PageComptaValidations>
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Rejeter cette dépense'),
+        title: Text(tr('Rejeter cette dépense')),
         content: TextField(
           controller: motif,
-          decoration: const InputDecoration(
-            labelText: 'Motif du rejet, obligatoire',
+          decoration: InputDecoration(
+            labelText: tr('Motif du rejet, obligatoire'),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           FilledButton(
             onPressed: () {
               if (validerMotifRejet(motif.text) != null) {
                 messageCompta(
-                    context, 'Le motif du rejet est obligatoire.');
+                    context, tr('Le motif du rejet est obligatoire.'));
                 return;
               }
               Navigator.of(context).pop(true);
             },
-            child: const Text('Rejeter'),
+            child: Text(tr('Rejeter')),
           ),
         ],
       ),
@@ -107,7 +108,7 @@ class _PageComptaValidationsState extends State<PageComptaValidations>
     try {
       await widget.service.rejeter(t.id, motif.text.trim());
       if (!mounted) return;
-      messageCompta(context, 'Dépense rejetée, motif envoyé au demandeur.');
+      messageCompta(context, tr('Dépense rejetée, motif envoyé au demandeur.'));
       _charger();
     } catch (e) {
       if (!mounted) return;
@@ -125,9 +126,9 @@ class _PageComptaValidationsState extends State<PageComptaValidations>
     final items =
         _items.where((t) => t.statut == statutAttendu).toList();
     if (items.isEmpty) {
-      return const ComptaVide(
+      return ComptaVide(
         icone: LucideIcons.checkCheck,
-        texte: 'Aucune demande en attente à cette étape.',
+        texte: tr('Aucune demande en attente à cette étape.'),
       );
     }
     return RefreshIndicator(
@@ -162,7 +163,7 @@ class _PageComptaValidationsState extends State<PageComptaValidations>
                       const SizedBox(width: 8),
                       OutlinedButton(
                         onPressed: () => _rejeter(t),
-                        child: const Text('Rejeter'),
+                        child: Text(tr('Rejeter')),
                       ),
                     ],
                   ),
@@ -177,22 +178,22 @@ class _PageComptaValidationsState extends State<PageComptaValidations>
   @override
   Widget build(BuildContext context) {
     return ComptaScaffold(
-      titre: 'Validations',
+      titre: tr('Validations en attente'),
       enfant: Column(
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Text(
-              'L’approbation finale rend la dépense payable. La sortie de trésorerie n’est comptée qu’au paiement effectif.',
+              tr('L’approbation finale rend la dépense payable. La sortie de trésorerie n’est comptée qu’au paiement effectif.'),
               style: TextStyle(fontSize: 13, color: Colors.black54),
             ),
           ),
           TabBar(
             controller: _onglets,
             labelColor: const Color(0xFF0B1F3A),
-            tabs: const [
-              Tab(text: 'En attente du comptable'),
-              Tab(text: 'En attente de l’administrateur général'),
+            tabs: [
+              Tab(text: tr('En attente du comptable')),
+              Tab(text: tr('En attente de l’administrateur général')),
             ],
           ),
           Expanded(

@@ -5,7 +5,8 @@
 // chaque arrivée : la coquille reconstruit la page avec une
 // clé neuve à chaque choix de l'onglet Bible, donc aucun
 // onglet actif, aucune liste au retour. Pas de carte Verset
-// du jour dans Bible, texte « Version Louis Segond 1910 ».
+// du jour dans Bible, texte Louis Segond en français,
+// King James en anglais, choix par le sous-titre.
 // 66 livres avec grilles de chapitres, lecture verset par
 // verset avec sélection, surlignage, note, étiquette, lien,
 // partage, favori, audio, recherche sans accents,
@@ -19,6 +20,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../bible.dart';
+import '../i18n.dart';
 import '../littre.dart';
 import '../parcours_bible.dart';
 import 'modeles_bible.dart';
@@ -73,19 +75,28 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   Set<int> _surlignes = {};
   bool _favoriSelectionne = false;
   bool _enCoursAudio = false;
+  String? _version;
   bool _dictionnaireCherche = false;
   double _tailleTexte = 16;
   final _rechercheCtrl = TextEditingController();
   final _dictCtrl = TextEditingController();
 
   ServiceBible get _svc => _service;
-  String get _lang => widget.lang;
+
+  /// Version choisie par le sous-titre, sinon langue de
+  /// l'application. Louis Segond en français, King James
+  /// en anglais, favoris et surlignages rangés par langue.
+  String get _lang => _version ?? widget.lang;
+
+  String get _libelleVersion =>
+      _lang == 'en' ? 'King James Version' : 'Version Louis Segond 1910';
 
   @override
   void initState() {
     super.initState();
     _service = widget.service ?? ServiceBibleReel();
     _charger();
+    _chargerVersion();
     _chargerTaille();
     if (widget.livreInitial != null && widget.chapitreInitial != null) {
       _livre = widget.livreInitial;
@@ -103,6 +114,69 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
       final taille = prefs.getDouble('nouveau_bible_taille_texte');
       if (taille != null && mounted) setState(() => _tailleTexte = taille);
     } catch (_) {}
+  }
+
+  /// Lit la version choisie et recharge dans cette version
+  /// si elle diffère de la langue de l'application. Les
+  /// livres sont déjà chargés par _charger(), la lecture
+  /// ne dépend pas des préférences.
+  Future<void> _chargerVersion() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final version = prefs.getString('nouveau_bible_version');
+      if ((version == 'fr' || version == 'en') && version != _lang) {
+        if (!mounted) return;
+        setState(() => _version = version);
+        await _charger();
+      }
+    } catch (_) {}
+  }
+
+  /// Petite feuille avec les deux versions, coche sur la
+  /// version en cours. Livre et chapitre conservés.
+  Future<void> _choisirVersion() async {
+    final choix = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: const Text('Louis Segond 1910'),
+              trailing: _lang == 'fr'
+                  ? Icon(Icons.check,
+                      color: CouleursTheme.encre(ctx))
+                  : null,
+              onTap: () => Navigator.pop(ctx, 'fr'),
+            ),
+            ListTile(
+              title: const Text('King James Version'),
+              trailing: _lang == 'en'
+                  ? Icon(Icons.check,
+                      color: CouleursTheme.encre(ctx))
+                  : null,
+              onTap: () => Navigator.pop(ctx, 'en'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choix == null || choix == _lang) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('nouveau_bible_version', choix);
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() => _version = choix);
+    await _charger();
+    if (_livre != null && _chapitre != null) {
+      await _chargerSurlignes();
+      final ref = _refSelectionnee;
+      if (ref != null) {
+        final favori = await _svc.estFavori(_lang, ref);
+        if (mounted) setState(() => _favoriSelectionne = favori);
+      }
+    }
   }
 
   Future<void> _charger() async {
@@ -214,11 +288,11 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, ctrl.text),
-            child: const Text('Enregistrer'),
+            child: Text(tr('Enregistrer')),
           ),
         ],
       ),
@@ -250,7 +324,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                 if (!snap.hasData)
                   const CircularProgressIndicator()
                 else if (entrees.isEmpty)
-                  const Text('Aucune entrée trouvée pour ce mot.')
+                  Text(tr('Aucune entrée trouvée pour ce mot.'))
                 else
                   Flexible(
                     child: ListView(
@@ -313,23 +387,23 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
 
   Widget _entete({required String titre, VoidCallback? onRetour}) {
     return Container(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       padding: const EdgeInsets.fromLTRB(8, 12, 16, 12),
       child: Row(
         children: [
           if (onRetour != null)
             IconButton(
-              icon: const Icon(LucideIcons.chevronLeft,
-                  color: PaletteNouvelle.bleuNuit),
+              icon: Icon(LucideIcons.chevronLeft,
+                  color: CouleursTheme.encre(context)),
               onPressed: onRetour,
             ),
           Expanded(
             child: Text(
               titre,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
-                color: PaletteNouvelle.bleuNuit,
+                color: CouleursTheme.encre(context),
               ),
             ),
           ),
@@ -343,29 +417,33 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
     return ListView(
       padding: EdgeInsets.fromLTRB(16, 16, 16, 24 + MediaQuery.paddingOf(context).bottom),
       children: [
-        const Text(
-          'Bible',
+        Text(
+          tr('Bible'),
           style: TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.w800,
-            color: PaletteNouvelle.bleuNuit,
+            color: CouleursTheme.encre(context),
           ),
         ),
         const SizedBox(height: 4),
-        const Text(
-          'Version Louis Segond 1910',
-          style: TextStyle(fontSize: 14, color: Colors.black54),
+        InkWell(
+          onTap: _choisirVersion,
+          child: Text(
+            _libelleVersion,
+            style: TextStyle(
+                fontSize: 14, color: CouleursTheme.doux(context)),
+          ),
         ),
         const SizedBox(height: 16),
         Row(
           children: [
             Expanded(
-              child: _boutonOnglet('Ancien Testament', ancien == true,
+              child: _boutonOnglet(tr('Ancien Testament'), ancien == true,
                   () => setState(() => _ongletAncien = true)),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: _boutonOnglet('Nouveau Testament', ancien == false,
+              child: _boutonOnglet(tr('Nouveau Testament'), ancien == false,
                   () => setState(() => _ongletAncien = false)),
             ),
           ],
@@ -377,10 +455,10 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
               padding: const EdgeInsets.only(top: 12, bottom: 4),
               child: Text(
                 groupe.titre,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
-                  color: PaletteNouvelle.bleuNuit,
+                  color: CouleursTheme.encre(context),
                 ),
               ),
             ),
@@ -400,21 +478,21 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
           ),
           itemCount: 6,
           itemBuilder: (context, index) => switch (index) {
-            0 => _tuileGrille(LucideIcons.search, 'Recherche', _Vue.recherche,
+            0 => _tuileGrille(LucideIcons.search, tr('Recherche'), _Vue.recherche,
                   onOuvrir: null),
             1 => _tuileGrille(
-                  LucideIcons.bookOpen, 'Dictionnaire', _Vue.dictionnaire,
+                  LucideIcons.bookOpen, tr('Dictionnaire'), _Vue.dictionnaire,
                   onOuvrir: null),
-            2 => _tuileGrille(LucideIcons.sparkle, 'Favoris', _Vue.favoris,
+            2 => _tuileGrille(LucideIcons.sparkle, tr('Favoris'), _Vue.favoris,
                   pastille: _favoris.length,
                   onOuvrir: () => _chargerFavoris()),
             3 => _tuileGrille(
-                  LucideIcons.calendar, 'Plan de lecture', _Vue.plan,
+                  LucideIcons.calendar, tr('Plan de lecture'), _Vue.plan,
                   onOuvrir: () => _chargerPlan()),
-            4 => _tuileGrille(LucideIcons.settings, 'Réglages', _Vue.reglages,
+            4 => _tuileGrille(LucideIcons.settings, tr('Réglages'), _Vue.reglages,
                   onOuvrir: null),
             _ => _tuileGrille(
-                  LucideIcons.listOrdered, 'Chapitres', _Vue.chapitres,
+                  LucideIcons.listOrdered, tr('Chapitres'), _Vue.chapitres,
                   onOuvrir: () {
                 if (_reprise != null) _livre = _reprise!.book;
               }),
@@ -428,8 +506,10 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
     return FilledButton(
       onPressed: onTap,
       style: FilledButton.styleFrom(
-        backgroundColor: actif ? PaletteNouvelle.bleuNuit : Colors.white,
-        foregroundColor: actif ? Colors.white : PaletteNouvelle.bleuNuit,
+        backgroundColor:
+            actif ? PaletteNouvelle.bleuNuit : CouleursTheme.carte(context),
+        foregroundColor:
+            actif ? Colors.white : CouleursTheme.encre(context),
         side: const BorderSide(color: PaletteNouvelle.bleuNuit),
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -444,14 +524,16 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
     final chapitres =
         livre < _livres.length ? _livres[livre].chapters.length : 0;
     return Card(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         title: Text(_nomLivre(livre),
             style: const TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: chapitres > 0 ? Text('$chapitres chapitres') : null,
-        trailing: const Icon(LucideIcons.chevronRight,
-            color: PaletteNouvelle.bleuNuit),
+        subtitle: chapitres > 0
+            ? Text('$chapitres ${tr(chapitres > 1 ? 'chapitres' : 'chapitre')}')
+            : null,
+        trailing: Icon(LucideIcons.chevronRight,
+            color: CouleursTheme.encre(context)),
         onTap: () => setState(() {
           _livre = livre;
           _vue = _Vue.chapitres;
@@ -478,7 +560,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Reprendre la lecture',
+            Text(tr('Reprendre la lecture'),
                 style: TextStyle(
                     color: Colors.white,
                     fontSize: 16,
@@ -490,7 +572,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
             if (total > 0) ...[
               const SizedBox(height: 4),
               Text(
-                'Chapitre $chapitreLu sur $total · Dernier chapitre lu',
+                '${tr('Chapitre')} $chapitreLu ${tr('sur')} $total · ${tr('Dernier chapitre lu')}',
                 style: const TextStyle(color: Colors.white70),
               ),
             ],
@@ -504,7 +586,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                   side: const BorderSide(color: PaletteNouvelle.or),
                 ),
                 icon: const Icon(LucideIcons.arrowRight, size: 18),
-                label: Text('Continuer, chapitre $suivant'),
+                label: Text('${tr('Continuer')}, ${tr('chapitre')} $suivant'),
               ),
             ),
           ],
@@ -516,7 +598,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   Widget _tuileGrille(IconData icone, String titre, _Vue vue,
       {VoidCallback? onOuvrir, int? pastille}) {
     return Card(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: () {
@@ -527,7 +609,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
           padding: const EdgeInsets.all(12),
           child: Row(
             children: [
-              Icon(icone, color: PaletteNouvelle.bleuNuit),
+              Icon(icone, color: CouleursTheme.encre(context)),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(titre,
@@ -572,8 +654,8 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
             itemBuilder: (context, i) => FilledButton(
               onPressed: () => _ouvrirLecture(livre, i + 1),
               style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: PaletteNouvelle.bleuNuit,
+                backgroundColor: CouleursTheme.carte(context),
+                foregroundColor: CouleursTheme.encre(context),
                 side: const BorderSide(color: PaletteNouvelle.bleuNuit),
                 padding: EdgeInsets.zero,
                 shape: RoundedRectangleBorder(
@@ -616,7 +698,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                 },
                 icon:
                     Icon(_enCoursAudio ? LucideIcons.square : LucideIcons.play),
-                label: Text(_enCoursAudio ? 'Arrêter' : 'Écouter'),
+                label: Text(_enCoursAudio ? tr('Arrêter') : tr('Écouter')),
               ),
             ],
           ),
@@ -643,15 +725,15 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                     text: TextSpan(
                       style: TextStyle(
                         fontSize: _tailleTexte,
-                        color: Colors.black87,
+                        color: CouleursTheme.encre(context),
                         height: 1.5,
                       ),
                       children: [
                         TextSpan(
                           text: '$numero ',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w800,
-                            color: PaletteNouvelle.orFonce,
+                            color: CouleursTheme.orTexte(context),
                           ),
                         ),
                         ..._spansMot(versets[i]),
@@ -688,7 +770,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   Widget _barreVerset(BibleVerseRef ref) {
     final label = '${_nomLivre(ref.book)} ${ref.chapter}:${ref.verse}';
     return Container(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -700,47 +782,47 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                _actionVerset(Icons.highlight_outlined, 'Surligner', () async {
+                _actionVerset(Icons.highlight_outlined, tr('Surligner'), () async {
                   await _svc.basculerSurlignage(_lang, ref);
                   await _chargerSurlignes();
                 }),
-                _actionVerset(Icons.note_outlined, 'Note', () {
+                _actionVerset(Icons.note_outlined, tr('Note'), () {
                   _demanderTexte(
-                    titre: 'Note',
-                    indication: 'Écrire une note…',
+                    titre: tr('Note'),
+                    indication: tr('Écrire une note…'),
                     valeurInitiale: _svc.note(_lang, ref),
                     enregistrer: (v) => _svc.enregistrerNote(_lang, ref, v),
                   );
                 }),
-                _actionVerset(Icons.label_outlined, 'Étiquette', () {
+                _actionVerset(Icons.label_outlined, tr('Étiquette'), () {
                   _demanderTexte(
-                    titre: 'Étiquette',
-                    indication: 'Étiquette…',
+                    titre: tr('Étiquette'),
+                    indication: tr('Étiquette…'),
                     valeurInitiale: _svc.etiquette(_lang, ref),
                     enregistrer: (v) =>
                         _svc.enregistrerEtiquette(_lang, ref, v),
                   );
                 }),
-                _actionVerset(Icons.link_outlined, 'Lien', () {
+                _actionVerset(Icons.link_outlined, tr('Lien'), () {
                   _demanderTexte(
-                    titre: 'Lien vers un verset',
-                    indication: 'Par exemple Jean 3:16',
+                    titre: tr('Lien vers un verset'),
+                    indication: tr('Par exemple Jean 3:16'),
                     valeurInitiale: _svc.lien(_lang, ref),
                     enregistrer: (v) => _svc.enregistrerLien(_lang, ref, v),
                   );
                 }),
-                _actionVerset(Icons.share_outlined, 'Partager', () {
+                _actionVerset(Icons.share_outlined, tr('Partager'), () {
                   _svc.partager('$label\n${ref.text}');
                 }),
                 _actionVerset(
                     _favoriSelectionne ? Icons.star : Icons.star_outlined,
-                    'Favori', () async {
+                    tr('Favori'), () async {
                   await _svc.basculerFavori(_lang, ref);
                   if (mounted) {
                     setState(() => _favoriSelectionne = !_favoriSelectionne);
                   }
                 }),
-                _actionVerset(Icons.play_arrow_outlined, 'Écouter', () async {
+                _actionVerset(Icons.play_arrow_outlined, tr('Écouter'), () async {
                   await _svc.ecouterVerset(_lang, ref);
                 }),
               ],
@@ -762,7 +844,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icone, color: PaletteNouvelle.bleuNuit),
+              Icon(icone, color: CouleursTheme.encre(context)),
               Text(titre, style: const TextStyle(fontSize: 11)),
             ],
           ),
@@ -774,17 +856,17 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   Widget _recherche() {
     return Column(
       children: [
-        _entete(titre: 'Recherche', onRetour: _retourAccueil),
+        _entete(titre: tr('Recherche'), onRetour: _retourAccueil),
         Padding(
           padding: const EdgeInsets.all(16),
           child: TextField(
             controller: _rechercheCtrl,
-            decoration: const InputDecoration(
-              hintText: 'Rechercher un mot, sans accents…',
+            decoration: InputDecoration(
+              hintText: tr('Rechercher un mot, sans accents…'),
               prefixIcon: Icon(LucideIcons.search),
               border: OutlineInputBorder(),
               filled: true,
-              fillColor: Colors.white,
+              fillColor: CouleursTheme.carte(context),
             ),
             onChanged: (v) {
               setState(() => _resultats = _svc.rechercher(_lang, v));
@@ -798,7 +880,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
             itemBuilder: (context, i) {
               final hit = _resultats[i];
               return Card(
-                color: Colors.white,
+                color: CouleursTheme.carte(context),
                 child: ListTile(
                   title: Text(
                     '${_nomLivre(hit.book)} ${hit.chapter}:${hit.verse}',
@@ -819,7 +901,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   Widget _dictionnaire() {
     return Column(
       children: [
-        _entete(titre: 'Dictionnaire', onRetour: _retourAccueil),
+        _entete(titre: tr('Dictionnaire'), onRetour: _retourAccueil),
         Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
@@ -827,11 +909,11 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
               Expanded(
                 child: TextField(
                   controller: _dictCtrl,
-                  decoration: const InputDecoration(
-                    hintText: 'Rechercher un mot…',
+                  decoration: InputDecoration(
+                    hintText: tr('Rechercher un mot…'),
                     border: OutlineInputBorder(),
                     filled: true,
-                    fillColor: Colors.white,
+                    fillColor: CouleursTheme.carte(context),
                   ),
                   onSubmitted: _chercherDictionnaire,
                 ),
@@ -839,15 +921,15 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
               const SizedBox(width: 8),
               FilledButton(
                 onPressed: () => _chercherDictionnaire(_dictCtrl.text),
-                child: const Text('Chercher'),
+                child: Text(tr('Chercher')),
               ),
             ],
           ),
         ),
         Expanded(
           child: _dictionnaireCherche && _definitions.isEmpty
-              ? const Center(
-                  child: Text('Aucune entrée trouvée pour ce mot.'),
+              ? Center(
+                  child: Text(tr('Aucune entrée trouvée pour ce mot.')),
                 )
               : ListView.builder(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -855,7 +937,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                   itemBuilder: (context, i) {
                     final e = _definitions[i];
                     return Card(
-                      color: Colors.white,
+                      color: CouleursTheme.carte(context),
                       child: ListTile(
                         title: Text(e.word,
                             style:
@@ -883,11 +965,11 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   Widget _favorisVue() {
     return Column(
       children: [
-        _entete(titre: 'Favoris', onRetour: _retourAccueil),
+        _entete(titre: tr('Favoris'), onRetour: _retourAccueil),
         Expanded(
           child: _favoris.isEmpty
-              ? const Center(
-                  child: Text('Aucun verset favori pour l’instant.'),
+              ? Center(
+                  child: Text(tr('Aucun verset favori pour l’instant.')),
                 )
               : ListView.builder(
                   padding: const EdgeInsets.all(16),
@@ -895,7 +977,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                   itemBuilder: (context, i) {
                     final ref = _favoris[i];
                     return Card(
-                      color: Colors.white,
+                      color: CouleursTheme.carte(context),
                       child: ListTile(
                         title: Text(
                           '${_nomLivre(ref.book)} ${ref.chapter}:${ref.verse}',
@@ -923,23 +1005,23 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
     final gagnes = badgesLectureGagnes(_joursLus.length);
     return Column(
       children: [
-        _entete(titre: 'Plan de lecture', onRetour: _retourAccueil),
+        _entete(titre: tr('Plan de lecture'), onRetour: _retourAccueil),
         Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Toute la Bible en 365 jours',
-                  style: TextStyle(fontWeight: FontWeight.w800)),
+              Text(tr('Toute la Bible en 365 jours'),
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
               LinearProgressIndicator(
                 value: _joursLus.length / nbJoursPlanAnnuel,
                 color: PaletteNouvelle.or,
-                backgroundColor: const Color(0xFFD8DEE8),
+                backgroundColor: CouleursTheme.ligne(context),
                 minHeight: 8,
               ),
               const SizedBox(height: 8),
-              Text('${_joursLus.length} / $nbJoursPlanAnnuel jours lus'),
+              Text('${_joursLus.length} / $nbJoursPlanAnnuel ${tr('jours lus')}'),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -971,9 +1053,9 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
               final libelle = libelleJourPlanAnnuel(chapitres, noms);
               final lu = _joursLus.contains(jour);
               return Card(
-                color: Colors.white,
+                color: CouleursTheme.carte(context),
                 child: ListTile(
-                  title: Text('Jour $jour',
+                  title: Text('${tr('Jour')} $jour',
                       style: const TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: libelle.isEmpty ? null : Text(libelle),
                   trailing: lu
@@ -982,14 +1064,14 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                             await _svc.basculerJourPlan(jour);
                             await _chargerPlan();
                           },
-                          child: const Text('Lu'),
+                          child: Text(tr('Lu')),
                         )
                       : FilledButton(
                           onPressed: () async {
                             await _svc.basculerJourPlan(jour);
                             await _chargerPlan();
                           },
-                          child: const Text('Marquer lu'),
+                          child: Text(tr('Marquer lu')),
                         ),
                   onTap: chapitres.isEmpty
                       ? null
@@ -1007,16 +1089,19 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   Widget _reglages() {
     return Column(
       children: [
-        _entete(titre: 'Réglages', onRetour: _retourAccueil),
+        _entete(titre: tr('Réglages'), onRetour: _retourAccueil),
         Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Version Louis Segond 1910',
-                  style: TextStyle(fontWeight: FontWeight.w800)),
+              InkWell(
+                onTap: _choisirVersion,
+                child: Text(_libelleVersion,
+                    style: const TextStyle(fontWeight: FontWeight.w800)),
+              ),
               const SizedBox(height: 16),
-              Text('Taille du texte : ${_tailleTexte.round()}'),
+              Text('${tr('Taille du texte')} : ${_tailleTexte.round()}'),
               Slider(
                 value: _tailleTexte,
                 min: 13,
@@ -1032,10 +1117,10 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                 },
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Favoris, notes, surlignages et progression du plan '
-                'restent sur cet appareil.',
-                style: TextStyle(color: Colors.black54),
+              Text(
+                tr('Favoris, notes, surlignages et progression du plan '
+                    'restent sur cet appareil.'),
+                style: TextStyle(color: CouleursTheme.doux(context)),
               ),
             ],
           ),

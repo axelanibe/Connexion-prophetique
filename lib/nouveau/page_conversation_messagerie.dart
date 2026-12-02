@@ -7,6 +7,7 @@
 // trombone pour une pièce jointe, micro pour un message vocal.
 // Les réponses désactivées masquent la saisie, comme le canal
 // d'annonces de la structure.
+import '../i18n.dart';
 import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
@@ -24,6 +25,33 @@ import 'palette.dart';
 import 'relais_appels.dart';
 import 'veille_reseau.dart';
 
+/// Réponses rapides de la structure, chatbox, 2 déc. 2026 :
+/// 6 au plus, en dur, côté structure seulement. Un toucher
+/// insère le texte dans le champ, sans l'envoyer seul.
+const reponsesRapidesStructure = [
+  'Merci, c’est noté',
+  'Je transmets au Bureau',
+  'Pouvez-vous préciser ?',
+  'C’est réglé',
+  'Je reviens vers vous',
+  'Merci pour votre patience',
+];
+
+/// Réponses rapides du membre, chatbox, 2 déc. 2026 :
+/// 3 au plus, en dur, côté membre seulement, fil aide non
+/// résolu. Un toucher insère le texte dans le champ, sans
+/// l'envoyer seul, comme côté structure.
+const reponsesRapidesMembre = [
+  'Merci',
+  'C’est réglé',
+  'J’ai une autre question',
+];
+
+/// Rôles qui répondent dans le fil aide, administrateur
+/// général et administrateurs d'établissement.
+bool estRepondantStructure(String? role) =>
+    role == 'admin_general' || role == 'admin_etablissement';
+
 class PageConversationMessagerie extends StatefulWidget {
   const PageConversationMessagerie({
     super.key,
@@ -32,6 +60,9 @@ class PageConversationMessagerie extends StatefulWidget {
     required this.titre,
     this.monMembreId,
     this.onOuvrirAppelEnCours,
+    this.depuisChatbox = false,
+    this.role,
+    this.delaiRechargement = const Duration(seconds: 15),
   });
   final ServiceMessagerie service;
   final ConversationMessagerie conversation;
@@ -41,6 +72,19 @@ class PageConversationMessagerie extends StatefulWidget {
   /// Ouvre l'écran d'appel sortant, injecté pour les tests :
   /// sans lui, l'ouvreur réel pousse EcranAppelEnCours.
   final OuvrirAppelEnCours? onOuvrirAppelEnCours;
+
+  /// Fil ouvert depuis le chatbox Assistant : vocal et appel
+  /// masqués, le chatbox reste écrit, sans doublon.
+  final bool depuisChatbox;
+
+  /// Rôle de l'utilisateur courant, lu dans le jeton : les
+  /// réponses rapides ne s'affichent que pour un répondant
+  /// de la structure, admin_general ou admin_etablissement.
+  final String? role;
+
+  /// Rechargement des messages quand le fil est ouvert,
+  /// 15 secondes, lecture seule, sans écriture en base.
+  final Duration delaiRechargement;
 
   @override
   State<PageConversationMessagerie> createState() =>
@@ -70,6 +114,11 @@ class _PageConversationMessagerieState
   /// miroir de l'ancien _verifierAppelActif.
   Timer? _minuteurAppel;
 
+  /// Rechargement des messages toutes les 15 secondes quand
+  /// le fil est ouvert, chatbox, 2 déc. 2026 : lecture seule,
+  /// sans écriture en base, annulé à la fermeture.
+  Timer? _minuteurRechargement;
+
   /// Appel entrant déjà ouvert, pour ne pas le rouvrir.
   String? _appelEntrantOuvertId;
 
@@ -82,11 +131,16 @@ class _PageConversationMessagerieState
       delaiVerificationAppelEntrant,
       (_) => _verifierAppelActif(),
     );
+    _minuteurRechargement = Timer.periodic(
+      widget.delaiRechargement,
+      (_) => _recharger(),
+    );
   }
 
   @override
   void dispose() {
     _minuteurAppel?.cancel();
+    _minuteurRechargement?.cancel();
     _minuteurEnregistrement?.cancel();
     VeilleReseau.partage.retirerReprise(_recharger);
     _texte.dispose();
@@ -133,7 +187,7 @@ class _PageConversationMessagerieState
         // Les messages déjà affichés restent en place,
         // l'écran d'erreur ne sort que quand il n'y a rien.
         if (!contenuDejaLa) {
-          _erreur = 'La discussion ne peut pas être chargée pour le moment.';
+          _erreur = tr('La discussion ne peut pas être chargée pour le moment.');
         }
       });
     }
@@ -158,10 +212,17 @@ class _PageConversationMessagerieState
       if (!mounted) return;
       setState(() => _envoiEnCours = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Le message n’a pas pu être envoyé.')),
+        SnackBar(
+            content: Text(tr('Le message n’a pas pu être envoyé.'))),
       );
     }
+  }
+
+  /// Réponse rapide, chatbox, 2 déc. 2026 : un toucher insère
+  /// le texte dans le champ d'envoi, sans l'envoyer seul.
+  void _insererReponseRapide(String texte) {
+    _texte.text = texte;
+    _texte.selection = TextSelection.collapsed(offset: texte.length);
   }
 
   /// Message vocal, 28 nov. 2026 : toucher le micro pour
@@ -177,7 +238,7 @@ class _PageConversationMessagerieState
             content: Text(_enregistreur is EnregistreurAudioRecord &&
                     _enregistreur.derniereErreur != null
                 ? _enregistreur.derniereErreur!
-                : 'Enregistrement impossible.')),
+                : tr('Enregistrement impossible.'))),
       );
       return;
     }
@@ -229,8 +290,8 @@ class _PageConversationMessagerieState
       if (!mounted) return;
       setState(() => _envoiEnCours = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Le message vocal n’a pas pu être envoyé.')),
+        SnackBar(
+            content: Text(tr('Le message vocal n’a pas pu être envoyé.'))),
       );
     }
   }
@@ -256,13 +317,13 @@ class _PageConversationMessagerieState
     final octets = fichier.bytes;
     if (octets == null || octets.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Impossible de lire ce fichier.')),
+        SnackBar(content: Text(tr('Impossible de lire ce fichier.'))),
       );
       return;
     }
     if (octets.length > 10 * 1024 * 1024) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Fichier trop lourd, 10 Mo maximum.')),
+        SnackBar(content: Text(tr('Fichier trop lourd, 10 Mo maximum.'))),
       );
       return;
     }
@@ -282,8 +343,8 @@ class _PageConversationMessagerieState
       if (!mounted) return;
       setState(() => _envoiEnCours = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('La pièce jointe n’a pas pu être envoyée.')),
+        SnackBar(
+            content: Text(tr('La pièce jointe n’a pas pu être envoyée.'))),
       );
     }
   }
@@ -291,7 +352,7 @@ class _PageConversationMessagerieState
   Future<void> _signaler() async {
     final motif = await showModalBottomSheet<String>(
       context: context,
-      builder: (_) => _FeuilleMotifs(titre: 'Signaler cette discussion'),
+      builder: (_) => _FeuilleMotifs(titre: tr('Signaler cette discussion')),
     );
     if (motif == null || !mounted) return;
     try {
@@ -302,14 +363,14 @@ class _PageConversationMessagerieState
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Signalement envoyé. La structure va l’examiner.')),
+        SnackBar(
+            content: Text(tr('Signalement envoyé. La structure va l’examiner.'))),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Le signalement n’a pas pu être envoyé.')),
+        SnackBar(
+            content: Text(tr('Le signalement n’a pas pu être envoyé.'))),
       );
     }
   }
@@ -404,7 +465,7 @@ class _PageConversationMessagerieState
         backgroundColor: Colors.white,
         elevation: 1,
         leading: IconButton(
-          tooltip: 'Retour',
+          tooltip: tr('Retour'),
           icon: const Icon(LucideIcons.chevronLeft,
               color: PaletteNouvelle.bleuNuit),
           onPressed: () => Navigator.of(context).pop(),
@@ -457,8 +518,8 @@ class _PageConversationMessagerieState
                         fontWeight: FontWeight.w800),
                   ),
                   if (_enLigne)
-                    const Text(
-                      'En ligne',
+                    Text(
+                      tr('En ligne'),
                       style: TextStyle(
                           color: Colors.green,
                           fontSize: 12,
@@ -470,22 +531,22 @@ class _PageConversationMessagerieState
           ],
         ),
         actions: [
-          if (conversation.type == 'directe') ...[
+          if (conversation.type == 'directe' && !widget.depuisChatbox) ...[
             IconButton(
-              tooltip: 'Appel vocal',
+              tooltip: tr('Appel vocal'),
               icon: const Icon(LucideIcons.phone,
                   color: PaletteNouvelle.bleuNuit),
               onPressed: _appelEnCours ? null : () => _appeler('audio'),
             ),
             IconButton(
-              tooltip: 'Appel vidéo',
+              tooltip: tr('Appel vidéo'),
               icon: const Icon(LucideIcons.video,
                   color: PaletteNouvelle.bleuNuit),
               onPressed: _appelEnCours ? null : () => _appeler('video'),
             ),
           ],
           IconButton(
-            tooltip: 'Signaler',
+            tooltip: tr('Signaler'),
             icon: const Icon(LucideIcons.flag,
                 color: PaletteNouvelle.bleuNuit),
             onPressed: _signaler,
@@ -500,15 +561,24 @@ class _PageConversationMessagerieState
               color: Colors.white,
               padding:
                   const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: const Row(
+              child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(Icons.shield_outlined,
                       size: 14, color: Colors.grey),
                   SizedBox(width: 6),
-                  Text(
-                    'Échanges modérés par la structure',
-                    style: TextStyle(color: Colors.grey, fontSize: 12),
+                  Flexible(
+                    child: Text(
+                      // Fil aide, chatbox, 2 déc. 2026 : la mention
+                      // complète, avec l'absence de chiffrement de
+                      // bout en bout en version 1. Les autres fils
+                      // gardent la mention courte.
+                      conversation.estAide
+                          ? tr('Échanges modérés par la structure, pas de chiffrement de bout en bout en version 1')
+                          : tr('Échanges modérés par la structure'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.grey, fontSize: 12),
+                    ),
                   ),
                 ],
               ),
@@ -533,15 +603,15 @@ class _PageConversationMessagerieState
                                       backgroundColor:
                                           PaletteNouvelle.bleuNuit),
                                   onPressed: _charger,
-                                  child: const Text('Réessayer'),
+                                  child: Text(tr('Réessayer')),
                                 ),
                               ],
                             ),
                           ),
                         )
                       : _messages.isEmpty
-                          ? const Center(
-                              child: Text('Aucun message pour le moment.'))
+                          ? Center(
+                              child: Text(tr('Aucun message pour le moment.')))
                           : ListView.builder(
                               padding: const EdgeInsets.fromLTRB(
                                   12, 12, 12, 12),
@@ -558,23 +628,41 @@ class _PageConversationMessagerieState
                 width: double.infinity,
                 color: Colors.white,
                 padding: const EdgeInsets.all(12),
-                child: const Text(
-                  'Les réponses sont désactivées dans cette discussion.',
+                child: Text(
+                  tr('Les réponses sont désactivées dans cette discussion.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Colors.grey, fontSize: 13),
                 ),
               )
             else
-              _BarreEcriture(
-                controleur: _texte,
-                enCours: _envoiEnCours,
-                onEnvoyer: _envoyer,
-                enregistrementEnCours: _enregistrementEnCours,
-                dureeEnregistrement: _dureeEnregistrement,
-                onMicro: _demarrerEnregistrement,
-                onArreterVocal: _arreterEtEnvoyerVocal,
-                onAnnulerVocal: _annulerEnregistrement,
-                onFichier: _choisirFichier,
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (estRepondantStructure(widget.role))
+                    _ReponsesRapides(
+                      reponses: reponsesRapidesStructure,
+                      onChoisir: _insererReponseRapide,
+                    ),
+                  if (conversation.estAide &&
+                      !estRepondantStructure(widget.role) &&
+                      !conversation.aideResolue)
+                    _ReponsesRapides(
+                      reponses: reponsesRapidesMembre,
+                      onChoisir: _insererReponseRapide,
+                    ),
+                  _BarreEcriture(
+                    controleur: _texte,
+                    enCours: _envoiEnCours,
+                    onEnvoyer: _envoyer,
+                    enregistrementEnCours: _enregistrementEnCours,
+                    dureeEnregistrement: _dureeEnregistrement,
+                    onMicro: _demarrerEnregistrement,
+                    onArreterVocal: _arreterEtEnvoyerVocal,
+                    onAnnulerVocal: _annulerEnregistrement,
+                    onFichier: _choisirFichier,
+                    vocalAutorise: !widget.depuisChatbox,
+                  ),
+                ],
               ),
           ],
         ),
@@ -597,7 +685,7 @@ class _BulleMessage extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Center(
           child: Text(
-            manque ? 'Appel manqué' : 'Appel sans réponse',
+            manque ? tr('Appel manqué') : tr('Appel sans réponse'),
             style: TextStyle(
               color: manque
                   ? PaletteNouvelle.rougeBadge
@@ -655,7 +743,7 @@ class _BulleMessage extends StatelessWidget {
                         child: Text(
                           message.content.isNotEmpty
                               ? message.content
-                              : 'Message vocal',
+                              : tr('Message vocal'),
                           style: TextStyle(
                               color: mien
                                   ? Colors.white
@@ -723,7 +811,7 @@ class _ContenuFichier extends StatelessWidget {
                 [
                   message.content.isNotEmpty
                       ? message.content
-                      : 'Fichier',
+                      : tr('Fichier'),
                   if (message.tailleOctets != null)
                     _tailleLisible(message.tailleOctets!),
                 ].join(' · '),
@@ -744,6 +832,49 @@ String _tailleLisible(int octets) {
   return '${mo.toStringAsFixed(mo < 10 ? 1 : 0)} Mo';
 }
 
+/// Réponses rapides, 2 déc. 2026 : une rangée défilante
+/// au-dessus de la barre d'écriture, un toucher insère le
+/// texte, sans l'envoyer seul. La liste affichée dépend du
+/// rôle : celle de la structure ou celle du membre.
+class _ReponsesRapides extends StatelessWidget {
+  const _ReponsesRapides({required this.reponses, required this.onChoisir});
+  final List<String> reponses;
+  final ValueChanged<String> onChoisir;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (var i = 0; i < reponses.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ActionChip(
+                  key: ValueKey('reponseRapide-$i'),
+                  label: Text(
+                    tr(reponses[i]),
+                    style: const TextStyle(
+                      color: PaletteNouvelle.bleuNuit,
+                      fontSize: 12,
+                    ),
+                  ),
+                  backgroundColor: Colors.white,
+                  side: const BorderSide(color: Color(0xFFD5DAE3)),
+                  onPressed: () =>
+                      onChoisir(tr(reponses[i])),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Barre d'écriture blanche : champ blanc bordé, trombone
 /// pour une pièce jointe, micro pour un message vocal, bouton
 /// d'envoi bleu nuit. Pendant l'enregistrement, le carré rouge
@@ -758,7 +889,8 @@ class _BarreEcriture extends StatelessWidget {
       required this.onMicro,
       required this.onArreterVocal,
       required this.onAnnulerVocal,
-      required this.onFichier});
+      required this.onFichier,
+      this.vocalAutorise = true});
   final TextEditingController controleur;
   final bool enCours;
   final VoidCallback onEnvoyer;
@@ -768,6 +900,10 @@ class _BarreEcriture extends StatelessWidget {
   final VoidCallback onArreterVocal;
   final VoidCallback onAnnulerVocal;
   final VoidCallback onFichier;
+
+  /// Faux quand le fil est ouvert depuis le chatbox : le vocal
+  /// reste dans la Messagerie, le chatbox reste écrit.
+  final bool vocalAutorise;
 
   @override
   Widget build(BuildContext context) {
@@ -779,7 +915,7 @@ class _BarreEcriture extends StatelessWidget {
           if (enregistrementEnCours) ...[
             IconButton(
               key: const ValueKey('boutonAnnulerVocal'),
-              tooltip: 'Annuler',
+              tooltip: tr('Annuler'),
               icon: const Icon(LucideIcons.x,
                   color: PaletteNouvelle.bleuNuit, size: 20),
               onPressed: onAnnulerVocal,
@@ -808,7 +944,7 @@ class _BarreEcriture extends StatelessWidget {
             ),
             IconButton(
               key: const ValueKey('boutonArreterVocal'),
-              tooltip: 'Arrêter et envoyer',
+              tooltip: tr('Arrêter et envoyer'),
               style: IconButton.styleFrom(
                   backgroundColor: Colors.red),
               icon: const Icon(LucideIcons.square,
@@ -818,7 +954,7 @@ class _BarreEcriture extends StatelessWidget {
           ] else ...[
             IconButton(
               key: const ValueKey('boutonPieceJointe'),
-              tooltip: 'Pièce jointe',
+              tooltip: tr('Pièce jointe'),
               icon: const Icon(LucideIcons.paperclip,
                   color: PaletteNouvelle.bleuNuit, size: 20),
               onPressed: enCours ? null : onFichier,
@@ -829,7 +965,7 @@ class _BarreEcriture extends StatelessWidget {
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) => onEnvoyer(),
                 decoration: InputDecoration(
-                  hintText: 'Écrire un message',
+                  hintText: tr('Écrire un message'),
                   filled: true,
                   fillColor: Colors.white,
                   border: OutlineInputBorder(
@@ -853,16 +989,17 @@ class _BarreEcriture extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            IconButton(
-              key: const ValueKey('boutonMicroVocal'),
-              tooltip: 'Message vocal',
-              icon: const Icon(LucideIcons.mic,
-                  color: PaletteNouvelle.bleuNuit, size: 20),
-              onPressed: enCours ? null : onMicro,
-            ),
+            if (vocalAutorise)
+              IconButton(
+                key: const ValueKey('boutonMicroVocal'),
+                tooltip: tr('Message vocal'),
+                icon: const Icon(LucideIcons.mic,
+                    color: PaletteNouvelle.bleuNuit, size: 20),
+                onPressed: enCours ? null : onMicro,
+              ),
             IconButton(
               key: const ValueKey('boutonEnvoyerMessage'),
-              tooltip: 'Envoyer',
+              tooltip: tr('Envoyer'),
               style: IconButton.styleFrom(
                   backgroundColor: PaletteNouvelle.bleuNuit),
               icon: const Icon(LucideIcons.send, color: Colors.white, size: 20),

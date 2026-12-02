@@ -25,6 +25,7 @@ import 'page_notifications_connexion.dart';
 import 'page_profil_connexion.dart';
 import 'palette.dart';
 import 'veille_reseau.dart';
+import '../i18n.dart';
 
 class PageConnexion extends StatefulWidget {
   const PageConnexion({
@@ -164,7 +165,7 @@ class _PageConnexionState extends State<PageConnexion> {
         // Le fil déjà affiché reste en place, l'écran d'erreur
         // ne sort que quand il n'y a vraiment rien à montrer.
         if (!contenuDejaLa) {
-          _erreur = 'Le fil ne peut pas être chargé pour le moment.';
+          _erreur = tr('Le fil ne peut pas être chargé pour le moment.');
         }
       });
     }
@@ -217,7 +218,7 @@ class _PageConnexionState extends State<PageConnexion> {
     final q = saisie.trim();
     if (q.isNotEmpty && q.length < 3) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Saisissez au moins 3 caractères.')),
+        SnackBar(content: Text(tr('Saisissez au moins 3 caractères.'))),
       );
       return;
     }
@@ -343,14 +344,14 @@ class _PageConnexionState extends State<PageConnexion> {
       _effacerBrouillon();
       _chargerPhotos([publication]);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Publication partagée.')),
+        SnackBar(content: Text(tr('Publication partagée.'))),
       );
     } catch (_) {
       if (!mounted) return;
       setState(() => _publicationEnCours = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('La publication n’a pas pu être envoyée.')),
+        SnackBar(
+            content: Text(tr('La publication n’a pas pu être envoyée.'))),
       );
     }
   }
@@ -375,7 +376,7 @@ class _PageConnexionState extends State<PageConnexion> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('La réaction n’a pas pu être envoyée.')),
+        SnackBar(content: Text(tr('La réaction n’a pas pu être envoyée.'))),
       );
     }
   }
@@ -396,7 +397,7 @@ class _PageConnexionState extends State<PageConnexion> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('L’enregistrement n’a pas pu être fait.')),
+        SnackBar(content: Text(tr('L’enregistrement n’a pas pu être fait.'))),
       );
     }
   }
@@ -419,7 +420,7 @@ class _PageConnexionState extends State<PageConnexion> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Le suivi n’a pas pu être fait.')),
+        SnackBar(content: Text(tr('Le suivi n’a pas pu être fait.'))),
       );
     }
   }
@@ -427,7 +428,7 @@ class _PageConnexionState extends State<PageConnexion> {
   Future<void> _signaler(PublicationConnexion p) async {
     final motif = await showModalBottomSheet<String>(
       context: context,
-      builder: (_) => _FeuilleMotifs(titre: 'Signaler cette publication'),
+      builder: (_) => _FeuilleMotifs(titre: tr('Signaler cette publication')),
     );
     if (motif == null || !mounted) return;
     try {
@@ -435,13 +436,13 @@ class _PageConnexionState extends State<PageConnexion> {
           .signaler(cibleType: 'mur_publication', cibleId: p.id, motif: motif);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Signalement envoyé. La structure va l’examiner.')),
+        SnackBar(
+            content: Text(tr('Signalement envoyé. La structure va l’examiner.'))),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Le signalement n’a pas pu être envoyé.')),
+        SnackBar(content: Text(tr('Le signalement n’a pas pu être envoyé.'))),
       );
     }
   }
@@ -456,7 +457,7 @@ class _PageConnexionState extends State<PageConnexion> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Modifier la publication'),
+          title: Text(tr('Modifier la publication')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -465,8 +466,8 @@ class _PageConnexionState extends State<PageConnexion> {
                 maxLines: null,
                 minLines: 3,
                 onChanged: (v) => texteModifie = v,
-                decoration: const InputDecoration(
-                  hintText: 'Texte',
+                decoration: InputDecoration(
+                  hintText: tr('Texte'),
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -476,7 +477,7 @@ class _PageConnexionState extends State<PageConnexion> {
                 children: [
                   for (final c in CategorieConnexion.values)
                     ChoiceChip(
-                      label: Text(c.libelle),
+                      label: Text(tr(c.libelle)),
                       selected: categorie == c,
                       onSelected: (_) =>
                           setDialogState(() => categorie = c),
@@ -488,11 +489,11 @@ class _PageConnexionState extends State<PageConnexion> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Annuler'),
+              child: Text(tr('Annuler')),
             ),
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Enregistrer'),
+              child: Text(tr('Enregistrer')),
             ),
           ],
         ),
@@ -516,8 +517,8 @@ class _PageConnexionState extends State<PageConnexion> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('La publication n’a pas pu être modifiée.')),
+        SnackBar(
+            content: Text(tr('La publication n’a pas pu être modifiée.'))),
       );
     }
   }
@@ -526,14 +527,14 @@ class _PageConnexionState extends State<PageConnexion> {
     final confirmer = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Supprimer cette publication ?'),
+        title: Text(tr('Supprimer cette publication ?')),
         actions: [
           TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Annuler')),
+              child: Text(tr('Annuler'))),
           TextButton(
               onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Supprimer')),
+              child: Text(tr('Supprimer'))),
         ],
       ),
     );
@@ -546,8 +547,8 @@ class _PageConnexionState extends State<PageConnexion> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('La publication n’a pas pu être supprimée.')),
+        SnackBar(
+            content: Text(tr('La publication n’a pas pu être supprimée.'))),
       );
     }
   }
@@ -599,8 +600,8 @@ class _PageConnexionState extends State<PageConnexion> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Cette publication ne peut pas être ouverte.')),
+        SnackBar(
+            content: Text(tr('Cette publication ne peut pas être ouverte.'))),
       );
     }
   }
@@ -629,7 +630,7 @@ class _PageConnexionState extends State<PageConnexion> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: PaletteNouvelle.papier,
+      backgroundColor: CouleursTheme.fond(context),
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -684,11 +685,11 @@ class _PageConnexionState extends State<PageConnexion> {
                                 filtre: _filtre, onChoisir: _changerFiltre),
                             const SizedBox(height: 12),
                             if (_publications.isEmpty && _epinglees.isEmpty)
-                              const Padding(
+                              Padding(
                                 padding: EdgeInsets.symmetric(vertical: 32),
                                 child: Center(
                                     child: Text(
-                                        'Aucune publication pour le moment.')),
+                                        tr('Aucune publication pour le moment.'))),
                               ),
                             for (final p in _epinglees) ...[
                               CartePublicationConnexion(publication: p),
@@ -720,7 +721,7 @@ class _PageConnexionState extends State<PageConnexion> {
                                         color: PaletteNouvelle.bleuNuit)
                                     : TextButton(
                                         onPressed: _chargerPlus,
-                                        child: const Text('Afficher plus'),
+                                        child: Text(tr('Afficher plus')),
                                       ),
                               ),
                           ],
@@ -749,41 +750,42 @@ class _Bande extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       child: Row(
         children: [
           IconButton(
-            tooltip: 'Retour',
-            icon: const Icon(LucideIcons.arrowLeft,
-                color: PaletteNouvelle.bleuNuit),
+            tooltip: tr('Retour'),
+            icon: Icon(LucideIcons.arrowLeft,
+                color: CouleursTheme.encre(context)),
             onPressed: onRetour,
           ),
-          const Expanded(
+          Expanded(
             child: Text(
               'Connexion',
               style: TextStyle(
                   fontFamily: 'Cinzel',
-                  color: PaletteNouvelle.bleuNuit,
+                  color: CouleursTheme.encre(context),
                   fontSize: 25,
                   fontWeight: FontWeight.w700),
             ),
           ),
           IconButton(
-            tooltip: 'Découvrir',
-            icon: const Icon(LucideIcons.users,
-                color: PaletteNouvelle.bleuNuit),
+            tooltip: tr('Découvrir'),
+            icon: Icon(LucideIcons.users,
+                color: CouleursTheme.encre(context)),
             onPressed: onDecouvrir,
           ),
           IconButton(
             tooltip: 'Enregistrements',
-            icon: const Icon(LucideIcons.bookmark,
-                color: PaletteNouvelle.bleuNuit),
+            icon: Icon(LucideIcons.bookmark,
+                color: CouleursTheme.encre(context)),
             onPressed: onEnregistrements,
           ),
           IconButton(
-            tooltip: 'Notifications',
-            icon: const Icon(LucideIcons.bell, color: PaletteNouvelle.bleuNuit),
+            tooltip: tr('Notifications'),
+            icon: Icon(LucideIcons.bell,
+                color: CouleursTheme.encre(context)),
             onPressed: onNotifications,
           ),
         ],
@@ -823,22 +825,22 @@ class _RechercheState extends State<_Recherche> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
       child: TextField(
         controller: widget.controleur,
         textInputAction: TextInputAction.search,
         onSubmitted: widget.onSoumettre,
         decoration: InputDecoration(
-          hintText: 'Rechercher une publication, un membre…',
+          hintText: tr('Rechercher une publication, un membre…'),
           prefixIcon:
-              const Icon(LucideIcons.search, color: PaletteNouvelle.orFonce),
+              Icon(LucideIcons.search, color: CouleursTheme.orTexte(context)),
           suffixIcon: widget.controleur.text.isEmpty
               ? null
               : IconButton(
                   icon: const Icon(LucideIcons.x), onPressed: widget.onEffacer),
           filled: true,
-          fillColor: PaletteNouvelle.papier,
+          fillColor: CouleursTheme.fond(context),
           border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(24),
               borderSide: BorderSide.none),
@@ -891,38 +893,38 @@ class _Compositeur extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: CouleursTheme.carte(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE3E7EE)),
+        border: Border.all(color: CouleursTheme.ligne(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Text(
-                'Catégorie : ',
-                style: TextStyle(color: Colors.grey, fontSize: 13),
+              Text(tr('Catégorie : '),
+                style: TextStyle(
+                    color: CouleursTheme.doux(context), fontSize: 13),
               ),
               PopupMenuButton<CategorieConnexion>(
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      categorie.libelle,
-                      style: const TextStyle(
-                          color: PaletteNouvelle.bleuNuit,
+                      tr(categorie.libelle),
+                      style: TextStyle(
+                          color: CouleursTheme.encre(context),
                           fontSize: 13,
                           fontWeight: FontWeight.w800),
                     ),
-                    const Icon(Icons.arrow_drop_down,
-                        color: PaletteNouvelle.bleuNuit, size: 18),
+                    Icon(Icons.arrow_drop_down,
+                        color: CouleursTheme.encre(context), size: 18),
                   ],
                 ),
                 onSelected: onCategorie,
                 itemBuilder: (_) => [
                   for (final c in CategorieConnexion.values)
-                    PopupMenuItem(value: c, child: Text(c.libelle)),
+                    PopupMenuItem(value: c, child: Text(tr(c.libelle))),
                 ],
               ),
             ],
@@ -934,8 +936,8 @@ class _Compositeur extends StatelessWidget {
             // Le bouton Publier se réveille quand le texte
             // n'est plus vide.
             onChanged: (_) => onTexteChange(),
-            decoration: const InputDecoration(
-              hintText: 'Qu’avez-vous à partager aujourd’hui ?',
+            decoration: InputDecoration(
+              hintText: tr('Qu’avez-vous à partager aujourd’hui ?'),
               border: InputBorder.none,
             ),
           ),
@@ -950,11 +952,12 @@ class _Compositeur extends StatelessWidget {
             _ApercuMedia(
                 nom: video!.nom, estVideo: true, onRetirer: onRetirerMedia),
           if (categorie == CategorieConnexion.priere)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 8),
               child: Text(
-                'Le sujet de prière personnel reste privé, par e-mail. Ici, les sujets généraux, comme prier pour une nation.',
-                style: TextStyle(color: Colors.grey, fontSize: 12),
+                tr('Le sujet de prière personnel reste privé, par e-mail. Ici, les sujets généraux, comme prier pour une nation.'),
+                style: TextStyle(
+                    color: CouleursTheme.doux(context), fontSize: 12),
               ),
             ),
           const SizedBox(height: 4),
@@ -965,19 +968,19 @@ class _Compositeur extends StatelessWidget {
                   children: [
                     _BoutonMedia(
                         icone: LucideIcons.image,
-                        libelle: 'Photo',
+                        libelle: tr('Photo'),
                         onTap: onPhoto),
                     _BoutonMedia(
                         icone: LucideIcons.video,
-                        libelle: 'Vidéo',
+                        libelle: tr('Vidéo'),
                         onTap: onVideo),
                     _BoutonMedia(
                         icone: LucideIcons.bookOpen,
-                        libelle: 'Verset',
+                        libelle: tr('Verset'),
                         onTap: onVerset),
                     _BoutonMedia(
                         icone: LucideIcons.flame,
-                        libelle: 'Prière',
+                        libelle: tr('Prière'),
                         onTap: onPriere),
                   ],
                 ),
@@ -987,7 +990,7 @@ class _Compositeur extends StatelessWidget {
                 style: FilledButton.styleFrom(
                     backgroundColor: PaletteNouvelle.bleuNuit),
                 onPressed: texteVide || enCours ? null : onPublier,
-                child: Text(enCours ? 'Envoi…' : 'Publier'),
+                child: Text(enCours ? tr('Envoi…') : tr('Publier')),
               ),
             ],
           ),
@@ -1010,18 +1013,18 @@ class _ApercuMedia extends StatelessWidget {
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: PaletteNouvelle.papier,
+        color: CouleursTheme.fond(context),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         children: [
           Icon(estVideo ? LucideIcons.video : LucideIcons.image,
-              color: PaletteNouvelle.bleuNuit, size: 18),
+              color: CouleursTheme.encre(context), size: 18),
           const SizedBox(width: 8),
           Expanded(
               child: Text(nom, maxLines: 1, overflow: TextOverflow.ellipsis)),
           IconButton(
-            tooltip: 'Retirer',
+            tooltip: tr('Retirer'),
             icon: const Icon(LucideIcons.x, size: 18),
             onPressed: onRetirer,
           ),
@@ -1044,10 +1047,10 @@ class _BoutonMedia extends StatelessWidget {
       style: TextButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 6)),
       onPressed: onTap,
-      icon: Icon(icone, size: 18, color: PaletteNouvelle.bleuNuit),
+      icon: Icon(icone, size: 18, color: CouleursTheme.encre(context)),
       label: Text(libelle,
-          style:
-              const TextStyle(color: PaletteNouvelle.bleuNuit, fontSize: 13)),
+          style: TextStyle(
+              color: CouleursTheme.encre(context), fontSize: 13)),
     );
   }
 }
@@ -1065,11 +1068,13 @@ class _Filtres extends StatelessWidget {
       children: [
         for (final f in FiltreConnexion.values)
           ChoiceChip(
-            label: Text(f.libelle),
+            label: Text(tr(f.libelle)),
             selected: filtre == f,
             selectedColor: PaletteNouvelle.bleuNuit,
             labelStyle: TextStyle(
-              color: filtre == f ? Colors.white : PaletteNouvelle.bleuNuit,
+              color: filtre == f
+                  ? Colors.white
+                  : CouleursTheme.encre(context),
               fontWeight: FontWeight.w700,
             ),
             onSelected: (_) => onChoisir(f),
@@ -1098,7 +1103,7 @@ class _EtatErreur extends StatelessWidget {
               style: FilledButton.styleFrom(
                   backgroundColor: PaletteNouvelle.bleuNuit),
               onPressed: onReessayer,
-              child: const Text('Réessayer'),
+              child: Text(tr('Réessayer')),
             ),
           ],
         ),
@@ -1150,18 +1155,18 @@ class _FeuilleVersetsState extends State<_FeuilleVersets> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Choisir un verset',
+          Text(tr('Choisir un verset'),
               style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w800,
-                  color: PaletteNouvelle.bleuNuit)),
+                  color: CouleursTheme.encre(context))),
           const SizedBox(height: 12),
           TextField(
             autofocus: true,
             textInputAction: TextInputAction.search,
             onSubmitted: _rechercher,
-            decoration: const InputDecoration(
-              hintText: 'Rechercher un verset…',
+            decoration: InputDecoration(
+              hintText: tr('Rechercher un verset…'),
               prefixIcon: Icon(LucideIcons.search),
               border: OutlineInputBorder(),
             ),
@@ -1208,10 +1213,10 @@ class _FeuilleMotifs extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Text(titre,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
-                    color: PaletteNouvelle.bleuNuit)),
+                    color: CouleursTheme.encre(context))),
           ),
           for (final (code, libelle) in motifsSignalement)
             ListTile(

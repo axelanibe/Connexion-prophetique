@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../i18n.dart';
 import 'compta_commun.dart';
 import 'modeles_compta.dart';
 import 'service_compta.dart';
@@ -52,7 +53,7 @@ class _PageComptaTresorerieState extends State<PageComptaTresorerie> {
 
   Future<void> _transfert() async {
     if (_comptes.length < 2) {
-      messageCompta(context, 'Deux comptes sont nécessaires pour un transfert.');
+      messageCompta(context, tr('Deux comptes sont nécessaires pour un transfert.'));
       return;
     }
     final montant = TextEditingController();
@@ -61,13 +62,13 @@ class _PageComptaTresorerieState extends State<PageComptaTresorerie> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Transfert entre comptes'),
+        title: Text(tr('Transfert entre comptes')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             DropdownButtonFormField<String>(
               value: source,
-              decoration: const InputDecoration(labelText: 'Compte source'),
+              decoration: InputDecoration(labelText: tr('Compte source')),
               items: [
                 for (final c in _comptes)
                   DropdownMenuItem(value: c.id, child: Text(c.nom)),
@@ -79,7 +80,7 @@ class _PageComptaTresorerieState extends State<PageComptaTresorerie> {
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               value: cible,
-              decoration: const InputDecoration(labelText: 'Compte cible'),
+              decoration: InputDecoration(labelText: tr('Compte cible')),
               items: [
                 for (final c in _comptes)
                   DropdownMenuItem(value: c.id, child: Text(c.nom)),
@@ -93,31 +94,31 @@ class _PageComptaTresorerieState extends State<PageComptaTresorerie> {
               controller: montant,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Montant'),
+              decoration: InputDecoration(labelText: tr('Montant')),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Un transfert interne n’est ni une recette ni une dépense, RG08.',
-              style: TextStyle(fontSize: 13, color: Colors.black54),
+            Text(
+              tr('Un transfert interne n’est ni une recette ni une dépense, RG08.'),
+              style: const TextStyle(fontSize: 13, color: Colors.black54),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           FilledButton(
             onPressed: () {
               if (validerMontantSaisi(montant.text) != null ||
                   source == cible) {
                 messageCompta(
-                    context, 'Montant invalide ou comptes identiques.');
+                    context, tr('Montant invalide ou comptes identiques.'));
                 return;
               }
               Navigator.of(context).pop(true);
             },
-            child: const Text('Transférer'),
+            child: Text(tr('Transférer')),
           ),
         ],
       ),
@@ -136,7 +137,7 @@ class _PageComptaTresorerieState extends State<PageComptaTresorerie> {
         libelle: 'Transfert entre comptes',
       );
       if (!mounted) return;
-      messageCompta(context, 'Transfert enregistré.');
+      messageCompta(context, tr('Transfert enregistré.'));
       _charger();
     } catch (e) {
       if (!mounted) return;
@@ -153,30 +154,30 @@ class _PageComptaTresorerieState extends State<PageComptaTresorerie> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Nouveau compte'),
+        title: Text(tr('Nouveau compte')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: code,
-                decoration: const InputDecoration(labelText: 'Code, unique'),
+                decoration: InputDecoration(labelText: tr('Code, unique')),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: libelle,
-                decoration: const InputDecoration(labelText: 'Libellé'),
+                decoration: InputDecoration(labelText: tr('Libellé')),
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 value: type,
-                decoration: const InputDecoration(labelText: 'Type'),
-                items: const [
-                  DropdownMenuItem(value: 'banque', child: Text('Banque')),
-                  DropdownMenuItem(value: 'caisse', child: Text('Caisse')),
+                decoration: InputDecoration(labelText: tr('Type')),
+                items: [
+                  DropdownMenuItem(value: 'banque', child: Text(tr('Banque'))),
+                  DropdownMenuItem(value: 'caisse', child: Text(tr('Caisse'))),
                   DropdownMenuItem(
-                      value: 'mobile_money', child: Text('Mobile Money')),
-                  DropdownMenuItem(value: 'autre', child: Text('Autre')),
+                      value: 'mobile_money', child: Text(tr('Mobile Money'))),
+                  DropdownMenuItem(value: 'autre', child: Text(tr('Autre'))),
                 ],
                 onChanged: (v) {
                   if (v != null) type = v;
@@ -185,7 +186,7 @@ class _PageComptaTresorerieState extends State<PageComptaTresorerie> {
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 value: devise,
-                decoration: const InputDecoration(labelText: 'Devise'),
+                decoration: InputDecoration(labelText: tr('Devise')),
                 items: [
                   for (final d in devisesCompta)
                     DropdownMenuItem(value: d, child: Text(d)),
@@ -199,8 +200,8 @@ class _PageComptaTresorerieState extends State<PageComptaTresorerie> {
                 controller: solde,
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(
-                    labelText: 'Solde initial, facultatif'),
+                decoration: InputDecoration(
+                    labelText: tr('Solde initial, facultatif')),
               ),
             ],
           ),
@@ -208,18 +209,18 @@ class _PageComptaTresorerieState extends State<PageComptaTresorerie> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           FilledButton(
             onPressed: () {
               if (code.text.trim().isEmpty ||
                   libelle.text.trim().isEmpty) {
-                messageCompta(context, 'Code et libellé requis.');
+                messageCompta(context, tr('Code et libellé requis.'));
                 return;
               }
               Navigator.of(context).pop(true);
             },
-            child: const Text('Créer'),
+            child: Text(tr('Créer')),
           ),
         ],
       ),
@@ -239,7 +240,7 @@ class _PageComptaTresorerieState extends State<PageComptaTresorerie> {
         'solde_initial_minor': montantMineur(valeur, devise),
       });
       if (!mounted) return;
-      messageCompta(context, 'Compte créé.');
+      messageCompta(context, tr('Compte créé.'));
       _charger();
     } catch (e) {
       if (!mounted) return;
@@ -250,16 +251,16 @@ class _PageComptaTresorerieState extends State<PageComptaTresorerie> {
   @override
   Widget build(BuildContext context) {
     return ComptaScaffold(
-      titre: 'Trésorerie',
+      titre: 'Trésorerie & Comptes',
       actions: [
         IconButton(
           icon: const Icon(LucideIcons.plus, size: 20),
-          tooltip: 'Nouveau compte',
+          tooltip: tr('Nouveau compte'),
           onPressed: _nouveauCompte,
         ),
         IconButton(
           icon: const Icon(LucideIcons.arrowLeftRight, size: 20),
-          tooltip: 'Transfert entre comptes',
+          tooltip: tr('Transfert entre comptes'),
           onPressed: _transfert,
         ),
       ],
@@ -268,9 +269,9 @@ class _PageComptaTresorerieState extends State<PageComptaTresorerie> {
           : _erreur.isNotEmpty
               ? ComptaErreur(texte: _erreur, onReessayer: _charger)
               : _comptes.isEmpty
-                  ? const ComptaVide(
+                  ? ComptaVide(
                       icone: LucideIcons.wallet,
-                      texte: 'Aucun compte enregistré.',
+                      texte: tr('Aucun compte enregistré.'),
                     )
                   : RefreshIndicator(
                       onRefresh: _charger,
@@ -364,7 +365,7 @@ class _PageComptaDetailCompteState extends State<PageComptaDetailCompte> {
       final detail = await widget.service.rapprochement(rapprochement.id);
       if (!mounted) return;
       setState(() => _rapprochement = detail);
-      messageCompta(context, 'Relevé importé, mouvements à pointer.');
+      messageCompta(context, tr('Relevé importé, mouvements à pointer.'));
     } catch (e) {
       if (!mounted) return;
       messageCompta(context, e.toString());
@@ -388,13 +389,13 @@ class _PageComptaDetailCompteState extends State<PageComptaDetailCompte> {
     if (!mounted) return;
     if (candidates.isEmpty) {
       messageCompta(context,
-          'Aucune transaction sur ce compte, le pointage demande la transaction correspondante.');
+          tr('Aucune transaction sur ce compte, le pointage demande la transaction correspondante.'));
       return;
     }
     final choisie = await showDialog<ComptaTransaction>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Choisir la transaction'),
+        title: Text(tr('Choisir la transaction')),
         content: SizedBox(
           width: double.maxFinite,
           child: ListView(
@@ -413,7 +414,7 @@ class _PageComptaDetailCompteState extends State<PageComptaDetailCompte> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
         ],
       ),
@@ -431,7 +432,7 @@ class _PageComptaDetailCompteState extends State<PageComptaDetailCompte> {
         transactionId: transactionId,
       );
       if (!mounted) return;
-      messageCompta(context, 'Mouvement pointé.');
+      messageCompta(context, tr('Mouvement pointé.'));
       final rapprochement =
           await widget.service.rapprochement(rapprochementId);
       if (!mounted) return;
@@ -462,23 +463,23 @@ class _PageComptaDetailCompteState extends State<PageComptaDetailCompte> {
                 ),
                 const SizedBox(height: 8),
                 ComptaLigne(
-                  titre: 'Solde initial',
+                  titre: tr('Solde initial'),
                   sousTitre: formaterMontant(c.soldeInitialMinor, c.devise),
                 ),
                 ComptaLigne(
-                  titre: 'Entrées',
+                  titre: tr('Entrées'),
                   sousTitre: formaterMontant(c.entreesMinor, c.devise),
                 ),
                 ComptaLigne(
-                  titre: 'Sorties',
+                  titre: tr('Sorties'),
                   sousTitre: formaterMontant(c.sortiesMinor, c.devise),
                 ),
-                const ComptaTitre('Rapprochement bancaire'),
+                ComptaTitre(tr('Rapprochement bancaire')),
                 if (_rapprochement == null)
                   ComptaVide(
                     icone: LucideIcons.landmark,
-                    texte: 'Aucun relevé importé pour ce compte.',
-                    actionLibelle: 'Importer un relevé CSV',
+                    texte: tr('Aucun relevé importé pour ce compte.'),
+                    actionLibelle: tr('Importer un relevé CSV'),
                     onAction: _importerReleve,
                   )
                 else ...[
@@ -502,7 +503,7 @@ class _PageComptaDetailCompteState extends State<PageComptaDetailCompte> {
                           ? const Icon(LucideIcons.check, size: 18)
                           : OutlinedButton(
                               onPressed: () => _pointer(m),
-                              child: const Text('Pointer'),
+                              child: Text(tr('Pointer')),
                             ),
                     ),
                 ],

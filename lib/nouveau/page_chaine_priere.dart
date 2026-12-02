@@ -8,12 +8,13 @@ import 'anneau_priere.dart';
 import 'modeles_t9.dart';
 import 'palette.dart';
 import 'service_t9.dart';
+import '../i18n.dart';
 
 /// Les 3 temps de la maquette : heure de début et nom.
-const _tempsPriere = <(int, String)>[
-  (5, 'Prière du matin'),
-  (12, 'Prière de midi'),
-  (21, 'Prière du soir'),
+final _tempsPriere = <(int, String)>[
+  (5, tr('Prière du matin')),
+  (12, tr('Prière de midi')),
+  (21, tr('Prière du soir')),
 ];
 
 class PageChainePriere extends StatefulWidget {
@@ -51,7 +52,7 @@ class _PageChainePriereState extends State<PageChainePriere> {
       setState(() => _enCours = false);
       if (!ok) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Impossible pour le moment.')),
+          SnackBar(content: Text(tr('Impossible pour le moment.'))),
         );
       }
     }
@@ -130,14 +131,14 @@ class _PageChainePriereState extends State<PageChainePriere> {
                         setState(() => _heureChoisie = null);
                       } else {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Impossible pour le moment.'),
+                          SnackBar(
+                            content: Text(tr('Impossible pour le moment.')),
                           ),
                         );
                       }
                     },
               child: Text(
-                monCreneau != null ? 'Déplacer ici' : 'Prendre ce créneau',
+                monCreneau != null ? tr('Déplacer ici') : tr('Prendre ce créneau'),
               ),
             ),
           ),
@@ -168,7 +169,7 @@ class _PageChainePriereState extends State<PageChainePriere> {
                   TextButton(
                     onPressed:
                         _enCours ? null : () => _agir(() => s.libererCreneau()),
-                    child: const Text('Libérer'),
+                    child: Text(tr('Libérer')),
                   ),
               ],
             ),
@@ -229,16 +230,16 @@ class _TuileTemps extends StatelessWidget {
         title: Text('$nom, ${libelleCreneau(creneau.heure)}'),
         subtitle: Text(
           estMien
-              ? 'Mon temps'
+              ? tr('Mon temps')
               : creneau.estLibre
-                  ? 'Libre'
+                  ? tr('Libre')
                   : creneau.prenom,
         ),
         trailing: lectureSeule || estMien
             ? null
             : TextButton(
                 onPressed: aDejaUnTemps ? onDeplacer : onRejoindre,
-                child: Text(aDejaUnTemps ? 'Déplacer ici' : 'Rejoindre'),
+                child: Text(aDejaUnTemps ? tr('Déplacer ici') : tr('Rejoindre')),
               ),
       ),
     );

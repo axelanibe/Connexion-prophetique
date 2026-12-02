@@ -24,6 +24,7 @@ import 'modeles_profil.dart';
 import 'modeles_t15.dart';
 import 'palette.dart';
 import 'service_profil.dart';
+import '../i18n.dart';
 
 /// Données d'affichage d'un état de carte, pastille, badge
 /// et surcouche, d'après le fichier d'Axel.
@@ -43,44 +44,44 @@ _DonneesEtatCarte _donneesPour(
   return switch (etat) {
     EtatCarte.verrouillee when apercu => (
         iconeBadge: Icons.lock_open,
-        badge: 'Aperçu',
+        badge: tr('Aperçu'),
         iconeBande: Icons.lock_open,
-        titreBande: 'Prête à activer',
-        sousTitreBande: 'Aperçu déverrouillé • Validez à 1 000 FCFA',
-        pastilleBande: 'Activer',
-        pastilleEtat: 'Non payée',
+        titreBande: tr('Prête à activer'),
+        sousTitreBande: tr('Aperçu déverrouillé • Validez à 1 000 FCFA'),
+        pastilleBande: tr('Activer'),
+        pastilleEtat: tr('Non payée'),
         pointEtat: PaletteNouvelle.or,
       ),
     EtatCarte.verrouillee => (
         iconeBadge: Icons.lock,
-        badge: 'Verrouillée',
+        badge: tr('Verrouillée'),
         iconeBande: Icons.lock,
-        titreBande: 'Carte verrouillée',
+        titreBande: tr('Carte verrouillée'),
         sousTitreBande:
-            'Touchez pour prévisualiser • Activez à 1 000 FCFA',
-        pastilleBande: 'Prête à activer',
-        pastilleEtat: 'Non payée',
+            tr('Touchez pour prévisualiser • Activez à 1 000 FCFA'),
+        pastilleBande: tr('Prête à activer'),
+        pastilleEtat: tr('Non payée'),
         pointEtat: PaletteNouvelle.or,
       ),
     EtatCarte.enAttente => (
         iconeBadge: Icons.schedule,
-        badge: 'Vérification',
+        badge: tr('Vérification'),
         iconeBande: Icons.schedule,
-        titreBande: 'Paiement en cours de vérification',
-        sousTitreBande: 'Réception confirmée • Finalisation imminente',
-        pastilleBande: 'En attente',
-        pastilleEtat: 'En attente',
+        titreBande: tr('Paiement en cours de vérification'),
+        sousTitreBande: tr('Réception confirmée • Finalisation imminente'),
+        pastilleBande: tr('En attente'),
+        pastilleEtat: tr('En attente'),
         pointEtat: const Color(0xFFF59E0B),
       ),
     EtatCarte.validee => (
         iconeBadge: Icons.check_circle,
-        badge: 'Active',
+        badge: tr('Active'),
         iconeBande: Icons.verified_user,
-        titreBande: 'Carte active & vérifiée',
+        titreBande: tr('Carte active & vérifiée'),
         sousTitreBande:
             'ID complet $matricule • Accès membre débloqué',
-        pastilleBande: 'Validée',
-        pastilleEtat: 'Validée',
+        pastilleBande: tr('Validée'),
+        pastilleEtat: tr('Validée'),
         pointEtat: const Color(0xFF10B981),
       ),
   };
@@ -106,21 +107,21 @@ _DonneesContexte _donneesContexte(EtatCarte etat, bool apercu) {
   return switch (etat) {
     EtatCarte.verrouillee => (
         icone: Icons.auto_awesome,
-        titre: 'Accès membre officiel Connexion Prophétique',
-        description: 'Activation unique à 1 000 FCFA • Badge numérique & QR',
-        secondaire: apercu ? 'Masquer' : 'Aperçu',
+        titre: tr('Accès membre officiel Connexion Prophétique'),
+        description: tr('Activation unique à 1 000 FCFA • Badge numérique & QR'),
+        secondaire: apercu ? tr('Masquer') : tr('Aperçu'),
       ),
     EtatCarte.enAttente => (
         icone: Icons.badge,
-        titre: 'Dossier de carte en cours de validation',
-        description: 'Votre reçu 1 000 FCFA est pris en compte',
-        secondaire: 'Mes paiements',
+        titre: tr('Dossier de carte en cours de validation'),
+        description: tr('Votre reçu 1 000 FCFA est pris en compte'),
+        secondaire: tr('Mes paiements'),
       ),
     EtatCarte.validee => (
         icone: Icons.verified,
-        titre: 'Avantages membre actifs',
+        titre: tr('Avantages membre actifs'),
         description:
-            'Identification rapide, événements & ressources exclusives',
+            tr('Identification rapide, événements & ressources exclusives'),
         secondaire: null,
       ),
   };
@@ -176,7 +177,7 @@ class ControleSegmenteEtat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const labels = ['Non payée', 'En attente', 'Validée'];
+    final labels = [tr('Non payée'), tr('En attente'), tr('Validée')];
     final index = switch (etat) {
       EtatCarte.verrouillee => 0,
       EtatCarte.enAttente => 1,
@@ -822,21 +823,21 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
   Widget _boutonPrincipal(EtatCarte etat, Member m) {
     return switch (etat) {
       EtatCarte.verrouillee => _service.carteEnAttente
-          ? const OutlinedButton(
+          ? OutlinedButton(
               onPressed: null,
-              child: Text('Création en attente'),
+              child: Text(tr('Création en attente')),
             )
           : _BoutonOr(
-              label: 'Créer ma carte • 1 000 FCFA',
+              label: tr('Créer ma carte • 1 000 FCFA'),
               icone: Icons.credit_card,
               onPressed: widget.onCreerCarte,
             ),
-      EtatCarte.enAttente => const OutlinedButton(
+      EtatCarte.enAttente => OutlinedButton(
           onPressed: null,
-          child: Text('Création en attente'),
+          child: Text(tr('Création en attente')),
         ),
       EtatCarte.validee => _BoutonOr(
-          label: 'Partager mon identifiant membre',
+          label: tr('Partager mon identifiant membre'),
           icone: Icons.share,
           onPressed: () => _partagerIdentifiant(m.matricule),
         ),
@@ -850,8 +851,8 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
     }
     final m = _service.membre;
     if (m == null) {
-      return const Center(
-          child: Text('Connectez-vous pour voir votre carte.'));
+      return Center(
+          child: Text(tr('Connectez-vous pour voir votre carte.')));
     }
     final etat = _service.etatCarte;
     return SingleChildScrollView(
@@ -862,8 +863,7 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Ma carte',
+              Text(tr('Ma carte'),
                 style: TextStyle(
                   color: PaletteNouvelle.bleuNuit,
                   fontSize: 24,
@@ -895,8 +895,7 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
           const SizedBox(height: 16),
           _boutonPrincipal(etat, m),
           const SizedBox(height: 12),
-          const Text(
-            'Visuel seul, la carte ne se modifie pas ici. Pour changer vos informations, ouvrez Mon profil depuis l’en-tête.',
+          Text(tr('Visuel seul, la carte ne se modifie pas ici. Pour changer vos informations, ouvrez Mon profil depuis l’en-tête.'),
             textAlign: TextAlign.center,
             style: TextStyle(color: Colors.grey, fontSize: 12),
           ),

@@ -7,24 +7,10 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../i18n.dart';
 import 'compta_commun.dart';
 import 'modeles_compta.dart';
 import 'service_compta.dart';
-
-const _regles = [
-  ('RG01', 'Référence unique par opération'),
-  ('RG02', 'Dépense approuvée deux fois'),
-  ('RG03', 'Jamais sa propre demande'),
-  ('RG04', 'Écriture comptabilisée jamais supprimée'),
-  ('RG05', 'Toute correction tracée'),
-  ('RG06', 'Toute écriture équilibrée'),
-  ('RG07', 'Taux historique conservé'),
-  ('RG08', 'Transfert interne, pas une recette'),
-  ('RG09', 'Période clôturée verrouillée'),
-  ('RG10', 'Consolidation sans doublon'),
-  ('RG11', 'Engagé distinct du payé'),
-  ('RG12', 'Justificatifs conservés et protégés'),
-];
 
 class PageComptaAdmin extends StatefulWidget {
   const PageComptaAdmin({super.key, required this.service});
@@ -100,8 +86,8 @@ class _PageComptaAdminState extends State<PageComptaAdmin>
       messageCompta(
           context,
           valeur
-              ? 'Eco activé.'
-              : 'Eco désactivé, il reste prêt en réglage.');
+              ? tr('Eco activé.')
+              : tr('Eco désactivé, il reste prêt en réglage.'));
     } catch (e) {
       if (!mounted) return;
       setState(() => _ecoActif = !valeur);
@@ -114,21 +100,21 @@ class _PageComptaAdminState extends State<PageComptaAdmin>
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Clôturer une période'),
+        title: Text(tr('Clôturer une période')),
         content: TextField(
           controller: periode,
-          decoration: const InputDecoration(
-            labelText: 'Période, AAAA-MM',
+          decoration: InputDecoration(
+            labelText: tr('Période, AAAA-MM'),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Clôturer'),
+            child: Text(tr('Clôturer')),
           ),
         ],
       ),
@@ -137,7 +123,7 @@ class _PageComptaAdminState extends State<PageComptaAdmin>
     try {
       await widget.service.cloturerPeriode(periode.text.trim());
       if (!mounted) return;
-      messageCompta(context, 'Période clôturée, verrouillée, RG09.');
+      messageCompta(context, tr('Période clôturée, verrouillée, RG09.'));
       _charger();
     } catch (e) {
       if (!mounted) return;
@@ -147,7 +133,7 @@ class _PageComptaAdminState extends State<PageComptaAdmin>
 
   Future<void> _soldeInitial() async {
     if (_comptes.isEmpty) {
-      messageCompta(context, 'Aucun compte pour saisir un solde initial.');
+      messageCompta(context, tr('Aucun compte pour saisir un solde initial.'));
       return;
     }
     final montant = TextEditingController();
@@ -156,13 +142,13 @@ class _PageComptaAdminState extends State<PageComptaAdmin>
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Solde initial'),
+        title: Text(tr('Solde initial')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             DropdownButtonFormField<String>(
               value: compteId,
-              decoration: const InputDecoration(labelText: 'Compte'),
+              decoration: InputDecoration(labelText: tr('Compte')),
               items: [
                 for (final c in _comptes)
                   DropdownMenuItem(
@@ -177,29 +163,29 @@ class _PageComptaAdminState extends State<PageComptaAdmin>
               controller: montant,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Montant'),
+              decoration: InputDecoration(labelText: tr('Montant')),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Saisi à l’ouverture, avant l’import des historiques.',
-              style: TextStyle(fontSize: 13, color: Colors.black54),
+            Text(
+              tr('Saisi à l’ouverture, avant l’import des historiques.'),
+              style: const TextStyle(fontSize: 13, color: Colors.black54),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           FilledButton(
             onPressed: () {
               if (validerMontantSaisi(montant.text) != null) {
-                messageCompta(context, 'Le montant doit être positif.');
+                messageCompta(context, tr('Le montant doit être positif.'));
                 return;
               }
               Navigator.of(context).pop(true);
             },
-            child: const Text('Enregistrer'),
+            child: Text(tr('Enregistrer')),
           ),
         ],
       ),
@@ -213,7 +199,7 @@ class _PageComptaAdminState extends State<PageComptaAdmin>
         soldeInitialMinor: montantMineur(valeur, devise),
       );
       if (!mounted) return;
-      messageCompta(context, 'Solde initial enregistré.');
+      messageCompta(context, tr('Solde initial enregistré.'));
     } catch (e) {
       if (!mounted) return;
       messageCompta(context, e.toString());
@@ -233,7 +219,7 @@ class _PageComptaAdminState extends State<PageComptaAdmin>
       await widget.service.importerHistorique(
           csvOctets: octets, csvNom: f!.name);
       if (!mounted) return;
-      messageCompta(context, 'Historique importé.');
+      messageCompta(context, tr('Historique importé.'));
     } catch (e) {
       if (!mounted) return;
       messageCompta(context, e.toString());
@@ -247,28 +233,28 @@ class _PageComptaAdminState extends State<PageComptaAdmin>
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Attribuer un rôle comptable'),
+        title: Text(tr('Attribuer un rôle comptable')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: membreId,
-                decoration: const InputDecoration(
-                    labelText: 'Identifiant du membre'),
+                decoration: InputDecoration(
+                    labelText: tr('Identifiant du membre')),
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 value: role,
-                decoration: const InputDecoration(labelText: 'Rôle'),
-                items: const [
+                decoration: InputDecoration(labelText: tr('Rôle')),
+                items: [
                   DropdownMenuItem(
-                      value: 'comptable', child: Text('Comptable')),
+                      value: 'comptable', child: Text(tr('Comptable'))),
                   DropdownMenuItem(
-                      value: 'auditeur', child: Text('Auditeur')),
+                      value: 'auditeur', child: Text(tr('Auditeur'))),
                   DropdownMenuItem(
                       value: 'responsable_departement',
-                      child: Text('Responsable de département')),
+                      child: Text(tr('Responsable de département'))),
                 ],
                 onChanged: (v) {
                   if (v != null) role = v;
@@ -277,12 +263,12 @@ class _PageComptaAdminState extends State<PageComptaAdmin>
               const SizedBox(height: 8),
               DropdownButtonFormField<String?>(
                 value: departementId,
-                decoration: const InputDecoration(
-                    labelText: 'Département, requis pour un responsable'),
+                decoration: InputDecoration(
+                    labelText: tr('Département, requis pour un responsable')),
                 items: [
-                  const DropdownMenuItem<String?>(
+                  DropdownMenuItem<String?>(
                     value: null,
-                    child: Text('Sans département'),
+                    child: Text(tr('Sans département')),
                   ),
                   for (final d in _departements)
                     DropdownMenuItem<String?>(
@@ -296,17 +282,17 @@ class _PageComptaAdminState extends State<PageComptaAdmin>
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           FilledButton(
             onPressed: () {
               if (membreId.text.trim().isEmpty) {
-                messageCompta(context, 'Identifiant du membre requis.');
+                messageCompta(context, tr('Identifiant du membre requis.'));
                 return;
               }
               Navigator.of(context).pop(true);
             },
-            child: const Text('Attribuer'),
+            child: Text(tr('Attribuer')),
           ),
         ],
       ),
@@ -319,7 +305,7 @@ class _PageComptaAdminState extends State<PageComptaAdmin>
         'departement_id': departementId,
       });
       if (!mounted) return;
-      messageCompta(context, 'Rôle attribué.');
+      messageCompta(context, tr('Rôle attribué.'));
       _charger();
     } catch (e) {
       if (!mounted) return;
@@ -331,7 +317,7 @@ class _PageComptaAdminState extends State<PageComptaAdmin>
     try {
       await widget.service.supprimerRole(role.id);
       if (!mounted) return;
-      messageCompta(context, 'Rôle retiré.');
+      messageCompta(context, tr('Rôle retiré.'));
       _charger();
     } catch (e) {
       if (!mounted) return;
@@ -343,23 +329,23 @@ class _PageComptaAdminState extends State<PageComptaAdmin>
     if (_roles.isEmpty) {
       return ComptaVide(
         icone: LucideIcons.users,
-        texte: 'Aucun rôle comptable configuré.',
-        actionLibelle: 'Attribuer un rôle',
+        texte: tr('Aucun rôle comptable configuré.'),
+        actionLibelle: tr('Attribuer un rôle'),
         onAction: _attribuerRole,
       );
     }
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
       children: [
-        const Text(
-          'Contrôles appliqués côté serveur, pas seulement dans l’interface. Un administrateur technique n’est pas automatiquement approbateur comptable.',
-          style: TextStyle(fontSize: 13, color: Colors.black54),
+        Text(
+          tr('Contrôles appliqués côté serveur, pas seulement dans l’interface. Un administrateur technique n’est pas automatiquement approbateur comptable.'),
+          style: const TextStyle(fontSize: 13, color: Colors.black54),
         ),
         const SizedBox(height: 8),
         FilledButton.icon(
           onPressed: _attribuerRole,
           icon: const Icon(LucideIcons.plus, size: 18),
-          label: const Text('Attribuer un rôle'),
+          label: Text(tr('Attribuer un rôle')),
         ),
         const SizedBox(height: 8),
         for (final r in _roles)
@@ -368,7 +354,7 @@ class _PageComptaAdminState extends State<PageComptaAdmin>
             sousTitre: r.droits.join(' · '),
             trailing: IconButton(
               icon: const Icon(LucideIcons.trash2, size: 18),
-              tooltip: 'Retirer le rôle',
+              tooltip: tr('Retirer le rôle'),
               onPressed: () => _retirerRole(r),
             ),
           ),
@@ -383,18 +369,18 @@ class _PageComptaAdminState extends State<PageComptaAdmin>
         children: [
           TextFormField(
             initialValue: _periodeAudit,
-            decoration: const InputDecoration(
-              labelText: 'Période, AAAA-MM, vide pour tout',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: tr('Période, AAAA-MM, vide pour tout'),
+              border: const OutlineInputBorder(),
             ),
             onFieldSubmitted: (v) {
               _periodeAudit = v.trim();
               _charger();
             },
           ),
-          const ComptaVide(
+          ComptaVide(
             icone: LucideIcons.history,
-            texte: 'Aucune trace d’audit pour cette période.',
+            texte: tr('Aucune trace d’audit pour cette période.'),
           ),
         ],
       );
@@ -404,9 +390,9 @@ class _PageComptaAdminState extends State<PageComptaAdmin>
       children: [
         TextFormField(
           initialValue: _periodeAudit,
-          decoration: const InputDecoration(
-            labelText: 'Période, AAAA-MM, vide pour tout',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: tr('Période, AAAA-MM, vide pour tout'),
+            border: const OutlineInputBorder(),
           ),
           onFieldSubmitted: (v) {
             _periodeAudit = v.trim();
@@ -433,55 +419,68 @@ class _PageComptaAdminState extends State<PageComptaAdmin>
       children: [
         if (p != null) ...[
           ComptaLigne(
-              titre: 'Devise par défaut', sousTitre: p.deviseDefaut),
+              titre: tr('Devise par défaut'), sousTitre: p.deviseDefaut),
           ComptaLigne(
-              titre: 'Devise de référence',
+              titre: tr('Devise de référence'),
               sousTitre: p.deviseReference),
           ComptaLigne(
-            titre: 'Exercice',
-            sousTitre: p.exercice.isEmpty ? 'Non renseigné' : p.exercice,
+            titre: tr('Exercice'),
+            sousTitre: p.exercice.isEmpty ? tr('Non renseigné') : p.exercice,
           ),
           ComptaLigne(
-            titre: 'Seuils d’alerte budget',
+            titre: tr('Seuils d’alerte budget'),
             sousTitre:
                 '${p.seuil70} %, ${p.seuil90} %, ${p.seuil100} %',
           ),
           ComptaLigne(
-            titre: 'Périodes clôturées',
+            titre: tr('Périodes clôturées'),
             sousTitre: p.periodesCloturees.isEmpty
-                ? 'Aucune'
+                ? tr('Aucune')
                 : p.periodesCloturees.join(', '),
           ),
         ],
         SwitchListTile(
-          title: const Text('Eco, future devise régionale'),
-          subtitle: const Text(
-              'Prêt en réglage, à activer le jour du lancement.'),
+          title: Text(tr('Eco, future devise régionale')),
+          subtitle: Text(
+              tr('Prêt en réglage, à activer le jour du lancement.')),
           value: _ecoActif,
           onChanged: _basculerEco,
         ),
         const SizedBox(height: 8),
         FilledButton(
           onPressed: _cloturer,
-          child: const Text('Clôturer une période'),
+          child: Text(tr('Clôturer une période')),
         ),
         const SizedBox(height: 8),
         OutlinedButton(
           onPressed: _soldeInitial,
-          child: const Text('Saisir un solde initial'),
+          child: Text(tr('Saisir un solde initial')),
         ),
         const SizedBox(height: 8),
         OutlinedButton(
           onPressed: _importerHistorique,
-          child: const Text('Importer les historiques, CSV'),
+          child: Text(tr('Importer les historiques, CSV')),
         ),
         const SizedBox(height: 8),
-        const Text(
-          'Démarrage : soldes initiaux saisis à l’ouverture, puis import des historiques disponibles. Cotisations, dons et versements déjà en base restent en continuité, sans ressaisie et sans double comptage, RG10.',
-          style: TextStyle(fontSize: 13, color: Colors.black54),
+        Text(
+          tr('Démarrage : soldes initiaux saisis à l’ouverture, puis import des historiques disponibles. Cotisations, dons et versements déjà en base restent en continuité, sans ressaisie et sans double comptage, RG10.'),
+          style: const TextStyle(fontSize: 13, color: Colors.black54),
         ),
-        const ComptaTitre('Les 12 règles, toujours visibles ici'),
-        for (final (code, texte) in _regles)
+        ComptaTitre(tr('Les 12 règles, toujours visibles ici')),
+        for (final (code, texte) in [
+          ('RG01', tr('Référence unique par opération')),
+          ('RG02', tr('Dépense approuvée deux fois')),
+          ('RG03', tr('Jamais sa propre demande')),
+          ('RG04', tr('Écriture comptabilisée jamais supprimée')),
+          ('RG05', tr('Toute correction tracée')),
+          ('RG06', tr('Toute écriture équilibrée')),
+          ('RG07', tr('Taux historique conservé')),
+          ('RG08', tr('Transfert interne, pas une recette')),
+          ('RG09', tr('Période clôturée verrouillée')),
+          ('RG10', tr('Consolidation sans doublon')),
+          ('RG11', tr('Engagé distinct du payé')),
+          ('RG12', tr('Justificatifs conservés et protégés')),
+        ])
           ComptaLigne(titre: code, sousTitre: texte),
       ],
     );
@@ -490,7 +489,7 @@ class _PageComptaAdminState extends State<PageComptaAdmin>
   @override
   Widget build(BuildContext context) {
     return ComptaScaffold(
-      titre: 'Rôles, audit, réglages',
+      titre: 'Rôles & Audit',
       enfant: !_charge
           ? const Center(child: CircularProgressIndicator())
           : _erreur.isNotEmpty
@@ -500,10 +499,10 @@ class _PageComptaAdminState extends State<PageComptaAdmin>
                     TabBar(
                       controller: _onglets,
                       labelColor: const Color(0xFF0B1F3A),
-                      tabs: const [
-                        Tab(text: 'Rôles'),
-                        Tab(text: 'Audit'),
-                        Tab(text: 'Paramètres'),
+                      tabs: [
+                        Tab(text: tr('Rôles')),
+                        Tab(text: tr('Audit')),
+                        Tab(text: tr('Paramètres')),
                       ],
                     ),
                     Expanded(

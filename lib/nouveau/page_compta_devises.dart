@@ -3,6 +3,7 @@
 // référence, ECO prêt en réglage, convertisseur de contrôle.
 // On n'additionne jamais 100 CAD et 100 USD comme une
 // même valeur, RG07.
+import '../i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -63,7 +64,7 @@ class _PageComptaDevisesState extends State<PageComptaDevises> {
 
   Future<void> _convertir() async {
     if (validerMontantSaisi(_montant.text) != null) {
-      messageCompta(context, 'Le montant doit être un nombre positif.');
+      messageCompta(context, tr('Le montant doit être un nombre positif.'));
       return;
     }
     setState(() => _conversionEnCours = true);
@@ -106,7 +107,7 @@ class _PageComptaDevisesState extends State<PageComptaDevises> {
   @override
   Widget build(BuildContext context) {
     return ComptaScaffold(
-      titre: 'Multi-devises',
+      titre: tr('Multi-devises'),
       enfant: !_charge
           ? const Center(child: CircularProgressIndicator())
           : _erreur.isNotEmpty
@@ -114,16 +115,16 @@ class _PageComptaDevisesState extends State<PageComptaDevises> {
               : ListView(
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
                   children: [
-                    const Text(
-                      'Chaque opération garde son montant d’origine, son taux historique et son montant converti.',
+                    Text(
+                      tr('Chaque opération garde son montant d’origine, son taux historique et son montant converti.'),
                       style:
                           TextStyle(fontSize: 13, color: Colors.black54),
                     ),
                     const SizedBox(height: 12),
                     if (_devises.isEmpty)
-                      const ComptaVide(
+                      ComptaVide(
                         icone: LucideIcons.coins,
-                        texte: 'Aucune devise configurée.',
+                        texte: tr('Aucune devise configurée.'),
                       )
                     else
                       for (final d in _devises)
@@ -133,20 +134,20 @@ class _PageComptaDevisesState extends State<PageComptaDevises> {
                               ? null
                               : 'Taux vers CAD : ${d.tauxVersCad}',
                           trailing: Text(
-                            d.active ? 'Active' : 'Inactive',
+                            d.active ? tr('Active') : tr('Inactive'),
                             style: const TextStyle(
                                 fontWeight: FontWeight.w600),
                           ),
                         ),
-                    const ComptaTitre('ECO, future devise régionale'),
-                    const ComptaLigne(
-                      titre: 'ECO · CEDEAO',
+                    ComptaTitre(tr('ECO, future devise régionale')),
+                    ComptaLigne(
+                      titre: tr('ECO · CEDEAO'),
                       sousTitre:
-                          'Prête en réglage, lancement annoncé juillet 2027. À activer le jour venu, sans reconstruire.',
-                      trailing: Text('Bientôt',
+                          tr('Prête en réglage, lancement annoncé juillet 2027. À activer le jour venu, sans reconstruire.'),
+                      trailing: Text(tr('Bientôt'),
                           style: TextStyle(fontWeight: FontWeight.w600)),
                     ),
-                    const ComptaTitre('Convertisseur de contrôle'),
+                    ComptaTitre(tr('Convertisseur de contrôle')),
                     Row(
                       children: [
                         Expanded(
@@ -155,8 +156,8 @@ class _PageComptaDevisesState extends State<PageComptaDevises> {
                             keyboardType:
                                 const TextInputType.numberWithOptions(
                                     decimal: true),
-                            decoration: const InputDecoration(
-                              labelText: 'Montant',
+                            decoration: InputDecoration(
+                              labelText: tr('Montant'),
                               border: OutlineInputBorder(),
                             ),
                           ),
@@ -192,7 +193,7 @@ class _PageComptaDevisesState extends State<PageComptaDevises> {
                     FilledButton(
                       onPressed:
                           _conversionEnCours ? null : _convertir,
-                      child: const Text('Convertir'),
+                      child: Text(tr('Convertir')),
                     ),
                     if (_resultat != null) ...[
                       const SizedBox(height: 12),

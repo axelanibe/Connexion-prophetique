@@ -2,6 +2,7 @@
 // Liste et fiche : responsable, budget, recettes, dépenses,
 // solde analytique. Un responsable ne voit que son périmètre,
 // le centre voit tout, contrôle côté serveur.
+import '../i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -53,23 +54,23 @@ class _PageComptaDepartementsState extends State<PageComptaDepartements> {
   @override
   Widget build(BuildContext context) {
     return ComptaScaffold(
-      titre: 'Départements',
+      titre: tr('Départements'),
       enfant: !_charge
           ? const Center(child: CircularProgressIndicator())
           : _erreur.isNotEmpty
               ? ComptaErreur(texte: _erreur, onReessayer: _charger)
               : _departements.isEmpty
-                  ? const ComptaVide(
+                  ? ComptaVide(
                       icone: LucideIcons.building2,
-                      texte: 'Aucun département.',
+                      texte: tr('Aucun département.'),
                     )
                   : RefreshIndicator(
                       onRefresh: _charger,
                       child: ListView(
                         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
                         children: [
-                          const Text(
-                            'Le centre voit tout et consolide. Chaque responsable voit uniquement son périmètre, ses budgets, ses demandes et ses rapports autorisés.',
+                          Text(
+                            tr('Le centre voit tout et consolide. Chaque responsable voit uniquement son périmètre, ses budgets, ses demandes et ses rapports autorisés.'),
                             style: TextStyle(
                                 fontSize: 13, color: Colors.black54),
                           ),
@@ -160,28 +161,28 @@ class _PageComptaFicheDepartementState
                 ),
                 const SizedBox(height: 8),
                 ComptaLigne(
-                  titre: 'Responsable',
+                  titre: tr('Responsable'),
                   sousTitre: d.responsable.isEmpty
-                      ? 'Non renseigné'
+                      ? tr('Non renseigné')
                       : d.responsable,
                 ),
                 ComptaLigne(
-                  titre: 'Budget',
+                  titre: tr('Budget'),
                   sousTitre: formaterMontant(d.budgetMinor, d.devise),
                 ),
                 ComptaLigne(
-                  titre: 'Recettes affectées',
+                  titre: tr('Recettes affectées'),
                   sousTitre: formaterMontant(d.recettesMinor, d.devise),
                 ),
                 ComptaLigne(
-                  titre: 'Dépenses',
+                  titre: tr('Dépenses'),
                   sousTitre: formaterMontant(d.depensesMinor, d.devise),
                 ),
-                const ComptaTitre('Activités'),
+                ComptaTitre(tr('Activités')),
                 if (d.activites.isEmpty)
-                  const ComptaVide(
+                  ComptaVide(
                     icone: LucideIcons.calendarDays,
-                    texte: 'Aucune activité rattachée.',
+                    texte: tr('Aucune activité rattachée.'),
                   )
                 else
                   for (final a in d.activites)

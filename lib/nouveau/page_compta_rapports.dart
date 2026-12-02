@@ -3,6 +3,7 @@
 // et Excel, avec période, devise et date de génération
 // affichées. Téléchargement comme les exports existants,
 // downloadBytesFile, octets du serveur.
+import '../i18n.dart';
 import 'package:flutter/material.dart';
 
 import '../print_doc.dart';
@@ -52,7 +53,7 @@ class _PageComptaRapportsState extends State<PageComptaRapports> {
           'compta-$type-$_periode.${_extension(format)}';
       await downloadBytesFile(nom, octets, _mime(format));
       if (!mounted) return;
-      messageCompta(context, 'Rapport téléchargé.');
+      messageCompta(context, tr('Rapport téléchargé.'));
     } catch (e) {
       if (!mounted) return;
       messageCompta(context, e.toString());
@@ -67,12 +68,12 @@ class _PageComptaRapportsState extends State<PageComptaRapports> {
     final generation =
         '${maintenant.day}/${maintenant.month}/${maintenant.year}';
     return ComptaScaffold(
-      titre: 'Rapports',
+      titre: tr('Rapports & Export CSV'),
       enfant: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [
-          const Text(
-            'Même période, mêmes écritures, mêmes taux, même résultat à chaque génération.',
+          Text(
+            tr('Même période, mêmes écritures, mêmes taux, même résultat à chaque génération.'),
             style: TextStyle(fontSize: 13, color: Colors.black54),
           ),
           const SizedBox(height: 12),
@@ -81,8 +82,8 @@ class _PageComptaRapportsState extends State<PageComptaRapports> {
               Expanded(
                 child: TextFormField(
                   initialValue: _periode,
-                  decoration: const InputDecoration(
-                    labelText: 'Période, AAAA-MM',
+                  decoration: InputDecoration(
+                    labelText: tr('Période, AAAA-MM'),
                     border: OutlineInputBorder(),
                   ),
                   onChanged: (v) => _periode = v.trim(),
@@ -105,8 +106,8 @@ class _PageComptaRapportsState extends State<PageComptaRapports> {
           const SizedBox(height: 8),
           TextFormField(
             initialValue: _activite,
-            decoration: const InputDecoration(
-              labelText: 'Activité, pour le rapport par événement',
+            decoration: InputDecoration(
+              labelText: tr('Activité, pour le rapport par événement'),
               border: OutlineInputBorder(),
             ),
             onChanged: (v) => _activite = v.trim(),
@@ -138,14 +139,14 @@ class _PageComptaRapportsState extends State<PageComptaRapports> {
                         onPressed: _enCours == '$type-pdf'
                             ? null
                             : () => _generer(type, libelle, 'pdf'),
-                        child: const Text('Générer en PDF'),
+                        child: Text(tr('Générer en PDF')),
                       ),
                       const SizedBox(width: 8),
                       OutlinedButton(
                         onPressed: _enCours == '$type-xlsx'
                             ? null
                             : () => _generer(type, libelle, 'xlsx'),
-                        child: const Text('Exporter en Excel'),
+                        child: Text(tr('Exporter en Excel')),
                       ),
                     ],
                   ),

@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../parcours_bible.dart';
 import 'palette.dart';
 import 'service_t9.dart';
+import '../i18n.dart';
 
 class PageCroissance extends StatefulWidget {
   const PageCroissance({super.key, required this.service});
@@ -56,8 +57,8 @@ class _PageCroissanceState extends State<PageCroissance> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Plan de lecture, 365 jours',
+                Text(
+                  tr('Plan de lecture, 365 jours'),
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 17,
@@ -80,8 +81,8 @@ class _PageCroissanceState extends State<PageCroissance> {
           ),
         ),
         const SizedBox(height: 16),
-        const Text(
-          'Aujourd’hui',
+        Text(
+          tr('Aujourd’hui'),
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w800,
@@ -90,9 +91,9 @@ class _PageCroissanceState extends State<PageCroissance> {
         ),
         const SizedBox(height: 8),
         if (s.chapitresAujourdHui.isEmpty)
-          const Card(
+          Card(
             color: Colors.white,
-            child: ListTile(title: Text('À confirmer')),
+            child: ListTile(title: Text(tr('À confirmer'))),
           )
         else
           Card(
@@ -113,7 +114,7 @@ class _PageCroissanceState extends State<PageCroissance> {
                       : PaletteNouvelle.bleuNuit,
                 ),
                 onPressed: _basculer,
-                child: Text(luAujourdhui ? 'Lu' : 'Marquer lu'),
+                child: Text(luAujourdhui ? tr('Lu') : tr('Marquer lu')),
               ),
             ),
           ),
@@ -143,11 +144,11 @@ class _PageCroissanceState extends State<PageCroissance> {
   }
 
   static String _libelleBadge(String id) => switch (id) {
-        'jours_7' => '7 jours',
-        'jours_30' => '30 jours',
-        'jours_100' => '100 jours',
-        'jours_365' => '365 jours',
-        'termine' => 'Plan terminé',
+        'jours_7' => tr('7 jours'),
+        'jours_30' => tr('30 jours'),
+        'jours_100' => tr('100 jours'),
+        'jours_365' => tr('365 jours'),
+        'termine' => tr('Plan terminé'),
         _ => id,
       };
 }

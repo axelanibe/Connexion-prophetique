@@ -1,6 +1,7 @@
 // Tableau de bord financier, 28 nov. 2026.
 // KPIs, évolution simple, à traiter, dernières opérations.
 // Filtres période, périmètre, devise d'affichage XOF ou CAD.
+import '../i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -64,7 +65,7 @@ class _PageComptaTableauBordState extends State<PageComptaTableauBord> {
   Widget build(BuildContext context) {
     final d = _donnees;
     return ComptaScaffold(
-      titre: 'Tableau de bord',
+      titre: tr('Tableau de bord'),
       enfant: !_charge
           ? const Center(child: CircularProgressIndicator())
           : _erreur.isNotEmpty
@@ -82,8 +83,8 @@ class _PageComptaTableauBordState extends State<PageComptaTableauBord> {
                             width: 140,
                             child: TextFormField(
                               initialValue: _periode,
-                              decoration: const InputDecoration(
-                                labelText: 'Période, AAAA-MM',
+                              decoration: InputDecoration(
+                                labelText: tr('Période, AAAA-MM'),
                                 border: OutlineInputBorder(),
                               ),
                               onChanged: (v) => _periode = v.trim(),
@@ -92,11 +93,11 @@ class _PageComptaTableauBordState extends State<PageComptaTableauBord> {
                           ),
                           DropdownButton<String>(
                             value: _devise,
-                            items: const [
+                            items: [
                               DropdownMenuItem(
-                                  value: 'XOF', child: Text('Afficher en XOF')),
+                                  value: 'XOF', child: Text(tr('Afficher en XOF'))),
                               DropdownMenuItem(
-                                  value: 'CAD', child: Text('Afficher en CAD')),
+                                  value: 'CAD', child: Text(tr('Afficher en CAD'))),
                             ],
                             onChanged: (v) {
                               if (v == null) return;
@@ -108,9 +109,9 @@ class _PageComptaTableauBordState extends State<PageComptaTableauBord> {
                       ),
                       const SizedBox(height: 8),
                       if (d == null)
-                        const ComptaVide(
+                        ComptaVide(
                           icone: LucideIcons.layoutDashboard,
-                          texte: 'Aucune donnée pour cette période.',
+                          texte: tr('Aucune donnée pour cette période.'),
                         )
                       else ...[
                         GridView.count(
@@ -122,13 +123,13 @@ class _PageComptaTableauBordState extends State<PageComptaTableauBord> {
                           childAspectRatio: 1.5,
                           children: [
                             ComptaKpi(
-                              libelle: 'Recettes du mois',
+                              libelle: tr('Recettes du mois'),
                               valeur: formaterMontant(
                                   d.recettesMinor, d.devise),
                               icone: LucideIcons.trendingUp,
                             ),
                             ComptaKpi(
-                              libelle: 'Dépenses payées',
+                              libelle: tr('Dépenses payées'),
                               valeur: formaterMontant(
                                   d.depensesPayeesMinor, d.devise),
                               sousLigne:
@@ -136,7 +137,7 @@ class _PageComptaTableauBordState extends State<PageComptaTableauBord> {
                               icone: LucideIcons.trendingDown,
                             ),
                             ComptaKpi(
-                              libelle: 'Trésorerie',
+                              libelle: tr('Trésorerie'),
                               valeur: formaterMontant(
                                   d.tresorerieParCompte.fold(
                                       0, (s, c) => s + c.soldeMinor),
@@ -148,18 +149,18 @@ class _PageComptaTableauBordState extends State<PageComptaTableauBord> {
                               icone: LucideIcons.wallet,
                             ),
                             ComptaKpi(
-                              libelle: 'Budget consommé',
+                              libelle: tr('Budget consommé'),
                               valeur: '${d.budgetConsommePct} %',
-                              sousLigne: 'Alertes à 70, 90 et 100 %',
+                              sousLigne: tr('Alertes à 70, 90 et 100 %'),
                               icone: LucideIcons.chartPie,
                             ),
                           ],
                         ),
-                        const ComptaTitre('Évolution'),
+                        ComptaTitre(tr('Évolution')),
                         if (d.evolution.isEmpty)
-                          const ComptaVide(
+                          ComptaVide(
                             icone: LucideIcons.chartLine,
-                            texte: 'Pas d’évolution sur cette période.',
+                            texte: tr('Pas d’évolution sur cette période.'),
                           )
                         else
                           for (final mois in d.evolution)
@@ -168,11 +169,11 @@ class _PageComptaTableauBordState extends State<PageComptaTableauBord> {
                               sousTitre:
                                   'Recettes ${formaterMontant(_entierMois(mois, 'recettes'), d.devise)} · Dépenses ${formaterMontant(_entierMois(mois, 'depenses'), d.devise)}',
                             ),
-                        const ComptaTitre('À traiter maintenant'),
+                        ComptaTitre(tr('À traiter maintenant')),
                         if (d.enAttente == 0 && d.alertes.isEmpty)
-                          const ComptaVide(
+                          ComptaVide(
                             icone: LucideIcons.checkCheck,
-                            texte: 'Rien en attente.',
+                            texte: tr('Rien en attente.'),
                           )
                         else ...[
                           if (d.enAttente > 0)
@@ -186,20 +187,20 @@ class _PageComptaTableauBordState extends State<PageComptaTableauBord> {
                                         service: widget.service),
                                   ),
                                 ),
-                                child: const Text('Ouvrir'),
+                                child: Text(tr('Ouvrir')),
                               ),
                             ),
                           for (final alerte in d.alertes)
                             ComptaLigne(
                               titre: alerte,
-                              sousTitre: 'Alerte budget',
+                              sousTitre: tr('Alerte budget'),
                             ),
                         ],
-                        const ComptaTitre('Dernières opérations'),
+                        ComptaTitre(tr('Dernières opérations')),
                         if (d.dernieres.isEmpty)
-                          const ComptaVide(
+                          ComptaVide(
                             icone: LucideIcons.arrowLeftRight,
-                            texte: 'Aucune opération ce mois-ci.',
+                            texte: tr('Aucune opération ce mois-ci.'),
                           )
                         else
                           for (final t in d.dernieres)

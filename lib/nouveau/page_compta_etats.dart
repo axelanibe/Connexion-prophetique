@@ -2,6 +2,7 @@
 // Bilan OBNL avec fonds associatifs et actif net, compte
 // de résultat, état de trésorerie, filtrables par exercice,
 // période et devise.
+import '../i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -93,7 +94,7 @@ class _PageComptaEtatsState extends State<PageComptaEtats>
             sousTitre: formaterMontant(l.montantMinor, _devise),
           ),
         ComptaLigne(
-          titre: 'Total',
+          titre: tr('Total'),
           sousTitre: formaterMontant(total, _devise),
         ),
       ],
@@ -103,7 +104,7 @@ class _PageComptaEtatsState extends State<PageComptaEtats>
   @override
   Widget build(BuildContext context) {
     return ComptaScaffold(
-      titre: 'Bilan et résultats',
+      titre: tr('Bilan et résultats'),
       enfant: !_charge
           ? const Center(child: CircularProgressIndicator())
           : _erreur.isNotEmpty
@@ -119,8 +120,8 @@ class _PageComptaEtatsState extends State<PageComptaEtats>
                             width: 100,
                             child: TextFormField(
                               initialValue: _exercice,
-                              decoration: const InputDecoration(
-                                labelText: 'Exercice',
+                              decoration: InputDecoration(
+                                labelText: tr('Exercice'),
                                 border: OutlineInputBorder(),
                               ),
                               onFieldSubmitted: (v) {
@@ -133,8 +134,8 @@ class _PageComptaEtatsState extends State<PageComptaEtats>
                             width: 130,
                             child: TextFormField(
                               initialValue: _periode,
-                              decoration: const InputDecoration(
-                                labelText: 'Période',
+                              decoration: InputDecoration(
+                                labelText: tr('Période'),
                                 border: OutlineInputBorder(),
                               ),
                               onFieldSubmitted: (v) {
@@ -171,21 +172,21 @@ class _PageComptaEtatsState extends State<PageComptaEtats>
                     TabBar(
                       controller: _onglets,
                       labelColor: const Color(0xFF0B1F3A),
-                      tabs: const [
-                        Tab(text: 'Bilan'),
-                        Tab(text: 'Résultat'),
-                        Tab(text: 'Trésorerie'),
+                      tabs: [
+                        Tab(text: tr('Bilan')),
+                        Tab(text: tr('Résultat')),
+                        Tab(text: tr('Trésorerie')),
                       ],
                     ),
                     Expanded(
                       child: TabBarView(
                         controller: _onglets,
                         children: [
-                          _vue(_bilan, 'Bilan vide pour cet exercice.'),
+                          _vue(_bilan, tr('Bilan vide pour cet exercice.')),
                           _vue(_resultat,
-                              'Compte de résultat vide pour cet exercice.'),
+                              tr('Compte de résultat vide pour cet exercice.')),
                           _vue(_tresorerie,
-                              'État de trésorerie vide pour cet exercice.'),
+                              tr('État de trésorerie vide pour cet exercice.')),
                         ],
                       ),
                     ),

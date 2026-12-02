@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../api.dart';
+import 'activites_venir.dart' show AfficheActivite;
 import 'modeles_t9.dart';
 import 'page_accueil.dart' show ActiviteAVenir;
 import 'page_chronogramme.dart';
@@ -20,6 +21,7 @@ import 'paiement_carte.dart'
     show choisirMoyenPaiementFeuille, fcfa, ouvrirUrlPaiement;
 import 'palette.dart';
 import 'service_t9.dart';
+import '../i18n.dart';
 
 class PageCamps extends StatefulWidget {
   const PageCamps({
@@ -29,6 +31,8 @@ class PageCamps extends StatefulWidget {
     this.evenementInitialId,
     this.onInitialConsomme,
     this.onVoirBadge,
+    this.campsEstAdmin = false,
+    this.onModifierCamp,
   });
 
   /// Camps et retraites de l'accueil, avec leurs identifiants
@@ -49,6 +53,12 @@ class PageCamps extends StatefulWidget {
   /// Ouvre la Galerie, pour voir le badge du camp.
   final VoidCallback? onVoirBadge;
 
+  /// Crayon de modification sur chaque carte de camp,
+  /// administrateurs seulement, même formulaire que
+  /// l'Espace structure.
+  final bool campsEstAdmin;
+  final ValueChanged<ActiviteAVenir>? onModifierCamp;
+
   @override
   State<PageCamps> createState() => _PageCampsState();
 }
@@ -58,19 +68,34 @@ class _PageCampsState extends State<PageCamps> {
   var _charge = false;
   var _occupe = false;
 
+  /// Ouverture directe d'un événement, à l'arrivée comme
+  /// quand l'identifiant change alors que la page est déjà
+  /// montée : le bouton « Voir » de l'assistant reste
+  /// joignable depuis l'onglet Camps lui-même.
+  void _ouvrirInitial(String? id) {
+    if (id == null || id.isEmpty) return;
+    for (final a in widget.activites) {
+      if (a.evenementId == id) _selection = a;
+    }
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => widget.onInitialConsomme?.call(),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
-    final initial = widget.evenementInitialId;
-    if (initial != null && initial.isNotEmpty) {
-      for (final a in widget.activites) {
-        if (a.evenementId == initial) _selection = a;
-      }
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => widget.onInitialConsomme?.call(),
-      );
-    }
+    _ouvrirInitial(widget.evenementInitialId);
     _charger();
+  }
+
+  @override
+  void didUpdateWidget(PageCamps oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.evenementInitialId != null &&
+        widget.evenementInitialId != oldWidget.evenementInitialId) {
+      _ouvrirInitial(widget.evenementInitialId);
+    }
   }
 
   Future<void> _charger() async {
@@ -97,11 +122,11 @@ class _PageCampsState extends State<PageCamps> {
   Future<void> _sinscrire(ActiviteAVenir activite) async {
     if (_occupe) return;
     if (!api.isConnected) {
-      _dire('Serveur injoignable. Vérifiez votre connexion, puis réessayez.');
+      _dire(tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez.'));
       return;
     }
     if (activite.evenementId.isEmpty) {
-      _dire('Inscription impossible pour le moment.');
+      _dire(tr('Inscription impossible pour le moment.'));
       return;
     }
     await Navigator.of(context).push(
@@ -128,7 +153,7 @@ class _PageCampsState extends State<PageCamps> {
   ) async {
     if (_occupe) return;
     if (!api.isConnected) {
-      _dire('Serveur injoignable. Vérifiez votre connexion, puis réessayez.');
+      _dire(tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez.'));
       return;
     }
     setState(() => _occupe = true);
@@ -147,7 +172,7 @@ class _PageCampsState extends State<PageCamps> {
       if (reference == null || montant <= 0) {
         if (mounted) {
           setState(() => _occupe = false);
-          _dire('Paiement impossible pour le moment. Réessaie plus tard.');
+          _dire(tr('Paiement impossible pour le moment. Réessaie plus tard.'));
         }
         return;
       }
@@ -166,10 +191,10 @@ class _PageCampsState extends State<PageCamps> {
         final ok = await ouvrirUrlPaiement(url);
         if (!ok && mounted) {
           _dire(
-              'Impossible d’ouvrir la page de paiement. Vérifiez votre connexion.');
+              tr('Impossible d’ouvrir la page de paiement. Vérifiez votre connexion.'));
         }
       } else if (method == 'mtn' && mounted) {
-        _dire('Validez le paiement sur votre téléphone MTN MoMo.');
+        _dire(tr('Validez le paiement sur votre téléphone MTN MoMo.'));
       }
       if (!mounted) return;
       setState(() => _occupe = false);
@@ -187,7 +212,7 @@ class _PageCampsState extends State<PageCamps> {
     } catch (_) {
       if (mounted) {
         setState(() => _occupe = false);
-        _dire('Paiement impossible pour le moment. Réessaie plus tard.');
+        _dire(tr('Paiement impossible pour le moment. Réessaie plus tard.'));
       }
     }
   }
@@ -199,7 +224,7 @@ class _PageCampsState extends State<PageCamps> {
   Future<void> _offrirCamp(ActiviteAVenir activite) async {
     if (_occupe) return;
     if (!api.isConnected) {
-      _dire('Serveur injoignable. Vérifiez votre connexion, puis réessayez.');
+      _dire(tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez.'));
       return;
     }
     final nomCtrl = TextEditingController();
@@ -208,7 +233,7 @@ class _PageCampsState extends State<PageCamps> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Offrir ce camp'),
+        title: Text(tr('Offrir ce camp')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -219,14 +244,13 @@ class _PageCampsState extends State<PageCamps> {
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Si la personne est déjà inscrite, le don couvre son reste à payer.',
+              Text(tr('Si la personne est déjà inscrite, le don couvre son reste à payer.'),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: nomCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Nom du bénéficiaire',
+                decoration: InputDecoration(
+                  labelText: tr('Nom du bénéficiaire'),
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -234,8 +258,8 @@ class _PageCampsState extends State<PageCamps> {
               TextField(
                 controller: contactCtrl,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: 'Numéro ou e-mail du bénéficiaire',
+                decoration: InputDecoration(
+                  labelText: tr('Numéro ou e-mail du bénéficiaire'),
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -243,14 +267,13 @@ class _PageCampsState extends State<PageCamps> {
               TextField(
                 controller: messageCtrl,
                 maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Message pour le bénéficiaire (facultatif)',
+                decoration: InputDecoration(
+                  labelText: tr('Message pour le bénéficiaire (facultatif)'),
                   border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Le bénéficiaire recevra son pass dès que la structure aura validé votre paiement.',
+              Text(tr('Le bénéficiaire recevra son pass dès que la structure aura validé votre paiement.'),
               ),
             ],
           ),
@@ -258,11 +281,11 @@ class _PageCampsState extends State<PageCamps> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Continuer vers le paiement'),
+            child: Text(tr('Continuer vers le paiement')),
           ),
         ],
       ),
@@ -271,7 +294,7 @@ class _PageCampsState extends State<PageCamps> {
     final nom = nomCtrl.text.trim();
     final contact = contactCtrl.text.trim();
     if (nom.length < 2 || contact.length < 6) {
-      _dire('Indiquez le nom et le numéro ou l’e-mail du bénéficiaire.');
+      _dire(tr('Indiquez le nom et le numéro ou l’e-mail du bénéficiaire.'));
       return;
     }
     setState(() => _occupe = true);
@@ -288,7 +311,7 @@ class _PageCampsState extends State<PageCamps> {
       if (reference.isEmpty || montant <= 0) {
         if (mounted) {
           setState(() => _occupe = false);
-          _dire('Don impossible pour le moment. Réessaie plus tard.');
+          _dire(tr('Don impossible pour le moment. Réessaie plus tard.'));
         }
         return;
       }
@@ -307,11 +330,11 @@ class _PageCampsState extends State<PageCamps> {
         final ouvert = await ouvrirUrlPaiement(url);
         if (!ouvert && mounted) {
           _dire(
-            'Impossible d’ouvrir la page de paiement. Vérifiez votre connexion.',
+            tr('Impossible d’ouvrir la page de paiement. Vérifiez votre connexion.'),
           );
         }
       } else if (method == 'mtn' && mounted) {
-        _dire('Validez le paiement sur votre téléphone MTN MoMo.');
+        _dire(tr('Validez le paiement sur votre téléphone MTN MoMo.'));
       }
       if (!mounted) return;
       setState(() => _occupe = false);
@@ -334,7 +357,7 @@ class _PageCampsState extends State<PageCamps> {
     } catch (_) {
       if (mounted) {
         setState(() => _occupe = false);
-        _dire('Serveur injoignable. Don non enregistré.');
+        _dire(tr('Serveur injoignable. Don non enregistré.'));
       }
     }
   }
@@ -379,11 +402,11 @@ class _PageCampsState extends State<PageCamps> {
         ),
         const SizedBox(height: 12),
         if (camps.isEmpty && retraites.isEmpty)
-          const Card(
+          Card(
             color: Colors.white,
             margin: EdgeInsets.zero,
             child: ListTile(
-              title: Text('Aucun camp ni retraite pour le moment.'),
+              title: Text(tr('Aucun camp ni retraite pour le moment.')),
             ),
           )
         else ...[
@@ -391,11 +414,13 @@ class _PageCampsState extends State<PageCamps> {
             _CarteCamp(
               activite: camp,
               onTap: () => setState(() => _selection = camp),
+              estAdmin: widget.campsEstAdmin,
+              onModifierCamp: widget.onModifierCamp,
             ),
             const SizedBox(height: 12),
           ],
           if (retraites.isNotEmpty) ...[
-            const _TitreSection('Retraites en cours'),
+            _TitreSection(tr('Retraites en cours')),
             const SizedBox(height: 12),
             for (var i = 0; i < retraites.length; i++) ...[
               if (i > 0) const SizedBox(height: 12),
@@ -446,9 +471,18 @@ class _TitreSection extends StatelessWidget {
 /// Carte d'un camp, maquette : nom, dates et lieu, bouton
 /// « S'inscrire » en or. Le toucher ouvre le détail.
 class _CarteCamp extends StatelessWidget {
-  const _CarteCamp({required this.activite, this.onTap});
+  const _CarteCamp({
+    required this.activite,
+    this.onTap,
+    this.estAdmin = false,
+    this.onModifierCamp,
+  });
   final ActiviteAVenir activite;
   final VoidCallback? onTap;
+
+  /// Crayon de modification, administrateurs seulement.
+  final bool estAdmin;
+  final ValueChanged<ActiviteAVenir>? onModifierCamp;
 
   @override
   Widget build(BuildContext context) {
@@ -472,13 +506,32 @@ class _CarteCamp extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              activite.titre,
-              style: const TextStyle(
-                color: PaletteNouvelle.bleuNuit,
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    activite.titre,
+                    style: const TextStyle(
+                      color: PaletteNouvelle.bleuNuit,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                if (estAdmin && onModifierCamp != null)
+                  IconButton(
+                    onPressed: () => onModifierCamp!(activite),
+                    icon: const Icon(Icons.edit_outlined, size: 20),
+                    tooltip: tr('Modifier le camp'),
+                    color: Colors.grey,
+                    padding: const EdgeInsets.all(4),
+                    constraints: const BoxConstraints(
+                      minWidth: 40,
+                      minHeight: 40,
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(height: 6),
             Text(
@@ -495,7 +548,7 @@ class _CarteCamp extends StatelessWidget {
                   foregroundColor: PaletteNouvelle.bleuNuit,
                 ),
                 icon: const Icon(LucideIcons.arrowRight, size: 16),
-                label: const Text('S’inscrire'),
+                label: Text(tr('S’inscrire')),
               ),
             ),
           ],
@@ -557,25 +610,25 @@ class _CarteRetraite extends StatelessWidget {
 
 String _ligneDatesLieu(ActiviteAVenir a) {
   final debut = a.dateDebut;
-  final dates = debut == null ? 'Dates à confirmer' : _dateCourte(debut);
-  final lieu = a.lieu.isEmpty ? 'Lieu à confirmer' : a.lieu;
+  final dates = debut == null ? tr('Dates à confirmer') : _dateCourte(debut);
+  final lieu = a.lieu.isEmpty ? tr('Lieu à confirmer') : a.lieu;
   return '$dates · $lieu';
 }
 
 String _dateCourte(DateTime d) {
-  const mois = [
-    'janv.',
-    'févr.',
-    'mars',
-    'avr.',
-    'mai',
-    'juin',
-    'juil.',
-    'août',
-    'sept.',
-    'oct.',
-    'nov.',
-    'déc.',
+  final mois = [
+    tr('janv.'),
+    tr('févr.'),
+    tr('mars'),
+    tr('avr.'),
+    tr('mai'),
+    tr('juin'),
+    tr('juil.'),
+    tr('août'),
+    tr('sept.'),
+    tr('oct.'),
+    tr('nov.'),
+    tr('déc.'),
   ];
   return '${d.day} ${mois[d.month - 1]} ${d.year}';
 }
@@ -623,9 +676,13 @@ class _DetailCamp extends StatelessWidget {
           child: TextButton.icon(
             onPressed: onRetour,
             icon: const Icon(LucideIcons.chevronLeft, size: 18),
-            label: const Text('Retour aux camps'),
+            label: Text(tr('Retour aux camps')),
           ),
         ),
+        if (a.imageUrl.isNotEmpty) ...[
+          AfficheActivite(imageUrl: a.imageUrl),
+          const SizedBox(height: 12),
+        ],
         Text(
           a.titre,
           style: const TextStyle(
@@ -682,7 +739,7 @@ class _DetailCamp extends StatelessWidget {
                 foregroundColor: PaletteNouvelle.bleuNuit,
               ),
               icon: const Icon(LucideIcons.arrowRight, size: 18),
-              label: const Text('S’inscrire'),
+              label: Text(tr('S’inscrire')),
             ),
           )
         else if (badgeVisible)
@@ -695,17 +752,17 @@ class _DetailCamp extends StatelessWidget {
                 backgroundColor: PaletteNouvelle.bleuNuit,
               ),
               icon: const Icon(LucideIcons.badgeCheck, size: 18),
-              label: const Text('Voir mon badge'),
+              label: Text(tr('Voir mon badge')),
             ),
           )
         else ...[
-          const Card(
+          Card(
             color: Colors.white,
             margin: EdgeInsets.zero,
             child: ListTile(
-              title: Text('Inscription notée.'),
+              title: Text(tr('Inscription notée.')),
               subtitle: Text(
-                'Badge disponible après le paiement complet.',
+                tr('Badge disponible après le paiement complet.'),
               ),
             ),
           ),
@@ -723,7 +780,7 @@ class _DetailCamp extends StatelessWidget {
               label: Text(
                 versementEnAttente
                     ? 'Payer le versement n°${inscrite.versementEnAttenteNumero} : ${fcfa(inscrite.versementEnAttenteMontant)}'
-                    : 'Payer le versement suivant',
+                    : tr('Payer le versement suivant'),
               ),
             ),
           ),
@@ -742,7 +799,7 @@ class _DetailCamp extends StatelessWidget {
                 ),
               ),
               icon: const Icon(LucideIcons.gift, size: 18),
-              label: const Text('Offrir ce camp'),
+              label: Text(tr('Offrir ce camp')),
             ),
           ),
         ],
@@ -760,7 +817,7 @@ class _DetailCamp extends StatelessWidget {
                 ),
               ),
               icon: const Icon(LucideIcons.calendarDays, size: 18),
-              label: const Text('Voir le programme'),
+              label: Text(tr('Voir le programme')),
             ),
           ),
         ],

@@ -9,29 +9,30 @@ import '../api.dart';
 import 'modeles_t18.dart';
 import 'palette.dart';
 import 'service_t18.dart';
+import '../i18n.dart';
 
-const _joursSemaine = [
-  'lundi',
-  'mardi',
-  'mercredi',
-  'jeudi',
-  'vendredi',
-  'samedi',
-  'dimanche',
+List<String> get _joursSemaine => [
+  tr('lundi'),
+  tr('mardi'),
+  tr('mercredi'),
+  tr('jeudi'),
+  tr('vendredi'),
+  tr('samedi'),
+  tr('dimanche'),
 ];
-const _mois = [
-  'janvier',
-  'février',
-  'mars',
-  'avril',
-  'mai',
-  'juin',
-  'juillet',
-  'août',
-  'septembre',
-  'octobre',
-  'novembre',
-  'décembre',
+List<String> get _mois => [
+  tr('janvier'),
+  tr('février'),
+  tr('mars'),
+  tr('avril'),
+  tr('mai'),
+  tr('juin'),
+  tr('juillet'),
+  tr('août'),
+  tr('septembre'),
+  tr('octobre'),
+  tr('novembre'),
+  tr('décembre'),
 ];
 
 String jourLong(String iso) {
@@ -59,11 +60,11 @@ Future<bool> _confirmer(
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Annuler'),
+          child: Text(tr('Annuler')),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('Confirmer'),
+          child: Text(tr('Confirmer')),
         ),
       ],
     ),
@@ -175,7 +176,7 @@ class _PageChronogrammeLectureState extends State<PageChronogrammeLecture> {
       if (!mounted) return;
       setState(() {
         _charge = true;
-        _erreur = e is ApiException ? e.message : 'Programme indisponible.';
+        _erreur = e is ApiException ? e.message : tr('Programme indisponible.');
       });
     }
   }
@@ -192,8 +193,8 @@ class _PageChronogrammeLectureState extends State<PageChronogrammeLecture> {
           : _erreur != null
               ? Center(child: Text(_erreur!))
               : _entrees.isEmpty
-                  ? const Center(
-                      child: Text('Aucun programme pour ce camp.'),
+                  ? Center(
+                      child: Text(tr('Aucun programme pour ce camp.')),
                     )
                   : ListeChronogramme(entrees: _entrees),
     );
@@ -207,37 +208,37 @@ class _PageChronogrammeLectureState extends State<PageChronogrammeLecture> {
 /// avec MODELE_CHRONOGRAMME côté serveur, qui fait foi à
 /// l'application. Les signataires du document ne sont pas
 /// des créneaux, ils ne figurent pas ici.
-const _apercuModeleChronogramme = [
-  ('05:00 – 05:30', 'Réveil matinal', 'lun. – ven.'),
-  ('05:30 – 06:30', 'Dans sa présence', 'lun. – ven.'),
-  ('06:30 – 07:30', 'Ménage + toilette', 'lun. – ven.'),
-  ('07:30 – 08:00', 'Petit-déjeuner', 'lun. – ven.'),
-  ('08:00 – 10:30', 'Enseignement 1, 3, 5, 7, 9', 'lun. – ven.'),
+List<(String, String, String)> get _apercuModeleChronogramme => [
+  ('05:00 – 05:30', tr('Réveil matinal'), 'lun. – ven.'),
+  ('05:30 – 06:30', tr('Dans sa présence'), 'lun. – ven.'),
+  ('06:30 – 07:30', tr('Ménage + toilette'), 'lun. – ven.'),
+  ('07:30 – 08:00', tr('Petit-déjeuner'), 'lun. – ven.'),
+  ('08:00 – 10:30', tr('Enseignement 1, 3, 5, 7, 9'), 'lun. – ven.'),
   (
     '10:30 – 12:15',
-    'Atelier 1 à 4, Évangélisation, Journée sportive',
+    tr('Atelier 1 à 4, Évangélisation, Journée sportive'),
     'lun. – sam.',
   ),
-  ('12:15 – 12:30', 'À cœur ouvert, Repas', 'lun. – ven.'),
-  ('12:30 – 14:00', 'Repos', 'lun. – ven.'),
+  ('12:15 – 12:30', tr('À cœur ouvert, Repas'), 'lun. – ven.'),
+  ('12:30 – 14:00', tr('Repos'), 'lun. – ven.'),
   (
     '14:00 – 16:00',
-    'Rassemblement, Enseignement 2, 4, 6, 8, Sortie',
+    tr('Rassemblement, Enseignement 2, 4, 6, 8, Sortie'),
     'dim. – ven.',
   ),
   (
     '16:00 – 17:00',
-    'Départ, Éco-Évangile, Évangélisation, Jeux biblique',
+    tr('Départ, Éco-Évangile, Évangélisation, Jeux biblique'),
     'dim. – ven.',
   ),
-  ('17:00 – 18:00', 'Toilette, Rupture + toilette', 'dim. – ven.'),
-  ('18:00 – 19:30', 'Réfectoire', 'tous les jours'),
+  ('17:00 – 18:00', tr('Toilette, Rupture + toilette'), 'dim. – ven.'),
+  ('18:00 – 19:30', tr('Réfectoire'), tr('tous les jours')),
   (
     '19:45 – 22:45',
-    'Culte d’ouverture, Soirée d’édification, Mise en place pour la veillée',
+    tr('Culte d’ouverture, Soirée d’édification, Mise en place pour la veillée'),
     'dim. – ven.',
   ),
-  ('22:50 – 23:00', 'Extinction des lumières', 'lun. – jeu.'),
+  ('22:50 – 23:00', tr('Extinction des lumières'), 'lun. – jeu.'),
 ];
 
 /// Gestion du programme, pour la structure.
@@ -287,7 +288,7 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Appliquer le modèle'),
+        title: Text(tr('Appliquer le modèle')),
         content: SizedBox(
           width: double.maxFinite,
           child: SingleChildScrollView(
@@ -295,13 +296,11 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Chronogramme officiel, semaine type dimanche à samedi',
+                Text(tr('Chronogramme officiel, semaine type dimanche à samedi'),
                   style: TextStyle(fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 4),
-                const Text(
-                  '76 créneaux, 5 h à 23 h.',
+                Text(tr('76 créneaux, 5 h à 23 h.'),
                   style: TextStyle(color: Colors.grey, fontSize: 13),
                 ),
                 const SizedBox(height: 12),
@@ -342,9 +341,9 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: dimanche,
-                  decoration: const InputDecoration(
-                    labelText: 'Dimanche de la semaine',
-                    hintText: 'AAAA-MM-JJ',
+                  decoration: InputDecoration(
+                    labelText: tr('Dimanche de la semaine'),
+                    hintText: tr('AAAA-MM-JJ'),
                     border: OutlineInputBorder(),
                   ),
                 ),
@@ -355,11 +354,11 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Appliquer'),
+            child: Text(tr('Appliquer')),
           ),
         ],
       ),
@@ -367,7 +366,7 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
     if (ok != true) return;
     final valeur = dimanche.text.trim();
     if (!_jourValide(valeur)) {
-      if (mounted) _dire(context, 'Dimanche invalide : un jour AAAA-MM-JJ.');
+      if (mounted) _dire(context, tr('Dimanche invalide : un jour AAAA-MM-JJ.'));
       return;
     }
     final applique = await widget.service.appliquerModeleChronogramme(
@@ -377,7 +376,7 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
     if (!mounted) return;
     _dire(
       context,
-      applique ? 'Modèle appliqué.' : 'Application impossible.',
+      applique ? tr('Modèle appliqué.') : tr('Application impossible.'),
     );
     if (applique) setState(() {});
   }
@@ -398,7 +397,7 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
       builder: (context) => StatefulBuilder(
         builder: (context, setEtat) => AlertDialog(
           title: Text(
-            existante == null ? 'Ajouter un créneau' : 'Modifier le créneau',
+            existante == null ? tr('Ajouter un créneau') : tr('Modifier le créneau'),
           ),
           content: SingleChildScrollView(
             child: Column(
@@ -406,8 +405,8 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
               children: [
                 TextField(
                   controller: jour,
-                  decoration: const InputDecoration(
-                    labelText: 'Jour (AAAA-MM-JJ)',
+                  decoration: InputDecoration(
+                    labelText: tr('Jour (AAAA-MM-JJ)'),
                     border: OutlineInputBorder(),
                   ),
                 ),
@@ -417,8 +416,8 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
                     Expanded(
                       child: TextField(
                         controller: debut,
-                        decoration: const InputDecoration(
-                          labelText: 'Début (HH:MM)',
+                        decoration: InputDecoration(
+                          labelText: tr('Début (HH:MM)'),
                           border: OutlineInputBorder(),
                         ),
                       ),
@@ -427,8 +426,8 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
                     Expanded(
                       child: TextField(
                         controller: fin,
-                        decoration: const InputDecoration(
-                          labelText: 'Fin (HH:MM)',
+                        decoration: InputDecoration(
+                          labelText: tr('Fin (HH:MM)'),
                           border: OutlineInputBorder(),
                         ),
                       ),
@@ -438,16 +437,16 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
                 const SizedBox(height: 8),
                 TextField(
                   controller: titre,
-                  decoration: const InputDecoration(
-                    labelText: 'Titre',
+                  decoration: InputDecoration(
+                    labelText: tr('Titre'),
                     border: OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: lieu,
-                  decoration: const InputDecoration(
-                    labelText: 'Lieu (facultatif)',
+                  decoration: InputDecoration(
+                    labelText: tr('Lieu (facultatif)'),
                     border: OutlineInputBorder(),
                   ),
                 ),
@@ -455,14 +454,14 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
                 DropdownButtonFormField<String?>(
                   value: type,
                   isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Type (facultatif)',
+                  decoration: InputDecoration(
+                    labelText: tr('Type (facultatif)'),
                     border: OutlineInputBorder(),
                   ),
                   items: [
-                    const DropdownMenuItem(
+                    DropdownMenuItem(
                       value: null,
-                      child: Text('Sans type'),
+                      child: Text(tr('Sans type')),
                     ),
                     for (final t in widget.service.chronogrammeTypes)
                       DropdownMenuItem(value: t, child: Text(t)),
@@ -475,11 +474,11 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Annuler'),
+              child: Text(tr('Annuler')),
             ),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: Text(existante == null ? 'Ajouter' : 'Enregistrer'),
+              child: Text(existante == null ? tr('Ajouter') : tr('Enregistrer')),
             ),
           ],
         ),
@@ -490,19 +489,19 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
     final debutValeur = debut.text.trim();
     final finValeur = fin.text.trim();
     if (!_jourValide(jourValeur)) {
-      if (mounted) _dire(context, 'Jour invalide : un jour AAAA-MM-JJ.');
+      if (mounted) _dire(context, tr('Jour invalide : un jour AAAA-MM-JJ.'));
       return;
     }
     if (!_heureValide(debutValeur) || !_heureValide(finValeur)) {
-      if (mounted) _dire(context, 'Heures invalides : des heures HH:MM.');
+      if (mounted) _dire(context, tr('Heures invalides : des heures HH:MM.'));
       return;
     }
     if (debutValeur.compareTo(finValeur) >= 0) {
-      if (mounted) _dire(context, 'La fin doit être après le début.');
+      if (mounted) _dire(context, tr('La fin doit être après le début.'));
       return;
     }
     if (titre.text.trim().isEmpty) {
-      if (mounted) _dire(context, 'Le titre est obligatoire.');
+      if (mounted) _dire(context, tr('Le titre est obligatoire.'));
       return;
     }
     final fait = existante == null
@@ -530,9 +529,9 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
       context,
       fait
           ? existante == null
-              ? 'Créneau ajouté.'
-              : 'Créneau modifié.'
-          : 'Enregistrement impossible.',
+              ? tr('Créneau ajouté.')
+              : tr('Créneau modifié.')
+          : tr('Enregistrement impossible.'),
     );
     if (fait) setState(() {});
   }
@@ -540,7 +539,7 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
   Future<void> _supprimer(EntreeChronogramme e) async {
     final ok = await _confirmer(
       context,
-      'Retirer ce créneau',
+      tr('Retirer ce créneau'),
       '« ${e.titre} » (${e.plage}) ne sera plus au programme.',
     );
     if (!ok) return;
@@ -551,7 +550,7 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
     if (!mounted) return;
     _dire(
       context,
-      supprime ? 'Créneau retiré.' : 'Suppression impossible.',
+      supprime ? tr('Créneau retiré.') : tr('Suppression impossible.'),
     );
     if (supprime) setState(() {});
   }
@@ -575,14 +574,14 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
                       Expanded(
                         child: OutlinedButton(
                           onPressed: _appliquerModele,
-                          child: const Text('Appliquer le modèle'),
+                          child: Text(tr('Appliquer le modèle')),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: FilledButton(
                           onPressed: () => _formulaire(),
-                          child: const Text('Ajouter un créneau'),
+                          child: Text(tr('Ajouter un créneau')),
                         ),
                       ),
                     ],
@@ -590,8 +589,8 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
                 ),
                 Expanded(
                   child: service.chronogramme.isEmpty
-                      ? const Center(
-                          child: Text('Aucun créneau pour ce camp.'),
+                      ? Center(
+                          child: Text(tr('Aucun créneau pour ce camp.')),
                         )
                       : ListeChronogramme(
                           entrees: service.chronogramme,

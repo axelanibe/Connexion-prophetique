@@ -6,19 +6,20 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../i18n.dart';
 import 'compta_commun.dart';
 import 'modeles_compta.dart';
 import 'service_compta.dart';
 
 /// Journaux du serveur : recettes, dépenses, banque, caisse,
 /// od pour les opérations diverses.
-const _journaux = [
-  ('recettes', 'Recettes'),
-  ('depenses', 'Dépenses'),
-  ('banque', 'Banque'),
-  ('caisse', 'Caisse'),
-  ('od', 'Opérations diverses'),
-];
+List<(String, String)> get _journaux => [
+      ('recettes', tr('Recettes')),
+      ('depenses', tr('Dépenses')),
+      ('banque', tr('Banque')),
+      ('caisse', tr('Caisse')),
+      ('od', tr('Opérations diverses')),
+    ];
 
 class PageComptaJournal extends StatefulWidget {
   const PageComptaJournal({super.key, required this.service});
@@ -105,7 +106,7 @@ class _PageComptaJournalState extends State<PageComptaJournal>
         'lignes': lignes,
       });
       if (!mounted) return;
-      messageCompta(context, 'Écriture enregistrée.');
+      messageCompta(context, tr('Écriture enregistrée.'));
       _charger();
     } catch (e) {
       if (!mounted) return;
@@ -121,24 +122,24 @@ class _PageComptaJournalState extends State<PageComptaJournal>
         title: Text('Extourner ${e.reference}'),
         content: TextField(
           controller: motif,
-          decoration: const InputDecoration(
-            labelText: 'Motif, obligatoire',
+          decoration: InputDecoration(
+            labelText: tr('Motif, obligatoire'),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           FilledButton(
             onPressed: () {
               if (validerMotifRejet(motif.text) != null) {
-                messageCompta(context, 'Le motif est obligatoire.');
+                messageCompta(context, tr('Le motif est obligatoire.'));
                 return;
               }
               Navigator.of(context).pop(true);
             },
-            child: const Text('Extourner'),
+            child: Text(tr('Extourner')),
           ),
         ],
       ),
@@ -147,7 +148,7 @@ class _PageComptaJournalState extends State<PageComptaJournal>
     try {
       await widget.service.extournerEcriture(e.id, motif.text.trim());
       if (!mounted) return;
-      messageCompta(context, 'Contre écriture enregistrée.');
+      messageCompta(context, tr('Contre écriture enregistrée.'));
       _charger();
     } catch (e) {
       if (!mounted) return;
@@ -157,9 +158,9 @@ class _PageComptaJournalState extends State<PageComptaJournal>
 
   Widget _vueJournal() {
     if (_ecritures.isEmpty) {
-      return const ComptaVide(
+      return ComptaVide(
         icone: LucideIcons.bookOpen,
-        texte: 'Aucune écriture sur cette période.',
+        texte: tr('Aucune écriture sur cette période.'),
       );
     }
     return ListView(
@@ -179,9 +180,9 @@ class _PageComptaJournalState extends State<PageComptaJournal>
                       ),
                     ),
                     if (!e.equilibree)
-                      const Text(
-                        'Déséquilibrée',
-                        style: TextStyle(
+                      Text(
+                        tr('Déséquilibrée'),
+                        style: const TextStyle(
                             color: Colors.red, fontWeight: FontWeight.w700),
                       ),
                   ],
@@ -201,7 +202,7 @@ class _PageComptaJournalState extends State<PageComptaJournal>
                 const SizedBox(height: 8),
                 OutlinedButton(
                   onPressed: () => _extourner(e),
-                  child: const Text('Extourner'),
+                  child: Text(tr('Extourner')),
                 ),
               ],
             ),
@@ -217,29 +218,29 @@ class _PageComptaJournalState extends State<PageComptaJournal>
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Nouveau compte du plan'),
+        title: Text(tr('Nouveau compte du plan')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: code,
-              decoration: const InputDecoration(labelText: 'Code, unique'),
+              decoration: InputDecoration(labelText: tr('Code, unique')),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: libelle,
-              decoration: const InputDecoration(labelText: 'Libellé'),
+              decoration: InputDecoration(labelText: tr('Libellé')),
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               value: type,
-              decoration: const InputDecoration(labelText: 'Type'),
-              items: const [
-                DropdownMenuItem(value: 'actif', child: Text('Actif')),
-                DropdownMenuItem(value: 'passif', child: Text('Passif')),
-                DropdownMenuItem(value: 'fonds', child: Text('Fonds')),
-                DropdownMenuItem(value: 'produit', child: Text('Produit')),
-                DropdownMenuItem(value: 'charge', child: Text('Charge')),
+              decoration: InputDecoration(labelText: tr('Type')),
+              items: [
+                DropdownMenuItem(value: 'actif', child: Text(tr('Actif'))),
+                DropdownMenuItem(value: 'passif', child: Text(tr('Passif'))),
+                DropdownMenuItem(value: 'fonds', child: Text(tr('Fonds'))),
+                DropdownMenuItem(value: 'produit', child: Text(tr('Produit'))),
+                DropdownMenuItem(value: 'charge', child: Text(tr('Charge'))),
               ],
               onChanged: (v) {
                 if (v != null) type = v;
@@ -250,18 +251,18 @@ class _PageComptaJournalState extends State<PageComptaJournal>
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           FilledButton(
             onPressed: () {
               if (code.text.trim().isEmpty ||
                   libelle.text.trim().isEmpty) {
-                messageCompta(context, 'Code et libellé requis.');
+                messageCompta(context, tr('Code et libellé requis.'));
                 return;
               }
               Navigator.of(context).pop(true);
             },
-            child: const Text('Créer'),
+            child: Text(tr('Créer')),
           ),
         ],
       ),
@@ -274,7 +275,7 @@ class _PageComptaJournalState extends State<PageComptaJournal>
         'type': type,
       });
       if (!mounted) return;
-      messageCompta(context, 'Compte du plan créé.');
+      messageCompta(context, tr('Compte du plan créé.'));
       _charger();
     } catch (e) {
       if (!mounted) return;
@@ -284,7 +285,7 @@ class _PageComptaJournalState extends State<PageComptaJournal>
 
   Future<void> _modifierPlan(ComptaComptePlan compte) async {
     if (compte.id.isEmpty) {
-      messageCompta(context, 'Ce compte du plan ne peut pas être modifié.');
+      messageCompta(context, tr('Ce compte du plan ne peut pas être modifié.'));
       return;
     }
     final libelle = TextEditingController(text: compte.nom);
@@ -298,11 +299,11 @@ class _PageComptaJournalState extends State<PageComptaJournal>
           children: [
             TextField(
               controller: libelle,
-              decoration: const InputDecoration(labelText: 'Libellé'),
+              decoration: InputDecoration(labelText: tr('Libellé')),
             ),
             const SizedBox(height: 8),
             SwitchListTile(
-              title: const Text('Actif'),
+              title: Text(tr('Actif')),
               value: actif,
               onChanged: (v) => actif = v,
             ),
@@ -311,17 +312,17 @@ class _PageComptaJournalState extends State<PageComptaJournal>
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           FilledButton(
             onPressed: () {
               if (libelle.text.trim().isEmpty) {
-                messageCompta(context, 'Le libellé est requis.');
+                messageCompta(context, tr('Le libellé est requis.'));
                 return;
               }
               Navigator.of(context).pop(true);
             },
-            child: const Text('Enregistrer'),
+            child: Text(tr('Enregistrer')),
           ),
         ],
       ),
@@ -333,7 +334,7 @@ class _PageComptaJournalState extends State<PageComptaJournal>
         'actif': actif,
       });
       if (!mounted) return;
-      messageCompta(context, 'Compte du plan modifié.');
+      messageCompta(context, tr('Compte du plan modifié.'));
       _charger();
     } catch (e) {
       if (!mounted) return;
@@ -345,8 +346,8 @@ class _PageComptaJournalState extends State<PageComptaJournal>
     if (_plan.isEmpty) {
       return ComptaVide(
         icone: LucideIcons.listOrdered,
-        texte: 'Plan comptable vide.',
-        actionLibelle: 'Nouveau compte du plan',
+        texte: tr('Plan comptable vide.'),
+        actionLibelle: tr('Nouveau compte du plan'),
         onAction: _nouveauPlan,
       );
     }
@@ -356,7 +357,7 @@ class _PageComptaJournalState extends State<PageComptaJournal>
         FilledButton.icon(
           onPressed: _nouveauPlan,
           icon: const Icon(LucideIcons.plus, size: 18),
-          label: const Text('Nouveau compte du plan'),
+          label: Text(tr('Nouveau compte du plan')),
         ),
         const SizedBox(height: 8),
         for (final c in _plan)
@@ -365,7 +366,7 @@ class _PageComptaJournalState extends State<PageComptaJournal>
             sousTitre: c.type,
             trailing: IconButton(
               icon: const Icon(LucideIcons.pencil, size: 18),
-              tooltip: 'Modifier',
+              tooltip: tr('Modifier'),
               onPressed: () => _modifierPlan(c),
             ),
           ),
@@ -375,9 +376,9 @@ class _PageComptaJournalState extends State<PageComptaJournal>
 
   Widget _vueGrandLivre() {
     if (_grandLivre.isEmpty) {
-      return const ComptaVide(
+      return ComptaVide(
         icone: LucideIcons.bookMarked,
-        texte: 'Grand livre vide pour cette période.',
+        texte: tr('Grand livre vide pour cette période.'),
       );
     }
     return ListView(
@@ -407,9 +408,9 @@ class _PageComptaJournalState extends State<PageComptaJournal>
     final totalDebit = lignes.fold(0, (s, c) => s + c.soldeDebitMinor);
     final totalCredit = lignes.fold(0, (s, c) => s + c.soldeCreditMinor);
     if (lignes.isEmpty) {
-      return const ComptaVide(
+      return ComptaVide(
         icone: LucideIcons.scale,
-        texte: 'Balance vide pour cette période.',
+        texte: tr('Balance vide pour cette période.'),
       );
     }
     return ListView(
@@ -422,7 +423,7 @@ class _PageComptaJournalState extends State<PageComptaJournal>
                 'Débit ${formaterMontant(c.soldeDebitMinor, 'XOF')} · Crédit ${formaterMontant(c.soldeCreditMinor, 'XOF')}',
           ),
         ComptaLigne(
-          titre: 'Total',
+          titre: tr('Total'),
           sousTitre:
               'Débit ${formaterMontant(totalDebit, 'XOF')} · Crédit ${formaterMontant(totalCredit, 'XOF')}',
         ),
@@ -430,8 +431,8 @@ class _PageComptaJournalState extends State<PageComptaJournal>
           padding: const EdgeInsets.only(top: 8),
           child: Text(
             totalDebit == totalCredit
-                ? 'Balance équilibrée.'
-                : 'Balance déséquilibrée, à régulariser.',
+                ? tr('Balance équilibrée.')
+                : tr('Balance déséquilibrée, à régulariser.'),
             style: TextStyle(
               fontWeight: FontWeight.w700,
               color: totalDebit == totalCredit
@@ -451,7 +452,7 @@ class _PageComptaJournalState extends State<PageComptaJournal>
       actions: [
         IconButton(
           icon: const Icon(LucideIcons.plus, size: 20),
-          tooltip: 'Nouvelle écriture',
+          tooltip: tr('Nouvelle écriture'),
           onPressed: _nouvelleEcriture,
         ),
       ],
@@ -468,7 +469,7 @@ class _PageComptaJournalState extends State<PageComptaJournal>
                           Expanded(
                             child: DropdownButton<String>(
                               value: _journal,
-                              hint: const Text('Tous journaux'),
+                              hint: Text(tr('Tous journaux')),
                               isExpanded: true,
                               items: [
                                 for (final (valeur, libelle) in _journaux)
@@ -486,9 +487,9 @@ class _PageComptaJournalState extends State<PageComptaJournal>
                             width: 120,
                             child: TextFormField(
                               initialValue: _periode,
-                              decoration: const InputDecoration(
-                                labelText: 'Période',
-                                border: OutlineInputBorder(),
+                              decoration: InputDecoration(
+                                labelText: tr('Période'),
+                                border: const OutlineInputBorder(),
                               ),
                               onFieldSubmitted: (v) {
                                 _periode = v.trim();
@@ -502,11 +503,11 @@ class _PageComptaJournalState extends State<PageComptaJournal>
                     TabBar(
                       controller: _onglets,
                       labelColor: const Color(0xFF0B1F3A),
-                      tabs: const [
-                        Tab(text: 'Journal'),
-                        Tab(text: 'Plan'),
-                        Tab(text: 'Grand livre'),
-                        Tab(text: 'Balance'),
+                      tabs: [
+                        Tab(text: tr('Journal')),
+                        Tab(text: tr('Plan')),
+                        Tab(text: tr('Grand livre')),
+                        Tab(text: tr('Balance')),
                       ],
                     ),
                     Expanded(
@@ -566,47 +567,47 @@ class _DialogEcritureState extends State<_DialogEcriture> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Nouvelle écriture'),
+      title: Text(tr('Nouvelle écriture')),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: widget.libelle,
-              decoration: const InputDecoration(labelText: 'Libellé'),
+              decoration: InputDecoration(labelText: tr('Libellé')),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: _debitCompte,
-              decoration: const InputDecoration(
-                  labelText: 'Compte débité, code'),
+              decoration: InputDecoration(
+                  labelText: tr('Compte débité, code')),
               onChanged: (_) => setState(() {}),
             ),
             TextField(
               controller: _debitMontant,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                  labelText: 'Débit, unités mineures'),
+              decoration: InputDecoration(
+                  labelText: tr('Débit, unités mineures')),
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: _creditCompte,
-              decoration: const InputDecoration(
-                  labelText: 'Compte crédité, code'),
+              decoration: InputDecoration(
+                  labelText: tr('Compte crédité, code')),
               onChanged: (_) => setState(() {}),
             ),
             TextField(
               controller: _creditMontant,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                  labelText: 'Crédit, unités mineures'),
+              decoration: InputDecoration(
+                  labelText: tr('Crédit, unités mineures')),
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 12),
             Text(
               _equilibre
-                  ? 'Équilibrée, donc enregistrable.'
+                  ? tr('Équilibrée, donc enregistrable.')
                   : 'Débit $_debit, crédit $_credit : l’écriture doit être équilibrée, RG06.',
               style: TextStyle(
                 fontWeight: FontWeight.w600,
@@ -619,7 +620,7 @@ class _DialogEcritureState extends State<_DialogEcriture> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Annuler'),
+          child: Text(tr('Annuler')),
         ),
         FilledButton(
           onPressed: _equilibre
@@ -639,7 +640,7 @@ class _DialogEcritureState extends State<_DialogEcriture> {
                   Navigator.of(context).pop(true);
                 }
               : null,
-          child: const Text('Enregistrer'),
+          child: Text(tr('Enregistrer')),
         ),
       ],
     );

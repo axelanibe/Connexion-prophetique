@@ -4,6 +4,7 @@
 // EUR, XAF, ECO affiché bientôt et non sélectionnable tant
 // qu'inactif. Justificatif par sélecteur de fichier en
 // octets sur le web, obligatoire pour la dépense.
+import '../i18n.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -39,15 +40,15 @@ class _PageComptaNouvelleState extends State<PageComptaNouvelle>
   @override
   Widget build(BuildContext context) {
     return ComptaScaffold(
-      titre: 'Nouvelle opération',
+      titre: tr('Nouvelle opération'),
       enfant: Column(
         children: [
           TabBar(
             controller: _onglets,
             labelColor: const Color(0xFF0B1F3A),
-            tabs: const [
-              Tab(text: 'Recette'),
-              Tab(text: 'Dépense'),
+            tabs: [
+              Tab(text: tr('Recette')),
+              Tab(text: tr('Dépense')),
             ],
           ),
           Expanded(
@@ -150,7 +151,7 @@ class _FormulaireOperationState extends State<_FormulaireOperation> {
         _justificatifNom = f!.name;
       });
     } catch (_) {
-      if (mounted) messageCompta(context, 'Choix du fichier impossible.');
+      if (mounted) messageCompta(context, tr('Choix du fichier impossible.'));
     }
   }
 
@@ -204,8 +205,8 @@ class _FormulaireOperationState extends State<_FormulaireOperation> {
       messageCompta(
           context,
           widget.estDepense
-              ? 'Demande envoyée en validation.'
-              : 'Recette enregistrée.');
+              ? tr('Demande envoyée en validation.')
+              : tr('Recette enregistrée.'));
       Navigator.of(context).pop();
     } catch (e) {
       if (!mounted) return;
@@ -225,8 +226,8 @@ class _FormulaireOperationState extends State<_FormulaireOperation> {
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [
           if (widget.estDepense)
-            const Text(
-              'Elle part en demande. Deux validations distinctes seront exigées, jamais par le demandeur lui-même, jamais deux fois par la même personne.',
+            Text(
+              tr('Elle part en demande. Deux validations distinctes seront exigées, jamais par le demandeur lui-même, jamais deux fois par la même personne.'),
               style: TextStyle(fontSize: 13, color: Colors.black54),
             ),
           Row(
@@ -237,8 +238,8 @@ class _FormulaireOperationState extends State<_FormulaireOperation> {
                   controller: _montant,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: 'Montant',
+                  decoration: InputDecoration(
+                    labelText: tr('Montant'),
                     border: OutlineInputBorder(),
                   ),
                   validator: validerMontantSaisi,
@@ -248,17 +249,17 @@ class _FormulaireOperationState extends State<_FormulaireOperation> {
               Expanded(
                 child: DropdownButtonFormField<String>(
                   value: _devise,
-                  decoration: const InputDecoration(
-                    labelText: 'Devise',
+                  decoration: InputDecoration(
+                    labelText: tr('Devise'),
                     border: OutlineInputBorder(),
                   ),
                   items: [
                     for (final d in devisesCompta)
                       DropdownMenuItem(value: d, child: Text(d)),
-                    const DropdownMenuItem(
+                    DropdownMenuItem(
                       value: 'ECO',
                       enabled: false,
-                      child: Text('ECO, bientôt'),
+                      child: Text(tr('ECO, bientôt')),
                     ),
                   ],
                   onChanged: (v) {
@@ -272,8 +273,8 @@ class _FormulaireOperationState extends State<_FormulaireOperation> {
           const SizedBox(height: 12),
           TextFormField(
             controller: _libelle,
-            decoration: const InputDecoration(
-              labelText: 'Libellé',
+            decoration: InputDecoration(
+              labelText: tr('Libellé'),
               border: OutlineInputBorder(),
             ),
             validator: validerLibelle,
@@ -281,13 +282,13 @@ class _FormulaireOperationState extends State<_FormulaireOperation> {
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             value: _categorie,
-            decoration: const InputDecoration(
-              labelText: 'Catégorie',
+            decoration: InputDecoration(
+              labelText: tr('Catégorie'),
               border: OutlineInputBorder(),
             ),
             items: [
               for (final c in categories)
-                DropdownMenuItem(value: c, child: Text(c)),
+                DropdownMenuItem(value: c, child: Text(tr(c))),
             ],
             onChanged: (v) {
               if (v == null) return;
@@ -306,7 +307,7 @@ class _FormulaireOperationState extends State<_FormulaireOperation> {
                 DropdownMenuItem(value: c.id, child: Text(c.nom)),
             ],
             validator: (v) =>
-                v == null || v.isEmpty ? 'Le compte est obligatoire.' : null,
+                v == null || v.isEmpty ? tr('Le compte est obligatoire.') : null,
             onChanged: (v) {
               if (v == null) return;
               setState(() => _compteId = v);
@@ -315,14 +316,14 @@ class _FormulaireOperationState extends State<_FormulaireOperation> {
           const SizedBox(height: 12),
           DropdownButtonFormField<String?>(
             value: _departementId,
-            decoration: const InputDecoration(
-              labelText: 'Département, facultatif',
+            decoration: InputDecoration(
+              labelText: tr('Département, facultatif'),
               border: OutlineInputBorder(),
             ),
             items: [
-              const DropdownMenuItem<String?>(
+              DropdownMenuItem<String?>(
                 value: null,
-                child: Text('Sans département'),
+                child: Text(tr('Sans département')),
               ),
               for (final d in _departements)
                 DropdownMenuItem<String?>(
@@ -333,32 +334,32 @@ class _FormulaireOperationState extends State<_FormulaireOperation> {
           const SizedBox(height: 12),
           TextFormField(
             controller: _activite,
-            decoration: const InputDecoration(
-              labelText: 'Activité, facultatif',
+            decoration: InputDecoration(
+              labelText: tr('Activité, facultatif'),
               border: OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 12),
           TextFormField(
             controller: _date,
-            decoration: const InputDecoration(
-              labelText: 'Date, AAAA-MM-JJ',
+            decoration: InputDecoration(
+              labelText: tr('Date, AAAA-MM-JJ'),
               border: OutlineInputBorder(),
             ),
             validator: (v) => (v ?? '').trim().isEmpty
-                ? 'La date est obligatoire.'
+                ? tr('La date est obligatoire.')
                 : null,
           ),
           if (widget.estDepense) ...[
             const SizedBox(height: 12),
             TextFormField(
               controller: _beneficiaire,
-              decoration: const InputDecoration(
-                labelText: 'Bénéficiaire ou fournisseur',
+              decoration: InputDecoration(
+                labelText: tr('Bénéficiaire ou fournisseur'),
                 border: OutlineInputBorder(),
               ),
               validator: (v) => (v ?? '').trim().isEmpty
-                  ? 'Le bénéficiaire est obligatoire.'
+                  ? tr('Le bénéficiaire est obligatoire.')
                   : null,
             ),
           ],
@@ -366,16 +367,16 @@ class _FormulaireOperationState extends State<_FormulaireOperation> {
           ComptaLigne(
             titre: _justificatifNom ?? 'Justificatif',
             sousTitre: widget.estDepense
-                ? 'Obligatoire pour une dépense'
-                : 'Facultatif pour une recette',
+                ? tr('Obligatoire pour une dépense')
+                : tr('Facultatif pour une recette'),
             trailing: const Icon(LucideIcons.paperclip, size: 18),
             onTap: _choisirJustificatif,
           ),
           if (widget.estDepense && _justificatifOctets == null)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 6),
               child: Text(
-                'Sans justificatif, l’envoi est refusé.',
+                tr('Sans justificatif, l’envoi est refusé.'),
                 style: TextStyle(fontSize: 12, color: Colors.red),
               ),
             ),
@@ -389,8 +390,8 @@ class _FormulaireOperationState extends State<_FormulaireOperation> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : Text(widget.estDepense
-                    ? 'Envoyer en validation'
-                    : 'Enregistrer la recette'),
+                    ? tr('Envoyer en validation')
+                    : tr('Enregistrer la recette')),
           ),
         ],
       ),

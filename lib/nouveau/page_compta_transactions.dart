@@ -2,6 +2,7 @@
 // Liste avec recherche et filtres, détail au toucher :
 // référence, origine et converti, justificatif, validations,
 // écriture liée.
+import '../i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -61,7 +62,7 @@ class _PageComptaTransactionsState extends State<PageComptaTransactions> {
   @override
   Widget build(BuildContext context) {
     return ComptaScaffold(
-      titre: 'Transactions',
+      titre: tr('Transactions'),
       enfant: !_charge
           ? const Center(child: CircularProgressIndicator())
           : _erreur.isNotEmpty
@@ -71,8 +72,8 @@ class _PageComptaTransactionsState extends State<PageComptaTransactions> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
                       child: TextField(
-                        decoration: const InputDecoration(
-                          labelText: 'Rechercher un libellé, une référence',
+                        decoration: InputDecoration(
+                          labelText: tr('Rechercher un libellé, une référence'),
                           prefixIcon: Icon(LucideIcons.search, size: 18),
                           border: OutlineInputBorder(),
                         ),
@@ -87,15 +88,15 @@ class _PageComptaTransactionsState extends State<PageComptaTransactions> {
                         children: [
                           DropdownButton<String>(
                             value: _type,
-                            hint: const Text('Tous types'),
-                            items: const [
+                            hint: Text(tr('Tous types')),
+                            items: [
                               DropdownMenuItem(
-                                  value: 'recette', child: Text('Recettes')),
+                                  value: 'recette', child: Text(tr('Recettes'))),
                               DropdownMenuItem(
-                                  value: 'depense', child: Text('Dépenses')),
+                                  value: 'depense', child: Text(tr('Dépenses'))),
                               DropdownMenuItem(
                                   value: 'transfert',
-                                  child: Text('Transferts')),
+                                  child: Text(tr('Transferts'))),
                             ],
                             onChanged: (v) {
                               setState(() => _type = v);
@@ -104,16 +105,16 @@ class _PageComptaTransactionsState extends State<PageComptaTransactions> {
                           ),
                           DropdownButton<String>(
                             value: _statut,
-                            hint: const Text('Tous statuts'),
-                            items: const [
+                            hint: Text(tr('Tous statuts')),
+                            items: [
                               DropdownMenuItem(
                                   value: 'comptabilisee',
-                                  child: Text('Comptabilisées')),
+                                  child: Text(tr('Comptabilisées'))),
                               DropdownMenuItem(
                                   value: 'en_attente',
-                                  child: Text('En attente')),
+                                  child: Text(tr('En attente'))),
                               DropdownMenuItem(
-                                  value: 'rejetee', child: Text('Rejetées')),
+                                  value: 'rejetee', child: Text(tr('Rejetées'))),
                             ],
                             onChanged: (v) {
                               setState(() => _statut = v);
@@ -122,7 +123,7 @@ class _PageComptaTransactionsState extends State<PageComptaTransactions> {
                           ),
                           DropdownButton<String>(
                             value: _devise,
-                            hint: const Text('Toutes devises'),
+                            hint: Text(tr('Toutes devises')),
                             items: [
                               for (final d in devisesCompta)
                                 DropdownMenuItem(value: d, child: Text(d)),
@@ -137,9 +138,9 @@ class _PageComptaTransactionsState extends State<PageComptaTransactions> {
                     ),
                     Expanded(
                       child: _items.isEmpty
-                          ? const ComptaVide(
+                          ? ComptaVide(
                               icone: LucideIcons.arrowLeftRight,
-                              texte: 'Aucune transaction pour ces filtres.',
+                              texte: tr('Aucune transaction pour ces filtres.'),
                             )
                           : RefreshIndicator(
                               onRefresh: _charger,
@@ -152,7 +153,7 @@ class _PageComptaTransactionsState extends State<PageComptaTransactions> {
                                   return ComptaLigne(
                                     titre: '${t.reference} · ${t.libelle}',
                                     sousTitre:
-                                        '${formaterMontant(t.montantMinor, t.devise)} · ${t.categorie} · ${t.dateOperation}',
+                                        '${formaterMontant(t.montantMinor, t.devise)} · ${tr(t.categorie)} · ${t.dateOperation}',
                                     trailing: ComptaBadgeStatut(t.statut),
                                     onTap: () => Navigator.of(context).push(
                                       MaterialPageRoute(
@@ -224,7 +225,7 @@ class _PageComptaDetailTransactionState
   Widget build(BuildContext context) {
     final t = _detail ?? widget.transaction;
     return ComptaScaffold(
-      titre: t.reference.isEmpty ? 'Transaction' : t.reference,
+      titre: t.reference.isEmpty ? tr('Transaction') : t.reference,
       enfant: !_charge && _detail == null
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -238,31 +239,31 @@ class _PageComptaDetailTransactionState
                       ? LucideIcons.trendingUp
                       : LucideIcons.trendingDown,
                 ),
-                const ComptaTitre('Détail'),
-                ComptaLigne(titre: 'Statut', trailing: ComptaBadgeStatut(t.statut)),
-                ComptaLigne(titre: 'Catégorie', sousTitre: t.categorie),
-                ComptaLigne(titre: 'Département', sousTitre: t.departement),
-                ComptaLigne(titre: 'Activité', sousTitre: t.activite),
-                ComptaLigne(titre: 'Compte', sousTitre: t.compte),
-                ComptaLigne(titre: 'Date', sousTitre: t.dateOperation),
-                const ComptaTitre('Justificatif'),
+                ComptaTitre(tr('Détail')),
+                ComptaLigne(titre: tr('Statut'), trailing: ComptaBadgeStatut(t.statut)),
+                ComptaLigne(titre: tr('Catégorie'), sousTitre: tr(t.categorie)),
+                ComptaLigne(titre: tr('Département'), sousTitre: t.departement),
+                ComptaLigne(titre: tr('Activité'), sousTitre: t.activite),
+                ComptaLigne(titre: tr('Compte'), sousTitre: t.compte),
+                ComptaLigne(titre: tr('Date'), sousTitre: t.dateOperation),
+                ComptaTitre(tr('Justificatif')),
                 if (t.justificatifNom.isEmpty)
-                  const ComptaVide(
+                  ComptaVide(
                     icone: LucideIcons.paperclip,
-                    texte: 'Aucun justificatif joint.',
+                    texte: tr('Aucun justificatif joint.'),
                   )
                 else
                   ComptaLigne(
                     titre: t.justificatifNom,
-                    sousTitre: 'Justificatif conservé et protégé, RG12',
+                    sousTitre: tr('Justificatif conservé et protégé, RG12'),
                   ),
-                const ComptaTitre('Validations'),
+                ComptaTitre(tr('Validations')),
                 ComptaEtapes(etapeValidation(t.statut)),
                 const SizedBox(height: 8),
                 if (t.validations.isEmpty)
-                  const ComptaVide(
+                  ComptaVide(
                     icone: LucideIcons.checkCheck,
-                    texte: 'Aucune validation enregistrée.',
+                    texte: tr('Aucune validation enregistrée.'),
                   )
                 else
                   for (final v in t.validations)
@@ -274,16 +275,16 @@ class _PageComptaDetailTransactionState
                         if (v.motif.isNotEmpty) 'Motif : ${v.motif}',
                       ].join(' · '),
                     ),
-                const ComptaTitre('Écriture liée'),
+                ComptaTitre(tr('Écriture liée')),
                 if (t.ecritureReference.isEmpty)
-                  const ComptaVide(
+                  ComptaVide(
                     icone: LucideIcons.bookOpen,
-                    texte: 'Aucune écriture liée pour le moment.',
+                    texte: tr('Aucune écriture liée pour le moment.'),
                   )
                 else
                   ComptaLigne(
                     titre: t.ecritureReference,
-                    sousTitre: 'Écriture comptable liée',
+                    sousTitre: tr('Écriture comptable liée'),
                   ),
               ],
             ),

@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../i18n.dart';
 import 'compta_commun.dart';
 import 'modeles_compta.dart';
 import 'service_compta.dart';
@@ -68,26 +69,26 @@ class _PageComptaBudgetsState extends State<PageComptaBudgets> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Nouveau budget'),
+        title: Text(tr('Nouveau budget')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: nom,
-                decoration: const InputDecoration(labelText: 'Nom'),
+                decoration: InputDecoration(labelText: tr('Nom')),
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 value: type,
-                decoration: const InputDecoration(labelText: 'Type'),
-                items: const [
-                  DropdownMenuItem(value: 'annuel', child: Text('Annuel')),
-                  DropdownMenuItem(value: 'mensuel', child: Text('Mensuel')),
+                decoration: InputDecoration(labelText: tr('Type')),
+                items: [
+                  DropdownMenuItem(value: 'annuel', child: Text(tr('Annuel'))),
+                  DropdownMenuItem(value: 'mensuel', child: Text(tr('Mensuel'))),
                   DropdownMenuItem(
-                      value: 'departement', child: Text('Département')),
+                      value: 'departement', child: Text(tr('Département'))),
                   DropdownMenuItem(
-                      value: 'activite', child: Text('Activité')),
+                      value: 'activite', child: Text(tr('Activité'))),
                 ],
                 onChanged: (v) {
                   if (v != null) type = v;
@@ -97,26 +98,26 @@ class _PageComptaBudgetsState extends State<PageComptaBudgets> {
               TextField(
                 controller: annee,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Année'),
+                decoration: InputDecoration(labelText: tr('Année')),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: mois,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                    labelText: 'Mois, 1 à 12, vide pour annuel'),
+                decoration: InputDecoration(
+                    labelText: tr('Mois, 1 à 12, vide pour annuel')),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: montant,
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Montant'),
+                decoration: InputDecoration(labelText: tr('Montant')),
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 value: devise,
-                decoration: const InputDecoration(labelText: 'Devise'),
+                decoration: InputDecoration(labelText: tr('Devise')),
                 items: [
                   for (final d in devisesCompta)
                     DropdownMenuItem(value: d, child: Text(d)),
@@ -128,12 +129,12 @@ class _PageComptaBudgetsState extends State<PageComptaBudgets> {
               const SizedBox(height: 8),
               DropdownButtonFormField<String?>(
                 value: departementId,
-                decoration: const InputDecoration(
-                    labelText: 'Département, facultatif'),
+                decoration: InputDecoration(
+                    labelText: tr('Département, facultatif')),
                 items: [
-                  const DropdownMenuItem<String?>(
+                  DropdownMenuItem<String?>(
                     value: null,
-                    child: Text('Sans département'),
+                    child: Text(tr('Sans département')),
                   ),
                   for (final d in departements)
                     DropdownMenuItem<String?>(
@@ -144,8 +145,8 @@ class _PageComptaBudgetsState extends State<PageComptaBudgets> {
               const SizedBox(height: 8),
               TextField(
                 controller: activite,
-                decoration: const InputDecoration(
-                    labelText: 'Activité, facultatif'),
+                decoration: InputDecoration(
+                    labelText: tr('Activité, facultatif')),
               ),
             ],
           ),
@@ -153,19 +154,19 @@ class _PageComptaBudgetsState extends State<PageComptaBudgets> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           FilledButton(
             onPressed: () {
               if (nom.text.trim().isEmpty ||
                   validerMontantSaisi(montant.text) != null ||
                   int.tryParse(annee.text.trim()) == null) {
-                messageCompta(context, 'Nom, année et montant requis.');
+                messageCompta(context, tr('Nom, année et montant requis.'));
                 return;
               }
               Navigator.of(context).pop(true);
             },
-            child: const Text('Créer'),
+            child: Text(tr('Créer')),
           ),
         ],
       ),
@@ -188,7 +189,7 @@ class _PageComptaBudgetsState extends State<PageComptaBudgets> {
         'devise': devise,
       });
       if (!mounted) return;
-      messageCompta(context, 'Budget créé.');
+      messageCompta(context, tr('Budget créé.'));
       _charger();
     } catch (e) {
       if (!mounted) return;
@@ -203,7 +204,7 @@ class _PageComptaBudgetsState extends State<PageComptaBudgets> {
       actions: [
         IconButton(
           icon: const Icon(LucideIcons.plus, size: 20),
-          tooltip: 'Nouveau budget',
+          tooltip: tr('Nouveau budget'),
           onPressed: _nouveauBudget,
         ),
       ],
@@ -212,26 +213,26 @@ class _PageComptaBudgetsState extends State<PageComptaBudgets> {
           : _erreur.isNotEmpty
               ? ComptaErreur(texte: _erreur, onReessayer: _charger)
               : _budgets.isEmpty
-                  ? const ComptaVide(
+                  ? ComptaVide(
                       icone: LucideIcons.chartPie,
-                      texte: 'Aucun budget défini.',
+                      texte: tr('Aucun budget défini.'),
                     )
                   : RefreshIndicator(
                       onRefresh: _charger,
                       child: ListView(
                         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
                         children: [
-                          const Text(
-                            'Les demandes approuvées non payées comptent dans les engagements, sans être confondues avec les paiements.',
-                            style: TextStyle(
+                          Text(
+                            tr('Les demandes approuvées non payées comptent dans les engagements, sans être confondues avec les paiements.'),
+                            style: const TextStyle(
                                 fontSize: 13, color: Colors.black54),
                           ),
                           const SizedBox(height: 8),
                           TextFormField(
                             initialValue: _periode,
-                            decoration: const InputDecoration(
-                              labelText: 'Période, AAAA-MM, vide pour tout',
-                              border: OutlineInputBorder(),
+                            decoration: InputDecoration(
+                              labelText: tr('Période, AAAA-MM, vide pour tout'),
+                              border: const OutlineInputBorder(),
                             ),
                             onFieldSubmitted: (v) {
                               _periode = v.trim();
@@ -351,38 +352,38 @@ class _PageComptaDetailBudgetState extends State<PageComptaDetailBudget> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Modifier le budget'),
+        title: Text(tr('Modifier le budget')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: nom,
-              decoration: const InputDecoration(labelText: 'Nom'),
+              decoration: InputDecoration(labelText: tr('Nom')),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: montant,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Montant'),
+              decoration: InputDecoration(labelText: tr('Montant')),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler'),
+            child: Text(tr('Annuler')),
           ),
           FilledButton(
             onPressed: () {
               if (nom.text.trim().isEmpty ||
                   validerMontantSaisi(montant.text) != null) {
-                messageCompta(context, 'Nom et montant requis.');
+                messageCompta(context, tr('Nom et montant requis.'));
                 return;
               }
               Navigator.of(context).pop(true);
             },
-            child: const Text('Enregistrer'),
+            child: Text(tr('Enregistrer')),
           ),
         ],
       ),
@@ -396,7 +397,7 @@ class _PageComptaDetailBudgetState extends State<PageComptaDetailBudget> {
         'montant_minor': montantMineur(valeur, b.devise),
       });
       if (!mounted) return;
-      messageCompta(context, 'Budget modifié.');
+      messageCompta(context, tr('Budget modifié.'));
       _charger();
     } catch (e) {
       if (!mounted) return;
@@ -412,7 +413,7 @@ class _PageComptaDetailBudgetState extends State<PageComptaDetailBudget> {
       actions: [
         IconButton(
           icon: const Icon(LucideIcons.pencil, size: 20),
-          tooltip: 'Modifier le budget',
+          tooltip: tr('Modifier le budget'),
           onPressed: _modifier,
         ),
       ],
@@ -433,29 +434,29 @@ class _PageComptaDetailBudgetState extends State<PageComptaDetailBudget> {
                 if (b.alerte != null)
                   ComptaLigne(
                     titre: b.alerte!,
-                    sousTitre: 'Seuil atteint, alerte envoyée au responsable',
+                    sousTitre: tr('Seuil atteint, alerte envoyée au responsable'),
                   ),
                 ComptaLigne(
-                  titre: 'Prévu',
+                  titre: tr('Prévu'),
                   sousTitre: formaterMontant(b.prevuMinor, b.devise),
                 ),
                 ComptaLigne(
-                  titre: 'Payé',
+                  titre: tr('Payé'),
                   sousTitre: formaterMontant(b.payeMinor, b.devise),
                 ),
                 ComptaLigne(
-                  titre: 'Engagé, non payé',
+                  titre: tr('Engagé, non payé'),
                   sousTitre: formaterMontant(b.engageMinor, b.devise),
                 ),
                 ComptaLigne(
-                  titre: 'Disponible',
+                  titre: tr('Disponible'),
                   sousTitre: formaterMontant(b.disponibleMinor, b.devise),
                 ),
                 if (b.periode.isNotEmpty)
-                  ComptaLigne(titre: 'Période', sousTitre: b.periode),
+                  ComptaLigne(titre: tr('Période'), sousTitre: b.periode),
                 if (b.departement.isNotEmpty)
                   ComptaLigne(
-                      titre: 'Département', sousTitre: b.departement),
+                      titre: tr('Département'), sousTitre: b.departement),
               ],
             ),
     );
