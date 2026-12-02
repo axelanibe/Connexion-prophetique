@@ -569,7 +569,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     return tx(async (c) => {
       const row = (await c.query(
         `UPDATE competition_football_matchs
-         SET score_domicile = $3, score_exterieur = $4, statut = 'soumis',
+         SET score_domicile = $3, score_exterieur = $4, statut = 'soumis', motif_contestation = NULL,
              soumis_par = $5, soumis_le = now(), modifie_le = now()
          WHERE id = $1 AND competition_id = $2 AND statut IN ('planifie','conteste')
          RETURNING id, score_domicile, score_exterieur, statut, soumis_le`,
