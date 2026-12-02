@@ -547,6 +547,94 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     )).rows;
   });
 
+  app.get('/competitions/:id/football/matchs/:matchId/feuille', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const { matchId } = z.object({ matchId: z.string().uuid() }).parse(req.params);
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
+    const match = (await q(
+      `SELECT id, equipe_domicile_id, equipe_exterieur_id, statut
+       FROM competition_football_matchs WHERE id = $1 AND competition_id = $2`,
+      [matchId, id],
+    )).rows[0];
+    if (!match) throw httpError(404, 'Rencontre introuvable.');
+    const lignes = (await q(
+      `SELECT f.equipe_id, f.joueur_id, f.statut, j.numero, j.poste,
+         m.nom_complet
+       FROM competition_football_feuilles_match f
+       JOIN competition_football_joueurs j ON j.id = f.joueur_id
+       JOIN membres m ON m.id = j.membre_id
+       WHERE f.match_id = $1 AND f.competition_id = $2
+       ORDER BY f.equipe_id, f.statut, j.numero, m.nom_complet`,
+      [matchId, id],
+    )).rows;
+    return {
+      match_id: match.id,
+      statut_match: match.statut,
+      equipes: [
+        { equipe_id: match.equipe_domicile_id, cote: 'domicile',
+          joueurs: lignes.filter((j) => j.equipe_id === match.equipe_domicile_id) },
+        { equipe_id: match.equipe_exterieur_id, cote: 'exterieur',
+          joueurs: lignes.filter((j) => j.equipe_id === match.equipe_exterieur_id) },
+      ],
+    };
+  });
+
+  app.put('/competitions/:id/football/matchs/:matchId/equipes/:equipeId/feuille', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const { matchId, equipeId } = z.object({
+      matchId: z.string().uuid(), equipeId: z.string().uuid(),
+    }).parse(req.params);
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
+    await exigerPerimetre(req, 'competitions.football.gerer', competition);
+    const b = z.object({
+      joueurs: z.array(z.object({
+        joueur_id: z.string().uuid(),
+        statut: z.enum(['titulaire', 'remplacant']),
+      })).max(60),
+    }).parse(req.body ?? {});
+    const ids = b.joueurs.map((j) => j.joueur_id);
+    if (new Set(ids).size !== ids.length) throw httpError(400, 'Un joueur ne peut apparaître qu’une seule fois sur la feuille.');
+
+    return tx(async (c) => {
+      const match = (await c.query(
+        `SELECT id, statut FROM competition_football_matchs
+         WHERE id = $1 AND competition_id = $2
+           AND $3::uuid IN (equipe_domicile_id, equipe_exterieur_id)
+         FOR UPDATE`,
+        [matchId, id, equipeId],
+      )).rows[0];
+      if (!match) throw httpError(404, 'Rencontre ou équipe introuvable.');
+      if (match.statut !== 'planifie') throw httpError(409, 'La feuille est verrouillée après la soumission du résultat.');
+      const joueurs = ids.length ? (await c.query(
+        `SELECT id FROM competition_football_joueurs
+         WHERE competition_id = $1 AND equipe_id = $2 AND actif = true
+           AND id = ANY($3::uuid[])`,
+        [id, equipeId, ids],
+      )).rows : [];
+      if (joueurs.length !== ids.length) {
+        throw httpError(400, 'Chaque joueur doit être actif et appartenir à cette équipe.');
+      }
+      await c.query(
+        'DELETE FROM competition_football_feuilles_match WHERE match_id = $1 AND equipe_id = $2',
+        [matchId, equipeId],
+      );
+      for (const joueur of b.joueurs) {
+        await c.query(
+          `INSERT INTO competition_football_feuilles_match
+           (match_id, competition_id, equipe_id, joueur_id, statut, cree_par)
+           VALUES ($1,$2,$3,$4,$5,$6)`,
+          [matchId, id, equipeId, joueur.joueur_id, joueur.statut, req.user.sub],
+        );
+      }
+      await audit(c, req, 'competition.football.feuille.modifiee', 'competition_football_matchs', matchId, {
+        equipe_id: equipeId, joueurs: b.joueurs.length,
+      });
+      return { match_id: matchId, equipe_id: equipeId, joueurs: b.joueurs };
+    });
+  });
+
   app.post('/competitions/:id/football/matchs', { preHandler: membreG }, async (req, reply) => {
     const { id } = idSchema.parse(req.params);
     const competition = await contexteCompetition(id);
