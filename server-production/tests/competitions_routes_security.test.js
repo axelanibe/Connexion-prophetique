@@ -237,3 +237,16 @@ test('Football : édition des équipes et retrait logique des joueurs protégés
   assert.ok(retrait.includes("m.statut = 'planifie'"), 'retrait bloqué si une feuille de match planifiée utilise le joueur');
   assert.ok(retrait.includes('competition.football.joueur.retiré'), 'retrait journalisé');
 });
+
+test('Football : modification du numéro et poste sans réécrire les statistiques historiques', () => {
+  const debut = routes.indexOf("app.patch('/competitions/:id/football/equipes/:equipeId/joueurs/:joueurId'");
+  const fin = routes.indexOf("// Retrait logique", debut);
+  assert.ok(debut >= 0 && fin > debut, 'route de modification de joueur présente');
+  const modification = routes.slice(debut, fin);
+  assert.ok(modification.includes("exigerPerimetre(req, 'competitions.football.gerer', competition);"),
+    'modification réservée au gestionnaire');
+  assert.ok(modification.includes('validerCompositionFootball'), 'validation du numéro et du poste réutilisée');
+  assert.ok(modification.includes('competition_football_feuilles_match') && modification.includes('competition_football_evenements'),
+    'les joueurs déjà apparus dans un match conservent leur fiche historique');
+  assert.ok(modification.includes('competition.football.joueur.modifie'), 'modification auditée');
+});
