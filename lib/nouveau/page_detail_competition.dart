@@ -1219,12 +1219,12 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
             if (joueurId == null || !joueursIds.contains(joueurId)) {
               joueurId = joueurs.isEmpty ? null : joueurs.first['joueur_id']?.toString();
             }
-            final remplaçants = joueurs.where((j) =>
+            final remplacants = joueurs.where((j) =>
               j['joueur_id']?.toString() != joueurId).toList();
             if (joueurRemplaceId == null ||
-                !remplaçants.any((j) => j['joueur_id']?.toString() == joueurRemplaceId)) {
-              joueurRemplaceId = remplaçants.isEmpty
-                  ? null : remplaçants.first['joueur_id']?.toString();
+                !remplacants.any((j) => j['joueur_id']?.toString() == joueurRemplaceId)) {
+              joueurRemplaceId = remplacants.isEmpty
+                  ? null : remplacants.first['joueur_id']?.toString();
             }
             String nomType(String value) => switch (value) {
               'but' => 'But',
@@ -1322,12 +1322,12 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                         DropdownButtonFormField<String>(
                           value: joueurRemplaceId,
                           decoration: const InputDecoration(labelText: 'Joueur remplacé'),
-                          items: remplaçants.map((j) {
+                          items: remplacants.map((j) {
                             final id = j['joueur_id']?.toString() ?? '';
                             return DropdownMenuItem(value: id,
                               child: Text(j['nom_complet']?.toString() ?? 'Joueur'));
                           }).toList(),
-                          onChanged: remplaçants.isEmpty ? null : (value) =>
+                          onChanged: remplacants.isEmpty ? null : (value) =>
                             actualiser(() => joueurRemplaceId = value),
                         ),
                       TextField(
