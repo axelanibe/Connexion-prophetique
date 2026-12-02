@@ -216,7 +216,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
           _sectionTitre('Administration du questionnaire'),
           FilledButton.tonalIcon(
             onPressed: _action ? null : _ajouterQuestionQuiz,
-            icon: const Icon(Icons.add), label: const Text('Ajouter une question QCM'),
+            icon: const Icon(Icons.add), label: const Text('Ajouter une question'),
           ),
           for (final q in _questionsAdmin)
             SwitchListTile(
@@ -309,47 +309,115 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
 
   Future<void> _ajouterQuestionQuiz() async {
     final enonce = TextEditingController();
-    final bonne = TextEditingController();
     final optionA = TextEditingController();
     final optionB = TextEditingController();
+    final reponsesAcceptees = TextEditingController();
+    String type = 'qcm';
+    String bonneQcm = 'A';
+    bool bonneVraiFaux = true;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Nouvelle question QCM'),
-        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: enonce, decoration: const InputDecoration(labelText: 'Énoncé')),
-          TextField(controller: optionA, decoration: const InputDecoration(labelText: 'Option A')),
-          TextField(controller: optionB, decoration: const InputDecoration(labelText: 'Option B')),
-          TextField(controller: bonne, decoration: const InputDecoration(labelText: 'Bonne réponse (A ou B)')),
-        ])),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Enregistrer')),
-        ],
-      ),
+      builder: (ctx) => StatefulBuilder(builder: (ctx, actualiser) =>
+        AlertDialog(
+          title: const Text('Nouvelle question'),
+          content: SingleChildScrollView(child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                value: type,
+                decoration: const InputDecoration(labelText: 'Type de question'),
+                items: const [
+                  DropdownMenuItem(value: 'qcm', child: Text('Choix multiple (QCM)')),
+                  DropdownMenuItem(value: 'vrai_faux', child: Text('Vrai ou faux')),
+                  DropdownMenuItem(value: 'reponse_courte', child: Text('Réponse courte')),
+                ],
+                onChanged: (v) => actualiser(() { if (v != null) type = v; }),
+              ),
+              TextField(controller: enonce, maxLines: 3,
+                decoration: const InputDecoration(labelText: 'Énoncé')),
+              if (type == 'qcm') ...[
+                TextField(controller: optionA,
+                  decoration: const InputDecoration(labelText: 'Option A')),
+                TextField(controller: optionB,
+                  decoration: const InputDecoration(labelText: 'Option B')),
+                DropdownButtonFormField<String>(
+                  value: bonneQcm,
+                  decoration: const InputDecoration(labelText: 'Bonne réponse'),
+                  items: const [
+                    DropdownMenuItem(value: 'A', child: Text('Option A')),
+                    DropdownMenuItem(value: 'B', child: Text('Option B')),
+                  ],
+                  onChanged: (v) => actualiser(() { if (v != null) bonneQcm = v; }),
+                ),
+              ],
+              if (type == 'vrai_faux')
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(bonneVraiFaux ? 'Réponse correcte : Vrai' : 'Réponse correcte : Faux'),
+                  value: bonneVraiFaux,
+                  onChanged: (v) => actualiser(() => bonneVraiFaux = v),
+                ),
+              if (type == 'reponse_courte')
+                TextField(controller: reponsesAcceptees, maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Réponses acceptées',
+                    hintText: 'Ex. Jérusalem, Jerusalem',
+                    helperText: 'Séparez les variantes par une virgule.',
+                  )),
+            ],
+          )),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Annuler')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Enregistrer')),
+          ],
+        )),
     );
     if (ok != true) return;
-    final choix = bonne.text.trim().toUpperCase();
-    if (enonce.text.trim().length < 3 || optionA.text.trim().isEmpty ||
-        optionB.text.trim().isEmpty || !['A', 'B'].contains(choix)) {
-      _message('Complétez l’énoncé, les deux options et la bonne réponse.');
+
+    final texte = enonce.text.trim();
+    if (texte.length < 3) {
+      _message('L’énoncé doit contenir au moins 3 caractères.');
       return;
     }
+    final donnees = <String, dynamic>{
+      'type': type,
+      'enonce': texte,
+      'points': 1,
+      'penalite': 0,
+      'ordre': _questionsAdmin.length + 1,
+    };
+    if (type == 'qcm') {
+      if (optionA.text.trim().isEmpty || optionB.text.trim().isEmpty) {
+        _message('Renseignez les deux options du QCM.');
+        return;
+      }
+      donnees['options'] = [
+        {'id': 'A', 'texte': optionA.text.trim()},
+        {'id': 'B', 'texte': optionB.text.trim()},
+      ];
+      donnees['reponse_correcte'] = bonneQcm;
+    } else if (type == 'vrai_faux') {
+      donnees['reponse_correcte'] = bonneVraiFaux;
+    } else {
+      final acceptees = reponsesAcceptees.text
+          .split(',')
+          .map((v) => v.trim())
+          .where((v) => v.isNotEmpty)
+          .toSet()
+          .toList();
+      if (acceptees.isEmpty) {
+        _message('Indiquez au moins une réponse acceptée.');
+        return;
+      }
+      donnees['reponses_acceptees'] = acceptees;
+    }
+
     setState(() => _action = true);
     try {
-      await api.creerQuestionQuiz(_id, {
-        'type': 'qcm',
-        'enonce': enonce.text.trim(),
-        'points': 1,
-        'penalite': 0,
-        'ordre': _questionsAdmin.length + 1,
-        'options': [
-          {'id': 'A', 'texte': optionA.text.trim()},
-          {'id': 'B', 'texte': optionB.text.trim()},
-        ],
-        'reponse_correcte': choix,
-      });
-      _message('Question créée. Publiez-la quand elle est prête.');
+      await api.creerQuestionQuiz(_id, donnees);
+      _message('Question créée. Publiez-la lorsqu’elle est prête.');
       await _charger();
     } catch (e) {
       _message(e is ApiException ? e.message : 'Création de la question impossible.');
