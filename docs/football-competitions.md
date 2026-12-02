@@ -7,6 +7,7 @@
 - `POST /competitions/:id/football/equipes/:equipeId/joueurs` : rattachement d'un membre à une équipe avec numéro et poste.
 - `GET /competitions/:id/football/matchs` : calendrier et états des rencontres.
 - `POST /competitions/:id/football/matchs` : programmation d'une rencontre entre deux équipes de la compétition.
+- `PATCH /competitions/:id/football/matchs/:matchId` : modification de la journée, de la date et du lieu tant que la rencontre est planifiée.
 - `PATCH /competitions/:id/football/matchs/:matchId/score` : soumission du score par un gestionnaire.
 - `POST /admin/competitions/:id/football/matchs/:matchId/valider` : validation du score par l'administration générale.
 - `GET /competitions/:id/football/classement` : classement calculé sur les seules rencontres validées.
@@ -14,7 +15,7 @@
 ## Interface Flutter
 - L'écran de détail est accessible depuis chaque carte de compétition.
 - Pour le quiz, un gestionnaire peut créer un QCM à deux choix, consulter la clé de correction dans l'espace privé et publier ou retirer une question ; un participant inscrit peut démarrer et soumettre une tentative.
-- Pour le football, un gestionnaire peut créer des équipes, programmer les rencontres et soumettre les scores ; l'administration générale valide les résultats.
+- Pour le football, un gestionnaire peut créer des équipes, programmer et reprogrammer les rencontres planifiées, puis soumettre les scores ; l'administration générale valide les résultats.
 - Les droits sont toujours contrôlés côté API ; les contrôles d'affichage Flutter ne remplacent pas les permissions serveur.
 
 ## Règles métier
