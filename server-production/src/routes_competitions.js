@@ -835,11 +835,11 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const stats = (await q(
       `SELECT
          count(DISTINCT f.match_id)::int AS feuilles_validees,
-         count(*) FILTER (WHERE ev.type = 'but')::int AS buts,
-         count(*) FILTER (WHERE ev.type = 'carton_jaune')::int AS cartons_jaunes,
-         count(*) FILTER (WHERE ev.type = 'carton_rouge')::int AS cartons_rouges,
-         count(*) FILTER (WHERE ev.type = 'remplacement' AND ev.joueur_id = $2)::int AS entrees,
-         count(*) FILTER (WHERE ev.type = 'remplacement' AND ev.joueur_remplace_id = $2)::int AS sorties
+         count(DISTINCT ev.id) FILTER (WHERE ev.type = 'but' AND ev.joueur_id = $2)::int AS buts,
+         count(DISTINCT ev.id) FILTER (WHERE ev.type = 'carton_jaune' AND ev.joueur_id = $2)::int AS cartons_jaunes,
+         count(DISTINCT ev.id) FILTER (WHERE ev.type = 'carton_rouge' AND ev.joueur_id = $2)::int AS cartons_rouges,
+         count(DISTINCT ev.id) FILTER (WHERE ev.type = 'remplacement' AND ev.joueur_id = $2)::int AS entrees,
+         count(DISTINCT ev.id) FILTER (WHERE ev.type = 'remplacement' AND ev.joueur_remplace_id = $2)::int AS sorties
        FROM competition_football_matchs mf
        LEFT JOIN competition_football_feuilles_match f
          ON f.match_id = mf.id AND f.competition_id = mf.competition_id AND f.joueur_id = $2
