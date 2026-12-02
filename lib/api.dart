@@ -3320,6 +3320,149 @@ class ApiClient {
   }) =>
       _post('/delegations/$delegationId/competitions', donnees);
 
+  // Quiz biblique : les réponses correctes ne sont jamais chargées
+  // dans l'espace participant. La vue d'administration est distincte.
+  Future<Map<String, dynamic>> fetchQuestionsQuiz(String competitionId) async {
+    final data = await _get('/competitions/$competitionId/quiz/questions');
+    return data is Map<String, dynamic> ? data : <String, dynamic>{};
+  }
+
+  Future<List<Map<String, dynamic>>> fetchQuestionsQuizAdministration(
+    String competitionId,
+  ) =>
+      _list('/competitions/$competitionId/quiz/administration/questions');
+
+  Future<Map<String, dynamic>> creerQuestionQuiz(
+    String competitionId,
+    Map<String, dynamic> donnees,
+  ) =>
+      _post('/competitions/$competitionId/quiz/questions', donnees);
+
+  Future<Map<String, dynamic>> publierQuestionQuiz(
+    String competitionId, {
+    required String questionId,
+    required bool publiee,
+  }) =>
+      _patch(
+        '/competitions/$competitionId/quiz/questions/$questionId/publication',
+        {'publiee': publiee},
+      );
+
+  Future<Map<String, dynamic>> configurerDureeQuiz(
+    String competitionId,
+    int dureeMinutes,
+  ) =>
+      _patch('/competitions/$competitionId/quiz/configuration', {
+        'duree_minutes': dureeMinutes,
+      });
+
+  Future<Map<String, dynamic>> demarrerQuiz(String competitionId) =>
+      _post('/competitions/$competitionId/quiz/demarrer', {});
+
+  Future<Map<String, dynamic>> soumettreTentativeQuiz(
+    String competitionId, {
+    required String tentativeId,
+    required Map<String, dynamic> reponses,
+  }) =>
+      _post(
+        '/competitions/$competitionId/quiz/tentatives/$tentativeId/soumettre',
+        {'reponses': reponses},
+      );
+
+  Future<List<Map<String, dynamic>>> fetchMesTentativesQuiz(
+    String competitionId,
+  ) =>
+      _list('/competitions/$competitionId/quiz/mes-tentatives');
+
+  // Football : les classements affichés proviennent exclusivement
+  // des scores validés par l'administration.
+  Future<List<Map<String, dynamic>>> fetchEquipesFootball(
+    String competitionId,
+  ) =>
+      _list('/competitions/$competitionId/football/equipes');
+
+  Future<Map<String, dynamic>> creerEquipeFootball(
+    String competitionId, {
+    required String nom,
+    String? code,
+  }) =>
+      _post('/competitions/$competitionId/football/equipes', {
+        'nom': nom,
+        if (code != null && code.isNotEmpty) 'code': code,
+      });
+
+  Future<List<Map<String, dynamic>>> fetchJoueursEquipeFootball(
+    String competitionId,
+    String equipeId,
+  ) =>
+      _list('/competitions/$competitionId/football/equipes/$equipeId/joueurs');
+
+  Future<Map<String, dynamic>> ajouterJoueurEquipeFootball(
+    String competitionId,
+    String equipeId, {
+    required String membreId,
+    required int numero,
+    String? poste,
+  }) =>
+      _post('/competitions/$competitionId/football/equipes/$equipeId/joueurs', {
+        'membre_id': membreId,
+        'numero': numero,
+        if (poste != null && poste.isNotEmpty) 'poste': poste,
+      });
+
+  Future<List<Map<String, dynamic>>> fetchMatchsFootball(
+    String competitionId,
+  ) =>
+      _list('/competitions/$competitionId/football/matchs');
+
+  Future<Map<String, dynamic>> creerMatchFootball(
+    String competitionId, {
+    required String equipeDomicileId,
+    required String equipeExterieurId,
+    int journee = 1,
+    String? datePrevue,
+    String? lieu,
+  }) =>
+      _post('/competitions/$competitionId/football/matchs', {
+        'equipe_domicile_id': equipeDomicileId,
+        'equipe_exterieur_id': equipeExterieurId,
+        'journee': journee,
+        if (datePrevue != null && datePrevue.isNotEmpty)
+          'date_prevue': datePrevue,
+        if (lieu != null && lieu.isNotEmpty) 'lieu': lieu,
+      });
+
+  Future<Map<String, dynamic>> soumettreScoreFootball(
+    String competitionId, {
+    required String matchId,
+    required int scoreDomicile,
+    required int scoreExterieur,
+  }) =>
+      _patch('/competitions/$competitionId/football/matchs/$matchId/score', {
+        'score_domicile': scoreDomicile,
+        'score_exterieur': scoreExterieur,
+      });
+
+  Future<Map<String, dynamic>> validerScoreFootball(
+    String competitionId,
+    String matchId,
+  ) =>
+      _post('/admin/competitions/$competitionId/football/matchs/$matchId/valider', {});
+
+  Future<Map<String, dynamic>> contesterScoreFootball(
+    String competitionId, {
+    required String matchId,
+    required String motif,
+  }) =>
+      _post('/admin/competitions/$competitionId/football/matchs/$matchId/contester', {
+        'motif': motif,
+      });
+
+  Future<List<Map<String, dynamic>>> fetchClassementFootball(
+    String competitionId,
+  ) =>
+      _list('/competitions/$competitionId/football/classement');
+
   // Élections, carte 76, 7 nov. 2026 : visible seulement pendant
   // la période décidée par la structure. Hors période, le serveur
   // renvoie { election: null } : aucune tuile, aucun menu, aucune
