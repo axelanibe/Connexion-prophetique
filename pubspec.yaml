@@ -146,6 +146,14 @@ flutter:
           weight: 700
         - asset: assets/fonts/Cinzel-800.ttf
           weight: 800
+    # JetBrains Mono, 1er déc. 2026 : chiffres du tableau de
+    # bord et de la Comptabilité, police de la maquette, TTF
+    # statique latin, google-webfonts-helper, licence OFL,
+    # poids 800 seulement, la maquette n'en utilise pas d'autre.
+    - family: JetBrains Mono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono-800.ttf
+          weight: 800
     # MO-23, 22 nov. 2026 : Jakarta Sans, Lora et Outfit,
     # TTF statiques latin, google-webfonts-helper, licence OFL,
     # fichiers OFL joints dans assets/fonts. Lora s'arrête à 700,
