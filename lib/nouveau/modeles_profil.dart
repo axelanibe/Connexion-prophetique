@@ -5,6 +5,7 @@
 // par GET /moi. E-mail, T11 : route /moi/email avec code de
 // vérification envoyé à la nouvelle adresse avant le changement.
 import '../app_models.dart';
+import '../i18n.dart';
 
 /// Les 11 fonctions connues, dans l'ordre de l'inscription.
 const fonctionsMembre = <String>[
@@ -25,14 +26,16 @@ const fonctionsMembre = <String>[
 /// donne aucun : Bureau national, d'après le dossier, non
 /// confirmé par Axel. Rien d'autre n'est inventé.
 String etablissementCarte(Member m) =>
-    m.etab.isEmpty ? 'Bureau national' : m.etab;
+    m.etab.isEmpty ? tr('Bureau national') : m.etab;
 
 /// Date au format serveur, aaaa-mm-jj.
 String isoDate(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-/// Date affichée, jj/mm/aaaa.
-String afficherDate(DateTime d) => '${d.day}/${d.month}/${d.year}';
+/// Date affichée, jj/mm/aaaa en français, mm/jj/aaaa en anglais.
+String afficherDate(DateTime d) => isEn
+    ? '${d.month}/${d.day}/${d.year}'
+    : '${d.day}/${d.month}/${d.year}';
 
 /// Champs modifiables de Mon profil, tels que saisis avant
 /// Enregistrer. Une valeur vide veut dire non renseignée.

@@ -13,6 +13,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../i18n.dart';
 import '../stories.dart' show StoriesStrip;
 import 'activites_venir.dart';
 import 'carte_quiz.dart';
@@ -54,6 +55,9 @@ class ActiviteAVenir {
     this.dateFin,
     this.lieu = '',
     this.imageUrl = '',
+    this.estKairos = false,
+    this.datesTexte = '',
+    this.imageId = '',
     this.onTap,
   });
   final String titre;
@@ -76,6 +80,19 @@ class ActiviteAVenir {
   final DateTime? dateDebut, dateFin;
   final String lieu;
   final String imageUrl;
+
+  /// Camp National Kairos, pour pré-remplir le formulaire
+  /// de modification.
+  final bool estKairos;
+
+  /// Texte de dates de la structure, pour pré-remplir le
+  /// formulaire de modification.
+  final String datesTexte;
+
+  /// Identifiant de l'affiche, pour la montrer dans le
+  /// formulaire de modification.
+  final String imageId;
+
   final VoidCallback? onTap;
 
   /// Copie avec un autre toucher, pour brancher l'ouverture
@@ -92,6 +109,9 @@ class ActiviteAVenir {
         dateFin: dateFin,
         lieu: lieu,
         imageUrl: imageUrl,
+        estKairos: estKairos,
+        datesTexte: datesTexte,
+        imageId: imageId,
         onTap: tap,
       );
 
@@ -129,17 +149,16 @@ class PageAccueil extends StatelessWidget {
     this.onQuestionSuivante,
     this.onRecommencerQuiz,
     this.onStructure,
-    this.onTemoignages,
+    this.onChainePriere,
     this.onCotisations,
     this.onParoleVivante,
-    this.cotisationChargee = false,
-    this.cotisationPayee = false,
-    this.cotisationEnAttente = false,
-    this.onPayerCotisation,
     this.onVoirCamps,
     this.quizEstAdmin = false,
     this.onAjouterQuestionQuiz,
     this.onGererQuestionsQuiz,
+    this.campsEstAdmin = false,
+    this.onAjouterCamp,
+    this.onModifierCamp,
     this.activites = const [],
     this.bandeStories,
   });
@@ -169,17 +188,9 @@ class PageAccueil extends StatelessWidget {
 
   /// Accès rapides.
   final VoidCallback? onStructure;
-  final VoidCallback? onTemoignages;
+  final VoidCallback? onChainePriere;
   final VoidCallback? onCotisations;
   final VoidCallback? onParoleVivante;
-
-  /// Cotisation du mois en cours, T20 : chargée par la racine
-  /// depuis l'historique des paiements, la carte ne s'affiche
-  /// qu'une fois l'état connu.
-  final bool cotisationChargee;
-  final bool cotisationPayee;
-  final bool cotisationEnAttente;
-  final VoidCallback? onPayerCotisation;
 
   /// « Voir tout » des Activités à venir, vers la page Camps.
   final VoidCallback? onVoirCamps;
@@ -188,6 +199,13 @@ class PageAccueil extends StatelessWidget {
   final bool quizEstAdmin;
   final VoidCallback? onAjouterQuestionQuiz;
   final VoidCallback? onGererQuestionsQuiz;
+
+  /// Gestion des camps depuis l'accueil, administrateurs
+  /// seulement, même formulaire que l'Espace structure.
+  /// Un membre simple ne voit ni ajout ni crayon.
+  final bool campsEstAdmin;
+  final VoidCallback? onAjouterCamp;
+  final ValueChanged<ActiviteAVenir>? onModifierCamp;
 
   /// Camps et retraites, la page écarte les terminées.
   final List<ActiviteAVenir> activites;
@@ -239,42 +257,55 @@ class PageAccueil extends StatelessWidget {
             ),
             const SizedBox(height: Grille.section),
           ],
-          const _TitreSection('Accès rapides'),
+          _TitreSection(tr('Accès rapides')),
           const SizedBox(height: Grille.titreContenu),
           _AccesRapides(
             onStructure: onStructure,
-            onTemoignages: onTemoignages,
+            onChainePriere: onChainePriere,
             onCotisations: onCotisations,
             onParoleVivante: onParoleVivante,
           ),
-          // Correction de suivi, 27 nov. 2026 : quand la
-          // cotisation est payée, rien ne s'affiche. Le rappel
-          // ne part que par notification, quand elle n'est pas
-          // payée.
-          if (cotisationChargee && !cotisationPayee) ...[
-            const SizedBox(height: Grille.tuile),
-            _CarteCotisation(
-              payee: cotisationPayee,
-              enAttente: cotisationEnAttente,
-              onPayer: onPayerCotisation,
-            ),
-          ],
           if (aVenir.isNotEmpty) ...[
             // Point 9, 28 nov. 2026 : l'écart entre Accès
             // rapides et Activités à venir passe de 36 px à 16 px.
             const SizedBox(height: Grille.section),
-            _TitreSection('Activités à venir',
-                action: onVoirCamps == null
-                    ? null
-                    : TextButton(
-                        onPressed: onVoirCamps,
-                        child: const Text('Voir tout'),
-                      )),
+            _TitreSection(tr('Activités à venir'),
+                action: _actionActivites(context)),
             const SizedBox(height: Grille.titreContenu),
-            ActivitesAVenir(activites: aVenir),
+            ActivitesAVenir(
+              activites: aVenir,
+              estAdmin: campsEstAdmin,
+              onModifierCamp: onModifierCamp,
+            ),
           ],
         ],
       ),
+    );
+  }
+
+  /// Action de la section : « Voir tout », plus l'ajout
+  /// pour un administrateur. Un membre simple ne voit que
+  /// « Voir tout ».
+  Widget? _actionActivites(BuildContext context) {
+    final voirTout = onVoirCamps == null
+        ? null
+        : TextButton(
+            onPressed: onVoirCamps,
+            child: Text(tr('Voir tout')),
+          );
+    final ajouter = onAjouterCamp;
+    if (!campsEstAdmin || ajouter == null) return voirTout;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          onPressed: ajouter,
+          icon: const Icon(Icons.add),
+          tooltip: tr('Ajouter un camp'),
+          color: CouleursTheme.encre(context),
+        ),
+        if (voirTout != null) voirTout,
+      ],
     );
   }
 }
@@ -343,7 +374,7 @@ class _BarreRecherche extends StatelessWidget {
             Icon(LucideIcons.search,
                 color: CouleursTheme.orTexte(context), size: 20),
             const SizedBox(width: 8),
-            Text('Rechercher…',
+            Text(tr('Rechercher…'),
                 style: TextStyle(
                     color: CouleursTheme.doux(context), fontSize: 14)),
           ]),
@@ -397,7 +428,7 @@ class _CartePriere extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'PRIÈRE DU JOUR',
+                  tr('PRIÈRE DU JOUR'),
                   style: TextStyle(
                     color: CouleursTheme.orTexte(context),
                     fontSize: 12,
@@ -438,7 +469,7 @@ class _CartePriere extends StatelessWidget {
                   GestureDetector(
                     onTap: onVoirCarte,
                     child: Text(
-                      'Voir la carte du verset',
+                      tr('Voir la carte du verset'),
                       style: TextStyle(
                         color: CouleursTheme.orTexte(context),
                         fontSize: 13,
@@ -467,7 +498,7 @@ class _CartePriere extends StatelessWidget {
                       color: CouleursTheme.encre(context),
                     ),
                     label: Text(
-                      enEcoute ? 'Arrêter' : 'Écouter',
+                      enEcoute ? tr('Arrêter') : tr('Écouter'),
                       style: TextStyle(color: CouleursTheme.encre(context), fontSize: 12, fontWeight: FontWeight.w700),
                     ),
                   ),
@@ -479,7 +510,7 @@ class _CartePriere extends StatelessWidget {
                     style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
                     icon: Icon(LucideIcons.share2, size: 16, color: CouleursTheme.encre(context)),
                     label: Text(
-                      'Partager',
+                      tr('Partager'),
                       style: TextStyle(color: CouleursTheme.encre(context), fontSize: 12, fontWeight: FontWeight.w700),
                     ),
                   ),
@@ -494,7 +525,7 @@ class _CartePriere extends StatelessWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            'Ouvrir dans la Bible',
+                            tr('Ouvrir dans la Bible'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(color: CouleursTheme.encre(context), fontSize: 12, fontWeight: FontWeight.w700),
@@ -523,52 +554,58 @@ class _CartePriere extends StatelessWidget {
 class _AccesRapides extends StatelessWidget {
   const _AccesRapides({
     this.onStructure,
-    this.onTemoignages,
+    this.onChainePriere,
     this.onCotisations,
     this.onParoleVivante,
   });
   final VoidCallback? onStructure;
-  final VoidCallback? onTemoignages;
+  final VoidCallback? onChainePriere;
   final VoidCallback? onCotisations;
   final VoidCallback? onParoleVivante;
 
   @override
   Widget build(BuildContext context) {
     final tuiles = <_TuileAcces>[
-      const _TuileAcces(
+      _TuileAcces(
         LucideIcons.church,
-        'Structure',
+        tr('Structure'),
         Color(0xFFE0E9F4),
         PaletteNouvelle.bleuNuit,
       ),
-      const _TuileAcces(
-        LucideIcons.messageCircle,
-        'Témoignages',
+      _TuileAcces(
+        LucideIcons.link,
+        tr('Chaîne de prière'),
         Color(0xFFFDF3D3),
         Color(0xFF8A6410),
       ),
-      const _TuileAcces(
+      _TuileAcces(
         LucideIcons.circleDollarSign,
-        'Cotisations',
+        tr('Cotisations'),
         Color(0xFFE2F5E9),
         Color(0xFF14713A),
       ),
-      const _TuileAcces(
+      _TuileAcces(
         LucideIcons.circlePlay,
-        'Parole vivante',
+        tr('Parole vivante'),
         Color(0xFFFDF3D3),
         Color(0xFF8A6410),
       ),
     ];
     final rappels = <VoidCallback?>[
       onStructure,
-      onTemoignages,
+      onChainePriere,
       onCotisations,
       onParoleVivante,
     ];
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
+      // Sans padding explicite, la grille reprend le padding
+      // du MediaQuery ambiant : la coquille y ajoute 120 px
+      // en bas, margeBasseCoquille, ce qui gonflait la grille
+      // et laissait 120 px de vide sous les tuiles, soit 136 px
+      // jusqu'au titre Activités à venir en ligne.
+      padding: EdgeInsets.zero,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
         mainAxisSpacing: Grille.tuile,
@@ -635,102 +672,4 @@ class _TuileAcces {
   final String libelle;
   final Color fond;
   final Color couleurIcone;
-}
-
-/// Carte cotisation du mois, T20, comme l'ancienne version :
-/// « Cotisation de [mois] [année] : 1 000 FCFA à régler. » et
-/// un bouton or « Payer ma cotisation : 1 000 FCFA ». Payée,
-/// la carte montre « payée » avec une coche verte ; en
-/// attente, « en attente de validation », sans bouton, pour
-/// ne jamais créer deux demandes pour le même mois.
-class _CarteCotisation extends StatelessWidget {
-  const _CarteCotisation({
-    required this.payee,
-    required this.enAttente,
-    this.onPayer,
-  });
-  final bool payee;
-  final bool enAttente;
-  final VoidCallback? onPayer;
-
-  static const _mois = [
-    'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
-    'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final moisAnnee = '${_mois[now.month - 1]} ${now.year}';
-    final texte = payee
-        ? 'Cotisation de $moisAnnee : payée.'
-        : enAttente
-            ? 'Cotisation de $moisAnnee : en attente de validation.'
-            : 'Cotisation de $moisAnnee : 1 000 FCFA à régler.';
-    return Container(
-      padding: const EdgeInsets.all(Grille.carte),
-      decoration: BoxDecoration(
-        color: CouleursTheme.carte(context),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: PaletteNouvelle.or),
-        boxShadow: [
-          BoxShadow(
-            color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.06),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF4E9C8),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  payee ? LucideIcons.circleCheck : LucideIcons.wallet,
-                  color: payee
-                      ? const Color(0xFF14713A)
-                      : CouleursTheme.orTexte(context),
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  texte,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: CouleursTheme.encre(context),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (!payee && !enAttente) ...[
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: FilledButton.icon(
-                onPressed: onPayer,
-                style: FilledButton.styleFrom(
-                  backgroundColor: PaletteNouvelle.orFonce,
-                  foregroundColor: Colors.white,
-                ),
-                icon: const Icon(LucideIcons.heart, size: 20),
-                label: const Text('Payer ma cotisation : 1 000 FCFA'),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
 }

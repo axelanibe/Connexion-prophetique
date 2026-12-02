@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'palette.dart';
+import '../i18n.dart';
 
 class PageAideContact extends StatelessWidget {
   const PageAideContact({super.key});
@@ -15,8 +16,8 @@ class PageAideContact extends StatelessWidget {
     return ListView(
       padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
       children: [
-        const Text(
-          'Aide et contact',
+        Text(
+          tr('Aide et contact'),
           style: TextStyle(
             fontFamily: 'Cinzel',
             fontSize: 28,
@@ -39,7 +40,7 @@ class PageAideContact extends StatelessWidget {
                   color: PaletteNouvelle.bleuNuit,
                 ),
                 title: const Text('+225 07 87 40 63 87'),
-                subtitle: const Text('Secrétariat et Appels, Côte d’Ivoire'),
+                subtitle: Text(tr('Secrétariat et Appels, Côte d’Ivoire')),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => launchUrl(
                   Uri.parse('tel:+2250787406387'),
@@ -55,7 +56,7 @@ class PageAideContact extends StatelessWidget {
                   'support@connexionprophetique.com',
                   style: TextStyle(fontSize: 14),
                 ),
-                subtitle: const Text('Courrier électronique'),
+                subtitle: Text(tr('Courrier électronique')),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => launchUrl(
                   Uri.parse('mailto:support@connexionprophetique.com'),
@@ -76,7 +77,7 @@ class PageAideContact extends StatelessWidget {
               ),
             ),
             icon: const Icon(Icons.mail_outlined),
-            label: const Text('Écrire à la structure'),
+            label: Text(tr('Écrire à la structure')),
           ),
         ),
         const SizedBox(height: 8),
@@ -88,7 +89,7 @@ class PageAideContact extends StatelessWidget {
               Uri.parse('tel:+2250787406387'),
             ),
             icon: const Icon(Icons.phone_outlined),
-            label: const Text('Appeler le secrétariat'),
+            label: Text(tr('Appeler le secrétariat')),
           ),
         ),
       ],

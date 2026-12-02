@@ -13,6 +13,7 @@ import '../api.dart';
 import '../app_models.dart';
 import '../pdf_view.dart';
 import 'palette.dart';
+import '../i18n.dart';
 
 Future<void> ouvrirLivreAchete(
   BuildContext c,
@@ -26,23 +27,23 @@ Future<void> ouvrirLivreAchete(
   }
 
   if (!estAchete) {
-    dire('Ce livre est verrouillé. Il s’ouvre après la confirmation du paiement.');
+    dire(tr('Ce livre est verrouillé. Il s’ouvre après la confirmation du paiement.'));
     return;
   }
   if (livre.serverId.isEmpty) {
-    dire('La structure n’a pas encore fourni le fichier de ce livre.');
+    dire(tr('La structure n’a pas encore fourni le fichier de ce livre.'));
     return;
   }
-  dire('Ouverture en cours…');
+  dire(tr('Ouverture en cours…'));
   late final List<int> octets;
   try {
     octets = await api.fetchLivreFile(livre.serverId);
   } catch (_) {
-    dire('Ouverture impossible pour le moment. Vérifiez votre connexion, puis réessayez.');
+    dire(tr('Ouverture impossible pour le moment. Vérifiez votre connexion, puis réessayez.'));
     return;
   }
   if (octets.isEmpty) {
-    dire('La structure n’a pas encore fourni le fichier de ce livre.');
+    dire(tr('La structure n’a pas encore fourni le fichier de ce livre.'));
     return;
   }
   if (!c.mounted) return;
@@ -65,7 +66,8 @@ Future<void> ouvrirLivreAchete(
     MaterialPageRoute(
       builder: (_) => Scaffold(
         appBar: AppBar(
-          title: Text(livre.title),
+          title: Text(livre.title,
+              style: const TextStyle(color: PaletteNouvelle.bleuNuit)),
           backgroundColor: Colors.white,
           foregroundColor: PaletteNouvelle.bleuNuit,
         ),

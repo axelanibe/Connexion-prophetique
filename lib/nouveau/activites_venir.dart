@@ -12,11 +12,13 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import 'page_accueil.dart' show ActiviteAVenir;
 import 'palette.dart';
+import '../i18n.dart';
 
 /// Événements serveur (GET /evenements) vers les activités de
 /// l'accueil, T11 : camps et retraites seulement, triés par date,
 /// terminés écartés par la page. L'image vient de image_id.
-/// Sans date, l'activité porte « À confirmer ».
+/// Sans date, l'activité porte « À confirmer », sauf repli
+/// dates_texte, motif strict « JJ au JJ Mois AAAA ».
 List<ActiviteAVenir> activitesDepuisEvenements(
     List<Map<String, dynamic>> lignes) {
   final activites = <ActiviteAVenir>[];
@@ -30,6 +32,16 @@ List<ActiviteAVenir> activitesDepuisEvenements(
     final imageId = (ligne['image_id'] ?? '').toString();
     final lieu = (ligne['lieu'] ?? '').toString();
     final pays = (ligne['pays'] ?? '').toString();
+    final datesTexte = (ligne['dates_texte'] ?? '').toString();
+    var dateDebut = debutRaw.isEmpty ? null : DateTime.tryParse(debutRaw);
+    var dateFin = finRaw.isEmpty ? null : DateTime.tryParse(finRaw);
+    if (dateDebut == null) {
+      final plage = _plageDepuisTexte(datesTexte);
+      if (plage != null) {
+        dateDebut = plage.debut;
+        dateFin = plage.fin;
+      }
+    }
     activites.add(ActiviteAVenir(
       titre: titre,
       evenementId: (ligne['id'] ?? '').toString(),
@@ -38,11 +50,14 @@ List<ActiviteAVenir> activitesDepuisEvenements(
       tarifFcfa: (ligne['tarif_fcfa'] as num?)?.toInt() ?? 0,
       inscrits: (ligne['inscrits'] as num?)?.toInt() ?? 0,
       nombrePlaces: (ligne['nombre_places'] as num?)?.toInt() ?? 0,
-      dateDebut: debutRaw.isEmpty ? null : DateTime.tryParse(debutRaw),
-      dateFin: finRaw.isEmpty ? null : DateTime.tryParse(finRaw),
+      dateDebut: dateDebut,
+      dateFin: dateFin,
       lieu: [lieu, pays].where((s) => s.isNotEmpty).join(', '),
       imageUrl:
           imageId.isEmpty ? '' : '$kApiBaseUrl/fichiers/$imageId',
+      estKairos: ligne['est_kairos'] == true,
+      datesTexte: datesTexte,
+      imageId: imageId,
     ));
   }
   activites.sort((a, b) {
@@ -56,9 +71,58 @@ List<ActiviteAVenir> activitesDepuisEvenements(
   return activites;
 }
 
+/// Repli dates_texte, motif strict seulement : « JJ au JJ
+/// Mois AAAA », par exemple « 22 au 28 Août 2027 », mois
+/// français avec ou sans accent. Tout autre texte donne
+/// null, jamais d'approximation. Jours hors mois ou fin
+/// avant début donnent null aussi. Les deux dates sont à
+/// 00h00, ce sont celles de la structure elle-même.
+({DateTime debut, DateTime fin})? _plageDepuisTexte(String texte) {
+  final m = RegExp(
+    r'^(\d{1,2}) au (\d{1,2}) (janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre) (\d{4})$',
+    caseSensitive: false,
+  ).firstMatch(texte.trim());
+  if (m == null) return null;
+  const mois = {
+    'janvier': 1,
+    'février': 2,
+    'fevrier': 2,
+    'mars': 3,
+    'avril': 4,
+    'mai': 5,
+    'juin': 6,
+    'juillet': 7,
+    'août': 8,
+    'aout': 8,
+    'septembre': 9,
+    'octobre': 10,
+    'novembre': 11,
+    'décembre': 12,
+    'decembre': 12,
+  };
+  final numeroMois = mois[m.group(3)!.toLowerCase()]!;
+  final jourDebut = int.parse(m.group(1)!);
+  final jourFin = int.parse(m.group(2)!);
+  final annee = int.parse(m.group(4)!);
+  if (jourFin < jourDebut) return null;
+  final debut = DateTime(annee, numeroMois, jourDebut);
+  final fin = DateTime(annee, numeroMois, jourFin);
+  if (debut.month != numeroMois || fin.month != numeroMois) return null;
+  return (debut: debut, fin: fin);
+}
+
 class ActivitesAVenir extends StatelessWidget {
-  const ActivitesAVenir({super.key, required this.activites});
+  const ActivitesAVenir({
+    super.key,
+    required this.activites,
+    this.estAdmin = false,
+    this.onModifierCamp,
+  });
   final List<ActiviteAVenir> activites;
+
+  /// Crayon de modification, administrateurs seulement.
+  final bool estAdmin;
+  final ValueChanged<ActiviteAVenir>? onModifierCamp;
 
   @override
   Widget build(BuildContext context) {
@@ -78,6 +142,8 @@ class ActivitesAVenir extends StatelessWidget {
           _CarteActivite(
             activite: activites[i],
             avecCompteARebours: identical(activites[i], prochaine),
+            estAdmin: estAdmin,
+            onModifierCamp: onModifierCamp,
           ),
         ],
       ],
@@ -85,10 +151,50 @@ class ActivitesAVenir extends StatelessWidget {
   }
 }
 
+/// Affiche d'une activité, en entier : l'image garde son
+/// format, jamais rognée. L'affiche KAIROS 2027 fait
+/// 1122x1402, le cadre réserve ce format, une autre
+/// affiche s'y cale entière aussi. Échec de chargement :
+/// rien, comme la carte avant.
+class AfficheActivite extends StatelessWidget {
+  const AfficheActivite({super.key, required this.imageUrl, this.rayon = 12});
+  final String imageUrl;
+
+  /// Coins arrondis, 0 sur la carte d'accueil, la carte
+  /// rogne déjà à 20.
+  final double rayon;
+
+  @override
+  Widget build(BuildContext context) {
+    if (imageUrl.isEmpty) return const SizedBox.shrink();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(rayon),
+      child: AspectRatio(
+        aspectRatio: 1122 / 1402,
+        child: Image.network(
+          imageUrl,
+          width: double.infinity,
+          fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        ),
+      ),
+    );
+  }
+}
+
 class _CarteActivite extends StatelessWidget {
-  const _CarteActivite({required this.activite, required this.avecCompteARebours});
+  const _CarteActivite({
+    required this.activite,
+    required this.avecCompteARebours,
+    this.estAdmin = false,
+    this.onModifierCamp,
+  });
   final ActiviteAVenir activite;
   final bool avecCompteARebours;
+
+  /// Crayon de modification, administrateurs seulement.
+  final bool estAdmin;
+  final ValueChanged<ActiviteAVenir>? onModifierCamp;
 
   /// Bleu nuit plus profond que la palette, carte de l'activité.
   static const _bleuProfond = Color(0xFF081627);
@@ -116,21 +222,34 @@ class _CarteActivite extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (a.imageUrl.isNotEmpty)
-              Image.network(
-                a.imageUrl,
-                height: 120,
-                width: double.infinity,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-              ),
+              AfficheActivite(imageUrl: a.imageUrl, rayon: 0),
             Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    a.titre,
-                    style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          a.titre,
+                          style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      if (estAdmin && onModifierCamp != null)
+                        IconButton(
+                          onPressed: () => onModifierCamp!(a),
+                          icon: const Icon(Icons.edit_outlined, size: 20),
+                          tooltip: tr('Modifier le camp'),
+                          color: Colors.white70,
+                          padding: const EdgeInsets.all(4),
+                          constraints: const BoxConstraints(
+                            minWidth: 40,
+                            minHeight: 40,
+                          ),
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 6),
                   Row(
@@ -162,7 +281,7 @@ class _CarteActivite extends StatelessWidget {
                   ],
                   if (a.enCours) ...[
                     const SizedBox(height: 10),
-                    _Pastille('En cours'),
+                    _Pastille(tr('En cours')),
                   ],
                   if (avecCompteARebours && a.dateDebut != null) ...[
                     const SizedBox(height: 10),
@@ -180,7 +299,7 @@ class _CarteActivite extends StatelessWidget {
   /// Dates de l'activité, « À confirmer » sans date serveur.
   static String _ligneDates(ActiviteAVenir a) {
     final debut = a.dateDebut;
-    if (debut == null) return 'À confirmer';
+    if (debut == null) return tr('À confirmer');
     final texte = '${_dateCourte(debut)} · ${_heureCourte(debut)}';
     final fin = a.dateFin;
     if (fin == null || _memeJour(debut, fin)) return texte;
@@ -192,7 +311,7 @@ class _CarteActivite extends StatelessWidget {
 }
 
 String _dateCourte(DateTime d) {
-  const jours = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+  final jours = [tr('dim.'), tr('lun.'), tr('mar.'), tr('mer.'), tr('jeu.'), tr('ven.'), tr('sam.')];
   const mois = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   return '${jours[d.weekday % 7]} ${d.day} ${mois[d.month - 1]}';
 }
@@ -276,13 +395,13 @@ class _CompteAReboursState extends State<_CompteARebours> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Prochaine activité dans',
+          Text(
+            tr('Prochaine activité dans'),
             style: TextStyle(color: PaletteNouvelle.or, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1),
           ),
           const SizedBox(height: 4),
           Text(
-            restant.isNegative ? 'En cours' : _formatDuree(restant),
+            restant.isNegative ? tr('En cours') : _formatDuree(restant),
             key: const ValueKey('compteAReboursValeur'),
             style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800),
           ),

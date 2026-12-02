@@ -18,15 +18,59 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../api.dart';
+import '../i18n.dart';
+import '../messagerie.dart';
+import 'grille.dart';
 import 'modeles_assistant.dart';
+import 'modeles_messagerie.dart';
+import 'page_accueil.dart' show ActiviteAVenir;
+import 'page_conversation_messagerie.dart';
 import 'palette.dart';
 import 'service_assistant.dart';
-import 'grille.dart';
+import 'service_messagerie.dart';
 import 'veille_reseau.dart';
 
 /// Gris perle des bulles de l'assistant, maquette.
 const _grisPerle = Color(0xFFF1F2F6);
+
+/// Mois en français, même liste que la carte cotisation de
+/// l'accueil, pour la bulle de rappel.
+const _mois = [
+  'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
+  'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
+];
+
+/// Dates d'une activité pour le rappel : « 22 au 28 août
+/// 2027 », une seule date sinon, « dates à confirmer » sans
+/// date serveur.
+String _datesRappel(ActiviteAVenir a) {
+  final debut = a.dateDebut;
+  if (debut == null) return tr('dates à confirmer');
+  final fin = a.dateFin;
+  if (fin == null || _memeJour(debut, fin)) return _dateRappel(debut);
+  if (debut.year == fin.year && debut.month == fin.month) {
+    return '${debut.day} au ${fin.day} '
+        '${tr(_mois[debut.month - 1])} ${debut.year}';
+  }
+  return '${_dateRappel(debut)} – ${_dateRappel(fin)}';
+}
+
+String _dateRappel(DateTime d) =>
+    '${d.day} ${tr(_mois[d.month - 1])} ${d.year}';
+
+bool _memeJour(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
+/// Ligne d'une activité pour le rappel : « • KAIROS 2027,
+/// 22 au 28 août 2027, Bonoua ».
+String _ligneRappel(ActiviteAVenir a) {
+  final lieu = a.lieu.trim();
+  return '• ${a.titre}, ${_datesRappel(a)}'
+      '${lieu.isEmpty ? '' : ', $lieu'}';
+}
 
 /// Ouvre la feuille Assistant. Le bouton flottant sert à la
 /// rouvrir quand elle est fermée.
@@ -34,6 +78,9 @@ Future<void> ouvrirAssistant(
   BuildContext context, {
   required ServiceAssistant service,
   String? prenomMembre,
+  ServiceMessagerie? serviceMessagerie,
+  String? monMembreId,
+  String? role,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -47,6 +94,9 @@ Future<void> ouvrirAssistant(
       child: FeuilleAssistant(
         service: service,
         prenomMembre: prenomMembre,
+        serviceMessagerie: serviceMessagerie,
+        monMembreId: monMembreId,
+        role: role,
       ),
     ),
   );
@@ -89,7 +139,7 @@ class BoutonFlottantAssistant extends StatelessWidget {
           ),
           child: FloatingActionButton.extended(
             key: const ValueKey('fabAssistant'),
-            tooltip: 'Assistant CP',
+            tooltip: tr('Assistant CP'),
             backgroundColor: PaletteNouvelle.bleuNuit,
             onPressed: onPressed,
             icon: SvgPicture.string(
@@ -101,8 +151,8 @@ class BoutonFlottantAssistant extends StatelessWidget {
                 BlendMode.srcIn,
               ),
             ),
-            label: const Text(
-              'Assistant CP',
+            label: Text(
+              tr('Assistant CP'),
               style: TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.w700,
@@ -136,6 +186,91 @@ class BoutonFlottantAssistant extends StatelessWidget {
   }
 }
 
+/// Ouvre l'Assistant depuis une page poussée du lot : le
+/// service partagé suffit, le prénom est absent ici, la
+/// feuille salue sans prénom.
+void ouvrirAssistantLot(BuildContext context) {
+  ouvrirAssistant(
+    context,
+    service: ServiceAssistantApi(api),
+  );
+}
+
+/// Bouton Assistant de l'en-tête unifié, fichier Mobile,
+/// 30 nov. 2026 : rond 34 px, fond or pâle, icône Assistant
+/// exacte or foncé, point vert en ligne. Même pastille de
+/// connexion que le bouton flottant, en plus petit.
+class BoutonAssistantEntete extends StatelessWidget {
+  const BoutonAssistantEntete({super.key, required this.onPressed, this.enLigne});
+  final VoidCallback onPressed;
+
+  /// État de connexion lu par la pastille. Sans lui, la
+  /// veille partagée sert, comme le bouton flottant.
+  final ValueListenable<bool>? enLigne;
+
+  @override
+  Widget build(BuildContext context) {
+    final source = enLigne ?? VeilleReseau.partage.enLigne;
+    return ValueListenableBuilder<bool>(
+      valueListenable: source,
+      builder: (context, enLigne, _) {
+        return Tooltip(
+          message: tr('Assistant CP'),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: onPressed,
+                  customBorder: const CircleBorder(),
+                  child: Container(
+                    key: const ValueKey('boutonAssistantEntete'),
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFDF8E8),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: const Color(0xFFE5E9F0),
+                      ),
+                    ),
+                    child: Center(
+                      child: SvgPicture.string(
+                        _svgAssistant,
+                        width: 17,
+                        height: 17,
+                        colorFilter: const ColorFilter.mode(
+                          PaletteNouvelle.orFonce,
+                          BlendMode.srcIn,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 1,
+                right: 1,
+                child: Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: enLigne
+                        ? const Color(0xFF10B981)
+                        : PaletteNouvelle.rougeBadge,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
 class FeuilleAssistant extends StatefulWidget {
   const FeuilleAssistant({
     super.key,
@@ -143,6 +278,15 @@ class FeuilleAssistant extends StatefulWidget {
     this.prenomMembre,
     this.onFermer,
     this.delaiReponse = const Duration(milliseconds: 600),
+    this.serviceMessagerie,
+    this.monMembreId,
+    this.role,
+    this.cotisationChargee = false,
+    this.cotisationPayee = false,
+    this.cotisationEnAttente = false,
+    this.activites = const [],
+    this.onPayerCotisation,
+    this.onVoirActivite,
   });
   final ServiceAssistant service;
 
@@ -157,6 +301,32 @@ class FeuilleAssistant extends StatefulWidget {
   /// Délai avant la réponse, pour les tests seulement.
   final Duration delaiReponse;
 
+  /// Service Messagerie pour ouvrir le fil aide, fourni par
+  /// l'appelant en test, sinon ServiceMessagerieApi(api).
+  final ServiceMessagerie? serviceMessagerie;
+
+  /// Identifiant membre et rôle, pour la page de conversation
+  /// du fil aide. Sans eux, lus dans le jeton par l'api globale.
+  final String? monMembreId;
+  final String? role;
+
+  /// Rappel, 2 déc. 2026 : état de la cotisation du mois et
+  /// activités à venir, fournis par la racine seulement quand
+  /// le chatbox s'ouvre par le bouton flottant. Les pages qui
+  /// ouvrent par ouvrirAssistantLot() n'en ont pas, la bulle
+  /// reste silencieuse.
+  final bool cotisationChargee;
+  final bool cotisationPayee;
+  final bool cotisationEnAttente;
+  final List<ActiviteAVenir> activites;
+  final VoidCallback? onPayerCotisation;
+
+  /// Rappel, 2 déc. 2026 : ouvre l'onglet Camps sur
+  /// l'événement cité, depuis le bouton « Voir » de la bulle
+  /// de rappel. Absent pour les feuilles ouvertes par
+  /// ouvrirAssistantLot(), la bulle n'a alors pas de bouton.
+  final ValueChanged<ActiviteAVenir>? onVoirActivite;
+
   @override
   State<FeuilleAssistant> createState() => _FeuilleAssistantState();
 }
@@ -169,6 +339,51 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
   bool _sujetsRetires = false;
   bool _enTrainDEcrire = false;
   bool _attendSujetPriere = false;
+
+  /// Clé de l'historique, suffixée par le membre quand il est
+  /// connu : widget.monMembreId, sinon l'identifiant lu dans
+  /// le jeton par l'api globale.
+  String get _cleHistorique =>
+      cleHistoriqueAssistant(widget.monMembreId ?? api.membreId);
+
+  @override
+  void initState() {
+    super.initState();
+    _chargerHistorique();
+  }
+
+  /// Historique local, 2 déc. 2026 : rechargé à l'ouverture,
+  /// grille des sujets masquée quand il n'est pas vide. JSON
+  /// corrompu ou illisible : on repart vide, sans planter.
+  Future<void> _chargerHistorique() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final brut = prefs.getString(_cleHistorique);
+      if (brut == null || brut.isEmpty) return;
+      final charges = decoderHistoriqueAssistant(brut);
+      if (charges.isEmpty || !mounted) return;
+      setState(() {
+        _messages.addAll(charges);
+        _sujetsVisibles = false;
+        _sujetsRetires = true;
+      });
+      _defilerBas();
+    } catch (_) {
+      // Historique illisible : repart vide.
+    }
+  }
+
+  /// Sauvegarde locale, 50 derniers messages persistants au
+  /// plus. Jamais d'écriture serveur, jamais de route nouvelle.
+  Future<void> _sauvegarderHistorique() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+          _cleHistorique, encoderHistoriqueAssistant(_messages));
+    } catch (_) {
+      // Sauvegarde locale en échec : la séance continue.
+    }
+  }
 
   @override
   void dispose() {
@@ -183,8 +398,8 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
       return 'Shalom $prenom, je suis l’assistant CP. '
           'Choisis un sujet ou écris ta question.';
     }
-    return 'Shalom, je suis l’assistant CP. '
-        'Choisis un sujet ou écris ta question.';
+    return tr('Shalom, je suis l’assistant CP. '
+        'Choisis un sujet ou écris ta question.');
   }
 
   String get _horodatage {
@@ -192,6 +407,43 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
     final h = maintenant.hour.toString().padLeft(2, '0');
     final m = maintenant.minute.toString().padLeft(2, '0');
     return 'Aujourd’hui • $h:$m';
+  }
+
+  /// Bulle de rappel, 2 déc. 2026 : recalculée à neuf à chaque
+  /// ouverture, sans persistance. Cotisation du mois si elle
+  /// n'est pas réglée, 1 000 FCFA, bouton Régler sauf en
+  /// attente, jamais deux demandes pour le même mois. Camps
+  /// et retraites à venir, titre, dates ou « dates à
+  /// confirmer », lieu si renseigné. Tarif jamais mentionné,
+  /// pas de compte à rebours, pas de « dans X jours ».
+  /// Silence total quand la cotisation est payée, ou son état
+  /// inconnu, et qu'aucune activité ne vient. Les activités
+  /// citées sont rendues avec la bulle, une par une, pour
+  /// leur bouton « Voir ».
+  ({String? cotisation, bool avecBouton, List<ActiviteAVenir> activites})?
+      get _rappel {
+    String? cotisation;
+    var avecBouton = false;
+    if (widget.cotisationChargee && !widget.cotisationPayee) {
+      final maintenant = DateTime.now();
+      final mois = tr(_mois[maintenant.month - 1]);
+      final moisMajuscule = mois[0].toUpperCase() + mois.substring(1);
+      if (widget.cotisationEnAttente) {
+        cotisation = '${tr('Cotisation de')} $moisMajuscule '
+            '${maintenant.year} : ${tr('En attente')}';
+      } else {
+        cotisation = '${tr('Cotisation de')} $moisMajuscule '
+            '${maintenant.year} : 1 000 FCFA';
+        avecBouton = widget.onPayerCotisation != null;
+      }
+    }
+    final citees = widget.activites.where((a) => !a.terminee).toList();
+    if (cotisation == null && citees.isEmpty) return null;
+    return (
+      cotisation: cotisation,
+      avecBouton: avecBouton,
+      activites: citees,
+    );
   }
 
   void _defilerBas() {
@@ -205,15 +457,18 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
     });
   }
 
-  void _ajouterMessage(String texte, bool estUtilisateur) {
+  void _ajouterMessage(String texte, bool estUtilisateur,
+      {bool persistant = true}) {
     setState(() {
       _messages.add(MessageAssistant(
         texte: texte,
         estUtilisateur: estUtilisateur,
         creeLe: DateTime.now(),
+        persistant: persistant,
       ));
     });
     _defilerBas();
+    _sauvegarderHistorique();
   }
 
   /// Après le choix d'un sujet, les six cartes disparaissent
@@ -232,17 +487,62 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
   }
 
   Future<void> _choisirSujet(SujetAssistant sujet) async {
+    if (sujet.id == 'structure') {
+      // Titre exclu de l'historique : c'est un déclencheur
+      // vers le fil d'aide, pas un message.
+      _ajouterMessage(sujet.titre, true, persistant: false);
+      _retirerSujets();
+      await _ouvrirFilAide(sujet);
+      return;
+    }
     _ajouterMessage(sujet.titre, true);
     _retirerSujets();
     if (sujet.id == 'priere') _attendSujetPriere = true;
     await _repondre(sujet.reponse);
   }
 
+  /// Fil aide, chatbox, 2 déc. 2026 : ouvre ou crée le fil
+  /// continu du membre, puis pousse l'écran de conversation
+  /// de la Messagerie, par-dessus la feuille. En échec, un
+  /// message d'erreur s'affiche, jamais l'ancienne réponse
+  /// figée vers la Messagerie.
+  Future<void> _ouvrirFilAide(SujetAssistant sujet) async {
+    ConversationMessagerie? conversation;
+    try {
+      conversation = await widget.service.ouvrirFilAide(sujet.titre);
+    } catch (_) {
+      conversation = null;
+    }
+    if (!mounted) return;
+    if (conversation == null) {
+      await _repondre(tr('Je n’ai pas pu ouvrir la discussion avec la '
+          'structure, réessaie plus tard.'));
+      return;
+    }
+    final fil = conversation;
+    final serviceMessagerie =
+        widget.serviceMessagerie ?? ServiceMessagerieApi(api);
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PageConversationMessagerie(
+          service: serviceMessagerie,
+          conversation: fil,
+          titre: tr('Aide de la structure'),
+          monMembreId: widget.monMembreId ?? api.membreId,
+          role: widget.role ?? api.role,
+          depuisChatbox: true,
+        ),
+      ),
+    );
+  }
+
   Future<void> _envoyer() async {
     final texte = _saisie.text.trim();
     if (texte.isEmpty) return;
     _saisie.clear();
-    _ajouterMessage(texte, true);
+    // Texte de prière exclu de l'historique : seule la
+    // confirmation de transmission est gardée.
+    _ajouterMessage(texte, true, persistant: !_attendSujetPriere);
     if (_attendSujetPriere) {
       _attendSujetPriere = false;
       setState(() => _enTrainDEcrire = true);
@@ -252,20 +552,24 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
         if (!mounted) return;
         setState(() => _enTrainDEcrire = false);
         _ajouterMessage(
-          'Ton sujet de prière a été transmis à la structure, en privé.',
+          tr('Ton sujet de prière a été transmis à la structure, en privé.'),
           false,
         );
       } catch (_) {
         if (!mounted) return;
         setState(() => _enTrainDEcrire = false);
         _ajouterMessage(
-          'La transmission n’a pas abouti, réessaie plus tard.',
+          tr('La transmission n’a pas abouti, réessaie plus tard.'),
           false,
         );
       }
       return;
     }
     final sujet = trouverSujetParTexte(texte);
+    if (sujet?.id == 'structure') {
+      await _ouvrirFilAide(sujet!);
+      return;
+    }
     await _repondre(sujet?.reponse ?? reponseRepliAssistant);
   }
 
@@ -279,6 +583,37 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
     });
   }
 
+  /// Nouvelle discussion : réinitialise la feuille et efface
+  /// l'historique gardé sur l'appareil, après confirmation,
+  /// comme « Vider le cache ».
+  Future<void> _nouvelleDiscussion() async {
+    final confirmer = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Nouvelle discussion ?')),
+        content: Text(tr('La conversation avec l’assistant est effacée '
+            'de cet appareil.')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('Annuler')),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr('Nouvelle discussion')),
+          ),
+        ],
+      ),
+    );
+    if (confirmer != true || !mounted) return;
+    _reinitialiser();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_cleHistorique);
+    } catch (_) {}
+  }
+
   void _fermer() {
     if (widget.onFermer != null) {
       widget.onFermer!();
@@ -289,7 +624,15 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final rappel = _rappel;
+    // Clavier, 2 déc. 2026 : la feuille ne se réduit pas
+    // d'elle-même quand le clavier s'ouvre, le champ restait
+    // caché dessous. Le bas de la feuille remonte de la
+    // hauteur du clavier, le champ reste visible au-dessus.
+    return Padding(
+      padding:
+          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Column(
       children: [
         GestureDetector(
           key: const ValueKey('poigneeAssistant'),
@@ -307,7 +650,11 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
             ),
           ),
         ),
-        _EnTete(onReinitialiser: _reinitialiser, onFermer: _fermer),
+        _EnTete(
+          onReinitialiser: _reinitialiser,
+          onNouvelleDiscussion: _nouvelleDiscussion,
+          onFermer: _fermer,
+        ),
         Expanded(
           child: ListView(
             controller: _defilement,
@@ -330,6 +677,17 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
               const SizedBox(height: 12),
               _BulleAssistant(texte: _accueil),
               const SizedBox(height: 12),
+              if (rappel != null) ...[
+                _BulleRappel(
+                  key: const ValueKey('bulleRappel'),
+                  cotisation: rappel.cotisation,
+                  avecBouton: rappel.avecBouton,
+                  onPayer: widget.onPayerCotisation,
+                  activites: rappel.activites,
+                  onVoirActivite: widget.onVoirActivite,
+                ),
+                const SizedBox(height: 12),
+              ],
               if (!_sujetsRetires)
                 AnimatedOpacity(
                   opacity: _sujetsVisibles ? 1 : 0,
@@ -360,13 +718,14 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
           onEnvoyer: _envoyer,
           onMicro: () {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('La saisie vocale n’est pas encore disponible.'),
+              SnackBar(
+                content: Text(tr('La saisie vocale n’est pas encore disponible.')),
               ),
             );
           },
         ),
       ],
+      ),
     );
   }
 }
@@ -374,8 +733,13 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
 /// En-tête compact : avatar bleu nuit, Assistant CP, pastille
 /// IA, En ligne avec point vert pulsant, réinitialiser, fermer.
 class _EnTete extends StatelessWidget {
-  const _EnTete({required this.onReinitialiser, required this.onFermer});
+  const _EnTete({
+    required this.onReinitialiser,
+    required this.onNouvelleDiscussion,
+    required this.onFermer,
+  });
   final VoidCallback onReinitialiser;
+  final VoidCallback onNouvelleDiscussion;
   final VoidCallback onFermer;
 
   @override
@@ -397,18 +761,21 @@ class _EnTete extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Text(
-                      'Assistant CP',
-                      style: TextStyle(
-                        color: PaletteNouvelle.bleuNuit,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
+                    Flexible(
+                      child: Text(
+                        tr('Assistant CP'),
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: PaletteNouvelle.bleuNuit,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                     SizedBox(width: 6),
@@ -421,7 +788,7 @@ class _EnTete extends StatelessWidget {
                     _PointPulsant(),
                     SizedBox(width: 6),
                     Text(
-                      'En ligne',
+                      tr('En ligne'),
                       style: TextStyle(color: Colors.green, fontSize: 12),
                     ),
                   ],
@@ -430,14 +797,20 @@ class _EnTete extends StatelessWidget {
             ),
           ),
           IconButton(
+            key: const ValueKey('nouvelleDiscussionAssistant'),
+            tooltip: tr('Nouvelle discussion'),
+            icon: const Icon(LucideIcons.messageCirclePlus, color: Colors.grey),
+            onPressed: onNouvelleDiscussion,
+          ),
+          IconButton(
             key: const ValueKey('reinitialiserAssistant'),
-            tooltip: 'Réinitialiser',
+            tooltip: tr('Réinitialiser'),
             icon: const Icon(LucideIcons.rotateCcw, color: Colors.grey),
             onPressed: onReinitialiser,
           ),
           IconButton(
             key: const ValueKey('fermerAssistant'),
-            tooltip: 'Fermer',
+            tooltip: tr('Fermer'),
             icon: const Icon(LucideIcons.x, color: PaletteNouvelle.bleuNuit),
             onPressed: onFermer,
           ),
@@ -527,10 +900,10 @@ class _GrilleSujets extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.only(left: 4, bottom: 10),
           child: Text(
-            'Sujets fréquents',
+            tr('Sujets fréquents'),
             style: TextStyle(
               color: Colors.grey,
               fontSize: 11,
@@ -545,7 +918,11 @@ class _GrilleSujets extends StatelessWidget {
             crossAxisCount: 2,
             crossAxisSpacing: Grille.tuile,
             mainAxisSpacing: Grille.tuile,
-            mainAxisExtent: Grille.hauteurTuileLigne,
+            // 96 et non 76, tranche SVG, 30 nov. 2026 : une tuile
+            // de 76 ne tient pas l'icône 32 et un titre sur 2
+            // lignes, elle débordait de 16 px au téléphone, la
+            // feuille ouverte depuis une barre du lot le montrait.
+            mainAxisExtent: 96,
           ),
           itemCount: sujetsFrequentsAssistant.length,
           itemBuilder: (_, i) {
@@ -638,6 +1015,139 @@ class _BulleAssistant extends StatelessWidget {
                 fontSize: 13,
                 height: 1.4,
               ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _BulleRappel extends StatelessWidget {
+  const _BulleRappel({
+    super.key,
+    this.cotisation,
+    required this.avecBouton,
+    this.onPayer,
+    this.activites = const [],
+    this.onVoirActivite,
+  });
+  final String? cotisation;
+  final bool avecBouton;
+  final VoidCallback? onPayer;
+
+  /// Activités citées, une ligne chacune, avec son bouton
+  /// « Voir » quand le rappel sait où ouvrir l'événement.
+  final List<ActiviteAVenir> activites;
+  final ValueChanged<ActiviteAVenir>? onVoirActivite;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const CircleAvatar(
+          radius: 14,
+          backgroundColor: PaletteNouvelle.bleuNuit,
+          child: Icon(
+            LucideIcons.house,
+            color: PaletteNouvelle.or,
+            size: 14,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Flexible(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: _grisPerle,
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(4),
+                topRight: Radius.circular(16),
+                bottomLeft: Radius.circular(16),
+                bottomRight: Radius.circular(16),
+              ),
+              border: Border.all(color: const Color(0xFFE3E7EE)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (cotisation != null)
+                  Text(
+                    cotisation!,
+                    style: const TextStyle(
+                      color: PaletteNouvelle.bleuNuit,
+                      fontSize: 13,
+                      height: 1.4,
+                    ),
+                  ),
+                if (avecBouton) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      key: const ValueKey('reglerCotisationRappel'),
+                      onPressed: onPayer,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: PaletteNouvelle.bleuNuit,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: Text(
+                        tr('Régler ma cotisation'),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+                for (var i = 0; i < activites.length; i++) ...[
+                  if (cotisation != null || avecBouton || i > 0)
+                    const SizedBox(height: 8),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _ligneRappel(activites[i]),
+                          style: const TextStyle(
+                            color: PaletteNouvelle.bleuNuit,
+                            fontSize: 13,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                      if (onVoirActivite != null) ...[
+                        const SizedBox(width: 8),
+                        TextButton(
+                          key: ValueKey('voirActiviteRappel-$i'),
+                          onPressed: () =>
+                              onVoirActivite!(activites[i]),
+                          style: TextButton.styleFrom(
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 8),
+                            minimumSize: const Size(0, 32),
+                            tapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: Text(
+                            tr('Voir'),
+                            style: const TextStyle(
+                              color: PaletteNouvelle.bleuNuit,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ],
             ),
           ),
         ),
@@ -817,15 +1327,15 @@ class _BarreSaisie extends StatelessWidget {
                     controller: controleur,
                     textInputAction: TextInputAction.send,
                     onSubmitted: (_) => onEnvoyer(),
-                    decoration: const InputDecoration(
-                      hintText: 'Écris ta question…',
+                    decoration: InputDecoration(
+                      hintText: tr('Écris ta question…'),
                       border: InputBorder.none,
                     ),
                   ),
                 ),
                 IconButton(
                   key: const ValueKey('microAssistant'),
-                  tooltip: 'Message vocal',
+                  tooltip: tr('Message vocal'),
                   icon: const Icon(LucideIcons.mic, color: Colors.grey),
                   onPressed: onMicro,
                 ),
@@ -833,7 +1343,7 @@ class _BarreSaisie extends StatelessWidget {
                   backgroundColor: PaletteNouvelle.bleuNuit,
                   child: IconButton(
                     key: const ValueKey('boutonEnvoyerAssistant'),
-                    tooltip: 'Envoyer',
+                    tooltip: tr('Envoyer'),
                     icon: const Icon(LucideIcons.send, color: Colors.white, size: 18),
                     onPressed: onEnvoyer,
                   ),
@@ -842,13 +1352,13 @@ class _BarreSaisie extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          const Row(
+          Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(LucideIcons.lock, size: 10, color: PaletteNouvelle.orFonce),
               SizedBox(width: 4),
               Text(
-                'Échanges confidentiels',
+                tr('Échanges confidentiels'),
                 style: TextStyle(color: Colors.grey, fontSize: 10),
               ),
             ],

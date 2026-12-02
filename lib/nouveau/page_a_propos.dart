@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'palette.dart';
+import '../i18n.dart';
 
 /// Page À propos de CONNEXION PROPHÉTIQUE.
 class PageAPropos extends StatelessWidget {
@@ -15,54 +16,45 @@ class PageAPropos extends StatelessWidget {
   /// Ouverture de la page Le Bureau, pour la section équipe.
   final VoidCallback? onOuvrirBureau;
 
-  static const _vision = 'Former pour mieux servir, depuis 2019 '
-      'en Côte d’Ivoire.';
-  static const _mission = 'Une association chrétienne, créée en '
-      '2019 en Côte d’Ivoire, pour la jeunesse et les communautés '
-      'qui en ont le plus besoin.';
-  static const _objet = 'Notre objet, tel que défini dans nos '
-      'statuts : amener la jeunesse à Dieu, créer des jeunes '
-      'entrepreneurs, amener la jeunesse à prendre conscience du '
-      'potentiel qu’elle possède, resserrer les liens amicaux entre '
-      'les membres, et protéger les valeurs de la nation. '
-      'Siège : Bingerville, Côte d’Ivoire.';
+  static String get _vision =>
+      tr('Former pour mieux servir, depuis 2019 en Côte d’Ivoire.');
+  static String get _mission => tr('Une association chrétienne, créée en 2019 en Côte d’Ivoire, pour la jeunesse et les communautés qui en ont le plus besoin.');
+  static String get _objet => tr('Notre objet, tel que défini dans nos statuts : amener la jeunesse à Dieu, créer des jeunes entrepreneurs, amener la jeunesse à prendre conscience du potentiel qu’elle possède, resserrer les liens amicaux entre les membres, et protéger les valeurs de la nation. Siège : Bingerville, Côte d’Ivoire.');
 
   /// Les 4 axes de la vitrine, avec leur ligne.
-  static const _axes = [
+  static List<(String, String)> get _axes => [
     (
-      'Formation spirituelle',
-      'Enseignements, prière et lecture de la Bible, pour grandir '
-          'dans la foi.',
+      tr('Formation spirituelle'),
+      tr('Enseignements, prière et lecture de la Bible, pour grandir dans la foi.'),
     ),
     (
-      'Lutte contre les grossesses en milieu scolaire',
-      'Agir contre les grossesses en milieu scolaire et accompagner '
-          'les élèves.',
+      tr('Lutte contre les grossesses en milieu scolaire'),
+      tr('Agir contre les grossesses en milieu scolaire et accompagner les élèves.'),
     ),
     (
-      'Réinsertion des jeunes en dépendance',
-      'Accompagner les jeunes en dépendance vers une vie nouvelle.',
+      tr('Réinsertion des jeunes en dépendance'),
+      tr('Accompagner les jeunes en dépendance vers une vie nouvelle.'),
     ),
     (
-      'Scolarisation d’enfants défavorisés',
-      'Aider des enfants défavorisés à aller à l’école et à y rester.',
+      tr('Scolarisation d’enfants défavorisés'),
+      tr('Aider des enfants défavorisés à aller à l’école et à y rester.'),
     ),
   ];
 
   /// Les valeurs, celles de l'objet statutaire seulement.
-  static const _valeurs = [
-    'Foi',
-    'Entrepreneuriat',
-    'Fraternité',
-    'Valeurs de la nation',
+  static List<String> get _valeurs => [
+    tr('Foi'),
+    tr('Entrepreneuriat'),
+    tr('Fraternité'),
+    tr('Valeurs de la nation'),
   ];
 
   /// Chiffres de la vitrine.
-  static const _chiffres = [
-    ('200+', 'membres actifs'),
-    ('8', 'camps et formations'),
-    ('3', 'établissements partenaires'),
-    ('2019', 'année de création'),
+  static List<(String, String)> get _chiffres => [
+    ('200+', tr('membres actifs')),
+    ('8', tr('camps et formations')),
+    ('3', tr('établissements partenaires')),
+    ('2019', tr('année de création')),
   ];
 
   @override
@@ -72,8 +64,7 @@ class PageAPropos extends StatelessWidget {
       // le bouton Assistant recouvrait la dernière ligne.
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 120),
       children: [
-        const Text(
-          'À propos',
+        Text(tr('À propos'),
           style: TextStyle(
             fontFamily: 'Cinzel',
             fontSize: 28,
@@ -82,8 +73,7 @@ class PageAPropos extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        const Text(
-          'Notre vision',
+        Text(tr('Notre vision'),
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
@@ -92,7 +82,7 @@ class PageAPropos extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           _vision,
           style: TextStyle(
             fontFamily: 'Cinzel',
@@ -102,26 +92,26 @@ class PageAPropos extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        const Text(
+        Text(
           _mission,
           style: TextStyle(fontSize: 16, height: 1.5),
         ),
         const SizedBox(height: 28),
-        const _TitreSection('Notre histoire'),
+        _TitreSection(tr('Notre histoire')),
         const SizedBox(height: 8),
-        const Text(
+        Text(
           _objet,
           style: TextStyle(fontSize: 15, height: 1.6),
         ),
         const SizedBox(height: 28),
-        const _TitreSection('Nos axes'),
+        _TitreSection(tr('Nos axes')),
         const SizedBox(height: 12),
         for (final (titre, ligne) in _axes) ...[
           _CarteAxe(titre: titre, ligne: ligne),
           const SizedBox(height: 10),
         ],
         const SizedBox(height: 28),
-        const _TitreSection('Nos valeurs'),
+        _TitreSection(tr('Nos valeurs')),
         const SizedBox(height: 12),
         Wrap(
           spacing: 8,
@@ -140,7 +130,7 @@ class PageAPropos extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 28),
-        const _TitreSection('En chiffres'),
+        _TitreSection(tr('Tableau de Bord')),
         const SizedBox(height: 12),
         LayoutBuilder(
           builder: (context, contraintes) {
@@ -191,20 +181,19 @@ class PageAPropos extends StatelessWidget {
           },
         ),
         const SizedBox(height: 28),
-        const _TitreSection('Notre équipe'),
+        _TitreSection(tr('Notre équipe')),
         const SizedBox(height: 8),
-        const Text(
-          'Le Bureau de la structure, avec ses responsables.',
+        Text(tr('Le Bureau de la structure, avec ses responsables.'),
           style: TextStyle(fontSize: 15, height: 1.5),
         ),
         const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: onOuvrirBureau,
           icon: const Icon(Icons.group_outlined),
-          label: const Text('Voir le Bureau'),
+          label: Text(tr('Voir le Bureau')),
         ),
         const SizedBox(height: 28),
-        const _TitreSection('Nous contacter'),
+        _TitreSection(tr('Nous contacter')),
         const SizedBox(height: 12),
         Card(
           elevation: 0,
@@ -220,7 +209,7 @@ class PageAPropos extends StatelessWidget {
                   color: PaletteNouvelle.bleuNuit,
                 ),
                 title: const Text('+225 07 87 40 63 87'),
-                subtitle: const Text('Secrétariat et Appels, Côte d’Ivoire'),
+                subtitle: Text(tr('Secrétariat et Appels, Côte d’Ivoire')),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => launchUrl(
                   Uri.parse('tel:+2250787406387'),
@@ -238,7 +227,7 @@ class PageAPropos extends StatelessWidget {
                   'support@connexionprophetique.com',
                   style: TextStyle(fontSize: 14),
                 ),
-                subtitle: const Text('Courrier électronique'),
+                subtitle: Text(tr('Courrier électronique')),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => launchUrl(
                   Uri.parse('mailto:support@connexionprophetique.com'),

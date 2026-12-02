@@ -4,6 +4,7 @@
 // /admin/membres/:id). Aucune donnée inventée : les libellés
 // viennent des champs du serveur.
 import 'modeles_profil.dart' show afficherDate;
+import '../i18n.dart';
 
 /// Un paiement du membre, ligne de GET /moi/paiements.
 class PaiementMembre {
@@ -74,15 +75,15 @@ class PaiementMembre {
   String get libelle {
     switch (type) {
       case 'carte':
-        return 'Carte de membre';
+        return tr('Carte de membre');
       case 'cotisation':
-        return moisCible.isEmpty ? 'Cotisation' : 'Cotisation $moisCible';
+        return moisCible.isEmpty ? tr('Cotisation') : 'Cotisation $moisCible';
       case 'don':
-        return 'Don';
+        return tr('Don');
       default:
         if (campNom.isNotEmpty) return 'Camp $campNom';
-        if (lignes.isNotEmpty) return 'Librairie';
-        return type.isEmpty ? 'Paiement' : type;
+        if (lignes.isNotEmpty) return tr('Librairie');
+        return type.isEmpty ? tr('Paiement') : type;
     }
   }
 
@@ -104,13 +105,13 @@ class PaiementMembre {
   String get libelleStatut {
     switch (statut) {
       case 'confirme':
-        return 'Confirmé';
+        return tr('Confirmé');
       case 'en_attente':
-        return 'En attente';
+        return tr('En attente');
       case 'refuse':
-        return 'Refusé';
+        return tr('Refusé');
       default:
-        return statut.isEmpty ? 'En attente' : statut;
+        return statut.isEmpty ? tr('En attente') : statut;
     }
   }
 
@@ -188,22 +189,22 @@ class MembreAdmin {
   String get libelleAdhesion {
     switch (statutAdhesion) {
       case 'validee':
-        return 'Adhésion validée';
+        return tr('Adhésion validée');
       case 'suspendue':
-        return 'Adhésion suspendue';
+        return tr('Adhésion suspendue');
       default:
-        return 'Adhésion non validée';
+        return tr('Adhésion non validée');
     }
   }
 
   String get libelleCotisation {
     switch (cotisationStatut) {
       case 'confirme':
-        return 'Cotisation confirmée';
+        return tr('Cotisation confirmée');
       case 'en_attente':
-        return 'Cotisation en attente';
+        return tr('Cotisation en attente');
       default:
-        return 'Aucune cotisation';
+        return tr('Aucune cotisation');
     }
   }
 

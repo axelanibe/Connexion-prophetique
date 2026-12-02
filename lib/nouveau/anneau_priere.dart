@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 
 import 'modeles_t9.dart';
 import 'palette.dart';
+import '../i18n.dart';
 
 /// Heures couvertes sur 24, pour le centre de l'anneau.
 int heuresCouvertesAnneau(List<CreneauPriere> creneaux) =>
@@ -96,7 +97,7 @@ class AnneauPriere extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        'couvertes sur 24 h',
+                        tr('couvertes sur 24 h'),
                         style: TextStyle(
                           fontSize: 11,
                           color: sombre
@@ -117,19 +118,19 @@ class AnneauPriere extends StatelessWidget {
           children: [
             _LegendeAnneau(
               couleur: PaletteNouvelle.or,
-              texte: 'Ton créneau',
+              texte: tr('Ton créneau'),
             ),
             const SizedBox(width: 16),
             _LegendeAnneau(
               couleur: PaletteNouvelle.acierCouvert,
-              texte: 'Couvert',
+              texte: tr('Couvert'),
             ),
             const SizedBox(width: 16),
             _LegendeAnneau(
               couleur: sombre
                   ? PaletteNouvelle.anneauFondSombre
                   : CouleursTheme.ligne(context),
-              texte: 'Libre',
+              texte: tr('Libre'),
             ),
           ],
         ),
@@ -229,10 +230,10 @@ class _PeintreAnneau extends CustomPainter {
           : const Color(0xFF5A6874),
     );
     for (final (angle, texte) in [
-      (-math.pi / 2, '0 h'),
-      (0.0, '6 h'),
-      (math.pi / 2, '12 h'),
-      (math.pi, '18 h'),
+      (-math.pi / 2, tr('0 h')),
+      (0.0, tr('6 h')),
+      (math.pi / 2, tr('12 h')),
+      (math.pi, tr('18 h')),
     ]) {
       final peintre = TextPainter(
         text: TextSpan(text: texte, style: styleEtiquette),

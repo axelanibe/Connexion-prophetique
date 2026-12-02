@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import 'palette.dart';
 import 'service_t9.dart';
+import '../i18n.dart';
 
 class PageAbonnement extends StatefulWidget {
   const PageAbonnement({super.key, required this.service});
@@ -40,8 +41,8 @@ class _PageAbonnementState extends State<PageAbonnement> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(ok
-            ? 'Demande envoyée. La structure la valide après contrôle de son compte Wave.'
-            : 'Impossible pour le moment.'),
+            ? tr('Demande envoyée. La structure la valide après contrôle de son compte Wave.')
+            : tr('Impossible pour le moment.')),
       ),
     );
   }
@@ -63,8 +64,8 @@ class _PageAbonnementState extends State<PageAbonnement> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Abonnement Plateforme',
+                Text(
+                  tr('Abonnement Plateforme'),
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 18,
@@ -72,8 +73,8 @@ class _PageAbonnementState extends State<PageAbonnement> {
                   ),
                 ),
                 const SizedBox(height: 4),
-                const Text(
-                  '100 000 FCFA par an, pour les établissements',
+                Text(
+                  tr('100 000 FCFA par an, pour les établissements'),
                   style: TextStyle(color: Colors.white70, fontSize: 14),
                 ),
                 const SizedBox(height: 12),
@@ -105,7 +106,7 @@ class _PageAbonnementState extends State<PageAbonnement> {
                 backgroundColor: PaletteNouvelle.bleuNuit,
               ),
               onPressed: _enCours ? null : _demander,
-              child: const Text('S’abonner : 100 000 FCFA par an'),
+              child: Text(tr('S’abonner : 100 000 FCFA par an')),
             ),
           ),
       ],

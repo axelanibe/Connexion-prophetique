@@ -10,6 +10,7 @@
 // en stockage local, clé offres_emploi, publiées par le Bureau,
 // aucune route serveur, comme l'ancien écran.
 import '../app_models.dart' show Member;
+import '../i18n.dart';
 
 /// Un créneau d'une heure de la chaîne, 0 à 23.
 class CreneauPriere {
@@ -54,11 +55,11 @@ class DemandeSuivi {
 
 /// Statut affiché d'une demande, tel que le serveur le donne.
 String libelleStatutDemande(String statut) => switch (statut) {
-      'en_attente' => 'En attente',
-      'en_cours' => 'En cours',
-      'traitee' => 'Traitée',
-      'cloturee' => 'Clôturée',
-      '' => 'À confirmer',
+      'en_attente' => tr('En attente'),
+      'en_cours' => tr('En cours'),
+      'traitee' => tr('Traitée'),
+      'cloturee' => tr('Clôturée'),
+      '' => tr('À confirmer'),
       _ => statut,
     };
 

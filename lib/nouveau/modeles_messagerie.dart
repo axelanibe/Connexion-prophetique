@@ -6,6 +6,7 @@
 // tests, jamais ici. ServiceMessagerie abstrait l'API pour que
 // les pages se testent avec un faux service, comme T3.
 import '../messagerie.dart';
+import '../i18n.dart';
 
 /// Volets de la Messagerie, Appels à gauche, Discussions à
 /// droite. L'ouverture se fait toujours sur Discussions, même
@@ -96,9 +97,9 @@ class AppelMessagerie {
   /// Libellé de la ligne, selon qui lit : l'appelé voit
   /// « Appel manqué », l'appelant « Appel sans réponse ».
   String libelle(String? monMembreId) {
-    if (manque) return 'Appel manqué';
-    if (estSortant(monMembreId)) return 'Appel sortant';
-    return 'Appel entrant';
+    if (manque) return tr('Appel manqué');
+    if (estSortant(monMembreId)) return tr('Appel sortant');
+    return tr('Appel entrant');
   }
 }
 

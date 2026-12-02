@@ -4,6 +4,7 @@
 // d'une route existante, ou reste vide. Un chiffre dont la
 // lecture échoue s'affiche « — », jamais un 0 inventé.
 import 'modeles_t9.dart' show AttestationMembre;
+import '../i18n.dart';
 
 /// Montant en FCFA, « 96 000 FCFA ».
 String formaterFcfa(int montant) {
@@ -14,6 +15,17 @@ String formaterFcfa(int montant) {
     b.write(s[i]);
   }
   return '${montant < 0 ? '-' : ''}$b FCFA';
+}
+
+/// Montant en « F », maquette Comptabilité, « 485 000 F ».
+String formaterMontantF(int montant) {
+  final s = montant.abs().toString();
+  final b = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) b.write(' ');
+    b.write(s[i]);
+  }
+  return '${montant < 0 ? '-' : ''}$b F';
 }
 
 /// Nombre entier avec espaces, « 1 234 ».
@@ -61,6 +73,7 @@ class PaiementAdmin {
     this.matricule = '',
     this.beneficiaireNom = '',
     this.waveTransactionId = '',
+    this.motifRefus = '',
   });
   final String id;
   final String reference;
@@ -74,6 +87,9 @@ class PaiementAdmin {
   final String beneficiaireNom;
   final String waveTransactionId;
 
+  /// Motif du refus, lot scanner 29 nov. 2026.
+  final String motifRefus;
+
   factory PaiementAdmin.depuisJson(Map<String, dynamic> j) => PaiementAdmin(
         id: (j['id'] ?? '').toString(),
         reference: (j['reference'] ?? '').toString(),
@@ -86,37 +102,38 @@ class PaiementAdmin {
         matricule: (j['matricule'] ?? '').toString(),
         beneficiaireNom: (j['beneficiaire_membre_nom'] ?? '').toString(),
         waveTransactionId: (j['wave_transaction_id'] ?? '').toString(),
+        motifRefus: (j['motif_refus'] ?? '').toString(),
       );
 
   String get libelle {
     switch (type) {
       case 'carte':
-        return 'Carte de membre';
+        return tr('Carte de membre');
       case 'cotisation':
-        return 'Cotisation';
+        return tr('Cotisation');
       case 'don':
-        return 'Don';
+        return tr('Don');
       case 'camp':
-        return 'Camp';
+        return tr('Camp');
       case 'achat':
-        return 'Librairie';
+        return tr('Librairie');
       default:
-        return type.isEmpty ? 'Paiement' : type;
+        return type.isEmpty ? tr('Paiement') : type;
     }
   }
 
   String get libelleStatut {
     switch (statut) {
       case 'confirme':
-        return 'Confirmé';
+        return tr('Confirmé');
       case 'en_attente':
-        return 'En attente';
+        return tr('En attente');
       case 'refuse':
-        return 'Refusé';
+        return tr('Refusé');
       case 'annule':
-        return 'Annulé';
+        return tr('Annulé');
       default:
-        return statut.isEmpty ? 'En attente' : statut;
+        return statut.isEmpty ? tr('En attente') : statut;
     }
   }
 }
@@ -227,6 +244,9 @@ class EvenementAdmin {
     required this.id,
     required this.nom,
     this.dateDebut,
+    this.dateFin,
+    this.datesTexte = '',
+    this.imageId,
     this.lieu = '',
     this.tarifFcfa = 0,
     this.inscrits = 0,
@@ -237,6 +257,9 @@ class EvenementAdmin {
   final String id;
   final String nom;
   final DateTime? dateDebut;
+  final DateTime? dateFin;
+  final String datesTexte;
+  final String? imageId;
   final String lieu;
   final int tarifFcfa;
   final int inscrits;
@@ -248,6 +271,9 @@ class EvenementAdmin {
         id: (j['id'] ?? '').toString(),
         nom: (j['nom'] ?? '').toString(),
         dateDebut: DateTime.tryParse((j['date_debut'] ?? '').toString()),
+        dateFin: DateTime.tryParse((j['date_fin'] ?? '').toString()),
+        datesTexte: (j['dates_texte'] ?? '').toString(),
+        imageId: j['image_id'] as String?,
         lieu: (j['lieu'] ?? '').toString(),
         tarifFcfa: (j['tarif_fcfa'] as num?)?.toInt() ?? 0,
         inscrits: (j['inscrits'] as num?)?.toInt() ?? 0,
@@ -271,6 +297,57 @@ class EvenementAdmin {
         .compareTo(a.dateDebut ?? DateTime(2000)));
     return passes.first;
   }
+}
+
+/// Fiche de l'inscrit au camp, résolue par le scanner QR espèces,
+/// lot scanner 29 nov. 2026 : POST /admin/paiements/camp-resoudre.
+class FicheCampEspeces {
+  const FicheCampEspeces({
+    required this.nomComplet,
+    required this.matricule,
+    this.badgeId = '',
+    required this.evenementId,
+    this.campNom = '',
+    this.tarifFcfa = 0,
+    this.versementsValides = 0,
+    this.montantPaye = 0,
+    this.montantRestant = 0,
+    this.prochainVersementNumero,
+    this.prochainVersementMontant,
+    this.versementEnAttente = false,
+  });
+  final String nomComplet;
+  final String matricule;
+  final String badgeId;
+  final String evenementId;
+  final String campNom;
+  final int tarifFcfa;
+  final int versementsValides;
+  final int montantPaye;
+  final int montantRestant;
+  final int? prochainVersementNumero;
+  final int? prochainVersementMontant;
+
+  /// Vrai quand un versement est déjà en attente de validation.
+  final bool versementEnAttente;
+
+  factory FicheCampEspeces.depuisJson(Map<String, dynamic> j) =>
+      FicheCampEspeces(
+        nomComplet: (j['nom_complet'] ?? '').toString(),
+        matricule: (j['matricule'] ?? '').toString(),
+        badgeId: (j['badge_id'] ?? '').toString(),
+        evenementId: (j['evenement_id'] ?? '').toString(),
+        campNom: (j['camp_nom'] ?? '').toString(),
+        tarifFcfa: (j['tarif_fcfa'] as num?)?.toInt() ?? 0,
+        versementsValides: (j['versements_valides'] as num?)?.toInt() ?? 0,
+        montantPaye: (j['paye'] as num?)?.toInt() ?? 0,
+        montantRestant: (j['restant'] as num?)?.toInt() ?? 0,
+        prochainVersementNumero:
+            (j['prochain_numero'] as num?)?.toInt(),
+        prochainVersementMontant:
+            (j['prochain_montant'] as num?)?.toInt(),
+        versementEnAttente: j['en_attente'] != null,
+      );
 }
 
 /// Une inscription à un camp, GET /admin/inscriptions.
@@ -918,9 +995,9 @@ class PersonneExterne {
   String get roleAdminLibelle {
     switch (roleAdmin) {
       case 'admin_general':
-        return 'Administrateur général';
+        return tr('Administrateur général');
       case 'admin_etablissement':
-        return 'Administrateur d’établissement';
+        return tr('Administrateur d’établissement');
       default:
         return '';
     }
@@ -981,11 +1058,11 @@ class NominationAdmin {
   String get porteeLibelle {
     switch (portee) {
       case 'etablissement':
-        return etablissementNom.isEmpty ? 'Établissement' : etablissementNom;
+        return etablissementNom.isEmpty ? tr('Établissement') : etablissementNom;
       case 'activite':
-        return evenementNom.isEmpty ? 'Activité' : evenementNom;
+        return evenementNom.isEmpty ? tr('Activité') : evenementNom;
       default:
-        return 'Structure';
+        return tr('Structure');
     }
   }
 }

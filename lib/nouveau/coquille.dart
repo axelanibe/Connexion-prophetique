@@ -25,6 +25,7 @@ import 'reglage_theme.dart';
 import 'theme_sombre.dart';
 import 'tiroir.dart';
 import 'veille_reseau.dart';
+import '../i18n.dart';
 
 // Marge basse de la coquille, point 17, 28 nov. 2026 : 120 px
 // pour que le bas de chaque liste reste au-dessus du bouton
@@ -365,7 +366,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille> {
       DestinationNouvelle.resultatsScolaires
           when widget.resultatsScolaires != null =>
         widget.resultatsScolaires!,
-      _ => PageNeutre(destination.titre),
+      _ => PageNeutre(tr(destination.titre)),
     };
   }
 
@@ -390,7 +391,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille> {
     if (onglet == DestinationNouvelle.librairie && widget.librairie != null) {
       return widget.librairie!;
     }
-    return PageNeutre(onglet.titre);
+    return PageNeutre(tr(onglet.titre));
   }
 
   /// Plein écran Connexion, tranche T3 : ni en-tête ni barre
@@ -409,16 +410,21 @@ class NouvelleCoquilleState extends State<NouvelleCoquille> {
 
   /// Écrans convertis au mode sombre, lot design : l'accueil
   /// et les pages du lot, paramètres, chaîne de prière et
-  /// opportunité. Les autres écrans restent clairs, leurs
+  /// opportunité, plus Connexion, Messagerie et Bible, première
+  /// tranche. Les autres écrans restent clairs, leurs
   /// couleurs codées en dur ne suivent pas encore le thème.
   bool get _destinationConvertie {
     final destination = _destination;
     if (destination != null) {
       return destination == DestinationNouvelle.parametres ||
           destination == DestinationNouvelle.chainePriere ||
-          destination == DestinationNouvelle.opportunite;
+          destination == DestinationNouvelle.opportunite ||
+          destination == DestinationNouvelle.messagerie;
     }
-    return _onglets[_onglet] == DestinationNouvelle.accueil;
+    final onglet = _onglets[_onglet];
+    return onglet == DestinationNouvelle.accueil ||
+        onglet == DestinationNouvelle.bible ||
+        onglet == DestinationNouvelle.connexion;
   }
 
   @override
@@ -544,7 +550,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille> {
                     },
                   ),
                   IconButton(
-                    tooltip: 'Notifications',
+                    tooltip: tr('Notifications'),
                     padding: const EdgeInsets.all(6),
                     constraints:
                         const BoxConstraints(minWidth: 36, minHeight: 36),
@@ -626,7 +632,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille> {
                   for (var i = 0; i < _onglets.length; i++)
                     BottomNavigationBarItem(
                       icon: Icon(_iconesOnglets[i]),
-                      label: _onglets[i].titre,
+                      label: tr(_onglets[i].titre),
                     ),
                 ],
               ),
@@ -665,7 +671,7 @@ class _BoutonMessagerie extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bouton = IconButton(
-      tooltip: 'Messagerie',
+      tooltip: tr('Messagerie'),
       padding: const EdgeInsets.all(6),
       constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
       style:

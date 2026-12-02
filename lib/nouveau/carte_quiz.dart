@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'palette.dart';
+import '../i18n.dart';
 
 /// Question de quiz de l'accueil, mêmes champs que l'ancien
 /// HomeQuiz. Données de l'application, jamais inventées.
@@ -120,9 +121,9 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
                 child: const Icon(LucideIcons.circleHelp, color: PaletteNouvelle.or, size: 24),
               ),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Quiz Bible',
+                  tr('Quiz Bible'),
                   style: TextStyle(color: PaletteNouvelle.bleuNuit, fontSize: 18, fontWeight: FontWeight.w800),
                 ),
               ),
@@ -149,10 +150,10 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
               ),
               onPressed: () => setState(() => _commence = true),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('Commencer',
+                  Text(tr('Commencer'),
                       style:
                           TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
                   SizedBox(width: 8),
@@ -189,8 +190,8 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'QUIZ DU MOMENT',
+                Text(
+                  tr('QUIZ DU MOMENT'),
                   style: TextStyle(color: PaletteNouvelle.or, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 3),
                 ),
                 const SizedBox(height: 8),
@@ -241,7 +242,7 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
                       ),
                       onPressed: widget.onQuestionSuivante,
-                      child: Text(quiz.estDerniere ? 'Voir mon score' : 'Question suivante'),
+                      child: Text(quiz.estDerniere ? tr('Voir mon score') : tr('Question suivante')),
                     ),
                   ),
                 ],
@@ -259,7 +260,7 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
                     child: OutlinedButton.icon(
                       onPressed: widget.onAjouterQuestion,
                       icon: const Icon(LucideIcons.plus),
-                      label: const Text('Ajouter une question de quiz'),
+                      label: Text(tr('Ajouter une question de quiz')),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -268,7 +269,7 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
                     height: 52,
                     child: OutlinedButton(
                       onPressed: widget.onGererQuestions,
-                      child: const Text('Gérer les questions ajoutées'),
+                      child: Text(tr('Gérer les questions ajoutées')),
                     ),
                   ),
                 ],
@@ -293,8 +294,8 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Quiz Bible',
+          Text(
+            tr('Quiz Bible'),
             style: TextStyle(color: PaletteNouvelle.bleuNuit, fontSize: 18, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 8),

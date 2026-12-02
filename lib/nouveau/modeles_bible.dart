@@ -1,3 +1,5 @@
+import '../i18n.dart';
+
 // Modèles de la nouvelle Bible, tranche T6, 26 nov. 2026.
 // Structure canonique des 66 livres, sans texte inventé : les
 // noms et les textes viennent de BibleService, jamais recopiés
@@ -30,19 +32,19 @@ class GroupeLivresBible {
 }
 
 /// Groupes de l'Ancien Testament.
-const groupesAncienTestament = <GroupeLivresBible>[
-  GroupeLivresBible('La Loi', 0, 4),
-  GroupeLivresBible('Livres historiques', 5, 16),
-  GroupeLivresBible('Poésie et sagesse', 17, 21),
-  GroupeLivresBible('Prophètes', 22, 38),
+final groupesAncienTestament = <GroupeLivresBible>[
+  GroupeLivresBible(tr('La Loi'), 0, 4),
+  GroupeLivresBible(tr('Livres historiques'), 5, 16),
+  GroupeLivresBible(tr('Poésie et sagesse'), 17, 21),
+  GroupeLivresBible(tr('Prophètes'), 22, 38),
 ];
 
 /// Groupes du Nouveau Testament.
-const groupesNouveauTestament = <GroupeLivresBible>[
-  GroupeLivresBible('Évangiles', 39, 42),
+final groupesNouveauTestament = <GroupeLivresBible>[
+  GroupeLivresBible(tr('Évangiles'), 39, 42),
   GroupeLivresBible('Actes', 43, 43),
-  GroupeLivresBible('Lettres de Paul', 44, 56),
-  GroupeLivresBible('Lettres générales', 57, 64),
+  GroupeLivresBible(tr('Lettres de Paul'), 44, 56),
+  GroupeLivresBible(tr('Lettres générales'), 57, 64),
   GroupeLivresBible('Apocalypse', 65, 65),
 ];
 

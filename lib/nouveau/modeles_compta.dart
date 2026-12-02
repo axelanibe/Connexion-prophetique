@@ -7,6 +7,8 @@
 // en réglage mais non sélectionnable tant qu'inactif.
 library;
 
+import '../i18n.dart';
+
 // ------------------------------------------------------------------
 // Devises
 // ------------------------------------------------------------------
@@ -86,18 +88,18 @@ String texteConversion({
 /// Montant saisi : obligatoire, numérique, strictement positif.
 String? validerMontantSaisi(String? valeur) {
   final texte = (valeur ?? '').trim().replaceAll(' ', '').replaceAll(',', '.');
-  if (texte.isEmpty) return 'Le montant est obligatoire.';
+  if (texte.isEmpty) return tr('Le montant est obligatoire.');
   final nombre = double.tryParse(texte);
-  if (nombre == null) return 'Le montant doit être un nombre.';
-  if (nombre <= 0) return 'Le montant doit être supérieur à 0.';
+  if (nombre == null) return tr('Le montant doit être un nombre.');
+  if (nombre <= 0) return tr('Le montant doit être supérieur à 0.');
   return null;
 }
 
 /// Libellé : obligatoire, au moins 3 caractères.
 String? validerLibelle(String? valeur) {
   final texte = (valeur ?? '').trim();
-  if (texte.isEmpty) return 'Le libellé est obligatoire.';
-  if (texte.length < 3) return 'Le libellé est trop court.';
+  if (texte.isEmpty) return tr('Le libellé est obligatoire.');
+  if (texte.length < 3) return tr('Le libellé est trop court.');
   return null;
 }
 
@@ -105,14 +107,14 @@ String? validerLibelle(String? valeur) {
 /// sans motif est refusé.
 String? validerMotifRejet(String? valeur) {
   final texte = (valeur ?? '').trim();
-  if (texte.isEmpty) return 'Le motif du rejet est obligatoire.';
+  if (texte.isEmpty) return tr('Le motif du rejet est obligatoire.');
   return null;
 }
 
 /// Justificatif de dépense : obligatoire, sans lui l'envoi
 /// est refusé. Critère de validation du cahier des charges.
 String? validerJustificatifDepense(bool aJustificatif) {
-  if (!aJustificatif) return 'Le justificatif est obligatoire pour une dépense.';
+  if (!aJustificatif) return tr('Le justificatif est obligatoire pour une dépense.');
   return null;
 }
 
@@ -196,19 +198,19 @@ String libelleStatutCompta(String statut) {
     case 'validee':
     case 'comptabilisee':
     case 'payee':
-      return 'Comptabilisée';
+      return tr('Comptabilisée');
     case 'en_attente':
-      return 'En attente du comptable';
+      return tr('En attente du comptable');
     case 'validee_1':
-      return "En attente de l'administrateur général";
+      return tr("En attente de l'administrateur général");
     case 'validee_2':
-      return 'Validée, à payer';
+      return tr('Validée, à payer');
     case 'a_payer':
-      return 'À payer';
+      return tr('À payer');
     case 'rejetee':
-      return 'Rejetée';
+      return tr('Rejetée');
     default:
-      return statut.isEmpty ? 'En attente' : statut;
+      return statut.isEmpty ? tr('En attente') : statut;
   }
 }
 
@@ -232,13 +234,13 @@ int etapeValidation(String statut) {
   }
 }
 
-const etapesValidation = [
-  'Demande envoyée',
-  'Comptable',
-  'Administrateur général',
-  'À payer',
-  'Comptabilisée',
-];
+List<String> get etapesValidation => [
+      tr('Demande envoyée'),
+      tr('Comptable'),
+      tr('Administrateur général'),
+      tr('À payer'),
+      tr('Comptabilisée'),
+    ];
 
 /// Une validation d'une transaction.
 class ComptaValidation {
@@ -379,7 +381,7 @@ class ComptaTransaction {
       justificatifNom: justificatifNom.isNotEmpty
           ? justificatifNom
           : justificatifId.isNotEmpty
-              ? 'Justificatif joint'
+              ? tr('Justificatif joint')
               : '',
       justificatifFichierId: justificatifId,
       justificatifUrl: _texte(j['justificatif_url']),
@@ -519,9 +521,9 @@ class ComptaRapprochement {
 
 /// Alerte de consommation : 70, 90 ou 100 pour cent.
 String? alerteBudget(int consommePct) {
-  if (consommePct >= 100) return 'Budget dépassé';
-  if (consommePct >= 90) return 'Alerte 90 %';
-  if (consommePct >= 70) return 'Alerte 70 %';
+  if (consommePct >= 100) return tr('Budget dépassé');
+  if (consommePct >= 90) return tr('Alerte 90 %');
+  if (consommePct >= 70) return tr('Alerte 70 %');
   return null;
 }
 
@@ -864,16 +866,16 @@ class ComptaParametres {
 }
 
 /// Types de rapports du contrat, avec leur libellé.
-const typesRapportsCompta = [
-  ('bilan', 'Bilan annuel consolidé'),
-  ('resultat', 'Compte de résultat'),
-  ('tresorerie', 'État de trésorerie'),
-  ('balance', 'Balance générale'),
-  ('grand-livre', 'Grand livre complet'),
-  ('recettes', 'Rapport des recettes'),
-  ('depenses', 'Rapport des dépenses'),
-  ('departement', 'Rapport par département'),
-  ('evenement', 'Rapport par événement'),
-  ('budgets', 'Rapport des budgets'),
-  ('en-attente', 'Opérations en attente'),
-];
+List<(String, String)> get typesRapportsCompta => [
+      ('bilan', tr('Bilan annuel consolidé')),
+      ('resultat', tr('Compte de résultat')),
+      ('tresorerie', tr('État de trésorerie')),
+      ('balance', tr('Balance générale')),
+      ('grand-livre', tr('Grand livre complet')),
+      ('recettes', tr('Rapport des recettes')),
+      ('depenses', tr('Rapport des dépenses')),
+      ('departement', tr('Rapport par département')),
+      ('evenement', tr('Rapport par événement')),
+      ('budgets', tr('Rapport des budgets')),
+      ('en-attente', tr('Opérations en attente')),
+    ];

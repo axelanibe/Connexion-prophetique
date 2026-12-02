@@ -18,6 +18,7 @@ import 'icones_exactes.dart';
 import 'modeles_connexion.dart';
 import 'palette.dart';
 import 'texte_riche.dart';
+import '../i18n.dart';
 
 /// Date courte, JJ/MM/AAAA, sans rien inventer quand elle manque.
 String formaterDateConnexion(DateTime? date) {
@@ -145,9 +146,9 @@ class CartePublicationConnexion extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: CouleursTheme.carte(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE3E7EE)),
+        border: Border.all(color: CouleursTheme.ligne(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -170,8 +171,8 @@ class CartePublicationConnexion extends StatelessWidget {
                         p.auteurNom,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            color: PaletteNouvelle.bleuNuit,
+                        style: TextStyle(
+                            color: CouleursTheme.encre(context),
                             fontSize: 15,
                             fontWeight: FontWeight.w800),
                       ),
@@ -184,8 +185,9 @@ class CartePublicationConnexion extends StatelessWidget {
                           ].join(' · '),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style:
-                              const TextStyle(color: Colors.grey, fontSize: 12),
+                          style: TextStyle(
+                              color: CouleursTheme.doux(context),
+                              fontSize: 12),
                         ),
                     ],
                   ),
@@ -199,31 +201,31 @@ class CartePublicationConnexion extends StatelessWidget {
                     minimumSize: const Size(0, 36),
                   ),
                   child: Text(
-                    p.suiviParMoi ? 'Suivi' : 'Suivre',
+                    p.suiviParMoi ? tr('Suivi') : tr('Suivre'),
                     style: TextStyle(
                       color: p.suiviParMoi
-                          ? Colors.grey
-                          : PaletteNouvelle.bleuNuit,
+                          ? CouleursTheme.doux(context)
+                          : CouleursTheme.encre(context),
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
               IconButton(
                 tooltip: p.enregistre
-                    ? 'Retirer des enregistrements'
-                    : 'Enregistrer',
+                    ? tr('Retirer des enregistrements')
+                    : tr('Enregistrer'),
                 icon: p.enregistre
                     ? const IconeMarquePagePlein(taille: 24)
-                    : const Icon(
+                    : Icon(
                         LucideIcons.bookmark,
-                        color: PaletteNouvelle.bleuNuit,
+                        color: CouleursTheme.encre(context),
                       ),
                 onPressed: onEnregistrer,
               ),
               PopupMenuButton<String>(
                 tooltip: 'Options',
-                icon: const Icon(LucideIcons.ellipsisVertical,
-                    color: PaletteNouvelle.bleuNuit),
+                icon: Icon(LucideIcons.ellipsisVertical,
+                    color: CouleursTheme.encre(context)),
                 onSelected: (v) {
                   if (v == 'signaler') onSignaler?.call();
                   if (v == 'modifier') onModifier?.call();
@@ -233,10 +235,10 @@ class CartePublicationConnexion extends StatelessWidget {
                   const PopupMenuItem(
                       value: 'signaler', child: Text('Signaler')),
                   if (p.estAuteur) ...[
-                    const PopupMenuItem(
-                        value: 'modifier', child: Text('Modifier')),
-                    const PopupMenuItem(
-                        value: 'supprimer', child: Text('Supprimer')),
+                    PopupMenuItem(
+                        value: 'modifier', child: Text(tr('Modifier'))),
+                    PopupMenuItem(
+                        value: 'supprimer', child: Text(tr('Supprimer'))),
                   ],
                 ],
               ),
@@ -252,9 +254,9 @@ class CartePublicationConnexion extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
-                'Épinglée',
+                tr('Épinglée'),
                 style: TextStyle(
-                    color: PaletteNouvelle.orFonce,
+                    color: CouleursTheme.orTexte(context),
                     fontSize: 12,
                     fontWeight: FontWeight.w800),
               ),
@@ -263,8 +265,8 @@ class CartePublicationConnexion extends StatelessWidget {
           if (p.texte.isNotEmpty) ...[
             const SizedBox(height: 10),
             Text(p.texte,
-                style: const TextStyle(
-                    color: PaletteNouvelle.bleuNuit,
+                style: TextStyle(
+                    color: CouleursTheme.encre(context),
                     fontSize: 15,
                     height: 1.4)),
           ],
@@ -337,19 +339,21 @@ class _LigneReactions extends StatelessWidget {
           style: TextButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 4)),
           onPressed: onCommentaires,
-          icon: const Icon(LucideIcons.messageCircle,
-              size: 18, color: PaletteNouvelle.bleuNuit),
+          icon: Icon(LucideIcons.messageCircle,
+              size: 18, color: CouleursTheme.encre(context)),
           label: Text(
             '${p.nbCommentaires}',
-            style: const TextStyle(
-                color: PaletteNouvelle.bleuNuit, fontWeight: FontWeight.w700),
+            style: TextStyle(
+                color: CouleursTheme.encre(context),
+                fontWeight: FontWeight.w700),
           ),
         ),
         IconButton(
-          tooltip: 'Partager',
+          tooltip: tr('Partager'),
           padding: const EdgeInsets.all(4),
           constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-          icon: const Icon(LucideIcons.share2, color: PaletteNouvelle.bleuNuit),
+          icon: Icon(LucideIcons.share2,
+              color: CouleursTheme.encre(context)),
           onPressed: onPartager,
         ),
       ],
@@ -378,17 +382,22 @@ class _BoutonReaction extends StatelessWidget {
     return TextButton.icon(
       style: TextButton.styleFrom(
         padding: const EdgeInsets.symmetric(horizontal: 4),
-        foregroundColor:
-            actif ? PaletteNouvelle.orFonce : PaletteNouvelle.bleuNuit,
+        foregroundColor: actif
+            ? CouleursTheme.orTexte(context)
+            : CouleursTheme.encre(context),
       ),
       onPressed: onTap,
       icon: Icon(icone,
           size: 16,
-          color: actif ? PaletteNouvelle.orFonce : PaletteNouvelle.bleuNuit),
+          color: actif
+              ? CouleursTheme.orTexte(context)
+              : CouleursTheme.encre(context)),
       label: Text(
-        '${type.libelle} · $nombre',
+        '${tr(type.libelle)} · $nombre',
         style: TextStyle(
-          color: actif ? PaletteNouvelle.orFonce : PaletteNouvelle.bleuNuit,
+          color: actif
+              ? CouleursTheme.orTexte(context)
+              : CouleursTheme.encre(context),
           fontWeight: actif ? FontWeight.w800 : FontWeight.w600,
           fontSize: 12,
         ),
@@ -463,7 +472,8 @@ class _PhotosPublicationState extends State<_PhotosPublication> {
         const SizedBox(height: 4),
         Text(
           '${_page + 1} sur ${widget.photos.length}',
-          style: const TextStyle(color: Colors.black54, fontSize: 12),
+          style: TextStyle(
+              color: CouleursTheme.doux(context), fontSize: 12),
         ),
       ],
     );
@@ -484,14 +494,14 @@ class _TuileAudio extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFFF5F6FA),
+        color: CouleursTheme.fond(context),
         borderRadius: BorderRadius.circular(12),
       ),
       child: LecteurAudio(
         chargerSource: () async => AudioSource.uri(Uri.parse(url)),
         duree: Duration.zero,
-        couleur: PaletteNouvelle.bleuNuit,
-        couleurTexte: PaletteNouvelle.bleuNuit,
+        couleur: CouleursTheme.encre(context),
+        couleurTexte: CouleursTheme.encre(context),
       ),
     );
   }
@@ -516,12 +526,12 @@ class _TuileVideo extends StatelessWidget {
           color: PaletteNouvelle.bleuNuit,
           borderRadius: BorderRadius.circular(12),
         ),
-        child: const Column(
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(LucideIcons.circlePlay, color: PaletteNouvelle.or, size: 48),
             SizedBox(height: 8),
-            Text('Vidéo',
+            Text(tr('Vidéo'),
                 style: TextStyle(
                     color: Colors.white, fontWeight: FontWeight.w700)),
           ],
@@ -557,7 +567,7 @@ class _LecteurVideoState extends State<_LecteurVideo> {
       controleur.play();
     }).catchError((Object e) {
       if (!mounted) return;
-      setState(() => _erreur = 'La vidéo ne peut pas être lue pour le moment.');
+      setState(() => _erreur = tr('La vidéo ne peut pas être lue pour le moment.'));
     });
   }
 
@@ -646,7 +656,7 @@ class _CarteEpinglee extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: CouleursTheme.carte(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: PaletteNouvelle.or.withValues(alpha: 0.6)),
       ),
@@ -670,13 +680,13 @@ class _CarteEpinglee extends StatelessWidget {
                         child: Text(
                           [
                             publication.categorieActualite ??
-                                'Actualité de la structure',
-                            if (publication.epinglee) 'Épinglée',
+                                tr('Actualité de la structure'),
+                            if (publication.epinglee) tr('Épinglée'),
                           ].join(' · '),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              color: PaletteNouvelle.orFonce,
+                              color: CouleursTheme.orTexte(context),
                               fontSize: 12,
                               fontWeight: FontWeight.w800),
                         ),
@@ -688,7 +698,8 @@ class _CarteEpinglee extends StatelessWidget {
               const SizedBox(width: 8),
               if (date.isNotEmpty)
                 Text(date,
-                    style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                    style: TextStyle(
+                        color: CouleursTheme.doux(context), fontSize: 12)),
             ],
           ),
           if (publication.photo != null) ...[
@@ -699,8 +710,8 @@ class _CarteEpinglee extends StatelessWidget {
             const SizedBox(height: 10),
             Text(
               publication.titre!,
-              style: const TextStyle(
-                  color: PaletteNouvelle.bleuNuit,
+              style: TextStyle(
+                  color: CouleursTheme.encre(context),
                   fontSize: 16,
                   fontWeight: FontWeight.w800),
             ),
@@ -708,15 +719,16 @@ class _CarteEpinglee extends StatelessWidget {
           if (evenement.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(evenement,
-                style: const TextStyle(color: Colors.grey, fontSize: 13)),
+                style: TextStyle(
+                    color: CouleursTheme.doux(context), fontSize: 13)),
           ],
           if (publication.texte.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text.rich(
               texteRiche(
                 publication.texte,
-                const TextStyle(
-                    color: PaletteNouvelle.bleuNuit,
+                TextStyle(
+                    color: CouleursTheme.encre(context),
                     fontSize: 15,
                     height: 1.4),
               ),

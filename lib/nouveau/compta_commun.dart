@@ -6,6 +6,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../i18n.dart';
 import 'modeles_compta.dart';
 import 'palette.dart';
 
@@ -35,7 +36,7 @@ class ComptaScaffold extends StatelessWidget {
       backgroundColor: PaletteNouvelle.papier,
       appBar: AppBar(
         title: Text(
-          titre,
+          tr(titre),
           style: const TextStyle(color: PaletteNouvelle.bleuNuit),
         ),
         backgroundColor: Colors.white,
@@ -68,7 +69,8 @@ class ComptaTitre extends StatelessWidget {
   }
 }
 
-/// Carte blanche, coins 12, sans ombre, comme _Ligne.
+/// Carte blanche, coins 16, bordure #E5E9F0, sans ombre,
+/// maquette.
 class ComptaCarte extends StatelessWidget {
   const ComptaCarte({super.key, required this.enfant, this.onTap});
   final Widget enfant;
@@ -80,11 +82,12 @@ class ComptaCarte extends StatelessWidget {
       elevation: 0,
       color: Colors.white,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFFE5E9F0)),
       ),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: enfant,
@@ -208,7 +211,7 @@ class ComptaErreur extends StatelessWidget {
             const SizedBox(height: 12),
             FilledButton(
               onPressed: onReessayer,
-              child: const Text('Réessayer'),
+              child: Text(tr('Réessayer')),
             ),
           ],
         ),

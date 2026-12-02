@@ -12,6 +12,7 @@
 // stockage local seulement, jamais en base. Aucune écriture en
 // base lors d'une lecture.
 import '../api.dart';
+import '../i18n.dart';
 
 /// Catégories des audios, liste fermée, même ordre que le
 /// serveur (CATEGORIES_AUDIO). La première est le repli des
@@ -350,7 +351,7 @@ String titreDepuisNomFichier(String nom) {
   final sansExtension = nom.replaceAll(RegExp(r'\.[^/.]+$'), '');
   final nettoye =
       sansExtension.replaceAll(RegExp(r'[_-]+'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
-  return nettoye.isEmpty ? 'Audio local sans titre' : nettoye;
+  return nettoye.isEmpty ? tr('Audio local sans titre') : nettoye;
 }
 
 /// Extensions audio acceptées à l'import et au téléversement,

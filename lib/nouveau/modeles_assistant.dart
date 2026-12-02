@@ -6,8 +6,11 @@
 // déjà validé pour la Prière du jour. Seule la demande de
 // prière privée quitte le téléphone, par la route existante
 // POST /prieres, qui envoie l'e-mail sans rien conserver.
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../i18n.dart';
 
 /// Verset de la réponse prière, Philippiens 4, 6, Louis Segond 1910.
 const versetPriereAssistant =
@@ -36,39 +39,39 @@ class SujetAssistant {
 /// quels. Les réponses du prototype, elles, étaient inventées,
 /// numéro de carte, dates et thème du camp, horaires, et ne
 /// sont pas reprises : seules les données CP ci-dessous comptent.
-const sujetsFrequentsAssistant = <SujetAssistant>[
+final sujetsFrequentsAssistant = <SujetAssistant>[
   SujetAssistant(
     id: 'carte',
-    titre: 'Carte de membre',
+    titre: tr('Carte de membre'),
     icone: LucideIcons.idCard,
     reponse:
-        'La carte de membre coûte 1 000 FCFA, par Wave. Elle s’affiche '
-        'une fois ton paiement validé par la structure.',
+        tr('La carte de membre coûte 1 000 FCFA, par Wave. Elle s’affiche '
+        'une fois ton paiement validé par la structure.'),
     motsCles: ['carte', 'membre', 'matricule'],
   ),
   SujetAssistant(
     id: 'camp',
-    titre: 'Camp National Kairos',
+    titre: tr('Camp National Kairos'),
     icone: LucideIcons.tent,
     reponse:
-        'À l’inscription au Camp National Kairos, ton badge est créé '
+        tr('À l’inscription au Camp National Kairos, ton badge est créé '
         'automatiquement, avec ton nom, ta photo si elle est renseignée, '
         'ton matricule et un QR d’accès. Les dates et le lieu du camp '
-        'sont à confirmer.',
+        'sont à confirmer.'),
     motsCles: ['camp', 'kairos', 'badge'],
   ),
   SujetAssistant(
     id: 'cotisations',
-    titre: 'Cotisations',
+    titre: tr('Cotisations'),
     icone: LucideIcons.heart,
     reponse:
-        'La cotisation du mois est de 1 000 FCFA. Elle est marquée par '
-        'scan QR, sans demande préalable.',
+        tr('La cotisation du mois est de 1 000 FCFA. Elle est marquée par '
+        'scan QR, sans demande préalable.'),
     motsCles: ['cotisation', 'cotisations', 'don', 'payer', 'paiement'],
   ),
   SujetAssistant(
     id: 'priere',
-    titre: 'Demande de prière privée',
+    titre: tr('Demande de prière privée'),
     icone: LucideIcons.hand,
     reponse:
         'Ton sujet de prière reste privé, il est transmis à la structure '
@@ -78,20 +81,20 @@ const sujetsFrequentsAssistant = <SujetAssistant>[
   ),
   SujetAssistant(
     id: 'programmes',
-    titre: 'Programmes et activités',
+    titre: tr('Programmes et activités'),
     icone: LucideIcons.calendarCheck,
     reponse:
-        'Les activités à venir, camps et retraites en cours, sont sur '
-        'l’accueil, dans Activités à venir.',
+        tr('Les activités à venir, camps et retraites en cours, sont sur '
+        'l’accueil, dans Activités à venir.'),
     motsCles: ['programme', 'programmes', 'activite', 'activites', 'culte', 'horaire'],
   ),
   SujetAssistant(
     id: 'structure',
-    titre: 'Parler à la structure',
+    titre: tr('Parler à la structure'),
     icone: LucideIcons.messageCircle,
     reponse:
-        'Pour parler à la structure, écris dans la Messagerie : la '
-        'discussion de la structure est en haut de la liste.',
+        tr('Pour parler à la structure, écris dans la Messagerie : la '
+        'discussion de la structure est en haut de la liste.'),
     motsCles: ['structure', 'contact', 'pasteur', 'parler', 'secretariat'],
   ),
 ];
@@ -102,18 +105,90 @@ class MessageAssistant {
     required this.texte,
     required this.estUtilisateur,
     required this.creeLe,
+    this.persistant = true,
   });
   final String texte;
   final bool estUtilisateur;
   final DateTime creeLe;
+
+  /// Faux pour le texte de prière du membre et le titre
+  /// « Parler à la structure » : affichés dans la séance,
+  /// jamais gardés dans l'historique.
+  final bool persistant;
+
+  Map<String, dynamic> toJson() => {
+        'texte': texte,
+        'estUtilisateur': estUtilisateur,
+        'creeLe': creeLe.toIso8601String(),
+      };
+
+  /// Nul quand l'objet est incomplet ou la date illisible :
+  /// l'entrée est ignorée au chargement, sans planter.
+  static MessageAssistant? fromJson(Map<String, dynamic> json) {
+    final texte = json['texte'];
+    final estUtilisateur = json['estUtilisateur'];
+    final creeLe = json['creeLe'];
+    if (texte is! String || estUtilisateur is! bool || creeLe is! String) {
+      return null;
+    }
+    final date = DateTime.tryParse(creeLe);
+    if (date == null) return null;
+    return MessageAssistant(
+      texte: texte,
+      estUtilisateur: estUtilisateur,
+      creeLe: date,
+    );
+  }
+}
+
+/// Cap de l'historique local : seuls les 50 derniers messages
+/// persistants sont gardés.
+const maxHistoriqueAssistant = 50;
+
+/// Clé de l'historique local, suffixée par le membre quand il
+/// est connu : un changement de compte ne montre jamais
+/// l'historique du compte précédent. Sans identifiant, la clé
+/// de base sert, sans suffixe.
+String cleHistoriqueAssistant(String? membreId) {
+  final id = membreId?.trim() ?? '';
+  if (id.isEmpty) return 'assistant_historique_json';
+  return 'assistant_historique_json_$id';
+}
+
+/// Historique en JSON : seuls les messages persistants, les
+/// 50 derniers. Le texte de prière et le titre structure,
+/// marqués non persistants, n'y entrent jamais.
+String encoderHistoriqueAssistant(List<MessageAssistant> messages) {
+  final gardes = messages.where((m) => m.persistant).toList();
+  final derniers = gardes.length > maxHistoriqueAssistant
+      ? gardes.sublist(gardes.length - maxHistoriqueAssistant)
+      : gardes;
+  return jsonEncode(derniers.map((m) => m.toJson()).toList());
+}
+
+/// Historique depuis le JSON : liste vide quand le JSON est
+/// corrompu, n'est pas une liste, ou ne contient que des
+/// entrées incomplètes, sans planter.
+List<MessageAssistant> decoderHistoriqueAssistant(String brut) {
+  try {
+    final decode = jsonDecode(brut);
+    if (decode is! List) return [];
+    return decode
+        .whereType<Map<String, dynamic>>()
+        .map(MessageAssistant.fromJson)
+        .whereType<MessageAssistant>()
+        .toList();
+  } catch (_) {
+    return [];
+  }
 }
 
 /// Réponse de repli, quand aucune réponse écrite ne couvre la
 /// question : on ne répond jamais au hasard, on renvoie vers
 /// les sujets ou vers la Messagerie.
-const reponseRepliAssistant =
-    'Je n’ai pas de réponse écrite pour cette question. Essaie un sujet '
-    'fréquent, ou écris à la structure dans la Messagerie.';
+final reponseRepliAssistant =
+    tr('Je n’ai pas de réponse écrite pour cette question. Essaie un sujet '
+    'fréquent, ou écris à la structure dans la Messagerie.');
 
 String _sansAccents(String texte) {
   const remplacements = {
