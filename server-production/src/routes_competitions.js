@@ -634,6 +634,97 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     return calculerClassementFootball(equipes, matchs);
   });
 
+  // Palmarès national : classements indépendants par discipline et par épreuve.
+  // Aucune addition ou pondération entre quiz biblique et football n'est appliquée.
+  // Seules les compétitions terminées, homologuées et explicitement retenues comptent.
+  app.get('/classements-nationaux', { preHandler: membreG }, async (req) => {
+    const filtre = z.object({
+      saison_id: z.string().uuid().optional(),
+      discipline: z.enum(['quiz_biblique', 'football']).optional(),
+    }).parse(req.query ?? {});
+    const params = [];
+    const where = [
+      "c.statut = 'terminee'",
+      "c.statut_homologation = 'homologuee'",
+      'c.compte_classement_national = true',
+      "c.discipline IN ('quiz_biblique','football')",
+    ];
+    if (filtre.saison_id) {
+      params.push(filtre.saison_id);
+      where.push(`c.saison_id = ${params.length}`);
+    }
+    if (filtre.discipline) {
+      params.push(filtre.discipline);
+      where.push(`c.discipline = ${params.length}`);
+    }
+    const competitions = (await q(
+      `SELECT c.id, c.titre, c.discipline, c.saison_id, s.nom AS saison,
+          d.nom AS delegation, c.date_debut, c.date_fin
+       FROM competitions c
+       JOIN competition_saisons s ON s.id = c.saison_id
+       LEFT JOIN competition_delegations d ON d.id = c.delegation_id
+       WHERE ${where.join(' AND ')}
+       ORDER BY s.date_debut DESC, c.date_fin DESC NULLS LAST, c.titre ASC
+       LIMIT 200`,
+      params,
+    )).rows;
+
+    const classements = { quiz_biblique: [], football: [] };
+    for (const competition of competitions) {
+      let classement = [];
+      if (competition.discipline === 'quiz_biblique') {
+        classement = (await q(
+          `WITH meilleures_tentatives AS (
+             SELECT DISTINCT ON (t.membre_id)
+               t.membre_id, m.nom_complet, t.score, t.total, t.soumise_le
+             FROM competition_quiz_tentatives t
+             JOIN membres m ON m.id = t.membre_id
+             JOIN competition_inscriptions i
+               ON i.competition_id = t.competition_id AND i.membre_id = t.membre_id
+              AND i.statut IN ('inscrit','confirme')
+             WHERE t.competition_id = $1
+               AND t.statut = 'soumise'
+               AND t.score IS NOT NULL AND t.total > 0
+             ORDER BY t.membre_id, t.score DESC, t.soumise_le ASC
+           )
+           SELECT RANK() OVER (ORDER BY score DESC)::int AS rang,
+             membre_id, nom_complet, score, total, soumise_le
+           FROM meilleures_tentatives
+           ORDER BY score DESC, soumise_le ASC, nom_complet ASC`,
+          [competition.id],
+        )).rows;
+      } else {
+        const equipes = (await q(
+          'SELECT id, nom FROM competition_football_equipes WHERE competition_id = $1',
+          [competition.id],
+        )).rows;
+        const matchs = (await q(
+          `SELECT equipe_domicile_id, equipe_exterieur_id,
+             score_domicile, score_exterieur, statut
+           FROM competition_football_matchs
+           WHERE competition_id = $1 AND statut = 'valide'`,
+          [competition.id],
+        )).rows;
+        classement = calculerClassementFootball(equipes, matchs);
+      }
+      classements[competition.discipline].push({
+        competition_id: competition.id,
+        titre: competition.titre,
+        saison_id: competition.saison_id,
+        saison: competition.saison,
+        delegation: competition.delegation,
+        date_debut: competition.date_debut,
+        date_fin: competition.date_fin,
+        classement,
+      });
+    }
+    return {
+      saison_id: filtre.saison_id ?? null,
+      discipline: filtre.discipline ?? null,
+      classements,
+    };
+  });
+
   // Référentiel de délégations : seules les décisions nationales
   // (création, rattachement et nomination) sont administrées ici.
   app.get('/delegations', { preHandler: membreG }, async (req) => (
