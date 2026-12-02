@@ -1231,39 +1231,87 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                               j['membre_id']?.toString() ?? 'Membre'),
                           subtitle: Text(j['poste']?.toString() ?? 'Joueur'),
                           trailing: _peutGerer
-                              ? IconButton(
-                                  tooltip: 'Retirer de l’effectif',
-                                  icon: const Icon(Icons.person_remove_alt_1_outlined),
-                                  onPressed: chargement ? null : () async {
-                                    final confirme = await showDialog<bool>(
-                                      context: ctx,
-                                      builder: (confirmCtx) => AlertDialog(
-                                        title: const Text('Retirer ce joueur ?'),
-                                        content: Text('${j['nom_complet'] ?? 'Ce joueur'} ne sera plus dans l’effectif actif. Ses statistiques et feuilles historiques seront conservées.'),
-                                        actions: [
-                                          TextButton(onPressed: () => Navigator.pop(confirmCtx, false),
-                                            child: const Text('Annuler')),
-                                          FilledButton(onPressed: () => Navigator.pop(confirmCtx, true),
-                                            child: const Text('Retirer')),
-                                        ],
-                                      ),
-                                    );
-                                    if (confirme != true) return;
-                                    actualiser(() => chargement = true);
-                                    try {
-                                      await api.retirerJoueurEquipeFootball(
-                                        _id, equipeId, j['id'].toString(),
+                              ? Wrap(mainAxisSize: MainAxisSize.min, children: [
+                                  IconButton(
+                                    tooltip: 'Modifier le joueur',
+                                    icon: const Icon(Icons.edit_outlined),
+                                    onPressed: chargement ? null : () async {
+                                      final numero = TextEditingController(text: '${j['numero'] ?? ''}');
+                                      final poste = TextEditingController(text: j['poste']?.toString() ?? '');
+                                      final confirme = await showDialog<bool>(
+                                        context: ctx,
+                                        builder: (editCtx) => AlertDialog(
+                                          title: const Text('Modifier le joueur'),
+                                          content: Column(mainAxisSize: MainAxisSize.min, children: [
+                                            TextField(controller: numero, keyboardType: TextInputType.number,
+                                              decoration: const InputDecoration(labelText: 'Numéro de maillot')),
+                                            TextField(controller: poste,
+                                              decoration: const InputDecoration(labelText: 'Poste')),
+                                          ]),
+                                          actions: [
+                                            TextButton(onPressed: () => Navigator.pop(editCtx, false),
+                                              child: const Text('Annuler')),
+                                            FilledButton(onPressed: () => Navigator.pop(editCtx, true),
+                                              child: const Text('Enregistrer')),
+                                          ],
+                                        ),
                                       );
-                                      joueurs = await api.fetchJoueursEquipeFootball(_id, equipeId);
-                                      _message('Joueur retiré de l’effectif actif.');
-                                      await _charger();
-                                    } catch (e) {
-                                      _message(e is ApiException ? e.message : 'Retrait impossible.');
-                                    } finally {
-                                      actualiser(() => chargement = false);
-                                    }
-                                  },
-                                )
+                                      if (confirme != true) return;
+                                      final n = int.tryParse(numero.text.trim());
+                                      if (n == null || n < 1 || n > 99) {
+                                        _message('Le numéro doit être compris entre 1 et 99.');
+                                        return;
+                                      }
+                                      actualiser(() => chargement = true);
+                                      try {
+                                        await api.modifierJoueurEquipeFootball(
+                                          _id, equipeId, j['id'].toString(),
+                                          numero: n, poste: poste.text.trim(),
+                                        );
+                                        joueurs = await api.fetchJoueursEquipeFootball(_id, equipeId);
+                                        _message('Fiche du joueur mise à jour.');
+                                        await _charger();
+                                      } catch (e) {
+                                        _message(e is ApiException ? e.message : 'Modification impossible.');
+                                      } finally {
+                                        actualiser(() => chargement = false);
+                                      }
+                                    },
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Retirer de l’effectif',
+                                    icon: const Icon(Icons.person_remove_alt_1_outlined),
+                                    onPressed: chargement ? null : () async {
+                                      final confirme = await showDialog<bool>(
+                                        context: ctx,
+                                        builder: (confirmCtx) => AlertDialog(
+                                          title: const Text('Retirer ce joueur ?'),
+                                          content: Text('${j['nom_complet'] ?? 'Ce joueur'} ne sera plus dans l’effectif actif. Ses statistiques et feuilles historiques seront conservées.'),
+                                          actions: [
+                                            TextButton(onPressed: () => Navigator.pop(confirmCtx, false),
+                                              child: const Text('Annuler')),
+                                            FilledButton(onPressed: () => Navigator.pop(confirmCtx, true),
+                                              child: const Text('Retirer')),
+                                          ],
+                                        ),
+                                      );
+                                      if (confirme != true) return;
+                                      actualiser(() => chargement = true);
+                                      try {
+                                        await api.retirerJoueurEquipeFootball(
+                                          _id, equipeId, j['id'].toString(),
+                                        );
+                                        joueurs = await api.fetchJoueursEquipeFootball(_id, equipeId);
+                                        _message('Joueur retiré de l’effectif actif.');
+                                        await _charger();
+                                      } catch (e) {
+                                        _message(e is ApiException ? e.message : 'Retrait impossible.');
+                                      } finally {
+                                        actualiser(() => chargement = false);
+                                      }
+                                    },
+                                  ),
+                                ])
                               : null,
                           onTap: () => _ouvrirStatistiquesJoueurFootball(j),
                         )).toList(),
