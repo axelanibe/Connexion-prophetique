@@ -126,9 +126,15 @@ class _PageCompetitionsState extends State<PageCompetitions> {
         ),
       ),
     );
-    if (ok != true || !mounted) return;
+    if (ok != true || !mounted) {
+      titre.dispose();
+      description.dispose();
+      return;
+    }
     if (titre.text.trim().length < 3) {
       _message(tr('Le titre doit contenir au moins 3 caractères.'));
+      titre.dispose();
+      description.dispose();
       return;
     }
     setState(() => _action = true);
