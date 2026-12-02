@@ -19,9 +19,10 @@
 // relus par Axel, voir le manifeste.
 //
 // JOURNAL : privé, en local seulement, SharedPreferences, jamais
-// envoyé au serveur, jamais publié. 4 catégories, pas 3 : le modèle
+// envoyé au serveur, jamais publié. 5 catégories, pas 3 : le modèle
 // de Claude fusionnait Projets et Orientations en un seul onglet,
-// ici ils sont séparés, à la demande d'Axel. Aucune interprétation
+// ici ils sont séparés, à la demande d'Axel, et les Notes libres
+// (Titre + Note) sont la 5e, lot « tout conforme », 1er déc. 2026.
 // automatique des rêves, jamais.
 import 'dart:convert';
 
@@ -150,15 +151,18 @@ String meditationListenText(DailyMeditation m, String verseText) =>
 
 // ───────────────────────── Journal spirituel ─────────────────────────
 
-/// Catégories, 4, dans l'ordre des onglets : rêves et songes,
-/// projets, orientations et révélations, messages à préparer.
-const List<String> kJournalCategories = ['reves', 'projets', 'orientations', 'messages'];
+/// Catégories, 5, dans l'ordre des onglets : rêves et songes,
+/// projets, orientations et révélations, messages à préparer,
+/// notes libres (Titre + Note), ajoutées par le lot
+/// « tout conforme », 1er déc. 2026.
+const List<String> kJournalCategories = ['reves', 'projets', 'orientations', 'messages', 'libres'];
 
 const Map<String, String> kJournalCategoryLabels = {
-  'reves': 'Rêves et songes',
+  'reves': 'Rêves',
   'projets': 'Projets',
-  'orientations': 'Orientations et révélations',
-  'messages': 'Messages à préparer',
+  'orientations': 'Orientations',
+  'messages': 'Messages',
+  'libres': 'Notes libres',
 };
 
 /// Champs de texte d'une entrée, pour la recherche par mot.
@@ -167,6 +171,7 @@ const Map<String, List<String>> kJournalSearchFields = {
   'projets': ['titre', 'description'],
   'orientations': ['titre', 'description', 'confirme'],
   'messages': ['titre', 'public', 'theme', 'accroche', 'points', 'illustration', 'conclusion'],
+  'libres': ['titre', 'note'],
 };
 
 /// Étapes d'un message, dans l'ordre, pour le bouton Reprendre :
@@ -239,6 +244,7 @@ class SpiritualJournalStore {
     'projets': [],
     'orientations': [],
     'messages': [],
+    'libres': [],
   };
 
   Future<void> load() async {
@@ -346,6 +352,7 @@ class SpiritualJournalStore {
         'projets': data['projets'],
         'orientations': data['orientations'],
         'messages': data['messages'],
+        'libres': data['libres'],
       });
 
   /// Import avec fusion, sans doublon d'id. Accepte le format

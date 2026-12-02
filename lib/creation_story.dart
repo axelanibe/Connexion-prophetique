@@ -1414,7 +1414,7 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
               ),
               label: Text(
                 _enregistrement
-                    ? tr('Arrêter (${_dureeTexte(_dureeAudio)})')
+                    ? tr('Arrêter') + ' (${_dureeTexte(_dureeAudio)})'
                     : _audio == null
                         ? tr('Enregistrer un audio')
                         : tr('Réenregistrer'),

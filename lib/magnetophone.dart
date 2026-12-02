@@ -865,7 +865,10 @@ class _MagnetophonePageState extends State<MagnetophonePage> {
 
   String _nomParDefaut() {
     final maintenant = DateTime.now();
-    return '${tr('Enregistrement')} ${maintenant.day}/${maintenant.month} ${maintenant.hour}:${maintenant.minute.toString().padLeft(2, '0')}';
+    final date = isEn
+        ? '${maintenant.month}/${maintenant.day}'
+        : '${maintenant.day}/${maintenant.month}';
+    return '${tr('Enregistrement')} $date ${maintenant.hour}:${maintenant.minute.toString().padLeft(2, '0')}';
   }
 
   Future<String?> _demanderNom(String titre, String initial) async {
@@ -1027,8 +1030,8 @@ class _MagnetophonePageState extends State<MagnetophonePage> {
       _driveEnCours = false;
       _sauvegardes = sauvegardes;
       _driveMessage = echec > 0
-          ? tr('Sauvegarde terminée, $ok enregistrement(s), $echec en échec.')
-          : tr('Sauvegarde terminée, $ok enregistrement(s).');
+          ? tr('Sauvegarde terminée,') + ' $ok ' + tr('enregistrement(s)') + ', $echec ' + tr('en échec.')
+          : tr('Sauvegarde terminée,') + ' $ok ' + tr('enregistrement(s)') + '.';
     });
   }
 
@@ -1074,7 +1077,7 @@ class _MagnetophonePageState extends State<MagnetophonePage> {
       _driveEnCours = false;
       _driveMessage = ajoutes == 0
           ? tr('Rien de nouveau sur Google Drive.')
-          : tr('$ajoutes enregistrement(s) restauré(s).');
+          : '$ajoutes ' + tr('enregistrement(s) restauré(s).');
     });
     await _charger();
   }
@@ -1355,7 +1358,10 @@ class _MagnetophonePageState extends State<MagnetophonePage> {
   }
 
   String _dateCourte(DateTime date) {
-    return '${date.day}/${date.month}/${date.year} ${date.hour}:${date.minute.toString().padLeft(2, '0')}';
+    final jour = isEn
+        ? '${date.month}/${date.day}/${date.year}'
+        : '${date.day}/${date.month}/${date.year}';
+    return '$jour ${date.hour}:${date.minute.toString().padLeft(2, '0')}';
   }
 
   Widget _carteDrive() {
@@ -1421,7 +1427,7 @@ class _MagnetophonePageState extends State<MagnetophonePage> {
             ),
           ] else ...[
             Text(
-              tr('Compte lié : $_driveCourriel'),
+              tr('Compte lié :') + ' $_driveCourriel',
               style: const TextStyle(fontSize: 13, color: Cp.ink),
             ),
             const SizedBox(height: 4),

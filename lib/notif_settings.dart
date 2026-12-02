@@ -110,7 +110,7 @@ class NotifSettings extends ChangeNotifier {
         _actifs[t] = prefs.getBool('notif_cat_$t') ?? true;
       }
     } catch (_) {
-      // Sans stockage local, tout reste activé en mémoire.
+      // Sans stockage local, les défauts s'appliquent en mémoire.
     }
   }
 

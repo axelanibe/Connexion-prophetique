@@ -84,9 +84,14 @@ DateTime? parseJourIso(String? iso) {
   return d;
 }
 
-/// Libellé d'un jour : « Lundi 23/08/2027 ».
-String libelleJour(DateTime d) =>
-    '${joursSemaineLabels[d.weekday % 7]} ${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+/// Libellé d'un jour : « Lundi 23/08/2027 » en français,
+/// « Monday 08/23/2027 » en anglais.
+String libelleJour(DateTime d) {
+  final jour = tr(joursSemaineLabels[d.weekday % 7]);
+  final jj = d.day.toString().padLeft(2, '0');
+  final mm = d.month.toString().padLeft(2, '0');
+  return isEn ? '$jour $mm/$jj/${d.year}' : '$jour $jj/$mm/${d.year}';
+}
 
 /// Dimanche de la semaine d'un jour.
 DateTime dimancheDeSemaine(DateTime d) => d.subtract(Duration(days: d.weekday % 7));
@@ -209,7 +214,7 @@ class _ChronogrammePageState extends State<ChronogrammePage> {
       builder: (ctx) => AlertDialog(
         title: Text(tr('Appliquer le modèle ?')),
         content: Text(
-          tr('Le programme du Word, dimanche à samedi, 5 h à 23 h, sera ajouté pour la semaine du ${jourIso(dimanche)}. Les créneaux déjà saisis sont gardés.'),
+          tr('Le programme du Word, dimanche à samedi, 5 h à 23 h, sera ajouté pour la semaine du') + ' ${jourIso(dimanche)}. ' + tr('Les créneaux déjà saisis sont gardés.'),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Annuler'))),
@@ -221,7 +226,7 @@ class _ChronogrammePageState extends State<ChronogrammePage> {
     try {
       final res = await api.appliquerModeleChronogramme(widget.camp.serverId, jourIso(dimanche));
       if (!mounted) return;
-      _message(context, tr('${res['inserees'] ?? 0} créneaux ajoutés.'));
+      _message(context, '${res['inserees'] ?? 0} ' + tr('créneaux ajoutés.'));
       _charger();
     } catch (e) {
       if (!mounted) return;
@@ -936,7 +941,7 @@ class _CellulesPageState extends State<CellulesPage> {
                   value: jourSemaine,
                   decoration: InputDecoration(labelText: tr('Jour de la semaine')),
                   items: [
-                    for (var i = 0; i < 7; i++) DropdownMenuItem(value: i, child: Text(joursSemaineLabels[i])),
+                    for (var i = 0; i < 7; i++) DropdownMenuItem(value: i, child: Text(tr(joursSemaineLabels[i]))),
                   ],
                   onChanged: (v) => setS(() => jourSemaine = v ?? jourSemaine),
                 ),

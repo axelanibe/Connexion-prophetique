@@ -756,8 +756,8 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
                           icon: const Icon(Icons.favorite_outline, size: 20),
                           label: Text(
                             _aiJePrie
-                                ? tr('Tu as prié${_compteurPrieres == null ? '' : ' · $_compteurPrieres'}')
-                                : tr('Prier avec l’auteur${_compteurPrieres == null ? '' : ' · $_compteurPrieres'}'),
+                                ? tr('Tu as prié') + (_compteurPrieres == null ? '' : ' · $_compteurPrieres')
+                                : tr('Prier avec l’auteur') + (_compteurPrieres == null ? '' : ' · $_compteurPrieres'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),

@@ -119,7 +119,7 @@ class _VerificationEmailPageState extends State<VerificationEmailPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              tr('Un code à 6 chiffres a été envoyé à ${widget.email}. Saisissez-le pour terminer votre inscription.'),
+              tr('Un code à 6 chiffres a été envoyé à') + ' ${widget.email}. ' + tr('Saisissez-le pour terminer votre inscription.'),
             ),
             const SizedBox(height: 16),
             _ChampCode(controleur: _code, intitule: tr('Code de vérification')),
