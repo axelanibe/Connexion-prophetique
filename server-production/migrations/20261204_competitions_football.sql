@@ -13,6 +13,8 @@ CREATE TABLE IF NOT EXISTS competition_football_equipes (
   CONSTRAINT uq_competition_football_equipe_nom UNIQUE (competition_id, nom),
   CONSTRAINT uq_competition_football_equipe_comp_id UNIQUE (competition_id, id)
 );
+CREATE UNIQUE INDEX IF NOT EXISTS ux_competition_football_equipe_nom
+  ON competition_football_equipes (competition_id, lower(nom));
 CREATE UNIQUE INDEX IF NOT EXISTS ux_competition_football_equipe_code
   ON competition_football_equipes (competition_id, code) WHERE code IS NOT NULL;
 
@@ -37,6 +39,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_competition_football_joueur_actif
   ON competition_football_joueurs (competition_id, membre_id) WHERE actif;
 CREATE UNIQUE INDEX IF NOT EXISTS ux_competition_football_numero_actif
   ON competition_football_joueurs (equipe_id, numero) WHERE actif;
+CREATE UNIQUE INDEX IF NOT EXISTS ux_competition_football_joueur_scope
+  ON competition_football_joueurs (competition_id, equipe_id, id);
 CREATE INDEX IF NOT EXISTS ix_competition_football_joueurs_effectif
   ON competition_football_joueurs (competition_id, equipe_id, actif, numero);
 
@@ -47,7 +51,7 @@ CREATE TABLE IF NOT EXISTS competition_football_matchs (
   equipe_exterieur_id uuid NOT NULL,
   journee integer NOT NULL DEFAULT 1 CHECK (journee BETWEEN 1 AND 100),
   date_prevue timestamptz,
-  lieu text NOT NULL DEFAULT '' CHECK (length(lieu) <= 160),
+  lieu text CHECK (lieu IS NULL OR length(lieu) <= 160),
   statut text NOT NULL DEFAULT 'planifie'
     CHECK (statut IN ('planifie', 'soumis', 'conteste', 'valide')),
   score_domicile integer CHECK (score_domicile BETWEEN 0 AND 99),
@@ -71,8 +75,14 @@ CREATE TABLE IF NOT EXISTS competition_football_matchs (
   CONSTRAINT ck_competition_football_score_pair
     CHECK ((score_domicile IS NULL AND score_exterieur IS NULL)
         OR (score_domicile IS NOT NULL AND score_exterieur IS NOT NULL)),
+  CONSTRAINT ck_competition_football_statut_score CHECK (
+    (statut = 'planifie' AND score_domicile IS NULL AND score_exterieur IS NULL)
+    OR (statut IN ('soumis', 'valide', 'conteste') AND score_domicile IS NOT NULL AND score_exterieur IS NOT NULL)
+  ),
   CONSTRAINT uq_competition_football_match_comp_id UNIQUE (competition_id, id)
 );
+CREATE UNIQUE INDEX IF NOT EXISTS ux_competition_football_match_scope
+  ON competition_football_matchs (competition_id, id);
 CREATE INDEX IF NOT EXISTS ix_competition_football_matchs_calendrier
   ON competition_football_matchs (competition_id, journee, date_prevue, cree_le);
 
@@ -95,7 +105,7 @@ CREATE TABLE IF NOT EXISTS competition_football_feuilles_match (
     FOREIGN KEY (competition_id, equipe_id, joueur_id)
     REFERENCES competition_football_joueurs (competition_id, equipe_id, id) ON DELETE RESTRICT,
   CONSTRAINT uq_competition_football_feuille_joueur
-    UNIQUE (match_id, equipe_id, joueur_id)
+    UNIQUE (match_id, joueur_id)
 );
 CREATE INDEX IF NOT EXISTS ix_competition_football_feuille_match
   ON competition_football_feuilles_match (competition_id, match_id, equipe_id);
@@ -125,7 +135,7 @@ CREATE TABLE IF NOT EXISTS competition_football_evenements (
     FOREIGN KEY (competition_id, equipe_id, joueur_remplace_id)
     REFERENCES competition_football_joueurs (competition_id, equipe_id, id) ON DELETE RESTRICT,
   CONSTRAINT ck_competition_football_remplacement
-    CHECK ((type = 'remplacement' AND joueur_remplace_id IS NOT NULL)
+    CHECK ((type = 'remplacement' AND joueur_remplace_id IS NOT NULL AND joueur_id <> joueur_remplace_id)
         OR (type <> 'remplacement' AND joueur_remplace_id IS NULL))
 );
 CREATE INDEX IF NOT EXISTS ix_competition_football_evenements_match
