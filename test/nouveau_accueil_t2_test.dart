@@ -110,7 +110,7 @@ void main() {
       expect(find.text('Commencer'), findsOneWidget);
       expect(find.text('Quiz 1 sur 3'), findsOneWidget);
       expect(find.text('Accès rapides'), findsOneWidget);
-      for (final tuile in ['Structure', 'Témoignages', 'Cotisations', 'Parole vivante']) {
+      for (final tuile in ['Structure', 'Chaîne de prière', 'Cotisations', 'Parole vivante']) {
         expect(find.text(tuile), findsOneWidget);
       }
       // T20 : aucune tuile Librairie sur l'accueil, la Librairie

@@ -21,7 +21,9 @@ class FauxConnexionSalve implements ServiceConnexion {
                 message: 'ta cotisation de décembre est ouverte.',
                 lue: true,
                 creeLe:
-                    DateTime.now().subtract(const Duration(days: 1, hours: 2)),
+                    // Hier, à la même heure : 26 h tombait avant-hier
+                    // entre 00 h et 02 h et cassait le groupe « Hier ».
+                    DateTime.now().subtract(const Duration(days: 1)),
               ),
             ];
 

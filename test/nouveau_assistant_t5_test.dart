@@ -5,16 +5,35 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:connexion_prophetique/messagerie.dart';
 import 'package:connexion_prophetique/nouveau/modeles_assistant.dart';
 import 'package:connexion_prophetique/nouveau/page_assistant.dart';
 import 'package:connexion_prophetique/nouveau/service_assistant.dart';
 
 class _FauxServiceAssistant implements ServiceAssistant {
   final sujetsEnvoyes = <String>[];
+  final filsOuverts = <String>[];
+  ConversationMessagerie? filARenvoyer;
+  bool ouvrirFilEchoue = false;
 
   @override
   Future<void> envoyerSujetPriere(String sujet) async {
     sujetsEnvoyes.add(sujet);
+  }
+
+  @override
+  Future<ConversationMessagerie> ouvrirFilAide(
+      String messageInitial) async {
+    filsOuverts.add(messageInitial);
+    if (ouvrirFilEchoue) throw Exception('test');
+    return filARenvoyer ??
+        const ConversationMessagerie(
+          id: 'fil-test',
+          type: 'aide',
+          title: 'Aide : Problème',
+          aideStatut: 'ouvert',
+          aideMotif: 'probleme',
+        );
   }
 }
 
@@ -205,6 +224,24 @@ void main() {
     await _pomper(tester);
     await tester.tap(find.byKey(const ValueKey('fermerAssistant')));
     expect(ferme, isTrue);
+  });
+
+  testWidgets('T5 : structure, fil aide demandé, repli en échec',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final service = _FauxServiceAssistant()..ouvrirFilEchoue = true;
+    await _ouvrirAssistant(tester, service: service);
+    await tester.tap(find.byKey(const ValueKey('sujet-structure')));
+    await _pomper(tester);
+    expect(service.filsOuverts, ['Parler à la structure']);
+    // Repli corrigé le 2 déc. 2026 : l'ancienne réponse figée
+    // vers la Messagerie ne s'affiche plus, un message
+    // d'erreur la remplace.
+    expect(find.textContaining('en haut de la liste'), findsNothing);
+    expect(find.textContaining('pas pu ouvrir la discussion'),
+        findsOneWidget);
   });
 
   test('T5 : six sujets, recherche sans accents', () {

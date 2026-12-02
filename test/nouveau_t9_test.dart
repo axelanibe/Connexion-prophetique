@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:connexion_prophetique/app_models.dart';
+import 'package:connexion_prophetique/i18n.dart';
 import 'package:connexion_prophetique/nouveau/modeles_t18.dart';
 import 'package:connexion_prophetique/nouveau/modeles_t9.dart';
 import 'package:connexion_prophetique/nouveau/page_abonnement.dart';
@@ -325,17 +326,40 @@ void main() {
 
   testWidgets('suivi, demandes, parrain et envoi', (tester) async {
     final service = _FauxServiceT9();
-    await tester.pumpWidget(
-        MaterialApp(home: Scaffold(body: PageSuivi(service: service))));
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: PageParrainagePrieres(service: service))));
     await tester.pumpAndSettle();
+    expect(find.text('Filiation spirituelle'), findsOneWidget);
+    expect(find.text('Mon parrain'), findsOneWidget);
+    expect(find.text('Mes filleuls'), findsOneWidget);
+    expect(find.text('1 membre suivi'), findsOneWidget);
     expect(find.text('Prier pour ma famille'), findsOneWidget);
     expect(find.text('En cours'), findsOneWidget);
+    expect(find.text("Reçue par l'intercession"), findsOneWidget);
     expect(find.text('Parrain Exemple'), findsOneWidget);
-    expect(find.text('Filleul Exemple'), findsOneWidget);
+    expect(find.text('Nouvelle demande de prière'), findsOneWidget);
+    expect(find.text('MES DEMANDES DE PRIÈRE'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Nouvelle demande exemple');
     await tester.tap(find.text('Envoyer'));
     await tester.pumpAndSettle();
     expect(find.text('Nouvelle demande exemple'), findsOneWidget);
+  });
+
+  testWidgets('suivi, en anglais, filiation et demandes traduites',
+      (tester) async {
+    setCurrentLang('en');
+    addTearDown(() => setCurrentLang('fr'));
+    final service = _FauxServiceT9();
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: PageParrainagePrieres(service: service))));
+    await tester.pumpAndSettle();
+    expect(find.text('Spiritual filiation'), findsOneWidget);
+    expect(find.text('My mentor'), findsOneWidget);
+    expect(find.text('My mentees'), findsOneWidget);
+    expect(find.text('1 member followed'), findsOneWidget);
+    expect(find.text('New prayer request'), findsOneWidget);
+    expect(find.text('MY PRAYER REQUESTS'), findsOneWidget);
+    expect(find.text('Received by the intercession'), findsOneWidget);
   });
 
   testWidgets('opportunité, filtres pays et type', (tester) async {
@@ -461,6 +485,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Demande exemple'), findsOneWidget);
+    // Titre de section bleu nuit, casse normale, maquette
+    // 1er déc. 2026.
     expect(find.text('Demandes de prière à suivre'), findsOneWidget);
   });
 }

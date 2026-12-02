@@ -134,54 +134,25 @@ void main() {
       );
       await tester.tap(find.byIcon(LucideIcons.settings));
       await tester.pumpAndSettle();
-      // « Supprimer son compte » est dans l'onglet Sécurité,
-      // item 6 : trois onglets, Apparence, Notifications,
-      // Sécurité.
+      // La sécurité est dans l'onglet Sécurité : trois onglets,
+      // Apparence, Notifications, Sécurité.
       await tester.tap(find.text('Sécurité'));
       await tester.pumpAndSettle();
     }
 
-    // « Supprimer son compte » est en bas de la page : défiler
-    // avant de toucher, sinon le toucher rate hors écran.
-    Future<void> toucherSupprimer(WidgetTester tester) async {
-      await tester.scrollUntilVisible(
-        find.text('Supprimer son compte'),
-        100,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('Supprimer son compte'));
-      await tester.pumpAndSettle();
-    }
-
-    testWidgets('Paramètres : suppression en deux temps', (tester) async {
-      var suppressions = 0;
-      await _pomper(tester, onSupprimer: () => suppressions++);
+    // Maquette Paramètres, 1er déc. 2026 : la sécurité est en
+    // lignes fixes, sans suppression de compte.
+    testWidgets('Paramètres : sécurité, maquette, sans suppression',
+        (tester) async {
+      await _pomper(tester);
       await _ouvrirTiroir(tester);
       await ouvrirParametres(tester);
       await tester.pumpAndSettle();
-      expect(find.text('Supprimer son compte'), findsOneWidget);
-      await toucherSupprimer(tester);
-      expect(find.text('Supprimer ton compte ?'), findsOneWidget);
-      expect(suppressions, 0);
-      await tester.tap(find.text('Continuer'));
-      await tester.pumpAndSettle();
-      expect(find.text('Confirmer la suppression'), findsOneWidget);
-      expect(suppressions, 0);
-      await tester.tap(find.text('Oui, supprimer mon compte'));
-      await tester.pumpAndSettle();
-      expect(suppressions, 1);
-    });
-
-    testWidgets('Paramètres : annuler au premier temps ne supprime pas', (tester) async {
-      var suppressions = 0;
-      await _pomper(tester, onSupprimer: () => suppressions++);
-      await _ouvrirTiroir(tester);
-      await ouvrirParametres(tester);
-      await toucherSupprimer(tester);
-      await tester.tap(find.text('Annuler'));
-      await tester.pumpAndSettle();
-      expect(find.text('Supprimer ton compte ?'), findsNothing);
-      expect(suppressions, 0);
+      expect(find.text('Sauvegarde des données'), findsOneWidget);
+      expect(find.text('Appareils connectés'), findsOneWidget);
+      expect(find.text('Zone sensible'), findsOneWidget);
+      expect(find.text('Vider le cache local'), findsOneWidget);
+      expect(find.text('Supprimer son compte'), findsNothing);
     });
 
     testWidgets('cloche et photo ouvrent Notifications et Mon profil', (tester) async {

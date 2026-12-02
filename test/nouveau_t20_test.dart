@@ -94,10 +94,6 @@ Future<void> _pomperAccueil(
   bool quizEstAdmin = false,
   VoidCallback? onAjouterQuestionQuiz,
   VoidCallback? onGererQuestionsQuiz,
-  bool cotisationChargee = false,
-  bool cotisationPayee = false,
-  bool cotisationEnAttente = false,
-  VoidCallback? onPayerCotisation,
   VoidCallback? onVoirCamps,
   VoidCallback? onPartager,
 }) async {
@@ -113,10 +109,6 @@ Future<void> _pomperAccueil(
         quizEstAdmin: quizEstAdmin,
         onAjouterQuestionQuiz: onAjouterQuestionQuiz,
         onGererQuestionsQuiz: onGererQuestionsQuiz,
-        cotisationChargee: cotisationChargee,
-        cotisationPayee: cotisationPayee,
-        cotisationEnAttente: cotisationEnAttente,
-        onPayerCotisation: onPayerCotisation,
         onVoirCamps: onVoirCamps,
         onPartager: onPartager,
         bandeStories: const SizedBox.shrink(),
@@ -157,7 +149,7 @@ void main() {
       expect(find.text('Accès rapides'), findsOneWidget);
       for (final tuile in [
         'Structure',
-        'Témoignages',
+        'Chaîne de prière',
         'Cotisations',
         'Parole vivante',
       ]) {
@@ -169,51 +161,31 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('cotisation à régler : bouton or, appel du paiement',
+    testWidgets('cotisation à régler : plus de carte sur l’accueil',
         (tester) async {
-      var paiements = 0;
-      await _pomperAccueil(
-        tester,
-        cotisationChargee: true,
-        onPayerCotisation: () => paiements++,
-      );
-      expect(find.textContaining('à régler'), findsOneWidget);
-      expect(
-        find.text('Payer ma cotisation : 1 000 FCFA'),
-        findsOneWidget,
-      );
-      await tester.ensureVisible(
-        find.text('Payer ma cotisation : 1 000 FCFA'),
-      );
-      await tester.tap(find.text('Payer ma cotisation : 1 000 FCFA'));
-      await tester.pump();
-      expect(paiements, 1);
+      await _pomperAccueil(tester);
+      // Carte retirée le 2 déc. 2026, le rappel part dans le
+      // chatbox, l'accueil ne montre plus ni bouton ni pastille.
+      expect(find.text('Régler ma cotisation'), findsNothing);
+      expect(find.textContaining('À régler'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
     testWidgets('cotisation payée : rien ne s’affiche',
         (tester) async {
-      await _pomperAccueil(
-        tester,
-        cotisationChargee: true,
-        cotisationPayee: true,
-      );
+      await _pomperAccueil(tester);
       // Correction de suivi, 27 nov. 2026 : quand la cotisation
       // est payée, rien ne s'affiche sur l'accueil.
       expect(find.textContaining('payée'), findsNothing);
-      expect(find.text('Payer ma cotisation : 1 000 FCFA'), findsNothing);
+      expect(find.text('Régler ma cotisation'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('cotisation en attente : libellé en attente',
+    testWidgets('cotisation en attente : rien ne s’affiche',
         (tester) async {
-      await _pomperAccueil(
-        tester,
-        cotisationChargee: true,
-        cotisationEnAttente: true,
-      );
-      expect(find.textContaining('en attente de validation'), findsOneWidget);
-      expect(find.text('Payer ma cotisation : 1 000 FCFA'), findsNothing);
+      await _pomperAccueil(tester);
+      expect(find.textContaining('En attente'), findsNothing);
+      expect(find.text('Régler ma cotisation'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 

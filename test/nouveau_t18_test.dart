@@ -4,11 +4,9 @@
 // sont des exemples de test, jamais de vraies données.
 import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
 
 import 'package:connexion_prophetique/nouveau/modeles_t14.dart';
@@ -51,36 +49,6 @@ class _FauxSharePlatform extends SharePlatform {
   @override
   Future<ShareResult> share(ShareParams params) async =>
       const ShareResult('', ShareResultStatus.success);
-}
-
-/// Sélecteur de fichier simulé : renvoie un PDF de 3 octets.
-class _FauxFilePicker extends FilePicker {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-
-  @override
-  Future<FilePickerResult?> pickFiles({
-    FileType type = FileType.any,
-    List<String>? allowedExtensions,
-    String? dialogTitle,
-    String? initialDirectory,
-    Function(FilePickerStatus)? onFileLoading,
-    bool? allowCompression = true,
-    bool allowMultiple = false,
-    bool? withData = false,
-    int compressionQuality = 30,
-    bool? withReadStream = false,
-    bool lockParentWindow = false,
-    bool readSequential = false,
-  }) async {
-    return FilePickerResult([
-      PlatformFile(
-        name: 'doc.pdf',
-        size: 3,
-        bytes: Uint8List.fromList([1, 2, 3]),
-      ),
-    ]);
-  }
 }
 
 class FauxServiceT18 implements ServiceT18 {
@@ -130,6 +98,40 @@ class FauxServiceT18 implements ServiceT18 {
       true;
 
   @override
+  Future<bool> refuserPaiement(String id, {String? motif}) async => true;
+
+  @override
+  Future<bool> reintegrerPaiement(String id) async => true;
+
+  @override
+  Future<Map<String, dynamic>?> toutValiderPaiements() async =>
+      {'valides': 0, 'total': 0, 'echecs': []};
+
+  @override
+  Future<FicheCampEspeces?> resoudreCampEspeces(
+    String code, {
+    String? evenementId,
+  }) async =>
+      null;
+
+  @override
+  Future<Map<String, dynamic>?> encaisserCampEspeces({
+    required String code,
+    String? evenementId,
+    required bool total,
+  }) async =>
+      null;
+
+  @override
+  Future<Map<String, dynamic>?> encaisserCarteEspeces(
+    String matricule,
+  ) async =>
+      null;
+
+  @override
+  Future<List<int>> telechargerRecu(String reference) async => [];
+
+  @override
   Map<String, dynamic> totauxPaiements = const {};
 
   @override
@@ -163,6 +165,7 @@ class FauxServiceT18 implements ServiceT18 {
     String? audience,
     DateTime? dateEvenement,
     String? lieuEvenement,
+    bool? inscriptionEnLigne,
     bool? notifier,
   }) async =>
       true;
@@ -175,6 +178,13 @@ class FauxServiceT18 implements ServiceT18 {
     String? lienAudio,
     String? etablissementId,
     DateTime? programmeeLe,
+    String? categorie,
+    String? audience,
+    bool? epingle,
+    bool? brouillon,
+    bool? notifier,
+    String? orateur,
+    String? duree,
   }) async =>
       true;
 
@@ -185,11 +195,22 @@ class FauxServiceT18 implements ServiceT18 {
     required String lienVideo,
     String? etablissementId,
     DateTime? programmeeLe,
+    String? miniatureId,
+    String? categorie,
+    String? audience,
+    bool? epingle,
+    bool? brouillon,
+    bool? notifier,
   }) async =>
       true;
 
   @override
-  Future<String?> televerserAudio(List<int> octets, String nomFichier) async => null;
+  Future<String?> televerserAudio(List<int> octets, String nomFichier) async =>
+      null;
+
+  @override
+  Future<String?> televerserVideo(List<int> octets, String nomFichier) async =>
+      null;
 
   @override
   Future<bool> modifierActualite(
@@ -199,11 +220,54 @@ class FauxServiceT18 implements ServiceT18 {
     DateTime? programmeeLe,
     bool annulerProgrammation = false,
     bool? brouillon,
-  }) async =>
-      true;
+    String? categorie,
+    String? audience,
+    bool? epingle,
+    bool? notifier,
+    DateTime? dateEvenement,
+    String? lieuEvenement,
+    String? imageId,
+  }) async {
+    // Mise à jour en place, maquette 1er déc. 2026 : la liste
+    // reflète la modification sans rechargement.
+    final index = actualitesAdmin.indexWhere((a) => a.id == id);
+    if (index < 0) return true;
+    final a = actualitesAdmin[index];
+    actualitesAdmin = [
+      for (var i = 0; i < actualitesAdmin.length; i++)
+        if (i == index)
+          ActualiteAdmin(
+            id: a.id,
+            titre: titre ?? a.titre,
+            texte: texte ?? a.texte,
+            etablissementId: a.etablissementId,
+            imageId: imageId ?? a.imageId,
+            publieeLe: a.publieeLe,
+            programmeeLe: annulerProgrammation
+                ? null
+                : (programmeeLe ?? a.programmeeLe),
+            categorie: categorie ?? a.categorie,
+            epingle: epingle ?? a.epingle,
+            brouillon: brouillon ?? a.brouillon,
+            audience: audience ?? a.audience,
+            dateEvenement: dateEvenement ?? a.dateEvenement,
+            lieuEvenement: lieuEvenement ?? a.lieuEvenement,
+            notifier: notifier ?? a.notifier,
+          )
+        else
+          actualitesAdmin[i],
+    ];
+    return true;
+  }
 
   @override
-  Future<bool> supprimerActualite(String id) async => true;
+  Future<bool> supprimerActualite(String id) async {
+    actualitesAdmin = [
+      for (final a in actualitesAdmin)
+        if (a.id != id) a,
+    ];
+    return true;
+  }
 
   @override
   List<EvenementAdmin> evenements = const [];
@@ -773,8 +837,7 @@ class FauxServiceT18 implements ServiceT18 {
       true;
 
   @override
-  Future<bool> retirerMatiereSuivi(
-          String suiviId, String matiereId) async =>
+  Future<bool> retirerMatiereSuivi(String suiviId, String matiereId) async =>
       true;
 
   @override
@@ -787,13 +850,11 @@ class FauxServiceT18 implements ServiceT18 {
       true;
 
   @override
-  Future<bool> retirerAbsenceSuivi(
-          String suiviId, String absenceId) async =>
+  Future<bool> retirerAbsenceSuivi(String suiviId, String absenceId) async =>
       true;
 
   @override
-  Future<List<NoteDevoir>> chargerNotesSuivi(String suiviId) async =>
-      const [];
+  Future<List<NoteDevoir>> chargerNotesSuivi(String suiviId) async => const [];
 
   @override
   Future<bool> enregistrerNoteSuivi(
@@ -801,8 +862,7 @@ class FauxServiceT18 implements ServiceT18 {
       true;
 
   @override
-  Future<bool> retirerNoteSuivi(String suiviId, String noteId) async =>
-      true;
+  Future<bool> retirerNoteSuivi(String suiviId, String noteId) async => true;
 
   @override
   List<PlanningResponsable> plannings = const [];
@@ -918,6 +978,29 @@ void main() {
       expect(c.nbVotes, 7);
     });
 
+    test('EvenementAdmin lit date_fin, dates_texte et image_id', () {
+      final e = EvenementAdmin.depuisJson({
+        'id': 'ev1',
+        'nom': 'KAIROS 2027',
+        'date_debut': '2027-08-22',
+        'date_fin': '2027-08-28',
+        'dates_texte': '22 au 28 Août 2027',
+        'image_id': 'img-1',
+        'lieu': 'Bonoua',
+        'tarif_fcfa': 15000,
+        'inscrits': 3,
+        'est_kairos': true,
+      });
+      expect(e.dateDebut, DateTime(2027, 8, 22));
+      expect(e.dateFin, DateTime(2027, 8, 28));
+      expect(e.datesTexte, '22 au 28 Août 2027');
+      expect(e.imageId, 'img-1');
+      final vide = EvenementAdmin.depuisJson({'id': 'ev2', 'nom': 'Test'});
+      expect(vide.dateFin, isNull);
+      expect(vide.datesTexte, '');
+      expect(vide.imageId, isNull);
+    });
+
     test('EtablissementAdmin compteurs', () {
       const e = EtablissementAdmin(
         id: 'e1',
@@ -942,7 +1025,7 @@ void main() {
   });
 
   group('T18 Espace structure', () {
-    testWidgets('section En chiffres en haut, 3 actions', (tester) async {
+    testWidgets('section Tableau de Bord en haut, 3 actions', (tester) async {
       await telephone(tester);
       final serviceT18 = FauxServiceT18();
       await tester.pumpWidget(
@@ -958,7 +1041,8 @@ void main() {
       await tester.pumpAndSettle();
       // Correction de suivi, 27 nov. 2026 : les chiffres sont
       // en haut de l'Espace structure, et seulement ici.
-      expect(find.text('En chiffres'), findsOneWidget);
+      // Maquette 1er déc. 2026 : Tableau de Bord, pas En chiffres.
+      expect(find.text('Tableau de Bord'), findsOneWidget);
       expect(find.text('128'), findsOneWidget);
       expect(find.text('Membres inscrits'), findsOneWidget);
       // Point 6, salve 28 nov. 2026 : Valider les paiements
@@ -966,13 +1050,22 @@ void main() {
       // la Comptabilité seule.
       expect(find.text('Valider les paiements'), findsNothing);
       await voir(tester, 'Comptabilité');
-      await voir(tester, 'Gérer les membres');
+      await voir(tester, 'Membres');
       // Point 7, salve 28 nov. 2026 : une seule entrée
       // Actualités, le bouton Publier vit dans la liste.
-      expect(find.text('Publier une actualité'), findsNothing);
+      // Maquette appliquée, 29 nov. 2026 : l'action rapide
+      // « Publier » est aussi en haut, comme sur l'accueil
+      // admin, ce n'est pas une entrée de plus. Maquette
+      // 1er déc. 2026 : libellés d'un mot, Membres, Publier,
+      // Scanner, les trois sur une ligne.
+      expect(find.text('Publier'), findsOneWidget);
+      await voir(tester, 'Scanner');
       await voir(tester, 'Actualités');
       await tester.tap(find.text('Actualités'));
       await tester.pumpAndSettle();
+      // La page poussée a son propre bouton « Publier une
+      // actualité ». La tuile « Publier » de la page dessous
+      // n'est plus visible une fois la page poussée.
       expect(find.text('Publier une actualité'), findsOneWidget);
     });
 
@@ -1010,10 +1103,23 @@ void main() {
         'Département scolaire',
         'Tremplin professionnel',
         'Planning des responsables',
-        'Réglages des notifications',
+        // Maquette 1er déc. 2026 : Nos établissements sort de
+        // Gouvernance, 7 lignes restent.
+        // Paramètres hors de l'espace administrateur, 29 nov. 2026 :
+        // sa place est dans le tiroir, et « Réglages des
+        // notifications » faisait double emploi avec l'onglet
+        // Notifications des Paramètres.
       ]) {
         await voir(tester, entree);
       }
+      // Bas de la liste : les deux entrées retirées n'y sont plus.
+      final liste = find.byType(ListView).first;
+      for (var i = 0; i < 30; i++) {
+        await tester.drag(liste, const Offset(0, -400));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Paramètres'), findsNothing);
+      expect(find.text('Réglages des notifications'), findsNothing);
       expect(find.text('Prochain camp'), findsNothing);
       expect(find.text('Inscriptions au camp'), findsNothing);
       expect(find.text('Badges du camp'), findsNothing);
@@ -1058,7 +1164,8 @@ void main() {
   });
 
   group('T18 établissements', () {
-    testWidgets('cartes avec compteurs et badge du mien', (tester) async {
+    testWidgets('lignes dans une carte, compteurs et pastille du mien',
+        (tester) async {
       await telephone(tester);
       await tester.pumpWidget(
         MaterialApp(
@@ -1073,15 +1180,22 @@ void main() {
         find.text(
           'Chaque établissement a ses activités, événements et actualités.',
         ),
-        findsOneWidget,
+        findsNothing,
       );
+      expect(find.text('Ajouter un établissement'), findsNothing);
+      expect(find.text('Voir les activités'), findsNothing);
       expect(find.text('Groupe Scolaire Test'), findsOneWidget);
       expect(find.text('Collège Test'), findsOneWidget);
       expect(
         find.text('2 activités · 1 événement · 3 actualités'),
         findsOneWidget,
       );
-      expect(find.text('MON ÉTABLISSEMENT'), findsOneWidget);
+      // La puce de filtre et la pastille de la ligne portent le
+      // même libellé.
+      expect(find.text('Mon établissement'), findsNWidgets(2));
+      expect(find.text('MON ÉTABLISSEMENT'), findsNothing);
+      // Un bouton Renommer par ligne, y compris Structure (Tous).
+      expect(find.text('Renommer'), findsNWidgets(3));
       await voir(tester, 'Structure (tous)');
     });
   });
@@ -1346,7 +1460,8 @@ void main() {
   });
 
   group('Correctif global documents et exports', () {
-    testWidgets('documents, le choix de fichier est proposé', (tester) async {
+    testWidgets('documents, aucun formulaire de publication, vide en carte',
+        (tester) async {
       await telephone(tester);
       await tester.pumpWidget(
         MaterialApp(
@@ -1356,36 +1471,40 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Choisir un fichier'), findsOneWidget);
-      expect(find.text('Lien (facultatif)'), findsOneWidget);
+      // Maquette, 1er déc. 2026 : titre de section puis état vide
+      // en carte, sans formulaire. Le retrait supprime le moyen de
+      // publier un document depuis cet écran.
+      expect(find.text('DOCUMENTS'), findsOneWidget);
+      expect(find.text('Aucun document pour le moment.'), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.text('Aucun document pour le moment.'),
+          matching: find.byType(Card),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Titre du document'), findsNothing);
+      expect(find.text('Lien (facultatif)'), findsNothing);
+      expect(find.text('Choisir un fichier'), findsNothing);
+      expect(find.text('Publier le document'), findsNothing);
     });
 
-    testWidgets('documents, fichier choisi puis publié', (tester) async {
-      // La plateforme n'est pas enregistrée en test : on pose le
-      // faux directement, sans lire la précédente.
-      FilePicker.platform = _FauxFilePicker();
+    testWidgets('documents, un document listé avec suppression',
+        (tester) async {
       await telephone(tester);
       final service = FauxServiceT18();
+      service.documents = const [
+        DocumentStructure(id: 'd1', titre: 'Règlement intérieur'),
+      ];
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(body: PageDocumentsAdmin(service: service)),
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Choisir un fichier'));
-      await tester.pumpAndSettle();
-      expect(find.text('doc.pdf'), findsOneWidget);
-      await tester.enterText(
-        find.byWidgetPredicate(
-          (w) =>
-              w is TextField && w.decoration?.labelText == 'Titre du document',
-        ),
-        'Règlement intérieur',
-      );
-      await tester.tap(find.text('Publier le document'));
-      await tester.pumpAndSettle();
-      expect(service.dernierFichierTeleverse, 'doc.pdf');
-      expect(find.text('Document publié.'), findsOneWidget);
+      expect(find.text('Règlement intérieur'), findsOneWidget);
+      expect(find.text('Aucun document pour le moment.'), findsNothing);
+      expect(find.byIcon(Icons.delete_outlined), findsOneWidget);
     });
 
     testWidgets('exports, Excel choisi puis téléchargé', (tester) async {
@@ -1493,6 +1612,191 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Créneau ajouté.'), findsOneWidget);
       expect(find.text('Louange'), findsOneWidget);
+    });
+  });
+
+  group('Studio Publier, maquette 1er déc. 2026', () {
+    Future<void> ouvrirStudio(WidgetTester tester) async {
+      await telephone(tester);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PagePublierActualite(service: FauxServiceT18()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> choisirFormat(WidgetTester tester, String format) async {
+      await tester.tap(find.text('Choisir'));
+      await tester.pumpAndSettle();
+      expect(find.text('Choisir un format'), findsOneWidget);
+      // Le bouton derrière montre déjà le format courant quand
+      // on choisit une deuxième fois : plusieurs occurrences.
+      expect(find.text('Actualité texte'), findsWidgets);
+      expect(find.text('Message audio'), findsWidgets);
+      expect(find.text('Capsule vidéo'), findsWidgets);
+      expect(find.text('Événement'), findsWidgets);
+      await tester.tap(find.text(format).last);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('format par tiroir, pas d’onglets segmentés', (tester) async {
+      await ouvrirStudio(tester);
+      expect(find.byType(SegmentedButton<String>), findsNothing);
+      expect(find.text('Actualité texte'), findsOneWidget);
+      expect(find.text('Choisir'), findsOneWidget);
+      await choisirFormat(tester, 'Message audio');
+      expect(find.text('Message audio'), findsOneWidget);
+    });
+
+    testWidgets('audio : enregistrer, durée, orateur, champs communs, voir',
+        (tester) async {
+      await ouvrirStudio(tester);
+      await choisirFormat(tester, 'Message audio');
+      await voir(tester, 'Importer audio');
+      expect(find.text('Enregistrer'), findsOneWidget);
+      expect(find.text('Durée'), findsOneWidget);
+      expect(find.text('Orateur'), findsOneWidget);
+      await voir(tester, 'Catégorie');
+      expect(find.text('Audience'), findsOneWidget);
+      await voir(tester, 'Épingler');
+      await voir(tester, 'Notification push');
+      await voir(tester, 'Voir');
+      expect(find.text('Publier'), findsOneWidget);
+    });
+
+    testWidgets('vidéo : import par galerie, miniature, champs communs, voir',
+        (tester) async {
+      await ouvrirStudio(tester);
+      await choisirFormat(tester, 'Capsule vidéo');
+      await voir(tester, 'Importer la vidéo');
+      expect(find.text('Miniature de la vidéo'), findsOneWidget);
+      await voir(tester, 'Catégorie');
+      expect(find.text('Audience'), findsOneWidget);
+      await voir(tester, 'Épingler');
+      await voir(tester, 'Voir');
+      expect(find.text('Publier'), findsOneWidget);
+    });
+
+    testWidgets('événement : horaire et inscription en ligne', (tester) async {
+      await ouvrirStudio(tester);
+      await choisirFormat(tester, 'Événement');
+      await voir(tester, 'Horaire');
+      await voir(tester, 'Inscription en ligne');
+      expect(find.text('Date *'), findsOneWidget);
+      expect(find.text('Lieu *'), findsOneWidget);
+    });
+
+    testWidgets('texte : champs communs et voir gardés', (tester) async {
+      await ouvrirStudio(tester);
+      await voir(tester, 'Catégorie');
+      expect(find.text('Audience'), findsOneWidget);
+      expect(find.text('Épingler'), findsOneWidget);
+      expect(find.text('Notification push'), findsOneWidget);
+      expect(find.text('Ajouter une photo'), findsOneWidget);
+      await voir(tester, 'Voir');
+      expect(find.text('Publier'), findsOneWidget);
+    });
+
+    testWidgets('texte : placeholder et compteur 0 / 5 000', (tester) async {
+      await ouvrirStudio(tester);
+      expect(find.text('Écris ton actualité ici…'), findsOneWidget);
+      expect(find.text('0 / 5 000'), findsOneWidget);
+      await choisirFormat(tester, 'Message audio');
+      expect(find.text('Écris ton actualité ici…'), findsNothing);
+      expect(find.text('0 / 5 000'), findsNothing);
+      await choisirFormat(tester, 'Capsule vidéo');
+      expect(find.text('Écris ton actualité ici…'), findsNothing);
+    });
+
+    testWidgets('événement : Destination par format, bloc Camp',
+        (tester) async {
+      await ouvrirStudio(tester);
+      await choisirFormat(tester, 'Événement');
+      await voir(tester, 'Tarif');
+      expect(find.text('Affiche'), findsOneWidget);
+      expect(find.text('15 000 FCFA'), findsOneWidget);
+      // La Destination de l'événement vaut Camp par défaut,
+      // ses options sont celles de la maquette.
+      await voir(tester, 'Camp');
+      final destination =
+          find.widgetWithText(DropdownButtonFormField<String>, 'Camp');
+      await tester.ensureVisible(destination);
+      await tester.pumpAndSettle();
+      await tester.tap(destination);
+      await tester.pumpAndSettle();
+      expect(find.text('Veillée'), findsOneWidget);
+      expect(find.text('Retraite'), findsOneWidget);
+      expect(find.text('Conférence'), findsOneWidget);
+      expect(find.text('Culte spécial'), findsOneWidget);
+      await tester.tap(find.text('Camp').last);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('feuille Voir : aperçu, Retour et Publier', (tester) async {
+      await ouvrirStudio(tester);
+      await voir(tester, 'Voir');
+      await tester.tap(find.text('Voir'));
+      await tester.pumpAndSettle();
+      expect(find.text('Aperçu avant publication'), findsOneWidget);
+      expect(
+        find.text('Rien à afficher pour le moment, ajoutez un titre ou un contenu.'),
+        findsOneWidget,
+      );
+      expect(find.text('Retour'), findsOneWidget);
+      // « Publier » est dans la feuille et dans le formulaire
+      // derrière, deux fois.
+      expect(find.text('Publier'), findsWidgets);
+      await tester.tap(find.text('Retour'));
+      await tester.pumpAndSettle();
+      expect(find.text('Aperçu avant publication'), findsNothing);
+    });
+  });
+
+  group('Correctif camp, formulaire', () {
+    testWidgets('modification pré-remplit dates, fin et dates libres',
+        (tester) async {
+      await telephone(tester);
+      final service = FauxServiceT18();
+      final camp = EvenementAdmin(
+        id: 'ev1',
+        nom: 'KAIROS 2027',
+        dateDebut: DateTime(2027, 8, 22),
+        dateFin: DateTime(2027, 8, 28),
+        datesTexte: '22 au 28 Août 2027',
+        imageId: 'img-1',
+        lieu: 'Bonoua',
+        tarifFcfa: 15000,
+        estKairos: true,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Center(
+                child: TextButton(
+                  onPressed: () =>
+                      formulaireCamp(context, service, camp: camp),
+                  child: const Text('Ouvrir'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ouvrir'));
+      await tester.pumpAndSettle();
+      expect(find.text('Modifier le camp'), findsOneWidget);
+      expect(find.text('22 au 28 Août 2027'), findsOneWidget);
+      expect(find.text('22/8/2027'), findsOneWidget);
+      expect(find.text('28/8/2027'), findsOneWidget);
+      expect(find.byType(Image), findsOneWidget);
+      await tester.tap(find.text('Annuler'));
+      await tester.pumpAndSettle();
+      expect(find.text('Modifier le camp'), findsNothing);
     });
   });
 }

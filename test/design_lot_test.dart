@@ -96,11 +96,11 @@ List<CreneauPriere> _creneauxTest() => [
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    reglageTheme.mode.value = ThemeMode.system;
+    reglageTheme.mode.value = ThemeMode.light;
   });
 
   tearDown(() {
-    reglageTheme.mode.value = ThemeMode.system;
+    reglageTheme.mode.value = ThemeMode.light;
   });
 
   test('palette : les défauts sont la palette de la maquette', () {
@@ -226,8 +226,8 @@ void main() {
   });
 
   test('mode sombre : réglage persisté, système par défaut', () {
-    expect(reglageTheme.mode.value, ThemeMode.system);
     expect(ReglageTheme.depuisTexte(null), ThemeMode.system);
+    expect(ReglageTheme.depuisTexte('inconnu'), ThemeMode.system);
     expect(ReglageTheme.depuisTexte('sombre'), ThemeMode.dark);
     expect(ReglageTheme.depuisTexte('clair'), ThemeMode.light);
     expect(ReglageTheme.versTexte(ThemeMode.dark), 'sombre');
@@ -239,8 +239,8 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: PageParametres())),
     );
-    expect(find.text('Thème'), findsOneWidget);
-    expect(find.text('Système'), findsOneWidget);
+    expect(find.text('THÈME'), findsOneWidget);
+    expect(find.text('Automatique'), findsOneWidget);
     expect(find.text('Sombre'), findsOneWidget);
     await tester.tap(find.text('Sombre'));
     await tester.pump();
