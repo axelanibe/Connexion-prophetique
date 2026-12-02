@@ -1,0 +1,344 @@
+// Détail d'une compétition : participation au quiz et consultation
+// des équipes, rencontres et classements de football.
+import 'package:flutter/material.dart';
+
+import '../api.dart';
+import 'palette.dart';
+
+class PageDetailCompetition extends StatefulWidget {
+  const PageDetailCompetition({super.key, required this.competition});
+  final Map<String, dynamic> competition;
+
+  @override
+  State<PageDetailCompetition> createState() => _PageDetailCompetitionState();
+}
+
+class _PageDetailCompetitionState extends State<PageDetailCompetition> {
+  var _chargement = true;
+  var _action = false;
+  String? _erreur;
+  List<Map<String, dynamic>> _questions = [];
+  List<Map<String, dynamic>> _equipes = [];
+  List<Map<String, dynamic>> _matchs = [];
+  List<Map<String, dynamic>> _classement = [];
+  Map<String, dynamic>? _tentative;
+  final Map<String, dynamic> _reponses = {};
+
+  String get _id => widget.competition['id'].toString();
+  bool get _quiz => widget.competition['discipline'] == 'quiz_biblique';
+  bool get _football => widget.competition['discipline'] == 'football';
+
+  @override
+  void initState() {
+    super.initState();
+    _charger();
+  }
+
+  Future<void> _charger() async {
+    if (mounted) setState(() { _chargement = true; _erreur = null; });
+    try {
+      if (_quiz) {
+        final data = await api.fetchQuestionsQuiz(_id);
+        final rows = data['questions'];
+        if (mounted) setState(() {
+          _questions = rows is List
+              ? rows.cast<Map<String, dynamic>>()
+              : <Map<String, dynamic>>[];
+        });
+      } else if (_football) {
+        final resultats = await Future.wait([
+          api.fetchEquipesFootball(_id),
+          api.fetchMatchsFootball(_id),
+          api.fetchClassementFootball(_id),
+        ]);
+        if (mounted) setState(() {
+          _equipes = resultats[0];
+          _matchs = resultats[1];
+          _classement = resultats[2];
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _erreur =
+          e is ApiException ? e.message : 'Chargement impossible pour le moment.');
+    } finally {
+      if (mounted) setState(() => _chargement = false);
+    }
+  }
+
+  void _message(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _demarrerQuiz() async {
+    setState(() => _action = true);
+    try {
+      final data = await api.demarrerQuiz(_id);
+      if (!mounted) return;
+      setState(() {
+        _tentative = data;
+        _reponses.clear();
+      });
+      _message('Votre tentative est commencée. Bonne chance !');
+    } catch (e) {
+      _message(e is ApiException ? e.message : 'Impossible de démarrer le quiz.');
+    } finally {
+      if (mounted) setState(() => _action = false);
+    }
+  }
+
+  Future<void> _soumettreQuiz() async {
+    final tentativeId = _tentative?['tentative_id']?.toString();
+    if (tentativeId == null || tentativeId.isEmpty) return;
+    setState(() => _action = true);
+    try {
+      final resultat = await api.soumettreTentativeQuiz(
+        _id, tentativeId: tentativeId, reponses: _reponses,
+      );
+      if (!mounted) return;
+      setState(() => _tentative = null);
+      final expiree = resultat['expiree'] == true;
+      _message(expiree
+          ? 'Le temps est écoulé. La tentative a expiré.'
+          : 'Réponses envoyées. Résultat : ${resultat['score'] ?? 'enregistré'}');
+      await _charger();
+    } catch (e) {
+      _message(e is ApiException ? e.message : 'Envoi des réponses impossible.');
+    } finally {
+      if (mounted) setState(() => _action = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final titre = widget.competition['titre']?.toString() ?? 'Compétition';
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(titre, maxLines: 1, overflow: TextOverflow.ellipsis),
+        backgroundColor: Colors.white,
+        foregroundColor: PaletteNouvelle.bleuNuit,
+        elevation: 0,
+      ),
+      body: RefreshIndicator(
+        onRefresh: _charger,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+          children: [
+            _entete(),
+            const SizedBox(height: 18),
+            if (_chargement)
+              const Center(child: Padding(
+                padding: EdgeInsets.all(28), child: CircularProgressIndicator(),
+              )),
+            if (_erreur != null) ...[
+              Text(_erreur!, style: const TextStyle(color: Colors.red)),
+              TextButton(onPressed: _charger, child: const Text('Réessayer')),
+            ],
+            if (!_chargement && _erreur == null && _quiz) _contenuQuiz(),
+            if (!_chargement && _erreur == null && _football) _contenuFootball(),
+            if (!_chargement && _erreur == null && !_quiz && !_football)
+              const Text('Les informations de cette discipline seront bientôt disponibles.'),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _entete() {
+    final description = widget.competition['description']?.toString() ?? '';
+    final delegation = widget.competition['delegation']?.toString() ?? '';
+    final saison = widget.competition['saison']?.toString() ?? '';
+    return Card(
+      elevation: 0,
+      color: const Color(0xFFF5F7FB),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(widget.competition['discipline'] == 'football'
+              ? 'TOURNOI DE FOOTBALL'
+              : widget.competition['discipline'] == 'quiz_biblique'
+                  ? 'DÉFI BIBLIQUE'
+                  : 'COMPÉTITION',
+            style: const TextStyle(fontSize: 11, letterSpacing: 1.1,
+              fontWeight: FontWeight.w800, color: Color(0xFFB47B17))),
+          if (description.isNotEmpty) ...[
+            const SizedBox(height: 8), Text(description),
+          ],
+          if (delegation.isNotEmpty || saison.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text([delegation, saison].where((v) => v.isNotEmpty).join(' · '),
+              style: const TextStyle(color: Colors.black54, fontSize: 12)),
+          ],
+        ]),
+      ),
+    );
+  }
+
+  Widget _contenuQuiz() {
+    if (_tentative == null) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _sectionTitre('Questionnaire'),
+        Text('${_questions.length} question(s) publiée(s).'),
+        const SizedBox(height: 12),
+        if (_questions.isEmpty)
+          const Text('Le questionnaire n’est pas encore publié.')
+        else
+          FilledButton.icon(
+            onPressed: _action ? null : _demarrerQuiz,
+            icon: const Icon(Icons.play_arrow_rounded),
+            label: const Text('Commencer le quiz'),
+          ),
+        const SizedBox(height: 8),
+        const Text('Le chronomètre et la correction sont gérés par le serveur.',
+          style: TextStyle(color: Colors.black54, fontSize: 12)),
+      ]);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _sectionTitre('Votre questionnaire'),
+      Text('Répondez à chaque question, puis envoyez vos réponses.'),
+      const SizedBox(height: 12),
+      for (var i = 0; i < _questions.length; i++)
+        _carteQuestion(_questions[i], i),
+      const SizedBox(height: 12),
+      FilledButton.icon(
+        onPressed: _action ? null : _soumettreQuiz,
+        icon: const Icon(Icons.send_rounded),
+        label: const Text('Soumettre mes réponses'),
+      ),
+    ]);
+  }
+
+  Widget _carteQuestion(Map<String, dynamic> q, int index) {
+    final id = q['id'].toString();
+    final type = q['type']?.toString() ?? '';
+    final options = q['options'] is List
+        ? (q['options'] as List).whereType<Map>().toList()
+        : <Map>[];
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: Color(0xFFE5E9F0)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('QUESTION ${index + 1} · ${q['points'] ?? 1} pt(s)',
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800,
+              color: Color(0xFFB47B17))),
+          const SizedBox(height: 8),
+          Text(q['enonce']?.toString() ?? '',
+            style: const TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          if (type == 'qcm')
+            for (final option in options)
+              RadioListTile<String>(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                value: option['id'].toString(),
+                groupValue: _reponses[id]?.toString(),
+                title: Text(option['texte']?.toString() ?? ''),
+                onChanged: (v) => setState(() {
+                  if (v != null) _reponses[id] = v;
+                }),
+              )
+          else if (type == 'vrai_faux')
+            SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(value: true, label: Text('Vrai')),
+                ButtonSegment(value: false, label: Text('Faux')),
+              ],
+              selected: _reponses.containsKey(id)
+                  ? {_reponses[id] as bool}
+                  : <bool>{},
+              onSelectionChanged: (v) => setState(() => _reponses[id] = v.first),
+            )
+          else
+            TextFormField(
+              initialValue: _reponses[id]?.toString() ?? '',
+              decoration: const InputDecoration(
+                hintText: 'Votre réponse',
+                border: OutlineInputBorder(),
+              ),
+              onChanged: (v) => _reponses[id] = v,
+            ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _contenuFootball() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _sectionTitre('Classement'),
+      if (_classement.isEmpty)
+        const Text('Le classement sera disponible après validation des premiers résultats.')
+      else
+        Card(
+          elevation: 0,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(color: Color(0xFFE5E9F0))),
+          child: Column(children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(12, 12, 12, 4),
+              child: Row(children: [
+                Expanded(child: Text('Équipe', style: TextStyle(fontWeight: FontWeight.bold))),
+                Text('J  V  N  D', style: TextStyle(fontWeight: FontWeight.bold)),
+                SizedBox(width: 12),
+                Text('Pts', style: TextStyle(fontWeight: FontWeight.bold)),
+              ]),
+            ),
+            for (final row in _classement)
+              ListTile(
+                dense: true,
+                leading: CircleAvatar(
+                  radius: 14,
+                  child: Text('${row['rang'] ?? '-'}',
+                    style: const TextStyle(fontSize: 12)),
+                ),
+                title: Text(row['nom']?.toString() ?? ''),
+                trailing: Text('${row['joues'] ?? 0}  ${row['gagnes'] ?? 0}  ${row['nuls'] ?? 0}  ${row['perdus'] ?? 0}     ${row['points'] ?? 0}',
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
+          ]),
+        ),
+      const SizedBox(height: 18),
+      _sectionTitre('Équipes · ${_equipes.length}'),
+      if (_equipes.isEmpty) const Text('Aucune équipe inscrite pour le moment.'),
+      for (final equipe in _equipes)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const CircleAvatar(child: Icon(Icons.shield_outlined)),
+          title: Text(equipe['nom']?.toString() ?? ''),
+          subtitle: Text('${equipe['nombre_joueurs'] ?? 0} joueur(s)'),
+        ),
+      const SizedBox(height: 12),
+      _sectionTitre('Rencontres · ${_matchs.length}'),
+      if (_matchs.isEmpty) const Text('Le calendrier n’a pas encore été publié.'),
+      for (final match in _matchs)
+        Card(
+          elevation: 0,
+          margin: const EdgeInsets.only(bottom: 8),
+          child: ListTile(
+            title: Text('${match['equipe_domicile'] ?? 'Équipe A'}  -  ${match['equipe_exterieur'] ?? 'Équipe B'}'),
+            subtitle: Text('Journée ${match['journee'] ?? 1} · ${match['statut'] ?? ''}'),
+            trailing: Text(
+              match['score_domicile'] == null
+                  ? 'À jouer'
+                  : '${match['score_domicile']} - ${match['score_exterieur']}',
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+          ),
+        ),
+      const SizedBox(height: 8),
+      const Text('Seuls les scores validés par l’administration comptent au classement.',
+        style: TextStyle(color: Colors.black54, fontSize: 12)),
+    ]);
+  }
+
+  Widget _sectionTitre(String titre) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Text(titre, style: const TextStyle(fontSize: 18,
+      fontWeight: FontWeight.w800, color: PaletteNouvelle.bleuNuit)),
+  );
+}
