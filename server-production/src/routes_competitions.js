@@ -15,6 +15,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     titre: z.string().trim().min(3).max(160),
     description: z.string().max(10000).optional(),
     discipline: z.enum(['quiz_biblique', 'football', 'autre']),
+    statut: z.enum(['brouillon', 'ouverte']).default('brouillon'),
     portee: z.enum(['structure', 'etablissement', 'activite']).default('structure'),
     etablissement_id: z.string().uuid().optional().nullable(),
     evenement_id: z.string().uuid().optional().nullable(),
@@ -119,10 +120,10 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     }
     const row = await tx(async (c) => {
       const created = (await c.query(
-        `INSERT INTO competitions (saison_id, titre, description, discipline, portee, etablissement_id, evenement_id, date_debut, date_fin, cree_par)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+        `INSERT INTO competitions (saison_id, titre, description, discipline, portee, etablissement_id, evenement_id, date_debut, date_fin, statut, cree_par)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
          RETURNING id, saison_id, titre, description, discipline, portee, etablissement_id, evenement_id, statut, statut_homologation`,
-        [b.saison_id, b.titre, b.description ?? '', b.discipline, b.portee, b.etablissement_id ?? null, b.evenement_id ?? null, b.date_debut ?? null, b.date_fin ?? null, req.user.sub],
+        [b.saison_id, b.titre, b.description ?? '', b.discipline, b.portee, b.etablissement_id ?? null, b.evenement_id ?? null, b.date_debut ?? null, b.date_fin ?? null, b.statut, req.user.sub],
       )).rows[0];
       await audit(c, req, 'competition.creee', 'competitions', created.id, { discipline: b.discipline, portee: b.portee });
       return created;
