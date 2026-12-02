@@ -13,6 +13,10 @@ const equipeB = '66666666-6666-4666-8666-666666666666';
 
 function creerApi(q) {
   const app = Fastify();
+  app.setErrorHandler((error, _req, reply) => {
+    const status = error.statusCode ?? (error.name === 'ZodError' ? 400 : 500);
+    reply.code(status).send({ message: error.message });
+  });
   const authentifier = async (req) => {
     req.user = { sub: 'admin-test', mid: '77777777-7777-4777-8777-777777777777', role: 'membre' };
   };
