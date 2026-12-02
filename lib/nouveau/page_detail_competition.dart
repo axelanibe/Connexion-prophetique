@@ -1064,7 +1064,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('\${match['equipe_domicile'] ?? 'Domicile'} - \${match['equipe_exterieur'] ?? 'Extérieur'}',
+                    Text('${match['equipe_domicile'] ?? 'Domicile'} - ${match['equipe_exterieur'] ?? 'Extérieur'}',
                       style: const TextStyle(fontWeight: FontWeight.w700)),
                     const SizedBox(height: 10),
                     DropdownButtonFormField<String>(
@@ -1082,7 +1082,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                     ),
                     const SizedBox(height: 8),
                     Align(alignment: Alignment.centerLeft,
-                      child: Text('\${selection.length} joueur(s) sélectionné(s)',
+                      child: Text('${selection.length} joueur(s) sélectionné(s)',
                         style: const TextStyle(fontWeight: FontWeight.w600))),
                     Flexible(
                       child: effectif.isEmpty
@@ -1111,7 +1111,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                                     },
                                   ),
                                   title: Text(joueur['nom_complet']?.toString() ?? 'Joueur'),
-                                  subtitle: Text('#\${joueur['numero'] ?? '-'} · \${joueur['poste'] ?? 'Poste non précisé'}'),
+                                  subtitle: Text('#${joueur['numero'] ?? '-'} · ${joueur['poste'] ?? 'Poste non précisé'}'),
                                   trailing: statut == null
                                       ? null
                                       : DropdownButton<String>(
