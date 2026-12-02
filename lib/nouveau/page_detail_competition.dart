@@ -213,12 +213,15 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     final homologation = _competition['statut_homologation']?.toString() ?? 'non_soumise';
     final incluse = _competition['compte_classement_national'] == true;
     final admin = api.role == 'admin_general';
+    final peutDemarrer = _peutGerer && statut == 'ouverte';
+    final peutTerminer = _peutGerer && statut == 'en_cours';
     final peutSoumettre = _peutGerer && statut == 'terminee' &&
         homologation != 'homologuee';
     final peutDecider = admin && statut == 'terminee' &&
         homologation == 'en_attente';
 
-    if (!peutSoumettre && !peutDecider && homologation == 'non_soumise') {
+    if (!peutDemarrer && !peutTerminer && !peutSoumettre &&
+        !peutDecider && homologation == 'non_soumise') {
       return const SizedBox.shrink();
     }
     final libelle = switch (homologation) {
@@ -241,6 +244,21 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
             Expanded(child: Text(libelle,
               style: const TextStyle(fontWeight: FontWeight.w700))),
           ]),
+          if (peutDemarrer || peutTerminer) ...[
+            const SizedBox(height: 8),
+            Text(peutDemarrer
+                ? 'La compétition est ouverte aux inscriptions.'
+                : 'La compétition est en cours. Vous pouvez clôturer les épreuves lorsque les résultats sont prêts.'),
+            const SizedBox(height: 8),
+            FilledButton.tonalIcon(
+              onPressed: _action ? null : () => _changerStatut(
+                peutDemarrer ? 'en_cours' : 'terminee'),
+              icon: Icon(peutDemarrer ? Icons.play_arrow : Icons.flag_outlined),
+              label: Text(peutDemarrer
+                  ? 'Démarrer la compétition'
+                  : 'Terminer la compétition'),
+            ),
+          ],
           if (homologation == 'homologuee')
             Padding(
               padding: const EdgeInsets.only(top: 6),
@@ -278,6 +296,39 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
         ]),
       ),
     );
+  }
+
+  Future<void> _changerStatut(String statut) async {
+    final confirme = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(statut == 'terminee'
+            ? 'Terminer la compétition ?'
+            : 'Démarrer la compétition ?'),
+        content: Text(statut == 'terminee'
+            ? 'La compétition sera marquée comme terminée. Vous pourrez ensuite soumettre le dossier à homologation.'
+            : 'La compétition passera au statut « en cours ».'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Confirmer')),
+        ],
+      ),
+    );
+    if (confirme != true) return;
+    setState(() => _action = true);
+    try {
+      await api.changerStatutCompetition(_id, statut);
+      _message(statut == 'terminee'
+          ? 'Compétition terminée. Vous pouvez demander son homologation.'
+          : 'Compétition démarrée.');
+      await _charger();
+    } catch (e) {
+      _message(e is ApiException ? e.message : 'Modification du statut impossible.');
+    } finally {
+      if (mounted) setState(() => _action = false);
+    }
   }
 
   Future<void> _soumettreHomologation() async {
