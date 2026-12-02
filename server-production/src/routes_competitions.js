@@ -189,6 +189,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     await exigerPerimetre(req, 'competitions.modifier', competition);
     if (competition.statut !== 'terminee') throw httpError(409, 'La compétition doit être terminée avant de demander son homologation.');
     if (competition.statut_homologation === 'homologuee') throw httpError(409, 'Cette compétition est déjà homologuée.');
+    if (competition.statut_homologation === 'en_attente') throw httpError(409, 'Une demande d’homologation est déjà en cours.');
     if (competition.discipline === 'football') {
       const etat = (await q(
         `SELECT count(*)::int AS total,
@@ -230,6 +231,9 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const b = z.object({ statut: z.enum(['ouverte', 'en_cours', 'terminee', 'annulee']) }).parse(req.body ?? {});
     const competition = await contexteCompetition(id);
     await exigerPerimetre(req, 'competitions.modifier', competition);
+    if (['en_attente', 'homologuee'].includes(competition.statut_homologation)) {
+      throw httpError(409, 'Le statut est verrouillé pendant ou après l’homologation nationale. Faites d’abord statuer l’administration générale.');
+    }
     if (b.statut === 'terminee' && competition.statut_homologation === 'homologuee') {
       // Une homologation existante est conservée, mais le classement n'est activé qu'après validation nationale.
     }
