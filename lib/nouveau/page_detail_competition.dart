@@ -872,6 +872,12 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ),
+              if (_peutGerer && match['statut'] == 'planifie')
+                Align(alignment: Alignment.centerRight, child: TextButton.icon(
+                  onPressed: _action ? null : () => _modifierProgrammationMatchFootball(match),
+                  icon: const Icon(Icons.edit_calendar_outlined),
+                  label: const Text('Modifier la programmation'),
+                )),
               Align(alignment: Alignment.centerRight, child: TextButton.icon(
                 onPressed: _action ? null : () => _ouvrirFeuilleMatchFootball(match),
                 icon: const Icon(Icons.assignment_outlined),
@@ -992,6 +998,68 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
       await _charger();
     } catch (e) {
       _message(e is ApiException ? e.message : 'Programmation impossible.');
+    } finally {
+      if (mounted) setState(() => _action = false);
+    }
+  }
+
+  Future<void> _modifierProgrammationMatchFootball(
+    Map<String, dynamic> match,
+  ) async {
+    final matchId = match['id']?.toString() ?? '';
+    if (matchId.isEmpty) return;
+    final journee = TextEditingController(text: '${match['journee'] ?? 1}');
+    final dateInitiale = match['date_prevue']?.toString();
+    final date = TextEditingController(
+      text: dateInitiale == null ? '' : dateInitiale.substring(0, 16).replaceFirst('T', ' '),
+    );
+    final lieu = TextEditingController(text: match['lieu']?.toString() ?? '');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Modifier la programmation'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: journee, keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'Journée')),
+          TextField(controller: date,
+            decoration: const InputDecoration(
+              labelText: 'Date et heure (AAAA-MM-JJ HH:MM)',
+              hintText: 'Facultatif',
+            )),
+          TextField(controller: lieu,
+            decoration: const InputDecoration(labelText: 'Lieu')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Enregistrer')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final numero = int.tryParse(journee.text);
+    DateTime? dateParsee;
+    if (date.text.trim().isNotEmpty) {
+      dateParsee = DateTime.tryParse(date.text.trim().replaceFirst(' ', 'T'));
+    }
+    if (numero == null || numero < 1 || numero > 100 ||
+        (date.text.trim().isNotEmpty && dateParsee == null)) {
+      _message('Vérifiez le numéro de journée et le format de date.');
+      return;
+    }
+    setState(() => _action = true);
+    try {
+      await api.modifierProgrammationMatchFootball(
+        _id, matchId,
+        journee: numero,
+        datePrevue: dateParsee?.toIso8601String(),
+        lieu: lieu.text.trim(),
+      );
+      _message('Programmation mise à jour.');
+      await _charger();
+    } catch (e) {
+      _message(e is ApiException ? e.message : 'Modification impossible.');
     } finally {
       if (mounted) setState(() => _action = false);
     }
