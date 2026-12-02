@@ -30,3 +30,15 @@ test('ignore les résultats incomplets ou invalides', () => {
   ]);
   assert.deepEqual(classement.map((ligne) => ligne.membre_id), ['C']);
 });
+
+
+test('conserve les scores négatifs issus des pénalités et les classe correctement', () => {
+  const classement = calculerClassementQuiz([
+    { membre_id: 'A', nom_complet: 'Awa', score: -2, total: 10, soumise_le: '2026-01-02T10:00:00Z' },
+    { membre_id: 'B', nom_complet: 'Boris', score: 0, total: 10, soumise_le: '2026-01-02T11:00:00Z' },
+    { membre_id: 'C', nom_complet: 'Chloé', score: -5, total: 10, soumise_le: '2026-01-02T12:00:00Z' },
+  ]);
+  assert.deepEqual(classement.map((ligne) => [ligne.membre_id, ligne.score, ligne.rang]), [
+    ['B', 0, 1], ['A', -2, 2], ['C', -5, 3],
+  ]);
+});
