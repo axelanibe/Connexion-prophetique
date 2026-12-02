@@ -791,6 +791,11 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                 icon: const Icon(Icons.assignment_outlined),
                 label: const Text('Feuille de match'),
               )),
+              Align(alignment: Alignment.centerRight, child: TextButton.icon(
+                onPressed: _action ? null : () => _ouvrirEvenementsMatchFootball(match),
+                icon: const Icon(Icons.sports_soccer_outlined),
+                label: const Text('Événements du match'),
+              )),
               if (_peutGerer && ['planifie', 'conteste'].contains(match['statut']))
                 Align(alignment: Alignment.centerRight, child: TextButton.icon(
                   onPressed: _action ? null : () => _saisirScoreFootball(match),
@@ -1169,6 +1174,224 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
       }
     } catch (e) {
       _message(e is ApiException ? e.message : 'Chargement de la feuille de match impossible.');
+    }
+  }
+
+  Future<void> _ouvrirEvenementsMatchFootball(Map<String, dynamic> match) async {
+    final matchId = match['id']?.toString() ?? '';
+    final domicileId = match['equipe_domicile_id']?.toString() ?? '';
+    final exterieurId = match['equipe_exterieur_id']?.toString() ?? '';
+    if (matchId.isEmpty || domicileId.isEmpty || exterieurId.isEmpty) return;
+    try {
+      final resultats = await Future.wait([
+        api.fetchEvenementsMatchFootball(_id, matchId),
+        api.fetchFeuilleMatchFootball(_id, matchId),
+      ]);
+      var evenements = resultats[0] as List<Map<String, dynamic>>;
+      final feuille = resultats[1] as Map<String, dynamic>;
+      final equipes = (feuille['equipes'] as List? ?? const [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      final joueursParEquipe = <String, List<Map<String, dynamic>>>{};
+      for (final equipe in equipes) {
+        final equipeId = equipe['equipe_id']?.toString() ?? '';
+        final joueurs = (equipe['joueurs'] as List? ?? const [])
+            .whereType<Map>()
+            .map((j) => Map<String, dynamic>.from(j))
+            .toList();
+        joueursParEquipe[equipeId] = joueurs;
+      }
+      var equipeId = domicileId;
+      var type = 'but';
+      String? joueurId;
+      String? joueurRemplaceId;
+      final minute = TextEditingController();
+      final detail = TextEditingController();
+      var enregistrement = false;
+      final editable = _peutGerer && match['statut'] == 'planifie';
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, actualiser) {
+            final joueurs = joueursParEquipe[equipeId] ?? [];
+            final joueursIds = joueurs.map((j) => j['joueur_id']?.toString() ?? '').toSet();
+            if (joueurId == null || !joueursIds.contains(joueurId)) {
+              joueurId = joueurs.isEmpty ? null : joueurs.first['joueur_id']?.toString();
+            }
+            final remplaçants = joueurs.where((j) =>
+              j['joueur_id']?.toString() != joueurId).toList();
+            if (joueurRemplaceId == null ||
+                !remplaçants.any((j) => j['joueur_id']?.toString() == joueurRemplaceId)) {
+              joueurRemplaceId = remplaçants.isEmpty
+                  ? null : remplaçants.first['joueur_id']?.toString();
+            }
+            String nomType(String value) => switch (value) {
+              'but' => 'But',
+              'carton_jaune' => 'Carton jaune',
+              'carton_rouge' => 'Carton rouge',
+              'remplacement' => 'Remplacement',
+              _ => value,
+            };
+            return AlertDialog(
+              title: const Text('Événements du match'),
+              content: SizedBox(
+                width: 520,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('${match['equipe_domicile'] ?? 'Domicile'} - ${match['equipe_exterieur'] ?? 'Extérieur'}',
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 8),
+                    if (evenements.isEmpty)
+                      const Text('Aucun événement enregistré.')
+                    else
+                      SizedBox(
+                        height: 150,
+                        child: ListView(
+                          shrinkWrap: true,
+                          children: evenements.map((event) {
+                            final typeEvent = nomType(event['type']?.toString() ?? '');
+                            final minuteEvent = event['minute'] == null ? '' : ' · ${event['minute']}’';
+                            final joueur = event['joueur']?.toString() ?? 'Joueur';
+                            final sortant = event['joueur_remplace']?.toString();
+                            return ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              leading: Icon(switch (event['type']) {
+                                'but' => Icons.sports_soccer,
+                                'carton_jaune' => Icons.crop_portrait,
+                                'carton_rouge' => Icons.stop_circle_outlined,
+                                _ => Icons.swap_horiz,
+                              }),
+                              title: Text('$typeEvent$minuteEvent'),
+                              subtitle: Text(sortant == null
+                                  ? '${event['equipe'] ?? ''} · $joueur'
+                                  : '${event['equipe'] ?? ''} · $joueur entre pour $sortant'),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                    if (editable) ...[
+                      const Divider(),
+                      DropdownButtonFormField<String>(
+                        value: equipeId,
+                        decoration: const InputDecoration(labelText: 'Équipe'),
+                        items: [
+                          DropdownMenuItem(value: domicileId,
+                            child: Text(match['equipe_domicile']?.toString() ?? 'Domicile')),
+                          DropdownMenuItem(value: exterieurId,
+                            child: Text(match['equipe_exterieur']?.toString() ?? 'Extérieur')),
+                        ],
+                        onChanged: (value) => actualiser(() {
+                          if (value != null) {
+                            equipeId = value;
+                            joueurId = null;
+                            joueurRemplaceId = null;
+                          }
+                        }),
+                      ),
+                      DropdownButtonFormField<String>(
+                        value: type,
+                        decoration: const InputDecoration(labelText: 'Événement'),
+                        items: const [
+                          DropdownMenuItem(value: 'but', child: Text('But')),
+                          DropdownMenuItem(value: 'carton_jaune', child: Text('Carton jaune')),
+                          DropdownMenuItem(value: 'carton_rouge', child: Text('Carton rouge')),
+                          DropdownMenuItem(value: 'remplacement', child: Text('Remplacement')),
+                        ],
+                        onChanged: (value) => actualiser(() {
+                          if (value != null) type = value;
+                        }),
+                      ),
+                      DropdownButtonFormField<String>(
+                        value: joueurId,
+                        decoration: InputDecoration(labelText: type == 'remplacement' ? 'Joueur entrant' : 'Joueur concerné'),
+                        items: joueurs.map((j) {
+                          final id = j['joueur_id']?.toString() ?? '';
+                          final nom = j['nom_complet']?.toString() ?? 'Joueur';
+                          return DropdownMenuItem(value: id, child: Text('$nom · ${j['statut']}'));
+                        }).toList(),
+                        onChanged: joueurs.isEmpty ? null : (value) => actualiser(() {
+                          joueurId = value;
+                          joueurRemplaceId = null;
+                        }),
+                      ),
+                      if (type == 'remplacement')
+                        DropdownButtonFormField<String>(
+                          value: joueurRemplaceId,
+                          decoration: const InputDecoration(labelText: 'Joueur remplacé'),
+                          items: remplaçants.map((j) {
+                            final id = j['joueur_id']?.toString() ?? '';
+                            return DropdownMenuItem(value: id,
+                              child: Text(j['nom_complet']?.toString() ?? 'Joueur'));
+                          }).toList(),
+                          onChanged: remplaçants.isEmpty ? null : (value) =>
+                            actualiser(() => joueurRemplaceId = value),
+                        ),
+                      TextField(
+                        controller: minute,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Minute (facultatif, 0 à 180)'),
+                      ),
+                      if (type == 'but')
+                        TextField(controller: detail,
+                          decoration: const InputDecoration(labelText: 'Précision (facultatif)')),
+                    ] else
+                      const Padding(
+                        padding: EdgeInsets.only(top: 8),
+                        child: Text('Historique en lecture seule : la rencontre a déjà reçu un résultat.',
+                          style: TextStyle(color: Colors.black54, fontSize: 12)),
+                      ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(onPressed: enregistrement ? null : () => Navigator.pop(ctx),
+                  child: const Text('Fermer')),
+                if (editable)
+                  FilledButton(
+                    onPressed: enregistrement || joueurId == null ||
+                        (type == 'remplacement' && joueurRemplaceId == null)
+                        ? null : () async {
+                      final minuteValue = minute.text.trim().isEmpty
+                          ? null : int.tryParse(minute.text.trim());
+                      if (minute.text.trim().isNotEmpty &&
+                          (minuteValue == null || minuteValue < 0 || minuteValue > 180)) {
+                        _message('La minute doit être comprise entre 0 et 180.');
+                        return;
+                      }
+                      actualiser(() => enregistrement = true);
+                      try {
+                        await api.ajouterEvenementMatchFootball(
+                          _id, matchId,
+                          equipeId: equipeId,
+                          type: type,
+                          joueurId: joueurId!,
+                          joueurRemplaceId: type == 'remplacement' ? joueurRemplaceId : null,
+                          minute: minuteValue,
+                          detail: detail.text,
+                        );
+                        evenements = await api.fetchEvenementsMatchFootball(_id, matchId);
+                        minute.clear();
+                        detail.clear();
+                        actualiser(() => enregistrement = false);
+                        _message('Événement ajouté à la feuille de match.');
+                      } catch (e) {
+                        _message(e is ApiException ? e.message : 'Enregistrement de l’événement impossible.');
+                        actualiser(() => enregistrement = false);
+                      }
+                    },
+                    child: const Text('Ajouter'),
+                  ),
+              ],
+            );
+          },
+        ),
+      );
+    } catch (e) {
+      _message(e is ApiException ? e.message : 'Chargement des événements impossible.');
     }
   }
 
