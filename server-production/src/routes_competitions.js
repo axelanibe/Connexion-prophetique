@@ -515,7 +515,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
     return (await q(
       `SELECT m.id, m.journee, m.date_prevue, m.lieu, m.statut,
-         m.score_domicile, m.score_exterieur, d.nom AS equipe_domicile,
+         m.score_domicile, m.score_exterieur, m.motif_contestation, d.nom AS equipe_domicile,
          e.nom AS equipe_exterieur, m.soumis_le, m.valide_le
        FROM competition_football_matchs m
        JOIN competition_football_equipes d ON d.id = m.equipe_domicile_id
@@ -596,6 +596,27 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
       )).rows[0];
       if (!row) throw httpError(409, 'La rencontre doit avoir un score soumis avant validation.');
       await audit(c, req, 'competition.football.score.valide', 'competition_football_matchs', matchId, { score_domicile: row.score_domicile, score_exterieur: row.score_exterieur });
+      return row;
+    });
+  });
+
+  app.post('/admin/competitions/:id/football/matchs/:matchId/contester', { preHandler: adminG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const { matchId } = z.object({ matchId: z.string().uuid() }).parse(req.params);
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
+    const b = z.object({ motif: z.string().trim().min(5).max(1000) }).parse(req.body ?? {});
+    return tx(async (c) => {
+      const row = (await c.query(
+        `UPDATE competition_football_matchs
+         SET statut = 'conteste', motif_contestation = $3,
+             valide_par = NULL, valide_le = NULL, modifie_le = now()
+         WHERE id = $1 AND competition_id = $2 AND statut = 'soumis'
+         RETURNING id, statut, motif_contestation`,
+        [matchId, id, b.motif],
+      )).rows[0];
+      if (!row) throw httpError(409, 'Seul un score soumis peut être contesté.');
+      await audit(c, req, 'competition.football.score.conteste', 'competition_football_matchs', matchId, { motif: b.motif });
       return row;
     });
   });
