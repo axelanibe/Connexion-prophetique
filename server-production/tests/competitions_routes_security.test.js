@@ -298,9 +298,10 @@ test('Football : le classement de compétition ne retient que les scores validé
 
 test('Homologation nationale : une décision exige une demande en attente et ne peut être traitée deux fois', () => {
   const debut = routes.indexOf("app.post('/admin/competitions/:id/homologation'");
-  const fin = routes.indexOf('});', debut);
-  assert.ok(debut >= 0 && fin > debut, 'route de décision nationale présente');
-  const decision = routes.slice(debut, fin);
+  assert.ok(debut >= 0, 'route de décision nationale présente');
+  // Cette route est la dernière du module : vérifier son bloc jusqu’à la fin
+  // évite de couper prématurément sur une fermeture interne.
+  const decision = routes.slice(debut);
   assert.ok(decision.includes("competition.statut_homologation !== 'en_attente'"),
     'une homologation directe sans demande préalable est refusée');
   assert.ok(decision.includes("WHERE id = $1 AND statut_homologation = 'en_attente'"),
