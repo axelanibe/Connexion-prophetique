@@ -16488,6 +16488,20 @@ try {
       REFERENCES competition_football_equipes(competition_id, id) ON DELETE RESTRICT
   )`);
   await q("CREATE INDEX IF NOT EXISTS ix_competition_football_matchs_calendrier ON competition_football_matchs(competition_id, journee, date_prevue)");
+  // Feuille de match : composition indépendante pour chaque rencontre.
+  // Aucun nombre minimal/maximal de titulaires n'est imposé par défaut.
+  await q(`CREATE TABLE IF NOT EXISTS competition_football_feuilles_match (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    match_id uuid NOT NULL REFERENCES competition_football_matchs(id) ON DELETE RESTRICT,
+    competition_id uuid NOT NULL REFERENCES competitions(id) ON DELETE RESTRICT,
+    equipe_id uuid NOT NULL REFERENCES competition_football_equipes(id) ON DELETE RESTRICT,
+    joueur_id uuid NOT NULL REFERENCES competition_football_joueurs(id) ON DELETE RESTRICT,
+    statut text NOT NULL CHECK (statut IN ('titulaire','remplacant')),
+    cree_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (match_id, joueur_id)
+  )`);
+  await q("CREATE INDEX IF NOT EXISTS ix_competition_football_feuille_match ON competition_football_feuilles_match(match_id, equipe_id, statut)");
 } catch (e) { app.log.error({ err: e, migration: 'Jeux & Compétitions football schema' }, 'Échec de création du schéma football'); }
 
 // Référentiel des délégations Jeux & Compétitions, 3 déc. 2026.
