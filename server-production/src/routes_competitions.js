@@ -251,7 +251,8 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     if (competition.discipline !== 'quiz_biblique') throw httpError(409, 'Cette compétition ne propose pas de quiz biblique.');
     await exigerPerimetre(req, 'competitions.modifier', competition);
     return (await q(
-      `SELECT id, ordre, type, enonce, options, reponse_correcte, reponses_acceptees, points, penalite, publiee
+      `SELECT id, ordre, type, enonce, options, reponse_correcte, reponses_acceptees, points, penalite, publiee,
+         EXISTS (SELECT 1 FROM competition_quiz_tentatives t WHERE t.competition_id = competition_quiz_questions.competition_id) AS verrouillee
        FROM competition_quiz_questions WHERE competition_id = $1 ORDER BY ordre, cree_le`,
       [id],
     )).rows;
