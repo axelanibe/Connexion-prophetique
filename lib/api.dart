@@ -3435,8 +3435,10 @@ class ApiClient {
   Future<Map<String, dynamic>> fetchFeuilleMatchFootball(
     String competitionId,
     String matchId,
-  ) =>
-      _map('/competitions/$competitionId/football/matchs/$matchId/feuille');
+  ) async {
+    final data = await _get('/competitions/$competitionId/football/matchs/$matchId/feuille');
+    return data as Map<String, dynamic>;
+  }
 
   Future<Map<String, dynamic>> enregistrerFeuilleMatchFootball(
     String competitionId,
