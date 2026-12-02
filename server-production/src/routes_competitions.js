@@ -692,37 +692,77 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     )).rows;
 
     const classements = { quiz_biblique: [], football: [] };
-    for (const competition of competitions) {
-      let classement = [];
-      if (competition.discipline === 'quiz_biblique') {
-        const resultats = (await q(
-          `SELECT t.membre_id, m.nom_complet, t.score, t.total, t.soumise_le
+    const quizIds = competitions
+      .filter((c) => c.discipline === 'quiz_biblique')
+      .map((c) => c.id);
+    const footballIds = competitions
+      .filter((c) => c.discipline === 'football')
+      .map((c) => c.id);
+    const parCompetition = (rows) => {
+      const groupes = new Map();
+      for (const row of rows) {
+        if (!groupes.has(row.competition_id)) groupes.set(row.competition_id, []);
+        groupes.get(row.competition_id).push(row);
+      }
+      return groupes;
+    };
+
+    const quizParCompetition = new Map();
+    if (quizIds.length) {
+      const resultats = (await q(
+        `WITH meilleures_tentatives AS (
+           SELECT DISTINCT ON (t.competition_id, t.membre_id)
+             t.competition_id, t.membre_id, m.nom_complet,
+             t.score, t.total, t.soumise_le
            FROM competition_quiz_tentatives t
            JOIN membres m ON m.id = t.membre_id
            JOIN competition_inscriptions i
              ON i.competition_id = t.competition_id AND i.membre_id = t.membre_id
             AND i.statut IN ('inscrit','confirme')
-           WHERE t.competition_id = $1
+           WHERE t.competition_id = ANY($1::uuid[])
              AND t.statut = 'soumise'
              AND t.score IS NOT NULL AND t.total > 0
-           ORDER BY t.membre_id, t.soumise_le ASC`,
-          [competition.id],
-        )).rows;
-        classement = calculerClassementQuiz(resultats);
-      } else {
-        const equipes = (await q(
-          'SELECT id, nom FROM competition_football_equipes WHERE competition_id = $1',
-          [competition.id],
-        )).rows;
-        const matchs = (await q(
-          `SELECT equipe_domicile_id, equipe_exterieur_id,
-             score_domicile, score_exterieur, statut
-           FROM competition_football_matchs
-           WHERE competition_id = $1 AND statut = 'valide'`,
-          [competition.id],
-        )).rows;
-        classement = calculerClassementFootball(equipes, matchs);
+           ORDER BY t.competition_id, t.membre_id, t.score DESC, t.soumise_le ASC
+         )
+         SELECT competition_id, membre_id, nom_complet, score, total, soumise_le
+         FROM meilleures_tentatives
+         ORDER BY competition_id, score DESC, soumise_le ASC, nom_complet ASC`,
+        [quizIds],
+      )).rows;
+      for (const [competitionId, lignes] of parCompetition(resultats)) {
+        quizParCompetition.set(competitionId, calculerClassementQuiz(lignes));
       }
+    }
+
+    const equipesParCompetition = new Map();
+    const matchsParCompetition = new Map();
+    if (footballIds.length) {
+      const equipes = (await q(
+        'SELECT competition_id, id, nom FROM competition_football_equipes WHERE competition_id = ANY($1::uuid[])',
+        [footballIds],
+      )).rows;
+      const matchs = (await q(
+        `SELECT competition_id, equipe_domicile_id, equipe_exterieur_id,
+           score_domicile, score_exterieur, statut
+         FROM competition_football_matchs
+         WHERE competition_id = ANY($1::uuid[]) AND statut = 'valide'`,
+        [footballIds],
+      )).rows;
+      for (const [competitionId, lignes] of parCompetition(equipes)) {
+        equipesParCompetition.set(competitionId, lignes);
+      }
+      for (const [competitionId, lignes] of parCompetition(matchs)) {
+        matchsParCompetition.set(competitionId, lignes);
+      }
+    }
+
+    for (const competition of competitions) {
+      const classement = competition.discipline === 'quiz_biblique'
+        ? quizParCompetition.get(competition.id) ?? []
+        : calculerClassementFootball(
+          equipesParCompetition.get(competition.id) ?? [],
+          matchsParCompetition.get(competition.id) ?? [],
+        );
       classements[competition.discipline].push({
         competition_id: competition.id,
         titre: competition.titre,
