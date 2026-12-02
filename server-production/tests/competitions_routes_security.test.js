@@ -250,3 +250,48 @@ test('Football : modification du numéro et poste sans réécrire les statistiqu
     'les joueurs déjà apparus dans un match conservent leur fiche historique');
   assert.ok(modification.includes('competition.football.joueur.modifie'), 'modification auditée');
 });
+
+test('Football : le cycle de vie du score impose soumission, contestation et validation séparées', () => {
+  const debutSoumission = routes.indexOf("app.patch('/competitions/:id/football/matchs/:matchId/score'");
+  const finSoumission = routes.indexOf("app.post('/admin/competitions/:id/football/matchs/:matchId/valider'", debutSoumission);
+  assert.ok(debutSoumission >= 0 && finSoumission > debutSoumission, 'route de soumission présente');
+  const soumission = routes.slice(debutSoumission, finSoumission);
+  assert.ok(soumission.includes("exigerPerimetre(req, 'competitions.football.gerer', competition);"),
+    'seul un gestionnaire du périmètre peut soumettre');
+  assert.ok(soumission.includes('z.number().int().min(0).max(99)'),
+    'les deux scores sont des entiers bornés');
+  assert.ok(soumission.includes("statut IN ('planifie','conteste')"),
+    'seuls un match planifié ou contesté peut être soumis');
+  assert.ok(soumission.includes("statut = 'soumis'") && soumission.includes('motif_contestation = NULL'),
+    'la nouvelle soumission efface le motif de contestation et repasse à soumis');
+  assert.ok(soumission.includes('competition.football.score.soumis'), 'soumission auditée');
+
+  const debutValidation = routes.indexOf("app.post('/admin/competitions/:id/football/matchs/:matchId/valider'");
+  const finValidation = routes.indexOf("app.post('/admin/competitions/:id/football/matchs/:matchId/contester'", debutValidation);
+  const validation = routes.slice(debutValidation, finValidation);
+  assert.ok(validation.includes('{ preHandler: adminG }'), 'validation réservée à admin_general');
+  assert.ok(validation.includes("statut = 'soumis'"), 'seul un score soumis peut être validé');
+  assert.ok(validation.includes('competition.football.score.valide'), 'validation auditée');
+
+  const debutContestation = routes.indexOf("app.post('/admin/competitions/:id/football/matchs/:matchId/contester'");
+  const finContestation = routes.indexOf('// Statistiques individuelles', debutContestation);
+  const contestation = routes.slice(debutContestation, finContestation);
+  assert.ok(contestation.includes('{ preHandler: adminG }'), 'contestation réservée à admin_general');
+  assert.ok(contestation.includes("z.string().trim().min(5).max(1000)"),
+    'motif de contestation obligatoire et borné');
+  assert.ok(contestation.includes("statut = 'soumis'"), 'seul un score soumis peut être contesté');
+  assert.ok(contestation.includes("statut = 'conteste'"), 'le score contesté est exclu du classement');
+  assert.ok(contestation.includes('competition.football.score.conteste'), 'contestation auditée');
+});
+
+test('Football : le classement de compétition ne retient que les scores validés', () => {
+  const debut = routes.indexOf("app.get('/competitions/:id/football/classement'");
+  const fin = routes.indexOf('// Palmarès national', debut);
+  assert.ok(debut >= 0 && fin > debut, 'route de classement football présente');
+  const classement = routes.slice(debut, fin);
+  assert.ok(classement.includes("statut = 'valide'"),
+    'les scores soumis ou contestés ne rapportent aucun point');
+  assert.ok(classement.includes('calculerClassementFootball'),
+    'le barème centralisé est réutilisé');
+});
+
