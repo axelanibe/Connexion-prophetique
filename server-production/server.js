@@ -16468,6 +16468,7 @@ try {
     score_domicile integer CHECK (score_domicile BETWEEN 0 AND 99),
     score_exterieur integer CHECK (score_exterieur BETWEEN 0 AND 99),
     statut text NOT NULL DEFAULT 'planifie' CHECK (statut IN ('planifie','soumis','valide','conteste')),
+    motif_contestation text,
     soumis_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
     soumis_le timestamptz,
     valide_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
