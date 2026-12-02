@@ -196,7 +196,7 @@ test('API football : soumet un score uniquement pour une rencontre planifiée ou
   });
   assert.equal(response.statusCode, 200);
   assert.equal(response.json().statut, 'soumis');
-  assert.match(miseAJour.sql, /statut IN \\('planifie','conteste'\\)/);
+  assert.match(miseAJour.sql, /statut IN \('planifie','conteste'\)/);
   assert.deepEqual(miseAJour.params.slice(0, 4), [matchId, footballId, 2, 1]);
 });
 
