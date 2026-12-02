@@ -667,6 +667,92 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     return reply.code(201).send(row);
   });
 
+  app.get('/competitions/:id/football/matchs/:matchId/evenements', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const { matchId } = z.object({ matchId: z.string().uuid() }).parse(req.params);
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
+    const match = (await q(
+      'SELECT id FROM competition_football_matchs WHERE id = $1 AND competition_id = $2',
+      [matchId, id],
+    )).rows[0];
+    if (!match) throw httpError(404, 'Rencontre introuvable.');
+    return (await q(
+      `SELECT ev.id, ev.type, ev.minute, ev.equipe_id, e.nom AS equipe,
+          ev.joueur_id, m1.nom_complet AS joueur,
+          ev.joueur_remplace_id, m2.nom_complet AS joueur_remplace,
+          ev.detail, ev.cree_le
+       FROM competition_football_evenements ev
+       JOIN competition_football_equipes e ON e.id = ev.equipe_id
+       JOIN competition_football_joueurs j1 ON j1.id = ev.joueur_id
+       JOIN membres m1 ON m1.id = j1.membre_id
+       LEFT JOIN competition_football_joueurs j2 ON j2.id = ev.joueur_remplace_id
+       LEFT JOIN membres m2 ON m2.id = j2.membre_id
+       WHERE ev.match_id = $1 AND ev.competition_id = $2
+       ORDER BY ev.minute NULLS LAST, ev.cree_le, ev.id`,
+      [matchId, id],
+    )).rows;
+  });
+
+  app.post('/competitions/:id/football/matchs/:matchId/evenements', { preHandler: membreG }, async (req, reply) => {
+    const { id } = idSchema.parse(req.params);
+    const { matchId } = z.object({ matchId: z.string().uuid() }).parse(req.params);
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
+    await exigerPerimetre(req, 'competitions.football.gerer', competition);
+    const b = z.object({
+      equipe_id: z.string().uuid(),
+      type: z.enum(['but','carton_jaune','carton_rouge','remplacement']),
+      minute: z.number().int().min(0).max(180).nullable().optional(),
+      joueur_id: z.string().uuid(),
+      joueur_remplace_id: z.string().uuid().nullable().optional(),
+      detail: z.string().trim().max(500).nullable().optional(),
+    }).superRefine((value, ctx) => {
+      if (value.type === 'remplacement' && !value.joueur_remplace_id) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Le joueur remplacé est obligatoire.', path: ['joueur_remplace_id'] });
+      }
+      if (value.type !== 'remplacement' && value.joueur_remplace_id) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Le joueur remplacé ne concerne que les remplacements.', path: ['joueur_remplace_id'] });
+      }
+      if (value.joueur_id === value.joueur_remplace_id) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Les deux joueurs doivent être différents.', path: ['joueur_remplace_id'] });
+      }
+    }).parse(req.body ?? {});
+    const row = await tx(async (c) => {
+      const match = (await c.query(
+        `SELECT id FROM competition_football_matchs
+         WHERE id = $1 AND competition_id = $2 AND statut = 'planifie'
+           AND $3::uuid IN (equipe_domicile_id, equipe_exterieur_id)
+         FOR UPDATE`,
+        [matchId, id, b.equipe_id],
+      )).rows[0];
+      if (!match) throw httpError(409, 'Rencontre non disponible ou équipe non participante.');
+      const joueursIds = [b.joueur_id, ...(b.joueur_remplace_id ? [b.joueur_remplace_id] : [])];
+      const inscrits = (await c.query(
+        `SELECT joueur_id FROM competition_football_feuilles_match
+         WHERE match_id = $1 AND competition_id = $2 AND equipe_id = $3
+           AND joueur_id = ANY($4::uuid[])`,
+        [matchId, id, b.equipe_id, joueursIds],
+      )).rows;
+      if (inscrits.length !== joueursIds.length) {
+        throw httpError(400, 'Les joueurs de cet événement doivent figurer sur la feuille de match de cette équipe.');
+      }
+      const inserted = (await c.query(
+        `INSERT INTO competition_football_evenements
+         (match_id, competition_id, equipe_id, type, minute, joueur_id, joueur_remplace_id, detail, cree_par)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+         RETURNING id, type, minute, equipe_id, joueur_id, joueur_remplace_id, detail, cree_le`,
+        [matchId, id, b.equipe_id, b.type, b.minute ?? null, b.joueur_id,
+          b.joueur_remplace_id ?? null, b.detail || null, req.user.sub],
+      )).rows[0];
+      await audit(c, req, 'competition.football.evenement.ajoute', 'competition_football_matchs', matchId, {
+        evenement_id: inserted.id, type: inserted.type, equipe_id: b.equipe_id,
+      });
+      return inserted;
+    });
+    return reply.code(201).send(row);
+  });
+
   app.patch('/competitions/:id/football/matchs/:matchId/score', { preHandler: membreG }, async (req) => {
     const { id } = idSchema.parse(req.params);
     const { matchId } = z.object({ matchId: z.string().uuid() }).parse(req.params);
