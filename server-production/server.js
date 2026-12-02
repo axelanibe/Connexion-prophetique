@@ -16499,7 +16499,16 @@ try {
     statut text NOT NULL CHECK (statut IN ('titulaire','remplacant')),
     cree_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
     cree_le timestamptz NOT NULL DEFAULT now(),
-    UNIQUE (match_id, joueur_id)
+    UNIQUE (match_id, joueur_id),
+    CONSTRAINT fk_competition_football_feuille_match_scope
+      FOREIGN KEY (competition_id, match_id)
+      REFERENCES competition_football_matchs(competition_id, id) ON DELETE RESTRICT,
+    CONSTRAINT fk_competition_football_feuille_equipe_scope
+      FOREIGN KEY (competition_id, equipe_id)
+      REFERENCES competition_football_equipes(competition_id, id) ON DELETE RESTRICT,
+    CONSTRAINT fk_competition_football_feuille_joueur_scope
+      FOREIGN KEY (competition_id, equipe_id, joueur_id)
+      REFERENCES competition_football_joueurs(competition_id, equipe_id, id) ON DELETE RESTRICT
   )`);
   await q("CREATE INDEX IF NOT EXISTS ix_competition_football_feuille_match ON competition_football_feuilles_match(match_id, equipe_id, statut)");
 } catch (e) { app.log.error({ err: e, migration: 'Jeux & Compétitions football schema' }, 'Échec de création du schéma football'); }
