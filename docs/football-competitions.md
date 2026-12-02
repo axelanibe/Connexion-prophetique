@@ -11,6 +11,12 @@
 - `POST /admin/competitions/:id/football/matchs/:matchId/valider` : validation du score par l'administration générale.
 - `GET /competitions/:id/football/classement` : classement calculé sur les seules rencontres validées.
 
+## Interface Flutter
+- L'écran de détail est accessible depuis chaque carte de compétition.
+- Pour le quiz, un gestionnaire peut créer un QCM à deux choix, consulter la clé de correction dans l'espace privé et publier ou retirer une question ; un participant inscrit peut démarrer et soumettre une tentative.
+- Pour le football, un gestionnaire peut créer des équipes, programmer les rencontres et soumettre les scores ; l'administration générale valide les résultats.
+- Les droits sont toujours contrôlés côté API ; les contrôles d'affichage Flutter ne remplacent pas les permissions serveur.
+
 ## Règles métier
 - Une équipe possède un nom et un code facultatif.
 - Un membre ne peut être actif que dans une seule équipe de la même compétition.
@@ -22,7 +28,7 @@
 - Les résultats validés sont conservés dans le périmètre de la compétition ; aucun classement ne lit les scores encore soumis.
 
 ## État de validation
-Les tests ciblés des règles pures quiz et football ont été exécutés localement avec Node.js : 9 réussis. Les routes Fastify, les migrations PostgreSQL et l'analyse Flutter nécessitent encore l'exécution CI et une base de test.
+Le workflow ciblé Jeux & Compétitions exécute les tests quiz/football et les tests de non-divulgation des réponses. L'analyse Flutter est également vérifiée par CI. Les routes Fastify et les migrations PostgreSQL nécessitent encore une validation d'intégration sur une base PostgreSQL de test.
 
 - `POST /admin/competitions/:id/football/matchs/:matchId/contester` : contestation motivée d'un score soumis par l'administration générale ; le gestionnaire peut alors corriger et resoumettre le résultat.
 
