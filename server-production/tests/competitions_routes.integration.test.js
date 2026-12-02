@@ -164,7 +164,7 @@ test('API football : refuse une rencontre si une équipe appartient à une autre
     if (sql.includes('SELECT id FROM competition_football_equipes')) return { rows: [{ id: equipeA }] };
     throw new Error(`Requête inattendue : ${sql}`);
   };
-  const app = creerApi(q);
+  const app = creerApi(q, { user: utilisateurAdmin });
   t.after(() => app.close());
 
   const response = await app.inject({
@@ -188,7 +188,7 @@ test('API football : soumet un score uniquement pour une rencontre planifiée ou
     miseAJour = { sql, params };
     return { rows: [{ id: matchId, score_domicile: 2, score_exterieur: 1, statut: 'soumis' }] };
   } });
-  const app = creerApi(q, { tx });
+  const app = creerApi(q, { tx, user: utilisateurAdmin });
   t.after(() => app.close());
 
   const response = await app.inject({
@@ -214,7 +214,7 @@ test('API football : refuse un score invalide avant toute écriture', async (t) 
     ecritures += 1;
     return { rows: [] };
   } });
-  const app = creerApi(q, { tx });
+  const app = creerApi(q, { tx, user: utilisateurAdmin });
   t.after(() => app.close());
 
   const response = await app.inject({
