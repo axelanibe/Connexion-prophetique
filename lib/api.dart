@@ -3285,7 +3285,7 @@ class ApiClient {
   Future<List<Map<String, dynamic>>> fetchCompetitionDelegations() =>
       _list('/delegations');
 
-  Future<Map<String, dynamic>> creerCompetitionDelegation({
+  Future<Map<String, dynamic>> creerDelegation({
     required String code,
     required String nom,
     required String niveau,
