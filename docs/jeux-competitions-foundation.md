@@ -103,6 +103,13 @@ Il n'existe volontairement aucun score global combinant quiz et football. Les r�
 - Les règles de qualification, les phases finales et les éventuels critères additionnels de départage doivent être définis avant leur implémentation.
 - Le référentiel des délégations est distinct des établissements ; aucun établissement n'est converti automatiquement en délégation.
 
+## Archives des saisons
+
+- L'administration générale peut archiver une saison depuis l'écran Jeux & Compétitions.
+- L'action utilise la route existante `PATCH /competitions/saisons/:id/statut` avec le statut `archivee` ; elle ne supprime aucune compétition, inscription, tentative, rencontre, homologation ni trace d'audit.
+- Les compétitions terminées restent consultables en sélectionnant leur saison dans le filtre de l'écran. Les résultats homologués restent accessibles dans le palmarès national filtré par saison.
+- L'archivage est une opération administrative explicite. Il ne modifie pas rétroactivement les classements homologués.
+
 ## Vérifications et déploiement
 
 - Les tests ciblés incluent les règles des compétitions, le quiz, le football, les contrôles de sécurité des routes et le calcul du palmarès national quiz.
