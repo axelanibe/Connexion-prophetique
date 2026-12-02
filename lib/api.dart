@@ -3408,6 +3408,17 @@ class ApiClient {
         if (code != null && code.isNotEmpty) 'code': code,
       });
 
+  Future<Map<String, dynamic>> modifierEquipeFootball(
+    String competitionId,
+    String equipeId, {
+    required String nom,
+    String? code,
+  }) =>
+      _patch('/competitions/$competitionId/football/equipes/$equipeId', {
+        'nom': nom,
+        'code': code,
+      });
+
   Future<List<Map<String, dynamic>>> fetchJoueursEquipeFootball(
     String competitionId,
     String equipeId,
@@ -3426,6 +3437,17 @@ class ApiClient {
         'numero': numero,
         if (poste != null && poste.isNotEmpty) 'poste': poste,
       });
+
+  Future<Map<String, dynamic>> retirerJoueurEquipeFootball(
+    String competitionId,
+    String equipeId,
+    String joueurId,
+  ) async {
+    final data = await _delete(
+      '/competitions/$competitionId/football/equipes/$equipeId/joueurs/$joueurId',
+    );
+    return data as Map<String, dynamic>;
+  }
 
   Future<List<Map<String, dynamic>>> fetchMatchsFootball(
     String competitionId,
