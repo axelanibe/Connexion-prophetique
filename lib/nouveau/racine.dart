@@ -60,6 +60,7 @@ import 'page_opportunite.dart';
 import 'page_parole.dart';
 import 'page_profil.dart';
 import 'page_election_membre.dart';
+import 'page_competitions.dart';
 import 'page_espace_admin.dart';
 import 'page_etablissements.dart';
 import 'page_structure.dart';
@@ -780,6 +781,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       ),
       cotisations: PageCotisations(service: _serviceT14),
       elections: PageElectionMembre(service: _serviceT18),
+      competitions: const PageCompetitions(),
       paroleVivante: PageParoleVivante(
         service: _serviceParole,
         onRetour: _allerAccueil,
