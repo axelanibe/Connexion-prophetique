@@ -291,7 +291,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
     );
     if (ok == true && mounted) {
       try {
-        await api.creerCompetitionDelegation(
+        await api.creerDelegation(
           code: code.text.trim(), nom: nom.text.trim(),
           niveau: niveau, parentId: parentId,
         );
