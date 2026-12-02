@@ -34,4 +34,4 @@ Les tentatives sont horodatées en base. Une tentative expirée est clôturée e
 L'interface Flutter reliée aux cartes de compétition permet au gestionnaire d'ajouter un QCM à deux choix, de consulter les réponses attendues et de publier ou dépublier les questions avant le démarrage de la première tentative.
 
 ## État de validation
-Les tests unitaires du moteur pur ont été rejoués avec Node.js : 5 réussis. Les routes Fastify et la migration PostgreSQL n'ont pas encore été exécutées contre une base de test. Le workflow GitHub Actions ne retourne aucun run pour la tête actuelle de la branche.
+Le workflow ciblé Jeux & Compétitions exécute les tests du moteur quiz, du moteur football et les tests de non-divulgation des clés de correction. Les routes Fastify et la migration PostgreSQL ne sont pas encore validées par une base de test. Le jeu de tests global de l'API reste distinct et nécessite un environnement PostgreSQL de test.
