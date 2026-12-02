@@ -1,4 +1,5 @@
 import { niveauDelegationParentValide } from './competitions.js';
+import { validerQuestionQuiz, corrigerReponsesQuiz } from './quiz_competitions.js';
 
 /**
  * Routes API initiales de Jeux & Compétitions.
