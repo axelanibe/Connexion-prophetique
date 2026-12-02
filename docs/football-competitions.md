@@ -33,9 +33,10 @@
 - Les résultats validés sont conservés dans le périmètre de la compétition ; aucun classement ne lit les scores encore soumis.
 
 ## État de validation
-Le workflow ciblé Jeux & Compétitions exécute les tests quiz/football et les tests de non-divulgation des réponses. L'analyse Flutter est également vérifiée par CI. Les routes Fastify et les migrations PostgreSQL nécessitent encore une validation d'intégration sur une base PostgreSQL de test.
+Le workflow ciblé Jeux & Compétitions exécute les tests de sécurité des routes, du cycle de validation des scores et des migrations PostgreSQL sur une base de test. L'analyse Flutter est également vérifiée par CI. La suite générale du serveur reste distincte de cette validation ciblée.
 
 - `POST /admin/competitions/:id/football/matchs/:matchId/contester` : contestation motivée d'un score soumis par l'administration générale ; le gestionnaire peut alors corriger et resoumettre le résultat.
+- Le cycle du résultat est strict : `planifie` → `soumis` → `valide`, ou `soumis` → `conteste` → `soumis` → `valide`. La validation et la contestation sont réservées à l'administration générale ; chaque transition est auditée.
 
 Les clés étrangères composites en base empêchent d'associer un joueur ou une rencontre à une équipe d'une autre compétition. Les codes d'équipe sont uniques par compétition. Une contestation conserve le score soumis et son motif dans le calendrier, mais ce résultat reste exclu du classement jusqu'à une nouvelle validation.
 
