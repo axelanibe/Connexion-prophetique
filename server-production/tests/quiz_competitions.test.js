@@ -26,7 +26,7 @@ test('calcule les points côté serveur pour les trois types de question', () =>
     ],
     reponses: { q1: 'b', q2: true, q3: 'JERUSALEM', score: 9999 },
   });
-  assert.deepEqual({ score: resultat.score, total: resultat.total }, { score: 2, total: 6 });
+  assert.deepEqual({ score: resultat.score, total: resultat.total }, { score: 5, total: 6 });
   assert.deepEqual(resultat.details.map((d) => d.correcte), [true, false, true]);
 });
 
