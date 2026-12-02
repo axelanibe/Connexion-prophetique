@@ -45,16 +45,29 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
           delegations.any((d) => d['est_responsable'] == true &&
               (d['id']?.toString() == widget.competition['delegation_id']?.toString()));
       if (_quiz) {
-        final data = await api.fetchQuestionsQuiz(_id);
-        final rows = data['questions'];
-        final adminRows = peutGerer
-            ? await api.fetchQuestionsQuizAdministration(_id)
-            : <Map<String, dynamic>>[];
-        if (mounted) setState(() {
-          _peutGerer = peutGerer;
-          _questions = rows is List
+        List<Map<String, dynamic>> questions;
+        List<Map<String, dynamic>> adminRows = [];
+        if (peutGerer) {
+          // Un gestionnaire n'a pas besoin d'être inscrit comme joueur
+          // pour administrer le questionnaire. Cette route privée est
+          // protégée par competitions.modifier côté serveur.
+          adminRows = await api.fetchQuestionsQuizAdministration(_id);
+          questions = adminRows
+              .where((q) => q['publiee'] == true)
+              .map((q) => Map<String, dynamic>.from(q)
+                ..remove('reponse_correcte')
+                ..remove('reponses_acceptees'))
+              .toList();
+        } else {
+          final data = await api.fetchQuestionsQuiz(_id);
+          final rows = data['questions'];
+          questions = rows is List
               ? rows.cast<Map<String, dynamic>>()
               : <Map<String, dynamic>>[];
+        }
+        if (mounted) setState(() {
+          _peutGerer = peutGerer;
+          _questions = questions;
           _questionsAdmin = adminRows;
         });
       } else if (_football) {
