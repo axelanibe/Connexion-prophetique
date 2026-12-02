@@ -10,20 +10,21 @@ const footballId = '33333333-3333-4333-8333-333333333333';
 const delegationId = '44444444-4444-4444-8444-444444444444';
 const equipeA = '55555555-5555-4555-8555-555555555555';
 const equipeB = '66666666-6666-4666-8666-666666666666';
+const matchId = '88888888-8888-4888-8888-888888888888';
 
-function creerApi(q) {
+function creerApi(q, options = {}) {
   const app = Fastify();
   app.setErrorHandler((error, _req, reply) => {
     const status = error.statusCode ?? (error.name === 'ZodError' ? 400 : 500);
     reply.code(status).send({ message: error.message });
   });
   const authentifier = async (req) => {
-    req.user = { sub: 'admin-test', mid: '77777777-7777-4777-8777-777777777777', role: 'membre' };
+    req.user = options.user ?? { sub: 'admin-test', mid: '77777777-7777-4777-8777-777777777777', role: 'membre' };
   };
   const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
   registerCompetitionRoutes(app, {
     z, q,
-    tx: async (operation) => operation({ query: async () => ({ rows: [] }) }),
+    tx: options.tx ?? (async (operation) => operation({ query: async () => ({ rows: [] }) })),
     membreG: authentifier,
     adminG: authentifier,
     httpError,
@@ -116,4 +117,109 @@ test('API palmarès national : rejette un filtre de discipline inconnu', async (
     url: '/classements-nationaux?discipline=esport',
   });
   assert.equal(response.statusCode, 400);
+});
+
+
+test('API football : crée une rencontre après contrôle du périmètre des deux équipes', async (t) => {
+  const requetes = [];
+  let insertion;
+  const q = async (sql, params = []) => {
+    requetes.push({ sql, params });
+    if (sql.includes('SELECT id, portee, etablissement_id, evenement_id, delegation_id, discipline')) {
+      return { rows: [{ id: footballId, discipline: 'football', statut: 'en_cours', delegation_id: delegationId }] };
+    }
+    if (sql.includes('SELECT id FROM competition_football_equipes')) {
+      return { rows: [{ id: equipeA }, { id: equipeB }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({ query: async (sql, params) => {
+    insertion = { sql, params };
+    return { rows: [{ id: matchId, competition_id: footballId, equipe_domicile_id: equipeA,
+      equipe_exterieur_id: equipeB, journee: 2, statut: 'planifie' }] };
+  } });
+  const app = creerApi(q, { tx });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/competitions/${footballId}/football/matchs`,
+    payload: { equipe_domicile_id: equipeA, equipe_exterieur_id: equipeB, journee: 2 },
+  });
+  assert.equal(response.statusCode, 201);
+  assert.equal(response.json().id, matchId);
+  assert.ok(requetes.some(({ sql, params }) =>
+    sql.includes('competition_football_equipes') && params[0] === footballId));
+  assert.match(insertion.sql, /INSERT INTO competition_football_matchs/);
+  assert.deepEqual(insertion.params.slice(0, 4), [footballId, equipeA, equipeB, 2]);
+});
+
+test('API football : refuse une rencontre si une équipe appartient à une autre compétition', async (t) => {
+  const q = async (sql) => {
+    if (sql.includes('SELECT id, portee, etablissement_id, evenement_id, delegation_id, discipline')) {
+      return { rows: [{ id: footballId, discipline: 'football', statut: 'en_cours', delegation_id: delegationId }] };
+    }
+    if (sql.includes('SELECT id FROM competition_football_equipes')) return { rows: [{ id: equipeA }] };
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const app = creerApi(q);
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/competitions/${footballId}/football/matchs`,
+    payload: { equipe_domicile_id: equipeA, equipe_exterieur_id: equipeB },
+  });
+  assert.equal(response.statusCode, 400);
+  assert.match(response.json().message, /deux équipes doivent appartenir/);
+});
+
+test('API football : soumet un score uniquement pour une rencontre planifiée ou contestée', async (t) => {
+  let miseAJour;
+  const q = async (sql) => {
+    if (sql.includes('SELECT id, portee, etablissement_id, evenement_id, delegation_id, discipline')) {
+      return { rows: [{ id: footballId, discipline: 'football', statut: 'en_cours', delegation_id: delegationId }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({ query: async (sql, params) => {
+    miseAJour = { sql, params };
+    return { rows: [{ id: matchId, score_domicile: 2, score_exterieur: 1, statut: 'soumis' }] };
+  } });
+  const app = creerApi(q, { tx });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'PATCH',
+    url: `/competitions/${footballId}/football/matchs/${matchId}/score`,
+    payload: { score_domicile: 2, score_exterieur: 1 },
+  });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().statut, 'soumis');
+  assert.match(miseAJour.sql, /statut IN \\('planifie','conteste'\\)/);
+  assert.deepEqual(miseAJour.params.slice(0, 4), [matchId, footballId, 2, 1]);
+});
+
+test('API football : refuse un score invalide avant toute écriture', async (t) => {
+  let ecritures = 0;
+  const q = async (sql) => {
+    if (sql.includes('SELECT id, portee, etablissement_id, evenement_id, delegation_id, discipline')) {
+      return { rows: [{ id: footballId, discipline: 'football', statut: 'en_cours', delegation_id: delegationId }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({ query: async () => {
+    ecritures += 1;
+    return { rows: [] };
+  } });
+  const app = creerApi(q, { tx });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'PATCH',
+    url: `/competitions/${footballId}/football/matchs/${matchId}/score`,
+    payload: { score_domicile: -1, score_exterieur: 1 },
+  });
+  assert.equal(response.statusCode, 400);
+  assert.equal(ecritures, 0);
 });
