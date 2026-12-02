@@ -7,6 +7,7 @@ import '../api.dart';
 import '../i18n.dart';
 import 'palette.dart';
 import 'page_detail_competition.dart';
+import 'page_classements_nationaux.dart';
 
 class PageCompetitions extends StatefulWidget {
   const PageCompetitions({super.key});
@@ -420,6 +421,13 @@ class _PageCompetitionsState extends State<PageCompetitions> {
               Expanded(child: Text(tr('Jeux & Compétitions'),
                 style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800,
                   color: PaletteNouvelle.bleuNuit))),
+              IconButton(
+                tooltip: tr('Classements nationaux'),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => const PageClassementsNationaux(),
+                )),
+                icon: const Icon(Icons.leaderboard_outlined),
+              ),
               if (_peutOrganiser)
                 IconButton(onPressed: _action ? null : _creerCompetition,
                   tooltip: tr('Créer une compétition'),
