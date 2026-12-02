@@ -63,7 +63,7 @@ dependencies:
   # Demandes système de l'écran de bienvenue du premier lancement,
   # 29 oct. 2026 : notifications, appareil photo, photos et médias.
   permission_handler: ^12.0.0
-  flutter_pdfview: 1.3.3
+  flutter_pdfview: 1.4.4
   # Appels audio et vidéo dans la messagerie, 16 nov. 2026 :
   # WebRTC pair à pair (STUN Google, TURN OpenRelay en repli).
   # Version épinglée exactement, comme firebase_core et
