@@ -6,6 +6,7 @@
 - `PATCH /competitions/:id/football/equipes/:equipeId` : modification du nom et du code d'une équipe.
 - `GET /competitions/:id/football/equipes/:equipeId/joueurs` : consultation de l'effectif.
 - `POST /competitions/:id/football/equipes/:equipeId/joueurs` : rattachement d'un membre à une équipe avec numéro et poste.
+- `PATCH /competitions/:id/football/equipes/:equipeId/joueurs/:joueurId` : modification du numéro et du poste avant la première apparition du joueur.
 - `DELETE /competitions/:id/football/equipes/:equipeId/joueurs/:joueurId` : retrait logique d'un joueur ; son historique est conservé et le retrait est bloqué s'il figure sur une feuille de match encore planifiée.
 - `GET /competitions/:id/football/matchs` : calendrier et états des rencontres.
 - `POST /competitions/:id/football/matchs` : programmation d'une rencontre entre deux équipes de la compétition.
