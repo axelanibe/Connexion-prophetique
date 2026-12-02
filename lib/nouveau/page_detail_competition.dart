@@ -996,6 +996,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                           title: Text(j['nom_complet']?.toString() ??
                               j['membre_id']?.toString() ?? 'Membre'),
                           subtitle: Text(j['poste']?.toString() ?? 'Joueur'),
+                          onTap: () => _ouvrirStatistiquesJoueurFootball(j),
                         )).toList(),
                       ),
           ),
