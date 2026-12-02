@@ -33,3 +33,13 @@ Le workflow ciblé Jeux & Compétitions exécute les tests quiz/football et les 
 - `POST /admin/competitions/:id/football/matchs/:matchId/contester` : contestation motivée d'un score soumis par l'administration générale ; le gestionnaire peut alors corriger et resoumettre le résultat.
 
 Les clés étrangères composites en base empêchent d'associer un joueur ou une rencontre à une équipe d'une autre compétition. Les codes d'équipe sont uniques par compétition. Une contestation conserve le score soumis et son motif dans le calendrier, mais ce résultat reste exclu du classement jusqu'à une nouvelle validation.
+
+
+## Feuille de match
+- GET /competitions/:id/football/matchs/:matchId/feuille : consultation des compositions des deux équipes.
+- PUT /competitions/:id/football/matchs/:matchId/equipes/:equipeId/feuille : enregistrement des titulaires et remplaçants d'une équipe.
+- La composition est construite à partir des joueurs actifs déjà inscrits dans l'effectif de l'équipe.
+- Un joueur ne peut apparaître qu'une fois sur la feuille d'une rencontre ; les clés étrangères composites empêchent les mélanges entre compétitions, équipes et effectifs.
+- La feuille est modifiable uniquement avant la soumission du score. Après soumission, elle passe en lecture seule.
+- Aucun quota de titulaires ou de remplaçants n'est imposé tant que le règlement de la compétition ne le définit pas.
+- Toute modification est journalisée.
