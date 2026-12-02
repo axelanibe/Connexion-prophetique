@@ -152,3 +152,17 @@ test('Football : les événements sont cloisonnés par compétition, équipe et 
   assert.ok(definition.includes('fk_competition_football_evenement_joueur_scope'));
   assert.ok(definition.includes('fk_competition_football_evenement_joueur_remplace_scope'));
 });
+
+
+test('Football : statistiques individuelles limitées aux rencontres validées et sans double comptage', () => {
+  const debut = routes.indexOf("app.get('/competitions/:id/football/joueurs/:joueurId/statistiques'");
+  const fin = routes.indexOf("app.get('/competitions/:id/football/classement'", debut);
+  assert.ok(debut >= 0 && fin > debut, 'route de statistiques individuelles présente');
+  const statistiques = routes.slice(debut, fin);
+  assert.ok(statistiques.includes("mf.statut = 'valide'"), 'seules les rencontres validées comptent');
+  assert.ok(statistiques.includes('count(DISTINCT ev.id)'), 'événements non multipliés par les jointures');
+  assert.ok(statistiques.includes('feuilles_validees'), 'présences décrites comme feuilles validées');
+  assert.ok(statistiques.includes('cartons_jaunes') && statistiques.includes('cartons_rouges'));
+  assert.ok(statistiques.includes('entrees') && statistiques.includes('sorties'));
+  assert.ok(statistiques.includes('j.competition_id = $2'), 'joueur cloisonné à la compétition');
+});
