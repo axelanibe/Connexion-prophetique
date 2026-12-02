@@ -40,12 +40,12 @@ x=J.p(x==null?"":x)
 w=u.h(d,"type")
 w=J.p(w==null?"":w)
 if(y.P.b(t))v=t
-else v=y.f.b(t)?J.mn(t,y.N,y.z):C.aE
+else v=y.f.b(t)?J.mn(t,y.N,y.z):C.aF
 if(u.h(d,"cree_le")!=null)A.bZ(J.p(u.h(d,"cree_le")))
 return new B.IO(s,x,w,v)},
 cc7(d){var x,w,v,u,t,s,r=J.V(d),q=r.h(d,"iceServers")
 if(q==null)q=r.h(d,"ice_servers")
-if(!y.j.b(q))return D.a_T
+if(!y.j.b(q))return D.a_M
 x=A.a([],y.t)
 for(r=J.ab(q),w=y.f,v=y.P,u=y.N,t=y.z;r.u();){s=r.gI(r)
 if(v.b(s))x.push(s)
@@ -82,7 +82,7 @@ return A.j($async$ats,w)},
 bY2(d,e,f,g,h,i,j,k,l,m){return new B.vw(f,m,h,l,i,d,j,k,e,g,null)},
 c1F(d,e,f,g,h,i,j,k,l,m,n){return new B.aho(e,g,f,d,n,k,j,i,h,l,m,null)},
 c3s(d,e){var x=null
-return new A.N(C.mD,A.e(d.toUpperCase(),x,2,C.T,x,x,A.a6(x,x,C.h,x,x,x,x,x,"Cinzel",x,x,e,x,x,C.C,x,x,!0,x,1.2,x,x,x,x,x,x),C.a9,x,x),x)},
+return new A.N(C.mE,A.e(d.toUpperCase(),x,2,C.T,x,x,A.a_(x,x,C.h,x,x,x,x,x,"Cinzel",x,x,e,x,x,C.D,x,x,!0,x,1.2,x,x,x,x,x,x),C.aa,x,x),x)},
 vw:function vw(d,e,f,g,h,i,j,k,l,m,n){var _=this
 _.c=d
 _.d=e
@@ -206,30 +206,30 @@ k=l.d
 l=l.b
 if(l==="codec"){l=k.h(0,"mimeType")
 j=J.p(l==null?"":l)
-if(C.c.bm(j,"video/"))m=C.c.c1(j,6)}else if(l==="outbound-rtp"&&J.o(k.h(0,a0),a1)){l=A.bi(k.h(0,"bytesSent"))
+if(C.c.bm(j,"video/"))m=C.c.c1(j,6)}else if(l==="outbound-rtp"&&J.o(k.h(0,a0),a1)){l=A.bj(k.h(0,"bytesSent"))
 n=l==null?d:C.e.v(l)
-l=A.bi(k.h(0,"packetsSent"))
+l=A.bj(k.h(0,"packetsSent"))
 o=l==null?d:C.e.v(l)
-u=A.bi(k.h(0,"framesPerSecond"))
+u=A.bj(k.h(0,"framesPerSecond"))
 if(u==null)u=d
-l=A.bi(k.h(0,"frameWidth"))
+l=A.bj(k.h(0,"frameWidth"))
 v=l==null?d:C.e.v(l)
-l=A.bi(k.h(0,"frameHeight"))
-w=l==null?d:C.e.v(l)}else if(l==="remote-inbound-rtp"&&J.o(k.h(0,a0),a1)){l=A.bi(k.h(0,a2))
+l=A.bj(k.h(0,"frameHeight"))
+w=l==null?d:C.e.v(l)}else if(l==="remote-inbound-rtp"&&J.o(k.h(0,a0),a1)){l=A.bj(k.h(0,a2))
 p=l==null?d:C.e.v(l)
-r=A.bi(k.h(0,"jitter"))
+r=A.bj(k.h(0,"jitter"))
 if(r==null)r=d
-i=A.bi(k.h(0,"roundTripTime"))
+i=A.bj(k.h(0,"roundTripTime"))
 if(i==null)i=d
-if(i!=null)t=i*1000}else if(l==="inbound-rtp"&&J.o(k.h(0,a0),a1)){l=A.bi(k.h(0,a2))
+if(i!=null)t=i*1000}else if(l==="inbound-rtp"&&J.o(k.h(0,a0),a1)){l=A.bj(k.h(0,a2))
 q=l==null?d:C.e.v(l)
-s=A.bi(k.h(0,"jitter"))
-if(s==null)s=d}else if(l==="candidate-pair"&&J.o(k.h(0,"state"),"succeeded")){i=A.bi(k.h(0,"currentRoundTripTime"))
+s=A.bj(k.h(0,"jitter"))
+if(s==null)s=d}else if(l==="candidate-pair"&&J.o(k.h(0,"state"),"succeeded")){i=A.bj(k.h(0,"currentRoundTripTime"))
 if(i==null)i=d
 if(t==null&&i!=null)t=i*1000}}x=a4==null
-l=A.bi(x?d:a4.h(0,"octetsEnvoyes"))
+l=A.bj(x?d:a4.h(0,"octetsEnvoyes"))
 h=l==null?d:C.e.v(l)
-l=A.bi(x?d:a4.h(0,"horodatageMs"))
+l=A.bj(x?d:a4.h(0,"horodatageMs"))
 g=l==null?d:C.e.v(l)
 x=Date.now()
 if(n!=null&&h!=null&&g!=null){f=(x-g)/1000
@@ -262,7 +262,7 @@ _.w=e
 _.y=_.x=null},
 az7:function az7(d){this.a=d},
 az8:function az8(d){this.a=d},
-c4P(d){var x=y.U,w=A.G(new A.al(A.a(d.split(" "),y.s),new B.bO4(),x),!0,x.i("r.E"))
+c4P(d){var x=y.U,w=A.H(new A.al(A.a(d.split(" "),y.s),new B.bO4(),x),!0,x.i("r.E"))
 x=w.length
 if(x===0)return"?"
 if(x===1)return J.q(C.b.gT(w),0).toUpperCase()
@@ -288,7 +288,7 @@ aMK:function aMK(){},
 aML:function aML(d){this.a=d},
 aMI:function aMI(d){this.a=d},
 cho(d,e){var x=y.N
-x=new B.abf(d,e,A.B(x,y.E),A.B(x,y.z))
+x=new B.abf(d,e,A.C(x,y.E),A.C(x,y.z))
 x.aFt(d,e)
 return x},
 abf:function abf(d,e,f,g){var _=this
@@ -308,9 +308,9 @@ aRI:function aRI(d){this.a=d},
 aRA:function aRA(d){this.a=d},
 aRJ:function aRJ(d){this.a=d},
 chr(d){var x=d.headerExtensions
-x=y.l.b(x)?x:new A.d_(x,A.a4(x).i("d_<1,av>"))
+x=y.l.b(x)?x:new A.d_(x,A.a5(x).i("d_<1,av>"))
 x=J.dv(x,new B.aRN(),y.W)
-return A.G(x,!0,x.$ti.i("aD.E"))},
+return A.H(x,!0,x.$ti.i("aD.E"))},
 chq(d){var x,w
 if("encodings" in d)x=d.encodings
 else x=[]
@@ -333,7 +333,7 @@ css(){return C.b.lN(A.a(["Android","webOS","iPhone","iPad","iPod","BlackBerry","
 bOc:function bOc(){},
 c_F(){var x=A.a([],y.d),w=$.c_G
 $.c_G=w+1
-return new B.Sr(w,x,D.awi,$.ad())},
+return new B.Sr(w,x,D.aw2,$.ad())},
 Sr:function Sr(d,e,f,g){var _=this
 _.z=_.y=_.x=_.w=null
 _.Q=d
@@ -446,29 +446,29 @@ auG:function auG(d){this.a=d},
 arp:function arp(d,e){this.b=d
 this.a=e},
 afj:function afj(d){this.a=d},
-cs3(d){switch(d){case"new":return D.aw5
-case"checking":return D.aw6
-case"connected":return D.aw8
-case"completed":return D.aw7
-case"failed":return D.NZ
-case"disconnected":return D.awa
-case"closed":return D.O_
-case"count":return D.aw9}return D.O_},
-cs4(d){switch(d){case"new":return D.O0
-case"gathering":return D.awb
-case"complete":return D.awc}return D.O0},
-cud(d){switch(d){case"stable":return D.awd
-case"have-local-offer":return D.awe
-case"have-local-pranswer":return D.awg
-case"have-remote-offer":return D.awf
-case"have-remote-pranswer":return D.awh
-case"closed":return D.O9}return D.O9},
-ctN(d){switch(d){case"new":return D.O3
-case"connecting":return D.O4
-case"connected":return D.O5
-case"closed":return D.uu
-case"disconnected":return D.O2
-case"failed":return D.O1}return D.uu},
+cs3(d){switch(d){case"new":return D.avQ
+case"checking":return D.avR
+case"connected":return D.avT
+case"completed":return D.avS
+case"failed":return D.NO
+case"disconnected":return D.avV
+case"closed":return D.NP
+case"count":return D.avU}return D.NP},
+cs4(d){switch(d){case"new":return D.NQ
+case"gathering":return D.avW
+case"complete":return D.avX}return D.NQ},
+cud(d){switch(d){case"stable":return D.avY
+case"have-local-offer":return D.avZ
+case"have-local-pranswer":return D.aw0
+case"have-remote-offer":return D.aw_
+case"have-remote-pranswer":return D.aw1
+case"closed":return D.NZ}return D.NZ},
+ctN(d){switch(d){case"new":return D.NT
+case"connecting":return D.NU
+case"connected":return D.NV
+case"closed":return D.up
+case"disconnected":return D.NS
+case"failed":return D.NR}return D.up},
 c5D(d){if(d==null)return null
 return $.cuB.h(0,d)},
 wZ:function wZ(d,e){this.a=d
@@ -556,7 +556,7 @@ ckQ(d,e,f,g,h){var x=0,w=A.k(h),v
 var $async$b1e=A.f(function(i,j){if(i===1)return A.h(j,w)
 while(true)switch(x){case 0:x=3
 return A.c(B.b1d(),$async$b1e)
-case 3:v=D.Jy.ca(d,e,!1,f)
+case 3:v=D.Jn.ca(d,e,!1,f)
 x=1
 break
 case 1:return A.i(v,w)}})
@@ -568,7 +568,7 @@ break
 case 2:v=y.N
 u=y.z
 x=4
-return A.c(D.Jy.ca("initialize",A.T(["options",A.B(v,u)],v,u),!1,y.H),$async$b1d)
+return A.c(D.Jn.ca("initialize",A.T(["options",A.C(v,u)],v,u),!1,y.H),$async$b1d)
 case 4:$.c1u=!0
 case 3:return A.i(null,w)}})
 return A.j($async$b1d,w)}},D
@@ -590,7 +590,7 @@ B.avV.prototype={}
 B.IO.prototype={}
 B.a5j.prototype={}
 B.vw.prototype={
-P(){return new B.Xi(A.b4(y.N),C.R)}}
+P(){return new B.Xi(A.b4(y.N),C.S)}}
 B.Xi.prototype={
 U(){var x,w,v,u,t,s,r,q,p,o=this,n=null
 o.Z()
@@ -698,14 +698,14 @@ n=o.r
 s.dx=new A.c9(n,A.u(n).i("c9<1>")).dd(s.gan6())
 o=o.w
 s.dy=new A.c9(o,A.u(o).i("c9<1>")).dd(new B.b8G())
-s.cx=A.jP(C.eF,new B.b8H(s))
+s.cx=A.jP(C.eI,new B.b8H(s))
 s.wD()
 case 1:return A.i(v,w)
 case 2:return A.h(t,w)}})
 return A.j($async$Pr,w)},
 aMe(){var x=this.cy
 if(x!=null)x.X(0)
-this.cy=A.d5(C.dL,new B.b8e(this))},
+this.cy=A.d5(C.dM,new B.b8e(this))},
 qR(){var x=0,w=A.k(y.H),v,u=2,t,s=this,r,q,p,o,n,m,l,k,j,i,h,g,f,e
 var $async$qR=A.f(function(d,a0){if(d===1){t=a0
 x=u}while(true)switch(x){case 0:f="appel"
@@ -754,7 +754,7 @@ break
 case 13:if(s.c==null){x=1
 break}s.p(new B.b8h(s))
 x=16
-return A.c(A.iL(C.k4,null,y.z),$async$qR)
+return A.c(A.iL(C.k3,null,y.z),$async$qR)
 case 16:if(s.c==null){x=1
 break}s.lC(null)
 x=1
@@ -784,14 +784,14 @@ i=$.aU()
 l=i.b
 if(l!=null&&J.aB(l)!==0){s.a.toString
 $.aU()
-j.V0(C.c.tb("https://connexion-prophetique.onrender.com","https://","wss://")+"/messagerie/ws",l)}s.cx=A.jP(C.eF,new B.b8o(s))
+j.V0(C.c.tb("https://connexion-prophetique.onrender.com","https://","wss://")+"/messagerie/ws",l)}s.cx=A.jP(C.eI,new B.b8o(s))
 s.wD()
 u=2
 x=6
 break
 case 4:u=3
 e=t
-k=A.aj(e)
+k=A.ai(e)
 if(s.c==null){x=1
 break}A.ph().$1("Appel : \xe9chec \xe0 l\u2019\xe9tape "+A.t(f)+" : "+A.aya(A.t(k)))
 j=s.c
@@ -1062,7 +1062,7 @@ x=5
 break
 case 3:v=2
 o=u
-s=A.aj(o)
+s=A.ai(o)
 A.ph().$1("Appel : haut-parleur impossible : "+A.aya(A.t(s)))
 x=5
 break
@@ -1160,13 +1160,13 @@ break}if(u.c!=null)u.p(new B.b8c())
 case 1:return A.i(v,w)}})
 return A.j($async$FI,w)},
 aZt(){var x,w,v=this,u=null,t=A.a([],y.p)
-if(v.a.d==="video"||v.at){t.push(A.b8(!1,u,u,u,!0,u,u,!0,!1,D.a7X,u,new B.b8q(v),!1,u,u,u,u,u,A.e(A.b("Basculer"),u,u,u,u,u,C.e0,u,u,u),u,u))
+if(v.a.d==="video"||v.at){t.push(A.b8(!1,u,u,u,!0,u,u,!0,!1,D.a7N,u,new B.b8q(v),!1,u,u,u,u,u,A.e(A.b("Basculer"),u,u,u,u,u,C.e1,u,u,u),u,u))
 x=v.d
 x===$&&A.d()
 x=x.ay
-w=A.bv(x?D.a5b:D.a57,C.h,u,u)
-t.push(A.b8(!1,u,u,u,!0,u,u,!0,!1,w,u,new B.b8r(v),!1,u,u,u,u,u,A.e(x?A.b("Arr\xeater le partage"):A.b("Partager l\u2019\xe9cran"),u,u,u,u,u,C.e0,u,u,u),u,u))}if(v.x){t.push(A.b8(!1,u,u,u,!0,u,u,!0,!1,D.a7U,u,new B.b8s(v),!1,u,u,u,u,u,A.e(A.b("Statistiques"),u,u,u,u,u,C.e0,u,u,u),u,u))
-t.push(A.b8(!1,u,u,u,!0,u,u,!0,!1,D.a7H,u,new B.b8t(v),!1,u,u,u,u,u,A.e(A.b("R\xe9duire"),u,u,u,u,u,C.e0,u,u,u),u,u))}if(t.length===0)return
+w=A.ba(x?D.a53:D.a5_,C.h,u,u)
+t.push(A.b8(!1,u,u,u,!0,u,u,!0,!1,w,u,new B.b8r(v),!1,u,u,u,u,u,A.e(x?A.b("Arr\xeater le partage"):A.b("Partager l\u2019\xe9cran"),u,u,u,u,u,C.e1,u,u,u),u,u))}if(v.x){t.push(A.b8(!1,u,u,u,!0,u,u,!0,!1,D.a7K,u,new B.b8s(v),!1,u,u,u,u,u,A.e(A.b("Statistiques"),u,u,u,u,u,C.e1,u,u,u),u,u))
+t.push(A.b8(!1,u,u,u,!0,u,u,!0,!1,D.a7y,u,new B.b8t(v),!1,u,u,u,u,u,A.e(A.b("R\xe9duire"),u,u,u,u,u,C.e1,u,u,u),u,u))}if(t.length===0)return
 x=v.c
 x.toString
 A.e4(D.qd,new B.b8u(t),x,!1,u,y.H)},
@@ -1176,51 +1176,51 @@ x=o.c
 x=x==null?p:x.qB(0).length!==0
 w=q.id
 v=q.a
-if((v.d==="video"||q.at)&&q.z){if(x===!0)x=A.e6(p,B.bSe(o.e,!1,D.Oa),C.r,!1,p,q.gadQ(),p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,!1,C.aJ)
+if((v.d==="video"||q.at)&&q.z){if(x===!0)x=A.e6(p,B.bSe(o.e,!1,D.O_),C.r,!1,p,q.gadQ(),p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,!1,C.aK)
 else{x=v.e
 v=v.r
 u=q.go&&q.x
-x=A.bC(A.K(A.a([new B.L2(x,v,u,56,p),C.Q,B.c3s(x,22),C.q,A.e(q.amo(),p,p,p,p,p,D.vO,p,p,p)],y.p),C.m,C.f,C.D),p,p)}o=A.a([A.aaG(0,x),A.fL(p,A.rl(A.P(12),B.bSe(o.d,!0,D.Oa),C.aT),160,p,p,16,16,110),A.fL(p,new A.au(36,36,A.aY(!1,D.a7W,C.j,p,C.n,p,p,p,p,q.gadQ(),p,A.cM(C.a_Q,p,p,p,p,C.M,C.cS,p)),p),p,p,p,20,20,p)],y.p)
+x=A.bC(A.K(A.a([new B.L2(x,v,u,56,p),C.R,B.c3s(x,22),C.q,A.e(q.amo(),p,p,p,p,p,D.vI,p,p,p)],y.p),C.m,C.f,C.E),p,p)}o=A.a([A.aaG(0,x),A.fL(p,A.rl(A.P(12),B.bSe(o.d,!0,D.O_),C.aU),160,p,p,16,16,110),A.fL(p,new A.au(36,36,A.aY(!1,D.a7M,C.k,p,C.n,p,p,p,p,q.gadQ(),p,A.cM(C.a_J,p,p,p,p,C.N,C.cT,p)),p),p,p,p,20,20,p)],y.p)
 if(q.x)o.push(A.fL(p,new B.We(q.gakO(),p),p,p,16,p,16,p))
 x=q.Q
 v=q.as
 o.push(A.fL(24,B.c1F(q.ay,!0,v,x,q.gadT(),q.gadP(),q.gadR(),q.gadS(),q.gajE(),q.gaku(),!0),p,p,0,0,p,p))
-o=A.ey(C.br,o,C.i,C.bh,p)}else{x=y.p
+o=A.ey(C.bt,o,C.i,C.bi,p)}else{x=y.p
 v=A.a([],x)
-if(q.go)v.push(A.fL(p,A.te(B.bSe(o.e,!1,D.uw),0),1,p,0,p,0,1))
+if(q.go)v.push(A.fL(p,A.te(B.bSe(o.e,!1,D.ur),0),1,p,0,p,0,1))
 if(q.x)v.push(A.fL(p,new B.We(q.gakO(),p),p,p,16,p,16,p))
 o=B.c3s(q.a.e,24)
-u=A.e(q.amo(),p,p,p,p,p,D.vO,C.a9,p,p)
+u=A.e(q.amo(),p,p,p,p,p,D.vI,C.aa,p,p)
 t=q.a
 s=t.e
 t=t.r
-t=A.ai(A.bC(new B.L2(s,t,q.go&&q.x,88,p),p,p),1)
+t=A.ah(A.bC(new B.L2(s,t,q.go&&q.x,88,p),p,p),1)
 s=q.Q
 r=q.as
-v.push(A.K(A.a([C.Q,o,C.q,new A.N(C.mD,u,p),t,B.c1F(q.ay,!1,r,s,q.gadT(),q.gadP(),q.gadR(),q.gadS(),q.gajE(),q.gaku(),q.x),C.Q],x),C.m,C.f,C.k))
-v=A.ey(C.br,v,C.i,C.bh,p)
-o=v}return A.aQO(w,A.dL(p,C.l,A.eX(!0,o,C.M,!0),p,p,p),new B.b8N(q),y.K)}}
+v.push(A.K(A.a([C.R,o,C.q,new A.N(C.mE,u,p),t,B.c1F(q.ay,!1,r,s,q.gadT(),q.gadP(),q.gadR(),q.gadS(),q.gajE(),q.gaku(),q.x),C.R],x),C.m,C.f,C.l))
+v=A.ey(C.bt,v,C.i,C.bi,p)
+o=v}return A.aQO(w,A.dL(p,C.j,A.eX(!0,o,C.N,!0),p,p,p),new B.b8N(q),y.K)}}
 B.aho.prototype={
-t(d){var x,w,v=this,u=null,t=A.P(28),s=A.ai(new B.xV(C.ru,v.e,A.b("Haut-parleur"),v.x,u,u),1),r=v.f?D.a5f:D.a5g,q=A.b("Appel vid\xe9o")
-r=A.ai(new B.xV(r,!1,q,v.c?v.y:v.z,u,u),1)
+t(d){var x,w,v=this,u=null,t=A.P(28),s=A.ah(new B.xV(C.rr,v.e,A.b("Haut-parleur"),v.x,u,u),1),r=v.f?D.a57:D.a58,q=A.b("Appel vid\xe9o")
+r=A.ah(new B.xV(r,!1,q,v.c?v.y:v.z,u,u),1)
 q=v.d
-x=q?D.a50:D.a5_
+x=q?D.a4T:D.a4S
 w=y.p
-q=A.a9(A.a([s,r,A.ai(new B.xV(x,q,A.b("Muet"),v.w,u,u),1)],w),C.m,C.f,C.k,u)
+q=A.a9(A.a([s,r,A.ah(new B.xV(x,q,A.b("Muet"),v.w,u,u),1)],w),C.m,C.f,C.l,u)
 x=A.b("Plus")
-return A.a_(u,A.K(A.a([q,C.Q,A.a9(A.a([A.ai(new B.xV(C.B3,!1,x,v.r?v.Q:u,u,u),1),A.ai(new B.xV(D.AY,!1,A.b("Terminer"),v.as,C.eB,u),1),D.a3E],w),C.m,C.f,C.k,u)],w),C.m,C.f,C.D),C.j,u,u,new A.aa(D.qd,u,u,t,u,u,C.u),u,u,u,C.Ab,D.a3j,u,u,u)}}
+return A.a0(u,A.K(A.a([q,C.R,A.a9(A.a([A.ah(new B.xV(C.AW,!1,x,v.r?v.Q:u,u,u),1),A.ah(new B.xV(D.AQ,!1,A.b("Terminer"),v.as,C.eD,u),1),D.a3x],w),C.m,C.f,C.l,u)],w),C.m,C.f,C.E),C.k,u,u,new A.aa(D.qd,u,u,t,u,u,C.w),u,u,u,C.A3,D.a3c,u,u,u)}}
 B.We.prototype={
 t(d){var x=null
-return A.K(A.a([new A.au(48,48,A.aY(!1,D.a7G,C.j,x,C.n,x,x,x,x,this.c,x,A.cM(C.m9,x,x,x,x,C.M,C.cS,x)),x),C.a4,A.e(A.b("R\xe9duire"),x,x,x,x,x,C.Q6,x,x,x)],y.p),C.m,C.f,C.D)}}
+return A.K(A.a([new A.au(48,48,A.aY(!1,D.a7x,C.k,x,C.n,x,x,x,x,this.c,x,A.cM(C.m9,x,x,x,x,C.N,C.cT,x)),x),C.a5,A.e(A.b("R\xe9duire"),x,x,x,x,x,C.PX,x,x,x)],y.p),C.m,C.f,C.E)}}
 B.xV.prototype={
 t(d){var x,w,v,u=this,t=null,s=u.r,r=s==null
 if(r)s=u.d?C.h:C.m9
 if(!r)x=C.h
-else x=u.d?C.l:C.h
+else x=u.d?C.j:C.h
 r=u.f
 w=r==null?0.4:1
-v=A.cM(s,t,t,t,t,C.M,C.cS,t)
-return A.te(A.K(A.a([new A.au(72,72,A.aY(!1,A.bv(u.c,x,t,30),C.j,t,C.n,t,t,t,t,r,t,v),t),C.q,A.e(u.e,t,t,t,t,t,D.aEo,C.a9,t,t)],y.p),C.m,C.f,C.D),w)}}
+v=A.cM(s,t,t,t,t,C.N,C.cT,t)
+return A.te(A.K(A.a([new A.au(72,72,A.aY(!1,A.ba(u.c,x,t,30),C.k,t,C.n,t,t,t,t,r,t,v),t),C.q,A.e(u.e,t,t,t,t,t,D.aE7,C.aa,t,t)],y.p),C.m,C.f,C.E),w)}}
 B.L2.prototype={
 P(){return new B.amd(null,null)}}
 B.amd.prototype={
@@ -1244,7 +1244,7 @@ this.aE0()},
 t(d){var x,w=this,v=null,u=w.a,t=u.f,s=t*2,r=s+24,q=w.d
 q===$&&A.d()
 x=u.d
-u=x!=null?A.mx(v,x,v,t):A.mx(C.w,v,A.e(B.c4P(u.c),v,v,v,v,v,A.a6(v,v,C.l,v,v,v,v,v,v,v,v,w.a.f*0.7,v,v,C.C,v,v,!0,v,v,v,v,v,v,v,v),v,v,v),t)
+u=x!=null?A.mx(v,x,v,t):A.mx(C.u,v,A.e(B.c4P(u.c),v,v,v,v,v,A.a_(v,v,C.j,v,v,v,v,v,v,v,v,w.a.f*0.7,v,v,C.D,v,v,!0,v,v,v,v,v,v,v,v),v,v,v),t)
 return new A.au(r,r,A.hN(q,new B.bAn(w,s),u),v)}}
 B.a2j.prototype={
 m(){var x=this,w=x.b7$
@@ -1286,7 +1286,7 @@ return A.c(v.DJ(e),$async$vv)
 case 5:case 4:u=v.b
 u.toString
 x=6
-return A.c($.atZ().a6L(d,A.B(y.N,y.z)),$async$vv)
+return A.c($.atZ().a6L(d,A.C(y.N,y.z)),$async$vv)
 case 6:t=v.a=g
 s=u.EH(0),r=s.length,q=0
 case 7:if(!(q<s.length)){x=9
@@ -1295,7 +1295,7 @@ x=10
 return A.c(t.U0(0,p,u),$async$vv)
 case 10:o=g
 if(p.d.kind==="video")v.as=o
-case 8:s.length===r||(0,A.F)(s),++q
+case 8:s.length===r||(0,A.G)(s),++q
 x=7
 break
 case 9:x=11
@@ -1324,7 +1324,7 @@ var $async$Fz=A.f(function(d,e){if(d===1){u=e
 x=v}while(true)switch(x){case 0:n=t.CW?0.8:1
 m=t.c
 m=m==null?null:m.O5(0)
-if(m==null)m=C.W
+if(m==null)m=C.X
 q=m.length
 p=0
 case 2:if(!(p<m.length)){x=4
@@ -1337,13 +1337,13 @@ x=8
 break
 case 6:v=5
 l=u
-r=A.aj(l)
+r=A.ai(l)
 A.ph().$1("Appel : volume distant impossible : "+A.aya(A.t(r)))
 x=8
 break
 case 5:x=1
 break
-case 8:case 3:m.length===q||(0,A.F)(m),++p
+case 8:case 3:m.length===q||(0,A.G)(m),++p
 x=2
 break
 case 4:return A.i(null,w)
@@ -1385,7 +1385,7 @@ return A.j($async$AY,w)},
 Cn(){var x=0,w=A.k(y.P),v,u=this,t,s
 var $async$Cn=A.f(function(d,e){if(d===1)return A.h(e,w)
 while(true)switch(x){case 0:s=u.a
-if(s==null)throw A.l(A.ag("Connexion non pr\xe9par\xe9e."))
+if(s==null)throw A.l(A.af("Connexion non pr\xe9par\xe9e."))
 x=3
 return A.c(s.Vb(0),$async$Cn)
 case 3:t=e
@@ -1400,7 +1400,7 @@ Co(d){return this.bf6(d)},
 bf6(d){var x=0,w=A.k(y.P),v,u=this,t,s
 var $async$Co=A.f(function(e,f){if(e===1)return A.h(f,w)
 while(true)switch(x){case 0:s=u.a
-if(s==null)throw A.l(A.ag("Connexion non pr\xe9par\xe9e."))
+if(s==null)throw A.l(A.af("Connexion non pr\xe9par\xe9e."))
 x=3
 return A.c(s.EY(0,new B.C1(d.h(0,"sdp"),d.h(0,"type"))),$async$Co)
 case 3:x=4
@@ -1417,7 +1417,7 @@ Ua(d){return this.baV(d)},
 baV(d){var x=0,w=A.k(y.H),v=this,u
 var $async$Ua=A.f(function(e,f){if(e===1)return A.h(f,w)
 while(true)switch(x){case 0:u=v.a
-if(u==null)throw A.l(A.ag("Connexion non pr\xe9par\xe9e."))
+if(u==null)throw A.l(A.af("Connexion non pr\xe9par\xe9e."))
 x=2
 return A.c(u.EY(0,new B.C1(d.h(0,"sdp"),d.h(0,"type"))),$async$Ua)
 case 2:return A.i(null,w)}})
@@ -1436,11 +1436,11 @@ aym(d){var x=0,w=A.k(y.H),v=this,u,t,s,r
 var $async$a_V=A.f(function(e,f){if(e===1)return A.h(f,w)
 while(true)switch(x){case 0:r=v.b
 r=r==null?null:r.O5(0)
-if(r==null)r=C.W
+if(r==null)r=C.X
 u=r.length
 t=!d
 s=0
-for(;s<r.length;r.length===u||(0,A.F)(r),++s)r[s].skZ(0,t)
+for(;s<r.length;r.length===u||(0,A.G)(r),++s)r[s].skZ(0,t)
 return A.i(null,w)}})
 return A.j($async$a_V,w)},
 ET(d){return this.ayb(d)},
@@ -1458,17 +1458,17 @@ ay3(d){var x=0,w=A.k(y.H),v=this,u,t,s
 var $async$a_R=A.f(function(e,f){if(e===1)return A.h(f,w)
 while(true)switch(x){case 0:s=v.b
 s=s==null?null:s.qB(0)
-if(s==null)s=C.W
+if(s==null)s=C.X
 u=s.length
 t=0
-for(;t<s.length;s.length===u||(0,A.F)(s),++t)s[t].skZ(0,d)
+for(;t<s.length;s.length===u||(0,A.G)(s),++t)s[t].skZ(0,d)
 return A.i(null,w)}})
 return A.j($async$a_R,w)},
 Uh(){var x=0,w=A.k(y.H),v,u=this,t,s
 var $async$Uh=A.f(function(d,e){if(d===1)return A.h(e,w)
 while(true)switch(x){case 0:t=u.b
 s=t==null?null:t.qB(0)
-if(s==null)s=D.DN
+if(s==null)s=D.DC
 if(s.length===0){x=1
 break}x=3
 return A.c(B.bRg(C.b.gT(s)),$async$Uh)
@@ -1521,7 +1521,7 @@ case 4:u=3
 d=t
 m=r
 m=m==null?null:J.bW4(m)
-if(m==null)m=C.W
+if(m==null)m=C.X
 l=m.length
 j=y.c
 i=y._
@@ -1544,7 +1544,7 @@ x=17
 break
 case 14:x=3
 break
-case 17:case 12:m.length===l||(0,A.F)(m),++h
+case 17:case 12:m.length===l||(0,A.G)(m),++h
 x=11
 break
 case 13:v=!1
@@ -1591,7 +1591,7 @@ x=u}while(true)switch(x){case 0:if(s.a==null||s.y){v=!1
 x=1
 break}if(s.ay){v=!0
 x=1
-break}if(A.bS()===C.aH){v=!1
+break}if(A.bS()===C.aI){v=!1
 x=1
 break}r=s.as
 if(r==null){v=!1
@@ -1608,7 +1608,7 @@ x=1
 break}o=J.iE(p)
 l=s.b
 k=l==null?null:l.qB(0)
-n=k==null?D.DN:k
+n=k==null?D.DC:k
 s.ax=J.aB(n)!==0?J.iE(n):null
 x=8
 return A.c(r.Zk(o),$async$yK)
@@ -1628,7 +1628,7 @@ case 4:u=3
 a0=t
 l=q
 l=l==null?null:J.bW4(l)
-if(l==null)l=C.W
+if(l==null)l=C.X
 i=l.length
 h=y.c
 g=y._
@@ -1651,7 +1651,7 @@ x=16
 break
 case 13:x=3
 break
-case 16:case 11:l.length===i||(0,A.F)(l),++f
+case 16:case 11:l.length===i||(0,A.G)(l),++f
 x=10
 break
 case 12:v=!1
@@ -1686,7 +1686,7 @@ case 3:x=2
 break
 case 6:o=s.at
 o=o==null?null:o.EH(0)
-if(o==null)o=C.W
+if(o==null)o=C.X
 m=o.length
 l=y.c
 k=y._
@@ -1709,7 +1709,7 @@ x=16
 break
 case 13:x=2
 break
-case 16:case 11:o.length===m||(0,A.F)(o),++j
+case 16:case 11:o.length===m||(0,A.G)(o),++j
 x=10
 break
 case 12:s.ax=s.at=null
@@ -1720,7 +1720,7 @@ return A.j($async$BR,w)},
 OX(){var x=0,w=A.k(y.P),v,u=2,t,s=this,r,q,p,o,n
 var $async$OX=A.f(function(d,e){if(d===1){t=e
 x=u}while(true)switch(x){case 0:o=s.a
-if(o==null||s.y){v=C.aE
+if(o==null||s.y){v=C.aF
 x=1
 break}u=4
 x=7
@@ -1737,7 +1737,7 @@ x=6
 break
 case 4:u=3
 n=t
-v=C.aE
+v=C.aF
 x=1
 break
 x=6
@@ -1754,7 +1754,7 @@ break}s.y=!0
 s.ay=!1
 p=s.at
 p=p==null?null:p.EH(0)
-if(p==null)p=C.W
+if(p==null)p=C.X
 o=p.length
 n=y.c
 m=y._
@@ -1777,7 +1777,7 @@ x=9
 break
 case 6:x=2
 break
-case 9:case 4:p.length===o||(0,A.F)(p),++l
+case 9:case 4:p.length===o||(0,A.G)(p),++l
 x=3
 break
 case 5:s.ch=s.as=s.ax=s.at=null
@@ -1810,7 +1810,7 @@ break
 case 19:s.a=null
 p=s.b
 p=p==null?null:p.EH(0)
-if(p==null)p=C.W
+if(p==null)p=C.X
 o=p.length
 l=0
 case 21:if(!(l<p.length)){x=23
@@ -1831,7 +1831,7 @@ x=27
 break
 case 24:x=2
 break
-case 27:case 22:p.length===o||(0,A.F)(p),++l
+case 27:case 22:p.length===o||(0,A.G)(p),++l
 x=21
 break
 case 23:s.b=null
@@ -1888,7 +1888,7 @@ return A.c(q.f.a,$async$Fy)
 case 7:s.f=0
 p=s.y
 if(p!=null&&J.aB(p)!==0)try{o=y.N
-q.gk6().a.E(0,C.a7.fn(A.T(["type","auth","jeton",p],o,o),null))}catch(l){}o=q.r.b
+q.gk6().a.E(0,C.a8.fn(A.T(["type","auth","jeton",p],o,o),null))}catch(l){}o=q.r.b
 o===$&&A.d()
 o=o.b
 o===$&&A.d()
@@ -1907,7 +1907,7 @@ case 6:case 1:return A.i(v,w)
 case 2:return A.h(t,w)}})
 return A.j($async$Fy,w)},
 b2g(d){var x,w,v,u
-try{x=C.a7.dj(0,J.p(d),null)
+try{x=C.a8.dj(0,J.p(d),null)
 v=y.P
 if(!v.b(x))return
 if(!J.o(J.q(x,"type"),"signal_appel"))return
@@ -1922,7 +1922,7 @@ if(w.e)return
 v=w.f
 if(v>=5){v=w.w
 if((v.c&4)===0)v.E(0,null)
-return}x=D.ah2[v]
+return}x=D.agN[v]
 w.f=v+1
 v=w.d
 if(v!=null)v.X(0)
@@ -1968,7 +1968,7 @@ r.toString
 x=7
 return A.c(r.vU(A.v_(A.cd("asset:///"+d,0,null),null,null),null,!0),$async$rW)
 case 7:x=8
-return A.c(t.a.j0(C.Je),$async$rW)
+return A.c(t.a.j0(C.J3),$async$rW)
 case 8:x=9
 return A.c(t.a.im(1),$async$rW)
 case 9:x=10
@@ -1978,7 +1978,7 @@ x=5
 break
 case 3:v=2
 p=u
-s=A.aj(p)
+s=A.ai(p)
 A.ph().$1("Sonnerie appel : lecture impossible ("+d+") : "+A.t(s))
 x=5
 break
@@ -2034,26 +2034,26 @@ while(true)switch(x){case 0:r=e.a
 if(r!==0)u=e
 else{r=y.z
 t=y.N
-u=A.T(["mandatory",A.B(r,r),"optional",A.a([A.T(["DtlsSrtpKeyAgreement",!0],t,y.y)],y.T)],t,y.K)}r=self.RTCPeerConnection
+u=A.T(["mandatory",A.C(r,r),"optional",A.a([A.T(["DtlsSrtpKeyAgreement",!0],t,y.y)],y.T)],t,y.K)}r=self.RTCPeerConnection
 t=A.j6(u,y.N,y.z)
 t.B(0,d)
 s=new r(y.m.a(A.bF(t)))
 t=J.p(s)
-v=B.cho(C.ew.gpR().c5(new A.f1(t)),s)
+v=B.cho(C.ey.gpR().c5(new A.f1(t)),s)
 x=1
 break
 case 1:return A.i(v,w)}})
 return A.j($async$a6L,w)}}
 B.ol.prototype={
 O5(d){var x=A.a([],y.Q),w=this.e.getAudioTracks()
-w=y.l.b(w)?w:new A.d_(w,A.a4(w).i("d_<1,av>"))
+w=y.l.b(w)?w:new A.d_(w,A.a5(w).i("d_<1,av>"))
 J.fr(w,new B.aMX(x))
 return x},
 qB(d){var x=A.a([],y.Q),w=this.e.getVideoTracks()
-w=y.l.b(w)?w:new A.d_(w,A.a4(w).i("d_<1,av>"))
+w=y.l.b(w)?w:new A.d_(w,A.a5(w).i("d_<1,av>"))
 J.fr(w,new B.aMY(x))
 return x},
-EH(d){var x=A.G(this.O5(0),!0,y.G)
+EH(d){var x=A.H(this.O5(0),!0,y.G)
 C.b.B(x,this.qB(0))
 return x}}
 B.a9f.prototype={
@@ -2084,11 +2084,11 @@ e.ce(0,"video",new B.aMJ())
 e.ce(0,"audio",new B.aMK())}catch(a0){A.pg("[getUserMedia] failed to remove facingMode from mediaConstraints")}try{if(y.P.b(e.h(0,"audio"))){i=y.z
 i=A.h5(e.h(0,"audio"),i,i).av(0,"optional")&&y.F.b(J.q(e.h(0,"audio"),"optional"))}else i=!1
 if(i){s=J.q(e.h(0,"audio"),"optional")
-r=A.B(y.N,y.z)
+r=A.C(y.N,y.z)
 J.fr(s,new B.aML(r))
 J.fE(e.h(0,"audio"),"optional")
-J.nG(e.h(0,"audio"),r)}}catch(a0){q=A.aj(a0)
-p=A.bc(a0)
+J.nG(e.h(0,"audio"),r)}}catch(a0){q=A.ai(a0)
+p=A.bd(a0)
 A.pg("[getUserMedia] failed to translate optional audio constraints, "+A.t(q)+", "+A.t(p))}i=self
 o=i.window.navigator.mediaDevices
 h=y.m
@@ -2116,7 +2116,7 @@ x=6
 break
 case 4:u=3
 f=t
-k=A.aj(f)
+k=A.ai(f)
 i=J.p(k)
 throw A.l("Unable to getUserMedia: "+i)
 x=6
@@ -2161,7 +2161,7 @@ x=6
 break
 case 4:u=3
 j=t
-o=A.aj(j)
+o=A.ai(j)
 n=J.p(o)
 throw A.l("Unable to getDisplayMedia: "+n)
 x=6
@@ -2187,7 +2187,7 @@ var $async$Vb=A.f(function(e,f){if(e===1)return A.h(f,w)
 while(true)switch(x){case 0:s=u.at
 s===$&&A.d()
 x=3
-return A.c(A.dh(s.createOffer(y.m.a(A.bF(A.B(y.N,y.z)))),y.A),$async$Vb)
+return A.c(A.dh(s.createOffer(y.m.a(A.bF(A.C(y.N,y.z)))),y.A),$async$Vb)
 case 3:t=f
 v=new B.C1(t.sdp,t.type)
 x=1
@@ -2199,7 +2199,7 @@ var $async$V8=A.f(function(e,f){if(e===1)return A.h(f,w)
 while(true)switch(x){case 0:s=u.at
 s===$&&A.d()
 x=3
-return A.c(A.dh(s.createAnswer(y.m.a(A.bF(A.B(y.N,y.z)))),y.A),$async$V8)
+return A.c(A.dh(s.createAnswer(y.m.a(A.bF(A.C(y.N,y.z)))),y.A),$async$V8)
 case 3:t=f
 v=new B.C1(t.sdp,t.type)
 x=1
@@ -2275,7 +2275,7 @@ bqy(d){var x=0,w=A.k(y.H),v=this,u,t,s,r
 var $async$Zk=A.f(function(e,f){if(e===1)return A.h(f,w)
 while(true)switch(x){case 0:try{u=d
 s=u.d
-v.a.replaceTrack(s)}catch(q){s=A.aj(q)
+v.a.replaceTrack(s)}catch(q){s=A.ai(q)
 if(y.L.b(s)){t=s
 throw A.l("Unable to RTCRtpSender::replaceTrack: "+J.p(t))}else throw q}return A.i(null,w)}})
 return A.j($async$Zk,w)},
@@ -2286,8 +2286,8 @@ x=u}while(true)switch(x){case 0:u=4
 p=s.a
 r=p.getParameters()
 o=d.d
-n=A.a4(o).i("ak<1,aq<n,@>>")
-n=A.bF(A.G(new A.ak(o,new B.aRO(),n),!0,n.i("aD.E")))
+n=A.a5(o).i("aj<1,aq<n,@>>")
+n=A.bF(A.H(new A.aj(o,new B.aRO(),n),!0,n.i("aD.E")))
 o=n==null?A.bF([]):n
 r.encodings=y.r.a(o)
 x=7
@@ -2303,7 +2303,7 @@ x=6
 break
 case 4:u=3
 l=t
-p=A.aj(l)
+p=A.ai(l)
 if(y.L.b(p)){q=p
 throw A.l("Unable to RTCRtpSender::setParameters: "+J.p(q))}else throw l
 x=6
@@ -2316,7 +2316,7 @@ return A.j($async$EX,w)}}
 B.bSd.prototype={
 aR(d){var x=0,w=A.k(y.H),v=this,u,t,s
 var $async$aR=A.f(function(e,f){if(e===1)return A.h(f,w)
-while(true)switch(x){case 0:try{v.a.stop()}catch(r){s=A.aj(r)
+while(true)switch(x){case 0:try{v.a.stop()}catch(r){s=A.ai(r)
 if(y.L.b(s)){u=s
 s=u
 J.p(s)
@@ -2342,11 +2342,11 @@ t.z=null
 return}t.z=e
 if(e.qB(0).length!==0){t.x=new self.MediaStream()
 x=t.z.e.getVideoTracks()
-x=J.ab(y.l.b(x)?x:new A.d_(x,A.a4(x).i("d_<1,av>")))
+x=J.ab(y.l.b(x)?x:new A.d_(x,A.a5(x).i("d_<1,av>")))
 for(;x.u();){w=x.gI(x)
 t.x.addTrack(w)}}if(e.O5(0).length!==0){t.y=new self.MediaStream()
 x=t.z.e.getAudioTracks()
-x=J.ab(y.l.b(x)?x:new A.d_(x,A.a4(x).i("d_<1,av>")))
+x=J.ab(y.l.b(x)?x:new A.d_(x,A.a5(x).i("d_<1,av>")))
 for(;x.u();){w=x.gI(x)
 t.y.addTrack(w)}}if(t.y!=null){if(t.w==null){v=self.document.createElement("audio")
 v.id="audio_"+("RTCVideoRenderer-"+t.Q)
@@ -2376,7 +2376,7 @@ return null},
 m(){var x=0,w=A.k(y.H),v,u=this,t,s,r,q,p
 var $async$m=A.f(function(d,e){if(d===1)return A.h(e,w)
 while(true)switch(x){case 0:u.z=null
-for(t=u.at,s=t.length,r=0;r<t.length;t.length===s||(0,A.F)(t),++r)t[r].X(0)
+for(t=u.at,s=t.length,r=0;r<t.length;t.length===s||(0,A.G)(t),++r)t[r].X(0)
 q=u.D7()
 t=q==null
 if(!t)q.removeAttribute("src")
@@ -2410,7 +2410,7 @@ v.a.c.a8(0,v.gaYj())
 x=v.a
 w=x.c
 w.as=x.e
-w.satb(0,x.d===D.uw?"contain":"cover")},
+w.satb(0,x.d===D.ur?"contain":"cover")},
 aYk(){if(this.c!=null)this.p(new B.aRV())},
 m(){if(this.c!=null)this.a5()},
 aT(d){var x,w
@@ -2418,7 +2418,7 @@ this.b6(d)
 A.d5(A.cx(0,0,10,0),new B.aRX(this))
 x=this.a
 w=x.c
-w.satb(0,x.d===D.uw?"contain":"cover")},
+w.satb(0,x.d===D.ur?"contain":"cover")},
 t(d){return new A.mP(new B.aRW(this),null)}}
 B.a7o.prototype={
 aF1(d,e,f,g){var x=this,w=$.aE
@@ -2436,10 +2436,10 @@ w=this.b
 w===$&&A.d()
 w.az(0)}}
 B.XY.prototype={
-E(d,e){if(this.e)throw A.l(A.ag("Cannot add event after closing."))
+E(d,e){if(this.e)throw A.l(A.af("Cannot add event after closing."))
 if(this.d)return
 this.a.a.E(0,e)},
-dR(d,e){if(this.e)throw A.l(A.ag("Cannot add event after closing."))
+dR(d,e){if(this.e)throw A.l(A.af("Cannot add event after closing."))
 if(this.d)return
 this.aQj(d,e)},
 iK(d){return this.dR(d,null)},
@@ -2558,16 +2558,16 @@ aq9(d,e,f,g){var x=g==null?this.a:g,w=d==null?this.b:d,v=f==null?this.c:f
 return new B.Ss(x,w,v)},
 bdK(d){return this.aq9(null,d,null,null)},
 j(d){var x=this
-return A.a1(x).j(0)+"(width: "+A.t(x.a)+", height: "+A.t(x.b)+", rotation: "+x.c+")"}}
-var z=a.updateTypes(["at<~>()","~()","~(IO)","bk(I5)","bk(Sq)","bk(n6)","~(@)","ol(@)","I4(av)","aq<n,@>(I6)","bk(bSQ)","~(u4)"])
+return A.a2(x).j(0)+"(width: "+A.t(x.a)+", height: "+A.t(x.b)+", rotation: "+x.c+")"}}
+var z=a.updateTypes(["at<~>()","~()","~(IO)","bl(I5)","bl(Sq)","bl(n6)","~(@)","ol(@)","I4(av)","aq<n,@>(I6)","bl(bSQ)","~(u4)"])
 B.aXN.prototype={
 $0(){return J.c9Q(this.a.bd())},
 $S:1}
 B.aXO.prototype={
 $1(d){var x,w,v,u
-try{this.b.E(0,this.a.$ti.y[1].a(d))}catch(v){u=A.aj(v)
+try{this.b.E(0,this.a.$ti.y[1].a(d))}catch(v){u=A.ai(v)
 if(y.i.b(u)){x=u
-w=A.bc(v)
+w=A.bd(v)
 this.b.dR(x,w)}else throw v}},
 $S(){return this.a.$ti.i("~(1)")}}
 B.bNd.prototype={
@@ -2578,7 +2578,7 @@ w=new x.Headers()
 w.set("Authorization","Bearer "+A.t(u))
 w.set("Content-Type","application/json")
 v=y.N
-x.window.fetch("https://connexion-prophetique.onrender.com/messagerie/appels/"+this.a+"/signaux",{method:"POST",headers:w,body:C.a7.fn(A.T(["type","termine","contenu",A.B(v,y.z)],v,y.K),null),keepalive:!0})},
+x.window.fetch("https://connexion-prophetique.onrender.com/messagerie/appels/"+this.a+"/signaux",{method:"POST",headers:w,body:C.a8.fn(A.T(["type","termine","contenu",A.C(v,y.z)],v,y.K),null),keepalive:!0})},
 $S:30}
 B.bNc.prototype={
 $0(){return self.window.removeEventListener("beforeunload",this.a)},
@@ -2625,7 +2625,7 @@ $1(d){this.a.wD()},
 $S:43}
 B.b8e.prototype={
 $0(){var x=this.a
-if(x.c!=null&&!x.x&&!x.y){if(x.a.f)x.wx("annule",C.aE,!1)
+if(x.c!=null&&!x.x&&!x.y){if(x.a.f)x.wx("annule",C.aF,!1)
 x.lC(A.b("Pas de r\xe9ponse"))}},
 $S:0}
 B.b8h.prototype={
@@ -2682,7 +2682,7 @@ B.b8v.prototype={
 $0(){var x=this.a
 x.x=!0
 x.ch=new A.aR(Date.now(),0,!1)
-x.CW=C.R},
+x.CW=C.S},
 $S:0}
 B.b8w.prototype={
 $0(){return this.a.id=!0},
@@ -2692,7 +2692,7 @@ $1(d){var x=this.a.c
 if(x!=null)A.Z(x,!1).bZ()},
 $S:6}
 B.b8I.prototype={
-$1(d){return A.B(y.N,y.z)},
+$1(d){return A.C(y.N,y.z)},
 $S:194}
 B.b8a.prototype={
 $0(){return this.a.Q=this.b},
@@ -2707,7 +2707,7 @@ B.b8d.prototype={
 $0(){return this.a.at=!0},
 $S:0}
 B.b87.prototype={
-$1(d){var x=null,w=A.e(A.b("Statistiques de l\u2019appel"),x,x,x,x,x,C.e0,x,x,x),v=this.a,u=A.dS(A.e(v,x,x,x,x,x,C.e0,x,x,x),x,C.r,x,x,x,C.z)
+$1(d){var x=null,w=A.e(A.b("Statistiques de l\u2019appel"),x,x,x,x,x,C.e1,x,x,x),v=this.a,u=A.dS(A.e(v,x,x,x,x,x,C.e1,x,x,x),x,C.r,x,x,x,C.A)
 return A.cu(A.a([A.b0(!1,A.e(A.b("Fermer"),x,x,x,x,x,x,x,x,x),x,x,C.n,x,x,x,x,new B.b85(d),x,x),A.b0(!1,A.e(A.b("Copier"),x,x,x,x,x,x,x,x,x),x,x,C.n,x,x,x,x,new B.b86(v,d),x,x)],y.p),D.qd,u,x,w)},
 $S:13}
 B.b85.prototype={
@@ -2754,7 +2754,7 @@ B.b8p.prototype={
 $1(d){return this.a.akP()},
 $S:10}
 B.b8u.prototype={
-$1(d){return A.eX(!0,A.K(this.a,C.m,C.f,C.D),C.M,!0)},
+$1(d){return A.eX(!0,A.K(this.a,C.m,C.f,C.E),C.N,!0)},
 $S:98}
 B.b8N.prototype={
 $2(d,e){if(!d)this.a.I5()},
@@ -2769,11 +2769,11 @@ x=t?0.07:0.04
 t=t?0.55:0.35
 w=this.b
 v=w+20
-s=A.c11(A.a_(u,u,C.j,u,u,new A.aa(u,u,A.bQ(C.w.bJ(t*(1-s)),3),u,u,u,C.aV),u,v,u,u,u,u,u,v),1+x*s)
+s=A.c11(A.a0(u,u,C.k,u,u,new A.aa(u,u,A.bQ(C.u.bJ(t*(1-s)),3),u,u,u,C.aZ),u,v,u,u,u,u,u,v),1+x*s)
 w+=8
-w=A.a_(u,u,C.j,u,u,new A.aa(u,u,A.bQ(C.w,2),u,u,u,C.aV),u,w,u,u,u,u,u,w)
+w=A.a0(u,u,C.k,u,u,new A.aa(u,u,A.bQ(C.u,2),u,u,u,C.aZ),u,w,u,u,u,u,u,w)
 e.toString
-return A.ey(C.Y,A.a([s,w,e],y.p),C.i,C.bh,u)},
+return A.ey(C.Y,A.a([s,w,e],y.p),C.i,C.bi,u)},
 $S:1064}
 B.bND.prototype={
 $3(d,e,f){if(e==null)return d+" : inconnu"
@@ -2795,7 +2795,7 @@ if(x!=null)x.$0()}},
 $S:z+4}
 B.aWJ.prototype={
 $1(d){var x
-if(d===D.NZ){x=this.a.w
+if(d===D.NO){x=this.a.w
 if(x!=null)x.$0()}},
 $S:z+5}
 B.aWG.prototype={
@@ -2858,17 +2858,17 @@ v=B.cs3(v.iceConnectionState)
 w.cx=v
 x=w.d
 if(x!=null)x.$1(v)
-if($.bUP())switch(w.cx.a){case 0:w.cy=D.O3
+if($.bUP())switch(w.cx.a){case 0:w.cy=D.NT
 break
-case 1:w.cy=D.O4
+case 1:w.cy=D.NU
 break
-case 3:w.cy=D.O5
+case 3:w.cy=D.NV
 break
-case 5:w.cy=D.O1
+case 5:w.cy=D.NR
 break
-case 6:w.cy=D.O2
+case 6:w.cy=D.NS
 break
-case 7:w.cy=D.uu
+case 7:w.cy=D.up
 break
 default:break}},
 $S:33}
@@ -2894,15 +2894,15 @@ B.aRI.prototype={
 $1(d){var x,w,v=this.a,u=v.Q
 if(u!=null){x=B.bRD(d.track)
 w=d.streams
-w=y.l.b(w)?w:new A.d_(w,A.a4(w).i("d_<1,av>"))
+w=y.l.b(w)?w:new A.d_(w,A.a5(w).i("d_<1,av>"))
 v=J.dv(w,new B.aRA(v),y.h)
-u.$1(new B.Sq(A.G(v,!0,v.$ti.i("aD.E")),x))}},
+u.$1(new B.Sq(A.H(v,!0,v.$ti.i("aD.E")),x))}},
 $S:19}
 B.aRA.prototype={
 $1(d){return new B.ol(d,this.a.as)},
 $S:z+7}
 B.aRJ.prototype={
-$2(d,e){var x,w,v=y.M.a(A.Ek(d)),u=A.B(y.N,y.z)
+$2(d,e){var x,w,v=y.M.a(A.Ek(d)),u=A.C(y.N,y.z)
 for(x=v.gev(v),x=x.ga3(x);x.u();){w=x.gI(x)
 u.k(0,J.p(w.a),w.b)}this.a.push(new B.Ur(d.type,u))},
 $S:1066}
@@ -2916,17 +2916,17 @@ return new B.I4()},
 $S:z+8}
 B.aRM.prototype={
 $1(d){var x,w,v,u,t,s,r,q,p,o=null,n="numTemporalLayers",m="scaleResolutionDownBy",l=A.Ek(d.rid),k=d.active,j=d.maxBitrate
-j=j==null?o:A.bb(j)
+j=j==null?o:A.bc(j)
 x=d.maxFramerate
-x=x==null?o:A.bb(x)
+x=x==null?o:A.bc(x)
 w=d.minBitrate
-w=w==null?o:A.bb(w)
+w=w==null?o:A.bc(w)
 v=d.numTemporalLayers
-v=v==null?o:A.bb(v)
+v=v==null?o:A.bc(v)
 u=d.scaleResolutionDownBy
 if(u==null)u=o
 t=d.ssrc
-t=t==null?o:A.bb(t)
+t=t==null?o:A.bc(t)
 s=d.priority
 if(s==null)s=o
 r=d.networkPriority
@@ -2945,7 +2945,7 @@ w=p.h(0,m)
 x=p.h(0,"ssrc")
 j=p.h(0,"scalabilityMode")
 k=B.c5D(p.h(0,"priority"))
-l=k==null?D.uv:k
+l=k==null?D.uq:k
 this.a.push(new B.I6(q,r,s,u,t,v,w,x,j,l,B.c5D(p.h(0,"networkPriority"))))},
 $S:17}
 B.aRL.prototype={
@@ -2955,7 +2955,7 @@ x=d.kind
 if(x==null)x=s
 w=d.clockRate
 v=d.numChannels
-v=v==null?s:A.bb(v)
+v=v==null?s:A.bc(v)
 u=d.parameters
 u=u==null?s:A.Ek(u)
 t=y.z
@@ -2969,7 +2969,7 @@ t.h(0,"parameters")
 this.a.push(new B.abg())},
 $S:17}
 B.aRO.prototype={
-$1(d){var x,w,v=A.B(y.N,y.z)
+$1(d){var x,w,v=A.C(y.N,y.z)
 v.k(0,"active",d.b)
 x=d.a
 if(x!=null)v.k(0,"rid",x)
@@ -2998,7 +2998,7 @@ $1(d){return J.js(self.window.navigator.userAgent,A.c1(d,!1,!1))},
 $S:11}
 B.aRU.prototype={
 $1(d){var x,w,v,u,t
-for(x=this.a,w=x.at,v=w.length,u=0;u<w.length;w.length===v||(0,A.F)(w),++u)w[u].X(0)
+for(x=this.a,w=x.at,v=w.length,u=0;u<w.length;w.length===v||(0,A.G)(w),++u)w[u].X(0)
 C.b.ac(w)
 t=self.document.createElement("video")
 t.autoplay=!0
@@ -3025,10 +3025,10 @@ B.aRS.prototype={
 $1(d){var x,w,v=this.a.error
 A.pg("RTCVideoRenderer: videoElement.onError, "+J.p(v))
 v.toString
-x=C.Ji.h(0,A.an(v,"code"))
+x=C.J7.h(0,A.an(v,"code"))
 x.toString
 w=!J.o(A.an(v,"message"),"")?A.an(v,"message"):"No further diagnostic information can be determined or provided."
-throw A.l(A.ov(x,C.Jh.h(0,A.an(v,"code")),w,null))},
+throw A.l(A.ov(x,C.J6.h(0,A.an(v,"code")),w,null))},
 $S:30}
 B.aRT.prototype={
 $1(d){},
@@ -3043,8 +3043,8 @@ $S:0}
 B.aRW.prototype={
 $2(d,e){var x=null,w=this.a.a.c
 if(w.z!=null)w=A.aGZ("RTCVideoRenderer-"+w.Q)
-else w=A.a_(x,x,C.j,x,x,x,x,x,x,x,x,x,x,x)
-return A.bC(A.a_(x,w,C.j,x,x,x,x,e.d,x,x,x,x,x,e.b),x,x)},
+else w=A.a0(x,x,C.k,x,x,x,x,x,x,x,x,x,x,x)
+return A.bC(A.a0(x,w,C.k,x,x,x,x,e.d,x,x,x,x,x,e.b),x,x)},
 $S:1067}
 B.aGb.prototype={
 $0(){var x,w,v=this.b
@@ -3081,7 +3081,7 @@ x.toString
 w=A.ct("data")
 if(typeof x==="string")w.b=new B.Je(A.bH(x))
 else if(typeof x==="object"&&A.bZe(y.m.a(x),"ArrayBuffer"))w.b=new B.EX(A.QG(y.R.a(x),0,null))
-else throw A.l(A.ag("unexpected message type: "+J.aA(x).j(0)))
+else throw A.l(A.af("unexpected message type: "+J.aA(x).j(0)))
 v.E(0,w.bd())},
 $S:30}
 B.ay6.prototype={
@@ -3142,7 +3142,7 @@ t=y.I.b(x)
 if(t)u=x
 if(t){this.a.abn(new Uint8Array(A.bD(u)))
 break $label1$1}t=A.aV("Cannot send "+J.aA(d).j(0))
-throw A.l(t)}}catch(r){if(!(A.aj(r) instanceof B.JI))throw r}},
+throw A.l(t)}}catch(r){if(!(A.ai(r) instanceof B.JI))throw r}},
 $S:14}
 B.auE.prototype={
 $0(){var x=0,w=A.k(y.H),v=1,u,t=this,s,r,q
@@ -3156,7 +3156,7 @@ x=5
 break
 case 3:v=2
 q=u
-if(!(A.aj(q) instanceof B.JI))throw q
+if(!(A.ai(q) instanceof B.JI))throw q
 x=5
 break
 case 2:x=1
@@ -3194,7 +3194,7 @@ x(v=B.a5_.prototype,"gb2f","b2g",6)
 w(v,"gb0H","a3O",1)
 w(B.Sr.prototype,"ge_","m",0)
 w(B.Su.prototype,"gaYj","aYk",1)})();(function inheritance(){var x=a.mixinHard,w=a.inheritMany,v=a.inherit
-w(A.a0,[B.FW,B.avV,B.IO,B.a5j,B.aWF,B.a5_,B.a8H,B.aRy,B.Qj,B.Hb,B.aMH,B.So,B.Sp,B.aRP,B.adN,B.XY,B.adM,B.yY,B.u4,B.JJ,B.afj,B.I5,B.bSc,B.abg,B.I6,B.I4,B.aRK,B.C1,B.Ur,B.Sq,B.Ss])
+w(A.a1,[B.FW,B.avV,B.IO,B.a5j,B.aWF,B.a5_,B.a8H,B.aRy,B.Qj,B.Hb,B.aMH,B.So,B.Sp,B.aRP,B.adN,B.XY,B.adM,B.yY,B.u4,B.JJ,B.afj,B.I5,B.bSc,B.abg,B.I6,B.I4,B.aRK,B.C1,B.Ur,B.Sq,B.Ss])
 v(B.U2,A.fy)
 w(A.za,[B.aXN,B.bNc,B.b8P,B.b8O,B.b8C,B.b8A,B.b8D,B.b8E,B.b8z,B.b8e,B.b8h,B.b8j,B.b8g,B.b8k,B.b8l,B.b8f,B.b8y,B.b8v,B.b8w,B.b8a,B.b88,B.b89,B.b8d,B.b85,B.b86,B.b8b,B.b8c,B.b8q,B.b8r,B.b8s,B.b8t,B.aWG,B.az8,B.aMJ,B.aMK,B.aRV,B.aRX,B.aGb,B.aGa,B.auE])
 w(A.pu,[B.aXO,B.bNd,B.avX,B.b8B,B.b8F,B.b8G,B.b8H,B.b8i,B.b8m,B.b8n,B.b8o,B.b8J,B.b8K,B.b8L,B.b8M,B.b8x,B.b8I,B.b87,B.b8p,B.b8u,B.bND,B.aWH,B.aWI,B.aWJ,B.az7,B.bO4,B.aMX,B.aMY,B.aMU,B.aMV,B.aMW,B.aML,B.aRB,B.aRC,B.aRD,B.aRE,B.aRF,B.aRG,B.aRH,B.aRI,B.aRA,B.aRN,B.aRM,B.aRL,B.aRO,B.bOc,B.aRU,B.aRQ,B.aRR,B.aRS,B.aRT,B.bbY,B.ay3,B.ay4,B.ay5,B.ay6,B.auF,B.auC,B.auD,B.auG])
@@ -3220,65 +3220,65 @@ x(B.a2j,A.ex)})()
 A.ar_(b.typeUniverse,JSON.parse('{"FW":{"e8":["1"]},"U2":{"fy":["1","2"],"fy.S":"1","fy.T":"2"},"L2":{"R":[],"m":[]},"vw":{"R":[],"m":[]},"Xi":{"X":["vw"]},"aho":{"U":[],"m":[]},"We":{"U":[],"m":[]},"xV":{"U":[],"m":[]},"amd":{"X":["L2"]},"ol":{"Qj":[]},"a9f":{"Hb":[]},"abf":{"So":[]},"abh":{"Sp":[]},"Sr":{"ds":["Ss"],"aQ":[]},"St":{"R":[],"m":[]},"Su":{"X":["St"]},"XY":{"e8":["1"]},"yY":{"bSQ":[]},"Je":{"u4":[]},"EX":{"u4":[]},"Fm":{"u4":[]},"JJ":{"bB":[]},"JI":{"bB":[]},"arp":{"e8":["@"]},"afj":{"bB":[]}}'))
 A.c2m(b.typeUniverse,JSON.parse('{"FW":1,"XY":1,"adN":1}'))
 var y=(function rtii(){var x=A.as
-return{b:x("yY"),L:x("bB"),_:x("at<@>"),x:x("at<~>"),T:x("A<aq<n,J>>"),t:x("A<aq<n,@>>"),Q:x("A<Hb>"),B:x("A<abg>"),O:x("A<I6>"),o:x("A<Ur>"),d:x("A<jf<@>>"),s:x("A<n>"),p:x("A<m>"),r:x("A<a0?>"),m:x("av"),M:x("Q1<a0?,a0?>"),l:x("E<av>"),F:x("E<aq<n,@>>"),J:x("E<Ur>"),j:x("E<@>"),I:x("E<w>"),P:x("aq<n,@>"),f:x("aq<@,@>"),E:x("Qj"),G:x("Hb"),h:x("ol"),R:x("pZ"),a:x("bk"),K:x("a0"),W:x("I4"),Y:x("So"),e:x("Sp"),v:x("C1"),Z:x("adM<a0?>"),N:x("n"),i:x("qB"),k:x("fO"),D:x("u4"),U:x("al<n>"),g:x("di<IO>"),n:x("di<~>"),V:x("b9<yY>"),u:x("b9<@>"),w:x("b9<~>"),bU:x("Xp<av>"),C:x("p5<av>"),cF:x("az<yY>"),c:x("az<@>"),d4:x("az<~>"),q:x("DW"),y:x("J"),z:x("@"),S:x("w"),A:x("av?"),cO:x("aq<n,@>?"),X:x("a0?"),H:x("~")}})();(function constants(){var x=a.makeConstList
+return{b:x("yY"),L:x("bB"),_:x("at<@>"),x:x("at<~>"),T:x("B<aq<n,J>>"),t:x("B<aq<n,@>>"),Q:x("B<Hb>"),B:x("B<abg>"),O:x("B<I6>"),o:x("B<Ur>"),d:x("B<jf<@>>"),s:x("B<n>"),p:x("B<m>"),r:x("B<a1?>"),m:x("av"),M:x("Q1<a1?,a1?>"),l:x("F<av>"),F:x("F<aq<n,@>>"),J:x("F<Ur>"),j:x("F<@>"),I:x("F<w>"),P:x("aq<n,@>"),f:x("aq<@,@>"),E:x("Qj"),G:x("Hb"),h:x("ol"),R:x("pZ"),a:x("bl"),K:x("a1"),W:x("I4"),Y:x("So"),e:x("Sp"),v:x("C1"),Z:x("adM<a1?>"),N:x("n"),i:x("qB"),k:x("fO"),D:x("u4"),U:x("al<n>"),g:x("di<IO>"),n:x("di<~>"),V:x("b9<yY>"),u:x("b9<@>"),w:x("b9<~>"),bU:x("Xp<av>"),C:x("p5<av>"),cF:x("az<yY>"),c:x("az<@>"),d4:x("az<~>"),q:x("DW"),y:x("J"),z:x("@"),S:x("w"),A:x("av?"),cO:x("aq<n,@>?"),X:x("a1?"),H:x("~")}})();(function constants(){var x=a.makeConstList
 D.qd=new A.L(1,0.10588235294117647,0.17254901960784313,0.25098039215686274,C.p)
-D.a_T=new B.a5j(C.bQ)
-D.a3j=new A.M(8,20,8,20)
-D.a3E=new A.f4(1,C.bt,C.vh,null)
-D.AY=new A.a7(57639,"MaterialIcons",null,!1)
-D.a5_=new A.a7(58337,"MaterialIcons",null,!1)
-D.a50=new A.a7(58341,"MaterialIcons",null,!1)
-D.a57=new A.a7(58721,"MaterialIcons",null,!0)
-D.a5b=new A.a7(58888,"MaterialIcons",null,!1)
-D.a5f=new A.a7(59048,"MaterialIcons",null,!1)
-D.a5g=new A.a7(59049,"MaterialIcons",null,!1)
-D.a7H=new A.af(C.n0,null,C.h,null,null)
-D.a7G=new A.af(C.n0,28,C.h,null,null)
-D.a5l=new A.a7(61044,"MaterialIcons",null,!1)
-D.a7U=new A.af(D.a5l,null,C.h,null,null)
-D.B8=new A.a7(58923,"MaterialIcons",null,!1)
-D.a7X=new A.af(D.B8,null,C.h,null,null)
-D.a7W=new A.af(D.B8,20,C.h,null,null)
-D.ah2=A.a(x([1,2,4,8,16]),A.as("A<w>"))
-D.DN=A.a(x([]),y.Q)
-D.Jy=new A.fv("FlutterWebRTC.Method",C.be,null)
-D.aw5=new B.n6(0,"RTCIceConnectionStateNew")
-D.aw6=new B.n6(1,"RTCIceConnectionStateChecking")
-D.aw7=new B.n6(2,"RTCIceConnectionStateCompleted")
-D.aw8=new B.n6(3,"RTCIceConnectionStateConnected")
-D.aw9=new B.n6(4,"RTCIceConnectionStateCount")
-D.NZ=new B.n6(5,"RTCIceConnectionStateFailed")
-D.awa=new B.n6(6,"RTCIceConnectionStateDisconnected")
-D.O_=new B.n6(7,"RTCIceConnectionStateClosed")
-D.O0=new B.Sn(0,"RTCIceGatheringStateNew")
-D.awb=new B.Sn(1,"RTCIceGatheringStateGathering")
-D.awc=new B.Sn(2,"RTCIceGatheringStateComplete")
-D.uu=new B.wX(0,"RTCPeerConnectionStateClosed")
-D.O1=new B.wX(1,"RTCPeerConnectionStateFailed")
-D.O2=new B.wX(2,"RTCPeerConnectionStateDisconnected")
-D.O3=new B.wX(3,"RTCPeerConnectionStateNew")
-D.O4=new B.wX(4,"RTCPeerConnectionStateConnecting")
-D.O5=new B.wX(5,"RTCPeerConnectionStateConnected")
-D.O6=new B.wY(0,"veryLow")
-D.uv=new B.wY(1,"low")
-D.O7=new B.wY(2,"medium")
-D.O8=new B.wY(3,"high")
-D.awd=new B.wZ(0,"RTCSignalingStateStable")
-D.awe=new B.wZ(1,"RTCSignalingStateHaveLocalOffer")
-D.awf=new B.wZ(2,"RTCSignalingStateHaveRemoteOffer")
-D.awg=new B.wZ(3,"RTCSignalingStateHaveLocalPrAnswer")
-D.awh=new B.wZ(4,"RTCSignalingStateHaveRemotePrAnswer")
-D.O9=new B.wZ(5,"RTCSignalingStateClosed")
-D.awi=new B.Ss(0,0,0)
-D.uw=new B.abi(0,"RTCVideoViewObjectFitContain")
-D.Oa=new B.abi(1,"RTCVideoViewObjectFitCover")
-D.vO=new A.y(!0,C.aw,null,null,null,null,16,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
-D.aEo=new A.y(!0,C.h,null,null,null,null,13,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)})();(function staticFields(){$.bTK=null
+D.a_M=new B.a5j(C.bU)
+D.a3c=new A.M(8,20,8,20)
+D.a3x=new A.fc(1,C.bz,C.vc,null)
+D.AQ=new A.a7(57639,"MaterialIcons",null,!1)
+D.a4S=new A.a7(58337,"MaterialIcons",null,!1)
+D.a4T=new A.a7(58341,"MaterialIcons",null,!1)
+D.a5_=new A.a7(58721,"MaterialIcons",null,!0)
+D.a53=new A.a7(58888,"MaterialIcons",null,!1)
+D.a57=new A.a7(59048,"MaterialIcons",null,!1)
+D.a58=new A.a7(59049,"MaterialIcons",null,!1)
+D.a7y=new A.ak(C.n2,null,C.h,null,null)
+D.a7x=new A.ak(C.n2,28,C.h,null,null)
+D.a5d=new A.a7(61044,"MaterialIcons",null,!1)
+D.a7K=new A.ak(D.a5d,null,C.h,null,null)
+D.B0=new A.a7(58923,"MaterialIcons",null,!1)
+D.a7N=new A.ak(D.B0,null,C.h,null,null)
+D.a7M=new A.ak(D.B0,20,C.h,null,null)
+D.agN=A.a(x([1,2,4,8,16]),A.as("B<w>"))
+D.DC=A.a(x([]),y.Q)
+D.Jn=new A.fv("FlutterWebRTC.Method",C.bf,null)
+D.avQ=new B.n6(0,"RTCIceConnectionStateNew")
+D.avR=new B.n6(1,"RTCIceConnectionStateChecking")
+D.avS=new B.n6(2,"RTCIceConnectionStateCompleted")
+D.avT=new B.n6(3,"RTCIceConnectionStateConnected")
+D.avU=new B.n6(4,"RTCIceConnectionStateCount")
+D.NO=new B.n6(5,"RTCIceConnectionStateFailed")
+D.avV=new B.n6(6,"RTCIceConnectionStateDisconnected")
+D.NP=new B.n6(7,"RTCIceConnectionStateClosed")
+D.NQ=new B.Sn(0,"RTCIceGatheringStateNew")
+D.avW=new B.Sn(1,"RTCIceGatheringStateGathering")
+D.avX=new B.Sn(2,"RTCIceGatheringStateComplete")
+D.up=new B.wX(0,"RTCPeerConnectionStateClosed")
+D.NR=new B.wX(1,"RTCPeerConnectionStateFailed")
+D.NS=new B.wX(2,"RTCPeerConnectionStateDisconnected")
+D.NT=new B.wX(3,"RTCPeerConnectionStateNew")
+D.NU=new B.wX(4,"RTCPeerConnectionStateConnecting")
+D.NV=new B.wX(5,"RTCPeerConnectionStateConnected")
+D.NW=new B.wY(0,"veryLow")
+D.uq=new B.wY(1,"low")
+D.NX=new B.wY(2,"medium")
+D.NY=new B.wY(3,"high")
+D.avY=new B.wZ(0,"RTCSignalingStateStable")
+D.avZ=new B.wZ(1,"RTCSignalingStateHaveLocalOffer")
+D.aw_=new B.wZ(2,"RTCSignalingStateHaveRemoteOffer")
+D.aw0=new B.wZ(3,"RTCSignalingStateHaveLocalPrAnswer")
+D.aw1=new B.wZ(4,"RTCSignalingStateHaveRemotePrAnswer")
+D.NZ=new B.wZ(5,"RTCSignalingStateClosed")
+D.aw2=new B.Ss(0,0,0)
+D.ur=new B.abi(0,"RTCVideoViewObjectFitContain")
+D.O_=new B.abi(1,"RTCVideoViewObjectFitCover")
+D.vI=new A.A(!0,C.ax,null,null,null,null,16,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
+D.aE7=new A.A(!0,C.h,null,null,null,null,13,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)})();(function staticFields(){$.bTK=null
 $.c1u=!1
 $.c_G=1
-$.cuB=A.T(["very-low",D.O6,"low",D.uv,"medium",D.O7,"high",D.O8],y.N,A.as("wY"))})();(function lazyInitializers(){var x=a.lazyFinal
+$.cuB=A.T(["very-low",D.NW,"low",D.uq,"medium",D.NX,"high",D.NY],y.N,A.as("wY"))})();(function lazyInitializers(){var x=a.lazyFinal
 x($,"cye","atZ",()=>new B.aRz())
 x($,"cwi","bUP",()=>C.c.q(A.an(A.an(A.an(A.bUu(),"window"),"navigator"),"userAgent"),"Firefox"))
-x($,"cDa","c9E",()=>A.T([D.O6,"very-low",D.uv,"low",D.O7,"medium",D.O8,"high"],A.as("wY"),y.N))})()};
+x($,"cDa","c9E",()=>A.T([D.NW,"very-low",D.uq,"low",D.NX,"medium",D.NY,"high"],A.as("wY"),y.N))})()};
 ((a,b)=>{a[b]=a.current
-a.eventLog.push({p:"main.dart.js_1",e:"endPart",h:b})})($__dart_deferred_initializers__,"3Y8CoMM5K10K2QVRLxDbhE6UtCo=");
+a.eventLog.push({p:"main.dart.js_1",e:"endPart",h:b})})($__dart_deferred_initializers__,"Zh6SO440NHZz4wDKn8l5xzHZnbs=");
