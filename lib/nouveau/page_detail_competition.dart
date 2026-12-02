@@ -1084,12 +1084,10 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                     Align(alignment: Alignment.centerLeft,
                       child: Text('${selection.length} joueur(s) sélectionné(s)',
                         style: const TextStyle(fontWeight: FontWeight.w600))),
-                    Flexible(
+                    SizedBox(
+                      height: 320,
                       child: effectif.isEmpty
-                          ? const Padding(
-                              padding: EdgeInsets.all(18),
-                              child: Text('Aucun joueur actif dans cet effectif.'),
-                            )
+                          ? const Center(child: Text('Aucun joueur actif dans cet effectif.'))
                           : ListView(
                               shrinkWrap: true,
                               children: effectif.map((joueur) {
