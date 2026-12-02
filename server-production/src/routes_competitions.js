@@ -317,6 +317,67 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     return reply.code(201).send(row);
   });
 
+  app.patch('/competitions/:id/quiz/questions/:questionId', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const { questionId } = z.object({ questionId: z.string().uuid() }).parse(req.params);
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'quiz_biblique') throw httpError(409, 'Cette compétition ne propose pas de quiz biblique.');
+    await exigerPerimetre(req, 'competitions.modifier', competition);
+    if ((await q('SELECT 1 FROM competition_quiz_tentatives WHERE competition_id = $1 LIMIT 1', [id])).rows[0]) {
+      throw httpError(409, 'Le questionnaire est verrouillé dès la première tentative.');
+    }
+    const b = z.object({
+      type: z.enum(['qcm', 'vrai_faux', 'reponse_courte']),
+      enonce: z.string().trim().min(3).max(2000),
+      points: z.number().int().min(1).max(100).default(1),
+      penalite: z.number().int().min(0).max(100).default(0),
+      options: z.array(z.object({ id: z.string().trim().min(1).max(40), texte: z.string().trim().min(1).max(500) })).min(2).max(8).optional(),
+      reponse_correcte: z.union([z.string(), z.boolean()]).optional(),
+      reponses_acceptees: z.array(z.string().trim().min(1).max(300)).max(20).optional(),
+      ordre: z.number().int().min(1).max(500),
+    }).parse(req.body ?? {});
+    const valide = validerQuestionQuiz(b);
+    if (!valide.ok) throw httpError(400, valide.erreur);
+    return tx(async (c) => {
+      const updated = (await c.query(
+        `UPDATE competition_quiz_questions
+         SET ordre = $3, type = $4, enonce = $5, options = $6::jsonb,
+             reponse_correcte = $7::jsonb, reponses_acceptees = $8::jsonb,
+             points = $9, penalite = $10, modifie_le = now()
+         WHERE id = $1 AND competition_id = $2
+         RETURNING id, ordre, type, enonce, options, points, penalite, publiee`,
+        [questionId, id, b.ordre, valide.valeur.type, valide.valeur.enonce,
+          JSON.stringify(valide.valeur.options ?? []),
+          JSON.stringify(valide.valeur.reponse_correcte ?? null),
+          JSON.stringify(valide.valeur.reponses_acceptees ?? []),
+          valide.valeur.points, valide.valeur.penalite],
+      )).rows[0];
+      if (!updated) throw httpError(404, 'Question introuvable.');
+      await audit(c, req, 'competition.quiz.question.modifiee', 'competition_quiz_questions', questionId, { competition_id: id });
+      return updated;
+    });
+  });
+
+  app.delete('/competitions/:id/quiz/questions/:questionId', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const { questionId } = z.object({ questionId: z.string().uuid() }).parse(req.params);
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'quiz_biblique') throw httpError(409, 'Cette compétition ne propose pas de quiz biblique.');
+    await exigerPerimetre(req, 'competitions.modifier', competition);
+    if ((await q('SELECT 1 FROM competition_quiz_tentatives WHERE competition_id = $1 LIMIT 1', [id])).rows[0]) {
+      throw httpError(409, 'Le questionnaire est verrouillé dès la première tentative.');
+    }
+    return tx(async (c) => {
+      const deleted = (await c.query(
+        'DELETE FROM competition_quiz_questions WHERE id = $1 AND competition_id = $2 RETURNING id',
+        [questionId, id],
+      )).rows[0];
+      if (!deleted) throw httpError(404, 'Question introuvable.');
+      await audit(c, req, 'competition.quiz.question.supprimee', 'competition_quiz_questions', questionId, { competition_id: id });
+      return { id: questionId, supprimee: true };
+    });
+  });
+
   app.patch('/competitions/:id/quiz/questions/:questionId/publication', { preHandler: membreG }, async (req) => {
     const { id } = idSchema.parse(req.params);
     const { questionId } = z.object({ questionId: z.string().uuid() }).parse(req.params);
