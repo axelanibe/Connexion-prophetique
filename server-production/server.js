@@ -16427,6 +16427,61 @@ try {
   await q("CREATE INDEX IF NOT EXISTS ix_competition_quiz_tentatives_membre ON competition_quiz_tentatives(competition_id, membre_id, commence_le DESC)");
 } catch (e) { app.log.error({ err: e, migration: 'Jeux & Compétitions quiz schema' }, 'Échec de création du schéma quiz'); }
 
+// Football compétitif : équipes, effectifs, rencontres et validation des scores.
+// Le classement n'est alimenté que par les matchs validés.
+try {
+  await q(`CREATE TABLE IF NOT EXISTS competition_football_equipes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    competition_id uuid NOT NULL REFERENCES competitions(id) ON DELETE RESTRICT,
+    nom text NOT NULL CHECK (length(trim(nom)) BETWEEN 2 AND 80),
+    code text,
+    cree_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (competition_id, id)
+  )`);
+  await q("CREATE UNIQUE INDEX IF NOT EXISTS ux_competition_football_equipe_nom ON competition_football_equipes(competition_id, lower(nom))");
+  await q(`CREATE TABLE IF NOT EXISTS competition_football_joueurs (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    competition_id uuid NOT NULL REFERENCES competitions(id) ON DELETE RESTRICT,
+    equipe_id uuid NOT NULL REFERENCES competition_football_equipes(id) ON DELETE RESTRICT,
+    membre_id uuid NOT NULL REFERENCES membres(id) ON DELETE RESTRICT,
+    numero integer NOT NULL CHECK (numero BETWEEN 1 AND 99),
+    poste text,
+    actif boolean NOT NULL DEFAULT true,
+    ajoute_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    ajoute_le timestamptz NOT NULL DEFAULT now()
+  )`);
+  await q("CREATE UNIQUE INDEX IF NOT EXISTS ux_competition_football_joueur_actif ON competition_football_joueurs(competition_id, membre_id) WHERE actif");
+  await q("CREATE UNIQUE INDEX IF NOT EXISTS ux_competition_football_numero_actif ON competition_football_joueurs(equipe_id, numero) WHERE actif");
+  await q("CREATE INDEX IF NOT EXISTS ix_competition_football_joueurs_equipe ON competition_football_joueurs(equipe_id, actif)");
+  await q(`CREATE TABLE IF NOT EXISTS competition_football_matchs (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    competition_id uuid NOT NULL REFERENCES competitions(id) ON DELETE RESTRICT,
+    equipe_domicile_id uuid NOT NULL REFERENCES competition_football_equipes(id) ON DELETE RESTRICT,
+    equipe_exterieur_id uuid NOT NULL REFERENCES competition_football_equipes(id) ON DELETE RESTRICT,
+    journee integer NOT NULL DEFAULT 1 CHECK (journee BETWEEN 1 AND 100),
+    date_prevue timestamptz,
+    lieu text,
+    score_domicile integer CHECK (score_domicile BETWEEN 0 AND 99),
+    score_exterieur integer CHECK (score_exterieur BETWEEN 0 AND 99),
+    statut text NOT NULL DEFAULT 'planifie' CHECK (statut IN ('planifie','soumis','valide','conteste')),
+    soumis_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    soumis_le timestamptz,
+    valide_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    valide_le timestamptz,
+    cree_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    modifie_le timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT ck_competition_football_equipes_distinctes CHECK (equipe_domicile_id <> equipe_exterieur_id),
+    CONSTRAINT ck_competition_football_scores_paires CHECK ((score_domicile IS NULL AND score_exterieur IS NULL) OR (score_domicile IS NOT NULL AND score_exterieur IS NOT NULL)),
+    CONSTRAINT ck_competition_football_statut_score CHECK (
+      (statut = 'planifie' AND score_domicile IS NULL AND score_exterieur IS NULL)
+      OR (statut IN ('soumis','valide','conteste') AND score_domicile IS NOT NULL AND score_exterieur IS NOT NULL)
+    )
+  )`);
+  await q("CREATE INDEX IF NOT EXISTS ix_competition_football_matchs_calendrier ON competition_football_matchs(competition_id, journee, date_prevue)");
+} catch (e) { app.log.error({ err: e, migration: 'Jeux & Compétitions football schema' }, 'Échec de création du schéma football'); }
+
 // Référentiel des délégations Jeux & Compétitions, 3 déc. 2026.
 // Migration de démarrage additive et rejouable. Aucun établissement
 // n'est converti automatiquement en délégation : le rattachement
