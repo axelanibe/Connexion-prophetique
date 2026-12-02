@@ -458,12 +458,42 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
             icon: const Icon(Icons.add), label: const Text('Ajouter une question'),
           ),
           for (final q in _questionsAdmin)
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(q['enonce']?.toString() ?? ''),
-              subtitle: Text('Réponse attendue : ${q['reponse_correcte'] ?? q['reponses_acceptees'] ?? ''}'),
-              value: q['publiee'] == true,
-              onChanged: _action ? null : (v) => _publierQuestion(q, v),
+            Card(
+              elevation: 0,
+              margin: const EdgeInsets.only(top: 6, bottom: 6),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(q['enonce']?.toString() ?? ''),
+                      subtitle: Text(
+                        '${q['type'] ?? 'qcm'} · ${q['points'] ?? 1} point(s) · Réponse : ${q['reponse_correcte'] ?? q['reponses_acceptees'] ?? ''}',
+                      ),
+                      value: q['publiee'] == true,
+                      onChanged: _action ? null : (v) => _publierQuestion(q, v),
+                    ),
+                    if (!_questionsVerrouillees)
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          TextButton.icon(
+                            onPressed: _action ? null : () => _ajouterQuestionQuiz(q),
+                            icon: const Icon(Icons.edit_outlined),
+                            label: const Text('Modifier'),
+                          ),
+                          TextButton.icon(
+                            onPressed: _action ? null : () => _supprimerQuestionQuiz(q),
+                            icon: const Icon(Icons.delete_outline),
+                            label: const Text('Supprimer'),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
             ),
         ],
         const SizedBox(height: 8),
@@ -574,19 +604,30 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     );
   }
 
-  Future<void> _ajouterQuestionQuiz() async {
-    final enonce = TextEditingController();
-    final optionA = TextEditingController();
-    final optionB = TextEditingController();
-    final reponsesAcceptees = TextEditingController();
-    String type = 'qcm';
-    String bonneQcm = 'A';
-    bool bonneVraiFaux = true;
+  Future<void> _ajouterQuestionQuiz([Map<String, dynamic>? existante]) async {
+    final optionsExistantes = existante?['options'] is List
+        ? (existante!['options'] as List)
+        : const [];
+    final enonce = TextEditingController(text: existante?['enonce']?.toString() ?? '');
+    final optionA = TextEditingController(
+      text: optionsExistantes.isNotEmpty ? optionsExistantes[0]['texte']?.toString() ?? '' : '',
+    );
+    final optionB = TextEditingController(
+      text: optionsExistantes.length > 1 ? optionsExistantes[1]['texte']?.toString() ?? '' : '',
+    );
+    final reponsesAcceptees = TextEditingController(
+      text: existante?['reponses_acceptees'] is List
+          ? (existante!['reponses_acceptees'] as List).join(', ')
+          : '',
+    );
+    String type = existante?['type']?.toString() ?? 'qcm';
+    String bonneQcm = existante?['reponse_correcte']?.toString() ?? 'A';
+    bool bonneVraiFaux = existante?['reponse_correcte'] == false ? false : true;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, actualiser) =>
         AlertDialog(
-          title: const Text('Nouvelle question'),
+          title: Text(existante == null ? 'Nouvelle question' : 'Modifier la question'),
           content: SingleChildScrollView(child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -653,7 +694,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
       'enonce': texte,
       'points': 1,
       'penalite': 0,
-      'ordre': _questionsAdmin.length + 1,
+      'ordre': existante?['ordre'] ?? _questionsAdmin.length + 1,
     };
     if (type == 'qcm') {
       if (optionA.text.trim().isEmpty || optionB.text.trim().isEmpty) {
@@ -683,11 +724,53 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
 
     setState(() => _action = true);
     try {
-      await api.creerQuestionQuiz(_id, donnees);
-      _message('Question créée. Publiez-la lorsqu’elle est prête.');
+      if (existante == null) {
+        await api.creerQuestionQuiz(_id, donnees);
+        _message('Question créée. Publiez-la lorsqu’elle est prête.');
+      } else {
+        await api.modifierQuestionQuiz(
+          _id,
+          questionId: existante['id'].toString(),
+          donnees: donnees,
+        );
+        _message('Question modifiée.');
+      }
       await _charger();
     } catch (e) {
       _message(e is ApiException ? e.message : 'Création de la question impossible.');
+    } finally {
+      if (mounted) setState(() => _action = false);
+    }
+  }
+
+  bool get _questionsVerrouillees => _tentatives.isNotEmpty;
+
+  Future<void> _supprimerQuestionQuiz(Map<String, dynamic> question) async {
+    final confirmer = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Supprimer cette question ?'),
+        content: Text(question['enonce']?.toString() ?? ''),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+    if (confirmer != true) return;
+    setState(() => _action = true);
+    try {
+      await api.supprimerQuestionQuiz(_id, question['id'].toString());
+      _message('Question supprimée.');
+      await _charger();
+    } catch (e) {
+      _message(e is ApiException ? e.message : 'Suppression impossible.');
     } finally {
       if (mounted) setState(() => _action = false);
     }
