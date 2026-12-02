@@ -1,3 +1,5 @@
+import { niveauDelegationParentValide } from './competitions.js';
+
 /**
  * Routes API initiales de Jeux & Compétitions.
  * Les permissions et périmètres sont évalués par les nominations serveur.
@@ -234,12 +236,14 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
       niveau: z.enum(['national', 'regional', 'local']),
       parent_id: z.string().uuid().nullable().optional(),
     }).parse(req.body ?? {});
-    if (b.niveau === 'national' && b.parent_id) throw httpError(400, 'Une délégation nationale ne peut pas avoir de parent.');
-    if (b.niveau !== 'national' && !b.parent_id) throw httpError(400, 'Une délégation régionale ou locale doit avoir un parent.');
+    let parentNiveau = null;
     if (b.parent_id) {
       const parent = (await q('SELECT id, niveau, actif FROM competition_delegations WHERE id = $1', [b.parent_id])).rows[0];
-      const niveauAttendu = b.niveau === 'regional' ? 'national' : 'regional';
-      if (!parent || !parent.actif || parent.niveau !== niveauAttendu) throw httpError(400, 'Le parent choisi ne correspond pas au niveau hiérarchique attendu.');
+      if (!parent || !parent.actif) throw httpError(400, 'La délégation parente est introuvable ou inactive.');
+      parentNiveau = parent.niveau;
+    }
+    if (!niveauDelegationParentValide({ niveau: b.niveau, parentId: b.parent_id ?? null, parentNiveau })) {
+      throw httpError(400, 'Le parent choisi ne correspond pas au niveau hiérarchique attendu.');
     }
     const row = await tx(async (db) => {
       const created = (await db.query(
