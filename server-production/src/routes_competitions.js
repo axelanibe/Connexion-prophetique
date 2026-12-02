@@ -7,8 +7,8 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
   const idSchema = z.object({ id: z.string().uuid() });
   const saisonSchema = z.object({
     nom: z.string().trim().min(3).max(120),
-    date_debut: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
-    date_fin: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+    date_debut: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    date_fin: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   });
   const competitionSchema = z.object({
     saison_id: z.string().uuid(),
