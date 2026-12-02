@@ -43,3 +43,12 @@ Les clés étrangères composites en base empêchent d'associer un joueur ou une
 - La feuille est modifiable uniquement avant la soumission du score. Après soumission, elle passe en lecture seule.
 - Aucun quota de titulaires ou de remplaçants n'est imposé tant que le règlement de la compétition ne le définit pas.
 - Toute modification est journalisée.
+
+
+## Événements et historique de match
+- GET /competitions/:id/football/matchs/:matchId/evenements : historique chronologique des buts, cartons jaunes, cartons rouges et remplacements.
+- POST /competitions/:id/football/matchs/:matchId/evenements : ajout d'un événement par un gestionnaire habilité.
+- Chaque événement est associé à une équipe et à un ou deux joueurs présents sur la feuille de match. Un remplacement enregistre le joueur entrant et le joueur sortant.
+- La minute est facultative et bornée de 0 à 180 ; un détail complémentaire est facultatif.
+- Les événements ne modifient pas automatiquement le score officiel. Celui-ci suit toujours le circuit distinct de soumission puis validation administrative.
+- La saisie est verrouillée après soumission du résultat ; chaque ajout est journalisé et les liens SQL empêchent les croisements de compétitions, équipes ou effectifs.
