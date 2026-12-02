@@ -210,7 +210,7 @@ test('Football : la programmation est modifiable uniquement avant la soumission 
   const fin = routes.indexOf("app.get('/competitions/:id/football/matchs/:matchId/evenements'", debut);
   assert.ok(debut >= 0 && fin > debut, 'route de modification de programmation présente');
   const programmation = routes.slice(debut, fin);
-  assert.ok(programmation.includes("exigerPerimetre(req, 'competitions.football.gerer', competition);'),
+  assert.ok(programmation.includes("exigerPerimetre(req, 'competitions.football.gerer', competition);"),
     'modification réservée au gestionnaire de la compétition');
   assert.ok(programmation.includes("statut = 'planifie'"),
     'une rencontre déjà soumise, contestée ou validée est verrouillée');
