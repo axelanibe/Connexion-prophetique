@@ -25,6 +25,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
   Map<String, dynamic>? _tentative;
   final Map<String, dynamic> _reponses = {};
   bool _peutGerer = false;
+  Map<String, dynamic> _competition = {};
 
   String get _id => widget.competition['id'].toString();
   bool get _quiz => widget.competition['discipline'] == 'quiz_biblique';
@@ -33,17 +34,25 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
   @override
   void initState() {
     super.initState();
+    _competition = Map<String, dynamic>.from(widget.competition);
     _charger();
   }
 
   Future<void> _charger() async {
     if (mounted) setState(() { _chargement = true; _erreur = null; });
     try {
+      final details = await api.fetchCompetition(_id);
       final delegations = await api.fetchCompetitionDelegations();
       final peutGerer = api.role == 'admin_general' ||
           api.fonctionAdmin == 'responsable_competitions' ||
           delegations.any((d) => d['est_responsable'] == true &&
-              (d['id']?.toString() == widget.competition['delegation_id']?.toString()));
+              (d['id']?.toString() == (details['delegation_id'] ?? widget.competition['delegation_id'])?.toString()));
+      if (mounted) setState(() {
+        _competition = details.isEmpty
+            ? Map<String, dynamic>.from(widget.competition)
+            : details;
+        _peutGerer = peutGerer;
+      });
       if (_quiz) {
         List<Map<String, dynamic>> questions;
         List<Map<String, dynamic>> adminRows = [];
@@ -147,6 +156,8 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
           children: [
             _entete(),
+            const SizedBox(height: 12),
+            if (!_chargement && _erreur == null) _blocHomologation(),
             const SizedBox(height: 18),
             if (_chargement)
               const Center(child: Padding(
@@ -195,6 +206,152 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
         ]),
       ),
     );
+  }
+
+  Widget _blocHomologation() {
+    final statut = _competition['statut']?.toString() ?? '';
+    final homologation = _competition['statut_homologation']?.toString() ?? 'non_soumise';
+    final incluse = _competition['compte_classement_national'] == true;
+    final admin = api.role == 'admin_general';
+    final peutSoumettre = _peutGerer && statut == 'terminee' &&
+        homologation != 'homologuee';
+    final peutDecider = admin && statut == 'terminee' &&
+        homologation == 'en_attente';
+
+    if (!peutSoumettre && !peutDecider && homologation == 'non_soumise') {
+      return const SizedBox.shrink();
+    }
+    final libelle = switch (homologation) {
+      'homologuee' => 'Homologuée nationalement',
+      'en_attente' => 'Homologation en attente',
+      'refusee' => 'Homologation refusée',
+      'suspendue' => 'Homologation suspendue',
+      _ => 'Non soumise',
+    };
+    return Card(
+      elevation: 0,
+      color: const Color(0xFFF5F7FB),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.verified_outlined, color: Color(0xFFB47B17)),
+            const SizedBox(width: 8),
+            Expanded(child: Text(libelle,
+              style: const TextStyle(fontWeight: FontWeight.w700))),
+          ]),
+          if (homologation == 'homologuee')
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(incluse
+                  ? 'Cette épreuve alimente le palmarès national de sa discipline.'
+                  : 'Cette épreuve est homologuée mais non retenue au palmarès national.'),
+            ),
+          if (peutSoumettre) ...[
+            const SizedBox(height: 8),
+            const Text('La compétition est terminée. Vous pouvez transmettre le dossier à l’administration nationale.'),
+            const SizedBox(height: 8),
+            FilledButton.tonalIcon(
+              onPressed: _action ? null : _soumettreHomologation,
+              icon: const Icon(Icons.outbox_outlined),
+              label: const Text('Soumettre à homologation'),
+            ),
+          ],
+          if (peutDecider) ...[
+            const SizedBox(height: 8),
+            const Text('Vérifiez les résultats avant de décider de leur publication nationale.'),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, children: [
+              OutlinedButton.icon(
+                onPressed: _action ? null : () => _deciderHomologation('refusee'),
+                icon: const Icon(Icons.close),
+                label: const Text('Refuser'),
+              ),
+              FilledButton.icon(
+                onPressed: _action ? null : () => _deciderHomologation('homologuee'),
+                icon: const Icon(Icons.verified),
+                label: const Text('Homologuer'),
+              ),
+            ]),
+          ],
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _soumettreHomologation() async {
+    setState(() => _action = true);
+    try {
+      await api.soumettreHomologationCompetition(_id);
+      _message('Dossier transmis à l’administration nationale.');
+      await _charger();
+    } catch (e) {
+      _message(e is ApiException ? e.message : 'Soumission de l’homologation impossible.');
+    } finally {
+      if (mounted) setState(() => _action = false);
+    }
+  }
+
+  Future<void> _deciderHomologation(String decision) async {
+    final motif = TextEditingController();
+    if (decision == 'refusee') {
+      final confirme = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Refuser l’homologation'),
+          content: TextField(
+            controller: motif,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              labelText: 'Motif du refus',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Annuler')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Confirmer')),
+          ],
+        ),
+      );
+      if (confirme != true) return;
+      if (motif.text.trim().length < 5) {
+        _message('Veuillez préciser un motif de refus (5 caractères minimum).');
+        return;
+      }
+    } else {
+      final confirme = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Homologuer cette compétition ?'),
+          content: const Text('Les résultats seront publiés dans le palmarès national de leur discipline.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Annuler')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Homologuer')),
+          ],
+        ),
+      );
+      if (confirme != true) return;
+    }
+    setState(() => _action = true);
+    try {
+      await api.deciderHomologationCompetition(
+        _id, decision: decision,
+        motif: decision == 'refusee' ? motif.text.trim() : null,
+      );
+      _message(decision == 'homologuee'
+          ? 'Compétition homologuée et ajoutée au palmarès national.'
+          : 'Homologation refusée. Le motif a été enregistré.');
+      await _charger();
+    } catch (e) {
+      _message(e is ApiException ? e.message : 'Décision d’homologation impossible.');
+    } finally {
+      if (mounted) setState(() => _action = false);
+    }
   }
 
   Widget _contenuQuiz() {
