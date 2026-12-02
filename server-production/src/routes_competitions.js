@@ -87,6 +87,18 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     return row;
   });
 
+  app.patch('/competitions/saisons/:id/statut', { preHandler: adminG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const b = z.object({ statut: z.enum(['ouverte', 'cloturee', 'archivee']) }).parse(req.body ?? {});
+    const row = (await q(
+      'UPDATE competition_saisons SET statut = $2, modifie_le = now() WHERE id = $1 RETURNING id, nom, statut',
+      [id, b.statut],
+    )).rows[0];
+    if (!row) throw httpError(404, 'Saison introuvable.');
+    await audit(q, req, 'competition.saison.statut.modifie', 'competition_saisons', id, { statut: b.statut });
+    return row;
+  });
+
   app.post('/competitions', { preHandler: membreG }, async (req, reply) => {
     const b = competitionSchema.parse(req.body ?? {});
     if (b.portee === 'structure' && (b.etablissement_id || b.evenement_id)) throw httpError(400, 'Une compétition de structure ne doit pas cibler un établissement ou une activité.');
@@ -135,6 +147,40 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     return reply.code(201).send(row);
   });
 
+  app.get('/competitions/:id/inscriptions', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const competition = await contexteCompetition(id);
+    await exigerPerimetre(req, 'competitions.lire', competition);
+    return (await q(
+      `SELECT i.id, i.membre_id, m.nom_complet, m.matricule, i.statut, i.inscrit_le
+       FROM competition_inscriptions i JOIN membres m ON m.id = i.membre_id
+       WHERE i.competition_id = $1 ORDER BY i.inscrit_le ASC`,
+      [id],
+    )).rows;
+  });
+
+  app.post('/competitions/:id/soumettre-homologation', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const competition = await contexteCompetition(id);
+    await exigerPerimetre(req, 'competitions.modifier', competition);
+    if (competition.statut !== 'terminee') throw httpError(409, 'La compétition doit être terminée avant de demander son homologation.');
+    if (competition.statut_homologation === 'homologuee') throw httpError(409, 'Cette compétition est déjà homologuée.');
+    return tx(async (c) => {
+      const updated = (await c.query(
+        `UPDATE competitions SET statut_homologation = 'en_attente', compte_classement_national = false, modifie_le = now()
+         WHERE id = $1 RETURNING id, statut, statut_homologation, compte_classement_national`,
+        [id],
+      )).rows[0];
+      await c.query(
+        `INSERT INTO competition_homologations (competition_id, decision, motif, decide_par)
+         VALUES ($1, 'soumise', NULL, $2)`,
+        [id, req.user.sub],
+      );
+      await audit(c, req, 'competition.homologation.soumise', 'competitions', id, {});
+      return updated;
+    });
+  });
+
   app.patch('/competitions/:id/statut', { preHandler: membreG }, async (req) => {
     const { id } = idSchema.parse(req.params);
     const b = z.object({ statut: z.enum(['ouverte', 'en_cours', 'terminee', 'annulee']) }).parse(req.body ?? {});
@@ -153,7 +199,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
 
   app.post('/admin/competitions/:id/homologation', { preHandler: adminG }, async (req) => {
     const { id } = idSchema.parse(req.params);
-    const b = z.object({ decision: z.enum(['homologuee', 'refusee', 'suspendue']), motif: z.string().max(2000).optional() }).parse(req.body ?? {});
+    const b = z.object({ decision: z.enum(['homologuee', 'refusee']), motif: z.string().max(2000).optional() }).parse(req.body ?? {});
     const competition = await contexteCompetition(id);
     if (b.decision === 'homologuee' && competition.statut !== 'terminee') throw httpError(409, 'Seule une compétition terminée peut être homologuée.');
     return tx(async (c) => {
