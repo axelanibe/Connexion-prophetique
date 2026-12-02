@@ -265,6 +265,8 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     if (!membre) throw httpError(404, 'Membre introuvable.');
     const row = await tx(async (db) => {
       await db.query('UPDATE competition_delegation_membres SET termine_le = now() WHERE membre_id = $1 AND termine_le IS NULL', [b.membre_id]);
+      // Un transfert révoque aussi les anciennes fonctions ; un retour dans une délégation exige une nouvelle nomination.
+      await db.query('UPDATE competition_delegation_responsables SET actif = false WHERE membre_id = $1 AND actif', [b.membre_id]);
       const assigned = (await db.query(
         'INSERT INTO competition_delegation_membres (delegation_id, membre_id, affecte_par) VALUES ($1,$2,$3) RETURNING id, delegation_id, membre_id, debute_le',
         [id, b.membre_id, req.user.sub],
