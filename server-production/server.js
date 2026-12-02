@@ -16440,6 +16440,7 @@ try {
     UNIQUE (competition_id, id)
   )`);
   await q("CREATE UNIQUE INDEX IF NOT EXISTS ux_competition_football_equipe_nom ON competition_football_equipes(competition_id, lower(nom))");
+  await q("CREATE UNIQUE INDEX IF NOT EXISTS ux_competition_football_equipe_code ON competition_football_equipes(competition_id, code) WHERE code IS NOT NULL");
   await q(`CREATE TABLE IF NOT EXISTS competition_football_joueurs (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     competition_id uuid NOT NULL REFERENCES competitions(id) ON DELETE RESTRICT,
@@ -16449,7 +16450,9 @@ try {
     poste text,
     actif boolean NOT NULL DEFAULT true,
     ajoute_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
-    ajoute_le timestamptz NOT NULL DEFAULT now()
+    ajoute_le timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT fk_competition_football_joueur_equipe_scope FOREIGN KEY (competition_id, equipe_id)
+      REFERENCES competition_football_equipes(competition_id, id) ON DELETE RESTRICT
   )`);
   await q("CREATE UNIQUE INDEX IF NOT EXISTS ux_competition_football_joueur_actif ON competition_football_joueurs(competition_id, membre_id) WHERE actif");
   await q("CREATE UNIQUE INDEX IF NOT EXISTS ux_competition_football_numero_actif ON competition_football_joueurs(equipe_id, numero) WHERE actif");
@@ -16477,7 +16480,11 @@ try {
     CONSTRAINT ck_competition_football_statut_score CHECK (
       (statut = 'planifie' AND score_domicile IS NULL AND score_exterieur IS NULL)
       OR (statut IN ('soumis','valide','conteste') AND score_domicile IS NOT NULL AND score_exterieur IS NOT NULL)
-    )
+    ),
+    CONSTRAINT fk_competition_football_match_domicile_scope FOREIGN KEY (competition_id, equipe_domicile_id)
+      REFERENCES competition_football_equipes(competition_id, id) ON DELETE RESTRICT,
+    CONSTRAINT fk_competition_football_match_exterieur_scope FOREIGN KEY (competition_id, equipe_exterieur_id)
+      REFERENCES competition_football_equipes(competition_id, id) ON DELETE RESTRICT
   )`);
   await q("CREATE INDEX IF NOT EXISTS ix_competition_football_matchs_calendrier ON competition_football_matchs(competition_id, journee, date_prevue)");
 } catch (e) { app.log.error({ err: e, migration: 'Jeux & Compétitions football schema' }, 'Échec de création du schéma football'); }
