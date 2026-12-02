@@ -120,3 +120,12 @@ Il n'existe volontairement aucun score global combinant quiz et football. Les r�
 ## État
 
 Pull request brouillon : [#19 — Jeux & Compétitions](https://github.com/axelanibe/Connexion-prophetique/pull/19).
+
+## Palmarès national et contrôles de cohérence
+
+- Le palmarès ne retient que les compétitions terminées, homologuées par l'administration générale et explicitement incluses dans le classement national.
+- Les résultats restent séparés par discipline et par compétition. L'écran permet de filtrer par saison, discipline et délégation.
+- Aucun total cumulé entre plusieurs compétitions ni entre disciplines n'est calculé automatiquement. Un barème de cumul devra être validé officiellement avant son activation.
+- Les filtres saison, discipline et délégation sont transmis à PostgreSQL avec des paramètres liés.
+- La migration des délégations garantit au niveau PostgreSQL la hiérarchie national > régional > local et l'unicité d'un rattachement actif par membre.
+- La CI applique puis rejoue les migrations sur PostgreSQL 16 afin de vérifier leur caractère rejouable et les contraintes principales.
