@@ -31,3 +31,16 @@ test('Quiz : la route participant ne sélectionne jamais les réponses attendues
   assert.ok(!participant.includes('reponse_correcte'), 'aucune clé de correction dans la route participant');
   assert.ok(!participant.includes('reponses_acceptees'), 'aucune réponse courte attendue dans la route participant');
 });
+
+test('Palmarès national : seules les compétitions terminées et homologuées sont retenues', () => {
+  const debut = routes.indexOf("app.get('/classements-nationaux'");
+  const fin = routes.indexOf("// Référentiel de délégations", debut);
+  assert.ok(debut >= 0 && fin > debut, 'route de palmarès national présente');
+  const palmares = routes.slice(debut, fin);
+  assert.ok(palmares.includes("{ preHandler: membreG }"), 'lecture réservée aux membres authentifiés');
+  assert.ok(palmares.includes("c.statut = 'terminee'"), 'compétition terminée obligatoire');
+  assert.ok(palmares.includes("c.statut_homologation = 'homologuee'"), 'homologation obligatoire');
+  assert.ok(palmares.includes('c.compte_classement_national = true'), 'activation nationale obligatoire');
+  assert.ok(palmares.includes('quiz_biblique: []') && palmares.includes('football: []'),
+    'classements séparés par discipline');
+});
