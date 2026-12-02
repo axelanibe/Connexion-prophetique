@@ -218,6 +218,184 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
   });
 
 
+
+  // Quiz biblique : la correction et le barème restent côté serveur.
+  app.get('/competitions/:id/quiz/questions', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'quiz_biblique') throw httpError(409, 'Cette compétition ne propose pas de quiz biblique.');
+    if (!['ouverte', 'en_cours'].includes(competition.statut)) throw httpError(409, 'Le quiz n’est pas accessible actuellement.');
+    const rows = (await q(
+      `SELECT id, ordre, type, enonce, options, points
+       FROM competition_quiz_questions
+       WHERE competition_id = $1 AND publiee = true
+       ORDER BY ordre, cree_le`,
+      [id],
+    )).rows;
+    return { duree_minutes: competition.quiz_duree_minutes ?? 20, questions: rows };
+  });
+
+  app.post('/competitions/:id/quiz/questions', { preHandler: membreG }, async (req, reply) => {
+    const { id } = idSchema.parse(req.params);
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'quiz_biblique') throw httpError(409, 'Cette compétition ne propose pas de quiz biblique.');
+    await exigerPerimetre(req, 'competitions.modifier', competition);
+    const b = z.object({
+      type: z.enum(['qcm', 'vrai_faux', 'reponse_courte']),
+      enonce: z.string().trim().min(3).max(2000),
+      points: z.number().int().min(1).max(100).default(1),
+      penalite: z.number().int().min(0).max(100).default(0),
+      options: z.array(z.object({ id: z.string().trim().min(1).max(40), texte: z.string().trim().min(1).max(500) })).min(2).max(8).optional(),
+      reponse_correcte: z.union([z.string(), z.boolean()]).optional(),
+      reponses_acceptees: z.array(z.string().trim().min(1).max(300)).max(20).optional(),
+      ordre: z.number().int().min(1).max(500).default(1),
+    }).parse(req.body ?? {});
+    const valide = validerQuestionQuiz(b);
+    if (!valide.ok) throw httpError(400, valide.erreur);
+    const row = await tx(async (c) => {
+      const created = (await c.query(
+        `INSERT INTO competition_quiz_questions
+          (competition_id, ordre, type, enonce, options, reponse_correcte, reponses_acceptees, points, penalite, cree_par)
+         VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8,$9,$10)
+         RETURNING id, competition_id, ordre, type, enonce, options, points, penalite, publiee`,
+        [id, b.ordre, valide.valeur.type, valide.valeur.enonce,
+          JSON.stringify(valide.valeur.options ?? []),
+          JSON.stringify(valide.valeur.reponse_correcte ?? null),
+          JSON.stringify(valide.valeur.reponses_acceptees ?? []),
+          valide.valeur.points, valide.valeur.penalite, req.user.sub],
+      )).rows[0];
+      await audit(c, req, 'competition.quiz.question.creee', 'competition_quiz_questions', created.id, { competition_id: id, type: created.type });
+      return created;
+    });
+    return reply.code(201).send(row);
+  });
+
+  app.patch('/competitions/:id/quiz/questions/:questionId/publication', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const { questionId } = z.object({ questionId: z.string().uuid() }).parse(req.params);
+    const competition = await contexteCompetition(id);
+    await exigerPerimetre(req, 'competitions.modifier', competition);
+    const b = z.object({ publiee: z.boolean() }).parse(req.body ?? {});
+    return tx(async (c) => {
+      const row = (await c.query(
+        `UPDATE competition_quiz_questions SET publiee = $3, modifie_le = now()
+         WHERE id = $1 AND competition_id = $2
+         RETURNING id, ordre, type, enonce, options, points, penalite, publiee`,
+        [questionId, id, b.publiee],
+      )).rows[0];
+      if (!row) throw httpError(404, 'Question introuvable.');
+      await audit(c, req, 'competition.quiz.question.publication', 'competition_quiz_questions', questionId, { publiee: b.publiee });
+      return row;
+    });
+  });
+
+  app.patch('/competitions/:id/quiz/configuration', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'quiz_biblique') throw httpError(409, 'Cette compétition ne propose pas de quiz biblique.');
+    await exigerPerimetre(req, 'competitions.modifier', competition);
+    const b = z.object({ duree_minutes: z.number().int().min(1).max(180) }).parse(req.body ?? {});
+    const row = await tx(async (c) => {
+      const updated = (await c.query(
+        'UPDATE competitions SET quiz_duree_minutes = $2, modifie_le = now() WHERE id = $1 RETURNING id, quiz_duree_minutes',
+        [id, b.duree_minutes],
+      )).rows[0];
+      await audit(c, req, 'competition.quiz.configuration', 'competitions', id, { duree_minutes: b.duree_minutes });
+      return updated;
+    });
+    return row;
+  });
+
+  app.post('/competitions/:id/quiz/demarrer', { preHandler: membreG }, async (req, reply) => {
+    const { id } = idSchema.parse(req.params);
+    if (!req.user.mid) throw httpError(403, 'Un profil membre est requis pour participer.');
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'quiz_biblique' || competition.statut !== 'ouverte') throw httpError(409, 'Cette compétition n’accepte pas de nouvelle tentative.');
+    const inscrit = (await q(
+      "SELECT id FROM competition_inscriptions WHERE competition_id = $1 AND membre_id = $2 AND statut = 'inscrit'",
+      [id, req.user.mid],
+    )).rows[0];
+    if (!inscrit) throw httpError(403, 'Inscrivez-vous à la compétition avant de commencer.');
+    const nbQuestions = Number((await q(
+      'SELECT count(*)::int AS total FROM competition_quiz_questions WHERE competition_id = $1 AND publiee = true',
+      [id],
+    )).rows[0]?.total ?? 0);
+    if (!nbQuestions) throw httpError(409, 'Le quiz n’est pas encore prêt.');
+    const tentative = await tx(async (c) => {
+      const active = (await c.query(
+        `SELECT id, commence_le, expire_le FROM competition_quiz_tentatives
+         WHERE competition_id = $1 AND membre_id = $2 AND soumise_le IS NULL
+         ORDER BY commence_le DESC LIMIT 1 FOR UPDATE`,
+        [id, req.user.mid],
+      )).rows[0];
+      if (active && new Date(active.expire_le) > new Date()) return active;
+      if (active) await c.query(
+        "UPDATE competition_quiz_tentatives SET soumise_le = expire_le, statut = 'expiree' WHERE id = $1",
+        [active.id],
+      );
+      return (await c.query(
+        `INSERT INTO competition_quiz_tentatives (competition_id, membre_id, expire_le)
+         VALUES ($1,$2, now() + ($3::text || ' minutes')::interval)
+         RETURNING id, commence_le, expire_le`,
+        [id, req.user.mid, competition.quiz_duree_minutes ?? 20],
+      )).rows[0];
+    });
+    return reply.code(201).send({ tentative_id: tentative.id, commence_le: tentative.commence_le, expire_le: tentative.expire_le });
+  });
+
+  app.post('/competitions/:id/quiz/tentatives/:tentativeId/soumettre', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const { tentativeId } = z.object({ tentativeId: z.string().uuid() }).parse(req.params);
+    if (!req.user.mid) throw httpError(403, 'Un profil membre est requis.');
+    const b = z.object({ reponses: z.record(z.string(), z.union([z.string(), z.boolean()])) }).parse(req.body ?? {});
+    return tx(async (c) => {
+      const tentative = (await c.query(
+        `SELECT id, membre_id, commence_le, expire_le, soumise_le, statut
+         FROM competition_quiz_tentatives
+         WHERE id = $1 AND competition_id = $2 AND membre_id = $3 FOR UPDATE`,
+        [tentativeId, id, req.user.mid],
+      )).rows[0];
+      if (!tentative) throw httpError(404, 'Tentative introuvable.');
+      if (tentative.soumise_le || tentative.statut !== 'en_cours') throw httpError(409, 'Cette tentative a déjà été soumise ou expirée.');
+      const questions = (await c.query(
+        `SELECT id, type, points, penalite, reponse_correcte, reponses_acceptees
+         FROM competition_quiz_questions
+         WHERE competition_id = $1 AND publiee = true ORDER BY ordre, cree_le`,
+        [id],
+      )).rows.map((question) => ({
+        ...question,
+        reponse_correcte: question.reponse_correcte,
+        reponses_acceptees: question.reponses_acceptees ?? [],
+      }));
+      if (new Date(tentative.expire_le) < new Date()) {
+        await c.query("UPDATE competition_quiz_tentatives SET statut = 'expiree', soumise_le = now() WHERE id = $1", [tentativeId]);
+        throw httpError(409, 'Le temps imparti est écoulé.');
+      }
+      const reponsesFiltrees = Object.fromEntries(Object.entries(b.reponses).filter(([key]) => questions.some((question) => question.id === key)));
+      const resultat = corrigerReponsesQuiz({ questions, reponses: reponsesFiltrees, penaliteErreur: true });
+      await c.query(
+        `UPDATE competition_quiz_tentatives
+         SET soumise_le = now(), statut = 'soumise', score = $2, total = $3, details = $4::jsonb
+         WHERE id = $1`,
+        [tentativeId, resultat.score, resultat.total, JSON.stringify(resultat.details)],
+      );
+      await audit(c, req, 'competition.quiz.tentative.soumise', 'competition_quiz_tentatives', tentativeId, { competition_id: id, score: resultat.score, total: resultat.total });
+      return { tentative_id: tentativeId, score: resultat.score, total: resultat.total, details: resultat.details };
+    });
+  });
+
+  app.get('/competitions/:id/quiz/mes-tentatives', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    if (!req.user.mid) throw httpError(403, 'Un profil membre est requis.');
+    return (await q(
+      `SELECT id, commence_le, expire_le, soumise_le, statut, score, total, details
+       FROM competition_quiz_tentatives WHERE competition_id = $1 AND membre_id = $2
+       ORDER BY commence_le DESC LIMIT 20`,
+      [id, req.user.mid],
+    )).rows;
+  });
+
+
   // Référentiel de délégations : seules les décisions nationales
   // (création, rattachement et nomination) sont administrées ici.
   app.get('/delegations', { preHandler: membreG }, async (req) => (
