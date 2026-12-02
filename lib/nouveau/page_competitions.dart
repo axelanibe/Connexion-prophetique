@@ -25,7 +25,8 @@ class _PageCompetitionsState extends State<PageCompetitions> {
 
   bool get _peutOrganiser =>
       api.role == 'admin_general' ||
-      api.fonctionAdmin == 'responsable_competitions';
+      api.fonctionAdmin == 'responsable_competitions' ||
+      _delegations.any((d) => d['est_responsable'] == true);
 
   @override
   void initState() {
@@ -41,9 +42,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
         saisonId: _saisonId,
         discipline: _discipline,
       );
-      final delegations = api.role == 'admin_general'
-          ? await api.fetchCompetitionDelegations()
-          : <Map<String, dynamic>>[];
+      final delegations = await api.fetchCompetitionDelegations();
       if (!mounted) return;
       setState(() {
         _saisons = saisons;
@@ -85,6 +84,10 @@ class _PageCompetitionsState extends State<PageCompetitions> {
     final description = TextEditingController();
     var saisonId = _saisons.first['id'].toString();
     var discipline = 'quiz_biblique';
+    final delegationsResponsable = _delegations.where((d) => d['est_responsable'] == true).toList();
+    String? delegationId = delegationsResponsable.isNotEmpty
+        ? delegationsResponsable.first['id'].toString()
+        : null;
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -108,6 +111,22 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                   )).toList(),
                   onChanged: (v) { if (v != null) rafraichir(() => saisonId = v); },
                 ),
+                if (delegationsResponsable.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String?>(
+                    value: delegationId,
+                    decoration: InputDecoration(labelText: tr('Délégation organisatrice')),
+                    items: [
+                      if (api.role == 'admin_general' || api.fonctionAdmin == 'responsable_competitions')
+                        DropdownMenuItem<String?>(value: null, child: Text(tr('Compétition de structure'))),
+                      ...delegationsResponsable.map((d) => DropdownMenuItem<String?>(
+                        value: d['id'].toString(),
+                        child: Text(d['nom']?.toString() ?? ''),
+                      )),
+                    ],
+                    onChanged: (v) => rafraichir(() => delegationId = v),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   value: discipline,
@@ -144,14 +163,21 @@ class _PageCompetitionsState extends State<PageCompetitions> {
     }
     setState(() => _action = true);
     try {
-      await api.creerCompetition({
+      final donnees = {
         'saison_id': saisonId,
         'titre': titre.text.trim(),
         'description': description.text.trim(),
         'discipline': discipline,
         'statut': 'ouverte',
-        'portee': 'structure',
-      });
+      };
+      if (delegationId != null) {
+        await api.creerCompetitionDelegation(
+          delegationId: delegationId!,
+          donnees: donnees,
+        );
+      } else {
+        await api.creerCompetition({...donnees, 'portee': 'structure'});
+      }
       _message(tr('Compétition créée.'));
       await _charger();
     } catch (e) {
