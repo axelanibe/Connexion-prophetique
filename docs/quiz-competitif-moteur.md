@@ -17,3 +17,19 @@ Cette tranche pose les règles métier pures du quiz avant le branchement des ro
 Le module server-production/src/quiz_competitions.js ne dépend pas de la base ni du réseau et peut être testé isolément. La prochaine étape est l'intégration API : banque de questions privée, publication, ouverture/fermeture des sessions, tentatives horodatées et restitution des corrections uniquement après soumission. Les réponses correctes ne doivent jamais être incluses dans les payloads envoyés aux participants avant la clôture de leur tentative.
 
 Cette tranche ne crée aucune table et ne modifie aucune donnée en base.
+
+
+## API intégrée sur la branche de développement
+- `GET /competitions/:id/quiz/questions` : questions publiées sans clé de correction, réservé aux membres inscrits.
+- `POST /competitions/:id/quiz/questions` : création et validation d'une question par un gestionnaire autorisé.
+- `GET /competitions/:id/quiz/administration/questions` : revue privée du questionnaire et des réponses attendues, réservée aux gestionnaires du périmètre.
+- `PATCH /competitions/:id/quiz/questions/:questionId/publication` : publication ou retrait d'une question.
+- `PATCH /competitions/:id/quiz/configuration` : durée de 1 à 180 minutes.
+- `POST /competitions/:id/quiz/demarrer` : ouverture ou reprise de la tentative active d'un membre inscrit.
+- `POST /competitions/:id/quiz/tentatives/:tentativeId/soumettre` : correction et calcul du score côté serveur.
+- `GET /competitions/:id/quiz/mes-tentatives` : historique personnel des tentatives.
+
+Les tentatives sont horodatées en base. Une tentative expirée est clôturée et ne peut pas être soumise. Le questionnaire, ses réponses et sa durée sont verrouillés dès qu'une première tentative existe, afin d'éviter de modifier les règles en cours de compétition. Les réponses correctes ne sont jamais incluses dans la réponse API destinée aux participants.
+
+## État de validation
+Les tests unitaires du moteur pur ont été rejoués avec Node.js : 5 réussis. Les routes Fastify et la migration PostgreSQL n'ont pas encore été exécutées contre une base de test. Le workflow GitHub Actions ne retourne aucun run pour la tête actuelle de la branche.
