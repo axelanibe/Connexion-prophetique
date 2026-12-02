@@ -61,4 +61,44 @@ ALTER TABLE competitions ADD CONSTRAINT ck_competition_portee CHECK (
 CREATE INDEX IF NOT EXISTS ix_competitions_delegation
   ON competitions(delegation_id, saison_id, cree_le DESC) WHERE delegation_id IS NOT NULL;
 
+-- La hiérarchie est aussi garantie par PostgreSQL, pas seulement par l'API.
+-- Cela protège les données contre les imports et les écritures hors application.
+CREATE OR REPLACE FUNCTION verifier_parent_competition_delegation()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $
+DECLARE
+  parent_niveau text;
+  parent_actif boolean;
+BEGIN
+  IF NEW.niveau = 'national' THEN
+    IF NEW.parent_id IS NOT NULL THEN
+      RAISE EXCEPTION 'Une délégation nationale ne peut pas avoir de parent.';
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  SELECT niveau, actif INTO parent_niveau, parent_actif
+  FROM competition_delegations
+  WHERE id = NEW.parent_id;
+
+  IF NOT FOUND OR NOT parent_actif THEN
+    RAISE EXCEPTION 'La délégation parente doit exister et être active.';
+  END IF;
+
+  IF NEW.niveau = 'regional' AND parent_niveau <> 'national' THEN
+    RAISE EXCEPTION 'Une délégation régionale doit dépendre du niveau national.';
+  ELSIF NEW.niveau = 'local' AND parent_niveau <> 'regional' THEN
+    RAISE EXCEPTION 'Une délégation locale doit dépendre du niveau régional.';
+  END IF;
+
+  RETURN NEW;
+END;
+$;
+
+DROP TRIGGER IF EXISTS trg_verifier_parent_competition_delegation ON competition_delegations;
+CREATE TRIGGER trg_verifier_parent_competition_delegation
+BEFORE INSERT OR UPDATE OF niveau, parent_id ON competition_delegations
+FOR EACH ROW EXECUTE FUNCTION verifier_parent_competition_delegation();
+
 COMMIT;
