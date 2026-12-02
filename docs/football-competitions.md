@@ -23,3 +23,7 @@
 
 ## État de validation
 Les tests ciblés des règles pures quiz et football ont été exécutés localement avec Node.js : 9 réussis. Les routes Fastify, les migrations PostgreSQL et l'analyse Flutter nécessitent encore l'exécution CI et une base de test.
+
+- `POST /admin/competitions/:id/football/matchs/:matchId/contester` : contestation motivée d'un score soumis par l'administration générale ; le gestionnaire peut alors corriger et resoumettre le résultat.
+
+Les clés étrangères composites en base empêchent d'associer un joueur ou une rencontre à une équipe d'une autre compétition. Les codes d'équipe sont uniques par compétition. Une contestation conserve le score soumis et son motif dans le calendrier, mais ce résultat reste exclu du classement jusqu'à une nouvelle validation.
