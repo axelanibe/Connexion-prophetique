@@ -3450,6 +3450,33 @@ class ApiClient {
         'joueurs': joueurs,
       });
 
+  Future<List<Map<String, dynamic>>> fetchEvenementsMatchFootball(
+    String competitionId,
+    String matchId,
+  ) async {
+    final data = await _get('/competitions/$competitionId/football/matchs/$matchId/evenements');
+    return (data as List).cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> ajouterEvenementMatchFootball(
+    String competitionId,
+    String matchId, {
+    required String equipeId,
+    required String type,
+    required String joueurId,
+    String? joueurRemplaceId,
+    int? minute,
+    String? detail,
+  }) =>
+      _post('/competitions/$competitionId/football/matchs/$matchId/evenements', {
+        'equipe_id': equipeId,
+        'type': type,
+        'joueur_id': joueurId,
+        if (joueurRemplaceId != null) 'joueur_remplace_id': joueurRemplaceId,
+        if (minute != null) 'minute': minute,
+        if (detail != null && detail.trim().isNotEmpty) 'detail': detail.trim(),
+      });
+
   Future<Map<String, dynamic>> soumettreScoreFootball(
     String competitionId, {
     required String matchId,
