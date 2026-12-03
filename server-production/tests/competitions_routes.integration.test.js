@@ -981,12 +981,21 @@ test('API saisons : expose la phase annuelle et conserve les saisons archivées'
   assert.match(requete, /statut, phase FROM competition_saisons/);
 });
 
-test('API saisons : archive une saison et conserve le statut retourné', async (t) => {
-  let requete;
+test('API saisons : archive une saison uniquement après résolution des compétitions', async (t) => {
+  const requetes = [];
   const tx = async (operation) => operation({
     query: async (sql, params = []) => {
-      requete = { sql, params };
-      return { rows: [{ id: saisonId, nom: 'Saison 2026', statut: 'archivee' }] };
+      requetes.push({ sql, params });
+      if (sql.includes('SELECT id, nom, statut FROM competition_saisons')) {
+        return { rows: [{ id: saisonId, nom: 'Saison 2026', statut: 'cloturee' }] };
+      }
+      if (sql.includes('count(*) FILTER')) {
+        return { rows: [{ competitions_non_terminees: 0, homologations_en_attente: 0 }] };
+      }
+      if (sql.includes('UPDATE competition_saisons SET statut')) {
+        return { rows: [{ id: saisonId, nom: 'Saison 2026', statut: 'archivee' }] };
+      }
+      throw new Error(`Requête inattendue : ${sql}`);
     },
   });
   const app = creerApi(async () => ({ rows: [] }), { user: utilisateurAdmin, tx });
@@ -1004,8 +1013,60 @@ test('API saisons : archive une saison et conserve le statut retourné', async (
     nom: 'Saison 2026',
     statut: 'archivee',
   });
-  assert.match(requete.sql, /UPDATE competition_saisons SET statut = \$2/);
-  assert.deepEqual(requete.params, [saisonId, 'archivee']);
+  assert.match(requetes[0].sql, /FOR UPDATE/);
+  assert.match(requetes[1].sql, /competitions_non_terminees/);
+  assert.deepEqual(requetes[2].params, [saisonId, 'archivee']);
+});
+
+test('API saisons : refuse l’archivage si des compétitions restent ouvertes', async (t) => {
+  const requetes = [];
+  const tx = async (operation) => operation({
+    query: async (sql, params = []) => {
+      requetes.push({ sql, params });
+      if (sql.includes('SELECT id, nom, statut FROM competition_saisons')) {
+        return { rows: [{ id: saisonId, nom: 'Saison 2026', statut: 'cloturee' }] };
+      }
+      if (sql.includes('count(*) FILTER')) {
+        return { rows: [{ competitions_non_terminees: 1, homologations_en_attente: 0 }] };
+      }
+      throw new Error('Aucune mise à jour ne doit être effectuée.');
+    },
+  });
+  const app = creerApi(async () => ({ rows: [] }), { user: utilisateurAdmin, tx });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'PATCH',
+    url: `/competitions/saisons/${saisonId}/statut`,
+    payload: { statut: 'archivee' },
+  });
+
+  assert.equal(response.statusCode, 409);
+  assert.equal(requetes.length, 2);
+});
+
+test('API saisons : refuse l’archivage si une homologation est en attente', async (t) => {
+  const tx = async (operation) => operation({
+    query: async (sql) => {
+      if (sql.includes('SELECT id, nom, statut FROM competition_saisons')) {
+        return { rows: [{ id: saisonId, nom: 'Saison 2026', statut: 'cloturee' }] };
+      }
+      if (sql.includes('count(*) FILTER')) {
+        return { rows: [{ competitions_non_terminees: 0, homologations_en_attente: 1 }] };
+      }
+      throw new Error('Aucune mise à jour ne doit être effectuée.');
+    },
+  });
+  const app = creerApi(async () => ({ rows: [] }), { user: utilisateurAdmin, tx });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'PATCH',
+    url: `/competitions/saisons/${saisonId}/statut`,
+    payload: { statut: 'archivee' },
+  });
+
+  assert.equal(response.statusCode, 409);
 });
 
 test('API saisons : refuse un statut d’archivage inconnu', async (t) => {
