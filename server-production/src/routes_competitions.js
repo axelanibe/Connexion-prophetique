@@ -213,7 +213,9 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     return tx(async (c) => {
       const updated = (await c.query(
         `UPDATE competitions SET statut_homologation = 'en_attente', compte_classement_national = false, modifie_le = now()
-         WHERE id = $1 RETURNING id, statut, statut_homologation, compte_classement_national`,
+         WHERE id = $1 AND statut = 'terminee'
+           AND statut_homologation NOT IN ('en_attente', 'homologuee')
+         RETURNING id, statut, statut_homologation, compte_classement_national`,
         [id],
       )).rows[0];
       await c.query(
