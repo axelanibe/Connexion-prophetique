@@ -1338,7 +1338,8 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     if (!evenement || !evenement.est_kairos) throw httpError(404, 'Camp National introuvable.');
     await exigerNomination(req, 'competitions.lire', { evenementId: id, obligatoire: true });
     const epreuves = (await q(
-      `SELECT c.id, c.titre, c.discipline, c.statut, c.statut_homologation,
+      `SELECT c.id, c.saison_id, s.statut AS saison_statut,
+         c.titre, c.discipline, c.statut, c.statut_homologation,
          c.date_debut, c.date_fin,
          (SELECT count(*)::int FROM competition_inscriptions i
            WHERE i.competition_id = c.id AND i.statut = 'inscrit') AS participants_competition,
@@ -1347,6 +1348,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
          (SELECT count(*)::int FROM competition_football_matchs m
            WHERE m.competition_id = c.id AND m.statut = 'valide') AS rencontres_validees
        FROM competitions c
+       JOIN competition_saisons s ON s.id = c.saison_id
        WHERE c.evenement_id = $1 AND c.portee = 'activite'
        ORDER BY c.discipline, c.date_debut NULLS LAST, c.cree_le`,
       [id],
