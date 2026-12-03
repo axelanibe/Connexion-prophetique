@@ -1116,6 +1116,32 @@ test('API saisons : fait progresser le cycle annuel jusqu’aux finales du Camp 
   assert.deepEqual(requete.params, [saisonId, 'finales_camp_national']);
 });
 
+test('API saisons : interdit de modifier la phase d’une saison archivée', async (t) => {
+  const requetes = [];
+  const tx = async (operation) => operation({
+    query: async (sql, params = []) => {
+      requetes.push({ sql, params });
+      if (sql.includes('SELECT id, nom, statut, phase FROM competition_saisons')) {
+        return { rows: [{ id: saisonId, nom: 'Saison 2026', statut: 'archivee', phase: 'finales_camp_national' }] };
+      }
+      throw new Error('Aucune modification ne doit être effectuée pour une saison archivée.');
+    },
+  });
+  const app = creerApi(async () => ({ rows: [] }), { user: utilisateurAdmin, tx });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'PATCH',
+    url: `/competitions/saisons/${saisonId}/phase`,
+    payload: { phase: 'preparation' },
+  });
+
+  assert.equal(response.statusCode, 409);
+  assert.match(response.json().message, /saison est archivée/i);
+  assert.equal(requetes.length, 1);
+  assert.match(requetes[0].sql, /FOR UPDATE/);
+});
+
 test('API saisons : refuse une phase annuelle non définie', async (t) => {
   const app = creerApi(async () => ({ rows: [] }), { user: utilisateurAdmin });
   t.after(() => app.close());
