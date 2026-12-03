@@ -2005,3 +2005,38 @@ test('API qualifications nationales : interdit les décisions sur une saison arc
   assert.match(attente.json().message, /terminée et homologuée/i);
   assert.equal(ecritures, 0);
 });
+
+
+test('API homologation : refuse une décision si la saison est archivée au verrou transactionnel', async (t) => {
+  let decisionEcrite = false;
+  const q = async (sql) => {
+    if (sql.includes('SELECT c.id, c.portee, c.etablissement_id, c.evenement_id, c.delegation_id')) {
+      return { rows: [{
+        id: quizId, discipline: 'quiz_biblique', statut: 'terminee',
+        statut_homologation: 'en_attente', saison_statut: 'ouverte',
+      }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({
+    query: async (sql) => {
+      if (sql.includes('FOR UPDATE OF s, c')) {
+        return { rows: [{ saison_statut: 'archivee', competition_statut: 'terminee' }] };
+      }
+      if (sql.includes('UPDATE competitions SET statut_homologation')) decisionEcrite = true;
+      throw new Error(`Écriture inattendue : ${sql}`);
+    },
+  });
+  const app = creerApi(q, { user: utilisateurAdmin, tx });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/admin/competitions/${quizId}/homologation`,
+    payload: { decision: 'homologuee', motif: 'Résultats vérifiés' },
+  });
+
+  assert.equal(response.statusCode, 409);
+  assert.match(response.json().message, /saison est archivée/i);
+  assert.equal(decisionEcrite, false);
+});
