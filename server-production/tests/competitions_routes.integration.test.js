@@ -1145,6 +1145,7 @@ test('API palmarès national : filtre les résultats homologués par événement
   });
 
   assert.equal(response.statusCode, 200);
+  assert.equal(response.json().evenement_id, evenementId);
   assert.deepEqual(response.json().classements, {
     quiz_biblique: [],
     football: [],
