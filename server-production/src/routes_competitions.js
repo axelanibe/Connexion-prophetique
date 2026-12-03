@@ -138,7 +138,16 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
         const bilan = (await c.query(
           `SELECT
              count(*) FILTER (WHERE statut NOT IN ('terminee', 'annulee'))::int AS competitions_non_terminees,
-             count(*) FILTER (WHERE statut_homologation = 'en_attente')::int AS homologations_en_attente
+             count(*) FILTER (WHERE statut_homologation = 'en_attente')::int AS homologations_en_attente,
+             (SELECT count(*)::int FROM competition_quiz_tentatives t
+              JOIN competitions c ON c.id = t.competition_id
+              WHERE c.saison_id = $1 AND c.statut <> 'annulee' AND t.statut = 'en_cours') AS tentatives_quiz_actives,
+             (SELECT count(*)::int FROM competition_quiz_contestations cc
+              JOIN competitions c ON c.id = cc.competition_id
+              WHERE c.saison_id = $1 AND c.statut <> 'annulee' AND cc.statut = 'en_attente') AS contestations_quiz_en_attente,
+             (SELECT count(*)::int FROM competition_football_matchs m
+              JOIN competitions c ON c.id = m.competition_id
+              WHERE c.saison_id = $1 AND c.statut <> 'annulee' AND m.statut <> 'valide') AS matchs_football_non_resolus
            FROM competitions WHERE saison_id = $1`,
           [id],
         )).rows[0] ?? {};
@@ -147,6 +156,15 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
         }
         if (Number(bilan.homologations_en_attente ?? 0) > 0) {
           throw httpError(409, 'Impossible d’archiver : des homologations sont encore en attente.');
+        }
+        if (Number(bilan.tentatives_quiz_actives ?? 0) > 0) {
+          throw httpError(409, 'Impossible d’archiver : des tentatives de quiz sont encore en cours.');
+        }
+        if (Number(bilan.contestations_quiz_en_attente ?? 0) > 0) {
+          throw httpError(409, 'Impossible d’archiver : des contestations de quiz attendent une décision.');
+        }
+        if (Number(bilan.matchs_football_non_resolus ?? 0) > 0) {
+          throw httpError(409, 'Impossible d’archiver : des rencontres de football ne sont pas encore validées.');
         }
       }
 
@@ -548,6 +566,9 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const { id } = idSchema.parse(req.params);
     const { tentativeId } = z.object({ tentativeId: z.string().uuid() }).parse(req.params);
     if (!req.user.mid) throw httpError(403, 'Un profil membre est requis.');
+    const competition = await contexteCompetition(id);
+    exigerSaisonModifiable(competition);
+    if (competition.discipline !== 'quiz_biblique') throw httpError(409, 'Cette compétition ne propose pas de quiz biblique.');
     const b = z.object({ reponses: z.record(z.string(), z.union([z.string(), z.boolean()])) }).parse(req.body ?? {});
     const resultatFinal = await tx(async (c) => {
       const tentative = (await c.query(
