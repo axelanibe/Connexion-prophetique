@@ -607,6 +607,114 @@ class _PageCompetitionsState extends State<PageCompetitions> {
     }
   }
 
+  Future<void> _consulterQualifications() async {
+    if (api.role != 'admin_general' || _saisons.isEmpty) return;
+    var saisonId = _saisonId ?? _saisons.first['id'].toString();
+    var decisions = <Map<String, dynamic>>[];
+    var chargement = true;
+    String? erreur;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, actualiser) {
+          Future<void> charger() async {
+            actualiser(() { chargement = true; erreur = null; });
+            try {
+              final rows = await api.fetchQualificationsCompetitionSaison(saisonId);
+              actualiser(() { decisions = rows; chargement = false; });
+            } catch (e) {
+              actualiser(() {
+                erreur = e is ApiException ? e.message : tr('Impossible de charger les décisions.');
+                chargement = false;
+              });
+            }
+          }
+
+          if (chargement && erreur == null && decisions.isEmpty) {
+            Future.microtask(charger);
+          }
+          return AlertDialog(
+            title: Text(tr('Décisions de qualification nationale')),
+            content: SizedBox(
+              width: 520,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButtonFormField<String>(
+                    value: saisonId,
+                    isExpanded: true,
+                    decoration: InputDecoration(labelText: tr('Saison')),
+                    items: _saisons.map((s) => DropdownMenuItem(
+                      value: s['id'].toString(),
+                      child: Text(s['nom']?.toString() ?? ''),
+                    )).toList(),
+                    onChanged: (v) {
+                      if (v == null) return;
+                      saisonId = v;
+                      decisions = [];
+                      chargement = true;
+                      erreur = null;
+                      actualiser(() {});
+                      charger();
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  if (chargement) const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: CircularProgressIndicator(),
+                  ),
+                  if (!chargement && erreur != null)
+                    Text(erreur!, style: const TextStyle(color: Colors.red)),
+                  if (!chargement && erreur == null && decisions.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Text(tr('Aucune décision enregistrée pour cette saison.')),
+                    ),
+                  if (!chargement && decisions.isNotEmpty)
+                    Flexible(
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: decisions.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1),
+                        itemBuilder: (_, index) {
+                          final d = decisions[index];
+                          final discipline = d['discipline'] == 'quiz_biblique'
+                              ? tr('Quiz biblique') : tr('Football');
+                          final candidat = d['cible_type'] == 'membre'
+                              ? d['membre']?.toString() ?? d['membre_id']?.toString() ?? ''
+                              : d['equipe']?.toString() ?? d['equipe_id']?.toString() ?? '';
+                          final decision = switch (d['decision']) {
+                            'qualifie' => tr('Qualifié'),
+                            'non_qualifie' => tr('Non qualifié'),
+                            'reserve' => tr('Réserve'),
+                            _ => d['decision']?.toString() ?? '',
+                          };
+                          return ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text('$candidat · $decision'),
+                            subtitle: Text(
+                              '${d['competition'] ?? ''} · $discipline\n${d['motif'] ?? ''}',
+                            ),
+                            isThreeLine: true,
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Text(tr('Fermer')),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _changerPhaseSaison() async {
     if (api.role != 'admin_general' || _saisons.isEmpty) return;
     String saisonId = _saisons.first['id'].toString();
@@ -763,6 +871,10 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                 IconButton(onPressed: _action ? null : _changerPhaseSaison,
                   tooltip: tr('Modifier la phase annuelle'),
                   icon: const Icon(Icons.timeline_outlined)),
+              if (api.role == 'admin_general')
+                IconButton(onPressed: _action ? null : _consulterQualifications,
+                  tooltip: tr('Décisions de qualification'),
+                  icon: const Icon(Icons.fact_check_outlined)),
               if (api.role == 'admin_general')
                 IconButton(onPressed: _action ? null : _archiverSaison,
                   tooltip: tr('Archiver une saison'),
