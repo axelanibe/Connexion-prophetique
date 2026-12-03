@@ -466,14 +466,24 @@ class _CartePriere extends StatelessWidget {
                 ),
                 if (onVoirCarte != null) ...[
                   const SizedBox(height: 8),
-                  GestureDetector(
-                    onTap: onVoirCarte,
-                    child: Text(
-                      tr('Voir la carte du verset'),
-                      style: TextStyle(
-                        color: CouleursTheme.orTexte(context),
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: onVoirCarte,
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(0, 40),
+                        tapTargetSize: MaterialTapTargetSize.padded,
+                        alignment: Alignment.centerLeft,
+                        foregroundColor: CouleursTheme.orTexte(context),
+                      ),
+                      child: Text(
+                        tr('Voir la carte du verset'),
+                        style: TextStyle(
+                          color: CouleursTheme.orTexte(context),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
