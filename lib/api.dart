@@ -3248,6 +3248,12 @@ class ApiClient {
     return _list(query.isEmpty ? '/competitions' : '/competitions?$query');
   }
 
+  Future<Map<String, dynamic>> fetchSyntheseCampNational(String evenementId) async {
+    final data = await _get('/competitions/evenements/$evenementId/synthese');
+    if (data is Map<String, dynamic>) return data;
+    return <String, dynamic>{};
+  }
+
   Future<Map<String, dynamic>> fetchCompetition(String competitionId) async {
     final data = await _get('/competitions/$competitionId');
     if (data is Map<String, dynamic>) return data;
