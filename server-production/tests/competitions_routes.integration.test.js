@@ -36,6 +36,77 @@ function creerApi(q, options = {}) {
   return app;
 }
 
+test('API finales Camp National : synthèse des épreuves et résultats sans dupliquer les inscriptions du camp', async (t) => {
+  const evenementId = '99999999-9999-4999-8999-999999999998';
+  const epreuves = [
+    { id: quizId, titre: 'Finale quiz', discipline: 'quiz_biblique', statut: 'terminee',
+      statut_homologation: 'homologuee', participants_competition: 12, resultats_quiz_soumis: 10, rencontres_validees: 0 },
+    { id: footballId, titre: 'Finale football', discipline: 'football', statut: 'terminee',
+      statut_homologation: 'en_attente', participants_competition: 16, resultats_quiz_soumis: 0, rencontres_validees: 4 },
+  ];
+  const requetes = [];
+  let contexteNomination;
+  const q = async (sql, params = []) => {
+    requetes.push({ sql, params });
+    if (sql.includes('SELECT id, nom, est_kairos FROM evenements')) {
+      return { rows: [{ id: evenementId, nom: 'Camp National Kairos', est_kairos: true }] };
+    }
+    if (sql.includes('FROM competitions c') && sql.includes('WHERE c.evenement_id = $1')) {
+      return { rows: epreuves };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const app = creerApi(q, {
+    exigerNomination: async (_req, permission, contexte) => {
+      contexteNomination = { permission, contexte };
+    },
+  });
+  t.after(() => app.close());
+
+  const response = await app.inject({ method: 'GET', url: `/competitions/evenements/${evenementId}/synthese` });
+
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(contexteNomination, {
+    permission: 'competitions.lire',
+    contexte: { evenementId, obligatoire: true },
+  });
+  assert.equal(response.json().evenement.nom, 'Camp National Kairos');
+  assert.deepEqual(response.json().synthese, {
+    total_epreuves: 2,
+    homologues: 1,
+    en_attente_homologation: 1,
+    participants_competition: 28,
+    resultats_quiz_soumis: 10,
+    rencontres_validees: 4,
+  });
+  assert.equal(response.json().epreuves.length, 2);
+  assert.ok(requetes.some(({ sql, params }) => sql.includes('competition_inscriptions') && params[0] === quizId));
+  assert.ok(requetes.some(({ sql }) => sql.includes('competition_quiz_tentatives')));
+  assert.ok(requetes.some(({ sql }) => sql.includes('competition_football_matchs')));
+  assert.ok(!requetes.some(({ sql }) => /\b(inscriptions|paiements|badges|presences)\b/.test(sql)
+    && !sql.includes('competition_inscriptions')), 'le module ne relit pas les inscriptions ni les données administratives du camp');
+});
+
+test('API finales Camp National : refuse la synthèse sans nomination de lecture', async (t) => {
+  const evenementId = '99999999-9999-4999-8999-999999999998';
+  const q = async (sql) => {
+    if (sql.includes('SELECT id, nom, est_kairos FROM evenements')) {
+      return { rows: [{ id: evenementId, nom: 'Camp National Kairos', est_kairos: true }] };
+    }
+    throw new Error(`La lecture des épreuves doit être bloquée : ${sql}`);
+  };
+  const app = creerApi(q, {
+    user: { sub: 'membre-sans-nomination', mid: utilisateurAdmin.mid, role: 'membre' },
+    exigerNomination: async () => {
+      throw Object.assign(new Error('Nomination insuffisante.'), { statusCode: 403 });
+    },
+  });
+  t.after(() => app.close());
+
+  const response = await app.inject({ method: 'GET', url: `/competitions/evenements/${evenementId}/synthese` });
+  assert.equal(response.statusCode, 403);
+});
+
 test('API finales Camp National : filtre les épreuves par événement', async (t) => {
   const evenementId = '99999999-9999-4999-8999-999999999999';
   const delegationId = '88888888-8888-4888-8888-888888888888';
