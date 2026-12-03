@@ -514,6 +514,7 @@ test('API football : enregistre un événement uniquement avec des joueurs inscr
 
 test('API football : refuse un événement si un joueur ne figure pas sur la feuille de cette équipe', async (t) => {
   const joueurA = '99999999-9999-4999-8999-999999999991';
+  const joueurB = '99999999-9999-4999-8999-999999999992';
   const operations = [];
   const q = async (sql) => {
     if (sql.includes('SELECT id, portee, etablissement_id, evenement_id, delegation_id, discipline')) {
