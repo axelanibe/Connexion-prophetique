@@ -121,6 +121,8 @@ Il n'existe volontairement aucun score global combinant quiz et football. Les r�
 - L'action utilise la route existante `PATCH /competitions/saisons/:id/statut` avec le statut `archivee` ; elle ne supprime aucune compétition, inscription, tentative, rencontre, homologation ni trace d'audit.
 - Les compétitions terminées restent consultables en sélectionnant leur saison dans le filtre de l'écran. Les résultats homologués restent accessibles dans le palmarès national filtré par saison.
 - L'archivage est une opération administrative explicite. Il ne modifie pas rétroactivement les classements homologués.
+- L'archivage est bloqué tant qu'une tentative de quiz est en cours, qu'une contestation de quiz attend une décision ou qu'une rencontre de football n'a pas été validée (hors compétitions annulées).
+- La soumission d'une tentative de quiz est refusée si sa saison est archivée. Les résultats et historiques restent consultables en lecture seule.
 
 ## Vérifications et déploiement
 
