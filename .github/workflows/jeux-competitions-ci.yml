@@ -63,7 +63,7 @@ jobs:
           - label: "@fastify/jwt 10.2.9"
             package: "@fastify/jwt"
             version: "10.2.9"
-            command: "node --test tests/auth.test.js tests/securite_22nov.test.js tests/securite_22nov_cf.test.js tests/securite_22nov_limites.test.js tests/securite_exposition.test.js"
+            command: "node --test tests/security_dependency_jwt.test.js"
           - label: "file-type 22.3.0"
             package: "file-type"
             version: "22.3.0"
