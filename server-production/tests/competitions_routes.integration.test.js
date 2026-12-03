@@ -87,6 +87,25 @@ test('API finales Camp National : synthèse des épreuves et résultats sans dup
     && !sql.includes('competition_inscriptions')), 'le module ne relit pas les inscriptions ni les données administratives du camp');
 });
 
+test('API finales Camp National : ne traite pas une activité ordinaire comme un Camp National', async (t) => {
+  const evenementId = '99999999-9999-4999-8999-999999999998';
+  let verificationNomination = false;
+  const q = async (sql) => {
+    if (sql.includes('SELECT id, nom, est_kairos FROM evenements')) {
+      return { rows: [{ id: evenementId, nom: 'Activité locale', est_kairos: false }] };
+    }
+    throw new Error(`Aucune autre requête ne doit être exécutée : ${sql}`);
+  };
+  const app = creerApi(q, {
+    exigerNomination: async () => { verificationNomination = true; },
+  });
+  t.after(() => app.close());
+
+  const response = await app.inject({ method: 'GET', url: `/competitions/evenements/${evenementId}/synthese` });
+  assert.equal(response.statusCode, 404);
+  assert.equal(verificationNomination, false);
+});
+
 test('API finales Camp National : refuse la synthèse sans nomination de lecture', async (t) => {
   const evenementId = '99999999-9999-4999-8999-999999999998';
   const q = async (sql) => {
