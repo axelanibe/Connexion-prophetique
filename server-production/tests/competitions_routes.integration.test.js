@@ -525,7 +525,7 @@ test('API football : refuse un événement si un joueur ne figure pas sur la feu
   const tx = async (operation) => operation({ query: async (sql, params) => {
     operations.push({ sql, params });
     if (sql.includes('SELECT id FROM competition_football_matchs')) return { rows: [{ id: matchId }] };
-    if (sql.includes('SELECT joueur_id FROM competition_football_feuilles_match')) return { rows: [{ joueur_id: joueurA }] };
+    if (sql.includes('SELECT joueur_id FROM competition_football_feuilles_match')) return { rows: [] };
     throw new Error(`Écriture inattendue : ${sql}`);
   } });
   const app = creerApi(q, { tx, user: utilisateurAdmin });
