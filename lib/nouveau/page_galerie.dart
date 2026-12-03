@@ -263,7 +263,7 @@ class BadgeCampVisuel extends StatelessWidget {
           if (inscription.dateDebut != null ||
               inscription.lieu.trim().isNotEmpty) ...[
             const SizedBox(height: 14),
-            Container(height: 1, color: PaletteNouvelle.or.withOpacity(0.65)),
+            Container(height: 1, color: PaletteNouvelle.or.withValues(alpha: 0.65)),
             const SizedBox(height: 10),
             if (inscription.dateDebut != null)
               _LigneBadge(
@@ -290,7 +290,6 @@ class BadgeCampVisuel extends StatelessWidget {
                 version: QrVersions.auto,
                 size: 104,
                 backgroundColor: Colors.white,
-                foregroundColor: const Color(0xFF071426),
               ),
             ),
           ),
