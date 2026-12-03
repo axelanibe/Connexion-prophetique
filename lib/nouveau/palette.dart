@@ -61,6 +61,20 @@ abstract final class CouleursTheme {
       ? PaletteNouvelle.or
       : PaletteNouvelle.orFonce;
 
+  /// Or des icônes : or de la maquette Paramètres en clair,
+  /// or vif en sombre. Les icônes dorées lisent leur couleur
+  /// ici, jamais en dur, calibration des thèmes, 2 déc. 2026.
+  static Color orIcone(BuildContext context) => estSombre(context)
+      ? PaletteNouvelle.or
+      : const Color(0xFFB47B17);
+
+  /// Fond des pastilles gris bleu : clair de la maquette en
+  /// clair, ligne sombre en sombre, calibration des thèmes,
+  /// 2 déc. 2026.
+  static Color pastille(BuildContext context) => estSombre(context)
+      ? PaletteNouvelle.ligneSombre
+      : const Color(0xFFEEF2F9);
+
   /// Fond doux doré, pastille de l'état vide et de Mon temps.
   static Color fondDoux(BuildContext context) => estSombre(context)
       ? PaletteNouvelle.fondDouxSombre

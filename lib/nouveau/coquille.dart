@@ -411,7 +411,8 @@ class NouvelleCoquilleState extends State<NouvelleCoquille> {
   /// Écrans convertis au mode sombre, lot design : l'accueil
   /// et les pages du lot, paramètres, chaîne de prière et
   /// opportunité, plus Connexion, Messagerie et Bible, première
-  /// tranche. Les autres écrans restent clairs, leurs
+  /// tranche, et Structure, dont les couleurs suivent le thème
+  /// depuis le calibrage. Les autres écrans restent clairs, leurs
   /// couleurs codées en dur ne suivent pas encore le thème.
   bool get _destinationConvertie {
     final destination = _destination;
@@ -419,6 +420,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille> {
       return destination == DestinationNouvelle.parametres ||
           destination == DestinationNouvelle.chainePriere ||
           destination == DestinationNouvelle.opportunite ||
+          destination == DestinationNouvelle.structure ||
           destination == DestinationNouvelle.messagerie;
     }
     final onglet = _onglets[_onglet];

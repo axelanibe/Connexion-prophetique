@@ -64,10 +64,10 @@ class PagePlus extends StatelessWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: const Color(0xFFEEF2F9),
-                border: Border.all(color: const Color(0xFFE5E9F0)),
+                border: Border.all(color: CouleursTheme.ligne(context)),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(e.icone, color: const Color(0xFFB47B17), size: 18),
+              child: Icon(e.icone, color: CouleursTheme.orIcone(context), size: 18),
             ),
             title: Text(tr(e.titre)),
             subtitle: e.sousTitre == null ? null : Text(tr(e.sousTitre!)),

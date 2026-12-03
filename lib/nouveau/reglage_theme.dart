@@ -16,20 +16,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../i18n.dart';
 import 'palette.dart';
 
-/// Or unique de la maquette Paramètres (#B47B17), en clair.
-/// En sombre, l'or vif de la palette design (#D4A72C).
-const _orMaquette = Color(0xFFB47B17);
 const _orDoux = Color(0xFFFDF8EA);
-const _ligneClaire = Color(0xFFE5E9F0);
-const _encreMaquette = Color(0xFF0F172A);
-const _grisMaquette = Color(0xFF64748B);
 const _papier = Color(0xFFF5F6FA);
 const _bleuNuit = Color(0xFF0B1F3A);
 const _orVif = Color(0xFFD4A72C);
-
-Color _or(BuildContext context) => CouleursTheme.estSombre(context)
-    ? PaletteNouvelle.or
-    : _orMaquette;
 
 class ReglageTheme {
   static const cleStockage = 'theme_mode';
@@ -177,10 +167,10 @@ class _CarteTheme extends StatelessWidget {
                 : CouleursTheme.carte(context),
             border: Border.all(
               color: actif
-                  ? _or(context)
+                  ? CouleursTheme.orIcone(context)
                   : (sombre
                       ? PaletteNouvelle.ligneSombre
-                      : _ligneClaire),
+                      : CouleursTheme.ligne(context)),
               width: 1.5,
             ),
             borderRadius: BorderRadius.circular(14),
@@ -192,7 +182,7 @@ class _CarteTheme extends StatelessWidget {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Icon(icone, size: 16, color: _or(context)),
+                  Icon(icone, size: 16, color: CouleursTheme.orIcone(context)),
                   const SizedBox(width: 6),
                   Expanded(
                     child: FittedBox(
@@ -214,7 +204,7 @@ class _CarteTheme extends StatelessWidget {
                       width: 18,
                       height: 18,
                       decoration: BoxDecoration(
-                        color: _or(context),
+                        color: CouleursTheme.orIcone(context),
                         shape: BoxShape.circle,
                       ),
                       alignment: Alignment.center,
@@ -253,7 +243,7 @@ class _MiniApercu extends StatelessWidget {
         ? const Color(0xFF334155)
         : const Color(0xFFCBD5E1);
     final couleurPremiere = sombre
-        ? _grisMaquette
+        ? CouleursTheme.doux(context)
         : const Color(0xFF94A3B8);
     Widget ligne(double fraction, Color couleur) =>
         FractionallySizedBox(
@@ -295,7 +285,7 @@ class _MiniApercu extends StatelessWidget {
     return Container(
       height: 64,
       decoration: BoxDecoration(
-        border: Border.all(color: _ligneClaire),
+        border: Border.all(color: CouleursTheme.ligne(context)),
         borderRadius: BorderRadius.circular(9),
       ),
       clipBehavior: Clip.antiAlias,
@@ -349,7 +339,7 @@ class _ApercuCp extends StatelessWidget {
         border: Border.all(
           color: CouleursTheme.estSombre(context)
               ? PaletteNouvelle.ligneSombre
-              : _ligneClaire,
+              : CouleursTheme.ligne(context),
         ),
         borderRadius: BorderRadius.circular(14),
       ),
@@ -399,7 +389,7 @@ class _ApercuCp extends StatelessWidget {
             ),
           ),
           Container(
-            color: sombre ? const Color(0xFF122544) : _papier,
+            color: sombre ? PaletteNouvelle.carteSombre : _papier,
             padding: const EdgeInsets.all(12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -409,7 +399,7 @@ class _ApercuCp extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 15.7,
                     fontWeight: FontWeight.w800,
-                    color: sombre ? Colors.white : _encreMaquette,
+                    color: sombre ? Colors.white : CouleursTheme.encre(context),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -418,7 +408,7 @@ class _ApercuCp extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 14.7,
                     color: sombre
-                        ? const Color(0xFFC7D2E0)
+                        ? PaletteNouvelle.douxSombre
                         : const Color(0xFF475569),
                   ),
                 ),

@@ -321,12 +321,12 @@ class _LigneEtablissement extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: const Color(0xFFEEF2F9),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFE5E9F0)),
+                  border: Border.all(color: CouleursTheme.ligne(context)),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.apartment_outlined,
                   size: 18,
-                  color: Color(0xFFB47B17),
+                  color: CouleursTheme.orIcone(context),
                 ),
               ),
               const SizedBox(width: 11),
@@ -362,10 +362,10 @@ class _LigneEtablissement extends StatelessWidget {
                             ),
                             child: Text(
                               tr('Mon établissement'),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11.8,
                                 fontWeight: FontWeight.w800,
-                                color: Color(0xFFB47B17),
+                                color: CouleursTheme.orIcone(context),
                               ),
                             ),
                           ),
@@ -374,9 +374,9 @@ class _LigneEtablissement extends StatelessWidget {
                     if (sousTitre != null)
                       Text(
                         sousTitre!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12.5,
-                          color: Color(0xFF64748B),
+                          color: CouleursTheme.doux(context),
                         ),
                       ),
                   ],
@@ -386,7 +386,7 @@ class _LigneEtablissement extends StatelessWidget {
               OutlinedButton(
                 onPressed: onRenommer,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF0F172A),
+                  foregroundColor: CouleursTheme.encre(context),
                   side: const BorderSide(color: Color(0xFFCBD5E1)),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -422,14 +422,14 @@ class _CarteLignes extends StatelessWidget {
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0xFFE5E9F0)),
+        side: BorderSide(color: CouleursTheme.ligne(context)),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           for (var i = 0; i < enfants.length; i++) ...[
-            if (i > 0) const Divider(height: 1, color: Color(0xFFE5E9F0)),
+            if (i > 0) Divider(height: 1, color: CouleursTheme.ligne(context)),
             enfants[i],
           ],
         ],

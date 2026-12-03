@@ -251,7 +251,7 @@ class _PageJournalState extends State<PageJournal> {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE5E9F0),
+                      color: CouleursTheme.ligne(context),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -277,8 +277,8 @@ class _PageJournalState extends State<PageJournal> {
                     margin: const EdgeInsets.only(bottom: 8),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
-                      side: const BorderSide(
-                        color: Color(0xFFE5E9F0),
+                      side: BorderSide(
+                        color: CouleursTheme.ligne(context),
                       ),
                     ),
                     child: ListTile(
@@ -764,8 +764,8 @@ class _PageJournalState extends State<PageJournal> {
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: _onglet == i
-                                  ? const Color(0xFFB47B17)
-                                  : const Color(0xFFE5E9F0),
+                                  ? CouleursTheme.orIcone(context)
+                                  : CouleursTheme.ligne(context),
                               width: 1.5,
                             ),
                           ),
@@ -1028,7 +1028,7 @@ class _PageJournalState extends State<PageJournal> {
                   child: ChoiceChip(
                     label: Text(tr(_libellesOnglets[i])),
                     selected: _onglet == i,
-                    selectedColor: const Color(0xFFB47B17),
+                    selectedColor: CouleursTheme.orIcone(context),
                     labelStyle: TextStyle(
                       color: _onglet == i
                           ? Colors.white
@@ -1079,7 +1079,7 @@ class _PageJournalState extends State<PageJournal> {
               child: FilledButton(
                 onPressed: _ouvrirFeuilleNouvelleNote,
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFB47B17),
+                  backgroundColor: CouleursTheme.orIcone(context),
                   foregroundColor: Colors.white,
                 ),
                 child: Text(tr('+ Nouvelle note')),
