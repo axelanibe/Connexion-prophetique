@@ -22,8 +22,10 @@ class _PageCompetitionsState extends State<PageCompetitions> {
   var _saisons = <Map<String, dynamic>>[];
   var _competitions = <Map<String, dynamic>>[];
   var _delegations = <Map<String, dynamic>>[];
+  var _evenementsLies = <String>[];
   String? _saisonId;
   String? _discipline;
+  String? _evenementId;
 
   bool get _peutOrganiser =>
       api.role == 'admin_general' ||
@@ -40,15 +42,35 @@ class _PageCompetitionsState extends State<PageCompetitions> {
     if (mounted) setState(() { _chargement = true; _erreur = false; });
     try {
       final saisons = await api.fetchCompetitionSaisons();
-      final competitions = await api.fetchCompetitions(
+      final toutesCompetitions = await api.fetchCompetitions(
         saisonId: _saisonId,
         discipline: _discipline,
       );
+      final evenements = toutesCompetitions
+          .where((c) => c['portee'] == 'activite')
+          .map((c) => c['evenement_id']?.toString() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList()
+        ..sort();
+      final evenementSelectionne =
+          _evenementId != null && evenements.contains(_evenementId)
+              ? _evenementId
+              : null;
+      final competitions = evenementSelectionne == null
+          ? toutesCompetitions
+          : await api.fetchCompetitions(
+              saisonId: _saisonId,
+              discipline: _discipline,
+              evenementId: evenementSelectionne,
+            );
       final delegations = await api.fetchCompetitionDelegations();
       if (!mounted) return;
       setState(() {
         _saisons = saisons;
         _competitions = competitions;
+        _evenementsLies = evenements;
+        _evenementId = evenementSelectionne;
         _delegations = delegations;
         _chargement = false;
       });
@@ -601,6 +623,32 @@ class _PageCompetitionsState extends State<PageCompetitions> {
               ],
               onChanged: (v) { setState(() => _saisonId = v); _charger(); },
             ),
+          const SizedBox(height: 10),
+          if (_evenementsLies.isNotEmpty || _evenementId != null) ...[
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String?>(
+              value: _evenementId,
+              decoration: InputDecoration(
+                labelText: tr('Épreuves liées à un événement'),
+                border: const OutlineInputBorder(),
+              ),
+              items: [
+                DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text(tr('Tous les événements')),
+                ),
+                ..._evenementsLies.map((id) => DropdownMenuItem<String?>(
+                  value: id,
+                  child: Text(tr('Événement') + ' · ' +
+                    id.substring(0, id.length > 8 ? 8 : id.length)),
+                )),
+              ],
+              onChanged: (v) {
+                setState(() => _evenementId = v);
+                _charger();
+              },
+            ),
+          ],
           const SizedBox(height: 10),
           DropdownButtonFormField<String?>(
             value: _discipline,
