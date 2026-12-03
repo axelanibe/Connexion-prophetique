@@ -844,6 +844,8 @@ class _PageCompetitionsState extends State<PageCompetitions> {
       _ => c['statut']?.toString() ?? '',
     };
     final ouverte = c['statut'] == 'ouverte';
+    final saison = c['saison']?.toString() ?? '';
+    final saisonArchivee = c['saison_statut'] == 'archivee';
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       elevation: 0,
@@ -879,9 +881,15 @@ class _PageCompetitionsState extends State<PageCompetitions> {
             const SizedBox(height: 6),
             Text(c['delegation'].toString(), style: const TextStyle(color: Colors.black54)),
           ],
-          if ((c['saison'] ?? '').toString().isNotEmpty) ...[
+          if (saison.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(c['saison'].toString(), style: const TextStyle(color: Colors.black54)),
+            Text(
+              saisonArchivee ? '$saison · ${tr('Archivée')}' : saison,
+              style: TextStyle(
+                color: saisonArchivee ? const Color(0xFF8A5A13) : Colors.black54,
+                fontWeight: saisonArchivee ? FontWeight.w600 : FontWeight.normal,
+              ),
+            ),
           ],
           if (ouverte) ...[
             const SizedBox(height: 12),
