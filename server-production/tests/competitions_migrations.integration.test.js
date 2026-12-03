@@ -72,11 +72,19 @@ test('Migrations Jeux & Compétitions : application, rejeu et intégrité Postgr
           WHERE table_schema = $1 AND table_name = 'competition_qualifications')::int AS table_exists,
          (SELECT count(*) FROM information_schema.columns
           WHERE table_schema = $1 AND table_name = 'competition_qualifications'
-            AND column_name IN ('decision', 'motif', 'decide_par', 'decide_le'))::int AS decision_fields`,
+            AND column_name IN ('decision', 'motif', 'decide_par', 'decide_le'))::int AS decision_fields,
+         (SELECT count(*) FROM pg_constraint
+          WHERE conrelid = format('%I.%I', $1, 'competition_qualifications')::regclass
+            AND conname IN (
+              'fk_competition_qualification_saison_competition',
+              'fk_competition_qualification_equipe_competition'
+            ))::int AS reference_constraints`,
       [schema],
     )).rows[0];
     assert.equal(qualifications.table_exists, 1, 'le registre des qualifications est créé');
     assert.equal(qualifications.decision_fields, 4, 'les décisions sont motivées et horodatées');
+    assert.equal(qualifications.reference_constraints, 2,
+      'les références empêchent de lier une décision à une autre saison ou compétition');
 
     const national = (await client.query(
       "INSERT INTO competition_delegations (code, nom, niveau) VALUES ('NAT', 'National', 'national') RETURNING id",
