@@ -2,12 +2,12 @@ name: Jeux & Compétitions — vérifications
 
 on:
   push:
-    branches: [fix/strict-competition-lock-tests]
+    branches: [fix/strict-competition-lock-tests, perf/competition-ci-diagnostics-manual]
     paths:
       - "server-production/**"
       - ".github/workflows/jeux-competitions-ci.yml"
   pull_request:
-    branches: [main]
+    branches: [main, fix/strict-competition-lock-tests]
     paths:
       - "lib/**"
       - "test/**"
