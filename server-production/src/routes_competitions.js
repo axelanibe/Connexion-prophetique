@@ -1495,6 +1495,124 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     };
   });
 
+  // Décisions de qualification : décision humaine explicite, sans seuil ni quota implicite.
+  app.get('/competitions/saisons/:id/qualifications', { preHandler: adminG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const saison = (await q('SELECT id FROM competition_saisons WHERE id = $1', [id])).rows[0];
+    if (!saison) throw httpError(404, 'Saison introuvable.');
+    return (await q(
+      `SELECT q.id, q.saison_id, q.competition_id, c.titre AS competition,
+         q.discipline, q.cible_type, q.membre_id, q.equipe_id,
+         q.decision, q.motif, q.decide_par, q.decide_le
+       FROM competition_qualifications q
+       JOIN competitions c ON c.id = q.competition_id
+       WHERE q.saison_id = $1
+       ORDER BY q.decide_le DESC, q.id DESC`,
+      [id],
+    )).rows;
+  });
+
+  app.post('/competitions/saisons/:id/qualifications', { preHandler: adminG }, async (req, reply) => {
+    const { id: saisonId } = idSchema.parse(req.params);
+    const b = z.object({
+      competition_id: z.string().uuid(),
+      cible_type: z.enum(['membre', 'equipe']),
+      membre_id: z.string().uuid().optional(),
+      equipe_id: z.string().uuid().optional(),
+      decision: z.enum(['qualifie', 'non_qualifie', 'reserve']),
+      motif: z.string().trim().min(5).max(2000),
+    }).parse(req.body ?? {});
+    if (b.cible_type === 'membre' && (!b.membre_id || b.equipe_id)) {
+      throw httpError(400, 'Une qualification individuelle exige un membre et aucun identifiant d’équipe.');
+    }
+    if (b.cible_type === 'equipe' && (!b.equipe_id || b.membre_id)) {
+      throw httpError(400, 'Une qualification de football exige une équipe et aucun identifiant de membre.');
+    }
+
+    const competition = (await q(
+      `SELECT c.id, c.saison_id, c.discipline, c.mode_football, c.statut,
+         c.statut_homologation, c.compte_classement_national,
+         s.statut AS saison_statut
+       FROM competitions c
+       JOIN competition_saisons s ON s.id = c.saison_id
+       WHERE c.id = $1 AND c.saison_id = $2`,
+      [b.competition_id, saisonId],
+    )).rows[0];
+    if (!competition) throw httpError(404, 'Compétition introuvable dans cette saison.');
+    if (competition.saison_statut === 'archivee') {
+      throw httpError(409, 'Cette saison est archivée : aucune décision de qualification ne peut être ajoutée.');
+    }
+    if (
+      competition.statut !== 'terminee'
+      || competition.statut_homologation !== 'homologuee'
+      || !competition.compte_classement_national
+    ) {
+      throw httpError(409, 'La décision doit s’appuyer sur une compétition terminée et homologuée au classement national.');
+    }
+    if (!['quiz_biblique', 'football'].includes(competition.discipline)) {
+      throw httpError(409, 'Cette discipline ne possède pas de classement national dans ce registre.');
+    }
+    if (
+      (competition.discipline === 'quiz_biblique' && b.cible_type !== 'membre')
+      || (competition.discipline === 'football' && b.cible_type !== 'equipe')
+    ) {
+      throw httpError(400, 'Le type de candidat ne correspond pas à la discipline de la compétition.');
+    }
+    if (competition.discipline === 'football' && competition.mode_football !== 'competitif') {
+      throw httpError(409, 'Une rencontre ou compétition de football récréatif ne peut produire une qualification nationale.');
+    }
+
+    if (b.cible_type === 'membre') {
+      const participation = (await q(
+        `SELECT id FROM competition_quiz_tentatives
+         WHERE competition_id = $1 AND membre_id = $2
+           AND statut IN ('soumise', 'expiree') AND score IS NOT NULL
+         LIMIT 1`,
+        [b.competition_id, b.membre_id],
+      )).rows[0];
+      if (!participation) throw httpError(409, 'Ce membre ne possède aucun résultat de quiz enregistré dans cette compétition.');
+    } else {
+      const equipe = (await q(
+        'SELECT id FROM competition_football_equipes WHERE competition_id = $1 AND id = $2',
+        [b.competition_id, b.equipe_id],
+      )).rows[0];
+      if (!equipe) throw httpError(404, 'Équipe introuvable dans cette compétition.');
+      const participation = (await q(
+        `SELECT id FROM competition_football_matchs
+         WHERE competition_id = $1 AND statut = 'valide'
+           AND (equipe_domicile_id = $2 OR equipe_exterieur_id = $2)
+         LIMIT 1`,
+        [b.competition_id, b.equipe_id],
+      )).rows[0];
+      if (!participation) throw httpError(409, 'Cette équipe ne possède aucune rencontre validée dans cette compétition.');
+    }
+
+    const row = await tx(async (db) => {
+      const created = (await db.query(
+        `INSERT INTO competition_qualifications
+         (saison_id, competition_id, discipline, cible_type, membre_id, equipe_id, decision, motif, decide_par)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+         RETURNING id, saison_id, competition_id, discipline, cible_type,
+           membre_id, equipe_id, decision, motif, decide_par, decide_le`,
+        [
+          saisonId, b.competition_id, competition.discipline, b.cible_type,
+          b.membre_id ?? null, b.equipe_id ?? null, b.decision, b.motif, req.user.sub,
+        ],
+      )).rows[0];
+      await audit(db, req, 'competition.qualification.' + b.decision, 'competition_qualifications', created.id, {
+        saison_id: saisonId,
+        competition_id: b.competition_id,
+        discipline: competition.discipline,
+        cible_type: b.cible_type,
+        membre_id: b.membre_id ?? null,
+        equipe_id: b.equipe_id ?? null,
+        motif: b.motif,
+      });
+      return created;
+    });
+    return reply.code(201).send(row);
+  });
+
   // Synthèse administrative des épreuves rattachées au Camp National.
   // Les inscriptions, paiements, badges et présences restent gérés par le module Événements.
   app.get('/competitions/evenements/:id/synthese', { preHandler: membreG }, async (req) => {
