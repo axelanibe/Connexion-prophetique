@@ -21,6 +21,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
   String? _erreur;
   List<Map<String, dynamic>> _questions = [];
   List<Map<String, dynamic>> _questionsAdmin = [];
+  List<Map<String, dynamic>> _tentativesQuiz = [];
   List<Map<String, dynamic>> _equipes = [];
   List<Map<String, dynamic>> _matchs = [];
   List<Map<String, dynamic>> _classement = [];
@@ -60,11 +61,17 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
       if (_quiz) {
         List<Map<String, dynamic>> questions;
         List<Map<String, dynamic>> adminRows = [];
+        List<Map<String, dynamic>> tentativesRows = [];
         if (peutGerer) {
           // Un gestionnaire n'a pas besoin d'être inscrit comme joueur
           // pour administrer le questionnaire. Cette route privée est
           // protégée par competitions.modifier côté serveur.
-          adminRows = await api.fetchQuestionsQuizAdministration(_id);
+          final resultats = await Future.wait([
+            api.fetchQuestionsQuizAdministration(_id),
+            api.fetchTentativesQuizAdministration(_id),
+          ]);
+          adminRows = resultats[0];
+          tentativesRows = resultats[1];
           questions = adminRows
               .where((q) => q['publiee'] == true)
               .map((q) => Map<String, dynamic>.from(q)
@@ -72,7 +79,12 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                 ..remove('reponses_acceptees'))
               .toList();
         } else {
-          final data = await api.fetchQuestionsQuiz(_id);
+          final resultats = await Future.wait([
+            api.fetchQuestionsQuiz(_id),
+            api.fetchMesTentativesQuiz(_id),
+          ]);
+          final data = resultats[0];
+          tentativesRows = resultats[1];
           final rows = data['questions'];
           questions = rows is List
               ? rows.cast<Map<String, dynamic>>()
@@ -82,6 +94,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
           _peutGerer = peutGerer;
           _questions = questions;
           _questionsAdmin = adminRows;
+          _tentativesQuiz = tentativesRows;
         });
       } else if (_football) {
         final resultats = await Future.wait([
