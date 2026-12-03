@@ -669,6 +669,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
          RETURNING id, equipe_id, numero, poste, actif`,
         [joueurId, id, valide.valeur.numero, valide.valeur.poste],
       )).rows[0];
+      if (!row) throw httpError(404, 'Joueur introuvable dans cette compétition.');
       await audit(c, req, 'competition.football.joueur.modifie', 'competition_football_joueurs', joueurId, {
         numero: row.numero, poste: row.poste,
       });
