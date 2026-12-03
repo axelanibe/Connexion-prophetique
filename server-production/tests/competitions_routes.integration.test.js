@@ -78,7 +78,11 @@ test('API finales Camp National : synthèse des épreuves et résultats sans dup
     en_attente_homologation: 1,
     participants_competition: 28,
     resultats_quiz_soumis: 10,
+    tentatives_quiz_en_cours: 0,
+    contestations_quiz_en_attente: 0,
     rencontres_validees: 4,
+    rencontres_non_resolues: 0,
+    decisions_qualification: 0,
   });
   assert.equal(response.json().epreuves.length, 2);
   assert.ok(requetes.some(({ sql, params }) => sql.includes('competition_inscriptions') && params[0] === evenementId));
