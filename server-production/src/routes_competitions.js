@@ -3,13 +3,13 @@ import { validerQuestionQuiz, corrigerReponsesQuiz } from './quiz_competitions.j
 import { validerEquipeFootball, validerCompositionFootball, validerRencontreFootball, calculerClassementFootball } from './football_competitions.js';
 import { validerScoreMatch } from './competitions.js';
 import { calculerClassementQuiz } from './classements_nationaux.js';
+import { creerAidesRoutesCompetition } from './competition_route_helpers.js';
 
 /**
  * Routes API initiales de Jeux & Compétitions.
  * Les permissions et périmètres sont évalués par les nominations serveur.
  * L'homologation nationale reste réservée à l'administrateur général.
  */
-import { creerAidesRoutesCompetition } from './competition_route_helpers.js';
 export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, httpError, audit, exigerNomination }) {
   const idSchema = z.object({ id: z.string().uuid() });
   const saisonSchema = z.object({
