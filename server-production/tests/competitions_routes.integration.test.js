@@ -1645,7 +1645,7 @@ test('API saisons : refuse l’archivage avec une tentative de quiz en cours', a
   t.after(() => app.close());
 
   const response = await app.inject({
-    method: 'PATCH', url: `/competitions/saisons/${saisonId}/statut',
+    method: 'PATCH', url: `/competitions/saisons/${saisonId}/statut`,
     payload: { statut: 'archivee' },
   });
 
@@ -1671,7 +1671,7 @@ test('API saisons : refuse l’archivage avec une contestation quiz en attente',
   t.after(() => app.close());
 
   const response = await app.inject({
-    method: 'PATCH', url: `/competitions/saisons/${saisonId}/statut',
+    method: 'PATCH', url: `/competitions/saisons/${saisonId}/statut`,
     payload: { statut: 'archivee' },
   });
 
