@@ -19,6 +19,16 @@ ALTER TABLE competitions
     OR (discipline <> 'football' AND mode_football IS NULL)
   );
 
+ALTER TABLE competitions
+  DROP CONSTRAINT IF EXISTS ck_competitions_football_recreatif_non_homologable;
+
+ALTER TABLE competitions
+  ADD CONSTRAINT ck_competitions_football_recreatif_non_homologable
+  CHECK (
+    mode_football <> 'recreatif'
+    OR (statut_homologation IN ('non_soumise', 'refusee') AND compte_classement_national = false)
+  );
+
 CREATE INDEX IF NOT EXISTS ix_competitions_football_mode
   ON competitions (mode_football, saison_id)
   WHERE discipline = 'football';
