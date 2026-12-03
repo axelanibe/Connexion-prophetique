@@ -636,8 +636,10 @@ class _PageCompetitionsState extends State<PageCompetitions> {
             actualiser(() { chargement = true; erreur = null; });
             try {
               final rows = await api.fetchQualificationsCompetitionSaison(saisonId);
+              if (!dialogContext.mounted) return;
               actualiser(() { decisions = rows; chargement = false; });
             } catch (e) {
+              if (!dialogContext.mounted) return;
               actualiser(() {
                 erreur = e is ApiException ? e.message : tr('Impossible de charger les décisions.');
                 chargement = false;
@@ -746,7 +748,11 @@ class _PageCompetitionsState extends State<PageCompetitions> {
     String? erreur;
     final motif = TextEditingController();
 
-    Future<void> chargerCandidats(String id, void Function(void Function()) actualiser) async {
+    Future<void> chargerCandidats(
+      String id,
+      BuildContext dialogContext,
+      void Function(void Function()) actualiser,
+    ) async {
       actualiser(() { chargement = true; candidatsCharges = false; erreur = null; candidats = []; candidatId = null; });
       try {
         final competition = competitions.firstWhere((c) => c['id'].toString() == id);
@@ -773,8 +779,10 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                   })
               .toList();
         }
+        if (!dialogContext.mounted) return;
         actualiser(() { candidatId = candidats.isEmpty ? null : candidats.first['id'].toString(); chargement = false; candidatsCharges = true; });
       } catch (e) {
+        if (!dialogContext.mounted) return;
         actualiser(() { erreur = e is ApiException ? e.message : tr('Impossible de charger les candidats.'); chargement = false; candidatsCharges = true; });
       }
     }
@@ -790,7 +798,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
         builder: (dialogContext) => StatefulBuilder(
           builder: (dialogContext, actualiser) {
             if (competitionId != null && !candidatsCharges && !chargement && erreur == null) {
-              Future.microtask(() => chargerCandidats(competitionId!, actualiser));
+              Future.microtask(() => chargerCandidats(competitionId!, dialogContext, actualiser));
             }
             return AlertDialog(
               title: Text(tr('Enregistrer une décision de qualification')),
@@ -816,7 +824,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                               candidatsCharges = false;
                               chargement = false;
                             });
-                            if (competitionId != null) await chargerCandidats(competitionId!, actualiser);
+                            if (competitionId != null) await chargerCandidats(competitionId!, dialogContext, actualiser);
                           } catch (e) {
                             actualiser(() { erreur = e is ApiException ? e.message : tr('Impossible de charger les compétitions.'); chargement = false; });
                           }
@@ -835,7 +843,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                           onChanged: enregistrement ? null : (v) {
                             if (v == null) return;
                             actualiser(() { competitionId = v; candidats = []; candidatId = null; chargement = true; candidatsCharges = false; erreur = null; });
-                            chargerCandidats(v, actualiser);
+                            chargerCandidats(v, dialogContext, actualiser);
                           },
                         ),
                       if (chargement) const Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()),
