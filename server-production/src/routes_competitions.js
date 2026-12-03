@@ -151,6 +151,9 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
         [id],
       )).rows[0];
       if (!saison) throw httpError(404, 'Saison introuvable.');
+      if (saison.statut === 'archivee' && b.statut !== 'archivee') {
+        throw httpError(409, 'Une saison archivée est en consultation seule et ne peut pas être réouverte.');
+      }
 
       if (b.statut === 'archivee' && saison.statut !== 'archivee') {
         const bilan = (await c.query(
