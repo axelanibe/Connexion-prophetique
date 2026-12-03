@@ -613,14 +613,25 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     if ((await q('SELECT id FROM competition_football_joueurs WHERE equipe_id = $1 AND numero = $2 AND actif', [equipeId, b.numero])).rows[0]) {
       throw httpError(409, 'Ce numéro de maillot est déjà utilisé dans cette équipe.');
     }
-    const row = await tx(async (c) => {
+    let row;
+    try {
+      row = await tx(async (c) => {
       const created = (await c.query(
         'INSERT INTO competition_football_joueurs (competition_id, equipe_id, membre_id, numero, poste, ajoute_par) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, competition_id, equipe_id, membre_id, numero, poste, actif',
         [id, equipeId, b.membre_id, b.numero, valide.valeur.poste, req.user.sub],
       )).rows[0];
       await audit(c, req, 'competition.football.joueur.ajoute', 'competition_football_joueurs', created.id, { competition_id: id, equipe_id: equipeId });
       return created;
-    });
+      });
+    } catch (error) {
+      if (error?.code === '23505' && error?.constraint === 'ux_competition_football_numero_actif') {
+        throw httpError(409, 'Ce numéro de maillot est déjà utilisé dans cette équipe.');
+      }
+      if (error?.code === '23505' && error?.constraint === 'ux_competition_football_joueur_actif') {
+        throw httpError(409, 'Ce membre est déjà inscrit dans une équipe de cette compétition.');
+      }
+      throw error;
+    }
     return reply.code(201).send(row);
   });
 
