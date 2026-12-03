@@ -3215,6 +3215,12 @@ class ApiClient {
         'date_fin': dateFin,
       });
 
+  Future<Map<String, dynamic>> changerPhaseCompetitionSaison(
+    String saisonId,
+    String phase,
+  ) =>
+      _patch('/competitions/saisons/$saisonId/phase', {'phase': phase});
+
   Future<Map<String, dynamic>> changerStatutCompetitionSaison(
     String saisonId,
     String statut,
