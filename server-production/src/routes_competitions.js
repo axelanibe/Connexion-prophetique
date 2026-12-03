@@ -31,11 +31,22 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
 
   async function contexteCompetition(id) {
     const row = (await q(
-      'SELECT id, portee, etablissement_id, evenement_id, delegation_id, discipline, statut, statut_homologation, quiz_duree_minutes FROM competitions WHERE id = $1',
+      `SELECT c.id, c.portee, c.etablissement_id, c.evenement_id, c.delegation_id,
+         c.discipline, c.statut, c.statut_homologation, c.quiz_duree_minutes,
+         s.statut AS saison_statut
+       FROM competitions c
+       JOIN competition_saisons s ON s.id = c.saison_id
+       WHERE c.id = $1`,
       [id],
     )).rows[0];
     if (!row) throw httpError(404, 'Compétition introuvable.');
     return row;
+  }
+
+  function exigerSaisonModifiable(competition) {
+    if (competition.saison_statut === 'archivee') {
+      throw httpError(409, 'Cette saison est archivée : les épreuves sont en consultation seule.');
+    }
   }
 
   async function exigerPerimetre(req, permission, contexte) {
@@ -204,6 +215,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const { id } = idSchema.parse(req.params);
     if (!req.user.mid) throw httpError(403, 'Un profil membre est requis pour participer.');
     const competition = await contexteCompetition(id);
+    exigerSaisonModifiable(competition);
     if (competition.statut !== 'ouverte') throw httpError(409, 'Les inscriptions ne sont pas ouvertes.');
     const row = await tx(async (c) => {
       const result = (await c.query(
@@ -234,6 +246,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
   app.post('/competitions/:id/soumettre-homologation', { preHandler: membreG }, async (req) => {
     const { id } = idSchema.parse(req.params);
     const competition = await contexteCompetition(id);
+    exigerSaisonModifiable(competition);
     await exigerPerimetre(req, 'competitions.modifier', competition);
     if (competition.statut !== 'terminee') throw httpError(409, 'La compétition doit être terminée avant de demander son homologation.');
     if (competition.statut_homologation === 'homologuee') throw httpError(409, 'Cette compétition est déjà homologuée.');
@@ -281,6 +294,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const { id } = idSchema.parse(req.params);
     const b = z.object({ statut: z.enum(['ouverte', 'en_cours', 'terminee', 'annulee']) }).parse(req.body ?? {});
     const competition = await contexteCompetition(id);
+    exigerSaisonModifiable(competition);
     await exigerPerimetre(req, 'competitions.modifier', competition);
     if (['en_attente', 'homologuee'].includes(competition.statut_homologation)) {
       throw httpError(409, 'Le statut est verrouillé pendant ou après l’homologation nationale. Faites d’abord statuer l’administration générale.');
@@ -334,6 +348,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
   app.post('/competitions/:id/quiz/questions', { preHandler: membreG }, async (req, reply) => {
     const { id } = idSchema.parse(req.params);
     const competition = await contexteCompetition(id);
+    exigerSaisonModifiable(competition);
     if (competition.discipline !== 'quiz_biblique') throw httpError(409, 'Cette compétition ne propose pas de quiz biblique.');
     await exigerPerimetre(req, 'competitions.modifier', competition);
     if ((await q('SELECT 1 FROM competition_quiz_tentatives WHERE competition_id = $1 LIMIT 1', [id])).rows[0]) {
@@ -373,6 +388,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const { id } = idSchema.parse(req.params);
     const { questionId } = z.object({ questionId: z.string().uuid() }).parse(req.params);
     const competition = await contexteCompetition(id);
+    exigerSaisonModifiable(competition);
     if (competition.discipline !== 'quiz_biblique') throw httpError(409, 'Cette compétition ne propose pas de quiz biblique.');
     await exigerPerimetre(req, 'competitions.modifier', competition);
     if ((await q('SELECT 1 FROM competition_quiz_tentatives WHERE competition_id = $1 LIMIT 1', [id])).rows[0]) {
@@ -414,6 +430,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const { id } = idSchema.parse(req.params);
     const { questionId } = z.object({ questionId: z.string().uuid() }).parse(req.params);
     const competition = await contexteCompetition(id);
+    exigerSaisonModifiable(competition);
     if (competition.discipline !== 'quiz_biblique') throw httpError(409, 'Cette compétition ne propose pas de quiz biblique.');
     await exigerPerimetre(req, 'competitions.modifier', competition);
     if ((await q('SELECT 1 FROM competition_quiz_tentatives WHERE competition_id = $1 LIMIT 1', [id])).rows[0]) {
@@ -434,6 +451,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const { id } = idSchema.parse(req.params);
     const { questionId } = z.object({ questionId: z.string().uuid() }).parse(req.params);
     const competition = await contexteCompetition(id);
+    exigerSaisonModifiable(competition);
     await exigerPerimetre(req, 'competitions.modifier', competition);
     if ((await q('SELECT 1 FROM competition_quiz_tentatives WHERE competition_id = $1 LIMIT 1', [id])).rows[0]) {
       throw httpError(409, 'La publication des questions est verrouillée dès la première tentative.');
@@ -455,6 +473,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
   app.patch('/competitions/:id/quiz/configuration', { preHandler: membreG }, async (req) => {
     const { id } = idSchema.parse(req.params);
     const competition = await contexteCompetition(id);
+    exigerSaisonModifiable(competition);
     if (competition.discipline !== 'quiz_biblique') throw httpError(409, 'Cette compétition ne propose pas de quiz biblique.');
     await exigerPerimetre(req, 'competitions.modifier', competition);
     if ((await q('SELECT 1 FROM competition_quiz_tentatives WHERE competition_id = $1 LIMIT 1', [id])).rows[0]) {
@@ -476,6 +495,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const { id } = idSchema.parse(req.params);
     if (!req.user.mid) throw httpError(403, 'Un profil membre est requis pour participer.');
     const competition = await contexteCompetition(id);
+    exigerSaisonModifiable(competition);
     if (competition.discipline !== 'quiz_biblique' || !['ouverte', 'en_cours'].includes(competition.statut)) throw httpError(409, 'Cette compétition n’accepte pas de nouvelle tentative.');
     const inscrit = (await q(
       "SELECT id FROM competition_inscriptions WHERE competition_id = $1 AND membre_id = $2 AND statut = 'inscrit'",
@@ -585,6 +605,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
   app.post('/competitions/:id/football/equipes', { preHandler: membreG }, async (req, reply) => {
     const { id } = idSchema.parse(req.params);
     const competition = await contexteCompetition(id);
+    exigerSaisonModifiable(competition);
     if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
     await exigerPerimetre(req, 'competitions.football.gerer', competition);
     const b = z.object({ nom: z.string().trim().min(2).max(80), code: z.string().trim().max(12).optional() }).parse(req.body ?? {});
@@ -605,6 +626,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const { id } = idSchema.parse(req.params);
     const { equipeId } = z.object({ equipeId: z.string().uuid() }).parse(req.params);
     const competition = await contexteCompetition(id);
+    exigerSaisonModifiable(competition);
     if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
     await exigerPerimetre(req, 'competitions.football.gerer', competition);
     const b = z.object({
@@ -647,6 +669,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const { id } = idSchema.parse(req.params);
     const { equipeId } = z.object({ equipeId: z.string().uuid() }).parse(req.params);
     const competition = await contexteCompetition(id);
+    exigerSaisonModifiable(competition);
     if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
     await exigerPerimetre(req, 'competitions.football.gerer', competition);
     const b = z.object({ membre_id: z.string().uuid(), numero: z.number().int().min(1).max(99), poste: z.string().max(40).optional() }).parse(req.body ?? {});
@@ -689,6 +712,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
       equipeId: z.string().uuid(), joueurId: z.string().uuid(),
     }).parse(req.params);
     const competition = await contexteCompetition(id);
+    exigerSaisonModifiable(competition);
     if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
     await exigerPerimetre(req, 'competitions.football.gerer', competition);
     const b = z.object({
@@ -750,6 +774,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
       equipeId: z.string().uuid(), joueurId: z.string().uuid(),
     }).parse(req.params);
     const competition = await contexteCompetition(id);
+    exigerSaisonModifiable(competition);
     if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
     await exigerPerimetre(req, 'competitions.football.gerer', competition);
     return tx(async (c) => {
@@ -834,6 +859,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
       matchId: z.string().uuid(), equipeId: z.string().uuid(),
     }).parse(req.params);
     const competition = await contexteCompetition(id);
+    exigerSaisonModifiable(competition);
     if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
     await exigerPerimetre(req, 'competitions.football.gerer', competition);
     const b = z.object({
@@ -886,6 +912,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
   app.post('/competitions/:id/football/matchs', { preHandler: membreG }, async (req, reply) => {
     const { id } = idSchema.parse(req.params);
     const competition = await contexteCompetition(id);
+    exigerSaisonModifiable(competition);
     if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
     await exigerPerimetre(req, 'competitions.football.gerer', competition);
     const b = z.object({
@@ -920,6 +947,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const { id } = idSchema.parse(req.params);
     const { matchId } = z.object({ matchId: z.string().uuid() }).parse(req.params);
     const competition = await contexteCompetition(id);
+    exigerSaisonModifiable(competition);
     if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
     await exigerPerimetre(req, 'competitions.football.gerer', competition);
     const b = z.object({
@@ -974,6 +1002,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const { id } = idSchema.parse(req.params);
     const { matchId } = z.object({ matchId: z.string().uuid() }).parse(req.params);
     const competition = await contexteCompetition(id);
+    exigerSaisonModifiable(competition);
     if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
     await exigerPerimetre(req, 'competitions.football.gerer', competition);
     const b = z.object({
@@ -1033,6 +1062,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const { id } = idSchema.parse(req.params);
     const { matchId } = z.object({ matchId: z.string().uuid() }).parse(req.params);
     const competition = await contexteCompetition(id);
+    exigerSaisonModifiable(competition);
     if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
     await exigerPerimetre(req, 'competitions.football.gerer', competition);
     const b = z.object({ score_domicile: z.number().int().min(0).max(99), score_exterieur: z.number().int().min(0).max(99) }).parse(req.body ?? {});
@@ -1057,6 +1087,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const { id } = idSchema.parse(req.params);
     const { matchId } = z.object({ matchId: z.string().uuid() }).parse(req.params);
     const competition = await contexteCompetition(id);
+    exigerSaisonModifiable(competition);
     if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
     return tx(async (c) => {
       const row = (await c.query(
@@ -1076,6 +1107,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const { id } = idSchema.parse(req.params);
     const { matchId } = z.object({ matchId: z.string().uuid() }).parse(req.params);
     const competition = await contexteCompetition(id);
+    exigerSaisonModifiable(competition);
     if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
     const b = z.object({ motif: z.string().trim().min(5).max(1000) }).parse(req.body ?? {});
     return tx(async (c) => {
@@ -1456,6 +1488,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const { id } = idSchema.parse(req.params);
     const b = z.object({ decision: z.enum(['homologuee', 'refusee']), motif: z.string().max(2000).optional() }).parse(req.body ?? {});
     const competition = await contexteCompetition(id);
+    exigerSaisonModifiable(competition);
     if (competition.statut_homologation !== 'en_attente') {
       throw httpError(409, 'Aucune demande d’homologation en attente pour cette compétition.');
     }
