@@ -152,6 +152,12 @@ Pull request brouillon : [#19 — Jeux & Compétitions](https://github.com/axela
 - Les opérations sont refusées dès qu'une première tentative existe ; le verrouillage est exposé à l'interface d'administration pour éviter de proposer des actions impossibles.
 
 
+## Consolidation des finales du Camp National
+
+- La synthèse administrative affiche, par épreuve et pour l'événement, les inscriptions aux épreuves, les résultats de quiz soumis, les tentatives encore en cours, les contestations en attente, les rencontres validées et non résolues, ainsi que le nombre de décisions de qualification enregistrées.
+- Ces compteurs servent au suivi opérationnel ; ils ne déterminent pas l'admissibilité ni le classement des candidats.
+- Les inscriptions, paiements, badges et présences au Camp restent gérés exclusivement par le module Événements.
+
 ## Registre des qualifications nationales
 
 - `GET /competitions/saisons/:id/qualifications` expose à l'administration générale l'historique des décisions d'une saison.
