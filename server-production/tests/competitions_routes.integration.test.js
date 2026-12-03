@@ -629,3 +629,42 @@ test('API football : retourne 404 si la modification du joueur ne met aucune lig
   assert.match(response.json().message, /Joueur introuvable dans cette compétition/);
   assert.equal(operations.some(({ sql }) => sql.includes('competition.audit')), false);
 });
+
+
+test('API football : convertit un conflit concurrent de numéro de maillot en HTTP 409', async (t) => {
+  const joueurId = '99999999-9999-4999-8999-999999999991';
+  const requetes = [];
+  const q = async (sql) => {
+    if (sql.includes('SELECT id, portee, etablissement_id, evenement_id, delegation_id, discipline')) {
+      return { rows: [{ id: footballId, discipline: 'football', statut: 'en_cours', delegation_id: delegationId }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({ query: async (sql) => {
+    requetes.push(sql);
+    if (sql.includes('SELECT id, membre_id FROM competition_football_joueurs')) {
+      return { rows: [{ id: joueurId, membre_id: '99999999-9999-4999-8999-999999999992' }] };
+    }
+    if (sql.includes('SELECT 1 FROM competition_football_feuilles_match')) return { rows: [] };
+    if (sql.includes('SELECT id FROM competition_football_joueurs')) return { rows: [] };
+    if (sql.includes('UPDATE competition_football_joueurs')) {
+      throw Object.assign(new Error('duplicate key value violates unique constraint'), {
+        code: '23505',
+        constraint: 'ux_competition_football_numero_actif',
+      });
+    }
+    throw new Error(`Requête inattendue dans la transaction : ${sql}`);
+  } });
+  const app = creerApi(q, { tx, user: utilisateurAdmin });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'PATCH',
+    url: `/competitions/${footballId}/football/equipes/${equipeA}/joueurs/${joueurId}`,
+    payload: { numero: 12, poste: 'Défenseur' },
+  });
+
+  assert.equal(response.statusCode, 409);
+  assert.match(response.json().message, /numéro de maillot est déjà utilisé/);
+  assert.equal(requetes.some((sql) => sql.includes('UPDATE competition_football_joueurs')), true);
+});
