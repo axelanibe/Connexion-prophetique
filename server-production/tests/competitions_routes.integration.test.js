@@ -1582,3 +1582,46 @@ test('API Camp National : refuse une finale de football en mode récréatif', as
   assert.match(response.json().message, /finale de football du Camp National/i);
   assert.equal(transactions, 0);
 });
+
+
+test('API football : les statistiques individuelles ne comptent que les rencontres validées', async (t) => {
+  const requetes = [];
+  const joueurId = '99999999-9999-4999-8999-999999999994';
+  const q = async (sql, params = []) => {
+    requetes.push({ sql, params });
+    if (sql.includes('SELECT c.id, c.portee, c.etablissement_id, c.evenement_id, c.delegation_id')) {
+      return { rows: [{
+        id: footballId, discipline: 'football', mode_football: 'competitif',
+        statut: 'en_cours', delegation_id: delegationId, saison_statut: 'ouverte',
+      }] };
+    }
+    if (sql.includes('FROM competition_football_joueurs j') &&
+        sql.includes('JOIN competition_football_equipes e')) {
+      return { rows: [{
+        id: joueurId, equipe_id: '99999999-9999-4999-8999-999999999995',
+        equipe: 'Équipe test', joueur: 'Joueur test',
+      }] };
+    }
+    if (sql.includes('count(DISTINCT f.match_id)')) {
+      return { rows: [{
+        feuilles_validees: 3, buts: 2, cartons_jaunes: 1,
+        cartons_rouges: 0, entrees: 1, sorties: 1,
+      }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const app = creerApi(q, { user: utilisateurMembre });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'GET',
+    url: `/competitions/${footballId}/football/joueurs/${joueurId}/statistiques`,
+  });
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().statistiques.buts, 2);
+  assert.equal(response.json().statistiques.feuilles_validees, 3);
+  const requeteStats = requetes.find((r) => r.sql.includes('count(DISTINCT f.match_id)'));
+  assert.match(requeteStats.sql, /mf\.statut = 'valide'/);
+  assert.deepEqual(requeteStats.params, [footballId, joueurId]);
+});
