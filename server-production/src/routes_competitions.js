@@ -231,6 +231,15 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
       await exigerPerimetre(req, 'competitions.creer', { etablissement_id: b.etablissement_id ?? null });
     }
     const row = await tx(async (c) => {
+      // Sérialise la création avec l’archivage de la saison : les deux opérations
+      // verrouillent la même ligne avant de vérifier ou modifier son état.
+      const saisonVerrouillee = (await c.query(
+        "SELECT id, statut FROM competition_saisons WHERE id = $1 FOR UPDATE",
+        [b.saison_id],
+      )).rows[0];
+      if (!saisonVerrouillee || !['brouillon', 'ouverte'].includes(saisonVerrouillee.statut)) {
+        throw httpError(409, 'La saison vient d’être clôturée ou archivée. Aucune compétition ne peut y être créée.');
+      }
       const created = (await c.query(
         `INSERT INTO competitions (saison_id, titre, description, discipline, mode_football, portee, etablissement_id, evenement_id, date_debut, date_fin, statut, cree_par)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
