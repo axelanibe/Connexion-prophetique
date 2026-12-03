@@ -669,7 +669,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(tr('Les compétitions terminées resteront consultables dans les archives.')),
+              Text(tr('L’archivage est possible uniquement si toutes les compétitions sont terminées ou annulées et si aucune homologation ne reste en attente. Les résultats homologués resteront consultables dans les archives.')),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 value: saisonId,
