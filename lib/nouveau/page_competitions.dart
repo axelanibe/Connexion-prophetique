@@ -763,7 +763,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
 
     try {
       competitions = (await api.fetchCompetitions(saisonId: saisonId))
-        .where((c) => c['statut'] == 'terminee' && c['statut_homologation'] == 'homologuee' &&
+        .where((c) => c['statut'] == 'terminee' && c['statut_homologation'] == 'homologuee' && c['compte_classement_national'] == true &&
           ['quiz_biblique', 'football'].contains(c['discipline'])).toList();
       if (competitions.isNotEmpty) competitionId = competitions.first['id'].toString();
       chargement = false;
@@ -792,7 +792,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                           try {
                             final rows = await api.fetchCompetitions(saisonId: v);
                             actualiser(() {
-                              competitions = rows.where((c) => c['statut'] == 'terminee' && c['statut_homologation'] == 'homologuee' &&
+                              competitions = rows.where((c) => c['statut'] == 'terminee' && c['statut_homologation'] == 'homologuee' && c['compte_classement_national'] == true &&
                                 ['quiz_biblique', 'football'].contains(c['discipline'])).toList();
                               competitionId = competitions.isEmpty ? null : competitions.first['id'].toString();
                               candidatsCharges = false;
