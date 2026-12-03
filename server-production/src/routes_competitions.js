@@ -116,6 +116,28 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const { id } = idSchema.parse(req.params);
     const b = z.object({ statut: z.enum(['ouverte', 'cloturee', 'archivee']) }).parse(req.body ?? {});
     return tx(async (c) => {
+      const saison = (await c.query(
+        'SELECT id, nom, statut FROM competition_saisons WHERE id = $1 FOR UPDATE',
+        [id],
+      )).rows[0];
+      if (!saison) throw httpError(404, 'Saison introuvable.');
+
+      if (b.statut === 'archivee' && saison.statut !== 'archivee') {
+        const bilan = (await c.query(
+          `SELECT
+             count(*) FILTER (WHERE statut NOT IN ('terminee', 'annulee'))::int AS competitions_non_terminees,
+             count(*) FILTER (WHERE statut_homologation = 'en_attente')::int AS homologations_en_attente
+           FROM competitions WHERE saison_id = $1`,
+          [id],
+        )).rows[0] ?? {};
+        if (Number(bilan.competitions_non_terminees ?? 0) > 0) {
+          throw httpError(409, 'Impossible d’archiver : certaines compétitions ne sont pas terminées ou annulées.');
+        }
+        if (Number(bilan.homologations_en_attente ?? 0) > 0) {
+          throw httpError(409, 'Impossible d’archiver : des homologations sont encore en attente.');
+        }
+      }
+
       const row = (await c.query(
         'UPDATE competition_saisons SET statut = $2, modifie_le = now() WHERE id = $1 RETURNING id, nom, statut',
         [id, b.statut],
