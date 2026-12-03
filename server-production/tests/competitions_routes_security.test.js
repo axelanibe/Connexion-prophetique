@@ -86,6 +86,8 @@ test('Archives : seules les saisons peuvent être archivées par l’administrat
   assert.ok(archivage.includes("z.enum(['ouverte', 'cloturee', 'archivee'])"),
     'seuls les statuts de saison autorisés sont acceptés');
   assert.ok(archivage.includes('competition.saison.statut.modifie'), 'action inscrite au journal d’audit');
+  assert.ok(archivage.includes("saison.statut === 'archivee' && b.statut !== 'archivee'"),
+    'une saison archivée ne peut pas être réouverte par une transition de statut');
   assert.ok(!archivage.includes('DELETE FROM'), 'aucune donnée de saison n’est supprimée');
 });
 
