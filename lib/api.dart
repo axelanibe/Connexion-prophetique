@@ -3232,7 +3232,6 @@ class ApiClient {
       if (discipline != null && discipline.isNotEmpty) 'discipline': discipline,
       if (delegationId != null && delegationId.isNotEmpty) 'delegation_id': delegationId,
       if (statut != null && statut.isNotEmpty) 'statut': statut,
-      if (delegationId != null && delegationId.isNotEmpty) 'delegation_id': delegationId,
     };
     final query = filtres.entries
         .map((e) =>
