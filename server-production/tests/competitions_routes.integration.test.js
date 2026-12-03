@@ -713,6 +713,31 @@ test('API football : convertit les conflits concurrents d’inscription en HTTP 
 });
 
 
+test('API saisons : expose la phase annuelle et conserve les saisons archivées', async (t) => {
+  let requete;
+  const app = creerApi(async (sql) => {
+    requete = sql;
+    return { rows: [{
+      id: saisonId,
+      nom: 'Saison 2027',
+      statut: 'archivee',
+      phase: 'finales_camp_national',
+    }] };
+  });
+  t.after(() => app.close());
+
+  const response = await app.inject({ method: 'GET', url: '/competitions/saisons' });
+
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.json(), [{
+    id: saisonId,
+    nom: 'Saison 2027',
+    statut: 'archivee',
+    phase: 'finales_camp_national',
+  }]);
+  assert.match(requete, /statut, phase FROM competition_saisons/);
+});
+
 test('API saisons : archive une saison et conserve le statut retourné', async (t) => {
   let requete;
   const tx = async (operation) => operation({
