@@ -129,7 +129,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                       _indicateurSynthese(tr('Épreuves'), synthese['total_epreuves']),
                       _indicateurSynthese(tr('Homologuées'), synthese['homologues']),
                       _indicateurSynthese(tr('En attente'), synthese['en_attente_homologation']),
-                      _indicateurSynthese(tr('Participants'), synthese['participants_competition']),
+                      _indicateurSynthese(tr('Inscriptions aux épreuves'), synthese['participants_competition']),
                       _indicateurSynthese(tr('Résultats quiz'), synthese['resultats_quiz_soumis']),
                       _indicateurSynthese(tr('Matchs validés'), synthese['rencontres_validees']),
                     ],
