@@ -13,6 +13,7 @@ const migrations = [
   path.join(dossier, '..', 'migrations', '20261203_competitions_delegations.sql'),
   path.join(dossier, '..', 'migrations', '20261204_competitions_football.sql'),
   path.join(dossier, '..', 'migrations', '20261205_competitions_phases_saison.sql'),
+  path.join(dossier, '..', 'migrations', '20261206_competitions_football_modes.sql'),
 ];
 
 test('Migrations Jeux & Compétitions : application, rejeu et intégrité PostgreSQL', {
@@ -102,8 +103,14 @@ test('Migrations Jeux & Compétitions : application, rejeu et intégrité Postgr
     const saison = (await client.query(
       "INSERT INTO competition_saisons (nom, date_debut, date_fin) VALUES ('Saison test football', '2026-01-01', '2026-12-31') RETURNING id",
     )).rows[0].id;
+    const modeColonne = (await client.query(
+      "SELECT column_name FROM information_schema.columns WHERE table_schema = $1 AND table_name = 'competitions' AND column_name = 'mode_football'",
+      [schema],
+    )).rows[0];
+    assert.ok(modeColonne, 'le mode football est ajouté au schéma');
+
     const competition = (await client.query(
-      "INSERT INTO competitions (saison_id, titre, discipline, statut) VALUES ($1, 'Tournoi test', 'football', 'ouverte') RETURNING id",
+      "INSERT INTO competitions (saison_id, titre, discipline, mode_football, statut) VALUES ($1, 'Tournoi test', 'football', 'competitif', 'ouverte') RETURNING id",
       [saison],
     )).rows[0].id;
     const equipeA = (await client.query(
