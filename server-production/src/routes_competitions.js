@@ -609,7 +609,8 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     await exigerPerimetre(req, 'competitions.modifier', competition);
     return (await q(
       `SELECT t.id, t.membre_id, m.nom_complet, t.commence_le, t.expire_le,
-          t.soumise_le, t.statut, t.score, t.total, t.details, t.reponses,
+          t.soumise_le, t.statut, COALESCE(c.score_corrige, t.score) AS score,
+          t.total, t.details, t.reponses, t.score AS score_initial,
           c.id AS contestation_id, c.motif AS motif_contestation,
           c.statut AS statut_contestation, c.motif_decision, c.score_corrige
        FROM competition_quiz_tentatives t
@@ -641,9 +642,11 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
       const contestation = (await c.query(
         `INSERT INTO competition_quiz_contestations (competition_id, tentative_id, membre_id, motif)
          VALUES ($1,$2,$3,$4)
+         ON CONFLICT (tentative_id) DO NOTHING
          RETURNING id, tentative_id, motif, statut, cree_le`,
         [id, tentativeId, req.user.mid, b.motif],
       )).rows[0];
+      if (!contestation) throw httpError(409, 'Une contestation existe déjà pour cette tentative.');
       await audit(c, req, 'competition.quiz.resultat.conteste', 'competition_quiz_tentatives', tentativeId, {
         contestation_id: contestation.id, motif: b.motif,
       });
