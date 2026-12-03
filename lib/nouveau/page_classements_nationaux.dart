@@ -21,7 +21,9 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
   String _delegationId = 'toutes';
   var _delegations = <Map<String, dynamic>>[];
   var _saisons = <Map<String, dynamic>>[];
+  var _evenementsKairos = <Map<String, dynamic>>[];
   String _saisonId = 'toutes';
+  String _evenementId = 'tous';
   var _quiz = <Map<String, dynamic>>[];
   var _football = <Map<String, dynamic>>[];
 
@@ -37,19 +39,27 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
       final resultatsFiltres = await Future.wait([
         api.fetchCompetitionDelegations(),
         api.fetchCompetitionSaisons(),
+        api.fetchEvenements(),
       ]);
       final delegations = resultatsFiltres[0];
       final saisons = resultatsFiltres[1];
+      final evenementsKairos = resultatsFiltres[2]
+          .where((e) => e['est_kairos'] == true)
+          .toList();
       final delegationId = delegations.any(
         (d) => d['id']?.toString() == _delegationId,
       ) ? _delegationId : 'toutes';
       final saisonId = saisons.any(
         (s) => s['id']?.toString() == _saisonId,
       ) ? _saisonId : 'toutes';
+      final evenementId = evenementsKairos.any(
+        (e) => e['id']?.toString() == _evenementId,
+      ) ? _evenementId : 'tous';
       final data = await api.fetchClassementsNationaux(
         saisonId: saisonId == 'toutes' ? null : saisonId,
         discipline: _discipline == 'tous' ? null : _discipline,
         delegationId: delegationId == 'toutes' ? null : delegationId,
+        evenementId: evenementId == 'tous' ? null : evenementId,
       );
       final classements = data['classements'] is Map
           ? Map<String, dynamic>.from(data['classements'] as Map)
@@ -64,7 +74,9 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
       setState(() {
         _delegations = delegations;
         _saisons = saisons;
+        _evenementsKairos = evenementsKairos;
         _saisonId = saisonId;
+        _evenementId = evenementId;
         _delegationId = delegationId;
         _quiz = lire('quiz_biblique');
         _football = lire('football');
@@ -163,6 +175,32 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
                 },
               ),
             if (_saisons.isNotEmpty) const SizedBox(height: 12),
+            if (_evenementsKairos.isNotEmpty) ...[
+              DropdownButtonFormField<String>(
+                value: _evenementId,
+                decoration: const InputDecoration(
+                  labelText: 'Événement',
+                  border: OutlineInputBorder(),
+                ),
+                items: [
+                  const DropdownMenuItem(
+                    value: 'tous',
+                    child: Text('Tous les événements'),
+                  ),
+                  for (final evenement in _evenementsKairos)
+                    DropdownMenuItem(
+                      value: evenement['id']?.toString() ?? '',
+                      child: Text(evenement['nom']?.toString() ?? 'Camp National'),
+                    ),
+                ],
+                onChanged: (value) {
+                  if (value == null) return;
+                  setState(() => _evenementId = value);
+                  _charger();
+                },
+              ),
+              const SizedBox(height: 12),
+            ],
             if (_delegations.isNotEmpty)
               DropdownButtonFormField<String>(
                 value: _delegationId,
