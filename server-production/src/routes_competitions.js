@@ -172,6 +172,14 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
       ]),
     }).parse(req.body ?? {});
     return tx(async (c) => {
+      const saison = (await c.query(
+        'SELECT id, nom, statut, phase FROM competition_saisons WHERE id = $1 FOR UPDATE',
+        [id],
+      )).rows[0];
+      if (!saison) throw httpError(404, 'Saison introuvable.');
+      if (saison.statut === 'archivee') {
+        throw httpError(409, 'Cette saison est archivée : son cycle annuel est en consultation seule.');
+      }
       const row = (await c.query(
         'UPDATE competition_saisons SET phase = $2, modifie_le = now() WHERE id = $1 RETURNING id, nom, statut, phase',
         [id, b.phase],
