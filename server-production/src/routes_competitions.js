@@ -202,8 +202,11 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const saison = (await q('SELECT id FROM competition_saisons WHERE id = $1 AND statut IN (\'brouillon\',\'ouverte\')', [b.saison_id])).rows[0];
     if (!saison) throw httpError(404, 'Saison introuvable ou clôturée.');
     if (b.evenement_id) {
-      const ev = (await q('SELECT id, etablissement_id FROM evenements WHERE id = $1', [b.evenement_id])).rows[0];
+      const ev = (await q('SELECT id, etablissement_id, est_kairos FROM evenements WHERE id = $1', [b.evenement_id])).rows[0];
       if (!ev) throw httpError(404, 'Activité introuvable.');
+      if (ev.est_kairos && b.discipline === 'football' && modeFootball === 'recreatif') {
+        throw httpError(400, 'Une finale de football du Camp National doit être une compétition officielle, pas un match récréatif.');
+      }
       await exigerPerimetre(req, 'competitions.creer', { evenement_id: ev.id, etablissement_id: ev.etablissement_id });
     } else {
       if (b.etablissement_id && !(await q('SELECT id FROM etablissements WHERE id = $1', [b.etablissement_id])).rows[0]) throw httpError(404, 'Établissement introuvable.');
@@ -1483,7 +1486,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     await exigerNomination(req, 'competitions.lire', { evenementId: id, obligatoire: true });
     const epreuves = (await q(
       `SELECT c.id, c.saison_id, s.statut AS saison_statut,
-         c.titre, c.discipline, c.statut, c.statut_homologation,
+         c.titre, c.discipline, c.mode_football, c.statut, c.statut_homologation,
          c.date_debut, c.date_fin,
          (SELECT count(*)::int FROM competition_inscriptions i
            WHERE i.competition_id = c.id AND i.statut = 'inscrit') AS participants_competition,
