@@ -1277,3 +1277,90 @@ test('API compétitions : interdit toute modification d’une saison archivée',
   assert.match(response.json().message, /saison est archivée/i);
   assert.equal(ecritures, 0);
 });
+
+
+test('API football : enregistre explicitement le mode récréatif à la création', async (t) => {
+  let insertion;
+  const q = async (sql) => {
+    if (sql.includes('SELECT id FROM competition_saisons')) return { rows: [{ id: saisonId }] };
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({
+    query: async (sql, params = []) => {
+      insertion = { sql, params };
+      return { rows: [{
+        id: footballId,
+        saison_id: saisonId,
+        titre: 'Match amical',
+        discipline: 'football',
+        mode_football: 'recreatif',
+        statut: 'ouverte',
+      }] };
+    },
+  });
+  const app = creerApi(q, { user: utilisateurAdmin, tx });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'POST',
+    url: '/competitions',
+    payload: {
+      saison_id: saisonId,
+      titre: 'Match amical',
+      discipline: 'football',
+      mode_football: 'recreatif',
+      statut: 'ouverte',
+      portee: 'structure',
+    },
+  });
+
+  assert.equal(response.statusCode, 201);
+  assert.equal(response.json().mode_football, 'recreatif');
+  assert.match(insertion.sql, /mode_football/);
+  assert.ok(insertion.params.includes('recreatif'));
+});
+
+test('API football : bloque l’homologation nationale d’une rencontre récréative', async (t) => {
+  const q = async (sql) => {
+    if (sql.includes('SELECT c.id, c.portee')) {
+      return { rows: [{
+        id: footballId,
+        discipline: 'football',
+        mode_football: 'recreatif',
+        statut: 'terminee',
+        statut_homologation: 'non_soumise',
+        saison_statut: 'ouverte',
+      }] };
+    }
+    throw new Error(`Aucune autre requête ne doit être exécutée : ${sql}`);
+  };
+  const app = creerApi(q, { user: utilisateurAdmin });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/competitions/${footballId}/soumettre-homologation`,
+  });
+
+  assert.equal(response.statusCode, 409);
+  assert.match(response.json().message, /football récréatif/i);
+});
+
+test('Classement national : exclut explicitement le football récréatif', async (t) => {
+  let requete;
+  const q = async (sql) => {
+    if (sql.includes('FROM competitions c') && sql.includes('c.compte_classement_national')) {
+      requete = sql;
+      return { rows: [] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const app = creerApi(q, { user: utilisateurAdmin });
+  t.after(() => app.close());
+
+  const response = await app.inject({ method: 'GET', url: '/classements-nationaux' });
+
+  assert.equal(response.statusCode, 200);
+  assert.match(requete, /c\.mode_football = 'competitif'/);
+  assert.match(requete, /c\.discipline <> 'football'/);
+});
