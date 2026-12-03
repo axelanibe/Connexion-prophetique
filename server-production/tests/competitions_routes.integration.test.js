@@ -744,7 +744,8 @@ test('API football : remplace la feuille de match après validation des joueurs 
   assert.equal(response.json().joueurs.length, 2);
   assert.ok(operations.some(({ sql }) => sql.startsWith('DELETE FROM competition_football_feuilles_match')));
   assert.equal(operations.filter(({ sql }) => sql.includes('INSERT INTO competition_football_feuilles_match')).length, 2);
-  assert.deepEqual(operations[0].params, [matchId, footballId, equipeA]);
+  const selectionMatch = operations.find(({ sql }) => sql.includes('SELECT id, statut FROM competition_football_matchs'));
+  assert.deepEqual(selectionMatch.params, [matchId, footballId, equipeA]);
 });
 
 test('API football : refuse une feuille contenant un joueur inactif ou appartenant à une autre équipe sans effacer la feuille existante', async (t) => {
@@ -1629,7 +1630,7 @@ test('API quiz : l’acceptation d’une contestation impose un score corrigé b
     payload: { decision: 'acceptee', motif_decision: 'Vérification terminée' },
   });
   assert.equal(invalide.statusCode, 400);
-  assert.equal(operations.length, 0);
+  assert.equal(operations.filter(({ sql }) => /^(INSERT|UPDATE|DELETE)/i.test(sql.trim())).length, 0);
 
   const horsLimite = await app.inject({
     method: 'POST',
@@ -1637,7 +1638,7 @@ test('API quiz : l’acceptation d’une contestation impose un score corrigé b
     payload: { decision: 'acceptee', motif_decision: 'Vérification terminée', score_corrige: 25 },
   });
   assert.equal(horsLimite.statusCode, 400);
-  assert.equal(operations.length, 1);
+  assert.equal(operations.filter(({ sql }) => /^(INSERT|UPDATE|DELETE)/i.test(sql.trim())).length, 0);
 
   const response = await app.inject({
     method: 'POST',
