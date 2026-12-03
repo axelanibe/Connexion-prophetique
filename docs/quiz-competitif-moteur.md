@@ -35,3 +35,13 @@ L'interface Flutter reliée aux cartes de compétition permet au gestionnaire d'
 
 ## État de validation
 Le workflow ciblé Jeux & Compétitions exécute les tests du moteur quiz, du moteur football et les tests de non-divulgation des clés de correction. Les routes Fastify et la migration PostgreSQL ne sont pas encore validées par une base de test. Le jeu de tests global de l'API reste distinct et nécessite un environnement PostgreSQL de test.
+
+
+## Contestation et correction des résultats
+
+- Les réponses soumises sont conservées côté serveur dans le dossier privé de la tentative ; elles ne sont pas exposées aux autres participants.
+- Un participant peut contester une tentative soumise avec un motif obligatoire. Une seule contestation est possible par tentative.
+- Les gestionnaires habilités peuvent consulter les réponses, le détail de correction et les contestations dans l'espace d'administration.
+- L'administration générale accepte ou refuse la contestation avec un motif de décision.
+- Une acceptation exige un score corrigé explicite, borné par le total des points. Le score corrigé est retenu dans l'historique du participant et dans le calcul du palmarès national ; le score initial est conservé pour la traçabilité.
+- Les tentatives et les décisions restent historisées ; aucune réponse correcte n'est ajoutée aux réponses API destinées aux participants.
