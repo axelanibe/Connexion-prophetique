@@ -64,3 +64,17 @@ L'accès GitHub permet ici d'inspecter et de modifier les fichiers, mais ne four
 - Le mode sombre reste partiel : la coquille limite explicitement l'application du thème sombre aux écrans convertis. La conversion doit donc se faire page par page, sans appliquer brutalement le thème à des écrans qui utilisent encore des couleurs codées en dur.
 - Dans la carte « Prière du jour », l'action « Voir la carte du verset » a été convertie en `TextButton` avec une zone tactile minimale de 40 px. Cela fournit une sémantique de bouton et une cible plus accessible qu'un simple `GestureDetector`, tout en conservant le libellé et l'action.
 
+## Vérification du branchement des destinations
+
+Contrôle croisé de `DestinationNouvelle`, de `NouvelleCoquille._pagePour` et des arguments fournis par `RacineNouvelle` :
+
+- Les cinq onglets principaux sont bien alimentés par la racine : Accueil, Bible, Connexion, Librairie et Plus.
+- Les destinations métier suivantes reçoivent un écran depuis la racine : profil, carte, chaîne de prière, suivi/parrainage, opportunité, documents, croissance, journal, méditation, aide, fonctions, abonnement, à propos, galerie, espace structure, structure, établissements, cotisations, élections, compétitions, parole vivante, camps, don et entraide, démarche, présences, résultats scolaires, notifications et messagerie.
+- Les paramètres sont construits directement dans la coquille ; Plus est également construit directement dans la coquille.
+- L'entrée `bureau` existe dans l'énumération, mais aucun appel à `DestinationNouvelle.bureau` n'a été trouvé. Le bureau est actuellement ouvert depuis « À propos » par une route dédiée (`MaterialPageRoute`), et non par le routeur de destinations. Ce n'est donc pas une page neutre atteignable via le parcours normal repéré, mais une destination redondante/inutilisée à clarifier avant toute suppression ou refactorisation.
+- Le repli `PageNeutre` demeure une protection pour toute destination dont le widget n'est pas fourni. Ne pas le remplacer par du contenu fictif.
+
+## Identité visuelle — actifs à confirmer
+
+Le dépôt contient et déclare dans `pubspec.yaml` plusieurs variantes d'identité (`assets/logo.png`, `assets/logo_entete.jpg`, `assets/logo_bleu.png`, `assets/cp_monogram.png`). Les noms de fichiers seuls ne permettent pas d'identifier avec certitude le logo officiel validé. L'en-tête actuel dessine un « CP » en texte. Aucune substitution n'a été effectuée : il faut comparer visuellement les fichiers avec le logo officiel confirmé avant de choisir l'actif exact.
+
