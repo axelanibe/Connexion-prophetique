@@ -711,3 +711,44 @@ test('API football : convertit les conflits concurrents d’inscription en HTTP 
     });
   }
 });
+
+
+test('API saisons : archive une saison et conserve le statut retourné', async (t) => {
+  let requete;
+  const tx = async (operation) => operation({
+    query: async (sql, params = []) => {
+      requete = { sql, params };
+      return { rows: [{ id: saisonId, nom: 'Saison 2026', statut: 'archivee' }] };
+    },
+  });
+  const app = creerApi(async () => ({ rows: [] }), { user: utilisateurAdmin, tx });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'PATCH',
+    url: `/competitions/saisons/${saisonId}/statut`,
+    payload: { statut: 'archivee' },
+  });
+
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.json(), {
+    id: saisonId,
+    nom: 'Saison 2026',
+    statut: 'archivee',
+  });
+  assert.match(requete.sql, /UPDATE competition_saisons SET statut = \$2/);
+  assert.deepEqual(requete.params, [saisonId, 'archivee']);
+});
+
+test('API saisons : refuse un statut d’archivage inconnu', async (t) => {
+  const app = creerApi(async () => ({ rows: [] }), { user: utilisateurAdmin });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'PATCH',
+    url: `/competitions/saisons/${saisonId}/statut`,
+    payload: { statut: 'supprimee' },
+  });
+
+  assert.equal(response.statusCode, 400);
+});
