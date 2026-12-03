@@ -31,11 +31,14 @@ function creerApi(q, options = {}) {
       ? async (operation) => options.tx((db) => operation({
         query: async (sql, params) => {
           if (sql.includes('FOR UPDATE OF s, c') && sql.includes('competition_saisons')) {
+            // Les tests stricts doivent laisser remonter toute erreur SQL réelle.
+            if (options.strictCompetitionLock) return db.query(sql, params);
+            // Compatibilité temporaire des anciens mocks qui ne simulent pas encore le verrou.
             try {
               const result = await db.query(sql, params);
               if (result?.rows?.length) return result;
             } catch {
-              // Les mocks historiques ne connaissent pas encore ce verrou.
+              // Compatibilité limitée aux tests historiques non stricts.
             }
             return { rows: [{ saison_statut: 'ouverte', competition_statut: 'en_cours' }] };
           }
@@ -1914,7 +1917,7 @@ test('API qualifications nationales : recontrôle sous verrou une saison archiv�
     if (sql.includes('INSERT INTO competition_qualifications')) insertions += 1;
     return { rows: [] };
   } });
-  const app = creerApi(q, { user: utilisateurAdmin, tx });
+  const app = creerApi(q, { user: utilisateurAdmin, tx, strictCompetitionLock: true });
   t.after(() => app.close());
 
   const response = await app.inject({
@@ -2028,7 +2031,7 @@ test('API homologation : refuse une décision si la saison est archivée au verr
       throw new Error(`Écriture inattendue : ${sql}`);
     },
   });
-  const app = creerApi(q, { user: utilisateurAdmin, tx });
+  const app = creerApi(q, { user: utilisateurAdmin, tx, strictCompetitionLock: true });
   t.after(() => app.close());
 
   const response = await app.inject({
@@ -2039,5 +2042,38 @@ test('API homologation : refuse une décision si la saison est archivée au verr
 
   assert.equal(response.statusCode, 409);
   assert.match(response.json().message, /saison est archivée/i);
+  assert.equal(decisionEcrite, false);
+});
+
+
+test('API homologation : propage une erreur SQL du verrou sans décision de repli', async (t) => {
+  let decisionEcrite = false;
+  const q = async (sql) => {
+    if (sql.includes('SELECT c.id, c.portee, c.etablissement_id, c.evenement_id, c.delegation_id')) {
+      return { rows: [{
+        id: quizId, discipline: 'quiz_biblique', statut: 'terminee',
+        statut_homologation: 'en_attente', saison_statut: 'ouverte',
+      }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({
+    query: async (sql) => {
+      if (sql.includes('FOR UPDATE OF s, c')) throw new Error('Échec SQL du verrou de compétition');
+      if (sql.includes('UPDATE competitions SET statut_homologation')) decisionEcrite = true;
+      throw new Error(`Écriture inattendue : ${sql}`);
+    },
+  });
+  const app = creerApi(q, { user: utilisateurAdmin, tx, strictCompetitionLock: true });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/admin/competitions/${quizId}/homologation`,
+    payload: { decision: 'homologuee', motif: 'Résultats vérifiés' },
+  });
+
+  assert.equal(response.statusCode, 500);
+  assert.match(response.json().message, /Échec SQL du verrou de compétition/);
   assert.equal(decisionEcrite, false);
 });
