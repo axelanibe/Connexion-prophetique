@@ -38,6 +38,7 @@ function creerApi(q, options = {}) {
 
 test('API finales Camp National : filtre les épreuves par événement', async (t) => {
   const evenementId = '99999999-9999-4999-8999-999999999999';
+  const delegationId = '88888888-8888-4888-8888-888888888888';
   let requeteListe;
   const q = async (sql, params = []) => {
     if (sql.includes('FROM competitions c JOIN competition_saisons s')) {
@@ -57,16 +58,17 @@ test('API finales Camp National : filtre les épreuves par événement', async (
 
   const response = await app.inject({
     method: 'GET',
-    url: `/competitions?evenement_id=${evenementId}`,
+    url: `/competitions?delegation_id=${delegationId}&evenement_id=${evenementId}`,
   });
 
   assert.equal(response.statusCode, 200);
   assert.equal(response.json().length, 1);
   assert.equal(response.json()[0].evenement_id, evenementId);
   assert.equal(response.json()[0].evenement_nom, 'Camp National Kairos');
-  assert.ok(requeteListe.sql.includes('c.evenement_id = $1'));
+  assert.ok(requeteListe.sql.includes('c.delegation_id = $1'));
+  assert.ok(requeteListe.sql.includes('c.evenement_id = $2'));
   assert.ok(requeteListe.sql.includes('LEFT JOIN evenements e ON e.id = c.evenement_id'));
-  assert.deepEqual(requeteListe.params, [evenementId]);
+  assert.deepEqual(requeteListe.params, [delegationId, evenementId]);
 });
 
 test('API finales Camp National : rattache une épreuve à l’événement existant', async (t) => {
