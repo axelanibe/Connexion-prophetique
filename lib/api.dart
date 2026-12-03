@@ -3591,6 +3591,8 @@ class ApiClient {
     final filtres = <String, String>{
       if (saisonId != null && saisonId.isNotEmpty) 'saison_id': saisonId,
       if (discipline != null && discipline.isNotEmpty) 'discipline': discipline,
+      if (delegationId != null && delegationId.isNotEmpty)
+        'delegation_id': delegationId,
     };
     final query = filtres.entries
         .map((e) =>
