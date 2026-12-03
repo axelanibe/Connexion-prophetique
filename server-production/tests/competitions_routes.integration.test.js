@@ -1468,6 +1468,7 @@ test('API quiz : un participant peut contester son résultat soumis avec un moti
 });
 
 test('API quiz : refuse une contestation sans motif suffisamment précis', async (t) => {
+  const tentativeId = '99999999-9999-4999-8999-999999999991';
   let ecritures = 0;
   const q = async (sql) => {
     if (sql.includes('SELECT c.id, c.portee, c.etablissement_id, c.evenement_id, c.delegation_id')) {
