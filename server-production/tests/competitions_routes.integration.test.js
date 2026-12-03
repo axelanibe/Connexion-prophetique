@@ -309,6 +309,42 @@ test('API compétitions : refuse la création si la saison est archivée entre l
   assert.ok(requetes.some(({ sql }) => sql.includes('FOR UPDATE')));
 });
 
+test('API délégations : refuse la création si la saison est archivée au verrou transactionnel', async (t) => {
+  let insertionEffectuee = false;
+  const q = async (sql) => {
+    if (sql.includes('SELECT id FROM competition_delegations')) return { rows: [{ id: delegationId }] };
+    if (sql.includes('SELECT 1 FROM competition_delegation_responsables')) return { rows: [{ ok: 1 }] };
+    if (sql.includes('SELECT id FROM competition_saisons')) return { rows: [{ id: saisonId }] };
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({
+    query: async (sql) => {
+      if (sql.includes('SELECT id, statut FROM competition_saisons') && sql.includes('FOR UPDATE')) {
+        return { rows: [{ id: saisonId, statut: 'archivee' }] };
+      }
+      if (sql.includes('INSERT INTO competitions')) insertionEffectuee = true;
+      throw new Error(`Requête transactionnelle inattendue : ${sql}`);
+    },
+  });
+  const app = creerApi(q, { user: utilisateurMembre, tx });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/delegations/${delegationId}/competitions`,
+    payload: {
+      saison_id: saisonId,
+      titre: 'Compétition régionale',
+      discipline: 'quiz_biblique',
+      statut: 'ouverte',
+    },
+  });
+
+  assert.equal(response.statusCode, 409);
+  assert.match(response.json().message, /saison vient d’être clôturée ou archivée/i);
+  assert.equal(insertionEffectuee, false);
+});
+
 test('API finales Camp National : refuse la création sans nomination sur l’événement', async (t) => {
   const evenementId = '99999999-9999-4999-8999-999999999999';
   let insertionEffectuee = false;
