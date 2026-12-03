@@ -79,12 +79,8 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                 ..remove('reponses_acceptees'))
               .toList();
         } else {
-          final resultats = await Future.wait([
-            api.fetchQuestionsQuiz(_id),
-            api.fetchMesTentativesQuiz(_id),
-          ]);
-          final data = resultats[0];
-          tentativesRows = resultats[1];
+          final data = await api.fetchQuestionsQuiz(_id);
+          tentativesRows = await api.fetchMesTentativesQuiz(_id);
           final rows = data['questions'];
           questions = rows is List
               ? rows.cast<Map<String, dynamic>>()
