@@ -113,6 +113,19 @@ test('Migrations Jeux & Compétitions : application, rejeu et intégrité Postgr
       "INSERT INTO competitions (saison_id, titre, discipline, mode_football, statut) VALUES ($1, 'Tournoi test', 'football', 'competitif', 'ouverte') RETURNING id",
       [saison],
     )).rows[0].id;
+    const recreatif = (await client.query(
+      "INSERT INTO competitions (saison_id, titre, discipline, mode_football, statut) VALUES ($1, 'Rencontre amicale', 'football', 'recreatif', 'ouverte') RETURNING id",
+      [saison],
+    )).rows[0].id;
+    await assert.rejects(
+      client.query(
+        "UPDATE competitions SET statut_homologation = 'homologuee', compte_classement_national = true WHERE id = $1",
+        [recreatif],
+      ),
+      /ck_competitions_football_recreatif_non_homologable/,
+      'une rencontre récréative ne peut jamais être homologuée ni intégrée au palmarès national',
+    );
+
     const equipeA = (await client.query(
       "INSERT INTO competition_football_equipes (competition_id, nom, code) VALUES ($1, 'Équipe A', 'EQA') RETURNING id",
       [competition],
