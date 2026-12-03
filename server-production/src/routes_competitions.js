@@ -1644,7 +1644,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
          (SELECT count(*)::int FROM competition_football_matchs m
            WHERE m.competition_id = c.id AND m.statut <> 'valide') AS rencontres_non_resolues,
          (SELECT count(*)::int FROM competition_qualifications q
-           WHERE q.competition_id = c.id AND q.decision = 'qualifie') AS decisions_qualification
+           WHERE q.competition_id = c.id) AS decisions_qualification
        FROM competitions c
        JOIN competition_saisons s ON s.id = c.saison_id
        WHERE c.evenement_id = $1 AND c.portee = 'activite'
