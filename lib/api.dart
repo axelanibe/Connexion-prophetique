@@ -3168,8 +3168,7 @@ class ApiClient {
 
   Future<Map<String, dynamic>> annulerMaPresenceCulte(String activiteId) async {
     final data = await _post('/moi/presences/$activiteId/annuler', {});
-    if (data is Map<String, dynamic>) return data;
-    return {};
+    return data;
   }
 
   // Défi quiz hebdomadaire entre établissements, 31 oct. 2026 :
