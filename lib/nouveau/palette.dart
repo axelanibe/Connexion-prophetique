@@ -17,7 +17,10 @@ abstract final class PaletteNouvelle {
   static const fondSombre = Color(0xFF0A141F);
   static const carteSombre = Color(0xFF122335);
   static const encreSombre = Color(0xFFEDF1F5);
-  static const douxSombre = Color(0xFFA7B4C0);
+  /// Texte secondaire. En sombre, blanc comme dans Muse et
+  /// Facebook, consigne d'Axel du 3 déc. 2026 : la hiérarchie
+  /// se fait par la taille et la graisse, pas par le gris.
+  static const douxSombre = Color(0xFFFFFFFF);
   static const ligneSombre = Color(0xFF24384E);
   static const fondDouxSombre = Color(0xFF2A2110);
 

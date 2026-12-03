@@ -20,9 +20,13 @@ import 'palette.dart';
 import 'service_librairie.dart';
 import '../i18n.dart';
 
-const _grisFond = Color(0xFFF1F3F5);
-const _grisTexte = Color(0xFF6B7280);
-const _grisBord = Color(0xFFE5E7EB);
+// Gris convertis au thème, 3 déc. 2026 : en clair, les
+// valeurs restent proches des anciennes, pastille #EEF2F9,
+// doux #54626F, ligne #DCE2E9 ; en sombre elles suivent le
+// thème, texte secondaire en blanc, consigne d'Axel.
+Color _grisFond(BuildContext context) => CouleursTheme.pastille(context);
+Color _grisTexte(BuildContext context) => CouleursTheme.doux(context);
+Color _grisBord(BuildContext context) => CouleursTheme.ligne(context);
 const _vert = Color(0xFF059669);
 
 class PageLibrairieNouvelle extends StatefulWidget {
@@ -80,7 +84,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
     final choisi = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: PaletteNouvelle.papier,
+      backgroundColor: CouleursTheme.fond(context),
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (ctx) => StatefulBuilder(builder: (ctx, setS) {
@@ -96,7 +100,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                   style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
-                      color: PaletteNouvelle.bleuNuit)),
+                      color: CouleursTheme.encre(ctx))),
               const SizedBox(height: 12),
               TextFormField(
                 key: ValueKey('recherche-$generation'),
@@ -106,7 +110,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                   prefixIcon: const Icon(LucideIcons.search),
                   hintText: tr('Rechercher un titre, un auteur…'),
                   filled: true,
-                  fillColor: Colors.white,
+                  fillColor: CouleursTheme.carte(ctx),
                   border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14)),
                 ),
@@ -143,8 +147,8 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                                     fontWeight: FontWeight.w600)),
                             subtitle: Text(livre.author),
                             trailing: Text(fcfaLivre(livre.price),
-                                style: const TextStyle(
-                                    color: PaletteNouvelle.orFonce,
+                                style: TextStyle(
+                                    color: CouleursTheme.orTexte(ctx),
                                     fontWeight: FontWeight.w700)),
                             onTap: () => Navigator.pop(ctx, livre.title),
                           ),
@@ -165,7 +169,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: CouleursTheme.carte(context),
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (ctx) {
@@ -182,7 +186,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                       width: 40,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: _grisBord,
+                        color: _grisBord(ctx),
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -195,7 +199,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                             style: TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w800,
-                                color: PaletteNouvelle.bleuNuit)),
+                                color: CouleursTheme.encre(ctx))),
                       ),
                       IconButton(
                         tooltip: tr('Fermer'),
@@ -212,7 +216,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(LucideIcons.shoppingBag,
-                                    size: 40, color: _grisTexte),
+                                    size: 40, color: _grisTexte(ctx)),
                                 SizedBox(height: 12),
                                 Text(tr('Votre panier est vide.')),
                               ],
@@ -250,9 +254,9 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                         Text(
                             fcfaLivre(_service.panier
                                 .fold<int>(0, (s, b) => s + b.price)),
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontWeight: FontWeight.w800,
-                                color: PaletteNouvelle.orFonce)),
+                                color: CouleursTheme.orTexte(ctx))),
                       ],
                     ),
                   ],
@@ -284,7 +288,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: CouleursTheme.carte(context),
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (ctx) => StatefulBuilder(builder: (ctx, setS) {
@@ -304,7 +308,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
               decoration: InputDecoration(
                 labelText: label,
                 filled: true,
-                fillColor: _grisFond,
+                fillColor: _grisFond(ctx),
                 border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide.none),
@@ -322,10 +326,10 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(livre == null ? tr('Nouveau livre') : tr('Modifier le livre'),
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
-                        color: PaletteNouvelle.bleuNuit)),
+                        color: CouleursTheme.encre(ctx))),
                 const SizedBox(height: 12),
                 champ(titre, tr('Titre'), onChanged: (v) => titre = v),
                 champ(auteur, tr('Auteur'), onChanged: (v) => auteur = v),
@@ -340,7 +344,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                     decoration: InputDecoration(
                       labelText: tr('Catégorie'),
                       filled: true,
-                      fillColor: _grisFond,
+                      fillColor: _grisFond(ctx),
                       border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide.none),
@@ -504,7 +508,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8),
           decoration: BoxDecoration(
-            color: actif ? PaletteNouvelle.bleuNuit : _grisFond,
+            color: actif ? PaletteNouvelle.bleuNuit : _grisFond(context),
             borderRadius: BorderRadius.circular(20),
           ),
           alignment: Alignment.center,
@@ -512,7 +516,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                  color: actif ? Colors.white : _grisTexte,
+                  color: actif ? Colors.white : _grisTexte(context),
                   fontSize: 12,
                   fontWeight: actif ? FontWeight.w700 : FontWeight.w500)),
         ),
@@ -529,8 +533,10 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
     final dansPanier = _service.dansPanier(livre);
     final couleurBouton = achete
         ? PaletteNouvelle.bleuNuit
+        // Gris gardé en littéral : le libellé est blanc, un fond
+        // doux serait blanc en sombre et le texte invisible.
         : dansPanier
-            ? _grisTexte
+            ? const Color(0xFF6B7280)
             : PaletteNouvelle.bleuNuit;
     final libelleBouton =
         achete ? tr("Lire l'ouvrage") : dansPanier ? tr('Dans le panier') : 'Acheter';
@@ -599,7 +605,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                     livre.author,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: _grisTexte),
+                    style: TextStyle(fontSize: 12, color: _grisTexte(context)),
                   ),
                   Text(
                     [
@@ -608,7 +614,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                     ].join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: _grisTexte),
+                    style: TextStyle(fontSize: 12, color: _grisTexte(context)),
                   ),
                   Text(
                     achete
@@ -618,7 +624,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12,
-                      color: achete ? _vert : _grisTexte,
+                      color: achete ? _vert : _grisTexte(context),
                     ),
                   ),
                 ],
@@ -695,10 +701,11 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-              color: Colors.white, borderRadius: BorderRadius.circular(16)),
+              color: CouleursTheme.carte(context),
+              borderRadius: BorderRadius.circular(16)),
           child: Column(children: [
             Row(children: [
-              const Expanded(
+              Expanded(
                 child: Text('CONNEXION PROPHÉTIQUE',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -707,12 +714,13 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.8,
-                        color: PaletteNouvelle.orFonce)),
+                        color: CouleursTheme.orTexte(context))),
               ),
               const SizedBox(width: 8),
               Container(
                 decoration: BoxDecoration(
-                    color: _grisFond, borderRadius: BorderRadius.circular(12)),
+                    color: _grisFond(context),
+                    borderRadius: BorderRadius.circular(12)),
                 child: IconButton(
                   key: const ValueKey('boutonPanier'),
                   tooltip: tr('Panier'),
@@ -724,8 +732,8 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                               color: Colors.white,
                               fontSize: 10,
                               fontWeight: FontWeight.bold)),
-                      child: const Icon(LucideIcons.shoppingBag,
-                          color: _grisTexte)),
+                      child: Icon(LucideIcons.shoppingBag,
+                          color: _grisTexte(context))),
                   onPressed: _ouvrirPanier,
                 ),
               ),
@@ -734,8 +742,8 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                 OutlinedButton(
                   key: const ValueKey('boutonAjouter'),
                   style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: _grisBord),
-                      foregroundColor: PaletteNouvelle.bleuNuit),
+                      side: BorderSide(color: _grisBord(context)),
+                      foregroundColor: CouleursTheme.encre(context)),
                   onPressed: () => _feuilleLivre(),
                   child: Text(tr('+ Ajouter')),
                 ),
@@ -750,9 +758,10 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
                 decoration: BoxDecoration(
-                    color: _grisFond, borderRadius: BorderRadius.circular(12)),
+                    color: _grisFond(context),
+                    borderRadius: BorderRadius.circular(12)),
                 child: Row(children: [
-                  const Icon(LucideIcons.search, color: _grisTexte),
+                  Icon(LucideIcons.search, color: _grisTexte(context)),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -763,16 +772,16 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                             color: _requete.isEmpty
-                                ? _grisTexte
-                                : PaletteNouvelle.bleuNuit)),
+                                ? _grisTexte(context)
+                                : CouleursTheme.encre(context))),
                   ),
                   if (_requete.isNotEmpty)
                     InkWell(
                       key: const ValueKey('effacerRecherche'),
                       customBorder: const CircleBorder(),
                       onTap: () => setState(() => _requete = ''),
-                      child: const Icon(LucideIcons.x,
-                          size: 18, color: _grisTexte),
+                      child: Icon(LucideIcons.x,
+                          size: 18, color: _grisTexte(context)),
                     ),
                 ]),
               ),
@@ -790,7 +799,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
         Padding(
           padding: const EdgeInsets.only(top: 16, bottom: 8),
           child: Text(compteur,
-              style: const TextStyle(fontSize: 12, color: _grisTexte)),
+              style: TextStyle(fontSize: 12, color: _grisTexte(context))),
         ),
         if (!_charge)
           const Padding(
@@ -802,14 +811,16 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
             decoration: BoxDecoration(
-                color: Colors.white, borderRadius: BorderRadius.circular(16)),
+                color: CouleursTheme.carte(context),
+                borderRadius: BorderRadius.circular(16)),
             child: Column(children: [
               Container(
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                    color: _grisFond, borderRadius: BorderRadius.circular(12)),
-                child: const Icon(Icons.book_outlined, color: _grisTexte),
+                    color: _grisFond(context),
+                    borderRadius: BorderRadius.circular(12)),
+                child: Icon(Icons.book_outlined, color: _grisTexte(context)),
               ),
               const SizedBox(height: 12),
               Text(
@@ -817,7 +828,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                       ? tr('Catalogue indisponible hors ligne.')
                       : tr('Le catalogue est vide. La structure ajoute les ouvrages depuis son espace.'),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: _grisTexte)),
+                  style: TextStyle(color: _grisTexte(context))),
             ]),
           )
         else if (visibles.isEmpty)
@@ -825,24 +836,26 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
             decoration: BoxDecoration(
-                color: Colors.white, borderRadius: BorderRadius.circular(16)),
+                color: CouleursTheme.carte(context),
+                borderRadius: BorderRadius.circular(16)),
             child: Column(children: [
               Container(
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                    color: _grisFond, borderRadius: BorderRadius.circular(12)),
-                child: const Icon(Icons.book_outlined, color: _grisTexte),
+                    color: _grisFond(context),
+                    borderRadius: BorderRadius.circular(12)),
+                child: Icon(Icons.book_outlined, color: _grisTexte(context)),
               ),
               const SizedBox(height: 12),
               Text(tr('Aucun livre trouvé'),
                   style: TextStyle(
                       fontWeight: FontWeight.w700,
-                      color: PaletteNouvelle.bleuNuit)),
+                      color: CouleursTheme.encre(context))),
               const SizedBox(height: 4),
               Text(tr('Essayez un autre mot-clé ou réinitialisez les filtres.'),
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: _grisTexte)),
+                  style: TextStyle(color: _grisTexte(context))),
               const SizedBox(height: 16),
               OutlinedButton(
                   onPressed: () => setState(() {
@@ -871,16 +884,16 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                     child: Row(children: [
                       Expanded(
                         child: Text('${tr(entree.key)} (${entree.value.length})',
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w800,
-                                color: PaletteNouvelle.bleuNuit)),
+                                color: CouleursTheme.encre(context))),
                       ),
                       Icon(
                           _requete.isNotEmpty || !_repliees.contains(entree.key)
                               ? LucideIcons.chevronUp
                               : LucideIcons.chevronDown,
-                          color: _grisTexte),
+                          color: _grisTexte(context)),
                     ]),
                   ),
                 ),
