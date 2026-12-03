@@ -85,16 +85,24 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
 
   String _libelleSaison(Map<String, dynamic> saison) {
     final nom = saison['nom']?.toString() ?? 'Saison';
-    switch (saison['statut']?.toString()) {
-      case 'archivee':
-        return '$nom · Archivée';
-      case 'cloturee':
-        return '$nom · Clôturée';
-      case 'brouillon':
-        return '$nom · Brouillon';
-      default:
-        return nom;
-    }
+    final statut = switch (saison['statut']?.toString()) {
+      'archivee' => 'Archivée',
+      'cloturee' => 'Clôturée',
+      'brouillon' => 'Brouillon',
+      _ => '',
+    };
+    final phase = switch (saison['phase']?.toString()) {
+      'preparation' => 'Préparation',
+      'competitions_delegations' => 'Compétitions des délégations',
+      'qualifications_nationales' => 'Qualifications nationales',
+      'finales_camp_national' => 'Finales du Camp National',
+      _ => '',
+    };
+    return [
+      nom,
+      if (phase.isNotEmpty) phase,
+      if (statut.isNotEmpty) statut,
+    ].join(' · ');
   }
 
   @override
