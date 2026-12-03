@@ -49,7 +49,7 @@ jobs:
       - name: Audit des dépendances (rapport non bloquant)
         run: |
           npm audit --json > /tmp/npm-audit.json || true
-          node -e "const a=require('/tmp/npm-audit.json'); console.log('Résumé audit npm:', JSON.stringify(a.metadata?.vulnerabilities ?? {})); for (const [name, v] of Object.entries(a.vulnerabilities ?? {})) console.log(JSON.stringify({package:name,severity:v.severity,isDirect:v.isDirect,via:v.via.map(x=>typeof x==='string'?x:x.name),fixAvailable:v.fixAvailable}));"
+          node -e "const a=require('/tmp/npm-audit.json'); console.log('Résumé audit npm:', JSON.stringify(a.metadata?.vulnerabilities ?? {})); for (const [name, v] of Object.entries(a.vulnerabilities ?? {})) console.log(JSON.stringify({package:name,severity:v.severity,isDirect:v.isDirect,range:v.range,effects:v.effects,nodes:v.nodes,via:v.via.map(x=>typeof x==='string'?{name:x}:{name:x.name,title:x.title,url:x.url,range:x.range}),fixAvailable:v.fixAvailable}));"
       - run: npm run test:competitions
 
   flutter-analysis:
