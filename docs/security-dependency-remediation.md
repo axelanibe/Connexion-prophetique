@@ -25,7 +25,7 @@ L'audit npm du 3 décembre 2026 rapporte les plages suivantes (les plages sont c
 | Paquet | Version verrouillée | Plage signalée | Sévérité | Correction proposée |
 |---|---:|---|---|---:|
 | `@fastify/jwt` | 9.1.0 | `<=9.1.0` | Critique | 10.2.9 |
-| `fast-jwt` (transitif) | 6.3.3 ou version incluse dans le lockfile | `<=6.3.3` | Critique | Mise à niveau via `@fastify/jwt` |
+| `fast-jwt` (transitif) | 5.0.6 | `<=6.3.3` | Critique | Mise à niveau via `@fastify/jwt` |
 | `file-type` | 20.5.0 | `13.0.0 - 21.3.1` | Modérée | 22.3.0 |
 | `nodemailer` | 7.0.13 | `<=10.1.3` | Élevée | 10.6.3 |
 | `zod` | 3.25.76 | `<4.6.6` | Élevée | 4.6.7 |
