@@ -612,6 +612,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
     var saisonId = _saisonId ?? _saisons.first['id'].toString();
     var decisions = <Map<String, dynamic>>[];
     var chargement = true;
+    var premiereChargeLancee = false;
     String? erreur;
     await showDialog<void>(
       context: context,
@@ -630,7 +631,8 @@ class _PageCompetitionsState extends State<PageCompetitions> {
             }
           }
 
-          if (chargement && erreur == null && decisions.isEmpty) {
+          if (!premiereChargeLancee) {
+            premiereChargeLancee = true;
             Future.microtask(charger);
           }
           return AlertDialog(
