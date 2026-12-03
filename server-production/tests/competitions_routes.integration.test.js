@@ -221,8 +221,8 @@ test('API finales Camp National : rattache une épreuve à l’événement exist
   const q = async (sql, params = []) => {
     requetes.push({ sql, params });
     if (sql.includes('SELECT id FROM competition_saisons')) return { rows: [{ id: saisonId }] };
-    if (sql.includes('SELECT id, etablissement_id FROM evenements')) {
-      return { rows: [{ id: evenementId, etablissement_id: null }] };
+    if (sql.includes('SELECT id, etablissement_id, est_kairos FROM evenements')) {
+      return { rows: [{ id: evenementId, etablissement_id: null, est_kairos: true }] };
     }
     throw new Error(`Requête inattendue : ${sql}`);
   };
@@ -262,8 +262,8 @@ test('API finales Camp National : refuse la création sans nomination sur l’é
   let insertionEffectuee = false;
   const q = async (sql) => {
     if (sql.includes('SELECT id FROM competition_saisons')) return { rows: [{ id: saisonId }] };
-    if (sql.includes('SELECT id, etablissement_id FROM evenements')) {
-      return { rows: [{ id: evenementId, etablissement_id: null }] };
+    if (sql.includes('SELECT id, etablissement_id, est_kairos FROM evenements')) {
+      return { rows: [{ id: evenementId, etablissement_id: null, est_kairos: true }] };
     }
     throw new Error(`Requête inattendue : ${sql}`);
   };
