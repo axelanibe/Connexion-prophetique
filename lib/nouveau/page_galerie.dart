@@ -340,18 +340,19 @@ class _LigneBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
+      padding: const EdgeInsets.only(bottom: 4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icone, size: 14, color: PaletteNouvelle.bleuNuit),
-          const SizedBox(width: 4),
+          Icon(icone, size: 14, color: PaletteNouvelle.or),
+          const SizedBox(width: 5),
           Expanded(
             child: Text(
               texte,
               style: const TextStyle(
-                color: PaletteNouvelle.bleuNuit,
+                color: Color(0xFFF4E7C3),
                 fontSize: 12,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
