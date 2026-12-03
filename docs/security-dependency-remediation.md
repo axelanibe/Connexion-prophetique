@@ -48,6 +48,21 @@ Les titres et plages précises sont conservés dans le journal de la tâche GitH
 | `nodemailer` | `createTransport()`, `sendMail()` pour les courriels | SMTP, TLS, pièces jointes, HTML/texte, gestion des erreurs et délivrabilité |
 | `zod` | Validation de requêtes via `z.object()`, `.string()`, `.enum()`, `.array()`, `.coerce()`, `.refine()`, `.transform()`, `.parse()` | Compatibilité des schémas, inférence/types, messages d'erreur, valeurs optionnelles/nullables, coercition et validation de toutes les routes |
 
+## Résultats des sondes de compatibilité
+
+Sur le commit `e9bed2a63858804e909525a38bee90ac65c6505b`, la CI `47044237754` a testé chaque version candidate en installation temporaire (`npm install --no-save --package-lock=false`), sans modifier `package.json` ni `package-lock.json` :
+
+| Paquet candidat | Tests exécutés | Résultat |
+|---|---|---:|
+| `@fastify/jwt 10.2.9` | Contrat Fastify : signature, vérification, garde HTTP et rejet d'un jeton invalide | 1/1 |
+| `file-type 22.3.0` | Tests fichiers, médias, stories et actualités | 46/46 |
+| `nodemailer 10.6.3` | Tests courriels et contact vitrine | 10/10 |
+| `zod 4.6.7` | Contrats de schéma : parse, transformations, enum, nullable, UUID et erreurs | 3/3 |
+
+Ces résultats confirment les chemins ciblés, mais ne suffisent pas à autoriser une mise à niveau majeure dans l'application complète. Une sonde plus large exécute maintenant la suite API complète sur chaque version candidate. Le job prépare d'abord le schéma de test depuis `server-production/schema.sql` et sérialise les tests pour éviter les collisions entre processus. Résultats de cette validation complète : en attente de la CI courante.
+
+Aucune dépendance n'a encore été mise à niveau dans les manifests et le lockfile de la branche fonctionnelle.
+
 ## Séquence de remédiation requise
 
 1. Créer une branche dédiée aux mises à niveau de sécurité ; ne pas mélanger cette opération au code fonctionnel des compétitions.
