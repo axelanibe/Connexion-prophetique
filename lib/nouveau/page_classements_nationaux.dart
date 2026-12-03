@@ -83,6 +83,20 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
         .map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
+  String _libelleSaison(Map<String, dynamic> saison) {
+    final nom = saison['nom']?.toString() ?? 'Saison';
+    switch (saison['statut']?.toString()) {
+      case 'archivee':
+        return '$nom · Archivée';
+      case 'cloturee':
+        return '$nom · Clôturée';
+      case 'brouillon':
+        return '$nom · Brouillon';
+      default:
+        return nom;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final afficherQuiz = _discipline != 'football';
@@ -131,7 +145,7 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
                   for (final saison in _saisons)
                     DropdownMenuItem(
                       value: saison['id']?.toString() ?? '',
-                      child: Text(saison['nom']?.toString() ?? 'Saison'),
+                      child: Text(_libelleSaison(saison)),
                     ),
                 ],
                 onChanged: (value) {
