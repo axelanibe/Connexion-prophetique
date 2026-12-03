@@ -93,6 +93,100 @@ class _PageCompetitionsState extends State<PageCompetitions> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texte)));
   }
 
+  Future<void> _afficherSyntheseCampNational() async {
+    final evenementId = _evenementId;
+    if (evenementId == null || !_peutOrganiser) return;
+    setState(() => _action = true);
+    try {
+      final data = await api.fetchSyntheseCampNational(evenementId);
+      if (!mounted) return;
+      final synthese = (data['synthese'] as Map?)?.cast<String, dynamic>() ??
+          <String, dynamic>{};
+      final epreuves = (data['epreuves'] as List?)
+              ?.whereType<Map>()
+              .map((e) => e.cast<String, dynamic>())
+              .toList() ??
+          <Map<String, dynamic>>[];
+      final evenement = (data['evenement'] as Map?)?.cast<String, dynamic>() ??
+          <String, dynamic>{};
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(tr('Suivi des finales du Camp National')),
+          content: SizedBox(
+            width: 460,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(evenement['nom']?.toString() ?? ''),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _indicateurSynthese(tr('Épreuves'), synthese['total_epreuves']),
+                      _indicateurSynthese(tr('Homologuées'), synthese['homologues']),
+                      _indicateurSynthese(tr('En attente'), synthese['en_attente_homologation']),
+                      _indicateurSynthese(tr('Participants'), synthese['participants_competition']),
+                      _indicateurSynthese(tr('Résultats quiz'), synthese['resultats_quiz_soumis']),
+                      _indicateurSynthese(tr('Matchs validés'), synthese['rencontres_validees']),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Text(tr('Épreuves rattachées'),
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  if (epreuves.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(tr('Aucune épreuve n’est encore rattachée à cet événement.')),
+                    ),
+                  for (final epreuve in epreuves)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(epreuve['titre']?.toString() ?? ''),
+                      subtitle: Text(
+                        '${epreuve['discipline'] == 'quiz_biblique' ? tr('Quiz biblique') : epreuve['discipline'] == 'football' ? tr('Football') : tr('Autre')} · '
+                        '${epreuve['statut_homologation'] == 'homologuee' ? tr('Homologuée') : epreuve['statut_homologation'] == 'en_attente' ? tr('Homologation en attente') : tr('Non homologuée')}',
+                      ),
+                      trailing: Text(
+                        epreuve['discipline'] == 'football'
+                            ? '${epreuve['rencontres_validees'] ?? 0} ${tr('matchs')}'
+                            : '${epreuve['resultats_quiz_soumis'] ?? 0} ${tr('résultats')}',
+                        textAlign: TextAlign.end,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(tr('Fermer')),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        _message(e is ApiException
+            ? e.message
+            : tr('Impossible de charger la synthèse du Camp National.'));
+      }
+    } finally {
+      if (mounted) setState(() => _action = false);
+    }
+  }
+
+  Widget _indicateurSynthese(String titre, dynamic valeur) {
+    return Chip(
+      label: Text('$titre : ${valeur ?? 0}'),
+      visualDensity: VisualDensity.compact,
+    );
+  }
+
   Future<void> _inscrire(Map<String, dynamic> competition) async {
     final id = competition['id']?.toString() ?? '';
     if (id.isEmpty) return;
@@ -655,6 +749,17 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                 setState(() => _evenementId = v);
                 _charger();
               },
+            ),
+          ],
+          if (_evenementId != null && _peutOrganiser) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: _action ? null : _afficherSyntheseCampNational,
+                icon: const Icon(Icons.assessment_outlined),
+                label: Text(tr('Voir la synthèse du Camp National')),
+              ),
             ),
           ],
           const SizedBox(height: 10),
