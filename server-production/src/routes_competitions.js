@@ -218,6 +218,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
          RETURNING id, statut, statut_homologation, compte_classement_national`,
         [id],
       )).rows[0];
+      if (!updated) throw httpError(409, 'Cette demande d’homologation a déjà été soumise ou ne peut plus être soumise.');
       await c.query(
         `INSERT INTO competition_homologations (competition_id, decision, motif, decide_par)
          VALUES ($1, 'soumise', NULL, $2)`,
