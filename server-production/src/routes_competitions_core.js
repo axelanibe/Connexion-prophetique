@@ -818,4 +818,3 @@ export function registerCompetitionCoreRoutes(app, context) {
   });
 }
 
-}
