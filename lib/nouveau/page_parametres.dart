@@ -58,8 +58,9 @@ import 'page_assistant.dart';
 import 'palette.dart';
 import 'reglage_theme.dart';
 
-/// Fond des pastilles, maquette (#EEF2F9).
-const _pastilleFond = Color(0xFFEEF2F9);
+/// Fond des pastilles, maquette (#EEF2F9 en clair,
+/// #24384E en sombre).
+Color _pastilleFond(BuildContext context) => CouleursTheme.pastille(context);
 
 /// Rouge de la zone sensible, maquette (#DC2626).
 const _rougeDanger = Color(0xFFDC2626);
@@ -457,7 +458,7 @@ class _PageParametresState extends State<PageParametres> {
                 color: PaletteNouvelle.bleuNuit,
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: const Color(0xB3D4A11E),
+                  color: const Color(0xFFD4A11E),
                   width: 1.5,
                 ),
               ),
@@ -866,7 +867,7 @@ class _LigneSecurite extends StatelessWidget {
             height: 36,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: _pastilleFond,
+              color: _pastilleFond(context),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: _ligne(context)),
             ),
@@ -953,9 +954,10 @@ class _SegmentTaille extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final libelles = [tr('Petit'), tr('Normal'), tr('Grand')];
+    final sombre = CouleursTheme.estSombre(context);
     return Container(
       decoration: BoxDecoration(
-        color: _pastilleFond,
+        color: _pastilleFond(context),
         borderRadius: BorderRadius.circular(999),
       ),
       padding: const EdgeInsets.all(4),
@@ -971,7 +973,7 @@ class _SegmentTaille extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: niveau == i ? _or(context) : Colors.transparent,
                     borderRadius: BorderRadius.circular(999),
-                    boxShadow: niveau == i
+                    boxShadow: niveau == i && !sombre
                         ? const [
                             BoxShadow(
                               color: Color(0x40B47B17),
@@ -1029,7 +1031,7 @@ class _LigneLangue extends StatelessWidget {
                 height: 36,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: _pastilleFond,
+                  color: _pastilleFond(context),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: _ligne(context)),
                 ),

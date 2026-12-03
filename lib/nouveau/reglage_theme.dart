@@ -363,7 +363,7 @@ class _ApercuCp extends StatelessWidget {
                     color: _bleuNuit,
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: const Color(0xB3D4A11E),
+                      color: const Color(0xFFD4A11E),
                       width: 1.5,
                     ),
                   ),
