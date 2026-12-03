@@ -668,3 +668,46 @@ test('API football : convertit un conflit concurrent de numéro de maillot en HT
   assert.match(response.json().message, /numéro de maillot est déjà utilisé/);
   assert.equal(requetes.some((sql) => sql.includes('UPDATE competition_football_joueurs')), true);
 });
+
+
+test('API football : convertit les conflits concurrents d’inscription en HTTP 409', async (t) => {
+  const membreId = '99999999-9999-4999-8999-999999999995';
+  const conflits = [
+    ['ux_competition_football_joueur_actif', /membre est déjà inscrit/],
+    ['ux_competition_football_numero_actif', /numéro de maillot est déjà utilisé/],
+  ];
+
+  for (const [constraint, message] of conflits) {
+    await t.test(constraint, async (st) => {
+      const q = async (sql) => {
+        if (sql.includes('SELECT id, portee, etablissement_id, evenement_id, delegation_id, discipline')) {
+          return { rows: [{ id: footballId, discipline: 'football', statut: 'en_cours', delegation_id: delegationId }] };
+        }
+        if (sql.includes('SELECT id FROM competition_football_equipes')) return { rows: [{ id: equipeA }] };
+        if (sql.includes('SELECT id FROM membres')) return { rows: [{ id: membreId }] };
+        if (sql.includes('SELECT id FROM competition_football_joueurs')) return { rows: [] };
+        throw new Error(`Requête inattendue : ${sql}`);
+      };
+      const tx = async (operation) => operation({ query: async (sql) => {
+        if (sql.includes('INSERT INTO competition_football_joueurs')) {
+          throw Object.assign(new Error('duplicate key value violates unique constraint'), {
+            code: '23505',
+            constraint,
+          });
+        }
+        throw new Error(`Requête inattendue dans la transaction : ${sql}`);
+      } });
+      const app = creerApi(q, { tx, user: utilisateurAdmin });
+      st.after(() => app.close());
+
+      const response = await app.inject({
+        method: 'POST',
+        url: `/competitions/${footballId}/football/equipes/${equipeA}/joueurs`,
+        payload: { membre_id: membreId, numero: 12, poste: 'Défenseur' },
+      });
+
+      assert.equal(response.statusCode, 409);
+      assert.match(response.json().message, message);
+    });
+  }
+});
