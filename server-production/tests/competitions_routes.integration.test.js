@@ -47,6 +47,7 @@ test('API finales Camp National : filtre les épreuves par événement', async (
         titre: 'Finale quiz biblique',
         portee: 'activite',
         evenement_id: evenementId,
+        evenement_nom: 'Camp National Kairos',
       }] };
     }
     throw new Error(`Requête inattendue : ${sql}`);
@@ -62,7 +63,9 @@ test('API finales Camp National : filtre les épreuves par événement', async (
   assert.equal(response.statusCode, 200);
   assert.equal(response.json().length, 1);
   assert.equal(response.json()[0].evenement_id, evenementId);
+  assert.equal(response.json()[0].evenement_nom, 'Camp National Kairos');
   assert.ok(requeteListe.sql.includes('c.evenement_id = $1'));
+  assert.ok(requeteListe.sql.includes('LEFT JOIN evenements e ON e.id = c.evenement_id'));
   assert.deepEqual(requeteListe.params, [evenementId]);
 });
 
