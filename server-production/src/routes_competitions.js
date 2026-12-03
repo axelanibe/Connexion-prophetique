@@ -574,9 +574,9 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
       const resultat = corrigerReponsesQuiz({ questions, reponses: reponsesFiltrees, penaliteErreur: true });
       await c.query(
         `UPDATE competition_quiz_tentatives
-         SET soumise_le = now(), statut = 'soumise', score = $2, total = $3, details = $4::jsonb
+         SET soumise_le = now(), statut = 'soumise', score = $2, total = $3, details = $4::jsonb, reponses = $5::jsonb
          WHERE id = $1`,
-        [tentativeId, resultat.score, resultat.total, JSON.stringify(resultat.details)],
+        [tentativeId, resultat.score, resultat.total, JSON.stringify(resultat.details), JSON.stringify(reponsesFiltrees)],
       );
       await audit(c, req, 'competition.quiz.tentative.soumise', 'competition_quiz_tentatives', tentativeId, { competition_id: id, score: resultat.score, total: resultat.total });
       return { tentative_id: tentativeId, score: resultat.score, total: resultat.total, details: resultat.details };
@@ -589,12 +589,117 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const { id } = idSchema.parse(req.params);
     if (!req.user.mid) throw httpError(403, 'Un profil membre est requis.');
     return (await q(
-      `SELECT id, commence_le, expire_le, soumise_le, statut, score, total, details
-       FROM competition_quiz_tentatives WHERE competition_id = $1 AND membre_id = $2
-       ORDER BY commence_le DESC LIMIT 20`,
+      `SELECT t.id, t.commence_le, t.expire_le, t.soumise_le, t.statut,
+          COALESCE(c.score_corrige, t.score) AS score, t.total, t.details,
+          c.statut AS statut_contestation, c.motif_decision
+       FROM competition_quiz_tentatives t
+       LEFT JOIN competition_quiz_contestations c ON c.tentative_id = t.id
+       WHERE t.competition_id = $1 AND t.membre_id = $2
+       ORDER BY t.commence_le DESC LIMIT 20`,
       [id, req.user.mid],
     )).rows;
   });
+
+  // Historique privé des résultats : les réponses soumises sont visibles
+  // uniquement par les gestionnaires habilités de cette compétition.
+  app.get('/competitions/:id/quiz/administration/tentatives', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'quiz_biblique') throw httpError(409, 'Cette compétition ne propose pas de quiz biblique.');
+    await exigerPerimetre(req, 'competitions.modifier', competition);
+    return (await q(
+      `SELECT t.id, t.membre_id, m.nom_complet, t.commence_le, t.expire_le,
+          t.soumise_le, t.statut, t.score, t.total, t.details, t.reponses,
+          c.id AS contestation_id, c.motif AS motif_contestation,
+          c.statut AS statut_contestation, c.motif_decision, c.score_corrige
+       FROM competition_quiz_tentatives t
+       JOIN membres m ON m.id = t.membre_id
+       LEFT JOIN competition_quiz_contestations c ON c.tentative_id = t.id
+       WHERE t.competition_id = $1
+       ORDER BY t.commence_le DESC LIMIT 500`,
+      [id],
+    )).rows;
+  });
+
+  // Le participant peut demander une vérification motivée de son résultat.
+  app.post('/competitions/:id/quiz/tentatives/:tentativeId/contester', { preHandler: membreG }, async (req, reply) => {
+    const { id } = idSchema.parse(req.params);
+    const { tentativeId } = z.object({ tentativeId: z.string().uuid() }).parse(req.params);
+    if (!req.user.mid) throw httpError(403, 'Un profil membre est requis.');
+    const competition = await contexteCompetition(id);
+    exigerSaisonModifiable(competition);
+    if (competition.discipline !== 'quiz_biblique') throw httpError(409, 'Cette compétition ne propose pas de quiz biblique.');
+    const b = z.object({ motif: z.string().trim().min(5).max(2000) }).parse(req.body ?? {});
+    const row = await tx(async (c) => {
+      const tentative = (await c.query(
+        `SELECT id, statut FROM competition_quiz_tentatives
+         WHERE id = $1 AND competition_id = $2 AND membre_id = $3 FOR UPDATE`,
+        [tentativeId, id, req.user.mid],
+      )).rows[0];
+      if (!tentative) throw httpError(404, 'Tentative introuvable.');
+      if (tentative.statut !== 'soumise') throw httpError(409, 'Seul un résultat soumis peut être contesté.');
+      const contestation = (await c.query(
+        `INSERT INTO competition_quiz_contestations (competition_id, tentative_id, membre_id, motif)
+         VALUES ($1,$2,$3,$4)
+         RETURNING id, tentative_id, motif, statut, cree_le`,
+        [id, tentativeId, req.user.mid, b.motif],
+      )).rows[0];
+      await audit(c, req, 'competition.quiz.resultat.conteste', 'competition_quiz_tentatives', tentativeId, {
+        contestation_id: contestation.id, motif: b.motif,
+      });
+      return contestation;
+    });
+    return reply.code(201).send(row);
+  });
+
+  // Décision nationale : l'acceptation d'une contestation impose un score
+  // corrigé explicite ; ce score corrigé remplace le score initial au palmarès.
+  app.post('/admin/competitions/:id/quiz/contestations/:contestationId/decision', { preHandler: adminG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const { contestationId } = z.object({ contestationId: z.string().uuid() }).parse(req.params);
+    const competition = await contexteCompetition(id);
+    exigerSaisonModifiable(competition);
+    if (competition.discipline !== 'quiz_biblique') throw httpError(409, 'Cette compétition ne propose pas de quiz biblique.');
+    const b = z.object({
+      decision: z.enum(['acceptee', 'refusee']),
+      motif_decision: z.string().trim().min(5).max(2000),
+      score_corrige: z.number().int().min(-10000).max(10000).optional(),
+    }).parse(req.body ?? {});
+    if (b.decision === 'acceptee' && b.score_corrige == null) {
+      throw httpError(400, 'Un score corrigé est obligatoire pour accepter la contestation.');
+    }
+    if (b.decision === 'refusee' && b.score_corrige != null) {
+      throw httpError(400, 'Un score corrigé ne peut accompagner un refus.');
+    }
+    return tx(async (c) => {
+      const contestation = (await c.query(
+        `SELECT c.id, t.total FROM competition_quiz_contestations c
+         JOIN competition_quiz_tentatives t ON t.id = c.tentative_id
+         WHERE c.id = $1 AND c.competition_id = $2 FOR UPDATE OF c`,
+        [contestationId, id],
+      )).rows[0];
+      if (!contestation) throw httpError(404, 'Contestation introuvable.');
+      if (b.decision === 'acceptee' && b.score_corrige > contestation.total) {
+        throw httpError(400, 'Le score corrigé ne peut pas dépasser le total des points.');
+      }
+      const updated = (await c.query(
+        `UPDATE competition_quiz_contestations
+         SET statut = $3, motif_decision = $4, score_corrige = $5,
+             decide_par = $6, decide_le = now()
+         WHERE id = $1 AND competition_id = $2 AND statut = 'en_attente'
+         RETURNING id, tentative_id, statut, motif_decision, score_corrige, decide_le`,
+        [contestationId, id, b.decision, b.motif_decision,
+          b.decision === 'acceptee' ? b.score_corrige : null, req.user.sub],
+      )).rows[0];
+      if (!updated) throw httpError(409, 'Cette contestation a déjà été traitée.');
+      await audit(c, req, 'competition.quiz.contestation.' + b.decision, 'competition_quiz_contestations', contestationId, {
+        tentative_id: updated.tentative_id, score_corrige: updated.score_corrige,
+        motif_decision: b.motif_decision,
+      });
+      return updated;
+    });
+  });
+
 
 
 
@@ -1291,8 +1396,10 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
         `WITH meilleures_tentatives AS (
            SELECT DISTINCT ON (t.competition_id, t.membre_id)
              t.competition_id, t.membre_id, m.nom_complet,
-             t.score, t.total, t.soumise_le
+             COALESCE(cc.score_corrige, t.score) AS score, t.total, t.soumise_le
            FROM competition_quiz_tentatives t
+           LEFT JOIN competition_quiz_contestations cc
+             ON cc.tentative_id = t.id AND cc.statut = 'acceptee'
            JOIN membres m ON m.id = t.membre_id
            JOIN competition_inscriptions i
              ON i.competition_id = t.competition_id AND i.membre_id = t.membre_id
