@@ -422,3 +422,53 @@ test('API football : verrouille la feuille de match dès que le résultat est so
   assert.match(response.json().message, /verrouillée après la soumission/);
   assert.equal(operations.some(({ sql }) => sql.startsWith('DELETE FROM competition_football_feuilles_match')), false);
 });
+
+test('API football : retourne le calendrier complet trié par journée et date', async (t) => {
+  let requete;
+  const matchs = [
+    { id: matchId, journee: 1, equipe_domicile: 'Les Aigles', equipe_exterieur: 'Les Béliers', statut: 'planifie' },
+  ];
+  const q = async (sql, params) => {
+    if (sql.includes('SELECT id, portee, etablissement_id, evenement_id, delegation_id, discipline')) {
+      return { rows: [{ id: footballId, discipline: 'football', statut: 'en_cours', delegation_id: delegationId }] };
+    }
+    if (sql.includes('FROM competition_football_matchs m') && sql.includes('ORDER BY m.journee')) {
+      requete = { sql, params };
+      return { rows: matchs };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const app = creerApi(q, { user: utilisateurAdmin });
+  t.after(() => app.close());
+
+  const response = await app.inject({ method: 'GET', url: `/competitions/${footballId}/football/matchs` });
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.json(), matchs);
+  assert.deepEqual(requete.params, [footballId]);
+  assert.match(requete.sql, /ORDER BY m\.journee, m\.date_prevue NULLS LAST/);
+});
+
+test('API football : expose les événements uniquement pour une rencontre de la compétition', async (t) => {
+  const evenements = [{ id: 'event-1', type: 'but', minute: 42, equipe: 'Les Aigles', joueur: 'Joueur A' }];
+  const requetes = [];
+  const q = async (sql, params) => {
+    requetes.push({ sql, params });
+    if (sql.includes('SELECT id, portee, etablissement_id, evenement_id, delegation_id, discipline')) {
+      return { rows: [{ id: footballId, discipline: 'football', statut: 'en_cours', delegation_id: delegationId }] };
+    }
+    if (sql.includes('SELECT id FROM competition_football_matchs')) return { rows: [{ id: matchId }] };
+    if (sql.includes('FROM competition_football_evenements ev')) return { rows: evenements };
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const app = creerApi(q, { user: utilisateurAdmin });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'GET',
+    url: `/competitions/${footballId}/football/matchs/${matchId}/evenements`,
+  });
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.json(), evenements);
+  assert.ok(requetes.some(({ sql, params }) => sql.includes('SELECT id FROM competition_football_matchs')
+    && params[0] === matchId && params[1] === footballId));
+});
