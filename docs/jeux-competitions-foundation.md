@@ -105,6 +105,16 @@ Il n'existe volontairement aucun score global combinant quiz et football. Les r�
 - Le Camp National est la finale annuelle du parcours. Les critères de qualification, les quotas par délégation, les éventuels repêchages et les règles de départage restent à formaliser avant toute sélection automatique. Les compétitions homologuées sont la seule source autorisée pour les résultats officiels, mais aucun barème de points ni cumul interdisciplinaire n'est activé sans règle approuvée.
 - Le référentiel des délégations est distinct des établissements ; aucun établissement n'est converti automatiquement en délégation.
 
+
+## Rattachement des finales au Camp National
+
+- Le Camp National reste un événement géré par le module Événements : ses inscriptions, paiements, badges, programme et présences ne sont pas dupliqués dans Jeux & Compétitions.
+- Une épreuve organisée pendant le Camp peut être rattachée à l'événement existant par `competitions.portee = 'activite'` et `competitions.evenement_id`. Le lien réutilise l'identifiant de l'événement Camp déjà enregistré.
+- Chaque discipline finale reste une compétition distincte (par exemple quiz biblique ou football) et conserve ses propres inscriptions sportives, résultats, homologation et palmarès. L'inscription au Camp ne vaut pas inscription automatique à une épreuve.
+- Les participants qualifiés ne sont pas sélectionnés automatiquement à ce stade. Les quotas par délégation, critères de qualification, repêchages, départages et éventuelle composition des équipes finales doivent être validés par l'organisation avant d'implémenter une sélection.
+- La phase `finales_camp_national` décrit le calendrier annuel ; elle ne crée pas les épreuves, ne modifie pas les inscriptions au Camp et ne change aucun résultat homologué.
+- L'archive de saison conserve les liens vers l'événement Camp et les résultats. Aucune donnée d'inscription, de paiement ou de présence du Camp n'est supprimée ni copiée.
+
 ## Archives des saisons
 
 - L'administration générale peut archiver une saison depuis l'écran Jeux & Compétitions.
