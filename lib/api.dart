@@ -3600,12 +3600,15 @@ class ApiClient {
     String? saisonId,
     String? discipline,
     String? delegationId,
+    String? evenementId,
   }) async {
     final filtres = <String, String>{
       if (saisonId != null && saisonId.isNotEmpty) 'saison_id': saisonId,
       if (discipline != null && discipline.isNotEmpty) 'discipline': discipline,
       if (delegationId != null && delegationId.isNotEmpty)
         'delegation_id': delegationId,
+      if (evenementId != null && evenementId.isNotEmpty)
+        'evenement_id': evenementId,
     };
     final query = filtres.entries
         .map((e) =>
