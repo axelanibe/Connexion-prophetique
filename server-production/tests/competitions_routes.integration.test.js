@@ -315,3 +315,110 @@ test('API football : conteste un score soumis avec un motif obligatoire', async 
   assert.match(update.sql, /statut = 'soumis'/);
   assert.deepEqual(update.params, [matchId, footballId, 'Score à vérifier']);
 });
+
+test('API football : remplace la feuille de match après validation des joueurs actifs de la bonne équipe', async (t) => {
+  const operations = [];
+  const joueurA = '99999999-9999-4999-8999-999999999991';
+  const joueurB = '99999999-9999-4999-8999-999999999992';
+  const q = async (sql) => {
+    if (sql.includes('SELECT id, portee, etablissement_id, evenement_id, delegation_id, discipline')) {
+      return { rows: [{ id: footballId, discipline: 'football', statut: 'en_cours', delegation_id: delegationId }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({ query: async (sql, params) => {
+    operations.push({ sql, params });
+    if (sql.includes('SELECT id, statut FROM competition_football_matchs')) {
+      return { rows: [{ id: matchId, statut: 'planifie' }] };
+    }
+    if (sql.includes('SELECT id FROM competition_football_joueurs')) {
+      return { rows: [{ id: joueurA }, { id: joueurB }] };
+    }
+    if (sql.startsWith('DELETE FROM competition_football_feuilles_match')) return { rows: [] };
+    if (sql.includes('INSERT INTO competition_football_feuilles_match')) {
+      return { rows: [{ id: joueurA }] };
+    }
+    throw new Error(`Écriture inattendue : ${sql}`);
+  } });
+  const app = creerApi(q, { tx, user: utilisateurAdmin });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'PUT',
+    url: `/competitions/${footballId}/football/matchs/${matchId}/equipes/${equipeA}/feuille`,
+    payload: { joueurs: [
+      { joueur_id: joueurA, statut: 'titulaire' },
+      { joueur_id: joueurB, statut: 'remplacant' },
+    ] },
+  });
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().joueurs.length, 2);
+  assert.ok(operations.some(({ sql }) => sql.startsWith('DELETE FROM competition_football_feuilles_match')));
+  assert.equal(operations.filter(({ sql }) => sql.includes('INSERT INTO competition_football_feuilles_match')).length, 2);
+  assert.deepEqual(operations[0].params, [matchId, footballId, equipeA]);
+});
+
+test('API football : refuse une feuille contenant un joueur inactif ou appartenant à une autre équipe sans effacer la feuille existante', async (t) => {
+  const operations = [];
+  const joueurA = '99999999-9999-4999-8999-999999999991';
+  const joueurB = '99999999-9999-4999-8999-999999999992';
+  const q = async (sql) => {
+    if (sql.includes('SELECT id, portee, etablissement_id, evenement_id, delegation_id, discipline')) {
+      return { rows: [{ id: footballId, discipline: 'football', statut: 'en_cours', delegation_id: delegationId }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({ query: async (sql, params) => {
+    operations.push({ sql, params });
+    if (sql.includes('SELECT id, statut FROM competition_football_matchs')) {
+      return { rows: [{ id: matchId, statut: 'planifie' }] };
+    }
+    if (sql.includes('SELECT id FROM competition_football_joueurs')) return { rows: [{ id: joueurA }] };
+    throw new Error(`Écriture inattendue : ${sql}`);
+  } });
+  const app = creerApi(q, { tx, user: utilisateurAdmin });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'PUT',
+    url: `/competitions/${footballId}/football/matchs/${matchId}/equipes/${equipeA}/feuille`,
+    payload: { joueurs: [
+      { joueur_id: joueurA, statut: 'titulaire' },
+      { joueur_id: joueurB, statut: 'remplacant' },
+    ] },
+  });
+
+  assert.equal(response.statusCode, 400);
+  assert.match(response.json().message, /actif et appartenir à cette équipe/);
+  assert.equal(operations.some(({ sql }) => sql.startsWith('DELETE FROM competition_football_feuilles_match')), false);
+});
+
+test('API football : verrouille la feuille de match dès que le résultat est soumis', async (t) => {
+  const operations = [];
+  const q = async (sql) => {
+    if (sql.includes('SELECT id, portee, etablissement_id, evenement_id, delegation_id, discipline')) {
+      return { rows: [{ id: footballId, discipline: 'football', statut: 'en_cours', delegation_id: delegationId }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({ query: async (sql, params) => {
+    operations.push({ sql, params });
+    if (sql.includes('SELECT id, statut FROM competition_football_matchs')) {
+      return { rows: [{ id: matchId, statut: 'soumis' }] };
+    }
+    throw new Error(`Écriture inattendue : ${sql}`);
+  } });
+  const app = creerApi(q, { tx, user: utilisateurAdmin });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'PUT',
+    url: `/competitions/${footballId}/football/matchs/${matchId}/equipes/${equipeA}/feuille`,
+    payload: { joueurs: [] },
+  });
+
+  assert.equal(response.statusCode, 409);
+  assert.match(response.json().message, /verrouillée après la soumission/);
+  assert.equal(operations.some(({ sql }) => sql.startsWith('DELETE FROM competition_football_feuilles_match')), false);
+});
