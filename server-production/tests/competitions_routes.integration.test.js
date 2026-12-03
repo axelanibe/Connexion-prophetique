@@ -87,6 +87,47 @@ test('API finales Camp National : synthèse des épreuves et résultats sans dup
     && !sql.includes('competition_inscriptions')), 'le module ne relit pas les inscriptions ni les données administratives du camp');
 });
 
+test('API finales Camp National : conserve la consultation des épreuves d’une saison archivée', async (t) => {
+  const evenementId = '99999999-9999-4999-8999-999999999997';
+  const epreuveArchivee = {
+    id: quizId,
+    saison_id: saisonId,
+    saison_statut: 'archivee',
+    titre: 'Finale quiz archivée',
+    discipline: 'quiz_biblique',
+    statut: 'terminee',
+    statut_homologation: 'homologuee',
+    participants_competition: 12,
+    resultats_quiz_soumis: 10,
+    rencontres_validees: 0,
+  };
+  const requetes = [];
+  const q = async (sql, params = []) => {
+    requetes.push({ sql, params });
+    if (sql.includes('SELECT id, nom, est_kairos FROM evenements')) {
+      return { rows: [{ id: evenementId, nom: 'Camp National Kairos', est_kairos: true }] };
+    }
+    if (sql.includes('FROM competitions c') && sql.includes('JOIN competition_saisons s')
+      && sql.includes('WHERE c.evenement_id = $1')) {
+      return { rows: [epreuveArchivee] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const app = creerApi(q, { exigerNomination: async () => {} });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'GET',
+    url: `/competitions/evenements/${evenementId}/synthese`,
+  });
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().epreuves.length, 1);
+  assert.equal(response.json().epreuves[0].saison_statut, 'archivee');
+  assert.equal(response.json().epreuves[0].statut_homologation, 'homologuee');
+  assert.match(requetes.find(({ sql }) => sql.includes('FROM competitions c')).sql, /JOIN competition_saisons s ON s.id = c.saison_id/);
+});
+
 test('API finales Camp National : ne traite pas une activité ordinaire comme un Camp National', async (t) => {
   const evenementId = '99999999-9999-4999-8999-999999999998';
   let verificationNomination = false;
