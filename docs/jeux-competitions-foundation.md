@@ -99,8 +99,8 @@ Il n'existe volontairement aucun score global combinant quiz et football. Les r�
 
 - Le palmarès national est organisé par compétition et par discipline ; aucun classement agrégé entre plusieurs compétitions de délégations n'est calculé.
 - L'écran de détail permet au responsable de démarrer/clôturer son épreuve et de soumettre le dossier terminé ; l'administrateur général peut homologuer ou refuser avec motif.
-- La gestion avancée des compositions, feuilles de match, événements de match et statistiques individuelles de football reste à développer.
-- L'administration du questionnaire permet d'ajouter, modifier, publier/dépublier et supprimer une question avant la première tentative. Le questionnaire est verrouillé dès qu'une tentative commence ; la correction manuelle d'une tentative et les contestations de résultats de quiz restent à développer.
+- Les équipes, effectifs, rencontres, feuilles de match, événements de match et statistiques individuelles de football sont gérés dans le périmètre d'une compétition. Les statistiques consolidées à l'échelle d'une saison restent à compléter.
+- L'administration du questionnaire permet d'ajouter, modifier, publier/dépublier et supprimer une question avant la première tentative. Le questionnaire est verrouillé dès qu'une tentative commence ; les contestations motivées et les décisions administratives de correction sont enregistrées avec leur motif.
 - Le cycle annuel est maintenant modélisé en quatre phases administrables : préparation, compétitions des délégations, qualifications nationales et finales du Camp National. La phase décrit l'avancement de la saison ; elle ne qualifie aucun participant à elle seule.
 - Le Camp National est la finale annuelle du parcours. Les critères de qualification, les quotas par délégation, les éventuels repêchages et les règles de départage restent à formaliser avant toute sélection automatique. Les compétitions homologuées sont la seule source autorisée pour les résultats officiels, mais aucun barème de points ni cumul interdisciplinaire n'est activé sans règle approuvée.
 - Le référentiel des délégations est distinct des établissements ; aucun établissement n'est converti automatiquement en délégation.
@@ -111,7 +111,7 @@ Il n'existe volontairement aucun score global combinant quiz et football. Les r�
 - Le Camp National reste un événement géré par le module Événements : ses inscriptions, paiements, badges, programme et présences ne sont pas dupliqués dans Jeux & Compétitions.
 - Une épreuve organisée pendant le Camp peut être rattachée à l'événement existant par `competitions.portee = 'activite'` et `competitions.evenement_id`. Le lien réutilise l'identifiant de l'événement Camp déjà enregistré.
 - Chaque discipline finale reste une compétition distincte (par exemple quiz biblique ou football) et conserve ses propres inscriptions sportives, résultats, homologation et palmarès. L'inscription au Camp ne vaut pas inscription automatique à une épreuve.
-- Les participants qualifiés ne sont pas sélectionnés automatiquement à ce stade. Les quotas par délégation, critères de qualification, repêchages, départages et éventuelle composition des équipes finales doivent être validés par l'organisation avant d'implémenter une sélection.
+- Le registre `competition_qualifications` conserve les décisions explicites de l'administration générale (`qualifie`, `non_qualifie`, `reserve`), leur motif, leur auteur et leur date, en les rattachant à une compétition terminée et homologuée. Les décisions sont manuelles : aucun quota, critère sportif, repêchage, départage ou sélection automatique n'est appliqué. Les règles et l'écran d'administration restent à finaliser avec l'organisation.
 - La phase `finales_camp_national` décrit le calendrier annuel ; elle ne crée pas les épreuves, ne modifie pas les inscriptions au Camp et ne change aucun résultat homologué.
 - L'archive de saison conserve les liens vers l'événement Camp et les résultats. Aucune donnée d'inscription, de paiement ou de présence du Camp n'est supprimée ni copiée.
 
@@ -126,9 +126,9 @@ Il n'existe volontairement aucun score global combinant quiz et football. Les r�
 
 ## Vérifications et déploiement
 
-- Les tests ciblés incluent les règles des compétitions, le quiz, le football, les contrôles de sécurité des routes et le calcul du palmarès national quiz.
-- La migration de démarrage doit encore être vérifiée sur une base PostgreSQL de test restaurée depuis une sauvegarde.
-- Vérifier la relance idempotente, les contraintes, les droits de nominations et les scénarios d'homologation.
+- Les tests ciblés incluent les règles des compétitions, le quiz, le football, les contrôles de sécurité des routes, le palmarès national, les décisions manuelles de qualification et les migrations PostgreSQL.
+- La migration de démarrage doit encore être vérifiée sur une base PostgreSQL de test restaurée depuis une sauvegarde de production anonymisée.
+- Vérifier les droits de nomination et les scénarios d'homologation sur un environnement de préproduction.
 - Aucune migration manuelle en production, aucun déploiement et aucune fusion sur `main` n'ont été effectués.
 
 ## État
@@ -150,3 +150,12 @@ Pull request brouillon : [#19 — Jeux & Compétitions](https://github.com/axela
 - `DELETE /competitions/:id/quiz/questions/:questionId` supprime une question du questionnaire de la compétition.
 - Ces deux opérations, comme la publication/dépublication, sont réservées au responsable autorisé dans le périmètre de la compétition et sont historisées dans le journal d'audit.
 - Les opérations sont refusées dès qu'une première tentative existe ; le verrouillage est exposé à l'interface d'administration pour éviter de proposer des actions impossibles.
+
+
+## Registre des qualifications nationales
+
+- `GET /competitions/saisons/:id/qualifications` expose à l'administration générale l'historique des décisions d'une saison.
+- `POST /competitions/saisons/:id/qualifications` ajoute une décision motivée pour un membre ayant un résultat de quiz enregistré ou une équipe ayant au moins une rencontre validée.
+- La compétition source doit être terminée, homologuée et activée pour le classement national ; le football récréatif est exclu.
+- Chaque décision est historisée : une nouvelle décision ne réécrit pas les décisions antérieures.
+- Ce registre ne calcule pas les candidats, ne départage pas les ex æquo et ne remplace pas la validation officielle des critères de qualification.
