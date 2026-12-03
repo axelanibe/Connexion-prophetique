@@ -36,6 +36,80 @@ function creerApi(q, options = {}) {
   return app;
 }
 
+test('API finales Camp National : rattache une épreuve à l’événement existant', async (t) => {
+  const evenementId = '99999999-9999-4999-8999-999999999999';
+  const competitionCreee = {
+    id: quizId,
+    saison_id: saisonId,
+    titre: 'Finale quiz biblique',
+    description: 'Épreuve finale du Camp National',
+    discipline: 'quiz_biblique',
+    portee: 'activite',
+    etablissement_id: null,
+    evenement_id: evenementId,
+    statut: 'ouverte',
+    statut_homologation: 'non_soumise',
+  };
+  const requetes = [];
+  const q = async (sql, params = []) => {
+    requetes.push({ sql, params });
+    if (sql.includes('SELECT id FROM competition_saisons')) return { rows: [{ id: saisonId }] };
+    if (sql.includes('SELECT id, etablissement_id FROM evenements')) {
+      return { rows: [{ id: evenementId, etablissement_id: null }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({
+    query: async (sql, params = []) => {
+      requetes.push({ sql, params });
+      if (sql.includes('INSERT INTO competitions')) return { rows: [competitionCreee] };
+      throw new Error(`Requête transactionnelle inattendue : ${sql}`);
+    },
+  });
+  const app = creerApi(q, { user: utilisateurAdmin, tx });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'POST',
+    url: '/competitions',
+    payload: {
+      saison_id: saisonId,
+      titre: 'Finale quiz biblique',
+      description: 'Épreuve finale du Camp National',
+      discipline: 'quiz_biblique',
+      portee: 'activite',
+      evenement_id: evenementId,
+      statut: 'ouverte',
+    },
+  });
+
+  assert.equal(response.statusCode, 201);
+  assert.equal(response.json().portee, 'activite');
+  assert.equal(response.json().evenement_id, evenementId);
+  assert.ok(requetes.some(({ sql, params }) =>
+    sql.includes('INSERT INTO competitions') && params.includes(evenementId)));
+});
+
+test('API finales Camp National : refuse une portée activité sans événement', async (t) => {
+  const app = creerApi(async () => ({ rows: [{ id: saisonId }] }), { user: utilisateurAdmin });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'POST',
+    url: '/competitions',
+    payload: {
+      saison_id: saisonId,
+      titre: 'Finale quiz biblique',
+      discipline: 'quiz_biblique',
+      portee: 'activite',
+      statut: 'ouverte',
+    },
+  });
+
+  assert.equal(response.statusCode, 400);
+  assert.match(response.json().message, /doit cibler uniquement une activité/i);
+});
+
 test('API palmarès national : exécute réellement les classements homologués quiz et football', async (t) => {
   const requetes = [];
   const q = async (sql, params = []) => {
