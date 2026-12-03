@@ -409,6 +409,87 @@ class _PageCompetitionsState extends State<PageCompetitions> {
     nom.dispose(); debut.dispose(); fin.dispose();
   }
 
+  String _libellePhaseSaison(String? phase) {
+    switch (phase) {
+      case 'competitions_delegations':
+        return tr('Compétitions des délégations');
+      case 'qualifications_nationales':
+        return tr('Qualifications nationales');
+      case 'finales_camp_national':
+        return tr('Finales du Camp National');
+      case 'preparation':
+      default:
+        return tr('Préparation');
+    }
+  }
+
+  Future<void> _changerPhaseSaison() async {
+    if (api.role != 'admin_general' || _saisons.isEmpty) return;
+    String saisonId = _saisons.first['id'].toString();
+    String phase = _saisons.first['phase']?.toString() ?? 'preparation';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, actualiser) => AlertDialog(
+          title: Text(tr('Phase de la saison')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                value: saisonId,
+                decoration: InputDecoration(labelText: tr('Saison')),
+                items: _saisons.map((s) => DropdownMenuItem(
+                  value: s['id'].toString(),
+                  child: Text(s['nom']?.toString() ?? ''),
+                )).toList(),
+                onChanged: (v) {
+                  if (v == null) return;
+                  final saison = _saisons.firstWhere((s) => s['id'].toString() == v);
+                  actualiser(() {
+                    saisonId = v;
+                    phase = saison['phase']?.toString() ?? 'preparation';
+                  });
+                },
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: phase,
+                decoration: InputDecoration(labelText: tr('Phase annuelle')),
+                items: [
+                  DropdownMenuItem(value: 'preparation', child: Text(tr('Préparation'))),
+                  DropdownMenuItem(value: 'competitions_delegations', child: Text(tr('Compétitions des délégations'))),
+                  DropdownMenuItem(value: 'qualifications_nationales', child: Text(tr('Qualifications nationales'))),
+                  DropdownMenuItem(value: 'finales_camp_national', child: Text(tr('Finales du Camp National'))),
+                ],
+                onChanged: (v) { if (v != null) actualiser(() => phase = v); },
+              ),
+              const SizedBox(height: 8),
+              Text(
+                tr('La phase indique l’avancement de la saison. Elle ne détermine pas automatiquement les qualifiés.'),
+                style: const TextStyle(fontSize: 12, color: Colors.black54),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Annuler'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Enregistrer'))),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _action = true);
+    try {
+      await api.changerPhaseCompetitionSaison(saisonId, phase);
+      _message(tr('Phase de saison mise à jour.'));
+      await _charger();
+    } catch (e) {
+      _message(e is ApiException ? e.message : tr('Modification impossible.'));
+    } finally {
+      if (mounted) setState(() => _action = false);
+    }
+  }
+
   Future<void> _archiverSaison() async {
     if (api.role != 'admin_general' || _saisons.isEmpty) return;
     final candidates = _saisons.where((s) => s['statut'] != 'archivee').toList();
@@ -495,6 +576,10 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                   tooltip: tr('Créer une saison'),
                   icon: const Icon(Icons.calendar_month_outlined)),
               if (api.role == 'admin_general')
+                IconButton(onPressed: _action ? null : _changerPhaseSaison,
+                  tooltip: tr('Modifier la phase annuelle'),
+                  icon: const Icon(Icons.timeline_outlined)),
+              if (api.role == 'admin_general')
                 IconButton(onPressed: _action ? null : _archiverSaison,
                   tooltip: tr('Archiver une saison'),
                   icon: const Icon(Icons.archive_outlined)),
@@ -511,7 +596,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
               items: [
                 DropdownMenuItem<String?>(value: null, child: Text(tr('Toutes les saisons'))),
                 ..._saisons.map((s) => DropdownMenuItem<String?>(
-                  value: s['id'].toString(), child: Text(s['nom']?.toString() ?? ''),
+                  value: s['id'].toString(), child: Text('${s['nom'] ?? ''} · ${_libellePhaseSaison(s['phase']?.toString())}'),
                 )),
               ],
               onChanged: (v) { setState(() => _saisonId = v); _charger(); },
