@@ -1095,12 +1095,40 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     });
   });
 
+  // Les rencontres amicales sont confirmées par leur gestionnaire,
+  // sans passer par la validation administrative réservée aux compétitions officielles.
+  app.post('/competitions/:id/football/matchs/:matchId/confirmer-amical', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const { matchId } = z.object({ matchId: z.string().uuid() }).parse(req.params);
+    const competition = await contexteCompetition(id);
+    exigerSaisonModifiable(competition);
+    if (competition.discipline !== 'football' || competition.mode_football !== 'recreatif') {
+      throw httpError(409, 'Cette confirmation est réservée aux rencontres de football récréatif.');
+    }
+    await exigerPerimetre(req, 'competitions.football.gerer', competition);
+    return tx(async (c) => {
+      const row = (await c.query(
+        `UPDATE competition_football_matchs
+         SET statut = 'valide', valide_par = $3, valide_le = now(), modifie_le = now()
+         WHERE id = $1 AND competition_id = $2 AND statut = 'soumis'
+         RETURNING id, score_domicile, score_exterieur, statut, valide_le`,
+        [matchId, id, req.user.sub],
+      )).rows[0];
+      if (!row) throw httpError(409, 'La rencontre amicale doit avoir un score soumis avant confirmation.');
+      await audit(c, req, 'competition.football.score.amical.confirme', 'competition_football_matchs', matchId, {
+        score_domicile: row.score_domicile, score_exterieur: row.score_exterieur,
+      });
+      return row;
+    });
+  });
+
   app.post('/admin/competitions/:id/football/matchs/:matchId/valider', { preHandler: adminG }, async (req) => {
     const { id } = idSchema.parse(req.params);
     const { matchId } = z.object({ matchId: z.string().uuid() }).parse(req.params);
     const competition = await contexteCompetition(id);
     exigerSaisonModifiable(competition);
     if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
+    if (competition.mode_football === 'recreatif') throw httpError(409, 'Les rencontres récréatives sont confirmées par leur gestionnaire, sans homologation administrative.');
     return tx(async (c) => {
       const row = (await c.query(
         `UPDATE competition_football_matchs
@@ -1121,6 +1149,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const competition = await contexteCompetition(id);
     exigerSaisonModifiable(competition);
     if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
+    if (competition.mode_football === 'recreatif') throw httpError(409, 'La contestation administrative est réservée aux compétitions officielles.');
     const b = z.object({ motif: z.string().trim().min(5).max(1000) }).parse(req.body ?? {});
     return tx(async (c) => {
       const row = (await c.query(
