@@ -23,6 +23,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
   var _competitions = <Map<String, dynamic>>[];
   var _delegations = <Map<String, dynamic>>[];
   var _evenementsLies = <Map<String, String>>[];
+  var _campsNationaux = <Map<String, dynamic>>[];
   String? _saisonId;
   String? _discipline;
   String? _evenementId;
@@ -42,6 +43,14 @@ class _PageCompetitionsState extends State<PageCompetitions> {
     if (mounted) setState(() { _chargement = true; _erreur = false; });
     try {
       final saisons = await api.fetchCompetitionSaisons();
+      var campsNationaux = <Map<String, dynamic>>[];
+      try {
+        campsNationaux = (await api.fetchEvenements())
+            .where((evenement) => evenement['est_kairos'] == true)
+            .toList();
+      } catch (_) {
+        // La liste des camps est facultative pour consulter les compétitions.
+      }
       final toutesCompetitions = await api.fetchCompetitions(
         saisonId: _saisonId,
         discipline: _discipline,
@@ -79,6 +88,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
         _saisons = saisons;
         _competitions = competitions;
         _evenementsLies = evenements;
+        _campsNationaux = campsNationaux;
         _evenementId = evenementSelectionne;
         _delegations = delegations;
         _chargement = false;
@@ -211,6 +221,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
     final description = TextEditingController();
     var saisonId = _saisons.first['id'].toString();
     var discipline = 'quiz_biblique';
+    String? evenementId;
     final delegationsResponsable = _delegations.where((d) => d['est_responsable'] == true).toList();
     String? delegationId = delegationsResponsable.isNotEmpty
         ? delegationsResponsable.first['id'].toString()
@@ -238,7 +249,28 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                   )).toList(),
                   onChanged: (v) { if (v != null) rafraichir(() => saisonId = v); },
                 ),
-                if (delegationsResponsable.isNotEmpty) ...[
+                if (api.role == 'admin_general' && _campsNationaux.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String?>(
+                    value: evenementId,
+                    decoration: InputDecoration(labelText: tr('Rattacher au Camp National')),
+                    items: [
+                      DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text(tr('Compétition indépendante')),
+                      ),
+                      ..._campsNationaux.map((camp) => DropdownMenuItem<String?>(
+                        value: camp['id']?.toString(),
+                        child: Text(camp['nom']?.toString() ?? ''),
+                      )),
+                    ],
+                    onChanged: (v) => rafraichir(() {
+                      evenementId = v;
+                      if (v != null) delegationId = null;
+                    }),
+                  ),
+                ],
+                if (delegationsResponsable.isNotEmpty && evenementId == null) ...[
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String?>(
                     value: delegationId,
@@ -297,7 +329,13 @@ class _PageCompetitionsState extends State<PageCompetitions> {
         'discipline': discipline,
         'statut': 'ouverte',
       };
-      if (delegationId != null) {
+      if (evenementId != null) {
+        await api.creerCompetition({
+          ...donnees,
+          'portee': 'activite',
+          'evenement_id': evenementId,
+        });
+      } else if (delegationId != null) {
         await api.creerCompetitionDelegation(
           delegationId: delegationId!,
           donnees: donnees,
