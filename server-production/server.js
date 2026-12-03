@@ -16340,6 +16340,14 @@ try {
     CONSTRAINT ck_competition_saison_dates CHECK (date_fin >= date_debut)
   )`);
   await q(`CREATE UNIQUE INDEX IF NOT EXISTS ux_competition_saison_nom ON competition_saisons (lower(nom))`);
+  // Phase annuelle : migration additive et rejouable au démarrage.
+  await q(`ALTER TABLE competition_saisons
+    ADD COLUMN IF NOT EXISTS phase text NOT NULL DEFAULT 'preparation'`);
+  await q(`ALTER TABLE competition_saisons
+    DROP CONSTRAINT IF EXISTS ck_competition_saison_phase`);
+  await q(`ALTER TABLE competition_saisons
+    ADD CONSTRAINT ck_competition_saison_phase
+    CHECK (phase IN ('preparation','competitions_delegations','qualifications_nationales','finales_camp_national'))`);
   await q(`CREATE TABLE IF NOT EXISTS competitions (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(), saison_id uuid NOT NULL REFERENCES competition_saisons(id) ON DELETE RESTRICT,
     titre text NOT NULL CHECK (length(trim(titre)) BETWEEN 3 AND 160), description text NOT NULL DEFAULT '',
