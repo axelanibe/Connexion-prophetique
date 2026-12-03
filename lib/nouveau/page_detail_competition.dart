@@ -640,12 +640,6 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                     if (tentative['statut_contestation'] == 'en_attente')
                       const Text('Contestation en attente de décision.',
                         style: TextStyle(color: Colors.deepOrange)),
-                    if (tentative['statut'] == 'soumise' && tentative['contestation_id'] == null)
-                      Align(alignment: Alignment.centerRight, child: TextButton.icon(
-                        onPressed: _action ? null : () => _traiterContestationQuiz(tentative, 'acceptee'),
-                        icon: const Icon(Icons.edit_note),
-                        label: const Text('Corriger le résultat'),
-                      )),
                     if (tentative['statut_contestation'] == 'en_attente')
                       Wrap(alignment: WrapAlignment.end, children: [
                         TextButton(
