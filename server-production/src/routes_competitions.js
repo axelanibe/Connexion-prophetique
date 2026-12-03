@@ -1273,6 +1273,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
       saison_id: filtre.saison_id ?? null,
       discipline: filtre.discipline ?? null,
       delegation_id: filtre.delegation_id ?? null,
+      evenement_id: filtre.evenement_id ?? null,
       classements,
     };
   });
