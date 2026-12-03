@@ -80,7 +80,7 @@ test('API finales Camp National : synthèse des épreuves et résultats sans dup
     rencontres_validees: 4,
   });
   assert.equal(response.json().epreuves.length, 2);
-  assert.ok(requetes.some(({ sql, params }) => sql.includes('competition_inscriptions') && params[0] === quizId));
+  assert.ok(requetes.some(({ sql, params }) => sql.includes('competition_inscriptions') && params[0] === evenementId));
   assert.ok(requetes.some(({ sql }) => sql.includes('competition_quiz_tentatives')));
   assert.ok(requetes.some(({ sql }) => sql.includes('competition_football_matchs')));
   assert.ok(!requetes.some(({ sql }) => /\b(inscriptions|paiements|badges|presences)\b/.test(sql)
