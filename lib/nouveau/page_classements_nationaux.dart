@@ -39,13 +39,17 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
       final resultatsFiltres = await Future.wait([
         api.fetchCompetitionDelegations(),
         api.fetchCompetitionSaisons(),
-        api.fetchEvenements(),
       ]);
       final delegations = resultatsFiltres[0];
       final saisons = resultatsFiltres[1];
-      final evenementsKairos = resultatsFiltres[2]
-          .where((e) => e['est_kairos'] == true)
-          .toList();
+      var evenementsKairos = <Map<String, dynamic>>[];
+      try {
+        evenementsKairos = (await api.fetchEvenements())
+            .where((e) => e['est_kairos'] == true)
+            .toList();
+      } catch (_) {
+        // Le filtre événementiel est facultatif : les palmarès restent consultables.
+      }
       final delegationId = delegations.any(
         (d) => d['id']?.toString() == _delegationId,
       ) ? _delegationId : 'toutes';
