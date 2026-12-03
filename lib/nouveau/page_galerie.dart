@@ -102,7 +102,7 @@ class BadgeCampVisuel extends StatelessWidget {
   final Member? membre;
 
   String _date(DateTime d) =>
-      '\${d.day.toString().padLeft(2, '0')}/\${d.month.toString().padLeft(2, '0')}/\${d.year}';
+      '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 
   @override
   Widget build(BuildContext context) {
@@ -124,7 +124,7 @@ class BadgeCampVisuel extends StatelessWidget {
       if (inscription.age != null)
         _LigneBadge(
           icone: Icons.cake_outlined,
-          texte: 'Âge : \${inscription.age} ans',
+          texte: 'Âge : ${inscription.age} ans',
         ),
       if (inscription.niveauEtude.isNotEmpty)
         _LigneBadge(
