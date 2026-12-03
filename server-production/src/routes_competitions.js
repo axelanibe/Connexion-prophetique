@@ -365,8 +365,16 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
       throw httpError(409, 'Le statut est verrouillé pendant ou après l’homologation nationale. Faites d’abord statuer l’administration générale.');
     }
     const row = await tx(async (c) => {
-      await verrouillerCompetitionModifiable(c, id);
-      const updated = (await c.query('UPDATE competitions SET statut = $2, compte_classement_national = false, modifie_le = now() WHERE id = $1 RETURNING id, statut, statut_homologation, compte_classement_national', [id, b.statut])).rows[0];
+      const verrou = await verrouillerCompetitionModifiable(c, id);
+      if (['terminee', 'annulee'].includes(verrou.competition_statut)
+        && b.statut !== verrou.competition_statut) {
+        throw httpError(409, 'Une compétition terminée ou annulée est définitive : son statut ne peut plus être réouvert ou modifié.');
+      }
+      const updated = (await c.query(
+        'UPDATE competitions SET statut = $2, compte_classement_national = false, modifie_le = now() WHERE id = $1 AND statut = $3 RETURNING id, statut, statut_homologation, compte_classement_national',
+        [id, b.statut, verrou.competition_statut],
+      )).rows[0];
+      if (!updated) throw httpError(409, 'Le statut de la compétition a changé. Rechargez la fiche avant de réessayer.');
       await audit(c, req, 'competition.statut.modifie', 'competitions', id, { statut: b.statut });
       return updated;
     });
