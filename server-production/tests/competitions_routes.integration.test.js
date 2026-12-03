@@ -1135,6 +1135,9 @@ test('API palmarès national : filtre les résultats homologués par événement
   const requetes = [];
   const app = creerApi(async (sql, params = []) => {
     requetes.push({ sql, params });
+    if (sql.includes('SELECT id, est_kairos FROM evenements')) {
+      return { rows: [{ id: evenementId, est_kairos: true }] };
+    }
     return { rows: [] };
   }, { user: utilisateurAdmin });
   t.after(() => app.close());
@@ -1150,6 +1153,30 @@ test('API palmarès national : filtre les résultats homologués par événement
     quiz_biblique: [],
     football: [],
   });
-  assert.ok(requetes[0].sql.includes('c.evenement_id = $1'));
+  assert.ok(requetes[0].sql.includes('SELECT id, est_kairos FROM evenements'));
+  assert.deepEqual(requetes[0].params, [evenementId]);
+  assert.ok(requetes[1].sql.includes('c.evenement_id = $1'));
+  assert.deepEqual(requetes[1].params, [evenementId]);
+});
+
+test('API palmarès national : refuse de filtrer sur une activité ordinaire', async (t) => {
+  const evenementId = '99999999-9999-4999-8999-999999999996';
+  const requetes = [];
+  const app = creerApi(async (sql, params = []) => {
+    requetes.push({ sql, params });
+    if (sql.includes('SELECT id, est_kairos FROM evenements')) {
+      return { rows: [{ id: evenementId, est_kairos: false }] };
+    }
+    throw new Error('Aucune requête de classement ne doit être exécutée.');
+  }, { user: utilisateurAdmin });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'GET',
+    url: `/classements-nationaux?evenement_id=${evenementId}`,
+  });
+
+  assert.equal(response.statusCode, 404);
+  assert.equal(requetes.length, 1);
   assert.deepEqual(requetes[0].params, [evenementId]);
 });
