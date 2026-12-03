@@ -1543,3 +1543,40 @@ test('API quiz : l’acceptation d’une contestation impose un score corrigé b
   assert.equal(response.json().score_corrige, 18);
   assert.ok(operations.some((x) => x.sql.includes('UPDATE competition_quiz_contestations')));
 });
+
+
+test('API Camp National : refuse une finale de football en mode récréatif', async (t) => {
+  const evenementId = '99999999-9999-4999-8999-999999999997';
+  let transactions = 0;
+  const q = async (sql) => {
+    if (sql.includes('SELECT id FROM competition_saisons')) return { rows: [{ id: saisonId }] };
+    if (sql.includes('SELECT id, etablissement_id, est_kairos FROM evenements')) {
+      return { rows: [{ id: evenementId, etablissement_id: null, est_kairos: true }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => {
+    transactions += 1;
+    return operation({ query: async () => ({ rows: [] }) });
+  };
+  const app = creerApi(q, { user: utilisateurAdmin, tx });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'POST',
+    url: '/competitions',
+    payload: {
+      saison_id: saisonId,
+      titre: 'Finale football Kairos',
+      discipline: 'football',
+      mode_football: 'recreatif',
+      portee: 'activite',
+      evenement_id: evenementId,
+      statut: 'ouverte',
+    },
+  });
+
+  assert.equal(response.statusCode, 400);
+  assert.match(response.json().message, /finale de football du Camp National/i);
+  assert.equal(transactions, 0);
+});
