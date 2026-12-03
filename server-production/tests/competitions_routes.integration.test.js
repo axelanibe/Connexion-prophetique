@@ -237,6 +237,9 @@ test('API finales Camp National : rattache une épreuve à l’événement exist
   const tx = async (operation) => operation({
     query: async (sql, params = []) => {
       requetes.push({ sql, params });
+      if (sql.includes('SELECT id, statut FROM competition_saisons') && sql.includes('FOR UPDATE')) {
+        return { rows: [{ id: saisonId, statut: 'ouverte' }] };
+      }
       if (sql.includes('INSERT INTO competitions')) return { rows: [competitionCreee] };
       throw new Error(`Requête transactionnelle inattendue : ${sql}`);
     },
@@ -263,6 +266,47 @@ test('API finales Camp National : rattache une épreuve à l’événement exist
   assert.equal(response.json().evenement_id, evenementId);
   assert.ok(requetes.some(({ sql, params }) =>
     sql.includes('INSERT INTO competitions') && params.includes(evenementId)));
+});
+
+test('API compétitions : refuse la création si la saison est archivée entre le contrôle initial et la transaction', async (t) => {
+  let insertionEffectuee = false;
+  const requetes = [];
+  const q = async (sql, params = []) => {
+    requetes.push({ sql, params });
+    if (sql.includes('SELECT id FROM competition_saisons')) {
+      return { rows: [{ id: saisonId }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({
+    query: async (sql, params = []) => {
+      requetes.push({ sql, params });
+      if (sql.includes('SELECT id, statut FROM competition_saisons') && sql.includes('FOR UPDATE')) {
+        return { rows: [{ id: saisonId, statut: 'archivee' }] };
+      }
+      if (sql.includes('INSERT INTO competitions')) insertionEffectuee = true;
+      throw new Error(`Requête transactionnelle inattendue : ${sql}`);
+    },
+  });
+  const app = creerApi(q, { user: utilisateurAdmin, tx });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'POST',
+    url: '/competitions',
+    payload: {
+      saison_id: saisonId,
+      titre: 'Compétition tardive',
+      discipline: 'quiz_biblique',
+      portee: 'structure',
+      statut: 'ouverte',
+    },
+  });
+
+  assert.equal(response.statusCode, 409);
+  assert.match(response.json().message, /saison vient d’être clôturée ou archivée/i);
+  assert.equal(insertionEffectuee, false);
+  assert.ok(requetes.some(({ sql }) => sql.includes('FOR UPDATE')));
 });
 
 test('API finales Camp National : refuse la création sans nomination sur l’événement', async (t) => {
