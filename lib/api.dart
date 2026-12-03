@@ -3232,11 +3232,13 @@ class ApiClient {
     String? discipline,
     String? statut,
     String? delegationId,
+    String? evenementId,
   }) {
     final filtres = <String, String>{
       if (saisonId != null && saisonId.isNotEmpty) 'saison_id': saisonId,
       if (discipline != null && discipline.isNotEmpty) 'discipline': discipline,
       if (delegationId != null && delegationId.isNotEmpty) 'delegation_id': delegationId,
+      if (evenementId != null && evenementId.isNotEmpty) 'evenement_id': evenementId,
       if (statut != null && statut.isNotEmpty) 'statut': statut,
     };
     final query = filtres.entries
