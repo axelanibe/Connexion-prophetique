@@ -1592,6 +1592,31 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     }
 
     const row = await tx(async (db) => {
+      // Verrouille la saison et la compétition dans la même transaction
+      // que l'écriture : une archive ou une déshomologation concurrente
+      // ne peut pas passer entre le contrôle initial et l'insertion.
+      const contexteVerrouille = (await db.query(
+        `SELECT s.statut AS saison_statut, c.statut, c.statut_homologation,
+           c.compte_classement_national, c.discipline, c.mode_football
+         FROM competition_saisons s
+         JOIN competitions c ON c.saison_id = s.id
+         WHERE s.id = $1 AND c.id = $2
+         FOR UPDATE OF s, c`,
+        [saisonId, b.competition_id],
+      )).rows[0];
+      if (!contexteVerrouille) throw httpError(404, 'Compétition introuvable dans cette saison.');
+      if (contexteVerrouille.saison_statut === 'archivee') {
+        throw httpError(409, 'Cette saison est archivée : aucune décision de qualification ne peut être ajoutée.');
+      }
+      if (
+        contexteVerrouille.statut !== 'terminee'
+        || contexteVerrouille.statut_homologation !== 'homologuee'
+        || !contexteVerrouille.compte_classement_national
+        || contexteVerrouille.discipline !== competition.discipline
+        || (contexteVerrouille.discipline === 'football' && contexteVerrouille.mode_football !== 'competitif')
+      ) {
+        throw httpError(409, 'La compétition a changé d’état : vérifiez à nouveau son homologation avant la décision.');
+      }
       const created = (await db.query(
         `INSERT INTO competition_qualifications
          (saison_id, competition_id, discipline, cible_type, membre_id, equipe_id, decision, motif, decide_par)
