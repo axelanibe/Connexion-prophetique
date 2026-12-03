@@ -12,6 +12,7 @@ const migrations = [
   path.join(dossier, '..', 'migrations', '20261202_jeux_competitions.sql'),
   path.join(dossier, '..', 'migrations', '20261203_competitions_delegations.sql'),
   path.join(dossier, '..', 'migrations', '20261204_competitions_football.sql'),
+  path.join(dossier, '..', 'migrations', '20261205_competitions_phases_saison.sql'),
 ];
 
 test('Migrations Jeux & Compétitions : application, rejeu et intégrité PostgreSQL', {
