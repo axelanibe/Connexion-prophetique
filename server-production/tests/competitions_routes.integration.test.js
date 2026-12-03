@@ -1364,3 +1364,64 @@ test('Classement national : exclut explicitement le football récréatif', async
   assert.match(requete, /c\.mode_football = 'competitif'/);
   assert.match(requete, /c\.discipline <> 'football'/);
 });
+
+
+test('API football récréatif : le gestionnaire confirme directement un score amical soumis', async (t) => {
+  let update;
+  const q = async (sql) => {
+    if (sql.includes('SELECT c.id, c.portee, c.etablissement_id, c.evenement_id, c.delegation_id')) {
+      return { rows: [{
+        id: footballId, discipline: 'football', mode_football: 'recreatif',
+        statut: 'en_cours', delegation_id: delegationId, saison_statut: 'ouverte',
+      }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({ query: async (sql, params) => {
+    update = { sql, params };
+    return { rows: [{
+      id: matchId, score_domicile: 2, score_exterieur: 2,
+      statut: 'valide', valide_le: new Date().toISOString(),
+    }] };
+  } });
+  const app = creerApi(q, { tx, user: utilisateurAdmin });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/competitions/${footballId}/football/matchs/${matchId}/confirmer-amical`,
+  });
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().statut, 'valide');
+  assert.match(update.sql, /statut = 'soumis'/);
+  assert.deepEqual(update.params, [matchId, footballId, utilisateurAdmin.sub]);
+});
+
+test('API football récréatif : refuse la validation administrative des scores', async (t) => {
+  let ecritures = 0;
+  const q = async (sql) => {
+    if (sql.includes('SELECT c.id, c.portee, c.etablissement_id, c.evenement_id, c.delegation_id')) {
+      return { rows: [{
+        id: footballId, discipline: 'football', mode_football: 'recreatif',
+        statut: 'en_cours', delegation_id: delegationId, saison_statut: 'ouverte',
+      }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({ query: async () => {
+    ecritures += 1;
+    return { rows: [] };
+  } });
+  const app = creerApi(q, { tx, user: utilisateurAdmin });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/admin/competitions/${footballId}/football/matchs/${matchId}/valider`,
+  });
+
+  assert.equal(response.statusCode, 409);
+  assert.match(response.json().message, /rencontres récréatives/i);
+  assert.equal(ecritures, 0);
+});
