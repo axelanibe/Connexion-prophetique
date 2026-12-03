@@ -765,6 +765,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
         .where((c) => c['statut'] == 'terminee' && c['statut_homologation'] == 'homologuee' &&
           ['quiz_biblique', 'football'].contains(c['discipline'])).toList();
       if (competitions.isNotEmpty) competitionId = competitions.first['id'].toString();
+      chargement = false;
       await showDialog<void>(
         context: context,
         builder: (dialogContext) => StatefulBuilder(
@@ -840,6 +841,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                       ),
                       const SizedBox(height: 12),
                       TextField(controller: motif, minLines: 3, maxLines: 5, enabled: !enregistrement,
+                        onChanged: (_) => actualiser(() {}),
                         decoration: InputDecoration(labelText: tr('Motif obligatoire'), hintText: tr('Précisez la justification de la décision.'), border: const OutlineInputBorder())),
                       const SizedBox(height: 8),
                       Text(tr('La décision est manuelle et historisée. Aucun quota ni classement automatique n’est appliqué.'), style: Theme.of(dialogContext).textTheme.bodySmall),
