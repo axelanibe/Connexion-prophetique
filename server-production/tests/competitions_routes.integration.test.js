@@ -595,3 +595,37 @@ test('API homologation : refuse une seconde soumission concurrente', async (t) =
   assert.match(update.sql, /statut = 'terminee'/);
   assert.match(update.sql, /statut_homologation NOT IN \('en_attente', 'homologuee'\)/);
 });
+
+
+test('API football : retourne 404 si la modification du joueur ne met aucune ligne à jour', async (t) => {
+  const joueurId = '99999999-9999-4999-8999-999999999993';
+  const operations = [];
+  const q = async (sql) => {
+    if (sql.includes('SELECT id, portee, etablissement_id, evenement_id, delegation_id, discipline')) {
+      return { rows: [{ id: footballId, discipline: 'football', statut: 'en_cours', delegation_id: delegationId }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({ query: async (sql, params) => {
+    operations.push({ sql, params });
+    if (sql.includes('SELECT id, membre_id FROM competition_football_joueurs')) {
+      return { rows: [{ id: joueurId, membre_id: '99999999-9999-4999-8999-999999999994' }] };
+    }
+    if (sql.includes('SELECT 1 FROM competition_football_feuilles_match')) return { rows: [] };
+    if (sql.includes('SELECT id FROM competition_football_joueurs')) return { rows: [] };
+    if (sql.includes('UPDATE competition_football_joueurs')) return { rows: [] };
+    throw new Error(`Requête inattendue dans la transaction : ${sql}`);
+  } });
+  const app = creerApi(q, { tx, user: utilisateurAdmin });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'PATCH',
+    url: `/competitions/${footballId}/football/equipes/${equipeA}/joueurs/${joueurId}`,
+    payload: { numero: 12, poste: 'Défenseur' },
+  });
+
+  assert.equal(response.statusCode, 404);
+  assert.match(response.json().message, /Joueur introuvable dans cette compétition/);
+  assert.equal(operations.some(({ sql }) => sql.includes('competition.audit')), false);
+});
