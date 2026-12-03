@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:connexion_prophetique/nouveau/modeles_parole.dart';
-import 'package:connexion_prophetique/nouveau/page_lecteur_parole.dart';
 import 'package:connexion_prophetique/nouveau/page_parole.dart';
 import 'package:connexion_prophetique/nouveau/service_parole.dart';
 
@@ -32,9 +31,8 @@ AudioParoleVivante _audioTest(
     );
 
 class _FauxServiceParole implements ServiceParoleVivante {
-  _FauxServiceParole({this.vide = false, this.admin = false});
+  _FauxServiceParole({this.vide = false});
   final bool vide;
-  final bool admin;
 
   final _pisteControleur = StreamController<AudioParoleVivante?>.broadcast();
   final _lectureControleur = StreamController<bool>.broadcast();
@@ -88,7 +86,7 @@ class _FauxServiceParole implements ServiceParoleVivante {
       vide ? const [] : List.unmodifiable(_selections);
 
   @override
-  bool get estAdminGeneral => admin;
+  bool get estAdminGeneral => false;
 
   @override
   AudioParoleVivante? get pisteCourante => _piste;
