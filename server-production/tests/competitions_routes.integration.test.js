@@ -31,7 +31,7 @@ function creerApi(q, options = {}) {
     adminG: authentifier,
     httpError,
     audit: async () => {},
-    exigerNomination: async () => {},
+    exigerNomination: options.exigerNomination ?? (async () => {}),
   });
   return app;
 }
@@ -88,6 +88,50 @@ test('API finales Camp National : rattache une épreuve à l’événement exist
   assert.equal(response.json().evenement_id, evenementId);
   assert.ok(requetes.some(({ sql, params }) =>
     sql.includes('INSERT INTO competitions') && params.includes(evenementId)));
+});
+
+test('API finales Camp National : refuse la création sans nomination sur l’événement', async (t) => {
+  const evenementId = '99999999-9999-4999-8999-999999999999';
+  let insertionEffectuee = false;
+  const q = async (sql) => {
+    if (sql.includes('SELECT id FROM competition_saisons')) return { rows: [{ id: saisonId }] };
+    if (sql.includes('SELECT id, etablissement_id FROM evenements')) {
+      return { rows: [{ id: evenementId, etablissement_id: null }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({
+    query: async (sql) => {
+      if (sql.includes('INSERT INTO competitions')) insertionEffectuee = true;
+      throw new Error(`Aucune écriture ne doit être exécutée : ${sql}`);
+    },
+  });
+  const app = creerApi(q, {
+    user: { sub: 'membre-sans-nomination', mid: utilisateurAdmin.mid, role: 'membre' },
+    tx,
+    exigerNomination: async (_req, permission, contexte) => {
+      assert.equal(permission, 'competitions.creer');
+      assert.equal(contexte.evenementId, evenementId);
+      throw Object.assign(new Error('Nomination insuffisante.'), { statusCode: 403 });
+    },
+  });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'POST',
+    url: '/competitions',
+    payload: {
+      saison_id: saisonId,
+      titre: 'Finale quiz biblique',
+      discipline: 'quiz_biblique',
+      portee: 'activite',
+      evenement_id: evenementId,
+      statut: 'ouverte',
+    },
+  });
+
+  assert.equal(response.statusCode, 403);
+  assert.equal(insertionEffectuee, false);
 });
 
 test('API finales Camp National : refuse une portée activité sans événement', async (t) => {
