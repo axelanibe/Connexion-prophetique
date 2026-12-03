@@ -636,7 +636,8 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
       numero: z.number().int().min(1).max(99),
       poste: z.string().trim().max(40).optional().nullable(),
     }).parse(req.body ?? {});
-    return tx(async (c) => {
+    try {
+      return await tx(async (c) => {
       const joueur = (await c.query(
         `SELECT id, membre_id FROM competition_football_joueurs
          WHERE id = $1 AND competition_id = $2 AND equipe_id = $3 AND actif = true
@@ -674,7 +675,13 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
         numero: row.numero, poste: row.poste,
       });
       return row;
-    });
+      });
+    } catch (error) {
+      if (error?.code === '23505' && error?.constraint === 'ux_competition_football_numero_actif') {
+        throw httpError(409, 'Ce numéro de maillot est déjà utilisé dans cette équipe.');
+      }
+      throw error;
+    }
   });
 
   // Retrait logique : l'historique des feuilles et statistiques reste conservé.
