@@ -5,10 +5,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const dossier = path.dirname(fileURLToPath(import.meta.url));
-const routes = fs.readFileSync(
-  path.join(dossier, '..', 'src', 'routes_competitions.js'),
-  'utf8',
-);
+// Les déclarations sont désormais réparties par domaine. On agrège les
+// modules pour conserver les contrôles statiques de sécurité existants.
+const routes = [
+  'routes_competitions_core.js',
+  'routes_competitions_quiz.js',
+  'routes_competitions_football.js',
+]
+  .map((fichier) => fs.readFileSync(path.join(dossier, '..', 'src', fichier), 'utf8'))
+  .join('\n');
 const serverSchema = fs.readFileSync(
   path.join(dossier, '..', 'server.js'),
   'utf8',
