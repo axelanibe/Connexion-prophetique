@@ -12,6 +12,7 @@ const equipeA = '55555555-5555-4555-8555-555555555555';
 const equipeB = '66666666-6666-4666-8666-666666666666';
 const matchId = '88888888-8888-4888-8888-888888888888';
 const utilisateurAdmin = { sub: 'admin-test', mid: '77777777-7777-4777-8777-777777777777', role: 'admin_general' };
+const utilisateurMembre = { sub: 'membre-test', mid: '77777777-7777-4777-8777-777777777777', role: 'membre' };
 
 function creerApi(q, options = {}) {
   const app = Fastify();
@@ -1494,6 +1495,7 @@ test('API quiz : refuse une contestation sans motif suffisamment précis', async
 });
 
 test('API quiz : l’acceptation d’une contestation impose un score corrigé borné par le total', async (t) => {
+  const tentativeId = '99999999-9999-4999-8999-999999999991';
   const operations = [];
   const contestationId = '99999999-9999-4999-8999-999999999993';
   const q = async (sql) => {
