@@ -752,3 +752,50 @@ test('API saisons : refuse un statut d’archivage inconnu', async (t) => {
 
   assert.equal(response.statusCode, 400);
 });
+
+
+test('API saisons : fait progresser le cycle annuel jusqu’aux finales du Camp National', async (t) => {
+  let requete;
+  const tx = async (operation) => operation({
+    query: async (sql, params = []) => {
+      requete = { sql, params };
+      return { rows: [{
+        id: saisonId,
+        nom: 'Saison 2027',
+        statut: 'ouverte',
+        phase: 'finales_camp_national',
+      }] };
+    },
+  });
+  const app = creerApi(async () => ({ rows: [] }), { user: utilisateurAdmin, tx });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'PATCH',
+    url: `/competitions/saisons/${saisonId}/phase`,
+    payload: { phase: 'finales_camp_national' },
+  });
+
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.json(), {
+    id: saisonId,
+    nom: 'Saison 2027',
+    statut: 'ouverte',
+    phase: 'finales_camp_national',
+  });
+  assert.match(requete.sql, /UPDATE competition_saisons SET phase = \$2/);
+  assert.deepEqual(requete.params, [saisonId, 'finales_camp_national']);
+});
+
+test('API saisons : refuse une phase annuelle non définie', async (t) => {
+  const app = creerApi(async () => ({ rows: [] }), { user: utilisateurAdmin });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'PATCH',
+    url: `/competitions/saisons/${saisonId}/phase`,
+    payload: { phase: 'demi_finales' },
+  });
+
+  assert.equal(response.statusCode, 400);
+});
