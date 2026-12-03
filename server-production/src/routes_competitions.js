@@ -1502,10 +1502,14 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     if (!saison) throw httpError(404, 'Saison introuvable.');
     return (await q(
       `SELECT q.id, q.saison_id, q.competition_id, c.titre AS competition,
-         q.discipline, q.cible_type, q.membre_id, q.equipe_id,
+         q.discipline, q.cible_type, q.membre_id, m.nom_complet AS membre,
+         q.equipe_id, e.nom AS equipe,
          q.decision, q.motif, q.decide_par, q.decide_le
        FROM competition_qualifications q
        JOIN competitions c ON c.id = q.competition_id
+       LEFT JOIN membres m ON m.id = q.membre_id
+       LEFT JOIN competition_football_equipes e
+         ON e.id = q.equipe_id AND e.competition_id = q.competition_id
        WHERE q.saison_id = $1
        ORDER BY q.decide_le DESC, q.id DESC`,
       [id],
