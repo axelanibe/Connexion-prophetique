@@ -29,6 +29,7 @@ Cette tranche branche les premières fonctions de gestion du module dans l'API F
 | GET | `/competitions/saisons` | Utilisateur authentifié |
 | POST | `/competitions/saisons` | Administrateur général |
 | PATCH | `/competitions/saisons/:id/statut` | Administrateur général |
+| PATCH | `/competitions/saisons/:id/phase` | Administrateur général |
 | GET | `/competitions` | Utilisateur authentifié |
 | GET | `/competitions/:id` | Utilisateur authentifié |
 | POST | `/competitions` | Responsable nommé dans le périmètre |
@@ -59,7 +60,7 @@ Les établissements ne sont pas assimilés automatiquement à des délégations 
 
 ## Modèle initial
 
-- `competition_saisons` : saisons nationales / annuelles.
+- `competition_saisons` : saisons nationales / annuelles, avec phase de progression.
 - `competitions` : épreuves locales ou nationales, discipline et portée.
 - `competition_inscriptions` : inscriptions individuelles.
 - `competition_homologations` : historique des décisions.
@@ -100,7 +101,8 @@ Il n'existe volontairement aucun score global combinant quiz et football. Les r�
 - L'écran de détail permet au responsable de démarrer/clôturer son épreuve et de soumettre le dossier terminé ; l'administrateur général peut homologuer ou refuser avec motif.
 - La gestion avancée des compositions, feuilles de match, événements de match et statistiques individuelles de football reste à développer.
 - L'administration du questionnaire permet d'ajouter, modifier, publier/dépublier et supprimer une question avant la première tentative. Le questionnaire est verrouillé dès qu'une tentative commence ; la correction manuelle d'une tentative et les contestations de résultats de quiz restent à développer.
-- Les règles de qualification, les phases finales et les éventuels critères additionnels de départage doivent être définis avant leur implémentation.
+- Le cycle annuel est maintenant modélisé en quatre phases administrables : préparation, compétitions des délégations, qualifications nationales et finales du Camp National. La phase décrit l'avancement de la saison ; elle ne qualifie aucun participant à elle seule.
+- Le Camp National est la finale annuelle du parcours. Les critères de qualification, les quotas par délégation, les éventuels repêchages et les règles de départage restent à formaliser avant toute sélection automatique. Les compétitions homologuées sont la seule source autorisée pour les résultats officiels, mais aucun barème de points ni cumul interdisciplinaire n'est activé sans règle approuvée.
 - Le référentiel des délégations est distinct des établissements ; aucun établissement n'est converti automatiquement en délégation.
 
 ## Archives des saisons
