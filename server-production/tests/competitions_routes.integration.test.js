@@ -36,6 +36,36 @@ function creerApi(q, options = {}) {
   return app;
 }
 
+test('API finales Camp National : filtre les épreuves par événement', async (t) => {
+  const evenementId = '99999999-9999-4999-8999-999999999999';
+  let requeteListe;
+  const q = async (sql, params = []) => {
+    if (sql.includes('FROM competitions c JOIN competition_saisons s')) {
+      requeteListe = { sql, params };
+      return { rows: [{
+        id: quizId,
+        titre: 'Finale quiz biblique',
+        portee: 'activite',
+        evenement_id: evenementId,
+      }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const app = creerApi(q, { user: utilisateurAdmin });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'GET',
+    url: `/competitions?evenement_id=${evenementId}`,
+  });
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().length, 1);
+  assert.equal(response.json()[0].evenement_id, evenementId);
+  assert.ok(requeteListe.sql.includes('c.evenement_id = $1'));
+  assert.deepEqual(requeteListe.params, [evenementId]);
+});
+
 test('API finales Camp National : rattache une épreuve à l’événement existant', async (t) => {
   const evenementId = '99999999-9999-4999-8999-999999999999';
   const competitionCreee = {
