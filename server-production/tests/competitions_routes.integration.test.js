@@ -1625,3 +1625,109 @@ test('API football : les statistiques individuelles ne comptent que les rencontr
   assert.match(requeteStats.sql, /mf\.statut = 'valide'/);
   assert.deepEqual(requeteStats.params, [footballId, joueurId]);
 });
+
+
+test('API saisons : refuse l’archivage avec une tentative de quiz en cours', async (t) => {
+  const requetes = [];
+  const tx = async (operation) => operation({
+    query: async (sql) => {
+      requetes.push(sql);
+      if (sql.includes('SELECT id, nom, statut FROM competition_saisons')) {
+        return { rows: [{ id: saisonId, nom: 'Saison 2027', statut: 'cloturee' }] };
+      }
+      if (sql.includes('count(*) FILTER')) {
+        return { rows: [{ competitions_non_terminees: 0, homologations_en_attente: 0, tentatives_quiz_actives: 1 }] };
+      }
+      throw new Error('Aucune écriture ne doit être exécutée.');
+    },
+  });
+  const app = creerApi(async () => ({ rows: [] }), { user: utilisateurAdmin, tx });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'PATCH', url: `/competitions/saisons/${saisonId}/statut',
+    payload: { statut: 'archivee' },
+  });
+
+  assert.equal(response.statusCode, 409);
+  assert.match(response.json().message, /tentatives de quiz.*en cours/i);
+  assert.equal(requetes.length, 2);
+  assert.match(requetes[1], /competition_quiz_tentatives/);
+});
+
+test('API saisons : refuse l’archivage avec une contestation quiz en attente', async (t) => {
+  const tx = async (operation) => operation({
+    query: async (sql) => {
+      if (sql.includes('SELECT id, nom, statut FROM competition_saisons')) {
+        return { rows: [{ id: saisonId, nom: 'Saison 2027', statut: 'cloturee' }] };
+      }
+      if (sql.includes('count(*) FILTER')) {
+        return { rows: [{ competitions_non_terminees: 0, homologations_en_attente: 0, contestations_quiz_en_attente: 1 }] };
+      }
+      throw new Error('Aucune écriture ne doit être exécutée.');
+    },
+  });
+  const app = creerApi(async () => ({ rows: [] }), { user: utilisateurAdmin, tx });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'PATCH', url: `/competitions/saisons/${saisonId}/statut',
+    payload: { statut: 'archivee' },
+  });
+
+  assert.equal(response.statusCode, 409);
+  assert.match(response.json().message, /contestations de quiz/i);
+});
+
+test('API saisons : refuse l’archivage avec des rencontres football non résolues', async (t) => {
+  const tx = async (operation) => operation({
+    query: async (sql) => {
+      if (sql.includes('SELECT id, nom, statut FROM competition_saisons')) {
+        return { rows: [{ id: saisonId, nom: 'Saison 2027', statut: 'cloturee' }] };
+      }
+      if (sql.includes('count(*) FILTER')) {
+        return { rows: [{ competitions_non_terminees: 0, homologations_en_attente: 0, matchs_football_non_resolus: 2 }] };
+      }
+      throw new Error('Aucune écriture ne doit être exécutée.');
+    },
+  });
+  const app = creerApi(async () => ({ rows: [] }), { user: utilisateurAdmin, tx });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'PATCH', url: `/competitions/saisons/${saisonId}/statut`,
+    payload: { statut: 'archivee' },
+  });
+
+  assert.equal(response.statusCode, 409);
+  assert.match(response.json().message, /rencontres de football.*pas encore validées/i);
+});
+
+test('API quiz : interdit de soumettre une tentative après archivage de la saison', async (t) => {
+  let ecritures = 0;
+  const q = async (sql) => {
+    if (sql.includes('SELECT c.id, c.portee, c.etablissement_id, c.evenement_id, c.delegation_id')) {
+      return { rows: [{
+        id: quizId, discipline: 'quiz_biblique', statut: 'terminee',
+        saison_statut: 'archivee',
+      }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({ query: async () => {
+    ecritures += 1;
+    return { rows: [] };
+  } });
+  const app = creerApi(q, { user: utilisateurMembre, tx });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/competitions/${quizId}/quiz/tentatives/99999999-9999-4999-8999-999999999996/soumettre`,
+    payload: { reponses: {} },
+  });
+
+  assert.equal(response.statusCode, 409);
+  assert.match(response.json().message, /saison est archivée/i);
+  assert.equal(ecritures, 0);
+});
