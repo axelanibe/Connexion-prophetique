@@ -113,6 +113,15 @@ test('Migrations Jeux & Compétitions : application, rejeu et intégrité Postgr
       "INSERT INTO competitions (saison_id, titre, discipline, mode_football, statut) VALUES ($1, 'Tournoi test', 'football', 'competitif', 'ouverte') RETURNING id",
       [saison],
     )).rows[0].id;
+    await assert.rejects(
+      client.query(
+        "INSERT INTO competitions (saison_id, titre, discipline, statut) VALUES ($1, 'Football sans mode', 'football', 'ouverte')",
+        [saison],
+      ),
+      /ck_competitions_mode_football/,
+      'toute épreuve football doit déclarer son mode',
+    );
+
     const recreatif = (await client.query(
       "INSERT INTO competitions (saison_id, titre, discipline, mode_football, statut) VALUES ($1, 'Rencontre amicale', 'football', 'recreatif', 'ouverte') RETURNING id",
       [saison],
