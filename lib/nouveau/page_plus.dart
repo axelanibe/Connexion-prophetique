@@ -51,25 +51,25 @@ class PagePlus extends StatelessWidget {
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w700,
-              color: PaletteNouvelle.bleuNuit,
+              color: CouleursTheme.encre(context),
             ),
           ),
         ),
         for (final e in _entreesPlus)
           ListTile(
-            // Icône comme les lignes de l'Espace structure : trait
-            // fin or #B47B17 sur pastille gris bleu #EEF2F9, 36 px,
-            // bordure #E5E9F0.
+            // Icône comme les lignes de l'Espace structure :
+            // trait fin or sur pastille du thème, 36 px,
+            // bordure du thème.
             leading: Container(
               width: 36,
               height: 36,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: const Color(0xFFEEF2F9),
-                border: Border.all(color: const Color(0xFFE5E9F0)),
+                color: CouleursTheme.pastille(context),
+                border: Border.all(color: CouleursTheme.ligne(context)),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(e.icone, color: const Color(0xFFB47B17), size: 18),
+              child: Icon(e.icone, color: CouleursTheme.orIcone(context), size: 18),
             ),
             title: Text(tr(e.titre)),
             subtitle: e.sousTitre == null ? null : Text(tr(e.sousTitre!)),

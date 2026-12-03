@@ -232,7 +232,7 @@ class BoutonAssistantEntete extends StatelessWidget {
                       color: const Color(0xFFFDF8E8),
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: const Color(0xFFE5E9F0),
+                        color: CouleursTheme.ligne(context),
                       ),
                     ),
                     child: Center(
@@ -922,6 +922,10 @@ class _GrilleSujets extends StatelessWidget {
             // de 76 ne tient pas l'icône 32 et un titre sur 2
             // lignes, elle débordait de 16 px au téléphone, la
             // feuille ouverte depuis une barre du lot le montrait.
+            // Calibrage des tuiles, 2 déc. 2026 : pastille 28 et
+            // padding vertical 4, au lieu de 32 et 8, pour tenir
+            // un titre sur 2 lignes jusqu'à F = 1,7, sans toucher
+            // à la tuile de 96 ni à l'icône de 18.
             mainAxisExtent: 96,
           ),
           itemCount: sujetsFrequentsAssistant.length,
@@ -932,7 +936,7 @@ class _GrilleSujets extends StatelessWidget {
               onTap: () => onChoisir(sujet),
               borderRadius: BorderRadius.circular(16),
               child: Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(16),
@@ -943,8 +947,8 @@ class _GrilleSujets extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Container(
-                      width: 32,
-                      height: 32,
+                      width: 28,
+                      height: 28,
                       decoration: BoxDecoration(
                         color: const Color(0xFFFBF3D9),
                         borderRadius: BorderRadius.circular(10),

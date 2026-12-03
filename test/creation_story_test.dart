@@ -1,6 +1,8 @@
 // Tests de la page « Créer une story », 17 nov. 2026 : modes,
-// galerie simulée, texte rendu en image, publication par un
-// client simulé, sans serveur ni réseau.
+// texte rendu en image, publication par un client simulé,
+// sans serveur ni réseau. La galerie de l'appareil a été
+// retirée le 3 déc. 2026, correctif Play Console : le choix
+// se fait par le sélecteur système, sans accès large.
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -9,7 +11,6 @@ import 'package:image/image.dart' as img;
 
 import 'package:connexion_prophetique/api.dart';
 import 'package:connexion_prophetique/creation_story.dart';
-import 'package:connexion_prophetique/galerie_story.dart';
 import 'package:connexion_prophetique/magnetophone.dart';
 import 'package:connexion_prophetique/stories.dart';
 
@@ -67,16 +68,6 @@ class _ClientErreurServeur extends ApiClient {
   }
 }
 
-class _ChargeurFaux implements ChargeurGalerie {
-  _ChargeurFaux(this.elements, {this.autorisee = true});
-
-  final List<ElementGalerie> elements;
-  final bool autorisee;
-
-  @override
-  Future<GalerieChargee> charger() async => GalerieChargee(elements: elements, autorisee: autorisee);
-}
-
 class _EnregistreurFaux implements EnregistreurAudio {
   @override
   Stream<double> get niveaux => const Stream<double>.empty();
@@ -127,23 +118,6 @@ class _EnregistreurEchec implements EnregistreurAudio {
 
   @override
   Future<void> liberer() async {}
-}
-
-Uint8List _vignette() {
-  final image = img.Image(width: 4, height: 4);
-  img.fill(image, color: img.ColorRgb8(11, 31, 58));
-  return Uint8List.fromList(img.encodePng(image));
-}
-
-ElementGalerie _element({required bool video, required List<int> octets}) {
-  final vignette = _vignette();
-  return ElementGalerie(
-    estVideo: video,
-    vignette: vignette,
-    duree: video ? const Duration(seconds: 30) : Duration.zero,
-    nom: video ? 'video.mp4' : 'photo.jpg',
-    chargerOctets: () async => Uint8List.fromList(octets),
-  );
 }
 
 void main() {
@@ -267,7 +241,6 @@ void main() {
         MaterialApp(
           home: CreationStoryPage(
             client: client,
-            chargeur: _ChargeurFaux([]),
             surWeb: false,
           ),
         ),
@@ -279,7 +252,12 @@ void main() {
       expect(find.text('Audio'), findsOneWidget);
       expect(find.text('Verset'), findsOneWidget);
       expect(find.text('Photo ou vidéo'), findsNothing);
-      expect(find.text('Aucune photo ou vidéo.'), findsOneWidget);
+      // Correctif Play Console, 3 déc. 2026 : plus de grille
+      // de galerie, le bouton du sélecteur système est le seul
+      // choix, sur téléphone comme sur le web.
+      expect(find.byType(GridView), findsNothing);
+      expect(find.text('Choisir dans la galerie'), findsOneWidget);
+      expect(find.text('Autorise l’accès aux photos pour afficher ta galerie.'), findsNothing);
     });
 
     testWidgets('sur le web, bouton Choisir dans la galerie, sans grille', (tester) async {
@@ -288,7 +266,6 @@ void main() {
         MaterialApp(
           home: CreationStoryPage(
             client: client,
-            chargeur: _ChargeurFaux([_element(video: false, octets: [1, 2, 3])]),
             surWeb: true,
           ),
         ),
@@ -304,7 +281,6 @@ void main() {
         MaterialApp(
           home: CreationStoryPage(
             client: client,
-            chargeur: _ChargeurFaux([]),
             surWeb: false,
           ),
         ),
@@ -335,7 +311,6 @@ void main() {
         MaterialApp(
           home: CreationStoryPage(
             client: client,
-            chargeur: _ChargeurFaux([]),
             surWeb: false,
           ),
         ),
@@ -348,54 +323,28 @@ void main() {
       expect(client.appels, 0);
     });
 
-    testWidgets('photo : toucher une photo puis Publier envoie ses octets', (tester) async {
+    testWidgets('téléphone : bouton Choisir dans la galerie, sans grille', (tester) async {
+      // Correctif Play Console, 3 déc. 2026 : sur téléphone,
+      // le bouton du sélecteur système est le seul choix, la
+      // grille et la demande d’accès ont disparu. Le choix
+      // lui-même passe par le sélecteur système, non testable
+      // ici, on vérifie la présence du bouton et l’absence
+      // de grille et de message d’autorisation.
       final client = _ClientPublieFaux();
-      // Octets PNG valides : l'aperçu les décode, puis la
-      // compression les ré-encode en JPEG.
-      final octetsPhoto = _vignette();
       await tester.pumpWidget(
         MaterialApp(
           home: CreationStoryPage(
             client: client,
-            chargeur: _ChargeurFaux([_element(video: false, octets: octetsPhoto)]),
             surWeb: false,
           ),
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.byType(GridView), findsOneWidget);
-      await tester.tap(find.byType(Image).first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Publier'));
-      await tester.pumpAndSettle();
-      expect(client.appels, 1);
-      expect(client.dernierType, 'photo');
-      expect(client.dernierNom, 'photo.jpg');
-      expect(client.derniersOctets!.sublist(0, 2), [0xFF, 0xD8]);
-    });
-
-    testWidgets('vidéo : aperçu avec durée puis Publier envoie la vidéo', (tester) async {
-      final client = _ClientPublieFaux();
-      final octetsVideo = [50, 60, 70];
-      await tester.pumpWidget(
-        MaterialApp(
-          home: CreationStoryPage(
-            client: client,
-            chargeur: _ChargeurFaux([_element(video: true, octets: octetsVideo)]),
-            surWeb: false,
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.byType(Image).first);
-      await tester.pumpAndSettle();
-      expect(find.text('0:30'), findsOneWidget);
-      await tester.tap(find.text('Publier'));
-      await tester.pumpAndSettle();
-      expect(client.appels, 1);
-      expect(client.dernierType, 'video');
-      expect(client.dernierNom, 'video.mp4');
-      expect(client.derniersOctets, octetsVideo);
+      expect(find.text('Choisir dans la galerie'), findsOneWidget);
+      expect(find.byType(GridView), findsNothing);
+      expect(find.text('Autorise l’accès aux photos pour afficher ta galerie.'), findsNothing);
+      expect(find.byIcon(Icons.photo_outlined), findsOneWidget);
+      expect(client.appels, 0);
     });
 
     testWidgets('audio : enregistrement puis Publier envoie un son', (tester) async {
@@ -404,7 +353,6 @@ void main() {
         MaterialApp(
           home: CreationStoryPage(
             client: client,
-            chargeur: _ChargeurFaux([]),
             surWeb: false,
             enregistreur: _EnregistreurFaux(),
           ),
@@ -435,7 +383,6 @@ void main() {
         MaterialApp(
           home: CreationStoryPage(
             client: client,
-            chargeur: _ChargeurFaux([]),
             surWeb: false,
             enregistreur: _EnregistreurEchec(),
           ),
@@ -457,7 +404,6 @@ void main() {
         MaterialApp(
           home: CreationStoryPage(
             client: client,
-            chargeur: _ChargeurFaux([]),
             surWeb: false,
           ),
         ),
@@ -490,7 +436,6 @@ void main() {
         MaterialApp(
           home: CreationStoryPage(
             client: client,
-            chargeur: _ChargeurFaux([]),
             surWeb: false,
           ),
         ),
@@ -518,40 +463,29 @@ void main() {
       expect(client.dernierVersetReference, 'Psaume 23, 1');
     });
 
-    testWidgets('galerie refusée : message affiché, sans grille', (tester) async {
-      final client = _ClientPublieFaux();
-      await tester.pumpWidget(
-        MaterialApp(
-          home: CreationStoryPage(
-            client: client,
-            chargeur: _ChargeurFaux([], autorisee: false),
-            surWeb: false,
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Autorise l’accès aux photos pour afficher ta galerie.'), findsOneWidget);
-      expect(find.byType(GridView), findsNothing);
-    });
-
     testWidgets('erreur serveur : le vrai message du serveur s’affiche', (tester) async {
       // Étape 2 : quand le serveur répond que les stories sont
       // désactivées, la page montre son message, pas le générique.
+      // Mode texte : la publication passe par la capture de
+      // l’aperçu, comme pour le test « publie une image PNG ».
       final client = _ClientErreurServeur('Les stories sont désactivées pour le moment.');
-      final octetsPhoto = _vignette();
       await tester.pumpWidget(
         MaterialApp(
           home: CreationStoryPage(
             client: client,
-            chargeur: _ChargeurFaux([_element(video: false, octets: octetsPhoto)]),
             surWeb: false,
           ),
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(Image).first);
+      await tester.tap(find.text('Texte'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Publier'));
+      await tester.enterText(find.byType(TextField), 'Shalom à tous');
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Publier'));
+        await Future<void>.delayed(const Duration(seconds: 2));
+      });
       await tester.pumpAndSettle();
       expect(find.text('Les stories sont désactivées pour le moment.'), findsOneWidget);
       expect(find.text('Impossible de publier la story.'), findsNothing);
@@ -585,11 +519,9 @@ void main() {
       await tester.tap(find.text('Publier'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Story'));
-      // La page de story charge la vraie galerie sur téléphone :
-      // pumpAndSettle ne se termine jamais ici, deux pompages
-      // suffisent pour voir le titre.
-      await tester.pump();
-      await tester.pump();
+      // La galerie a été retirée le 3 déc. 2026 : la page ne
+      // charge plus rien, pumpAndSettle aboutit.
+      await tester.pumpAndSettle();
       expect(find.text('Créer une story'), findsOneWidget);
     });
   });

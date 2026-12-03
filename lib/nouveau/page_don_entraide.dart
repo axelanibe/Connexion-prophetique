@@ -404,7 +404,7 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
                         child: FilledButton(
                           onPressed: _occupe ? null : _faireDon,
                           style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFFB47B17),
+                            backgroundColor: CouleursTheme.orIcone(context),
                             foregroundColor: Colors.white,
                           ),
                           child: Text(tr('Continuer')),
@@ -556,14 +556,14 @@ class _OngletsPilule extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border.all(color: const Color(0xFFE5E9F0)),
+        border: Border.all(color: CouleursTheme.ligne(context)),
         borderRadius: BorderRadius.circular(16),
       ),
       padding: const EdgeInsets.all(5),
       child: TabBar(
         dividerColor: Colors.transparent,
         indicator: BoxDecoration(
-          color: const Color(0xFFB47B17),
+          color: CouleursTheme.orIcone(context),
           borderRadius: BorderRadius.circular(999),
         ),
         indicatorSize: TabBarIndicatorSize.tab,
@@ -621,10 +621,10 @@ class _CarteCollecte extends StatelessWidget {
                   ),
                   child: Text(
                     tr('Entraide structure'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFFB47B17),
+                      color: CouleursTheme.orIcone(context),
                     ),
                   ),
                 ),
@@ -659,7 +659,7 @@ class _CarteCollecte extends StatelessWidget {
             const SizedBox(height: Grille.tuile),
             LinearProgressIndicator(
               value: progression,
-              backgroundColor: const Color(0xFFE5E9F0),
+              backgroundColor: CouleursTheme.ligne(context),
               color: PaletteNouvelle.or,
               minHeight: 8,
               borderRadius: BorderRadius.circular(4),
@@ -777,7 +777,7 @@ class _JaugeObjectif extends StatelessWidget {
             const SizedBox(height: Grille.tuile),
             LinearProgressIndicator(
               value: progression,
-              backgroundColor: const Color(0xFFE5E9F0),
+              backgroundColor: CouleursTheme.ligne(context),
               color: PaletteNouvelle.or,
               minHeight: 8,
               borderRadius: BorderRadius.circular(4),

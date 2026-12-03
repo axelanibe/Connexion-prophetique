@@ -32,6 +32,12 @@ dependencies:
   webview_flutter: ^4.10.0
   intl: ^0.19.0
   image_picker: ^1.1.2
+  # Sélecteur système des photos, correctif Play Console,
+  # 3 déc. 2026 : image_picker_android et sa plateforme sont
+  # importés directement dans main.dart, ils passent donc en
+  # dépendances directes, comme l'exige leur README.
+  image_picker_android: ^0.8.13
+  image_picker_platform_interface: ^2.11.0
   file_picker: ^8.0.0
   just_audio: ^0.9.44
   flutter_tts: ^4.2.5
@@ -107,7 +113,6 @@ dependencies:
   # Stories de 24 heures, 17 nov. 2026 : lecture des courtes
   # vidéos dans le lecteur de story, web et mobile.
   video_player: ^2.9.0
-  photo_manager: ^3.12.0
   # Magnétophone, 18 nov. 2026 : record 6.2.1 ; google_sign_in 6.2.2
   # et googleapis 14.0.0 pour la sauvegarde Drive, résolus sans
   # conflit avec flutter_webrtc 0.13.0, web 1.1.1 gardé. record 6.2.1

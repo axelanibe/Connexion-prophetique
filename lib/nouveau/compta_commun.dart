@@ -83,7 +83,7 @@ class ComptaCarte extends StatelessWidget {
       color: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0xFFE5E9F0)),
+        side: BorderSide(color: CouleursTheme.ligne(context)),
       ),
       child: InkWell(
         onTap: onTap,

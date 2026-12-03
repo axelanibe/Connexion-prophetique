@@ -3,8 +3,8 @@
 // sans la feuille Photo et Vidéo. Quatre segments, maquette story
 // 28 nov. 2026 : Texte, Photo/Vidéo, Audio, Verset. L'audio
 // s'enregistre, 60 s au plus, écoutable comme un message vocal.
-// Sur téléphone, grille des photos et vidéos récentes de
-// l'appareil ; sur le web, sélecteur de fichiers. Aperçu avant
+// Sur téléphone comme sur le web, sélecteur système,
+// sans accès large à la galerie. Aperçu avant
 // publication, puis même publication que la feuille (photo max
 // 5 Mo, vidéo max 25 Mo et 60 s, compression photo 1280 px
 // qualité 80). Publication par la structure seulement, mêmes
@@ -36,7 +36,6 @@ import 'package:just_audio/just_audio.dart';
 import 'package:video_player/video_player.dart';
 
 import 'api.dart';
-import 'galerie_story.dart';
 import 'i18n.dart';
 import 'magnetophone.dart';
 import 'nouveau/palette.dart';
@@ -51,7 +50,9 @@ const _grisTexte = Color(0xFF5E687C);
 const _tailleMaxPhoto = 5 * 1024 * 1024;
 const _tailleMaxVideo = 25 * 1024 * 1024;
 const _tailleMaxAudio = 10 * 1024 * 1024;
-const _dureeMaxVideo = Duration(seconds: 60);
+// La durée de 60 s d'une vidéo n'est plus vérifiée côté client
+// depuis le retrait de la galerie, 3 déc. 2026 : le sélecteur
+// système ne donne pas la durée, seule la taille est vérifiée.
 const _dureeMaxAudio = Duration(seconds: 60);
 
 /// Compression d'une photo pour une story : largeur 1280 px au
@@ -194,15 +195,10 @@ class CreationStoryPage extends StatefulWidget {
   const CreationStoryPage(
       {super.key,
       required this.client,
-      this.chargeur,
       this.surWeb,
       this.enregistreur});
 
   final ApiClient client;
-
-  /// Chargeur de galerie injecté pour les tests, celui de la
-  /// plateforme sinon.
-  final ChargeurGalerie? chargeur;
 
   /// Sur le web, injecté pour les tests, kIsWeb sinon.
   final bool? surWeb;
@@ -225,10 +221,6 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
   int _policeIndex = 0;
   int _tailleIndex = 1;
   final _cleApercu = GlobalKey();
-  List<ElementGalerie> _elements = [];
-  bool _galerieChargee = false;
-  bool _galerieAutorisee = true;
-  ElementGalerie? _selectionne;
   Uint8List? _apercuOctets;
   String? _apercuNom;
   String? _apercuChemin;
@@ -249,18 +241,10 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
   String? _versetReference;
 
   bool get _surWeb => widget.surWeb ?? kIsWeb;
-  ChargeurGalerie get _chargeur => widget.chargeur ?? creerChargeurGalerie();
 
-  bool get _mediaChoisi =>
-      _selectionne != null || _apercuOctets != null || _audio != null;
+  bool get _mediaChoisi => _apercuOctets != null || _audio != null;
   bool get _photoChoisie =>
       _mediaChoisi && _audio == null && !_apercuEstVideo;
-
-  @override
-  void initState() {
-    super.initState();
-    if (!_surWeb) _chargerGalerie();
-  }
 
   @override
   void dispose() {
@@ -274,21 +258,10 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
     super.dispose();
   }
 
-  Future<void> _chargerGalerie() async {
-    final resultat = await _chargeur.charger();
-    if (!mounted) return;
-    setState(() {
-      _elements = resultat.elements;
-      _galerieAutorisee = resultat.autorisee;
-      _galerieChargee = true;
-    });
-  }
-
   void _changerMode(String mode) {
     if (_mode == mode) return;
     setState(() {
       _mode = mode;
-      _selectionne = null;
       _apercuOctets = null;
       _apercuNom = null;
       _apercuChemin = null;
@@ -300,12 +273,11 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
     _libererVideo();
   }
 
-  /// Retour à la galerie, ou à l'état vide sur le web.
+  /// Retour à l'état vide.
   void _retirerMedia() {
     _libererVideo();
     _controleurRecadrage.value = Matrix4.identity();
     setState(() {
-      _selectionne = null;
       _apercuOctets = null;
       _apercuNom = null;
       _apercuChemin = null;
@@ -357,15 +329,14 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
     if (_apercuChemin != null) {
       uri = Uri.file(_apercuChemin!);
     } else {
-      final octets =
-          _apercuOctets ?? await _selectionne?.chargerOctets();
+      final octets = _apercuOctets;
       if (octets == null || octets.isEmpty) {
         _erreur(tr('Impossible de lire cette vidéo.'));
         return;
       }
       uri = Uri.dataFromBytes(
         octets,
-        mimeType: _mimeVideo(_apercuNom ?? _selectionne?.nom ?? 'video.mp4'),
+        mimeType: _mimeVideo(_apercuNom ?? 'video.mp4'),
       );
     }
     final controleur = VideoPlayerController.networkUrl(uri);
@@ -434,43 +405,21 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
       if (fichier == null || !mounted) return;
       final octets = await fichier.readAsBytes();
       _libererVideo();
+      // pickMedia renvoie une photo ou une vidéo : l'extension
+      // décide, comme sur le web, sinon une vidéo partirait
+      // comme une photo à la publication.
+      final extension = fichier.name.split('.').last.toLowerCase();
+      final estVideo = ['mp4', 'mov', 'webm'].contains(extension);
       setState(() {
         _apercuOctets = octets;
         _apercuNom = fichier.name;
         _apercuChemin = fichier.path;
-        _apercuEstVideo = false;
+        _apercuEstVideo = estVideo;
         _audio = null;
       });
     } catch (_) {
       if (mounted) _erreur(tr('Impossible de choisir le fichier.'));
     }
-  }
-
-  Future<void> _choisirElement(ElementGalerie element) async {
-    _libererVideo();
-    if (element.estVideo) {
-      setState(() {
-        _selectionne = element;
-        _apercuOctets = null;
-        _apercuNom = element.nom;
-        _apercuChemin = null;
-        _apercuEstVideo = true;
-        _audio = null;
-      });
-      return;
-    }
-    final octets = await element.chargerOctets();
-    if (octets == null || !mounted) return;
-    _controleurRecadrage.value = Matrix4.identity();
-    setState(() {
-      _selectionne = element;
-      _apercuOctets = octets;
-      _apercuNom = element.nom;
-      _apercuChemin = null;
-      _apercuEstVideo = false;
-      _legendeControleur.clear();
-      _audio = null;
-    });
   }
 
   /// Enregistrement audio, 60 s au plus, comme un message
@@ -523,7 +472,6 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
       _enregistrement = true;
       _dureeAudio = Duration.zero;
       _audio = null;
-      _selectionne = null;
       _apercuOctets = null;
       _apercuNom = null;
       _apercuChemin = null;
@@ -556,8 +504,7 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
     if (_mode == 'verset') return (_versetTexte ?? '').trim().isNotEmpty;
     if (_mode == 'audio') return _audio != null;
     if (_audio != null) return true;
-    if (_surWeb) return _apercuOctets != null;
-    return _selectionne != null;
+    return _apercuOctets != null;
   }
 
   void _erreur(String message) {
@@ -681,43 +628,17 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
           versetTexte: versetTexte,
           versetReference: versetReference,
         );
-      } else if (_surWeb) {
-        final octets = await _octetsMediaWeb();
+      } else {
+        // Média choisi par le sélecteur système, téléphone
+        // comme web : les octets viennent du sélecteur, déjà
+        // redimensionnés sur téléphone par pickMedia.
+        final octets = await _octetsMedia();
         final limite = _apercuEstVideo ? _tailleMaxVideo : _tailleMaxPhoto;
         if (octets.length > limite) throw Exception('trop lourd');
         await widget.client.publierStory(
           bytes: octets,
           filename: _apercuNom ?? 'story',
           type: _apercuEstVideo ? 'video' : 'photo',
-          versetTexte: versetTexte,
-          versetReference: versetReference,
-        );
-      } else {
-        final element = _selectionne!;
-        if (element.estVideo && element.duree > _dureeMaxVideo) {
-          throw Exception('trop lourd');
-        }
-        final octetsBruts = await element.chargerOctets();
-        if (octetsBruts == null) throw Exception('lecture');
-        final Uint8List octets;
-        if (element.estVideo) {
-          octets = octetsBruts;
-        } else if (_legendeControleur.text.trim().isNotEmpty) {
-          final capture = await _capturerApercu();
-          if (capture == null) throw Exception('capture');
-          octets = await _encoderJpeg(capture);
-        } else {
-          final zone = _zoneRecadragePhoto(octetsBruts);
-          octets = zone == null
-              ? await compresserPhotoStory(octetsBruts)
-              : recadrerPhotoStoryZone(octetsBruts, zone);
-        }
-        final limite = element.estVideo ? _tailleMaxVideo : _tailleMaxPhoto;
-        if (octets.length > limite) throw Exception('trop lourd');
-        await widget.client.publierStory(
-          bytes: octets,
-          filename: element.nom,
-          type: element.estVideo ? 'video' : 'photo',
           versetTexte: versetTexte,
           versetReference: versetReference,
         );
@@ -740,10 +661,10 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
     }
   }
 
-  /// Octets du média sur le web : légende posée sur la photo,
+  /// Octets du média choisi : légende posée sur la photo,
   /// donc capture de l'aperçu encodée en JPEG, sinon photo
   /// recadrée au pincement ou telle quelle, vidéo telle quelle.
-  Future<Uint8List> _octetsMediaWeb() async {
+  Future<Uint8List> _octetsMedia() async {
     final octets = _apercuOctets!;
     if (_apercuEstVideo) return octets;
     if (_legendeControleur.text.trim().isNotEmpty) {
@@ -1059,83 +980,13 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
   }
 
   Widget _apercuMedia() {
-    if (_selectionne != null || _apercuOctets != null) {
+    if (_apercuOctets != null) {
       return _apercuEstVideo ? _apercuVideo() : _apercuPhoto();
     }
-    if (_surWeb) {
-      // État vide discret, sans texte répété : une icône
-      // seulement, le choix se fait par le bouton en dessous.
-      return const Center(
-        child: Icon(Icons.photo_outlined, color: Colors.white24, size: 48),
-      );
-    }
-    if (!_galerieChargee) {
-      return const Center(child: CircularProgressIndicator(color: _or));
-    }
-    if (!_galerieAutorisee) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                tr('Autorise l’accès aux photos pour afficher ta galerie.'),
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white, fontSize: 15),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: () {
-                  setState(() => _galerieChargee = false);
-                  _chargerGalerie();
-                },
-                style: OutlinedButton.styleFrom(foregroundColor: Colors.white),
-                child: Text(tr('Réessayer')),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-    if (_elements.isEmpty) {
-      return Center(
-        child: Text(
-          tr('Aucune photo ou vidéo.'),
-          style: const TextStyle(color: Colors.white, fontSize: 15),
-        ),
-      );
-    }
-    return GridView.builder(
-      padding: EdgeInsets.zero,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 4, crossAxisSpacing: 4),
-      itemCount: _elements.length,
-      itemBuilder: (context, index) {
-        final element = _elements[index];
-        final actif = _selectionne == element;
-        return GestureDetector(
-          onTap: () => _choisirElement(element),
-          child: Container(
-            decoration: BoxDecoration(
-              border: Border.all(color: actif ? _or : Colors.transparent, width: 3),
-            ),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Image.memory(element.vignette, fit: BoxFit.cover),
-                if (element.estVideo)
-                  const Align(
-                    alignment: Alignment.bottomRight,
-                    child: Padding(
-                      padding: EdgeInsets.all(4),
-                      child: Icon(Icons.play_circle_fill, color: Colors.white, size: 20),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
+    // État vide discret, sans texte répété : une icône
+    // seulement, le choix se fait par le bouton en dessous.
+    return const Center(
+      child: Icon(Icons.photo_outlined, color: Colors.white24, size: 48),
     );
   }
 
@@ -1197,7 +1048,6 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
 
   Widget _apercuVideo() {
     final controleur = _controleurVideo;
-    final duree = _selectionne?.duree;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -1208,8 +1058,6 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
               child: VideoPlayer(controleur),
             ),
           )
-        else if (_selectionne != null)
-          Image.memory(_selectionne!.vignette, fit: BoxFit.cover)
         else
           const Center(
             child: Icon(Icons.play_circle_outlined, color: _or, size: 64),
@@ -1234,9 +1082,7 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(4)),
             child: Text(
-              duree != null && duree > Duration.zero
-                  ? _dureeTexte(duree)
-                  : (_apercuNom ?? ''),
+              _apercuNom ?? '',
               style: const TextStyle(color: Colors.white, fontSize: 12),
             ),
           ),
@@ -1440,13 +1286,13 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _rangee([
-          if (_surWeb && _apercuOctets == null && _audio == null)
+          if (_apercuOctets == null && _audio == null)
             OutlinedButton.icon(
               onPressed: _choisirFichier,
               icon: const Icon(Icons.photo_library_outlined),
               label: Text(tr('Choisir dans la galerie')),
             ),
-          if (_selectionne != null || _apercuOctets != null)
+          if (_apercuOctets != null)
             TextButton.icon(
               onPressed: _retirerMedia,
               icon: const Icon(Icons.refresh_outlined),
@@ -1460,13 +1306,12 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
             style: const TextStyle(color: _grisTexte, fontSize: 12),
           ),
         ],
-        if (_surWeb) ...[
-          const SizedBox(height: 8),
-          Text(
-            tr('Photo 5 Mo au plus, vidéo 25 Mo et 60 s au plus.'),
-            style: const TextStyle(color: _grisTexte, fontSize: 12),
-          ),
-        ],
+        // Limites valables partout, téléphone comme web.
+        const SizedBox(height: 8),
+        Text(
+          tr('Photo 5 Mo au plus, vidéo 25 Mo et 60 s au plus.'),
+          style: const TextStyle(color: _grisTexte, fontSize: 12),
+        ),
       ],
     );
   }

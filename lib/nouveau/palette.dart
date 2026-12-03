@@ -17,7 +17,10 @@ abstract final class PaletteNouvelle {
   static const fondSombre = Color(0xFF0A141F);
   static const carteSombre = Color(0xFF122335);
   static const encreSombre = Color(0xFFEDF1F5);
-  static const douxSombre = Color(0xFFA7B4C0);
+  /// Texte secondaire. En sombre, blanc comme dans Muse et
+  /// Facebook, consigne d'Axel du 3 déc. 2026 : la hiérarchie
+  /// se fait par la taille et la graisse, pas par le gris.
+  static const douxSombre = Color(0xFFFFFFFF);
   static const ligneSombre = Color(0xFF24384E);
   static const fondDouxSombre = Color(0xFF2A2110);
 
@@ -60,6 +63,20 @@ abstract final class CouleursTheme {
   static Color orTexte(BuildContext context) => estSombre(context)
       ? PaletteNouvelle.or
       : PaletteNouvelle.orFonce;
+
+  /// Or des icônes : or de la maquette Paramètres en clair,
+  /// or vif en sombre. Les icônes dorées lisent leur couleur
+  /// ici, jamais en dur, calibration des thèmes, 2 déc. 2026.
+  static Color orIcone(BuildContext context) => estSombre(context)
+      ? PaletteNouvelle.or
+      : const Color(0xFFB47B17);
+
+  /// Fond des pastilles gris bleu : clair de la maquette en
+  /// clair, ligne sombre en sombre, calibration des thèmes,
+  /// 2 déc. 2026.
+  static Color pastille(BuildContext context) => estSombre(context)
+      ? PaletteNouvelle.ligneSombre
+      : const Color(0xFFEEF2F9);
 
   /// Fond doux doré, pastille de l'état vide et de Mon temps.
   static Color fondDoux(BuildContext context) => estSombre(context)

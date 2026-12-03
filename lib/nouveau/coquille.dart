@@ -415,20 +415,27 @@ class NouvelleCoquilleState extends State<NouvelleCoquille> {
   /// Écrans convertis au mode sombre, lot design : l'accueil
   /// et les pages du lot, paramètres, chaîne de prière et
   /// opportunité, plus Connexion, Messagerie et Bible, première
-  /// tranche. Les autres écrans restent clairs, leurs
-  /// couleurs codées en dur ne suivent pas encore le thème.
+  /// tranche, et Structure, dont les couleurs suivent le thème
+  /// depuis le calibrage. Librairie et Plus convertis le
+  /// 3 déc. 2026, Plus aussi comme destination, depuis le
+  /// tiroir. Les autres écrans restent clairs, leurs couleurs
+  /// codées en dur ne suivent pas encore le thème.
   bool get _destinationConvertie {
     final destination = _destination;
     if (destination != null) {
       return destination == DestinationNouvelle.parametres ||
           destination == DestinationNouvelle.chainePriere ||
           destination == DestinationNouvelle.opportunite ||
-          destination == DestinationNouvelle.messagerie;
+          destination == DestinationNouvelle.structure ||
+          destination == DestinationNouvelle.messagerie ||
+          destination == DestinationNouvelle.plus;
     }
     final onglet = _onglets[_onglet];
     return onglet == DestinationNouvelle.accueil ||
         onglet == DestinationNouvelle.bible ||
-        onglet == DestinationNouvelle.connexion;
+        onglet == DestinationNouvelle.connexion ||
+        onglet == DestinationNouvelle.librairie ||
+        onglet == DestinationNouvelle.plus;
   }
 
   @override

@@ -11,6 +11,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:image_picker_android/image_picker_android.dart';
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -88,6 +90,15 @@ Future<void> effacerSessionRestaureeSiPremierLancement() async {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Sélecteur système des photos, correctif Play Console,
+  // 3 déc. 2026 : sur Android, image_picker passe par le
+  // sélecteur système, sans accès large aux photos et vidéos.
+  // README image_picker_android : l'instance en cours est
+  // gardée partout ailleurs, seul le sélecteur change.
+  final imagePickerImplementation = ImagePickerPlatform.instance;
+  if (imagePickerImplementation is ImagePickerAndroid) {
+    imagePickerImplementation.useAndroidPhotoPicker = true;
+  }
   // Rapports de bug, 29 oct. 2026 : capture automatique des erreurs,
   // installée avant runApp, pour ne manquer aucune erreur de
   // démarrage. La capture ne change pas le comportement visible.
@@ -1340,13 +1351,6 @@ Future<bool> demanderCameraAuMoment(BuildContext context) => demanderPermissionA
       Permission.camera,
       titre: tr('Appareil photo'),
       explication: tr('Pour scanner le QR code de la carte d’un membre, l’application a besoin de l’appareil photo.'),
-    );
-
-Future<bool> demanderPhotosAuMoment(BuildContext context) => demanderPermissionAuMoment(
-      context,
-      Permission.photos,
-      titre: tr('Photos'),
-      explication: tr('Pour choisir une photo, l’application a besoin d’accéder à tes photos.'),
     );
 
 // Écran de bienvenue des autorisations, 29 oct. 2026 : affiché une
@@ -2804,7 +2808,6 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _pickPhoto() async {
-    if (!await demanderPhotosAuMoment(context)) return;
     final picked = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 800, maxHeight: 800, imageQuality: 80);
     if (picked == null || !mounted) return;
     // Aperçu par octets, 30 oct. 2026 : sur le web, le chemin
