@@ -1425,3 +1425,120 @@ test('API football récréatif : refuse la validation administrative des scores'
   assert.match(response.json().message, /rencontres récréatives/i);
   assert.equal(ecritures, 0);
 });
+
+
+test('API quiz : un participant peut contester son résultat soumis avec un motif', async (t) => {
+  const operations = [];
+  const tentativeId = '99999999-9999-4999-8999-999999999991';
+  const q = async (sql) => {
+    if (sql.includes('SELECT c.id, c.portee, c.etablissement_id, c.evenement_id, c.delegation_id')) {
+      return { rows: [{
+        id: quizId, discipline: 'quiz_biblique', statut: 'terminee',
+        saison_statut: 'ouverte',
+      }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({ query: async (sql, params = []) => {
+    operations.push({ sql, params });
+    if (sql.includes('SELECT id, statut FROM competition_quiz_tentatives')) {
+      return { rows: [{ id: tentativeId, statut: 'soumise' }] };
+    }
+    if (sql.includes('INSERT INTO competition_quiz_contestations')) {
+      return { rows: [{
+        id: '99999999-9999-4999-8999-999999999992',
+        tentative_id: tentativeId, motif: 'Une réponse mérite vérification',
+        statut: 'en_attente',
+      }] };
+    }
+    return { rows: [] };
+  } });
+  const app = creerApi(q, { tx, user: utilisateurMembre });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/competitions/${quizId}/quiz/tentatives/${tentativeId}/contester`,
+    payload: { motif: 'Une réponse mérite vérification' },
+  });
+
+  assert.equal(response.statusCode, 201);
+  assert.equal(response.json().statut, 'en_attente');
+  assert.ok(operations.some((x) => x.sql.includes('INSERT INTO competition_quiz_contestations')));
+});
+
+test('API quiz : refuse une contestation sans motif suffisamment précis', async (t) => {
+  let ecritures = 0;
+  const q = async (sql) => {
+    if (sql.includes('SELECT c.id, c.portee, c.etablissement_id, c.evenement_id, c.delegation_id')) {
+      return { rows: [{ id: quizId, discipline: 'quiz_biblique', statut: 'terminee', saison_statut: 'ouverte' }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({ query: async () => {
+    ecritures += 1;
+    return { rows: [] };
+  } });
+  const app = creerApi(q, { tx, user: utilisateurMembre });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/competitions/${quizId}/quiz/tentatives/${tentativeId}/contester`,
+    payload: { motif: 'non' },
+  });
+
+  assert.equal(response.statusCode, 400);
+  assert.equal(ecritures, 0);
+});
+
+test('API quiz : l’acceptation d’une contestation impose un score corrigé borné par le total', async (t) => {
+  const operations = [];
+  const contestationId = '99999999-9999-4999-8999-999999999993';
+  const q = async (sql) => {
+    if (sql.includes('SELECT c.id, c.portee, c.etablissement_id, c.evenement_id, c.delegation_id')) {
+      return { rows: [{ id: quizId, discipline: 'quiz_biblique', statut: 'terminee', saison_statut: 'ouverte' }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({ query: async (sql, params = []) => {
+    operations.push({ sql, params });
+    if (sql.includes('SELECT c.id, t.total FROM competition_quiz_contestations')) {
+      return { rows: [{ id: contestationId, total: 20 }] };
+    }
+    if (sql.includes('UPDATE competition_quiz_contestations')) {
+      return { rows: [{
+        id: contestationId, statut: 'acceptee', score_corrige: 18,
+        tentative_id: tentativeId,
+      }] };
+    }
+    return { rows: [] };
+  } });
+  const app = creerApi(q, { tx, user: utilisateurAdmin });
+  t.after(() => app.close());
+
+  const invalide = await app.inject({
+    method: 'POST',
+    url: `/admin/competitions/${quizId}/quiz/contestations/${contestationId}/decision`,
+    payload: { decision: 'acceptee', motif_decision: 'Vérification terminée' },
+  });
+  assert.equal(invalide.statusCode, 400);
+  assert.equal(operations.length, 0);
+
+  const horsLimite = await app.inject({
+    method: 'POST',
+    url: `/admin/competitions/${quizId}/quiz/contestations/${contestationId}/decision`,
+    payload: { decision: 'acceptee', motif_decision: 'Vérification terminée', score_corrige: 25 },
+  });
+  assert.equal(horsLimite.statusCode, 400);
+  assert.equal(operations.length, 1);
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/admin/competitions/${quizId}/quiz/contestations/${contestationId}/decision`,
+    payload: { decision: 'acceptee', motif_decision: 'Vérification terminée', score_corrige: 18 },
+  });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().score_corrige, 18);
+  assert.ok(operations.some((x) => x.sql.includes('UPDATE competition_quiz_contestations')));
+});
