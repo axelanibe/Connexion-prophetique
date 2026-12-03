@@ -22,7 +22,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
   var _saisons = <Map<String, dynamic>>[];
   var _competitions = <Map<String, dynamic>>[];
   var _delegations = <Map<String, dynamic>>[];
-  var _evenementsLies = <String>[];
+  var _evenementsLies = <Map<String, String>>[];
   String? _saisonId;
   String? _discipline;
   String? _evenementId;
@@ -46,15 +46,24 @@ class _PageCompetitionsState extends State<PageCompetitions> {
         saisonId: _saisonId,
         discipline: _discipline,
       );
-      final evenements = toutesCompetitions
-          .where((c) => c['portee'] == 'activite')
-          .map((c) => c['evenement_id']?.toString() ?? '')
-          .where((id) => id.isNotEmpty)
-          .toSet()
+      final evenementsParId = <String, String>{};
+      for (final competition in toutesCompetitions) {
+        if (competition['portee'] != 'activite') continue;
+        final id = competition['evenement_id']?.toString() ?? '';
+        if (id.isEmpty) continue;
+        final nom = competition['evenement_nom']?.toString().trim() ?? '';
+        evenementsParId[id] = nom.isNotEmpty
+            ? nom
+            : '${tr('Événement')} · ${id.substring(0, id.length > 8 ? 8 : id.length)}';
+      }
+      final evenements = evenementsParId.entries
+          .map((entry) => {'id': entry.key, 'nom': entry.value})
           .toList()
-        ..sort();
+        ..sort((a, b) => a['nom']!.compareTo(b['nom']!));
+      final identifiantsEvenements =
+          evenements.map((e) => e['id']!).toSet();
       final evenementSelectionne =
-          _evenementId != null && evenements.contains(_evenementId)
+          _evenementId != null && identifiantsEvenements.contains(_evenementId)
               ? _evenementId
               : null;
       final competitions = evenementSelectionne == null
@@ -637,10 +646,9 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                   value: null,
                   child: Text(tr('Tous les événements')),
                 ),
-                ..._evenementsLies.map((id) => DropdownMenuItem<String?>(
-                  value: id,
-                  child: Text(tr('Événement') + ' · ' +
-                    id.substring(0, id.length > 8 ? 8 : id.length)),
+                ..._evenementsLies.map((evenement) => DropdownMenuItem<String?>(
+                  value: evenement['id'],
+                  child: Text(evenement['nom'] ?? ''),
                 )),
               ],
               onChanged: (v) {
