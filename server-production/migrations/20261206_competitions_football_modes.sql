@@ -15,7 +15,7 @@ ALTER TABLE competitions
 ALTER TABLE competitions
   ADD CONSTRAINT ck_competitions_mode_football
   CHECK (
-    (discipline = 'football' AND mode_football IN ('recreatif', 'competitif'))
+    (discipline = 'football' AND mode_football IS NOT NULL AND mode_football IN ('recreatif', 'competitif'))
     OR (discipline <> 'football' AND mode_football IS NULL)
   );
 
