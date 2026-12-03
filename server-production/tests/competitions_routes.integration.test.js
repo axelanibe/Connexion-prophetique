@@ -41,9 +41,13 @@ test('API finales Camp National : synthèse des épreuves et résultats sans dup
   const evenementId = '99999999-9999-4999-8999-999999999998';
   const epreuves = [
     { id: quizId, titre: 'Finale quiz', discipline: 'quiz_biblique', statut: 'terminee',
-      statut_homologation: 'homologuee', participants_competition: 12, resultats_quiz_soumis: 10, rencontres_validees: 0 },
+      statut_homologation: 'homologuee', participants_competition: 12, resultats_quiz_soumis: 10,
+      tentatives_quiz_en_cours: 2, contestations_quiz_en_attente: 1,
+      rencontres_validees: 0, rencontres_non_resolues: 0, decisions_qualification: 1 },
     { id: footballId, titre: 'Finale football', discipline: 'football', statut: 'terminee',
-      statut_homologation: 'en_attente', participants_competition: 16, resultats_quiz_soumis: 0, rencontres_validees: 4 },
+      statut_homologation: 'en_attente', participants_competition: 16, resultats_quiz_soumis: 0,
+      tentatives_quiz_en_cours: 0, contestations_quiz_en_attente: 0,
+      rencontres_validees: 4, rencontres_non_resolues: 2, decisions_qualification: 2 },
   ];
   const requetes = [];
   let contexteNomination;
@@ -78,11 +82,11 @@ test('API finales Camp National : synthèse des épreuves et résultats sans dup
     en_attente_homologation: 1,
     participants_competition: 28,
     resultats_quiz_soumis: 10,
-    tentatives_quiz_en_cours: 0,
-    contestations_quiz_en_attente: 0,
+    tentatives_quiz_en_cours: 2,
+    contestations_quiz_en_attente: 1,
     rencontres_validees: 4,
-    rencontres_non_resolues: 0,
-    decisions_qualification: 0,
+    rencontres_non_resolues: 2,
+    decisions_qualification: 3,
   });
   assert.equal(response.json().epreuves.length, 2);
   assert.ok(requetes.some(({ sql, params }) => sql.includes('competition_inscriptions') && params[0] === evenementId));
