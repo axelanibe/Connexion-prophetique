@@ -75,7 +75,7 @@ jobs:
           - label: "zod 4.6.7"
             package: "zod"
             version: "4.6.7"
-            command: "npm test"
+            command: "node --test tests/security_dependency_zod.test.js"
     services:
       postgres:
         image: postgres:16
