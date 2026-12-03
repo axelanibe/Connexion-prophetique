@@ -731,12 +731,13 @@ class _PageCompetitionsState extends State<PageCompetitions> {
     var cibleType = 'membre';
     var decision = 'qualifie';
     var chargement = true;
+    var candidatsCharges = false;
     var enregistrement = false;
     String? erreur;
     final motif = TextEditingController();
 
     Future<void> chargerCandidats(String id, void Function(void Function()) actualiser) async {
-      actualiser(() { chargement = true; erreur = null; candidats = []; candidatId = null; });
+      actualiser(() { chargement = true; candidatsCharges = false; erreur = null; candidats = []; candidatId = null; });
       try {
         final competition = competitions.firstWhere((c) => c['id'].toString() == id);
         if (competition['discipline'] == 'quiz_biblique') {
@@ -754,9 +755,9 @@ class _PageCompetitionsState extends State<PageCompetitions> {
           final equipes = await api.fetchEquipesFootball(id);
           candidats = equipes.map((e) => {'id': e['id'].toString(), 'nom': e['nom']?.toString() ?? e['id'].toString()}).toList();
         }
-        actualiser(() { candidatId = candidats.isEmpty ? null : candidats.first['id'].toString(); chargement = false; });
+        actualiser(() { candidatId = candidats.isEmpty ? null : candidats.first['id'].toString(); chargement = false; candidatsCharges = true; });
       } catch (e) {
-        actualiser(() { erreur = e is ApiException ? e.message : tr('Impossible de charger les candidats.'); chargement = false; });
+        actualiser(() { erreur = e is ApiException ? e.message : tr('Impossible de charger les candidats.'); chargement = false; candidatsCharges = true; });
       }
     }
 
@@ -770,7 +771,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
         context: context,
         builder: (dialogContext) => StatefulBuilder(
           builder: (dialogContext, actualiser) {
-            if (competitionId != null && candidats.isEmpty && !chargement && erreur == null) {
+            if (competitionId != null && !candidatsCharges && !chargement && erreur == null) {
               Future.microtask(() => chargerCandidats(competitionId!, actualiser));
             }
             return AlertDialog(
@@ -787,13 +788,14 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                         items: _saisons.map((s) => DropdownMenuItem(value: s['id'].toString(), child: Text(s['nom']?.toString() ?? ''))).toList(),
                         onChanged: enregistrement ? null : (v) async {
                           if (v == null) return;
-                          actualiser(() { saisonId = v; competitionId = null; competitions = []; candidats = []; candidatId = null; chargement = true; erreur = null; });
+                          actualiser(() { saisonId = v; competitionId = null; competitions = []; candidats = []; candidatId = null; chargement = true; candidatsCharges = false; erreur = null; });
                           try {
                             final rows = await api.fetchCompetitions(saisonId: v);
                             actualiser(() {
                               competitions = rows.where((c) => c['statut'] == 'terminee' && c['statut_homologation'] == 'homologuee' &&
                                 ['quiz_biblique', 'football'].contains(c['discipline'])).toList();
                               competitionId = competitions.isEmpty ? null : competitions.first['id'].toString();
+                              candidatsCharges = false;
                               chargement = false;
                             });
                             if (competitionId != null) await chargerCandidats(competitionId!, actualiser);
@@ -810,11 +812,11 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                           decoration: InputDecoration(labelText: tr('Compétition source')),
                           items: competitions.map((c) => DropdownMenuItem(
                             value: c['id'].toString(),
-                            child: Text('\${c['titre'] ?? ''} · \${c['discipline'] == 'football' ? tr('Football') : tr('Quiz biblique')}', overflow: TextOverflow.ellipsis),
+                            child: Text('${c['titre'] ?? ''} · ${c['discipline'] == 'football' ? tr('Football') : tr('Quiz biblique')}', overflow: TextOverflow.ellipsis),
                           )).toList(),
                           onChanged: enregistrement ? null : (v) {
                             if (v == null) return;
-                            actualiser(() { competitionId = v; candidats = []; candidatId = null; chargement = true; erreur = null; });
+                            actualiser(() { competitionId = v; candidats = []; candidatId = null; chargement = true; candidatsCharges = false; erreur = null; });
                             chargerCandidats(v, actualiser);
                           },
                         ),
