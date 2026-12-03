@@ -50,6 +50,24 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     }
   }
 
+  // À appeler dans la transaction de toute écriture métier : le verrou partagé
+  // avec l'archivage empêche une mutation de passer après la clôture.
+  async function verrouillerCompetitionModifiable(db, competitionId) {
+    const contexte = (await db.query(
+      `SELECT s.statut AS saison_statut, c.statut AS competition_statut
+       FROM competition_saisons s
+       JOIN competitions c ON c.saison_id = s.id
+       WHERE c.id = $1
+       FOR UPDATE OF s, c`,
+      [competitionId],
+    )).rows[0];
+    if (!contexte) throw httpError(404, 'Compétition introuvable.');
+    if (contexte.saison_statut === 'archivee') {
+      throw httpError(409, 'Cette saison est archivée : les épreuves sont en consultation seule.');
+    }
+    return contexte;
+  }
+
   async function exigerPerimetre(req, permission, contexte) {
     if (contexte.delegation_id) {
       if (req.user.role === 'admin_general') return;
@@ -259,6 +277,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     exigerSaisonModifiable(competition);
     if (competition.statut !== 'ouverte') throw httpError(409, 'Les inscriptions ne sont pas ouvertes.');
     const row = await tx(async (c) => {
+      await verrouillerCompetitionModifiable(c, id);
       const result = (await c.query(
         `INSERT INTO competition_inscriptions (competition_id, membre_id)
          VALUES ($1,$2) ON CONFLICT (competition_id, membre_id)
@@ -314,6 +333,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
       if (etat.tentatives_actives > 0) throw httpError(409, 'Attendez la fin de toutes les tentatives actives avant l’homologation.');
     }
     return tx(async (c) => {
+      await verrouillerCompetitionModifiable(c, id);
       const updated = (await c.query(
         `UPDATE competitions SET statut_homologation = 'en_attente', compte_classement_national = false, modifie_le = now()
          WHERE id = $1 AND statut = 'terminee'
@@ -342,6 +362,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
       throw httpError(409, 'Le statut est verrouillé pendant ou après l’homologation nationale. Faites d’abord statuer l’administration générale.');
     }
     const row = await tx(async (c) => {
+      await verrouillerCompetitionModifiable(c, id);
       const updated = (await c.query('UPDATE competitions SET statut = $2, compte_classement_national = false, modifie_le = now() WHERE id = $1 RETURNING id, statut, statut_homologation, compte_classement_national', [id, b.statut])).rows[0];
       await audit(c, req, 'competition.statut.modifie', 'competitions', id, { statut: b.statut });
       return updated;
@@ -409,6 +430,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const valide = validerQuestionQuiz(b);
     if (!valide.ok) throw httpError(400, valide.erreur);
     const row = await tx(async (c) => {
+      await verrouillerCompetitionModifiable(c, id);
       const created = (await c.query(
         `INSERT INTO competition_quiz_questions
           (competition_id, ordre, type, enonce, options, reponse_correcte, reponses_acceptees, points, penalite, cree_par)
@@ -449,6 +471,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const valide = validerQuestionQuiz(b);
     if (!valide.ok) throw httpError(400, valide.erreur);
     return tx(async (c) => {
+      await verrouillerCompetitionModifiable(c, id);
       const updated = (await c.query(
         `UPDATE competition_quiz_questions
          SET ordre = $3, type = $4, enonce = $5, options = $6::jsonb,
@@ -479,6 +502,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
       throw httpError(409, 'Le questionnaire est verrouillé dès la première tentative.');
     }
     return tx(async (c) => {
+      await verrouillerCompetitionModifiable(c, id);
       const deleted = (await c.query(
         'DELETE FROM competition_quiz_questions WHERE id = $1 AND competition_id = $2 RETURNING id',
         [questionId, id],
@@ -500,6 +524,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     }
     const b = z.object({ publiee: z.boolean() }).parse(req.body ?? {});
     return tx(async (c) => {
+      await verrouillerCompetitionModifiable(c, id);
       const row = (await c.query(
         `UPDATE competition_quiz_questions SET publiee = $3, modifie_le = now()
          WHERE id = $1 AND competition_id = $2
@@ -523,6 +548,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     }
     const b = z.object({ duree_minutes: z.number().int().min(1).max(180) }).parse(req.body ?? {});
     const row = await tx(async (c) => {
+      await verrouillerCompetitionModifiable(c, id);
       const updated = (await c.query(
         'UPDATE competitions SET quiz_duree_minutes = $2, modifie_le = now() WHERE id = $1 RETURNING id, quiz_duree_minutes',
         [id, b.duree_minutes],
@@ -550,6 +576,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     )).rows[0]?.total ?? 0);
     if (!nbQuestions) throw httpError(409, 'Le quiz n’est pas encore prêt.');
     const tentative = await tx(async (c) => {
+      await verrouillerCompetitionModifiable(c, id);
       const active = (await c.query(
         `SELECT id, commence_le, expire_le FROM competition_quiz_tentatives
          WHERE competition_id = $1 AND membre_id = $2 AND soumise_le IS NULL
@@ -580,6 +607,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     if (competition.discipline !== 'quiz_biblique') throw httpError(409, 'Cette compétition ne propose pas de quiz biblique.');
     const b = z.object({ reponses: z.record(z.string(), z.union([z.string(), z.boolean()])) }).parse(req.body ?? {});
     const resultatFinal = await tx(async (c) => {
+      await verrouillerCompetitionModifiable(c, id);
       const tentative = (await c.query(
         `SELECT id, membre_id, commence_le, expire_le, soumise_le, statut
          FROM competition_quiz_tentatives
@@ -665,6 +693,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     if (competition.discipline !== 'quiz_biblique') throw httpError(409, 'Cette compétition ne propose pas de quiz biblique.');
     const b = z.object({ motif: z.string().trim().min(5).max(2000) }).parse(req.body ?? {});
     const row = await tx(async (c) => {
+      await verrouillerCompetitionModifiable(c, id);
       const tentative = (await c.query(
         `SELECT id, statut FROM competition_quiz_tentatives
          WHERE id = $1 AND competition_id = $2 AND membre_id = $3 FOR UPDATE`,
@@ -708,6 +737,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
       throw httpError(400, 'Un score corrigé ne peut accompagner un refus.');
     }
     return tx(async (c) => {
+      await verrouillerCompetitionModifiable(c, id);
       const contestation = (await c.query(
         `SELECT c.id, t.total FROM competition_quiz_contestations c
          JOIN competition_quiz_tentatives t ON t.id = c.tentative_id
@@ -765,6 +795,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const valide = validerEquipeFootball(b);
     if (!valide.ok) throw httpError(400, valide.erreur);
     const row = await tx(async (c) => {
+      await verrouillerCompetitionModifiable(c, id);
       const created = (await c.query(
         'INSERT INTO competition_football_equipes (competition_id, nom, code, cree_par) VALUES ($1,$2,$3,$4) RETURNING id, competition_id, nom, code, cree_le',
         [id, valide.valeur.nom, valide.valeur.code, req.user.sub],
@@ -789,6 +820,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const valide = validerEquipeFootball(b);
     if (!valide.ok) throw httpError(400, valide.erreur);
     return tx(async (c) => {
+      await verrouillerCompetitionModifiable(c, id);
       const row = (await c.query(
         `UPDATE competition_football_equipes
          SET nom = $3, code = $4
@@ -840,6 +872,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     let row;
     try {
       row = await tx(async (c) => {
+      await verrouillerCompetitionModifiable(c, id);
       const created = (await c.query(
         'INSERT INTO competition_football_joueurs (competition_id, equipe_id, membre_id, numero, poste, ajoute_par) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, competition_id, equipe_id, membre_id, numero, poste, actif',
         [id, equipeId, b.membre_id, b.numero, valide.valeur.poste, req.user.sub],
@@ -874,6 +907,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     }).parse(req.body ?? {});
     try {
       return await tx(async (c) => {
+      await verrouillerCompetitionModifiable(c, id);
       const joueur = (await c.query(
         `SELECT id, membre_id FROM competition_football_joueurs
          WHERE id = $1 AND competition_id = $2 AND equipe_id = $3 AND actif = true
@@ -931,6 +965,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
     await exigerPerimetre(req, 'competitions.football.gerer', competition);
     return tx(async (c) => {
+      await verrouillerCompetitionModifiable(c, id);
       const joueur = (await c.query(
         `SELECT id FROM competition_football_joueurs
          WHERE id = $1 AND competition_id = $2 AND equipe_id = $3 AND actif = true
@@ -1025,6 +1060,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     if (new Set(ids).size !== ids.length) throw httpError(400, 'Un joueur ne peut apparaître qu’une seule fois sur la feuille.');
 
     return tx(async (c) => {
+      await verrouillerCompetitionModifiable(c, id);
       const match = (await c.query(
         `SELECT id, statut FROM competition_football_matchs
          WHERE id = $1 AND competition_id = $2
@@ -1083,6 +1119,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     )).rows;
     if (equipes.length !== 2) throw httpError(400, 'Les deux équipes doivent appartenir à cette compétition.');
     const row = await tx(async (c) => {
+      await verrouillerCompetitionModifiable(c, id);
       const created = (await c.query(
         `INSERT INTO competition_football_matchs (competition_id, equipe_domicile_id, equipe_exterieur_id, journee, date_prevue, lieu, cree_par)
          VALUES ($1,$2,$3,$4,$5,$6,$7)
@@ -1109,6 +1146,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
       lieu: z.string().trim().max(160),
     }).parse(req.body ?? {});
     return tx(async (c) => {
+      await verrouillerCompetitionModifiable(c, id);
       const row = (await c.query(
         `UPDATE competition_football_matchs
          SET journee = $3, date_prevue = $4, lieu = $5, modifie_le = now()
@@ -1177,6 +1215,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
       }
     }).parse(req.body ?? {});
     const row = await tx(async (c) => {
+      await verrouillerCompetitionModifiable(c, id);
       const match = (await c.query(
         `SELECT id FROM competition_football_matchs
          WHERE id = $1 AND competition_id = $2 AND statut = 'planifie'
@@ -1222,6 +1261,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const valide = validerScoreMatch(b);
     if (!valide.ok) throw httpError(400, valide.erreur);
     return tx(async (c) => {
+      await verrouillerCompetitionModifiable(c, id);
       const row = (await c.query(
         `UPDATE competition_football_matchs
          SET score_domicile = $3, score_exterieur = $4, statut = 'soumis', motif_contestation = NULL,
@@ -1248,6 +1288,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     }
     await exigerPerimetre(req, 'competitions.football.gerer', competition);
     return tx(async (c) => {
+      await verrouillerCompetitionModifiable(c, id);
       const row = (await c.query(
         `UPDATE competition_football_matchs
          SET statut = 'valide', valide_par = $3, valide_le = now(), modifie_le = now()
@@ -1271,6 +1312,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
     if (competition.mode_football === 'recreatif') throw httpError(409, 'Les rencontres récréatives sont confirmées par leur gestionnaire, sans homologation administrative.');
     return tx(async (c) => {
+      await verrouillerCompetitionModifiable(c, id);
       const row = (await c.query(
         `UPDATE competition_football_matchs
          SET statut = 'valide', valide_par = $3, valide_le = now(), modifie_le = now()
@@ -1293,6 +1335,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     if (competition.mode_football === 'recreatif') throw httpError(409, 'La contestation administrative est réservée aux compétitions officielles.');
     const b = z.object({ motif: z.string().trim().min(5).max(1000) }).parse(req.body ?? {});
     return tx(async (c) => {
+      await verrouillerCompetitionModifiable(c, id);
       const row = (await c.query(
         `UPDATE competition_football_matchs
          SET statut = 'conteste', motif_contestation = $3,
