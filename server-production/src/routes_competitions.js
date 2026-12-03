@@ -1821,6 +1821,14 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     const saison = (await q('SELECT id FROM competition_saisons WHERE id = $1 AND statut IN (\'brouillon\',\'ouverte\')', [b.saison_id])).rows[0];
     if (!saison) throw httpError(404, 'Saison introuvable ou clôturée.');
     const row = await tx(async (db) => {
+      // Même verrou que l’archivage et la création générale de compétitions.
+      const saisonVerrouillee = (await db.query(
+        "SELECT id, statut FROM competition_saisons WHERE id = $1 FOR UPDATE",
+        [b.saison_id],
+      )).rows[0];
+      if (!saisonVerrouillee || !['brouillon', 'ouverte'].includes(saisonVerrouillee.statut)) {
+        throw httpError(409, 'La saison vient d’être clôturée ou archivée. Aucune compétition ne peut y être créée.');
+      }
       const created = (await db.query(
         `INSERT INTO competitions (saison_id, titre, description, discipline, mode_football, portee, delegation_id, date_debut, date_fin, statut, cree_par)
          VALUES ($1,$2,$3,$4,$5,'delegation',$6,$7,$8,$9,$10)
