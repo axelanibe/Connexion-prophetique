@@ -1635,8 +1635,16 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
            WHERE i.competition_id = c.id AND i.statut = 'inscrit') AS participants_competition,
          (SELECT count(*)::int FROM competition_quiz_tentatives t
            WHERE t.competition_id = c.id AND t.statut = 'soumise' AND t.score IS NOT NULL) AS resultats_quiz_soumis,
+         (SELECT count(*)::int FROM competition_quiz_tentatives t
+           WHERE t.competition_id = c.id AND t.statut = 'en_cours') AS tentatives_quiz_en_cours,
+         (SELECT count(*)::int FROM competition_quiz_contestations cc
+           WHERE cc.competition_id = c.id AND cc.statut = 'en_attente') AS contestations_quiz_en_attente,
          (SELECT count(*)::int FROM competition_football_matchs m
-           WHERE m.competition_id = c.id AND m.statut = 'valide') AS rencontres_validees
+           WHERE m.competition_id = c.id AND m.statut = 'valide') AS rencontres_validees,
+         (SELECT count(*)::int FROM competition_football_matchs m
+           WHERE m.competition_id = c.id AND m.statut <> 'valide') AS rencontres_non_resolues,
+         (SELECT count(*)::int FROM competition_qualifications q
+           WHERE q.competition_id = c.id AND q.decision = 'qualifie') AS decisions_qualification
        FROM competitions c
        JOIN competition_saisons s ON s.id = c.saison_id
        WHERE c.evenement_id = $1 AND c.portee = 'activite'
@@ -1649,7 +1657,11 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
       en_attente_homologation: epreuves.filter((e) => e.statut_homologation === 'en_attente').length,
       participants_competition: epreuves.reduce((total, e) => total + Number(e.participants_competition ?? 0), 0),
       resultats_quiz_soumis: epreuves.reduce((total, e) => total + Number(e.resultats_quiz_soumis ?? 0), 0),
+      tentatives_quiz_en_cours: epreuves.reduce((total, e) => total + Number(e.tentatives_quiz_en_cours ?? 0), 0),
+      contestations_quiz_en_attente: epreuves.reduce((total, e) => total + Number(e.contestations_quiz_en_attente ?? 0), 0),
       rencontres_validees: epreuves.reduce((total, e) => total + Number(e.rencontres_validees ?? 0), 0),
+      rencontres_non_resolues: epreuves.reduce((total, e) => total + Number(e.rencontres_non_resolues ?? 0), 0),
+      decisions_qualification: epreuves.reduce((total, e) => total + Number(e.decisions_qualification ?? 0), 0),
     };
     return { evenement, synthese, epreuves };
   });
