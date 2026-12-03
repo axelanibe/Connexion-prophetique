@@ -56,6 +56,16 @@ class _PageCompetitionsState extends State<PageCompetitions> {
         discipline: _discipline,
       );
       final evenementsParId = <String, String>{};
+      // Les camps Kairos doivent rester sélectionnables même avant
+      // la création de leur première épreuve rattachée.
+      for (final camp in campsNationaux) {
+        final id = camp['id']?.toString() ?? '';
+        if (id.isEmpty) continue;
+        final nom = camp['nom']?.toString().trim() ?? '';
+        evenementsParId[id] = nom.isNotEmpty
+            ? nom
+            : '${tr('Camp National')} · ${id.substring(0, id.length > 8 ? 8 : id.length)}';
+      }
       for (final competition in toutesCompetitions) {
         if (competition['portee'] != 'activite') continue;
         final id = competition['evenement_id']?.toString() ?? '';
@@ -1103,7 +1113,11 @@ class _PageCompetitionsState extends State<PageCompetitions> {
               },
             ),
           ],
-          if (_evenementId != null && _peutOrganiser) ...[
+          if (_evenementId != null &&
+              _peutOrganiser &&
+              _campsNationaux.any(
+                (camp) => camp['id']?.toString() == _evenementId,
+              )) ...[
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
