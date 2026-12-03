@@ -1151,6 +1151,15 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
       delegation_id: z.string().uuid().optional(),
       evenement_id: z.string().uuid().optional(),
     }).parse(req.query ?? {});
+    if (filtre.evenement_id) {
+      const evenement = (await q(
+        'SELECT id, est_kairos FROM evenements WHERE id = $1',
+        [filtre.evenement_id],
+      )).rows[0];
+      if (!evenement || !evenement.est_kairos) {
+        throw httpError(404, 'Camp National introuvable.');
+      }
+    }
     const params = [];
     const where = [
       "c.statut = 'terminee'",
