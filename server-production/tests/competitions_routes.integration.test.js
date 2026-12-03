@@ -565,3 +565,33 @@ test('API football : exige deux joueurs distincts pour un remplacement', async (
   assert.match(response.json().message, /doivent être différents/);
   assert.equal(transactions, 0);
 });
+
+
+test('API homologation : refuse une seconde soumission concurrente', async (t) => {
+  const requetes = [];
+  const q = async (sql) => {
+    if (sql.includes('SELECT id, portee, etablissement_id, evenement_id, delegation_id, discipline')) {
+      return { rows: [{ id: quizId, discipline: 'autre', statut: 'terminee',
+        statut_homologation: 'refusee', delegation_id: null }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({ query: async (sql, params) => {
+    requetes.push({ sql, params });
+    if (sql.includes("UPDATE competitions SET statut_homologation = 'en_attente'")) return { rows: [] };
+    throw new Error(`Une insertion ne devait pas être exécutée : ${sql}`);
+  } });
+  const app = creerApi(q, { tx, user: utilisateurAdmin });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/competitions/${quizId}/soumettre-homologation`,
+  });
+  assert.equal(response.statusCode, 409);
+  assert.match(response.json().message, /déjà été soumise|ne peut plus être soumise/i);
+  const update = requetes.find(({ sql }) => sql.includes("UPDATE competitions SET statut_homologation = 'en_attente'"));
+  assert.ok(update);
+  assert.match(update.sql, /statut = 'terminee'/);
+  assert.match(update.sql, /statut_homologation NOT IN \('en_attente', 'homologuee'\)/);
+});
