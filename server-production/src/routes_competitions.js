@@ -59,7 +59,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
   }
 
   app.get('/competitions/saisons', { preHandler: membreG }, async () => (
-    (await q('SELECT id, nom, date_debut::text, date_fin::text, statut FROM competition_saisons ORDER BY date_debut DESC')).rows
+    (await q('SELECT id, nom, date_debut::text, date_fin::text, statut, phase FROM competition_saisons ORDER BY date_debut DESC')).rows
   ));
 
   app.post('/competitions/saisons', { preHandler: adminG }, async (req, reply) => {
@@ -67,7 +67,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     if (b.date_fin < b.date_debut) throw httpError(400, 'La date de fin doit être postérieure ou égale au début.');
     const row = await tx(async (c) => {
       const created = (await c.query(
-        'INSERT INTO competition_saisons (nom, date_debut, date_fin, cree_par) VALUES ($1,$2,$3,$4) RETURNING id, nom, date_debut::text, date_fin::text, statut',
+        'INSERT INTO competition_saisons (nom, date_debut, date_fin, cree_par) VALUES ($1,$2,$3,$4) RETURNING id, nom, date_debut::text, date_fin::text, statut, phase',
         [b.nom, b.date_debut, b.date_fin, req.user.sub],
       )).rows[0];
       await audit(c, req, 'competition.saison.creee', 'competition_saisons', created.id, {});
@@ -119,6 +119,29 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
       )).rows[0];
       if (!row) throw httpError(404, 'Saison introuvable.');
       await audit(c, req, 'competition.saison.statut.modifie', 'competition_saisons', id, { statut: b.statut });
+      return row;
+    });
+  });
+
+  // La phase annuelle est pilotée par l'administration générale.
+  // Elle ne change ni les résultats homologués ni les critères de qualification.
+  app.patch('/competitions/saisons/:id/phase', { preHandler: adminG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const b = z.object({
+      phase: z.enum([
+        'preparation',
+        'competitions_delegations',
+        'qualifications_nationales',
+        'finales_camp_national',
+      ]),
+    }).parse(req.body ?? {});
+    return tx(async (c) => {
+      const row = (await c.query(
+        'UPDATE competition_saisons SET phase = $2, modifie_le = now() WHERE id = $1 RETURNING id, nom, statut, phase',
+        [id, b.phase],
+      )).rows[0];
+      if (!row) throw httpError(404, 'Saison introuvable.');
+      await audit(c, req, 'competition.saison.phase.modifiee', 'competition_saisons', id, { phase: b.phase });
       return row;
     });
   });
