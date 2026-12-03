@@ -1897,6 +1897,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
       throw httpError(409, 'Seule une compétition terminée peut être homologuée.');
     }
     return tx(async (c) => {
+      await verrouillerCompetitionModifiable(c, id);
       // Verrou optimiste : une seule décision nationale peut traiter la demande en attente.
       const updated = (await c.query(
         `UPDATE competitions SET statut_homologation = $2,
