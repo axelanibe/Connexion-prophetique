@@ -20,6 +20,8 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
   String _discipline = 'tous';
   String _delegationId = 'toutes';
   var _delegations = <Map<String, dynamic>>[];
+  var _saisons = <Map<String, dynamic>>[];
+  String _saisonId = 'toutes';
   var _quiz = <Map<String, dynamic>>[];
   var _football = <Map<String, dynamic>>[];
 
@@ -32,11 +34,20 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
   Future<void> _charger() async {
     if (mounted) setState(() { _chargement = true; _erreur = false; });
     try {
-      final delegations = await api.fetchCompetitionDelegations();
+      final resultatsFiltres = await Future.wait([
+        api.fetchCompetitionDelegations(),
+        api.fetchCompetitionSaisons(),
+      ]);
+      final delegations = resultatsFiltres[0];
+      final saisons = resultatsFiltres[1];
       final delegationId = delegations.any(
         (d) => d['id']?.toString() == _delegationId,
       ) ? _delegationId : 'toutes';
+      final saisonId = saisons.any(
+        (s) => s['id']?.toString() == _saisonId,
+      ) ? _saisonId : 'toutes';
       final data = await api.fetchClassementsNationaux(
+        saisonId: saisonId == 'toutes' ? null : saisonId,
         discipline: _discipline == 'tous' ? null : _discipline,
         delegationId: delegationId == 'toutes' ? null : delegationId,
       );
@@ -52,6 +63,8 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
       if (!mounted) return;
       setState(() {
         _delegations = delegations;
+        _saisons = saisons;
+        _saisonId = saisonId;
         _delegationId = delegationId;
         _quiz = lire('quiz_biblique');
         _football = lire('football');
@@ -103,6 +116,31 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
               },
             ),
             const SizedBox(height: 12),
+            if (_saisons.isNotEmpty)
+              DropdownButtonFormField<String>(
+                value: _saisonId,
+                decoration: const InputDecoration(
+                  labelText: 'Saison',
+                  border: OutlineInputBorder(),
+                ),
+                items: [
+                  const DropdownMenuItem(
+                    value: 'toutes',
+                    child: Text('Toutes les saisons'),
+                  ),
+                  for (final saison in _saisons)
+                    DropdownMenuItem(
+                      value: saison['id']?.toString() ?? '',
+                      child: Text(saison['nom']?.toString() ?? 'Saison'),
+                    ),
+                ],
+                onChanged: (value) {
+                  if (value == null) return;
+                  setState(() => _saisonId = value);
+                  _charger();
+                },
+              ),
+            if (_saisons.isNotEmpty) const SizedBox(height: 12),
             if (_delegations.isNotEmpty)
               DropdownButtonFormField<String>(
                 value: _delegationId,
