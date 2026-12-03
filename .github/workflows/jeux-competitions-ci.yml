@@ -1,16 +1,6 @@
 name: Jeux & Compétitions — vérifications
 
 on:
-  push:
-    branches: [feature/jeux-competitions-foundation]
-    paths:
-      - "lib/**"
-      - "test/**"
-      - "pubspec.yaml"
-      - "pubspec.lock"
-      - "server-production/**"
-      - "docs/**"
-      - ".github/workflows/jeux-competitions-ci.yml"
   pull_request:
     branches: [main]
     paths:
@@ -56,6 +46,10 @@ jobs:
           cache: npm
           cache-dependency-path: server-production/package-lock.json
       - run: npm ci
+      - name: Audit des dépendances (rapport non bloquant)
+        run: |
+          npm audit --json > /tmp/npm-audit.json || true
+          node -e "const a=require('/tmp/npm-audit.json'); console.log('Résumé audit npm:', JSON.stringify(a.metadata?.vulnerabilities ?? {})); for (const [name, v] of Object.entries(a.vulnerabilities ?? {})) console.log(JSON.stringify({package:name,severity:v.severity,isDirect:v.isDirect,via:v.via.map(x=>typeof x==='string'?x:x.name),fixAvailable:v.fixAvailable}));"
       - run: npm run test:competitions
 
   flutter-analysis:
