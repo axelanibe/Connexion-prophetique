@@ -451,6 +451,113 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     }
   }
 
+  Future<void> _contesterResultatQuiz(Map<String, dynamic> tentative) async {
+    final motif = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Demander une vérification du résultat'),
+        content: TextField(
+          controller: motif,
+          maxLines: 4,
+          decoration: const InputDecoration(
+            labelText: 'Motif de la contestation',
+            hintText: 'Précisez la question ou le point à vérifier.',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Envoyer')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    if (motif.text.trim().length < 5) {
+      _message('Le motif doit contenir au moins 5 caractères.');
+      return;
+    }
+    setState(() => _action = true);
+    try {
+      await api.contesterTentativeQuiz(
+        _id, tentativeId: tentative['id'].toString(), motif: motif.text.trim(),
+      );
+      _message('Votre demande de vérification a été transmise.');
+      await _charger();
+    } catch (e) {
+      _message(e is ApiException ? e.message : 'Envoi de la contestation impossible.');
+    } finally {
+      if (mounted) setState(() => _action = false);
+    }
+  }
+
+  Future<void> _traiterContestationQuiz(
+    Map<String, dynamic> contestation, String decision,
+  ) async {
+    final motif = TextEditingController();
+    final score = TextEditingController(
+      text: contestation['score']?.toString() ?? '',
+    );
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(decision == 'acceptee'
+            ? 'Accepter et corriger le résultat'
+            : 'Refuser la contestation'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (decision == 'acceptee')
+            TextField(
+              controller: score,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: 'Nouveau score (total : ${contestation['total'] ?? 0})',
+              ),
+            ),
+          TextField(
+            controller: motif,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              labelText: 'Motif de la décision',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Confirmer')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    if (motif.text.trim().length < 5 ||
+        (decision == 'acceptee' && int.tryParse(score.text.trim()) == null)) {
+      _message('Vérifiez le motif et le score corrigé.');
+      return;
+    }
+    setState(() => _action = true);
+    try {
+      await api.deciderContestationQuiz(
+        _id,
+        contestationId: contestation['contestation_id'].toString(),
+        decision: decision,
+        motifDecision: motif.text.trim(),
+        scoreCorrige: decision == 'acceptee' ? int.parse(score.text.trim()) : null,
+      );
+      _message(decision == 'acceptee'
+          ? 'Résultat corrigé et pris en compte dans le palmarès.'
+          : 'Contestation refusée. La décision est enregistrée.');
+      await _charger();
+    } catch (e) {
+      _message(e is ApiException ? e.message : 'Décision impossible.');
+    } finally {
+      if (mounted) setState(() => _action = false);
+    }
+  }
+
   Widget _contenuQuiz() {
     if (_tentative == null) {
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -511,6 +618,71 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                       ),
                   ],
                 ),
+              ),
+            ),
+          const SizedBox(height: 18),
+          _sectionTitre('Résultats et contestations'),
+          if (_tentativesQuiz.isEmpty)
+            const Text('Aucune tentative enregistrée.')
+          else
+            for (final tentative in _tentativesQuiz)
+              Card(
+                elevation: 0,
+                margin: const EdgeInsets.only(top: 6, bottom: 6),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(tentative['nom_complet']?.toString() ?? 'Participant',
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text('Statut : ${tentative['statut']} · Score : ${tentative['score'] ?? '—'} / ${tentative['total'] ?? '—'}'),
+                    if (tentative['motif_contestation'] != null)
+                      Text('Motif : ${tentative['motif_contestation']}'),
+                    if (tentative['statut_contestation'] == 'en_attente')
+                      const Text('Contestation en attente de décision.',
+                        style: TextStyle(color: Colors.deepOrange)),
+                    if (tentative['statut'] == 'soumise' && tentative['contestation_id'] == null)
+                      Align(alignment: Alignment.centerRight, child: TextButton.icon(
+                        onPressed: _action ? null : () => _traiterContestationQuiz(tentative, 'acceptee'),
+                        icon: const Icon(Icons.edit_note),
+                        label: const Text('Corriger le résultat'),
+                      )),
+                    if (tentative['statut_contestation'] == 'en_attente')
+                      Wrap(alignment: WrapAlignment.end, children: [
+                        TextButton(
+                          onPressed: _action ? null : () => _traiterContestationQuiz(tentative, 'refusee'),
+                          child: const Text('Refuser'),
+                        ),
+                        FilledButton.tonal(
+                          onPressed: _action ? null : () => _traiterContestationQuiz(tentative, 'acceptee'),
+                          child: const Text('Accepter et corriger'),
+                        ),
+                      ]),
+                  ]),
+                ),
+              ),
+        ],
+        if (!_peutGerer && _tentativesQuiz.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          _sectionTitre('Mes résultats'),
+          for (final tentative in _tentativesQuiz)
+            Card(
+              elevation: 0,
+              child: ListTile(
+                title: Text('Score : ${tentative['score'] ?? '—'} / ${tentative['total'] ?? '—'}'),
+                subtitle: Text(tentative['statut_contestation'] == 'en_attente'
+                    ? 'Vérification en attente'
+                    : tentative['statut_contestation'] == 'acceptee'
+                        ? 'Résultat corrigé'
+                        : tentative['statut_contestation'] == 'refusee'
+                            ? 'Contestation refusée'
+                            : 'Tentative ${tentative['statut']}'),
+                trailing: tentative['statut'] == 'soumise' && tentative['statut_contestation'] == null
+                    ? IconButton(
+                        tooltip: 'Contester le résultat',
+                        onPressed: _action ? null : () => _contesterResultatQuiz(tentative),
+                        icon: const Icon(Icons.flag_outlined),
+                      )
+                    : null,
               ),
             ),
         ],
