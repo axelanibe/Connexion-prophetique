@@ -746,6 +746,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
     var candidatsCharges = false;
     var enregistrement = false;
     String? erreur;
+    var requeteCandidats = 0;
     final motif = TextEditingController();
 
     Future<void> chargerCandidats(
@@ -753,6 +754,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
       BuildContext dialogContext,
       void Function(void Function()) actualiser,
     ) async {
+      final versionRequete = ++requeteCandidats;
       actualiser(() { chargement = true; candidatsCharges = false; erreur = null; candidats = []; candidatId = null; });
       try {
         final competition = competitions.firstWhere((c) => c['id'].toString() == id);
@@ -779,10 +781,10 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                   })
               .toList();
         }
-        if (!dialogContext.mounted) return;
+        if (!dialogContext.mounted || versionRequete != requeteCandidats) return;
         actualiser(() { candidatId = candidats.isEmpty ? null : candidats.first['id'].toString(); chargement = false; candidatsCharges = true; });
       } catch (e) {
-        if (!dialogContext.mounted) return;
+        if (!dialogContext.mounted || versionRequete != requeteCandidats) return;
         actualiser(() { erreur = e is ApiException ? e.message : tr('Impossible de charger les candidats.'); chargement = false; candidatsCharges = true; });
       }
     }
@@ -814,6 +816,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                         items: _saisons.map((s) => DropdownMenuItem(value: s['id'].toString(), child: Text(s['nom']?.toString() ?? ''))).toList(),
                         onChanged: enregistrement ? null : (v) async {
                           if (v == null) return;
+                          requeteCandidats++;
                           actualiser(() { saisonId = v; competitionId = null; competitions = []; candidats = []; candidatId = null; chargement = true; candidatsCharges = false; erreur = null; });
                           try {
                             final rows = await api.fetchCompetitions(saisonId: v);
