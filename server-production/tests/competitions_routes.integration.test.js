@@ -1128,3 +1128,27 @@ test('API saisons : refuse une phase annuelle non définie', async (t) => {
 
   assert.equal(response.statusCode, 400);
 });
+
+
+test('API palmarès national : filtre les résultats homologués par événement du Camp National', async (t) => {
+  const evenementId = '99999999-9999-4999-8999-999999999997';
+  const requetes = [];
+  const app = creerApi(async (sql, params = []) => {
+    requetes.push({ sql, params });
+    return { rows: [] };
+  }, { user: utilisateurAdmin });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'GET',
+    url: `/classements-nationaux?evenement_id=${evenementId}`,
+  });
+
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.json().classements, {
+    quiz_biblique: [],
+    football: [],
+  });
+  assert.ok(requetes[0].sql.includes('c.evenement_id = $1'));
+  assert.deepEqual(requetes[0].params, [evenementId]);
+});
