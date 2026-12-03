@@ -78,3 +78,18 @@ Contrôle croisé de `DestinationNouvelle`, de `NouvelleCoquille._pagePour` et d
 
 Le dépôt contient et déclare dans `pubspec.yaml` plusieurs variantes d'identité (`assets/logo.png`, `assets/logo_entete.jpg`, `assets/logo_bleu.png`, `assets/cp_monogram.png`). Les noms de fichiers seuls ne permettent pas d'identifier avec certitude le logo officiel validé. L'en-tête actuel dessine un « CP » en texte. Aucune substitution n'a été effectuée : il faut comparer visuellement les fichiers avec le logo officiel confirmé avant de choisir l'actif exact.
 
+## Deuxième passe — écrans métier et mode sombre
+
+Inspection ciblée de `page_competitions.dart`, `page_camps.dart` et `page_cotisations.dart` (branche de travail) :
+
+- **Jeux & Compétitions — priorité élevée :** plusieurs styles restent codés en dur (`Colors.black54`, `Colors.white`, `PaletteNouvelle.bleuNuit`, bordures gris clair et or fixe). Sur un thème sombre, ces couleurs peuvent réduire le contraste ou conserver des surfaces claires. La page doit être convertie par zones, en distinguant textes secondaires, surfaces, bordures, états et actions.
+- **Camps — priorité élevée :** présence de plusieurs couleurs fixes bleu nuit, blanc, gris clair et fonds sombres. Certaines sont des couleurs de contenu sur fond de carte ou de bouton ; il faut examiner chaque widget avant de remplacer les valeurs afin de préserver les contrastes et les états visuels.
+- **Cotisations — priorité moyenne :** plusieurs textes et couleurs de statut utilisent encore des valeurs fixes. Vérifier particulièrement les statuts de paiement et les actions de facture en thème sombre.
+
+### Décision technique
+
+Ne pas appliquer une substitution globale de `Colors.white` ou `PaletteNouvelle.bleuNuit` : ces valeurs peuvent être intentionnelles sur des boutons ou des surfaces inversées. La conversion doit utiliser les tokens `CouleursTheme` au niveau du widget, avec vérification de la paire fond/texte. Aucun changement métier, de paiement ou de permission n'est nécessaire pour cette harmonisation.
+
+### Limite de validation
+
+Cette passe est une inspection statique du code GitHub. Aucun rendu Flutter, test widget, analyse statique ou build n'a été exécuté dans cet environnement.
