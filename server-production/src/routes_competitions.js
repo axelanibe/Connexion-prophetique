@@ -1149,6 +1149,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
       saison_id: z.string().uuid().optional(),
       discipline: z.enum(['quiz_biblique', 'football']).optional(),
       delegation_id: z.string().uuid().optional(),
+      evenement_id: z.string().uuid().optional(),
     }).parse(req.query ?? {});
     const params = [];
     const where = [
@@ -1167,7 +1168,11 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     }
     if (filtre.delegation_id) {
       params.push(filtre.delegation_id);
-      where.push(`c.delegation_id = $${params.length}`);
+      where.push(`c.delegation_id = ${params.length}`);
+    }
+    if (filtre.evenement_id) {
+      params.push(filtre.evenement_id);
+      where.push(`c.evenement_id = ${params.length}`);
     }
     const competitions = (await q(
       `SELECT c.id, c.titre, c.discipline, c.saison_id, s.nom AS saison,
