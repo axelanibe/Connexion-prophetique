@@ -61,6 +61,21 @@ test('Homologation : les résultats de quiz et les rencontres football doivent �
 });
 
 
+test('Compétitions : les statuts terminée et annulée sont définitifs', () => {
+  const debut = routes.indexOf("app.patch('/competitions/:id/statut'");
+  const fin = routes.indexOf("app.get('/competitions/:id/quiz/administration/questions'", debut);
+  assert.ok(debut >= 0 && fin > debut, 'route de changement de statut présente');
+  const statut = routes.slice(debut, fin);
+  assert.ok(statut.includes("['terminee', 'annulee'].includes(verrou.competition_statut)"),
+    'les états terminés et annulés sont traités comme définitifs');
+  assert.ok(statut.includes('b.statut !== verrou.competition_statut'),
+    'aucune réouverture ou transformation d’un état terminal');
+  assert.ok(statut.includes('WHERE id = $1 AND statut = $3'),
+    'mise à jour conditionnée par le statut verrouillé');
+  assert.ok(statut.includes('Le statut de la compétition a changé'),
+    'conflit concurrent signalé sans écrasement');
+});
+
 test('Homologation : une demande en attente ou homologuée verrouille les transitions de statut', () => {
   const debut = routes.indexOf("app.patch('/competitions/:id/statut'");
   const fin = routes.indexOf("app.get('/competitions/:id/quiz/administration/questions'", debut);
