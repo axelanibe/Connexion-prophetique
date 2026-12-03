@@ -752,8 +752,16 @@ class _PageCompetitionsState extends State<PageCompetitions> {
           candidats = uniques.values.toList()..sort((a, b) => a['nom'].toString().compareTo(b['nom'].toString()));
         } else if (competition['discipline'] == 'football') {
           cibleType = 'equipe';
-          final equipes = await api.fetchEquipesFootball(id);
-          candidats = equipes.map((e) => {'id': e['id'].toString(), 'nom': e['nom']?.toString() ?? e['id'].toString()}).toList();
+          // Le classement ne contient que les équipes de la compétition ;
+          // seules celles ayant joué au moins une rencontre validée sont candidates.
+          final classement = await api.fetchClassementFootball(id);
+          candidats = classement
+              .where((e) => (e['joues'] as num?)?.toInt() != null && (e['joues'] as num).toInt() > 0)
+              .map((e) => {
+                    'id': e['equipe_id'].toString(),
+                    'nom': e['nom']?.toString() ?? e['equipe_id'].toString(),
+                  })
+              .toList();
         }
         actualiser(() { candidatId = candidats.isEmpty ? null : candidats.first['id'].toString(); chargement = false; candidatsCharges = true; });
       } catch (e) {
