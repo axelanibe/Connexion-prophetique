@@ -220,7 +220,9 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(widget.competition['discipline'] == 'football'
-              ? 'TOURNOI DE FOOTBALL'
+              ? (_competition['mode_football'] == 'recreatif'
+                  ? 'FOOTBALL RÉCRÉATIF · MATCHS AMICAUX'
+                  : 'FOOTBALL COMPÉTITIF')
               : widget.competition['discipline'] == 'quiz_biblique'
                   ? 'DÉFI BIBLIQUE'
                   : 'COMPÉTITION',
@@ -902,7 +904,13 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                   icon: const Icon(Icons.edit_note),
                   label: const Text('Saisir le score'),
                 )),
-              if (api.role == 'admin_general' && match['statut'] == 'soumis')
+              if (_peutGerer && _competition['mode_football'] == 'recreatif' && match['statut'] == 'soumis')
+                Align(alignment: Alignment.centerRight, child: TextButton.icon(
+                  onPressed: _action ? null : () => _confirmerScoreAmicalFootball(match),
+                  icon: const Icon(Icons.handshake_outlined),
+                  label: const Text('Confirmer le match amical'),
+                )),
+              if (api.role == 'admin_general' && _competition['mode_football'] != 'recreatif' && match['statut'] == 'soumis')
                 Wrap(alignment: WrapAlignment.end, children: [
                   TextButton.icon(
                     onPressed: _action ? null : () => _contesterScoreFootball(match),
@@ -925,8 +933,12 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
           ),
         ),
       const SizedBox(height: 8),
-      const Text('Seuls les scores validés par l’administration comptent au classement.',
-        style: TextStyle(color: Colors.black54, fontSize: 12)),
+      Text(
+        _competition['mode_football'] == 'recreatif'
+            ? 'Les scores des matchs amicaux sont confirmés par le gestionnaire. Ils restent hors du palmarès national.'
+            : 'Seuls les scores validés par l’administration comptent au classement.',
+        style: const TextStyle(color: Colors.black54, fontSize: 12),
+      ),
     ]);
   }
 
@@ -1748,6 +1760,36 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
       await _charger();
     } catch (e) {
       _message(e is ApiException ? e.message : 'Soumission du score impossible.');
+    } finally {
+      if (mounted) setState(() => _action = false);
+    }
+  }
+
+  Future<void> _confirmerScoreAmicalFootball(Map<String, dynamic> match) async {
+    final confirme = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Confirmer ce match amical ?'),
+        content: Text(
+          'Confirmez le score ${match['score_domicile'] ?? 0} - ${match['score_exterieur'] ?? 0}. '
+          'Ce résultat restera dans le suivi récréatif et ne sera pas transmis au palmarès national.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Confirmer le score')),
+        ],
+      ),
+    );
+    if (confirme != true) return;
+    setState(() => _action = true);
+    try {
+      await api.confirmerScoreAmicalFootball(_id, match['id'].toString());
+      _message('Match amical confirmé.');
+      await _charger();
+    } catch (e) {
+      _message(e is ApiException ? e.message : 'Confirmation du match impossible.');
     } finally {
       if (mounted) setState(() => _action = false);
     }
