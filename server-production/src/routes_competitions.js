@@ -1250,6 +1250,41 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     };
   });
 
+  // Synthèse administrative des épreuves rattachées au Camp National.
+  // Les inscriptions, paiements, badges et présences restent gérés par le module Événements.
+  app.get('/competitions/evenements/:id/synthese', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const evenement = (await q(
+      'SELECT id, nom, est_kairos FROM evenements WHERE id = $1',
+      [id],
+    )).rows[0];
+    if (!evenement || !evenement.est_kairos) throw httpError(404, 'Camp National introuvable.');
+    await exigerNomination(req, 'competitions.lire', { evenementId: id, obligatoire: true });
+    const epreuves = (await q(
+      `SELECT c.id, c.titre, c.discipline, c.statut, c.statut_homologation,
+         c.date_debut, c.date_fin,
+         (SELECT count(*)::int FROM competition_inscriptions i
+           WHERE i.competition_id = c.id AND i.statut = 'inscrit') AS participants_competition,
+         (SELECT count(*)::int FROM competition_quiz_tentatives t
+           WHERE t.competition_id = c.id AND t.statut = 'soumise' AND t.score IS NOT NULL) AS resultats_quiz_soumis,
+         (SELECT count(*)::int FROM competition_football_matchs m
+           WHERE m.competition_id = c.id AND m.statut = 'valide') AS rencontres_validees
+       FROM competitions c
+       WHERE c.evenement_id = $1 AND c.portee = 'activite'
+       ORDER BY c.discipline, c.date_debut NULLS LAST, c.cree_le`,
+      [id],
+    )).rows;
+    const synthese = {
+      total_epreuves: epreuves.length,
+      homologues: epreuves.filter((e) => e.statut_homologation === 'homologuee').length,
+      en_attente_homologation: epreuves.filter((e) => e.statut_homologation === 'en_attente').length,
+      participants_competition: epreuves.reduce((total, e) => total + Number(e.participants_competition ?? 0), 0),
+      resultats_quiz_soumis: epreuves.reduce((total, e) => total + Number(e.resultats_quiz_soumis ?? 0), 0),
+      rencontres_validees: epreuves.reduce((total, e) => total + Number(e.rencontres_validees ?? 0), 0),
+    };
+    return { evenement, synthese, epreuves };
+  });
+
   // Référentiel de délégations : seules les décisions nationales
   // (création, rattachement et nomination) sont administrées ici.
   app.get('/delegations', { preHandler: membreG }, async (req) => (
