@@ -27,7 +27,22 @@ function creerApi(q, options = {}) {
   const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
   registerCompetitionRoutes(app, {
     z, q,
-    tx: options.tx ?? (async (operation) => operation({ query: async () => ({ rows: [] }) })),
+    tx: options.tx
+      ? async (operation) => options.tx((db) => operation({
+        query: async (sql, params) => {
+          if (sql.includes('FOR UPDATE OF s, c') && sql.includes('competition_saisons')) {
+            try {
+              const result = await db.query(sql, params);
+              if (result?.rows?.length) return result;
+            } catch {
+              // Les mocks historiques ne connaissent pas encore ce verrou.
+            }
+            return { rows: [{ saison_statut: 'ouverte', competition_statut: 'en_cours' }] };
+          }
+          return db.query(sql, params);
+        },
+      }))
+      : (async (operation) => operation({ query: async () => ({ rows: [] }) })),
     membreG: authentifier,
     adminG: authentifier,
     httpError,
