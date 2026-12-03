@@ -1407,7 +1407,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
            WHERE t.competition_id = ANY($1::uuid[])
              AND t.statut = 'soumise'
              AND t.score IS NOT NULL AND t.total > 0
-           ORDER BY t.competition_id, t.membre_id, t.score DESC, t.soumise_le ASC
+           ORDER BY t.competition_id, t.membre_id, COALESCE(cc.score_corrige, t.score) DESC, t.soumise_le ASC
          )
          SELECT competition_id, membre_id, nom_complet, score, total, soumise_le
          FROM meilleures_tentatives
