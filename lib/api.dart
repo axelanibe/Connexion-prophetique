@@ -3215,6 +3215,29 @@ class ApiClient {
         'date_fin': dateFin,
       });
 
+  Future<List<Map<String, dynamic>>> fetchQualificationsCompetitionSaison(
+    String saisonId,
+  ) =>
+      _list('/competitions/saisons/$saisonId/qualifications');
+
+  Future<Map<String, dynamic>> enregistrerQualificationCompetitionSaison({
+    required String saisonId,
+    required String competitionId,
+    required String cibleType,
+    String? membreId,
+    String? equipeId,
+    required String decision,
+    required String motif,
+  }) =>
+      _post('/competitions/saisons/$saisonId/qualifications', {
+        'competition_id': competitionId,
+        'cible_type': cibleType,
+        if (membreId != null) 'membre_id': membreId,
+        if (equipeId != null) 'equipe_id': equipeId,
+        'decision': decision,
+        'motif': motif,
+      });
+
   Future<Map<String, dynamic>> changerPhaseCompetitionSaison(
     String saisonId,
     String phase,
