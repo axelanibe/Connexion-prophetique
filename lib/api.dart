@@ -9,7 +9,6 @@
 // obtenir un nouvel accès sans redemander le mot de passe.
 
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 
@@ -3155,8 +3154,8 @@ class ApiClient {
   // ne renvoie que sa propre ligne, jamais celle d'un autre membre.
   Future<Map<String, dynamic>> fetchMaPresence(String activiteId) async {
     final data = await _get('/moi/presences/$activiteId');
-    if (data is Map<String, dynamic>) return data;
-    return {'statut': null};
+    return data;
+
   }
 
   // Prochain culte, tranche 1, 19 nov. 2026 : le membre confirme
@@ -3164,8 +3163,7 @@ class ApiClient {
   // présent, reprise si annulée avant), et il peut l'annuler.
   Future<Map<String, dynamic>> confirmerPresenceCulte(String activiteId) async {
     final data = await _post('/moi/presences/$activiteId', {});
-    if (data is Map<String, dynamic>) return data;
-    return {};
+    return data;
   }
 
   Future<Map<String, dynamic>> annulerMaPresenceCulte(String activiteId) async {
@@ -3521,7 +3519,7 @@ class ApiClient {
     final data = await _delete(
       '/competitions/$competitionId/football/equipes/$equipeId/joueurs/$joueurId',
     );
-    return data as Map<String, dynamic>;
+    return data;
   }
 
   Future<List<Map<String, dynamic>>> fetchMatchsFootball(
