@@ -119,7 +119,7 @@ test('Migrations Jeux & Compétitions : application, rejeu et intégrité Postgr
     )).rows[0].id;
     await assert.rejects(
       client.query(
-        "UPDATE competitions SET statut_homologation = 'homologuee', compte_classement_national = true WHERE id = $1",
+        "UPDATE competitions SET statut_homologation = 'homologuee', compte_classement_national = false WHERE id = $1",
         [recreatif],
       ),
       /ck_competitions_football_recreatif_non_homologable/,
