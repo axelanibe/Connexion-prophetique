@@ -15,6 +15,7 @@ const migrations = [
   path.join(dossier, '..', 'migrations', '20261205_competitions_phases_saison.sql'),
   path.join(dossier, '..', 'migrations', '20261206_competitions_football_modes.sql'),
   path.join(dossier, '..', 'migrations', '20261207_competitions_quiz_review.sql'),
+  path.join(dossier, '..', 'migrations', '20261208_competitions_qualifications.sql'),
 ];
 
 test('Migrations Jeux & Compétitions : application, rejeu et intégrité PostgreSQL', {
@@ -64,6 +65,18 @@ test('Migrations Jeux & Compétitions : application, rejeu et intégrité Postgr
     )).rows[0];
     assert.equal(quizReviewSchema.reponses, 1, 'les réponses soumises sont conservées');
     assert.equal(quizReviewSchema.contestations, 1, 'le registre des contestations est créé');
+
+    const qualifications = (await client.query(
+      `SELECT
+         (SELECT count(*) FROM information_schema.tables
+          WHERE table_schema = $1 AND table_name = 'competition_qualifications')::int AS table_exists,
+         (SELECT count(*) FROM information_schema.columns
+          WHERE table_schema = $1 AND table_name = 'competition_qualifications'
+            AND column_name IN ('decision', 'motif', 'decide_par', 'decide_le'))::int AS decision_fields`,
+      [schema],
+    )).rows[0];
+    assert.equal(qualifications.table_exists, 1, 'le registre des qualifications est créé');
+    assert.equal(qualifications.decision_fields, 4, 'les décisions sont motivées et horodatées');
 
     const national = (await client.query(
       "INSERT INTO competition_delegations (code, nom, niveau) VALUES ('NAT', 'National', 'national') RETURNING id",
