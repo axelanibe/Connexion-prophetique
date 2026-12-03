@@ -58,3 +58,13 @@ Les clés étrangères composites en base empêchent d'associer un joueur ou une
 - La minute est facultative et bornée de 0 à 180 ; un détail complémentaire est facultatif.
 - Les événements ne modifient pas automatiquement le score officiel. Celui-ci suit toujours le circuit distinct de soumission puis validation administrative.
 - La saisie est verrouillée après soumission du résultat ; chaque ajout est journalisé et les liens SQL empêchent les croisements de compétitions, équipes ou effectifs.
+
+
+## Football récréatif et football compétitif
+
+Les compétitions de football portent désormais un mode explicite :
+
+- **Récréatif** : rencontres amicales, sans homologation ni palmarès national. Le gestionnaire soumet puis confirme le score ; la validation administrative nationale n'est pas proposée.
+- **Compétitif** : tournois et championnats. Le gestionnaire soumet le score, l'administration générale le valide ou le conteste, et les résultats homologués peuvent alimenter le palmarès national.
+
+Les deux modes réutilisent le calendrier, les équipes et les effectifs. Le mode est conservé sur la compétition et les anciennes compétitions ont été migrées en mode compétitif pour préserver leur comportement historique. Les finales de football rattachées au Camp National Kairos doivent être compétitives.
