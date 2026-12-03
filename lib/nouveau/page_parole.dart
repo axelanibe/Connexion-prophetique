@@ -53,7 +53,7 @@ Future<void> feuilleAjoutPlaylistParole(
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: PaletteNouvelle.bleuNuit.withOpacity(0.2),
+                color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -103,7 +103,7 @@ Future<void> feuilleAjoutPlaylistParole(
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(
-                            color: PaletteNouvelle.bleuNuit.withOpacity(0.2),
+                            color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.2),
                             width: 2),
                       ),
                     ),
@@ -501,7 +501,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                 style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: PaletteNouvelle.or.withOpacity(0.9))),
+                    color: PaletteNouvelle.or.withValues(alpha: 0.9))),
           ],
         ),
         const SizedBox(height: 12),
@@ -651,7 +651,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                  fontSize: 12, color: Colors.white.withOpacity(0.75)),
+                  fontSize: 12, color: Colors.white.withValues(alpha: 0.75)),
             ),
             const Spacer(),
             Row(
@@ -703,7 +703,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.1),
+                color: Colors.white.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(icone, color: PaletteNouvelle.or, size: 20),
@@ -718,7 +718,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                         color: Colors.white)),
                 Text(compte,
                     style: TextStyle(
-                        fontSize: 11, color: Colors.white.withOpacity(0.6))),
+                        fontSize: 11, color: Colors.white.withValues(alpha: 0.6))),
               ],
             ),
           ],
@@ -1007,7 +1007,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                             '${audios.length} enseignement${audios.length > 1 ? 's' : ''} disponible${audios.length > 1 ? 's' : ''}',
                             style: TextStyle(
                                 fontSize: 12,
-                                color: Colors.white.withOpacity(0.7))),
+                                color: Colors.white.withValues(alpha: 0.7))),
                       ],
                     ),
                   ),
@@ -1350,7 +1350,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
       padding: const EdgeInsets.all(10),
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: _grisFond.withOpacity(0.7),
+        color: _grisFond.withValues(alpha: 0.7),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
@@ -1721,7 +1721,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
               const SizedBox(height: 4),
               Text(description,
                   style: TextStyle(
-                      fontSize: 12, color: Colors.white.withOpacity(0.75))),
+                      fontSize: 12, color: Colors.white.withValues(alpha: 0.75))),
               if (audios.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 SizedBox(
@@ -1894,7 +1894,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
-                          color: PaletteNouvelle.or.withOpacity(0.2),
+                          color: PaletteNouvelle.or.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
@@ -2005,7 +2005,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: PaletteNouvelle.bleuNuit.withOpacity(0.16),
+              color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.16),
               blurRadius: 20,
               offset: const Offset(0, 8),
             ),
@@ -2029,7 +2029,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                     return LinearProgressIndicator(
                       value: progres.clamp(0.0, 1.0),
                       backgroundColor:
-                          PaletteNouvelle.bleuNuit.withOpacity(0.1),
+                          PaletteNouvelle.bleuNuit.withValues(alpha: 0.1),
                       color: PaletteNouvelle.or,
                       minHeight: 2.5,
                     );
@@ -2151,7 +2151,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
         color: Colors.white,
         border: Border(
             top: BorderSide(
-                color: PaletteNouvelle.bleuNuit.withOpacity(0.1))),
+                color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.1))),
       ),
       child: SafeArea(
         top: false,
