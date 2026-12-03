@@ -3571,6 +3571,12 @@ class ApiClient {
   ) =>
       _post('/admin/competitions/$competitionId/football/matchs/$matchId/valider', {});
 
+  Future<Map<String, dynamic>> confirmerScoreAmicalFootball(
+    String competitionId,
+    String matchId,
+  ) =>
+      _post('/competitions/$competitionId/football/matchs/$matchId/confirmer-amical', {});
+
   Future<Map<String, dynamic>> contesterScoreFootball(
     String competitionId, {
     required String matchId,
