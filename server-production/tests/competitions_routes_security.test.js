@@ -325,7 +325,7 @@ test('Qualifications nationales : registre et décisions réservés à admin_gen
   assert.ok(ecriture.includes('competition_quiz_tentatives') && ecriture.includes('competition_football_matchs'),
     'participation réelle vérifiée selon la discipline');
   assert.ok(ecriture.includes('competition.qualification.'), 'chaque décision est auditée');
-  assert.ok(!ecriture.includes('ORDER BY score') && !ecriture.includes('LIMIT 1'),
+  assert.ok(!ecriture.includes('ORDER BY score') && !ecriture.includes('ROW_NUMBER()'),
     'aucun quota ou classement automatique de candidats');
 });
 
