@@ -3404,6 +3404,33 @@ class ApiClient {
   ) =>
       _list('/competitions/$competitionId/quiz/mes-tentatives');
 
+  Future<List<Map<String, dynamic>>> fetchTentativesQuizAdministration(
+    String competitionId,
+  ) =>
+      _list('/competitions/$competitionId/quiz/administration/tentatives');
+
+  Future<Map<String, dynamic>> contesterTentativeQuiz(
+    String competitionId, {
+    required String tentativeId,
+    required String motif,
+  }) =>
+      _post('/competitions/$competitionId/quiz/tentatives/$tentativeId/contester', {
+        'motif': motif,
+      });
+
+  Future<Map<String, dynamic>> deciderContestationQuiz(
+    String competitionId, {
+    required String contestationId,
+    required String decision,
+    required String motifDecision,
+    int? scoreCorrige,
+  }) =>
+      _post('/admin/competitions/$competitionId/quiz/contestations/$contestationId/decision', {
+        'decision': decision,
+        'motif_decision': motifDecision,
+        if (scoreCorrige != null) 'score_corrige': scoreCorrige,
+      });
+
   // Football : les classements affichés proviennent exclusivement
   // des scores validés par l'administration.
   Future<List<Map<String, dynamic>>> fetchEquipesFootball(
