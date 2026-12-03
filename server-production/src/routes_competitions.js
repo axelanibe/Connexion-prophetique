@@ -82,13 +82,15 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
       discipline: z.enum(['quiz_biblique', 'football', 'autre']).optional(),
       statut: z.enum(['ouverte', 'en_cours', 'terminee']).optional(),
       delegation_id: z.string().uuid().optional(),
+      evenement_id: z.string().uuid().optional(),
     }).parse(req.query ?? {});
     const params = [];
     const where = ["c.statut IN ('ouverte','en_cours','terminee')"];
     if (filtre.saison_id) { params.push(filtre.saison_id); where.push(`c.saison_id = $${params.length}`); }
     if (filtre.discipline) { params.push(filtre.discipline); where.push(`c.discipline = $${params.length}`); }
     if (filtre.statut) { params.push(filtre.statut); where.push(`c.statut = $${params.length}`); }
-    if (filtre.delegation_id) { params.push(filtre.delegation_id); where.push(`c.delegation_id = $${params.length}`); }
+    if (filtre.delegation_id) { params.push(filtre.delegation_id); where.push(`c.delegation_id = ${params.length}`); }
+    if (filtre.evenement_id) { params.push(filtre.evenement_id); where.push(`c.evenement_id = ${params.length}`); }
     return (await q(
       `SELECT c.id, c.saison_id, s.nom AS saison, c.titre, c.description, c.discipline, c.portee, c.etablissement_id, c.evenement_id, c.delegation_id, d.nom AS delegation, c.statut, c.statut_homologation, c.date_debut, c.date_fin
        FROM competitions c JOIN competition_saisons s ON s.id = c.saison_id
