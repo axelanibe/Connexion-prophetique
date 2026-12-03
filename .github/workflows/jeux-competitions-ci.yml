@@ -59,6 +59,8 @@ jobs:
 
   dependency-compatibility:
     name: Compatibilité des versions correctives (diagnostic)
+    # Diagnostic coûteux à lancer manuellement, pas à chaque push/PR.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
