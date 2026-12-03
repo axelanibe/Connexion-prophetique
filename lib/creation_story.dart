@@ -35,6 +35,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:video_player/video_player.dart';
 
+import 'creation_story_video_stub.dart'
+    if (dart.library.io) 'creation_story_video_io.dart' as story_video;
+
 import 'api.dart';
 import 'i18n.dart';
 import 'magnetophone.dart';
@@ -295,10 +298,13 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
   /// Vérifie la durée réelle du fichier avant publication.
   /// Le serveur contrôle déjà le type et le poids ; la durée
   /// est lue ici par le décodeur vidéo, et non déduite du nom.
-  Future<bool> _videoRespecteDuree(Uint8List octets, String nom) async {
-    final controleur = VideoPlayerController.networkUrl(
-      Uri.dataFromBytes(octets, mimeType: _mimeVideo(nom)),
-    );
+  Future<bool> _videoRespecteDuree(
+    Uint8List octets,
+    String nom, {
+    String? chemin,
+  }) async {
+    final controleur =
+        story_video.creerControleurVideoStory(octets, nom, chemin);
     try {
       await controleur.initialize();
       final duree = controleur.value.duration;
@@ -443,7 +449,11 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
           _erreur(tr('Vidéo trop volumineuse (25 Mo maximum).'));
           return;
         }
-        final dureeValide = await _videoRespecteDuree(octets, fichier.name);
+        final dureeValide = await _videoRespecteDuree(
+          octets,
+          fichier.name,
+          chemin: fichier.path,
+        );
         if (!mounted) return;
         if (!dureeValide) {
           _erreur(tr('Vidéo invalide ou trop longue (60 secondes maximum).'));
