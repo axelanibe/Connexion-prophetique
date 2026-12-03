@@ -3565,6 +3565,11 @@ const TYPES_NOTIFICATIONS_CONNUS = [
   // Appels audio et vidéo, 16 nov. 2026 : un appel entrant
   // prévient l'appelé, cloche interne et poussée FCM.
   'appel_entrant',
+  // Date de naissance manquante, 3 déc. 2026 : l'administrateur
+  // général demande à un seul membre de renseigner sa date de
+  // naissance dans Mon profil. Cloche et poussée, comme les
+  // autres rappels, jamais en masse.
+  'date_naissance_manquante',
 ];
 
 // Texte générique pour une poussée à tous, sans prénom, à partir
@@ -9762,6 +9767,85 @@ app.post('/admin/anniversaires/envoyer', { preHandler: anniversaireAutoG }, asyn
     }
   }
   return { ok: true, date: jourCible, annee, envoyes, deja_envoyes: dejaEnvoyes, sans_courriel: sansCourriel, sans_date: sansDate.length, echecs };
+});
+
+// Notification ciblée dans la cloche, 3 déc. 2026 : l'administrateur
+// général demande à un seul membre de renseigner sa date de
+// naissance dans Mon profil. Une ligne dans la cloche de ce seul
+// membre, plus la poussée FCM au mieux quand elle est possible.
+// Jamais notifierTous. La clé x-anniversaire-key n'est pas reprise
+// ici : elle est réservée au workflow des courriels
+// d'anniversaire et ne doit pas autoriser des notifications
+// libres. La garde est donc adminG seul, comme la route manuelle
+// des anniversaires. Un second envoi du même type au même membre
+// est refusé, la première notification suffit.
+app.post('/admin/notifications/ciblee', { preHandler: adminG }, async (req, reply) => {
+  const b = z.object({
+    membre_id: z.string().uuid(),
+    type: z.string().trim().min(1).max(50),
+    titre: z.string().trim().min(1).max(200),
+    message: z.string().trim().min(1).max(1000),
+  }).parse(req.body ?? {});
+  if (!TYPES_NOTIFICATIONS_CONNUS.includes(b.type)) {
+    return reply.code(400).send({ erreur: 'Type de notification inconnu.' });
+  }
+  const membre = (
+    await q('SELECT id, matricule, nom_complet FROM membres WHERE id = $1', [b.membre_id])
+  ).rows[0];
+  if (!membre) throw httpError(404, 'Membre introuvable.');
+  const existante = (
+    await q(
+      `SELECT id, titre, message, cree_le FROM notifications WHERE membre_id = $1 AND type = $2 ORDER BY cree_le DESC, id DESC LIMIT 1`,
+      [b.membre_id, b.type],
+    )
+  ).rows[0];
+  if (existante) {
+    return {
+      ok: true,
+      deja_notifie: true,
+      notification_id: existante.id,
+      membre_id: membre.id,
+      matricule: membre.matricule,
+      type: b.type,
+      titre: existante.titre,
+      message: existante.message,
+      poussee: 'ignoree_deja_notifie',
+    };
+  }
+  // Poussée, au mieux, avant l'insertion : sans compte de service
+  // FCM, la cloche suffit et la poussée est ignorée ; sans jeton
+  // actif pour ce membre, il n'y a rien à pousser. L'insertion
+  // dans la cloche, elle, ne dépend pas de la poussée :
+  // notifierMembre insère d'abord, puis pousse, et un échec de
+  // poussée est journalisé sans jamais faire échouer l'insertion.
+  let poussee = 'envoyee_au_mieux';
+  if (!fcmServiceAccount()) {
+    poussee = 'ignoree_fcm_non_configure';
+  } else {
+    const jetons = (
+      await q(`SELECT COUNT(*)::int AS n FROM notification_tokens WHERE membre_id = $1 AND actif = true`, [b.membre_id])
+    ).rows[0]?.n ?? 0;
+    if (jetons === 0) poussee = 'ignoree_pas_de_jeton';
+  }
+  await notifierMembre(b.membre_id, b.type, b.titre, b.message, null, null);
+  const creee = (
+    await q(
+      `SELECT id, titre, message, cree_le FROM notifications WHERE membre_id = $1 AND type = $2 ORDER BY cree_le DESC, id DESC LIMIT 1`,
+      [b.membre_id, b.type],
+    )
+  ).rows[0];
+  if (!creee) throw httpError(500, 'La notification n’a pas pu être créée.');
+  return {
+    ok: true,
+    deja_notifie: false,
+    notification_id: creee.id,
+    membre_id: membre.id,
+    matricule: membre.matricule,
+    type: b.type,
+    titre: creee.titre,
+    message: creee.message,
+    poussee,
+  };
 });
 
 // Cloche de notifications internes, 29 oct. 2026 : lecture seule
@@ -17018,5 +17102,37 @@ try {
   await q(`INSERT INTO compta_periodes (annee, mois, statut) VALUES (2026, 11, 'ouverte'), (2026, 12, 'ouverte')
     ON CONFLICT (annee, mois) DO NOTHING`);
 } catch (e) { app.log.warn({ err: e, migration: 'compta' }, 'Échec de migration — poursuite du démarrage'); }
+
+// Journal d'audit, correctif 3 déc. 2026 : le déclencheur
+// d'ajout seul refusait toute modification de journal_audit,
+// y compris le vidage de utilisateur_id à NULL par la
+// suppression de l'utilisateur (ON DELETE SET NULL), ce qui
+// faisait échouer l'effacement définitif de tout membre ayant
+// des lignes d'audit, purge des 30 jours comprise. La fonction
+// autorise désormais seulement ce vidage automatique, et
+// continue de refuser toute autre modification et toute
+// suppression. Idempotent, rejouable sans effet, sans toucher
+// à schema.sql.
+try {
+  await q(`CREATE OR REPLACE FUNCTION trg_audit_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'journal_audit est en ajout seul';
+  END IF;
+  IF NEW.utilisateur_id IS NULL
+    AND OLD.utilisateur_id IS NOT NULL
+    AND NEW.id IS NOT DISTINCT FROM OLD.id
+    AND NEW.action IS NOT DISTINCT FROM OLD.action
+    AND NEW.entite IS NOT DISTINCT FROM OLD.entite
+    AND NEW.entite_id IS NOT DISTINCT FROM OLD.entite_id
+    AND NEW.details IS NOT DISTINCT FROM OLD.details
+    AND NEW.adresse_ip IS NOT DISTINCT FROM OLD.adresse_ip
+    AND NEW.cree_le IS NOT DISTINCT FROM OLD.cree_le
+  THEN
+    RETURN NEW;
+  END IF;
+  RAISE EXCEPTION 'journal_audit est en ajout seul';
+END $$;`);
+} catch (e) { app.log.warn({ err: e, migration: 'audit trigger vidage utilisateur_id' }, 'Échec de migration — poursuite du démarrage'); }
 
 app.listen({ port: CFG.port, host: '0.0.0.0' });
