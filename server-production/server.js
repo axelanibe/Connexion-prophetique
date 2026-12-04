@@ -1451,12 +1451,37 @@ app.post('/auth/connexion-2fa', authLimit, async (req) => {
 // renvoie le secret et l'URL otpauth pour le QR. Confirmer
 // vérifie un code et active. Désactiver vérifie un code, puis
 // désactive et efface le secret.
+// Idempotente, 3 déc. 2026 : déjà active, on ne régénère rien
+// (la réactivation régénérait un secret et désactivait la 2FA,
+// invalidant les codes de l'authentificateur) ; activation en
+// cours, secret en attente jamais confirmé, on renvoie le secret
+// existant au lieu d'en invalider un déjà scanné ; sans secret,
+// on en génère un nouveau.
 app.post('/auth/double-authentification/activer', { preHandler: guard('admin_general', 'admin_etablissement') }, async (req) => {
-  const u = (await q('SELECT id, email FROM utilisateurs WHERE id = $1', [req.user.sub])).rows[0];
+  const u = (await q('SELECT id, email, double_authentification_active, secret_2fa_chiffre FROM utilisateurs WHERE id = $1', [req.user.sub])).rows[0];
   if (!u) throw httpError(401, 'Authentification requise.');
+  if (u.double_authentification_active) return { deja_active: true, double_authentification_active: true };
+  if (u.secret_2fa_chiffre) {
+    let secret;
+    try {
+      secret = dechiffrerSecret2fa(u.secret_2fa_chiffre, _cle2fa);
+    } catch (_) {
+      secret = null;
+    }
+    if (secret) return { secret, otpauth_url: urlOtpAuth(secret, u.email ?? '') };
+  }
   const secret = genererSecret2fa();
   await q('UPDATE utilisateurs SET secret_2fa_chiffre = $2, double_authentification_active = false WHERE id = $1', [u.id, chiffrerSecret2fa(secret, _cle2fa)]);
   return { secret, otpauth_url: urlOtpAuth(secret, u.email ?? '') };
+});
+
+// État de la double authentification, 3 déc. 2026, pour
+// l'interrupteur des Paramètres : le vrai état serveur, pas
+// celui gardé sur l'appareil, qui se désynchronisait à chaque
+// réactivation.
+app.get('/auth/double-authentification/etat', { preHandler: guard('admin_general', 'admin_etablissement') }, async (req) => {
+  const u = (await q('SELECT double_authentification_active FROM utilisateurs WHERE id = $1', [req.user.sub])).rows[0];
+  return { double_authentification_active: u?.double_authentification_active ?? false };
 });
 
 app.post('/auth/double-authentification/confirmer', { preHandler: guard('admin_general', 'admin_etablissement') }, async (req) => {
