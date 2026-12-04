@@ -16451,6 +16451,21 @@ try {
   // Classement national : drapeau additif, activé uniquement par la décision
   // d'homologation d'une compétition terminée.
   await q(`ALTER TABLE competitions ADD COLUMN IF NOT EXISTS compte_classement_national boolean NOT NULL DEFAULT false`);
+  // Football : mode récréatif / compétitif (migration 20261206), absent du
+  // DDL de démarrage jusqu'ici. Le récréatif n'est ni homologable ni
+  // comptant au palmarès national (migration 20261208).
+  await q(`ALTER TABLE competitions ADD COLUMN IF NOT EXISTS mode_football text`);
+  await q(`UPDATE competitions SET mode_football = 'competitif' WHERE discipline = 'football' AND mode_football IS NULL`);
+  await q(`DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ck_competitions_mode_football') THEN
+      ALTER TABLE competitions ADD CONSTRAINT ck_competitions_mode_football CHECK ((discipline = 'football' AND mode_football IS NOT NULL AND mode_football IN ('recreatif', 'competitif')) OR (discipline <> 'football' AND mode_football IS NULL));
+    END IF;
+  END $$`);
+  await q(`DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ck_competitions_football_recreatif_non_homologable') THEN
+      ALTER TABLE competitions ADD CONSTRAINT ck_competitions_football_recreatif_non_homologable CHECK (mode_football <> 'recreatif' OR (statut_homologation IN ('non_soumise', 'refusee') AND compte_classement_national = false));
+    END IF;
+  END $$`);
   await q(`DO $$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ck_competition_homologation_nationale') THEN
       ALTER TABLE competitions ADD CONSTRAINT ck_competition_homologation_nationale CHECK (compte_classement_national = false OR (statut='terminee' AND statut_homologation='homologuee'));

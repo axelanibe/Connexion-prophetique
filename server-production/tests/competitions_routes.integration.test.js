@@ -444,6 +444,17 @@ test('API palmarès national : exécute réellement le classement quiz homologu�
         { competition_id: quizId, membre_id: 'membre-b', nom_complet: 'Boris', score: 7, total: 10, soumise_le: '2026-10-01T11:00:00Z' },
       ] };
     }
+    if (sql.includes('FROM competition_football_equipes')) {
+      return { rows: [
+        { competition_id: footballId, id: equipeA, nom: 'Équipe A' },
+        { competition_id: footballId, id: equipeB, nom: 'Équipe B' },
+      ] };
+    }
+    if (sql.includes('FROM competition_football_matchs')) {
+      return { rows: [
+        { competition_id: footballId, equipe_domicile_id: equipeA, equipe_exterieur_id: equipeB, score_domicile: 2, score_exterieur: 1, statut: 'valide' },
+      ] };
+    }
     throw new Error(`Requête inattendue dans le test : ${sql}`);
   };
   const app = creerApi(q, { user: utilisateurAdmin });
@@ -453,8 +464,11 @@ test('API palmarès national : exécute réellement le classement quiz homologu�
   assert.equal(response.statusCode, 200);
   const body = response.json();
   assert.equal(body.classements.quiz_biblique.length, 1);
-  // Le football est servi par son lot : aucune ligne football n'apparaît ici.
-  assert.deepEqual(body.classements.football, []);
+  assert.equal(body.classements.football.length, 1);
+  assert.deepEqual(
+    body.classements.football[0].classement.map((ligne) => [ligne.nom, ligne.rang, ligne.points]),
+    [['Équipe A', 1, 3], ['Équipe B', 2, 0]],
+  );
   assert.deepEqual(
     body.classements.quiz_biblique[0].classement.map((ligne) => [ligne.nom_complet, ligne.rang, ligne.score]),
     [['Awa', 1, 9], ['Boris', 2, 7]],
