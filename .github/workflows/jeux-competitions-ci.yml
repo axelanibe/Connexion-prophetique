@@ -1,5 +1,10 @@
 name: Jeux & Compétitions — vérifications
 
+# Évite les exécutions concurrentes redondantes pour une même PR.
+concurrency:
+  group: jeux-competitions-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [fix/strict-competition-lock-tests]
