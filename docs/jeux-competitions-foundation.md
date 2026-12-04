@@ -2,7 +2,7 @@
 
 Cette tranche branche les premières fonctions de gestion du module dans l'API Fastify existante. Elle est isolée dans une branche de travail et une pull request brouillon ; elle n'a pas été fusionnée ni déployée.
 
-Le lot 1 couvre la fondation seule : saisons, compétitions, inscriptions, délégations et homologation. Le quiz, le football, les classements nationaux et les qualifications vivent dans des PR suivantes.
+Le lot 1 couvre la fondation seule : saisons, compétitions, inscriptions, délégations et homologation. Le lot 2 ajoute le quiz biblique : questions, tentatives chronométrées, contestations et corrections. Le football, les classements nationaux et les qualifications vivent dans des PR suivantes.
 
 ## Fichiers ajoutés ou modifiés
 
@@ -12,6 +12,11 @@ Le lot 1 couvre la fondation seule : saisons, compétitions, inscriptions, dél�
 - `server-production/server.js` : migration de démarrage idempotente des tables de la fondation et des délégations ; le serveur ne lit pas automatiquement les fichiers SQL du dossier `migrations`.
 - `server-production/src/competitions.js` : règles métier pures, validations de compétition et contrôle de hiérarchie des délégations.
 - `server-production/src/routes_competitions.js` : point d'entrée des routes de la fondation.
+- `server-production/src/routes_competitions_quiz.js` : API du quiz biblique (questions, tentatives, contestations).
+- `server-production/src/quiz_competitions.js` : validation des questions et correction côté serveur.
+- `server-production/migrations/20261207_competitions_quiz_review.sql` : migration des tentatives et des contestations du quiz.
+- `server-production/tests/quiz_competitions.test.js` : tests du moteur de quiz.
+- `docs/quiz-competitif-moteur.md` : documentation du moteur de quiz.
 - `server-production/src/routes_competitions_core.js` : API des saisons, compétitions, inscriptions, délégations et homologation.
 - `server-production/src/competition_route_helpers.js` : contexte commun, garde-fous d'archivage et contrôle du périmètre.
 - `server-production/tests/competitions.test.js` : tests unitaires.
@@ -67,11 +72,17 @@ Les établissements ne sont pas assimilés automatiquement à des délégations 
 - `competition_homologations` : historique des décisions.
 - `competition_journal` : traçabilité des actions.
 
-Disciplines initiales : `quiz_biblique`, `football`, `autre`. La discipline est une donnée de l'épreuve ; les épreuves propres au quiz et au football arrivent dans les tranches suivantes.
+Disciplines initiales : `quiz_biblique`, `football`, `autre`. La discipline est une donnée de l'épreuve ; les épreuves propres au football arrivent dans les tranches suivantes.
+
+## Quiz biblique
+
+- Le quiz accepte les formats QCM, vrai/faux et réponse courte. Les réponses correctes sont conservées côté serveur ; les tentatives sont chronométrées et corrigées par l'API. L'écran Flutter affiche le temps restant à partir de l'échéance serveur ; le serveur reste l'autorité en cas d'expiration.
+- Le questionnaire et sa durée sont verrouillés dès la première tentative.
 
 ## Limites restantes
 
 - L'écran de détail permet au responsable de démarrer/clôturer son épreuve et de soumettre le dossier terminé ; l'administrateur général peut homologuer ou refuser avec motif.
+- L'administration du questionnaire permet d'ajouter, modifier, publier/dépublier et supprimer une question avant la première tentative. Le questionnaire est verrouillé dès qu'une tentative commence ; les contestations motivées et les décisions administratives de correction sont enregistrées avec leur motif.
 - Le cycle annuel est modélisé en quatre phases administrables : préparation, compétitions des délégations, qualifications nationales et finales du Camp National. La phase décrit l'avancement de la saison ; elle ne qualifie aucun participant à elle seule.
 - Le Camp National est la finale annuelle du parcours. Les critères de qualification, les quotas par délégation, les éventuels repêchages et les règles de départage restent à formaliser avant toute sélection automatique. Les compétitions homologuées sont la seule source autorisée pour les résultats officiels, mais aucun barème de points ni cumul interdisciplinaire n'est activé sans règle approuvée.
 - Le référentiel des délégations est distinct des établissements ; aucun établissement n'est converti automatiquement en délégation.
@@ -87,14 +98,17 @@ Disciplines initiales : `quiz_biblique`, `football`, `autre`. La discipline est 
 ## Archives des saisons
 
 - L'administration générale peut archiver une saison depuis l'écran Jeux & Compétitions.
-- L'action utilise la route existante `PATCH /competitions/saisons/:id/statut` avec le statut `archivee` ; elle ne supprime aucune compétition, inscription, homologation ni trace d'audit.
+- L'action utilise la route existante `PATCH /competitions/saisons/:id/statut` avec le statut `archivee` ; elle ne supprime aucune compétition, inscription, tentative, homologation ni trace d'audit.
 - Les compétitions terminées restent consultables en sélectionnant leur saison dans le filtre de l'écran.
 - L'archivage est une opération administrative explicite.
 - L'archivage est bloqué tant que des compétitions ne sont pas terminées ou annulées, ou qu'une homologation est en attente (hors compétitions annulées).
+- L'archivage est bloqué tant qu'une tentative de quiz est en cours ou qu'une contestation de quiz attend une décision.
+- La soumission d'une tentative de quiz est refusée si sa saison est archivée. Les résultats et historiques restent consultables en lecture seule.
 
 ## Vérifications et déploiement
 
 - Les tests ciblés du lot 1 : règles des compétitions, routes de la fondation, contrôles de sécurité des routes et migrations PostgreSQL.
+- Les tests ciblés du lot 2 : moteur de quiz, routes du quiz, contrôles de sécurité des routes du quiz et migration de révision du quiz.
 - La migration des délégations garantit au niveau PostgreSQL la hiérarchie national > régional > local et l'unicité d'un rattachement actif par membre.
 - La CI applique puis rejoue les migrations sur PostgreSQL 16 afin de vérifier leur caractère rejouable et les contraintes principales.
 - La migration de démarrage doit encore être vérifiée sur une base PostgreSQL de test restaurée depuis une sauvegarde de production anonymisée.
@@ -105,15 +119,22 @@ Disciplines initiales : `quiz_biblique`, `football`, `autre`. La discipline est 
 
 Pull request brouillon : [#19 — Jeux & Compétitions](https://github.com/axelanibe/Connexion-prophetique/pull/19).
 
+## Administration des questions du quiz
+
+- `PATCH /competitions/:id/quiz/questions/:questionId` permet de modifier le type, l'énoncé, les options, les réponses attendues, le barème et l'ordre.
+- `DELETE /competitions/:id/quiz/questions/:questionId` supprime une question du questionnaire de la compétition.
+- Ces deux opérations, comme la publication/dépublication, sont réservées au responsable autorisé dans le périmètre de la compétition et sont historisées dans le journal d'audit.
+- Les opérations sont refusées dès qu'une première tentative existe ; le verrouillage est exposé à l'interface d'administration pour éviter de proposer des actions impossibles.
+
+
 ## Consolidation des finales du Camp National
 
-- La synthèse administrative affiche, par épreuve et pour l'événement, le nombre d'épreuves, les homologations et les inscriptions aux épreuves.
+- La synthèse administrative affiche, par épreuve et pour l'événement, les inscriptions aux épreuves, les résultats de quiz soumis, les tentatives encore en cours et les contestations en attente.
 - Ces compteurs servent au suivi opérationnel ; ils ne déterminent pas l'admissibilité ni le classement des candidats.
 - Les inscriptions, paiements, badges et présences au Camp restent gérés exclusivement par le module Événements.
 
 ## Tranches suivantes
 
-- Quiz biblique : questions, tentatives chronométrées, contestations et corrections.
 - Football : équipes, effectifs, rencontres, feuilles de match, événements et scores.
 - Classements nationaux : palmarès par discipline, à partir des compétitions terminées et homologuées.
 - Qualifications nationales : registre des décisions manuelles de l'administration générale.
