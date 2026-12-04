@@ -367,8 +367,14 @@ void main() {
       await tester.pumpAndSettle();
       final titre = tester.widget<Text>(find.text('Camp de test'));
       expect(titre.style?.color, PaletteNouvelle.encreSombre);
-      final carte = tester.widget<Card>(find.byType(Card).first);
-      expect(carte.color, PaletteNouvelle.carteSombre);
+      final conteneur = tester.widget<Container>(
+        find.ancestor(
+          of: find.text('Camp de test'),
+          matching: find.byType(Container),
+        ).first,
+      );
+      expect((conteneur.decoration as BoxDecoration).color,
+          PaletteNouvelle.carteSombre);
       expect(tester.takeException(), isNull);
     });
 
