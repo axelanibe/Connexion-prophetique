@@ -203,6 +203,20 @@ class BadgeCampVisuel extends StatelessWidget {
               letterSpacing: 1.2,
             ),
           ),
+          if (kairos) ...[
+            const SizedBox(height: 6),
+            Text(
+              tr('Se disposer • S’aligner • Rayonner'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Color(0xFFF4E7C3),
+                fontSize: 12,
+                fontStyle: FontStyle.italic,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.6,
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           Center(
             child: Container(
@@ -442,19 +456,23 @@ class _PageBadgeCampState extends State<PageBadgeCamp> {
               membre: widget.membre,
             ),
           ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: PaletteNouvelle.bleuNuit,
-              ),
-              onPressed: _enCours ? null : _telecharger,
-              icon: const Icon(Icons.download_outlined),
-              label: Text(tr('Télécharger')),
-            ),
-          ),
         ],
+      ),
+      // Bouton fixe en bas : dans la liste il n'était construit
+      // qu'après défilement, le badge remplissant l'écran.
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        child: SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: PaletteNouvelle.bleuNuit,
+            ),
+            onPressed: _enCours ? null : _telecharger,
+            icon: const Icon(Icons.download_outlined),
+            label: Text(tr('Télécharger')),
+          ),
+        ),
       ),
     );
   }
