@@ -63,5 +63,5 @@ Aucune fusion dans `main`, migration ou déploiement sans validation explicite.
 - Compétitions : cartes, bordures, titres, libellés secondaires, accent de discipline et états d'erreur suivent le thème actif.
 - Cotisations : cartes de paiements, libellés, montants et détails suivent le thème actif; les couleurs de statut restent sémantiques.
 - Tests ajoutés : adaptation sombre de Camps dans test/nouveau_t20_test.dart et de Mes paiements dans test/nouveau_t14_test.dart.
-- Le workflow CI exécute désormais également ces deux fichiers de tests. La validation de cette troisième passe reste en attente du workflow sur le dernier commit; ne pas considérer les exécutions lancées sur les commits intermédiaires comme la validation finale.
+- Le workflow CI exécute désormais également ces deux fichiers de tests. Le workflow GitHub Actions #695, sur le dernier commit `e01cb0f7c491c73f035539a3d5d7dfe82aba191f`, est terminé avec succès : analyse Flutter réussie, **82 tests UI réussis** et tests API Jeux & Compétitions réussis.
 - Aucun changement des règles d'inscription, paiements, contrats API, permissions, résultats ou homologation.
