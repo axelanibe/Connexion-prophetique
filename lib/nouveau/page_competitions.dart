@@ -149,6 +149,8 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                       _indicateurSynthese(tr('Homologuées'), synthese['homologues']),
                       _indicateurSynthese(tr('En attente'), synthese['en_attente_homologation']),
                       _indicateurSynthese(tr('Inscriptions aux épreuves'), synthese['participants_competition']),
+                      _indicateurSynthese(tr('Matchs validés'), synthese['rencontres_validees']),
+                      _indicateurSynthese(tr('Matchs non résolus'), synthese['rencontres_non_resolues']),
                     ],
                   ),
                   const SizedBox(height: 16),
@@ -168,7 +170,9 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                         '${epreuve['statut_homologation'] == 'homologuee' ? tr('Homologuée') : epreuve['statut_homologation'] == 'en_attente' ? tr('Homologation en attente') : tr('Non homologuée')}',
                       ),
                       trailing: Text(
-                        '${epreuve['participants_competition'] ?? 0} ${tr('participants')}',
+                        epreuve['discipline'] == 'football'
+                            ? '${epreuve['rencontres_validees'] ?? 0} ${tr('matchs')}'
+                            : '${epreuve['participants_competition'] ?? 0} ${tr('participants')}',
                         textAlign: TextAlign.end,
                       ),
                     ),
@@ -226,6 +230,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
     final description = TextEditingController();
     var saisonId = _saisons.first['id'].toString();
     var discipline = 'quiz_biblique';
+    var modeFootball = 'competitif';
     String? evenementId;
     final delegationsResponsable = _delegations.where((d) => d['est_responsable'] == true).toList();
     String? delegationId = delegationsResponsable.isNotEmpty
@@ -302,6 +307,25 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                   ],
                   onChanged: (v) { if (v != null) rafraichir(() => discipline = v); },
                 ),
+                if (discipline == 'football') ...[
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: modeFootball,
+                    decoration: InputDecoration(labelText: tr('Type de football')),
+                    items: [
+                      DropdownMenuItem(value: 'recreatif', child: Text(tr('Récréatif — matchs amicaux'))),
+                      DropdownMenuItem(value: 'competitif', child: Text(tr('Compétitif — tournoi / championnat'))),
+                    ],
+                    onChanged: (v) { if (v != null) rafraichir(() => modeFootball = v); },
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    modeFootball == 'recreatif'
+                        ? tr('Les matchs récréatifs restent hors homologation et du classement national.')
+                        : tr('Le football compétitif peut suivre le parcours de validation et d’homologation.'),
+                    style: const TextStyle(fontSize: 12, color: Colors.black54),
+                  ),
+                ],
               ],
             ),
           ),
@@ -332,6 +356,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
         'titre': titre.text.trim(),
         'description': description.text.trim(),
         'discipline': discipline,
+        if (discipline == 'football') 'mode_football': modeFootball,
         'statut': 'ouverte',
       };
       if (evenementId != null) {
@@ -871,6 +896,15 @@ class _PageCompetitionsState extends State<PageCompetitions> {
               color: Color(0xFFB47B17), fontWeight: FontWeight.w700))),
             Text(statut, style: const TextStyle(fontSize: 12, color: Colors.black54)),
           ]),
+          if (c['discipline'] == 'football') ...[
+            const SizedBox(height: 4),
+            Text(
+              c['mode_football'] == 'recreatif'
+                  ? tr('Football récréatif · hors classement national')
+                  : tr('Football compétitif'),
+              style: const TextStyle(fontSize: 12, color: Colors.black54),
+            ),
+          ],
           const SizedBox(height: 8),
           Text(c['titre']?.toString() ?? '',
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700,
