@@ -304,7 +304,7 @@ export function registerCompetitionCoreRoutes(app, context) {
 
   // Palmarès national par discipline : seules les compétitions terminées,
   // homologuées et activées pour le classement national sont retenues.
-  // Le quiz est servi par ce lot ; le football sera ajouté par son lot.
+  // Le quiz et le football sont servis, chacun avec son propre classement.
   app.get('/classements-nationaux', { preHandler: membreG }, async (req) => {
     const filtre = z.object({
       saison_id: z.string().uuid().optional(),
@@ -326,7 +326,6 @@ export function registerCompetitionCoreRoutes(app, context) {
       "c.statut = 'terminee'",
       "c.statut_homologation = 'homologuee'",
       'c.compte_classement_national = true',
-      "c.discipline = 'quiz_biblique'",
     ];
     if (filtre.saison_id) {
       params.push(filtre.saison_id);
@@ -359,6 +358,9 @@ export function registerCompetitionCoreRoutes(app, context) {
     const classements = { quiz_biblique: [], football: [] };
     const quizIds = competitions
       .filter((c) => c.discipline === 'quiz_biblique')
+      .map((c) => c.id);
+    const footballIds = competitions
+      .filter((c) => c.discipline === 'football')
       .map((c) => c.id);
     const parCompetition = (rows) => {
       const groupes = new Map();
@@ -398,11 +400,36 @@ export function registerCompetitionCoreRoutes(app, context) {
       }
     }
 
+    const footballParCompetition = new Map();
+    if (footballIds.length) {
+      const equipes = (await q(
+        'SELECT competition_id, id, nom FROM competition_football_equipes WHERE competition_id = ANY($1::uuid[])',
+        [footballIds],
+      )).rows;
+      const rencontres = (await q(
+        `SELECT competition_id, equipe_domicile_id, equipe_exterieur_id, score_domicile, score_exterieur, statut
+         FROM competition_football_matchs WHERE competition_id = ANY($1::uuid[]) AND statut = 'valide'`,
+        [footballIds],
+      )).rows;
+      const equipesParCompetition = parCompetition(equipes);
+      const rencontresParCompetition = parCompetition(rencontres);
+      for (const competitionId of footballIds) {
+        footballParCompetition.set(
+          competitionId,
+          calculerClassementFootball(
+            equipesParCompetition.get(competitionId) ?? [],
+            rencontresParCompetition.get(competitionId) ?? [],
+          ),
+        );
+      }
+    }
+
     for (const competition of competitions) {
-      // Seul le quiz est servi par ce lot : une ligne football éventuelle
-      // (lot 3) n'apparaît pas dans le palmarès.
-      if (competition.discipline !== 'quiz_biblique') continue;
-      classements.quiz_biblique.push({
+      if (competition.discipline !== 'quiz_biblique' && competition.discipline !== 'football') continue;
+      const classement = competition.discipline === 'football'
+        ? footballParCompetition.get(competition.id) ?? []
+        : quizParCompetition.get(competition.id) ?? [];
+      classements[competition.discipline].push({
         competition_id: competition.id,
         titre: competition.titre,
         saison_id: competition.saison_id,
@@ -410,7 +437,7 @@ export function registerCompetitionCoreRoutes(app, context) {
         delegation: competition.delegation,
         date_debut: competition.date_debut,
         date_fin: competition.date_fin,
-        classement: quizParCompetition.get(competition.id) ?? [],
+        classement,
       });
     }
     return {
