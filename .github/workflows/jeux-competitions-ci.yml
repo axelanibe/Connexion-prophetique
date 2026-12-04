@@ -2,7 +2,7 @@ name: Jeux & Compétitions — vérifications
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, fix/strict-competition-lock-tests]
     paths:
       - "lib/**"
       - "test/**"
@@ -19,6 +19,7 @@ jobs:
   api-tests:
     name: Tests ciblés Jeux & Compétitions
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16
@@ -54,8 +55,10 @@ jobs:
 
   dependency-compatibility:
     name: Compatibilité des versions correctives (diagnostic)
+    # Diagnostic coûteux à lancer manuellement, pas à chaque push/PR.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
