@@ -650,10 +650,21 @@ class _AccesRapides extends StatelessWidget {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: tuile.fond,
+                      // En sombre, les fonds pastel de la maquette
+                      // claire sont remplacés par une surface sombre
+                      // commune ; l'icône dorée reste lisible.
+                      color: CouleursTheme.estSombre(context)
+                          ? PaletteNouvelle.ligneSombre
+                          : tuile.fond,
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: Icon(tuile.icone, color: tuile.couleurIcone, size: 22),
+                    child: Icon(
+                      tuile.icone,
+                      color: CouleursTheme.estSombre(context)
+                          ? CouleursTheme.orIcone(context)
+                          : tuile.couleurIcone,
+                      size: 22,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
