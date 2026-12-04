@@ -132,7 +132,7 @@ class _PageCotisationsState extends State<PageCotisations> {
                                 Text(
                                   p.dateTexte,
                                   style: const TextStyle(
-                                      color: Colors.grey, fontSize: 13),
+                                      color: CouleursTheme.doux(context), fontSize: 13),
                                 ),
                             ],
                           ),
