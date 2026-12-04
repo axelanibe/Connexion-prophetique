@@ -1,5 +1,6 @@
 import { creerAidesRoutesCompetition } from './competition_route_helpers.js';
 import { registerCompetitionCoreRoutes } from './routes_competitions_core.js';
+import { registerCompetitionQuizRoutes } from './routes_competitions_quiz.js';
 
 
 /**
@@ -42,7 +43,8 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     exigerPerimetre,
   };
 
-  // Enregistrement explicite du noyau ; les tranches quiz et football
-  // vivent dans des PR suivantes, avec leurs routes respectives.
+  // Enregistrement explicite du noyau et du quiz ; la tranche football
+  // vit dans une PR suivante, avec ses routes respectives.
   registerCompetitionCoreRoutes(app, context);
+  registerCompetitionQuizRoutes(app, context);
 }

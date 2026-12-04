@@ -12,6 +12,7 @@ const migrations = [
   path.join(dossier, '..', 'migrations', '20261202_jeux_competitions.sql'),
   path.join(dossier, '..', 'migrations', '20261203_competitions_delegations.sql'),
   path.join(dossier, '..', 'migrations', '20261205_competitions_phases_saison.sql'),
+  path.join(dossier, '..', 'migrations', '20261207_competitions_quiz_review.sql'),
 ];
 
 test('Migrations Jeux & Compétitions : application, rejeu et intégrité PostgreSQL', {
@@ -50,6 +51,17 @@ test('Migrations Jeux & Compétitions : application, rejeu et intégrité Postgr
       WHERE table_schema = $1 AND table_type = 'BASE TABLE'
     `, [schema])).rows[0].total;
     assert.ok(tables >= 10, 'les tables métier sont créées');
+
+    const quizReviewSchema = (await client.query(
+      `SELECT
+         (SELECT count(*) FROM information_schema.columns
+          WHERE table_schema = $1 AND table_name = 'competition_quiz_tentatives' AND column_name = 'reponses')::int AS reponses,
+         (SELECT count(*) FROM information_schema.tables
+          WHERE table_schema = $1 AND table_name = 'competition_quiz_contestations')::int AS contestations`,
+      [schema],
+    )).rows[0];
+    assert.equal(quizReviewSchema.reponses, 1, 'les réponses soumises sont conservées');
+    assert.equal(quizReviewSchema.contestations, 1, 'le registre des contestations est créé');
 
   } finally {
     await client.query('RESET search_path').catch(() => {});

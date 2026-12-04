@@ -16465,6 +16465,80 @@ try {
   )`);
 } catch (e) { app.log.error({ err: e, migration: 'Jeux & Compétitions schema' }, 'Échec de création du schéma Jeux & Compétitions'); }
 
+// Quiz compétitif : questions privées et tentatives chronométrées.
+// Migration additive et rejouable ; aucune réponse correcte n'est exposée
+// dans les routes destinées aux participants.
+try {
+  await q("ALTER TABLE competitions ADD COLUMN IF NOT EXISTS quiz_duree_minutes integer NOT NULL DEFAULT 20");
+  await q(`DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ck_competitions_quiz_duree') THEN
+      ALTER TABLE competitions ADD CONSTRAINT ck_competitions_quiz_duree CHECK (quiz_duree_minutes BETWEEN 1 AND 180);
+    END IF;
+  END $$`);
+  await q(`CREATE TABLE IF NOT EXISTS competition_quiz_questions (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    competition_id uuid NOT NULL REFERENCES competitions(id) ON DELETE RESTRICT,
+    ordre integer NOT NULL DEFAULT 1 CHECK (ordre BETWEEN 1 AND 500),
+    type text NOT NULL CHECK (type IN ('qcm','vrai_faux','reponse_courte')),
+    enonce text NOT NULL CHECK (length(trim(enonce)) BETWEEN 3 AND 2000),
+    options jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(options) = 'array'),
+    reponse_correcte jsonb NOT NULL,
+    reponses_acceptees jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(reponses_acceptees) = 'array'),
+    points integer NOT NULL DEFAULT 1 CHECK (points BETWEEN 1 AND 100),
+    penalite integer NOT NULL DEFAULT 0 CHECK (penalite BETWEEN 0 AND 100),
+    publiee boolean NOT NULL DEFAULT false,
+    cree_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    modifie_le timestamptz NOT NULL DEFAULT now()
+  )`);
+  await q("CREATE INDEX IF NOT EXISTS ix_competition_quiz_questions_ordre ON competition_quiz_questions(competition_id, ordre, cree_le)");
+  await q(`CREATE TABLE IF NOT EXISTS competition_quiz_tentatives (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    competition_id uuid NOT NULL REFERENCES competitions(id) ON DELETE RESTRICT,
+    membre_id uuid NOT NULL REFERENCES membres(id) ON DELETE RESTRICT,
+    commence_le timestamptz NOT NULL DEFAULT now(),
+    expire_le timestamptz NOT NULL,
+    soumise_le timestamptz,
+    statut text NOT NULL DEFAULT 'en_cours' CHECK (statut IN ('en_cours','soumise','expiree')),
+    score integer,
+    total integer,
+    details jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(details) = 'array'),
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT ck_competition_quiz_tentative_dates CHECK (expire_le > commence_le),
+    CONSTRAINT ck_competition_quiz_tentative_resultat CHECK (
+      (statut = 'en_cours' AND soumise_le IS NULL AND score IS NULL AND total IS NULL)
+      OR (statut IN ('soumise','expiree') AND soumise_le IS NOT NULL)
+    )
+  )`);
+  await q("CREATE UNIQUE INDEX IF NOT EXISTS ux_competition_quiz_tentative_active ON competition_quiz_tentatives(competition_id, membre_id) WHERE statut = 'en_cours'");
+  await q("CREATE INDEX IF NOT EXISTS ix_competition_quiz_tentatives_membre ON competition_quiz_tentatives(competition_id, membre_id, commence_le DESC)");
+  await q("ALTER TABLE competition_quiz_tentatives ADD COLUMN IF NOT EXISTS reponses jsonb NOT NULL DEFAULT '{}'::jsonb");
+  await q(`DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ck_competition_quiz_tentative_reponses') THEN
+      ALTER TABLE competition_quiz_tentatives ADD CONSTRAINT ck_competition_quiz_tentative_reponses CHECK (jsonb_typeof(reponses) = 'object');
+    END IF;
+  END $$`);
+  await q(`CREATE TABLE IF NOT EXISTS competition_quiz_contestations (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    competition_id uuid NOT NULL REFERENCES competitions(id) ON DELETE RESTRICT,
+    tentative_id uuid NOT NULL UNIQUE REFERENCES competition_quiz_tentatives(id) ON DELETE RESTRICT,
+    membre_id uuid NOT NULL REFERENCES membres(id) ON DELETE RESTRICT,
+    motif text NOT NULL CHECK (length(trim(motif)) BETWEEN 5 AND 2000),
+    statut text NOT NULL DEFAULT 'en_attente' CHECK (statut IN ('en_attente','acceptee','refusee')),
+    motif_decision text,
+    score_corrige integer,
+    decide_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    decide_le timestamptz,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT ck_competition_quiz_contestation_decision CHECK (
+      (statut = 'en_attente' AND decide_le IS NULL AND score_corrige IS NULL)
+      OR (statut = 'refusee' AND decide_le IS NOT NULL AND score_corrige IS NULL)
+      OR (statut = 'acceptee' AND decide_le IS NOT NULL AND score_corrige IS NOT NULL)
+    )
+  )`);
+  await q("CREATE INDEX IF NOT EXISTS ix_competition_quiz_contestations_file ON competition_quiz_contestations(competition_id, statut, cree_le DESC)");
+} catch (e) { app.log.error({ err: e, migration: 'Jeux & Compétitions quiz schema' }, 'Échec de création du schéma quiz'); }
+
  
 
 

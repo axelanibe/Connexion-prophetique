@@ -74,7 +74,13 @@ export function registerCompetitionCoreRoutes(app, context) {
         const bilan = (await c.query(
           `SELECT
              count(*) FILTER (WHERE statut NOT IN ('terminee', 'annulee'))::int AS competitions_non_terminees,
-             count(*) FILTER (WHERE statut_homologation = 'en_attente')::int AS homologations_en_attente
+             count(*) FILTER (WHERE statut_homologation = 'en_attente')::int AS homologations_en_attente,
+             (SELECT count(*)::int FROM competition_quiz_tentatives t
+              JOIN competitions c ON c.id = t.competition_id
+              WHERE c.saison_id = $1 AND c.statut <> 'annulee' AND t.statut = 'en_cours') AS tentatives_quiz_actives,
+             (SELECT count(*)::int FROM competition_quiz_contestations cc
+              JOIN competitions c ON c.id = cc.competition_id
+              WHERE c.saison_id = $1 AND c.statut <> 'annulee' AND cc.statut = 'en_attente') AS contestations_quiz_en_attente
            FROM competitions WHERE saison_id = $1`,
           [id],
         )).rows[0] ?? {};
@@ -83,6 +89,12 @@ export function registerCompetitionCoreRoutes(app, context) {
         }
         if (Number(bilan.homologations_en_attente ?? 0) > 0) {
           throw httpError(409, 'Impossible d’archiver : des homologations sont encore en attente.');
+        }
+        if (Number(bilan.tentatives_quiz_actives ?? 0) > 0) {
+          throw httpError(409, 'Impossible d’archiver : des tentatives de quiz sont encore en cours.');
+        }
+        if (Number(bilan.contestations_quiz_en_attente ?? 0) > 0) {
+          throw httpError(409, 'Impossible d’archiver : des contestations de quiz attendent une décision.');
         }
       }
 
@@ -206,6 +218,16 @@ export function registerCompetitionCoreRoutes(app, context) {
     if (competition.statut !== 'terminee') throw httpError(409, 'La compétition doit être terminée avant de demander son homologation.');
     if (competition.statut_homologation === 'homologuee') throw httpError(409, 'Cette compétition est déjà homologuée.');
     if (competition.statut_homologation === 'en_attente') throw httpError(409, 'Une demande d’homologation est déjà en cours.');
+    if (competition.discipline === 'quiz_biblique') {
+      const etat = (await q(
+        `SELECT count(*) FILTER (WHERE statut = 'soumise' AND score IS NOT NULL)::int AS resultats,
+           count(*) FILTER (WHERE statut = 'en_cours')::int AS tentatives_actives
+         FROM competition_quiz_tentatives WHERE competition_id = $1`,
+        [id],
+      )).rows[0];
+      if (!etat || etat.resultats < 1) throw httpError(409, 'Aucun résultat de quiz soumis ne peut être homologué.');
+      if (etat.tentatives_actives > 0) throw httpError(409, 'Attendez la fin de toutes les tentatives actives avant l’homologation.');
+    }
     return tx(async (c) => {
       await verrouillerCompetitionModifiable(c, id);
       const updated = (await c.query(
@@ -271,7 +293,13 @@ export function registerCompetitionCoreRoutes(app, context) {
          c.titre, c.discipline, c.statut, c.statut_homologation,
          c.date_debut, c.date_fin,
          (SELECT count(*)::int FROM competition_inscriptions i
-           WHERE i.competition_id = c.id AND i.statut = 'inscrit') AS participants_competition
+           WHERE i.competition_id = c.id AND i.statut = 'inscrit') AS participants_competition,
+         (SELECT count(*)::int FROM competition_quiz_tentatives t
+           WHERE t.competition_id = c.id AND t.statut = 'soumise' AND t.score IS NOT NULL) AS resultats_quiz_soumis,
+         (SELECT count(*)::int FROM competition_quiz_tentatives t
+           WHERE t.competition_id = c.id AND t.statut = 'en_cours') AS tentatives_quiz_en_cours,
+         (SELECT count(*)::int FROM competition_quiz_contestations cc
+           WHERE cc.competition_id = c.id AND cc.statut = 'en_attente') AS contestations_quiz_en_attente
        FROM competitions c
        JOIN competition_saisons s ON s.id = c.saison_id
        WHERE c.evenement_id = $1 AND c.portee = 'activite'
@@ -283,6 +311,9 @@ export function registerCompetitionCoreRoutes(app, context) {
       homologues: epreuves.filter((e) => e.statut_homologation === 'homologuee').length,
       en_attente_homologation: epreuves.filter((e) => e.statut_homologation === 'en_attente').length,
       participants_competition: epreuves.reduce((total, e) => total + Number(e.participants_competition ?? 0), 0),
+      resultats_quiz_soumis: epreuves.reduce((total, e) => total + Number(e.resultats_quiz_soumis ?? 0), 0),
+      tentatives_quiz_en_cours: epreuves.reduce((total, e) => total + Number(e.tentatives_quiz_en_cours ?? 0), 0),
+      contestations_quiz_en_attente: epreuves.reduce((total, e) => total + Number(e.contestations_quiz_en_attente ?? 0), 0),
     };
     return { evenement, synthese, epreuves };
   });
