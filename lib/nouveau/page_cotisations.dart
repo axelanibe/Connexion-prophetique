@@ -117,7 +117,7 @@ class _PageCotisationsState extends State<PageCotisations> {
                             children: [
                               Text(
                                 p.libelle,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.w700,
                                   color: CouleursTheme.encre(context),
                                 ),
@@ -125,7 +125,7 @@ class _PageCotisationsState extends State<PageCotisations> {
                               if (p.detail.isNotEmpty)
                                 Text(
                                   p.detail,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       color: CouleursTheme.doux(context), fontSize: 13),
                                 ),
                               if (p.dateTexte.isNotEmpty)
@@ -143,7 +143,7 @@ class _PageCotisationsState extends State<PageCotisations> {
                           children: [
                             Text(
                               fcfa(p.montantFcfa),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w800,
                                 color: CouleursTheme.encre(context),
                               ),
