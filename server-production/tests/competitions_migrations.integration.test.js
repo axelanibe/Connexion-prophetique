@@ -11,7 +11,9 @@ const dossier = path.dirname(fileURLToPath(import.meta.url));
 const migrations = [
   path.join(dossier, '..', 'migrations', '20261202_jeux_competitions.sql'),
   path.join(dossier, '..', 'migrations', '20261203_competitions_delegations.sql'),
+  path.join(dossier, '..', 'migrations', '20261204_competitions_football.sql'),
   path.join(dossier, '..', 'migrations', '20261205_competitions_phases_saison.sql'),
+  path.join(dossier, '..', 'migrations', '20261206_competitions_football_modes.sql'),
   path.join(dossier, '..', 'migrations', '20261207_competitions_quiz_review.sql'),
 ];
 
@@ -62,6 +64,98 @@ test('Migrations Jeux & Compétitions : application, rejeu et intégrité Postgr
     )).rows[0];
     assert.equal(quizReviewSchema.reponses, 1, 'les réponses soumises sont conservées');
     assert.equal(quizReviewSchema.contestations, 1, 'le registre des contestations est créé');
+
+    const footballTables = (await client.query(
+      `SELECT table_name FROM information_schema.tables
+       WHERE table_schema = $1 AND table_name = ANY($2::text[])`,
+      [schema, [
+        'competition_football_equipes',
+        'competition_football_joueurs',
+        'competition_football_matchs',
+        'competition_football_feuilles_match',
+        'competition_football_evenements',
+      ]],
+    )).rows.map((row) => row.table_name);
+    assert.equal(footballTables.length, 5, 'les cinq tables football sont installées');
+
+    const saison = (await client.query(
+      "INSERT INTO competition_saisons (nom, date_debut, date_fin) VALUES ('Saison test football', '2026-01-01', '2026-12-31') RETURNING id",
+    )).rows[0].id;
+    const modeColonne = (await client.query(
+      "SELECT column_name FROM information_schema.columns WHERE table_schema = $1 AND table_name = 'competitions' AND column_name = 'mode_football'",
+      [schema],
+    )).rows[0];
+    assert.ok(modeColonne, 'le mode football est ajouté au schéma');
+
+    const competition = (await client.query(
+      "INSERT INTO competitions (saison_id, titre, discipline, mode_football, statut) VALUES ($1, 'Tournoi test', 'football', 'competitif', 'ouverte') RETURNING id",
+      [saison],
+    )).rows[0].id;
+    await assert.rejects(
+      client.query(
+        "INSERT INTO competitions (saison_id, titre, discipline, statut) VALUES ($1, 'Football sans mode', 'football', 'ouverte')",
+        [saison],
+      ),
+      /ck_competitions_mode_football/,
+      'toute épreuve football doit déclarer son mode',
+    );
+
+    const recreatif = (await client.query(
+      "INSERT INTO competitions (saison_id, titre, discipline, mode_football, statut) VALUES ($1, 'Rencontre amicale', 'football', 'recreatif', 'ouverte') RETURNING id",
+      [saison],
+    )).rows[0].id;
+    await assert.rejects(
+      client.query(
+        "UPDATE competitions SET statut_homologation = 'homologuee' WHERE id = $1",
+        [recreatif],
+      ),
+      /ck_competitions_football_recreatif_non_homologable/,
+      'une rencontre récréative ne peut jamais être homologuée ni intégrée au palmarès national',
+    );
+
+    const equipeA = (await client.query(
+      "INSERT INTO competition_football_equipes (competition_id, nom, code) VALUES ($1, 'Équipe A', 'EQA') RETURNING id",
+      [competition],
+    )).rows[0].id;
+    const equipeB = (await client.query(
+      "INSERT INTO competition_football_equipes (competition_id, nom, code) VALUES ($1, 'Équipe B', 'EQB') RETURNING id",
+      [competition],
+    )).rows[0].id;
+    const joueurA = randomUUID();
+    const joueurB = randomUUID();
+    await client.query('INSERT INTO membres (id) VALUES ($1), ($2)', [joueurA, joueurB]);
+    const inscriptionA = (await client.query(
+      "INSERT INTO competition_football_joueurs (competition_id, equipe_id, membre_id, numero) VALUES ($1, $2, $3, 10) RETURNING id",
+      [competition, equipeA, joueurA],
+    )).rows[0].id;
+    await client.query(
+      "INSERT INTO competition_football_joueurs (competition_id, equipe_id, membre_id, numero) VALUES ($1, $2, $3, 9)",
+      [competition, equipeB, joueurB],
+    );
+    await assert.rejects(
+      client.query(
+        "INSERT INTO competition_football_joueurs (competition_id, equipe_id, membre_id, numero) VALUES ($1, $2, $3, 11)",
+        [competition, equipeB, joueurA],
+      ),
+      /ux_competition_football_joueur_actif/,
+      'un membre ne peut être actif dans deux équipes de la même compétition',
+    );
+    const match = (await client.query(
+      "INSERT INTO competition_football_matchs (competition_id, equipe_domicile_id, equipe_exterieur_id) VALUES ($1, $2, $3) RETURNING id",
+      [competition, equipeA, equipeB],
+    )).rows[0].id;
+    await client.query(
+      "INSERT INTO competition_football_feuilles_match (match_id, competition_id, equipe_id, joueur_id, statut) VALUES ($1, $2, $3, $4, 'titulaire')",
+      [match, competition, equipeA, inscriptionA],
+    );
+    await assert.rejects(
+      client.query(
+        "INSERT INTO competition_football_matchs (competition_id, equipe_domicile_id, equipe_exterieur_id) VALUES ($1, $2, $2)",
+        [competition, equipeA],
+      ),
+      /ck_competition_football_equipes_distinctes/,
+      'une équipe ne peut pas jouer contre elle-même',
+    );
 
   } finally {
     await client.query('RESET search_path').catch(() => {});
