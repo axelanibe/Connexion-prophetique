@@ -40,7 +40,9 @@ Pour chaque lot : analyse Flutter, tests ciblés et vérification visuelle clair
 
 ## Reste à traiter
 - Revue visuelle réelle sur appareils et Web : non effectuée depuis GitHub seul.
-- Accueil : audit effectué; ne pas modifier la page d'accueil de la tranche T2 sans vérifier sa bascule effective dans la coquille.
+- Accueil : bascule vérifiée dans `racine.dart` vers `PageAccueil` et prise en charge du thème sombre confirmée dans `coquille.dart`. Les pastilles d'icônes des quatre accès rapides utilisent désormais une surface sombre et un accent or en mode sombre; le rendu clair reste inchangé.
+- Test ajouté dans `test/nouveau_accueil_t2_test.dart` pour vérifier les quatre accès rapides et les couleurs de la pastille en thème sombre.
+- CI : le test T2 de l'accueil est ajouté aux tests UI ciblés.
 - Connexion : première correction de contraste appliquée aux filtres; audit des autres composants encore nécessaire.
 - Compétitions, Camps et Cotisations : harmonisation visuelle à poursuivre.
 - Validation CI du commit de code `bb15bacf3268598e6a6b589a713fd3eeb7665c05` : analyse Flutter réussie, 46 tests widget ciblés réussis et tests API Jeux & Compétitions réussis. Workflow GitHub Actions #678 terminé avec succès le 4 décembre 2026.
