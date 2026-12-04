@@ -43,6 +43,6 @@ Pour chaque lot : analyse Flutter, tests ciblés et vérification visuelle clair
 - Accueil : audit effectué; ne pas modifier la page d'accueil de la tranche T2 sans vérifier sa bascule effective dans la coquille.
 - Connexion : première correction de contraste appliquée aux filtres; audit des autres composants encore nécessaire.
 - Compétitions, Camps et Cotisations : harmonisation visuelle à poursuivre.
-- Les nouveaux tests Profil et les derniers changements de la branche doivent encore être confirmés par un workflow CI correspondant au dernier commit.
+- Validation CI du commit de code `bb15bacf3268598e6a6b589a713fd3eeb7665c05` : analyse Flutter réussie, 46 tests widget ciblés réussis et tests API Jeux & Compétitions réussis. Workflow GitHub Actions #678 terminé avec succès le 4 décembre 2026.
 
 Aucune fusion dans `main`, migration ou déploiement sans validation explicite.
