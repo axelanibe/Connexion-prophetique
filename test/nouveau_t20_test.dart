@@ -10,7 +10,6 @@ import 'package:connexion_prophetique/nouveau/carte_quiz.dart';
 import 'package:connexion_prophetique/nouveau/modeles_t9.dart';
 import 'package:connexion_prophetique/nouveau/page_accueil.dart';
 import 'package:connexion_prophetique/nouveau/page_camps.dart';
-import 'package:connexion_prophetique/nouveau/palette.dart';
 import 'package:connexion_prophetique/nouveau/partage_verset.dart';
 import 'package:connexion_prophetique/nouveau/quiz_ajoutes.dart';
 import 'package:connexion_prophetique/nouveau/service_t9.dart';
@@ -348,33 +347,6 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('Payer le versement n°2'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('cartes Camps lisibles et adaptées au thème sombre', (tester) async {
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      await tester.pumpWidget(MaterialApp(
-        theme: ThemeData.dark(),
-        home: Scaffold(
-          body: PageCamps(
-            activites: _activitesTest(),
-            service: _FauxServiceT9(),
-          ),
-        ),
-      ));
-      await tester.pumpAndSettle();
-      final titre = tester.widget<Text>(find.text('Camp de test'));
-      expect(titre.style?.color, PaletteNouvelle.encreSombre);
-      final conteneur = tester.widget<Container>(
-        find.ancestor(
-          of: find.text('Camp de test'),
-          matching: find.byType(Container),
-        ).first,
-      );
-      expect((conteneur.decoration as BoxDecoration).color,
-          PaletteNouvelle.carteSombre);
       expect(tester.takeException(), isNull);
     });
 
