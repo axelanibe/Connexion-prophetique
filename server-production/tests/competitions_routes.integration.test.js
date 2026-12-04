@@ -31,11 +31,14 @@ function creerApi(q, options = {}) {
       ? async (operation) => options.tx((db) => operation({
         query: async (sql, params) => {
           if (sql.includes('FOR UPDATE OF s, c') && sql.includes('competition_saisons')) {
+            // Les tests stricts doivent laisser remonter toute erreur SQL réelle.
+            if (options.strictCompetitionLock) return db.query(sql, params);
+            // Compatibilité temporaire des anciens mocks qui ne simulent pas encore le verrou.
             try {
               const result = await db.query(sql, params);
               if (result?.rows?.length) return result;
             } catch {
-              // Les mocks historiques ne connaissent pas encore ce verrou.
+              // Compatibilité limitée aux tests historiques non stricts.
             }
             return { rows: [{ saison_statut: 'ouverte', competition_statut: 'en_cours' }] };
           }
@@ -56,7 +59,8 @@ test('API finales Camp National : synthèse des épreuves et résultats sans dup
   const evenementId = '99999999-9999-4999-8999-999999999998';
   const epreuves = [
     { id: quizId, titre: 'Finale quiz', discipline: 'quiz_biblique', statut: 'terminee',
-      statut_homologation: 'homologuee', participants_competition: 12 },
+      statut_homologation: 'homologuee', participants_competition: 12, resultats_quiz_soumis: 10,
+      tentatives_quiz_en_cours: 2, contestations_quiz_en_attente: 1 },
     { id: footballId, titre: 'Finale football', discipline: 'football', statut: 'terminee',
       statut_homologation: 'en_attente', participants_competition: 16 },
   ];
@@ -92,11 +96,15 @@ test('API finales Camp National : synthèse des épreuves et résultats sans dup
     homologues: 1,
     en_attente_homologation: 1,
     participants_competition: 28,
+    resultats_quiz_soumis: 10,
+    tentatives_quiz_en_cours: 2,
+    contestations_quiz_en_attente: 1,
   });
   assert.equal(response.json().epreuves.length, 2);
   assert.ok(requetes.some(({ sql, params }) => sql.includes('competition_inscriptions') && params[0] === evenementId));
-  assert.ok(!requetes.some(({ sql }) => /competition_quiz_|competition_football_|competition_qualifications/.test(sql)),
-    'la synthèse du lot 1 ne lit ni le quiz, ni le football, ni les qualifications');
+  assert.ok(requetes.some(({ sql }) => sql.includes('competition_quiz_tentatives')));
+  assert.ok(!requetes.some(({ sql }) => /competition_football_|competition_qualifications/.test(sql)),
+    'la synthèse du lot 2 ne lit ni le football, ni les qualifications');
   assert.ok(!requetes.some(({ sql }) => /\b(inscriptions|paiements|badges|presences)\b/.test(sql)
     && !sql.includes('competition_inscriptions')), 'le module ne relit pas les inscriptions ni les données administratives du camp');
 });
@@ -694,7 +702,7 @@ test('API homologation : refuse une décision si la saison est archivée au verr
       throw new Error(`Écriture inattendue : ${sql}`);
     },
   });
-  const app = creerApi(q, { user: utilisateurAdmin, tx });
+  const app = creerApi(q, { user: utilisateurAdmin, tx, strictCompetitionLock: true });
   t.after(() => app.close());
 
   const response = await app.inject({
@@ -707,3 +715,237 @@ test('API homologation : refuse une décision si la saison est archivée au verr
   assert.match(response.json().message, /saison est archivée/i);
   assert.equal(decisionEcrite, false);
 });
+
+
+test('API homologation : propage une erreur SQL du verrou sans décision de repli', async (t) => {
+  let decisionEcrite = false;
+  const q = async (sql) => {
+    if (sql.includes('SELECT c.id, c.portee, c.etablissement_id, c.evenement_id, c.delegation_id')) {
+      return { rows: [{
+        id: quizId, discipline: 'quiz_biblique', statut: 'terminee',
+        statut_homologation: 'en_attente', saison_statut: 'ouverte',
+      }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({
+    query: async (sql) => {
+      if (sql.includes('FOR UPDATE OF s, c')) throw new Error('Échec SQL du verrou de compétition');
+      if (sql.includes('UPDATE competitions SET statut_homologation')) decisionEcrite = true;
+      throw new Error(`Écriture inattendue : ${sql}`);
+    },
+  });
+  const app = creerApi(q, { user: utilisateurAdmin, tx, strictCompetitionLock: true });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/admin/competitions/${quizId}/homologation`,
+    payload: { decision: 'homologuee', motif: 'Résultats vérifiés' },
+  });
+
+  assert.equal(response.statusCode, 500);
+  assert.match(response.json().message, /Échec SQL du verrou de compétition/);
+  assert.equal(decisionEcrite, false);
+});
+test('API quiz : un participant peut contester son résultat soumis avec un motif', async (t) => {
+  const operations = [];
+  const tentativeId = '99999999-9999-4999-8999-999999999991';
+  const q = async (sql) => {
+    if (sql.includes('SELECT c.id, c.portee, c.etablissement_id, c.evenement_id, c.delegation_id')) {
+      return { rows: [{
+        id: quizId, discipline: 'quiz_biblique', statut: 'terminee',
+        saison_statut: 'ouverte',
+      }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({ query: async (sql, params = []) => {
+    operations.push({ sql, params });
+    if (sql.includes('SELECT id, statut FROM competition_quiz_tentatives')) {
+      return { rows: [{ id: tentativeId, statut: 'soumise' }] };
+    }
+    if (sql.includes('INSERT INTO competition_quiz_contestations')) {
+      return { rows: [{
+        id: '99999999-9999-4999-8999-999999999992',
+        tentative_id: tentativeId, motif: 'Une réponse mérite vérification',
+        statut: 'en_attente',
+      }] };
+    }
+    return { rows: [] };
+  } });
+  const app = creerApi(q, { tx, user: utilisateurMembre });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/competitions/${quizId}/quiz/tentatives/${tentativeId}/contester`,
+    payload: { motif: 'Une réponse mérite vérification' },
+  });
+
+  assert.equal(response.statusCode, 201);
+  assert.equal(response.json().statut, 'en_attente');
+  assert.ok(operations.some((x) => x.sql.includes('INSERT INTO competition_quiz_contestations')));
+});
+
+test('API quiz : refuse une contestation sans motif suffisamment précis', async (t) => {
+  const tentativeId = '99999999-9999-4999-8999-999999999991';
+  let ecritures = 0;
+  const q = async (sql) => {
+    if (sql.includes('SELECT c.id, c.portee, c.etablissement_id, c.evenement_id, c.delegation_id')) {
+      return { rows: [{ id: quizId, discipline: 'quiz_biblique', statut: 'terminee', saison_statut: 'ouverte' }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({ query: async () => {
+    ecritures += 1;
+    return { rows: [] };
+  } });
+  const app = creerApi(q, { tx, user: utilisateurMembre });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/competitions/${quizId}/quiz/tentatives/${tentativeId}/contester`,
+    payload: { motif: 'non' },
+  });
+
+  assert.equal(response.statusCode, 400);
+  assert.equal(ecritures, 0);
+});
+
+test('API quiz : l’acceptation d’une contestation impose un score corrigé borné par le total', async (t) => {
+  const tentativeId = '99999999-9999-4999-8999-999999999991';
+  const operations = [];
+  const contestationId = '99999999-9999-4999-8999-999999999993';
+  const q = async (sql) => {
+    if (sql.includes('SELECT c.id, c.portee, c.etablissement_id, c.evenement_id, c.delegation_id')) {
+      return { rows: [{ id: quizId, discipline: 'quiz_biblique', statut: 'terminee', saison_statut: 'ouverte' }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({ query: async (sql, params = []) => {
+    operations.push({ sql, params });
+    if (sql.includes('SELECT c.id, t.total FROM competition_quiz_contestations')) {
+      return { rows: [{ id: contestationId, total: 20 }] };
+    }
+    if (sql.includes('UPDATE competition_quiz_contestations')) {
+      return { rows: [{
+        id: contestationId, statut: 'acceptee', score_corrige: 18,
+        tentative_id: tentativeId,
+      }] };
+    }
+    return { rows: [] };
+  } });
+  const app = creerApi(q, { tx, user: utilisateurAdmin });
+  t.after(() => app.close());
+
+  const invalide = await app.inject({
+    method: 'POST',
+    url: `/admin/competitions/${quizId}/quiz/contestations/${contestationId}/decision`,
+    payload: { decision: 'acceptee', motif_decision: 'Vérification terminée' },
+  });
+  assert.equal(invalide.statusCode, 400);
+  assert.equal(operations.filter(({ sql }) => /^(INSERT|UPDATE|DELETE)/i.test(sql.trim())).length, 0);
+
+  const horsLimite = await app.inject({
+    method: 'POST',
+    url: `/admin/competitions/${quizId}/quiz/contestations/${contestationId}/decision`,
+    payload: { decision: 'acceptee', motif_decision: 'Vérification terminée', score_corrige: 25 },
+  });
+  assert.equal(horsLimite.statusCode, 400);
+  assert.equal(operations.filter(({ sql }) => /^(INSERT|UPDATE|DELETE)/i.test(sql.trim())).length, 0);
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/admin/competitions/${quizId}/quiz/contestations/${contestationId}/decision`,
+    payload: { decision: 'acceptee', motif_decision: 'Vérification terminée', score_corrige: 18 },
+  });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().score_corrige, 18);
+  assert.ok(operations.some((x) => x.sql.includes('UPDATE competition_quiz_contestations')));
+});
+
+
+test('API saisons : refuse l’archivage avec une tentative de quiz en cours', async (t) => {
+  const requetes = [];
+  const tx = async (operation) => operation({
+    query: async (sql) => {
+      requetes.push(sql);
+      if (sql.includes('SELECT id, nom, statut FROM competition_saisons')) {
+        return { rows: [{ id: saisonId, nom: 'Saison 2027', statut: 'cloturee' }] };
+      }
+      if (sql.includes('count(*) FILTER')) {
+        return { rows: [{ competitions_non_terminees: 0, homologations_en_attente: 0, tentatives_quiz_actives: 1 }] };
+      }
+      throw new Error('Aucune écriture ne doit être exécutée.');
+    },
+  });
+  const app = creerApi(async () => ({ rows: [] }), { user: utilisateurAdmin, tx });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'PATCH', url: `/competitions/saisons/${saisonId}/statut`,
+    payload: { statut: 'archivee' },
+  });
+
+  assert.equal(response.statusCode, 409);
+  assert.match(response.json().message, /tentatives de quiz.*en cours/i);
+  assert.equal(requetes.length, 2);
+  assert.match(requetes[1], /competition_quiz_tentatives/);
+});
+
+test('API saisons : refuse l’archivage avec une contestation quiz en attente', async (t) => {
+  const tx = async (operation) => operation({
+    query: async (sql) => {
+      if (sql.includes('SELECT id, nom, statut FROM competition_saisons')) {
+        return { rows: [{ id: saisonId, nom: 'Saison 2027', statut: 'cloturee' }] };
+      }
+      if (sql.includes('count(*) FILTER')) {
+        return { rows: [{ competitions_non_terminees: 0, homologations_en_attente: 0, contestations_quiz_en_attente: 1 }] };
+      }
+      throw new Error('Aucune écriture ne doit être exécutée.');
+    },
+  });
+  const app = creerApi(async () => ({ rows: [] }), { user: utilisateurAdmin, tx });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'PATCH', url: `/competitions/saisons/${saisonId}/statut`,
+    payload: { statut: 'archivee' },
+  });
+
+  assert.equal(response.statusCode, 409);
+  assert.match(response.json().message, /contestations de quiz/i);
+});
+
+test('API quiz : interdit de soumettre une tentative après archivage de la saison', async (t) => {
+  let ecritures = 0;
+  const q = async (sql) => {
+    if (sql.includes('SELECT c.id, c.portee, c.etablissement_id, c.evenement_id, c.delegation_id')) {
+      return { rows: [{
+        id: quizId, discipline: 'quiz_biblique', statut: 'terminee',
+        saison_statut: 'archivee',
+      }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({ query: async () => {
+    ecritures += 1;
+    return { rows: [] };
+  } });
+  const app = creerApi(q, { user: utilisateurMembre, tx });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/competitions/${quizId}/quiz/tentatives/99999999-9999-4999-8999-999999999996/soumettre`,
+    payload: { reponses: {} },
+  });
+
+  assert.equal(response.statusCode, 409);
+  assert.match(response.json().message, /saison est archivée/i);
+  assert.equal(ecritures, 0);
+});
+
+
