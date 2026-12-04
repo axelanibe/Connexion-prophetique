@@ -176,7 +176,26 @@ test('Homologation nationale : une décision exige une demande en attente et ne 
     'une demande déjà traitée ne peut pas être décidée une seconde fois');
 });
 
-test('Synthèse Camp National : les compteurs de suivi quiz et football sont distincts et non décisionnels', () => {
+test('Qualifications nationales : registre et décisions réservés à admin_general et fondés sur une participation vérifiée', () => {
+  const debutLecture = routes.indexOf("app.get('/competitions/saisons/:id/qualifications'");
+  const debutEcriture = routes.indexOf("app.post('/competitions/saisons/:id/qualifications'");
+  const fin = routes.indexOf('// Synthèse administrative des épreuves rattachées au Camp National', debutEcriture);
+  assert.ok(debutLecture >= 0 && debutEcriture > debutLecture && fin > debutEcriture,
+    'routes de lecture et de décision présentes');
+  const lecture = routes.slice(debutLecture, debutEcriture);
+  const ecriture = routes.slice(debutEcriture, fin);
+  assert.ok(lecture.includes('{ preHandler: adminG }'), 'consultation réservée à admin_general');
+  assert.ok(ecriture.includes('{ preHandler: adminG }'), 'décision réservée à admin_general');
+  assert.ok(ecriture.includes("competition.statut_homologation !== 'homologuee'"),
+    'une source non homologuée ne peut pas qualifier');
+  assert.ok(ecriture.includes('competition_quiz_tentatives') && ecriture.includes('competition_football_matchs'),
+    'participation réelle vérifiée selon la discipline');
+  assert.ok(ecriture.includes('competition.qualification.'), 'chaque décision est auditée');
+  assert.ok(!ecriture.includes('ORDER BY score') && !ecriture.includes('ROW_NUMBER()'),
+    'aucun quota ou classement automatique de candidats');
+});
+
+test('Synthèse Camp National : les compteurs de suivi sont distincts et non décisionnels', () => {
   const debut = routes.indexOf("app.get('/competitions/evenements/:id/synthese'");
   const fin = routes.indexOf('// Référentiel de délégations', debut);
   assert.ok(debut >= 0 && fin > debut, 'route de synthèse présente');
@@ -189,15 +208,14 @@ test('Synthèse Camp National : les compteurs de suivi quiz et football sont dis
     'competition_football_matchs',
     'rencontres_validees',
     'rencontres_non_resolues',
+    'decisions_qualification',
   ]) {
     assert.ok(synthese.includes(compteur), 'compteur présent : ' + compteur);
   }
-  for (const absent of [
-    'competition_qualifications',
-    'decisions_qualification',
-  ]) {
-    assert.ok(!synthese.includes(absent), 'absent des lots 2 et 3 : ' + absent);
-  }
+  assert.ok(synthese.includes('FROM competition_qualifications q'),
+    'le total des décisions est issu du registre officiel');
+  assert.ok(synthese.includes('q.competition_id = c.id'),
+    'les décisions sont agrégées par épreuve');
 });
 
 test('Football : la feuille de match est limitée aux joueurs actifs de la bonne équipe', () => {

@@ -2,7 +2,7 @@
 
 Cette tranche branche les premières fonctions de gestion du module dans l'API Fastify existante. Elle est isolée dans une branche de travail et une pull request brouillon ; elle n'a pas été fusionnée ni déployée.
 
-Le lot 1 couvre la fondation seule : saisons, compétitions, inscriptions, délégations et homologation. Le lot 2 ajoute le quiz biblique : questions, tentatives chronométrées, contestations et corrections. Le lot 3 ajoute le football : équipes, effectifs, rencontres, feuilles de match, événements de match, scores et classement d'une compétition, en mode récréatif ou compétitif. Le lot 4 ajoute les classements nationaux : palmarès par discipline à partir des compétitions terminées et homologuées. Les qualifications vivent dans une PR suivante.
+Le lot 1 couvre la fondation seule : saisons, compétitions, inscriptions, délégations et homologation. Le lot 2 ajoute le quiz biblique : questions, tentatives chronométrées, contestations et corrections. Le lot 3 ajoute le football : équipes, effectifs, rencontres, feuilles de match, événements de match, scores et classement d'une compétition, en mode récréatif ou compétitif. Le lot 4 ajoute les classements nationaux : palmarès par discipline à partir des compétitions terminées et homologuées. Le lot 5 ajoute les qualifications nationales : registre des décisions manuelles de l'administration générale.
 
 ## Fichiers ajoutés ou modifiés
 
@@ -151,6 +151,7 @@ Les classements de quiz retiennent le meilleur résultat soumis de chaque partic
 - Le Camp National reste un événement géré par le module Événements : ses inscriptions, paiements, badges, programme et présences ne sont pas dupliqués dans Jeux & Compétitions.
 - Une épreuve organisée pendant le Camp peut être rattachée à l'événement existant par `competitions.portee = 'activite'` et `competitions.evenement_id`. Le lien réutilise l'identifiant de l'événement Camp déjà enregistré.
 - Chaque discipline finale reste une compétition distincte (par exemple quiz biblique ou football) et conserve ses propres inscriptions sportives, son homologation et son palmarès. L'inscription au Camp ne vaut pas inscription automatique à une épreuve.
+- Le registre `competition_qualifications` conserve les décisions explicites de l'administration générale (`qualifie`, `non_qualifie`, `reserve`), leur motif, leur auteur et leur date, en les rattachant à une compétition terminée et homologuée. Les décisions sont manuelles : aucun quota, critère sportif, repêchage, départage ou sélection automatique n'est appliqué. Les règles et l'écran d'administration restent à finaliser avec l'organisation.
 - La phase `finales_camp_national` décrit le calendrier annuel ; elle ne crée pas les épreuves, ne modifie pas les inscriptions au Camp et ne change aucun résultat homologué.
 - L'archive de saison conserve les liens vers l'événement Camp et les résultats. Aucune donnée d'inscription, de paiement ou de présence du Camp n'est supprimée ni copiée.
 
@@ -170,6 +171,7 @@ Les classements de quiz retiennent le meilleur résultat soumis de chaque partic
 - Les tests ciblés du lot 2 : moteur de quiz, routes du quiz, contrôles de sécurité des routes du quiz et migration de révision du quiz.
 - Les tests ciblés du lot 3 : règles du football, routes football, contrôles de sécurité des routes football et migrations football.
 - Les tests ciblés du lot 4 : règles du palmarès national, route des classements nationaux et contrôles de sécurité du palmarès.
+- Les tests ciblés du lot 5 : décisions manuelles de qualification, routes des qualifications, contrôles de sécurité des routes des qualifications et migration des qualifications.
 - La migration des délégations garantit au niveau PostgreSQL la hiérarchie national > régional > local et l'unicité d'un rattachement actif par membre.
 - La CI applique puis rejoue les migrations sur PostgreSQL 16 afin de vérifier leur caractère rejouable et les contraintes principales.
 - La migration de démarrage doit encore être vérifiée sur une base PostgreSQL de test restaurée depuis une sauvegarde de production anonymisée.
@@ -196,11 +198,18 @@ Pull request brouillon : [#19 — Jeux & Compétitions](https://github.com/axela
 
 ## Consolidation des finales du Camp National
 
-- La synthèse administrative affiche, par épreuve et pour l'événement, le nombre d'épreuves, les homologations, les inscriptions aux épreuves, les résultats de quiz soumis, les tentatives encore en cours, les contestations en attente, les rencontres validées et les rencontres non résolues.
+- La synthèse administrative affiche, par épreuve et pour l'événement, le nombre d'épreuves, les homologations, les inscriptions aux épreuves, les résultats de quiz soumis, les tentatives encore en cours, les contestations en attente, les rencontres validées, les rencontres non résolues et les décisions de qualification enregistrées.
 - Ces compteurs servent au suivi opérationnel ; ils ne déterminent pas l'admissibilité ni le classement des candidats.
 - Les inscriptions, paiements, badges et présences au Camp restent gérés exclusivement par le module Événements.
 
+## Registre des qualifications nationales
+
+- `GET /competitions/saisons/:id/qualifications` expose à l'administration générale l'historique des décisions d'une saison.
+- `POST /competitions/saisons/:id/qualifications` ajoute une décision motivée pour un membre ayant un résultat de quiz enregistré ou une équipe ayant au moins une rencontre validée.
+- La compétition source doit être terminée, homologuée et activée pour le classement national ; le football récréatif est exclu.
+- Chaque décision est historisée : une nouvelle décision ne réécrit pas les décisions antérieures.
+- Ce registre ne calcule pas les candidats, ne départage pas les ex æquo et ne remplace pas la validation officielle des critères de qualification.
+
 ## Tranches suivantes
 
-- Qualifications nationales : registre des décisions manuelles de l'administration générale.
-- Qualifications nationales : registre des décisions manuelles de l'administration générale.
+- Les tranches quiz biblique, football, classements nationaux et qualifications nationales sont livrées.

@@ -61,10 +61,10 @@ test('API finales Camp National : synthèse des épreuves et résultats sans dup
     { id: quizId, titre: 'Finale quiz', discipline: 'quiz_biblique', statut: 'terminee',
       statut_homologation: 'homologuee', participants_competition: 12, resultats_quiz_soumis: 10,
       tentatives_quiz_en_cours: 2, contestations_quiz_en_attente: 1,
-      rencontres_validees: 0, rencontres_non_resolues: 0 },
+      rencontres_validees: 0, rencontres_non_resolues: 0, decisions_qualification: 1 },
     { id: footballId, titre: 'Finale football', discipline: 'football', statut: 'terminee',
       statut_homologation: 'en_attente', participants_competition: 16,
-      rencontres_validees: 4, rencontres_non_resolues: 2 },
+      rencontres_validees: 4, rencontres_non_resolues: 2, decisions_qualification: 2 },
   ];
   const requetes = [];
   let contexteNomination;
@@ -103,14 +103,15 @@ test('API finales Camp National : synthèse des épreuves et résultats sans dup
     contestations_quiz_en_attente: 1,
     rencontres_validees: 4,
     rencontres_non_resolues: 2,
+    decisions_qualification: 3,
   });
   assert.equal(response.json().epreuves.length, 2);
   assert.ok(requetes.some(({ sql, params }) => sql.includes('competition_inscriptions') && params[0] === evenementId));
   assert.ok(requetes.some(({ sql }) => sql.includes('competition_quiz_tentatives')));
   assert.ok(requetes.some(({ sql }) => sql.includes('competition_football_matchs')),
     'la synthèse des lots 2 et 3 lit les tentatives de quiz et les rencontres de football');
-  assert.ok(!requetes.some(({ sql }) => /competition_qualifications/.test(sql)),
-    'la synthèse des lots 2 et 3 ne lit pas les qualifications');
+  assert.ok(requetes.some(({ sql }) => sql.includes('competition_qualifications')),
+    'la synthèse compte les décisions de qualification du registre');
   assert.ok(!requetes.some(({ sql }) => /\b(inscriptions|paiements|badges|presences)\b/.test(sql)
     && !sql.includes('competition_inscriptions')), 'le module ne relit pas les inscriptions ni les données administratives du camp');
 });
@@ -819,6 +820,178 @@ test('API compétitions : interdit toute modification d’une saison archivée',
   assert.match(response.json().message, /saison est archivée/i);
   assert.equal(ecritures, 0);
 });
+
+
+test('API qualifications nationales : enregistre une décision manuelle fondée sur un résultat homologué', async (t) => {
+  const operations = [];
+  const qualificationId = '99999999-9999-4999-8999-999999999981';
+  const q = async (sql) => {
+    if (sql.includes('FROM competitions c') && sql.includes('JOIN competition_saisons')) {
+      return { rows: [{
+        id: quizId, saison_id: saisonId, discipline: 'quiz_biblique',
+        statut: 'terminee', statut_homologation: 'homologuee',
+        compte_classement_national: true, saison_statut: 'ouverte',
+      }] };
+    }
+    if (sql.includes('FROM competition_quiz_tentatives')) {
+      return { rows: [{ id: '99999999-9999-4999-8999-999999999982' }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({ query: async (sql, params) => {
+    operations.push({ sql, params });
+    if (sql.includes('FOR UPDATE OF s, c')) {
+      return { rows: [{
+        saison_statut: 'ouverte', statut: 'terminee',
+        statut_homologation: 'homologuee', compte_classement_national: true,
+        discipline: 'quiz_biblique',
+      }] };
+    }
+    return { rows: [{
+      id: qualificationId, saison_id: saisonId, competition_id: quizId,
+      discipline: 'quiz_biblique', cible_type: 'membre',
+      membre_id: utilisateurMembre.mid, equipe_id: null,
+      decision: 'qualifie', motif: 'Décision du comité national',
+      decide_par: utilisateurAdmin.sub,
+    }] };
+  } });
+  const app = creerApi(q, { user: utilisateurAdmin, tx });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/competitions/saisons/${saisonId}/qualifications`,
+    payload: {
+      competition_id: quizId, cible_type: 'membre',
+      membre_id: utilisateurMembre.mid, decision: 'qualifie',
+      motif: 'Décision du comité national',
+    },
+  });
+
+  assert.equal(response.statusCode, 201);
+  assert.equal(response.json().decision, 'qualifie');
+  assert.match(operations[0].sql, /FOR UPDATE OF s, c/);
+  assert.ok(operations.some(({ sql }) => /INSERT INTO competition_qualifications/.test(sql)));
+  assert.ok(operations.some(({ params = [] }) => params.includes('Décision du comité national')));
+});
+
+test('API qualifications nationales : recontrôle sous verrou une saison archivée pendant la validation', async (t) => {
+  let insertions = 0;
+  const q = async (sql) => {
+    if (sql.includes('FROM competitions c') && sql.includes('JOIN competition_saisons')) {
+      return { rows: [{
+        id: quizId, saison_id: saisonId, discipline: 'quiz_biblique',
+        statut: 'terminee', statut_homologation: 'homologuee',
+        compte_classement_national: true, saison_statut: 'ouverte',
+      }] };
+    }
+    if (sql.includes('FROM competition_quiz_tentatives')) {
+      return { rows: [{ id: '99999999-9999-4999-8999-999999999982' }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({ query: async (sql) => {
+    if (sql.includes('FOR UPDATE OF s, c')) return { rows: [{
+      saison_statut: 'archivee', statut: 'terminee',
+      statut_homologation: 'homologuee', compte_classement_national: true,
+      discipline: 'quiz_biblique',
+    }] };
+    if (sql.includes('INSERT INTO competition_qualifications')) insertions += 1;
+    return { rows: [] };
+  } });
+  const app = creerApi(q, { user: utilisateurAdmin, tx, strictCompetitionLock: true });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/competitions/saisons/${saisonId}/qualifications`,
+    payload: {
+      competition_id: quizId, cible_type: 'membre',
+      membre_id: utilisateurMembre.mid, decision: 'qualifie',
+      motif: 'Décision du comité national',
+    },
+  });
+
+  assert.equal(response.statusCode, 409);
+  assert.match(response.json().message, /saison est archivée/i);
+  assert.equal(insertions, 0);
+});
+
+test('API qualifications nationales : refuse toute sélection automatique ou toute cible sans participation', async (t) => {
+  let ecritures = 0;
+  const q = async (sql) => {
+    if (sql.includes('FROM competitions c') && sql.includes('JOIN competition_saisons')) {
+      return { rows: [{
+        id: quizId, saison_id: saisonId, discipline: 'quiz_biblique',
+        statut: 'terminee', statut_homologation: 'homologuee',
+        compte_classement_national: true, saison_statut: 'ouverte',
+      }] };
+    }
+    if (sql.includes('FROM competition_quiz_tentatives')) return { rows: [] };
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({ query: async () => {
+    ecritures += 1;
+    return { rows: [] };
+  } });
+  const app = creerApi(q, { user: utilisateurAdmin, tx });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/competitions/saisons/${saisonId}/qualifications`,
+    payload: {
+      competition_id: quizId, cible_type: 'membre',
+      membre_id: utilisateurMembre.mid, decision: 'qualifie',
+      motif: 'Décision du comité national',
+    },
+  });
+
+  assert.equal(response.statusCode, 409);
+  assert.match(response.json().message, /aucun résultat de quiz/i);
+  assert.equal(ecritures, 0);
+});
+
+test('API qualifications nationales : interdit les décisions sur une saison archivée ou un résultat non homologué', async (t) => {
+  let ecritures = 0;
+  let archivee = true;
+  const q = async (sql) => {
+    if (sql.includes('FROM competitions c') && sql.includes('JOIN competition_saisons')) {
+      return { rows: [{
+        id: quizId, saison_id: saisonId, discipline: 'quiz_biblique',
+        statut: 'terminee', statut_homologation: archivee ? 'homologuee' : 'en_attente',
+        compte_classement_national: archivee, saison_statut: archivee ? 'archivee' : 'ouverte',
+      }] };
+    }
+    throw new Error(`Aucune autre lecture attendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({ query: async () => {
+    ecritures += 1;
+    return { rows: [] };
+  } });
+  const app = creerApi(q, { user: utilisateurAdmin, tx });
+  t.after(() => app.close());
+
+  const payload = {
+    competition_id: quizId, cible_type: 'membre',
+    membre_id: utilisateurMembre.mid, decision: 'qualifie',
+    motif: 'Décision du comité national',
+  };
+  const archive = await app.inject({
+    method: 'POST', url: `/competitions/saisons/${saisonId}/qualifications`, payload,
+  });
+  assert.equal(archive.statusCode, 409);
+  assert.match(archive.json().message, /saison est archivée/i);
+
+  archivee = false;
+  const attente = await app.inject({
+    method: 'POST', url: `/competitions/saisons/${saisonId}/qualifications`, payload,
+  });
+  assert.equal(attente.statusCode, 409);
+  assert.match(attente.json().message, /terminée et homologuée/i);
+  assert.equal(ecritures, 0);
+});
+
 
 
 test('API homologation : refuse une décision si la saison est archivée au verrou transactionnel', async (t) => {
