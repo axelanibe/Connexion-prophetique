@@ -428,6 +428,125 @@ test('API finales Camp National : refuse une portée activité sans événement'
   assert.match(response.json().message, /doit cibler uniquement une activité/i);
 });
 
+test('API palmarès national : exécute réellement le classement quiz homologué', async (t) => {
+  const requetes = [];
+  const q = async (sql, params = []) => {
+    requetes.push({ sql, params });
+    if (sql.includes('SELECT c.id, c.titre, c.discipline')) {
+      return { rows: [
+        { id: quizId, titre: 'Quiz national', discipline: 'quiz_biblique', saison_id: saisonId, saison: '2026', delegation: 'Délégation Nord' },
+        { id: footballId, titre: 'Coupe régionale', discipline: 'football', saison_id: saisonId, saison: '2026', delegation: 'Délégation Nord' },
+      ] };
+    }
+    if (sql.includes('WITH meilleures_tentatives')) {
+      return { rows: [
+        { competition_id: quizId, membre_id: 'membre-a', nom_complet: 'Awa', score: 9, total: 10, soumise_le: '2026-10-01T10:00:00Z' },
+        { competition_id: quizId, membre_id: 'membre-b', nom_complet: 'Boris', score: 7, total: 10, soumise_le: '2026-10-01T11:00:00Z' },
+      ] };
+    }
+    throw new Error(`Requête inattendue dans le test : ${sql}`);
+  };
+  const app = creerApi(q, { user: utilisateurAdmin });
+  t.after(() => app.close());
+
+  const response = await app.inject({ method: 'GET', url: '/classements-nationaux' });
+  assert.equal(response.statusCode, 200);
+  const body = response.json();
+  assert.equal(body.classements.quiz_biblique.length, 1);
+  // Le football est servi par son lot : aucune ligne football n'apparaît ici.
+  assert.deepEqual(body.classements.football, []);
+  assert.deepEqual(
+    body.classements.quiz_biblique[0].classement.map((ligne) => [ligne.nom_complet, ligne.rang, ligne.score]),
+    [['Awa', 1, 9], ['Boris', 2, 7]],
+  );
+  assert.ok(requetes.some(({ sql }) => sql.includes("c.statut = 'terminee'")));
+  assert.ok(requetes.some(({ sql }) => sql.includes("c.statut_homologation = 'homologuee'")));
+  assert.ok(requetes.some(({ sql }) => sql.includes('c.compte_classement_national = true')));
+});
+
+test('API palmarès national : valide les filtres et les transmet comme paramètres SQL', async (t) => {
+  const requetes = [];
+  const q = async (sql, params = []) => {
+    requetes.push({ sql, params });
+    return { rows: [] };
+  };
+  const app = creerApi(q);
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'GET',
+    url: `/classements-nationaux?saison_id=${saisonId}&discipline=football&delegation_id=${delegationId}`,
+  });
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(requetes[0].params, [saisonId, 'football', delegationId]);
+  assert.ok(requetes[0].sql.includes('c.saison_id = $1'));
+  assert.ok(requetes[0].sql.includes('c.discipline = $2'));
+  assert.ok(requetes[0].sql.includes('c.delegation_id = $3'));
+  assert.deepEqual(response.json().classements, { quiz_biblique: [], football: [] });
+});
+
+test('API palmarès national : rejette un filtre de discipline inconnu', async (t) => {
+  const app = creerApi(async () => ({ rows: [] }));
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'GET',
+    url: '/classements-nationaux?discipline=esport',
+  });
+  assert.equal(response.statusCode, 400);
+});
+
+test('API palmarès national : filtre les résultats homologués par événement du Camp National', async (t) => {
+  const evenementId = '99999999-9999-4999-8999-999999999997';
+  const requetes = [];
+  const app = creerApi(async (sql, params = []) => {
+    requetes.push({ sql, params });
+    if (sql.includes('SELECT id, est_kairos FROM evenements')) {
+      return { rows: [{ id: evenementId, est_kairos: true }] };
+    }
+    return { rows: [] };
+  }, { user: utilisateurAdmin });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'GET',
+    url: `/classements-nationaux?evenement_id=${evenementId}`,
+  });
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().evenement_id, evenementId);
+  assert.deepEqual(response.json().classements, {
+    quiz_biblique: [],
+    football: [],
+  });
+  assert.ok(requetes[0].sql.includes('SELECT id, est_kairos FROM evenements'));
+  assert.deepEqual(requetes[0].params, [evenementId]);
+  assert.ok(requetes[1].sql.includes('c.evenement_id = $1'));
+  assert.deepEqual(requetes[1].params, [evenementId]);
+});
+
+test('API palmarès national : refuse de filtrer sur une activité ordinaire', async (t) => {
+  const evenementId = '99999999-9999-4999-8999-999999999996';
+  const requetes = [];
+  const app = creerApi(async (sql, params = []) => {
+    requetes.push({ sql, params });
+    if (sql.includes('SELECT id, est_kairos FROM evenements')) {
+      return { rows: [{ id: evenementId, est_kairos: false }] };
+    }
+    throw new Error('Aucune requête de classement ne doit être exécutée.');
+  }, { user: utilisateurAdmin });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'GET',
+    url: `/classements-nationaux?evenement_id=${evenementId}`,
+  });
+
+  assert.equal(response.statusCode, 404);
+  assert.equal(requetes.length, 1);
+  assert.deepEqual(requetes[0].params, [evenementId]);
+});
+
 test('API homologation : refuse une seconde soumission concurrente', async (t) => {
   const requetes = [];
   const q = async (sql) => {
