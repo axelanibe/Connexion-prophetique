@@ -723,13 +723,20 @@ app.setErrorHandler((err, req, reply) => {
 app.setNotFoundHandler((req, reply) => reply.code(404).send({ erreur: 'Introuvable.' }));
 
 // Protection de route : jeton valide + rôle autorisé.
-// H-1, 22 nov. 2026 : sur les routes admin seulement (gardes
-// dont la liste n'inclut pas 'membre'), le rôle est relu en base
-// à chaque appel, avec l'établissement administré et la fonction
-// clé. Un écart entre le jeton et la base, rétrogradation,
-// révocation de nomination ou changement de mot de passe, donne
-// 401 au lieu de laisser l'ancien jeton vivre 15 minutes. Les
-// routes membre gardent le rôle du jeton, sans requête en base.
+// H-1, 22 nov. 2026 : le rôle est relu en base à chaque appel,
+// avec l'établissement administré et la fonction clé. Un écart
+// entre le jeton et la base, rétrogradation, révocation de
+// nomination ou changement de mot de passe, donne 401 au lieu de
+// laisser l'ancien jeton vivre 15 minutes.
+// P6, 3 déc. 2026 : la lecture en base couvre aussi les routes
+// membre, une seule recherche par clé primaire, pour que la
+// désactivation d'un compte (actif = false) révoque son jeton
+// sans attendre ses 15 minutes, et pour que l'ancien rôle soit
+// refusé partout. Compromis de performance gardé : une seule
+// requête indexée par appel, jamais de jointure, et l'adhésion
+// suspendue n'est lue que sur les routes membre, par
+// utilisateur_id. Un compte sans ligne membres, administrateur
+// sans profil membre, n'est jamais bloqué par l'adhésion.
 const guard = (...allowed) => async (req, reply) => {
   try {
     await req.jwtVerify();
@@ -739,16 +746,22 @@ const guard = (...allowed) => async (req, reply) => {
   if (allowed.length && !allowed.includes(req.user.role)) {
     return reply.code(403).send({ erreur: 'Accès refusé.' });
   }
-  if (!allowed.includes('membre')) {
-    const ligne = (
-      await q('SELECT role, etablissement_admin_id, fonction_admin FROM utilisateurs WHERE id = $1', [req.user.sub])
+  const ligne = (
+    await q('SELECT role, actif, etablissement_admin_id, fonction_admin FROM utilisateurs WHERE id = $1', [req.user.sub])
+  ).rows[0];
+  if (!ligne || !ligne.actif || ligne.role !== req.user.role) {
+    return reply.code(401).send({ erreur: 'Authentification requise.' });
+  }
+  req.user.role = ligne.role;
+  req.user.eid = ligne.etablissement_admin_id ?? null;
+  req.user.fad = ligne.fonction_admin ?? null;
+  if (allowed.includes('membre')) {
+    const suspendue = (
+      await q("SELECT 1 FROM membres WHERE utilisateur_id = $1 AND statut_adhesion = 'suspendue'", [req.user.sub])
     ).rows[0];
-    if (!ligne || ligne.role !== req.user.role) {
-      return reply.code(401).send({ erreur: 'Authentification requise.' });
+    if (suspendue) {
+      return reply.code(403).send({ erreur: 'Adhésion suspendue.' });
     }
-    req.user.role = ligne.role;
-    req.user.eid = ligne.etablissement_admin_id ?? null;
-    req.user.fad = ligne.fonction_admin ?? null;
   }
 };
 const adminG = guard('admin_general');
@@ -786,6 +799,28 @@ const membreG = guard('membre', 'admin_general', 'admin_etablissement');
 // plantait le démarrage (accès avant initialisation) et bloquait tous les
 // déploiements Render depuis les fiches santé.
 const contenuG = guard('admin_general', 'admin_etablissement');
+// Annulation de suppression, carte 92 : un compte désactivé par
+// sa propre demande de suppression (actif = false, supprime_le
+// dans les 30 jours) ne se reconnecte que pour annuler, donc
+// cette seule route accepte un jeton frais d'un compte inactif
+// dont la suppression est encore annulable. Partout ailleurs,
+// P6, un compte inactif donne 401 dans guard().
+const annulationSuppressionG = async (req, reply) => {
+  try {
+    await req.jwtVerify();
+  } catch {
+    return reply.code(401).send({ erreur: 'Authentification requise.' });
+  }
+  const ligne = (
+    await q('SELECT actif, supprime_le FROM utilisateurs WHERE id = $1', [req.user.sub])
+  ).rows[0];
+  if (!ligne) {
+    return reply.code(401).send({ erreur: 'Authentification requise.' });
+  }
+  if (!ligne.actif && !suppressionAnnulable(ligne.supprime_le, new Date())) {
+    return reply.code(401).send({ erreur: 'Authentification requise.' });
+  }
+};
 // Fonction clé, carte 75 : un administrateur général passe toujours,
 // un administrateur d'établissement sans fonction clé passe toujours
 // (plein, comportement d'avant), un administrateur avec une fonction
@@ -4600,11 +4635,11 @@ app.delete('/moi/compte', { preHandler: membreG }, async (req) => {
 });
 
 // Annulation de la suppression demandee, carte 92 : garde
-// membreG, seulement si une suppression a ete demandee et si
-// les 30 jours ne sont pas passes. Le compte est reactive
-// (actif = true) et la date est effacee. Apres le delai, plus
-// d'annulation possible, la route refuse, 409.
-app.post('/moi/compte/annuler', { preHandler: membreG }, async (req) => {
+// annulationSuppressionG, P6, seulement si une suppression a ete
+// demandee et si les 30 jours ne sont pas passes. Le compte est
+// reactive (actif = true) et la date est effacee. Apres le delai,
+// plus d'annulation possible, la route refuse, 409.
+app.post('/moi/compte/annuler', { preHandler: annulationSuppressionG }, async (req) => {
   const r = await tx(async (c) => {
     const row = (
       await c.query('SELECT m.id, m.matricule, m.nom_complet, u.supprime_le FROM membres m JOIN utilisateurs u ON u.id = m.utilisateur_id WHERE m.id = $1', [req.user.mid])
@@ -12840,6 +12875,19 @@ async function messagerieSuspendue(membreId) {
   return jusquau ? new Date(jusquau) : null;
 }
 
+// P6, 3 déc. 2026 : garde messagerie, membreG plus suspension
+// de messagerie. Un membre suspendu ne peut plus écrire, ni
+// appeler, mais il peut toujours lire, signaler un abus et
+// faire un recours : ces deux voies gardent membreG seul.
+const messagerieG = async (req, reply) => {
+  await membreG(req, reply);
+  if (reply.sent || !req.user?.mid) return;
+  const suspendu = await messagerieSuspendue(req.user.mid);
+  if (suspendu && suspendu > new Date()) {
+    throw httpError(403, `Accès à la messagerie suspendu jusqu'au ${suspendu.toISOString()}.`);
+  }
+};
+
 // Limite de débit, spécification section 10 : 30 messages par
 // minute et 300 par heure et par membre, comptés en base pour
 // survivre à un redémarrage. Au-delà, 429 rate_limited.
@@ -12905,7 +12953,7 @@ function jsonCanonique(valeur) {
 }
 
 // ── POST /messagerie/conversations : créer une conversation.
-app.post('/messagerie/conversations', { preHandler: membreG }, async (req, reply) => {
+app.post('/messagerie/conversations', { preHandler: messagerieG }, async (req, reply) => {
   const b = z.object({
     type: z.enum(TYPES_CONVERSATION_MSG),
     title: z.string().trim().max(200).optional().nullable(),
@@ -12916,8 +12964,6 @@ app.post('/messagerie/conversations', { preHandler: membreG }, async (req, reply
     ephemere: z.number().int().min(1).max(30).optional().nullable(),
   }).parse(req.body ?? {});
   const mid = membreMsgId(req);
-  const suspendu = await messagerieSuspendue(mid);
-  if (suspendu && suspendu > new Date()) throw httpError(403, `Accès à la messagerie suspendu jusqu'au ${suspendu.toISOString()}.`);
   const ids = [...new Set(b.participant_member_ids)];
   if (!ids.includes(mid)) ids.push(mid);
   const membres = (
@@ -13008,7 +13054,7 @@ app.get('/messagerie/conversations', { preHandler: membreG }, async (req) => {
 // jamais sur la conversation elle-même, et ne se voit que par
 // lui. 404 quand la conversation n'existe pas ou quand
 // l'appelant n'en est pas participant actif.
-app.post('/messagerie/conversations/:id/favori', { preHandler: membreG }, async (req, reply) => {
+app.post('/messagerie/conversations/:id/favori', { preHandler: messagerieG }, async (req, reply) => {
   const { id } = req.params;
   if (!UUID_RE.test(id ?? '')) return reply.code(404).send({ erreur: 'Conversation introuvable.' });
   const mid = membreMsgId(req);
@@ -13023,7 +13069,7 @@ app.post('/messagerie/conversations/:id/favori', { preHandler: membreG }, async 
 // carte 3. Durée en jours, 1 à 30, 7 par défaut à l'activation,
 // null pour désactiver. Participant seulement, privé seulement :
 // un groupe refuse avec 400, un non participant ne voit rien.
-app.patch('/messagerie/conversations/:id/ephemere', { preHandler: membreG }, async (req, reply) => {
+app.patch('/messagerie/conversations/:id/ephemere', { preHandler: messagerieG }, async (req, reply) => {
   const { id } = req.params;
   if (!UUID_RE.test(id ?? '')) return reply.code(404).send({ erreur: 'Conversation introuvable.' });
   const b = z.object({ ephemere: z.number().int().min(1).max(30).nullable().optional() }).parse(req.body ?? {});
@@ -13064,14 +13110,12 @@ app.get('/messagerie/conversations/:id', { preHandler: membreG }, async (req, re
 });
 
 // ── POST /messagerie/conversations/:id/messages : envoyer un message texte.
-app.post('/messagerie/conversations/:id/messages', { preHandler: membreG }, async (req, reply) => {
+app.post('/messagerie/conversations/:id/messages', { preHandler: messagerieG }, async (req, reply) => {
   const { id } = req.params;
   if (!UUID_RE.test(id ?? '')) return reply.code(404).send({ erreur: 'Conversation introuvable.' });
   const b = z.object({ content: z.string().min(1).max(5000), type: z.literal('text').optional().default('text') }).parse(req.body ?? {});
   const mid = membreMsgId(req);
   if (!(await estParticipantMsg(id, mid))) return reply.code(404).send({ erreur: 'Conversation introuvable.' });
-  const suspendu = await messagerieSuspendue(mid);
-  if (suspendu && suspendu > new Date()) throw httpError(403, `Accès à la messagerie suspendu jusqu'au ${suspendu.toISOString()}.`);
   const conv = (await q(`SELECT id, type, replies_disabled, created_by, ephemere, aide_statut FROM conversations WHERE id = $1`, [id])).rows[0];
   if (!conv) return reply.code(404).send({ erreur: 'Conversation introuvable.' });
   if (conv.type === 'groupe_structure' && conv.replies_disabled && req.user.role !== 'admin_general') {
@@ -13143,7 +13187,7 @@ app.post('/messagerie/conversations/:id/messages', { preHandler: membreG }, asyn
 // sous messages-vocaux/, la pièce jointe garde la clé, le message
 // porte le type 'audio' et le libellé comme contenu. Sans clés R2,
 // l'envoi refuse en 503, proprement, sans casser le texte.
-app.post('/messagerie/conversations/:id/messages/audio', { preHandler: membreG }, async (req, reply) => {
+app.post('/messagerie/conversations/:id/messages/audio', { preHandler: messagerieG }, async (req, reply) => {
   const config = configR2();
   if (!config) throw httpError(503, 'Les messages vocaux sont désactivés pour le moment.');
   const { id } = req.params;
@@ -13151,8 +13195,6 @@ app.post('/messagerie/conversations/:id/messages/audio', { preHandler: membreG }
   const dureeSecondes = Number.parseInt(req.query?.duree_secondes ?? '', 10);
   const mid = membreMsgId(req);
   if (!(await estParticipantMsg(id, mid))) return reply.code(404).send({ erreur: 'Conversation introuvable.' });
-  const suspendu = await messagerieSuspendue(mid);
-  if (suspendu && suspendu > new Date()) throw httpError(403, `Accès à la messagerie suspendu jusqu'au ${suspendu.toISOString()}.`);
   const conv = (await q(`SELECT id, type, replies_disabled, created_by, ephemere, aide_statut FROM conversations WHERE id = $1`, [id])).rows[0];
   if (!conv) return reply.code(404).send({ erreur: 'Conversation introuvable.' });
   if (conv.type === 'groupe_structure' && conv.replies_disabled && req.user.role !== 'admin_general') {
@@ -13248,15 +13290,13 @@ app.post('/messagerie/conversations/:id/messages/audio', { preHandler: membreG }
 // pièce jointe garde la clé, le message porte le type 'image' ou
 // 'file' et le nom du fichier comme contenu. Sans clés R2, l'envoi
 // refuse en 503, proprement, sans casser le texte.
-app.post('/messagerie/conversations/:id/messages/fichier', { preHandler: membreG }, async (req, reply) => {
+app.post('/messagerie/conversations/:id/messages/fichier', { preHandler: messagerieG }, async (req, reply) => {
   const config = configR2();
   if (!config) throw httpError(503, 'Les pièces jointes sont désactivées pour le moment.');
   const { id } = req.params;
   if (!UUID_RE.test(id ?? '')) return reply.code(404).send({ erreur: 'Conversation introuvable.' });
   const mid = membreMsgId(req);
   if (!(await estParticipantMsg(id, mid))) return reply.code(404).send({ erreur: 'Conversation introuvable.' });
-  const suspendu = await messagerieSuspendue(mid);
-  if (suspendu && suspendu > new Date()) throw httpError(403, `Accès à la messagerie suspendu jusqu'au ${suspendu.toISOString()}.`);
   const conv = (await q(`SELECT id, type, replies_disabled, created_by, ephemere, aide_statut FROM conversations WHERE id = $1`, [id])).rows[0];
   if (!conv) return reply.code(404).send({ erreur: 'Conversation introuvable.' });
   if (conv.type === 'groupe_structure' && conv.replies_disabled && req.user.role !== 'admin_general') {
@@ -13400,7 +13440,7 @@ app.get('/messagerie/conversations/:id/messages', { preHandler: membreG }, async
 // 5000 caractères au plus, l'auteur seulement, jamais un message
 // déjà supprimé : met edited_at, le contenu d'origine ne revient
 // plus. Un non participant ne voit rien, 404.
-app.patch('/messagerie/conversations/:id/messages/:messageId', { preHandler: membreG }, async (req, reply) => {
+app.patch('/messagerie/conversations/:id/messages/:messageId', { preHandler: messagerieG }, async (req, reply) => {
   const { id, messageId } = req.params;
   if (!UUID_RE.test(id ?? '') || !UUID_RE.test(messageId ?? '')) return reply.code(404).send({ erreur: 'Message introuvable.' });
   const b = z.object({ content: z.string().trim().min(1).max(5000) }).parse(req.body ?? {});
@@ -13436,7 +13476,7 @@ app.patch('/messagerie/conversations/:id/messages/:messageId', { preHandler: mem
 // pour la modération, journalisée. La suppression ne fait pas
 // disparaître la preuve d'un signalement déjà fait : le cliché
 // figé vit dans reports.evidence_snapshot, jamais dans messages.
-app.delete('/messagerie/conversations/:id/messages/:messageId', { preHandler: membreG }, async (req, reply) => {
+app.delete('/messagerie/conversations/:id/messages/:messageId', { preHandler: messagerieG }, async (req, reply) => {
   const { id, messageId } = req.params;
   if (!UUID_RE.test(id ?? '') || !UUID_RE.test(messageId ?? '')) return reply.code(404).send({ erreur: 'Message introuvable.' });
   const mid = membreMsgId(req);
@@ -13960,15 +14000,13 @@ async function responsablesAide(etablissementId) {
 // simple et premier message. Crée la conversation de type
 // 'aide', ses participants et le premier message, puis prévient
 // les responsables. 201 avec la demande créée.
-app.post('/aide/demandes', { preHandler: membreG }, async (req, reply) => {
+app.post('/aide/demandes', { preHandler: messagerieG }, async (req, reply) => {
   const b = z.object({
     motif: z.enum(MOTIFS_AIDE),
     message: z.string().trim().min(1).max(5000),
   }).parse(req.body ?? {});
   if (!motifAideValide(b.motif)) throw httpError(400, 'Motif invalide.');
   const mid = membreMsgId(req);
-  const suspendu = await messagerieSuspendue(mid);
-  if (suspendu && suspendu > new Date()) throw httpError(403, `Accès à la messagerie suspendu jusqu'au ${suspendu.toISOString()}.`);
   const demandeur = (await q(`SELECT id, nom_complet, etablissement_id FROM membres WHERE id = $1`, [mid])).rows[0];
   if (!demandeur) throw httpError(403, 'Profil membre requis.');
   const responsables = await responsablesAide(demandeur.etablissement_id);
@@ -14149,7 +14187,7 @@ app.patch('/aide/demandes/:id/statut', { preHandler: moderationG }, async (req, 
 // ── POST /aide/demandes/:id/rouvrir : le membre rouvre sa
 // demande résolue, qui repasse en ouvert. Son auteur seulement,
 // une demande déjà ouverte refuse en 409.
-app.post('/aide/demandes/:id/rouvrir', { preHandler: membreG }, async (req, reply) => {
+app.post('/aide/demandes/:id/rouvrir', { preHandler: messagerieG }, async (req, reply) => {
   const { id } = req.params;
   if (!UUID_RE.test(id ?? '')) return reply.code(404).send({ erreur: 'Demande introuvable.' });
   const mid = membreMsgId(req);
@@ -14276,13 +14314,11 @@ async function insererAppelManque(appel) {
 }
 
 // ── POST /messagerie/conversations/:id/appels : appeler l'autre membre.
-app.post('/messagerie/conversations/:id/appels', { preHandler: membreG }, async (req, reply) => {
+app.post('/messagerie/conversations/:id/appels', { preHandler: messagerieG }, async (req, reply) => {
   const { id } = req.params;
   if (!UUID_RE.test(id ?? '')) return reply.code(404).send({ erreur: 'Conversation introuvable.' });
   const b = z.object({ type: z.enum(TYPES_APPEL) }).parse(req.body ?? {});
   const mid = membreMsgId(req);
-  const suspendu = await messagerieSuspendue(mid);
-  if (suspendu && suspendu > new Date()) throw httpError(403, `Accès à la messagerie suspendu jusqu'au ${suspendu.toISOString()}.`);
   const conv = (await q(`SELECT id, type FROM conversations WHERE id = $1`, [id])).rows[0];
   if (!conv) return reply.code(404).send({ erreur: 'Conversation introuvable.' });
   if (conv.type !== 'directe') throw httpError(400, 'Les appels sont possibles seulement en conversation directe, pour cette tranche.');
@@ -14503,7 +14539,7 @@ app.get('/messagerie/appels/:id/signaux', { preHandler: membreG }, async (req, r
 // candidat ICE, acceptation, refus, annulation, fin). Le signal est persisté
 // puis relayé en instantané par WebSocket à l'autre participant, au mieux :
 // la source durable reste la table, lue en repli par l'application.
-app.post('/messagerie/appels/:id/signaux', { preHandler: membreG }, async (req, reply) => {
+app.post('/messagerie/appels/:id/signaux', { preHandler: messagerieG }, async (req, reply) => {
   const { id } = req.params;
   if (!UUID_RE.test(id ?? '')) return reply.code(404).send({ erreur: 'Appel introuvable.' });
   const b = z.object({
