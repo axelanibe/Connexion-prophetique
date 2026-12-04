@@ -56,3 +56,12 @@ Aucune fusion dans `main`, migration ou déploiement sans validation explicite.
 - Tests UI ciblés : **55 tests réussis**, dont le nouveau test des accès rapides en mode sombre.
 - Tests API Jeux & Compétitions : réussis.
 - Aucun changement de routes, de permissions, de données ou de règles métier.
+
+
+## Troisième passe — pages métier (4 décembre 2026)
+- Camps : surfaces de cartes, titres, libellés secondaires et détails utilisent les couleurs de CouleursTheme; la carte sombre dédiée aux retraites et les couleurs inversées des boutons sont conservées volontairement.
+- Compétitions : cartes, bordures, titres, libellés secondaires, accent de discipline et états d'erreur suivent le thème actif.
+- Cotisations : cartes de paiements, libellés, montants et détails suivent le thème actif; les couleurs de statut restent sémantiques.
+- Tests ajoutés : adaptation sombre de Camps dans test/nouveau_t20_test.dart et de Mes paiements dans test/nouveau_t14_test.dart.
+- Le workflow CI exécute désormais également ces deux fichiers de tests. La validation de cette troisième passe reste en attente du workflow sur le dernier commit; ne pas considérer les exécutions lancées sur les commits intermédiaires comme la validation finale.
+- Aucun changement des règles d'inscription, paiements, contrats API, permissions, résultats ou homologation.
