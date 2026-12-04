@@ -16,6 +16,7 @@ const migrations = [
   path.join(dossier, '..', 'migrations', '20261206_competitions_football_modes.sql'),
   path.join(dossier, '..', 'migrations', '20261207_competitions_quiz_review.sql'),
   path.join(dossier, '..', 'migrations', '20261208_competitions_football_recreatif_classement.sql'),
+  path.join(dossier, '..', 'migrations', '20261208_competitions_qualifications.sql'),
 ];
 
 test('Migrations Jeux & Compétitions : application, rejeu et intégrité PostgreSQL', {
@@ -165,6 +166,26 @@ test('Migrations Jeux & Compétitions : application, rejeu et intégrité Postgr
       /ck_competition_football_equipes_distinctes/,
       'une équipe ne peut pas jouer contre elle-même',
     );
+
+    const qualifications = (await client.query(
+      `SELECT
+         (SELECT count(*) FROM information_schema.tables
+          WHERE table_schema = $1 AND table_name = 'competition_qualifications')::int AS table_exists,
+         (SELECT count(*) FROM information_schema.columns
+          WHERE table_schema = $1 AND table_name = 'competition_qualifications'
+            AND column_name IN ('decision', 'motif', 'decide_par', 'decide_le'))::int AS decision_fields,
+         (SELECT count(*) FROM pg_constraint
+          WHERE conrelid = format('%I.%I', $1, 'competition_qualifications')::regclass
+            AND conname IN (
+              'fk_competition_qualification_saison_competition',
+              'fk_competition_qualification_equipe_competition'
+            ))::int AS reference_constraints`,
+      [schema],
+    )).rows[0];
+    assert.equal(qualifications.table_exists, 1, 'le registre des qualifications est créé');
+    assert.equal(qualifications.decision_fields, 4, 'les décisions sont motivées et horodatées');
+    assert.equal(qualifications.reference_constraints, 2,
+     'les références empêchent de lier une décision à une autre saison ou compétition');
 
   } finally {
     await client.query('RESET search_path').catch(() => {});
