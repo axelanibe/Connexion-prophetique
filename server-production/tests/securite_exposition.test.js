@@ -25,7 +25,7 @@ const FICHES_SANTE_KEY = crypto.randomBytes(32).toString('base64');
 
 if (!DATABASE_URL) {
   console.error('TEST_DATABASE_URL manquant : les tests d’intégration sont ignorés.');
-  process.exit(0);
+  process.exit(process.env.REQUIRE_TEST_DB === '1' ? 1 : 0);
 }
 
 const MDP = 'MotDePasseTest123';

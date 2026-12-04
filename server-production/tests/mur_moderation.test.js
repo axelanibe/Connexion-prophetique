@@ -21,7 +21,7 @@ const JWT_SECRET = crypto.randomUUID() + crypto.randomUUID();
 
 if (!DATABASE_URL) {
   console.error('Base de test manquante.');
-  process.exit(0);
+  process.exit(process.env.REQUIRE_TEST_DB === '1' ? 1 : 0);
 }
 
 const MDP = 'MotDePasseTest123';

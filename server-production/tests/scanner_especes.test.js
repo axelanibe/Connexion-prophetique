@@ -19,7 +19,7 @@ const JWT_SECRET = process.env.JWT_SECRET;
 
 if (!DATABASE_URL) {
   console.error('TEST_DATABASE_URL manquant: export TEST_DATABASE_URL=postgresql://postgres@localhost:5432/cp_test');
-  process.exit(0);
+  process.exit(process.env.REQUIRE_TEST_DB === '1' ? 1 : 0);
 }
 
 const MDP = 'MotDePasseTest123';
