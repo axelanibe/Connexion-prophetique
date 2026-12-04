@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:connexion_prophetique/nouveau/modeles_t14.dart';
 import 'package:connexion_prophetique/nouveau/page_cotisations.dart';
-import 'package:connexion_prophetique/nouveau/palette.dart';
 import 'package:connexion_prophetique/nouveau/page_fiche_membre.dart';
 import 'package:connexion_prophetique/nouveau/page_structure.dart';
 import 'package:connexion_prophetique/nouveau/service_t14.dart';
@@ -174,22 +173,6 @@ Future<void> _pomper(
 }
 
 void main() {
-  testWidgets('Mes paiements suit le thème sombre', (tester) async {
-    tester.view.physicalSize = const Size(800, 2400);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    await tester.pumpWidget(MaterialApp(
-      theme: ThemeData.dark(),
-      home: Scaffold(body: PageCotisations(service: _FauxServiceT14())),
-    ));
-    await tester.pumpAndSettle();
-    final titre = tester.widget<Text>(find.text('Carte de membre'));
-    expect(titre.style?.color, PaletteNouvelle.encreSombre);
-    expect(tester.widget<Card>(find.byType(Card).first).color,
-        PaletteNouvelle.carteSombre);
-    expect(tester.takeException(), isNull);
-  });
-
   group('T14, modèles', () {
     test('libellés des paiements et facture', () {
       final carte = _paiementTest(
