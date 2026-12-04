@@ -33,10 +33,14 @@ Pour chaque lot : analyse Flutter, tests ciblés et vérification visuelle clair
 - Tiroir : largeur responsive portée à 86 % de l'écran, plafonnée à 320 px (au lieu de 70 %, 272 px), pour éviter un tiroir trop étroit sur téléphone.
 - Tiroir : fond des pastilles d'icônes raccordé au token `CouleursTheme.pastille`, afin qu'il suive le thème clair/sombre.
 - Test widget ajouté dans `test/nouveau_t15_test.dart` pour verrouiller la largeur plafonnée à 320 px sur un écran de 390 px.
+- Profil : champs, bordures, libellés, date vide et feuille de vérification du nouvel e-mail utilisent maintenant les couleurs du thème actif; la palette claire reste proche de la maquette et les surfaces/texte suivent le mode sombre.
+- Test widget ajouté dans `test/nouveau_profil_t8_test.dart` pour vérifier le fond des champs et la couleur du libellé en mode sombre.
 
 ## Reste à traiter
 - Revue visuelle réelle sur appareils et Web : non effectuée depuis GitHub seul.
-- Accueil, pages Compétitions/Camps/Cotisations, Profil et Connexion : audit effectué, changements de widgets non encore réalisés.
-- Les tests/analyses CI du commit final sont en attente d'exécution ou de confirmation.
+- Accueil : audit effectué; ne pas modifier la page d'accueil de la tranche T2 sans vérifier sa bascule effective dans la coquille.
+- Connexion : audit effectué; harmonisation ciblée à poursuivre.
+- Compétitions, Camps et Cotisations : harmonisation visuelle à poursuivre.
+- Les nouveaux tests Profil et les derniers changements de la branche doivent encore être confirmés par un workflow CI correspondant au dernier commit.
 
 Aucune fusion dans `main`, migration ou déploiement sans validation explicite.
