@@ -149,6 +149,9 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                       _indicateurSynthese(tr('Homologuées'), synthese['homologues']),
                       _indicateurSynthese(tr('En attente'), synthese['en_attente_homologation']),
                       _indicateurSynthese(tr('Inscriptions aux épreuves'), synthese['participants_competition']),
+                      _indicateurSynthese(tr('Résultats quiz'), synthese['resultats_quiz_soumis']),
+                      _indicateurSynthese(tr('Tentatives quiz en cours'), synthese['tentatives_quiz_en_cours']),
+                      _indicateurSynthese(tr('Contestations quiz en attente'), synthese['contestations_quiz_en_attente']),
                     ],
                   ),
                   const SizedBox(height: 16),
@@ -168,7 +171,9 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                         '${epreuve['statut_homologation'] == 'homologuee' ? tr('Homologuée') : epreuve['statut_homologation'] == 'en_attente' ? tr('Homologation en attente') : tr('Non homologuée')}',
                       ),
                       trailing: Text(
-                        '${epreuve['participants_competition'] ?? 0} ${tr('participants')}',
+                        epreuve['discipline'] == 'quiz_biblique'
+                            ? '${epreuve['resultats_quiz_soumis'] ?? 0} ${tr('résultats')}'
+                            : '${epreuve['participants_competition'] ?? 0} ${tr('participants')}',
                         textAlign: TextAlign.end,
                       ),
                     ),
