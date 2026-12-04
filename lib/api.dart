@@ -3331,6 +3331,103 @@ class ApiClient {
   }) =>
       _post('/delegations/$delegationId/competitions', donnees);
 
+  // Quiz biblique : les réponses correctes ne sont jamais chargées
+  // dans l'espace participant. La vue d'administration est distincte.
+  Future<Map<String, dynamic>> fetchQuestionsQuiz(String competitionId) async {
+    final data = await _get('/competitions/$competitionId/quiz/questions');
+    return data is Map<String, dynamic> ? data : <String, dynamic>{};
+  }
+
+  Future<List<Map<String, dynamic>>> fetchQuestionsQuizAdministration(
+    String competitionId,
+  ) =>
+      _list('/competitions/$competitionId/quiz/administration/questions');
+
+  Future<Map<String, dynamic>> creerQuestionQuiz(
+    String competitionId,
+    Map<String, dynamic> donnees,
+  ) =>
+      _post('/competitions/$competitionId/quiz/questions', donnees);
+
+  Future<Map<String, dynamic>> modifierQuestionQuiz(
+    String competitionId, {
+    required String questionId,
+    required Map<String, dynamic> donnees,
+  }) =>
+      _patch(
+        '/competitions/$competitionId/quiz/questions/$questionId',
+        donnees,
+      );
+
+  Future<Map<String, dynamic>> supprimerQuestionQuiz(
+    String competitionId,
+    String questionId,
+  ) =>
+      _delete('/competitions/$competitionId/quiz/questions/$questionId');
+
+  Future<Map<String, dynamic>> publierQuestionQuiz(
+    String competitionId, {
+    required String questionId,
+    required bool publiee,
+  }) =>
+      _patch(
+        '/competitions/$competitionId/quiz/questions/$questionId/publication',
+        {'publiee': publiee},
+      );
+
+  Future<Map<String, dynamic>> configurerDureeQuiz(
+    String competitionId,
+    int dureeMinutes,
+  ) =>
+      _patch('/competitions/$competitionId/quiz/configuration', {
+        'duree_minutes': dureeMinutes,
+      });
+
+  Future<Map<String, dynamic>> demarrerQuiz(String competitionId) =>
+      _post('/competitions/$competitionId/quiz/demarrer', {});
+
+  Future<Map<String, dynamic>> soumettreTentativeQuiz(
+    String competitionId, {
+    required String tentativeId,
+    required Map<String, dynamic> reponses,
+  }) =>
+      _post(
+        '/competitions/$competitionId/quiz/tentatives/$tentativeId/soumettre',
+        {'reponses': reponses},
+      );
+
+  Future<List<Map<String, dynamic>>> fetchMesTentativesQuiz(
+    String competitionId,
+  ) =>
+      _list('/competitions/$competitionId/quiz/mes-tentatives');
+
+  Future<List<Map<String, dynamic>>> fetchTentativesQuizAdministration(
+    String competitionId,
+  ) =>
+      _list('/competitions/$competitionId/quiz/administration/tentatives');
+
+  Future<Map<String, dynamic>> contesterTentativeQuiz(
+    String competitionId, {
+    required String tentativeId,
+    required String motif,
+  }) =>
+      _post('/competitions/$competitionId/quiz/tentatives/$tentativeId/contester', {
+        'motif': motif,
+      });
+
+  Future<Map<String, dynamic>> deciderContestationQuiz(
+    String competitionId, {
+    required String contestationId,
+    required String decision,
+    required String motifDecision,
+    int? scoreCorrige,
+  }) =>
+      _post('/admin/competitions/$competitionId/quiz/contestations/$contestationId/decision', {
+        'decision': decision,
+        'motif_decision': motifDecision,
+        if (scoreCorrige != null) 'score_corrige': scoreCorrige,
+      });
+
 
   // Élections, carte 76, 7 nov. 2026 : visible seulement pendant
   // la période décidée par la structure. Hors période, le serveur
