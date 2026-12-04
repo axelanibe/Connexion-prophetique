@@ -334,10 +334,10 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
             child: TextButton.icon(
               key: const ValueKey('retourCarte'),
               onPressed: widget.onRetourCarte,
-              icon: const Icon(Icons.arrow_back,
+              icon: Icon(Icons.arrow_back,
                   color: CouleursTheme.encre(context)),
               label: Text(tr('Retour vers la carte'),
-                  style: TextStyle(color: CouleursTheme.encre(context)),
+                  style: TextStyle(color: CouleursTheme.encre(context))),
             ),
           ),
         Center(
@@ -347,10 +347,10 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: _changerPhoto,
-                icon: const Icon(Icons.photo_camera_outlined,
+                icon: Icon(Icons.photo_camera_outlined,
                     color: CouleursTheme.encre(context)),
                 label: Text(tr('Changer la photo'),
-                    style: TextStyle(color: CouleursTheme.encre(context)),
+                    style: TextStyle(color: CouleursTheme.encre(context))),
               ),
             ],
           ),
