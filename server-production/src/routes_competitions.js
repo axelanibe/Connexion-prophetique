@@ -1,5 +1,6 @@
 import { creerAidesRoutesCompetition } from './competition_route_helpers.js';
 import { registerCompetitionCoreRoutes } from './routes_competitions_core.js';
+import { registerCompetitionFootballRoutes } from './routes_competitions_football.js';
 
 
 /**
@@ -19,6 +20,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     titre: z.string().trim().min(3).max(160),
     description: z.string().max(10000).optional(),
     discipline: z.enum(['quiz_biblique', 'football', 'autre']),
+    mode_football: z.enum(['recreatif', 'competitif']).optional().nullable(),
     statut: z.enum(['brouillon', 'ouverte']).default('brouillon'),
     portee: z.enum(['structure', 'etablissement', 'activite']).default('structure'),
     etablissement_id: z.string().uuid().optional().nullable(),
@@ -42,7 +44,8 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     exigerPerimetre,
   };
 
-  // Enregistrement explicite du noyau ; les tranches quiz et football
-  // vivent dans des PR suivantes, avec leurs routes respectives.
+  // Enregistrement explicite du noyau et du football ; la tranche quiz
+  // vit dans une PR suivante, avec ses routes respectives.
   registerCompetitionCoreRoutes(app, context);
+  registerCompetitionFootballRoutes(app, context);
 }
