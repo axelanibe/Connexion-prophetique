@@ -1070,10 +1070,14 @@ class _Filtres extends StatelessWidget {
           ChoiceChip(
             label: Text(tr(f.libelle)),
             selected: filtre == f,
-            selectedColor: PaletteNouvelle.bleuNuit,
+            selectedColor: CouleursTheme.estSombre(context)
+                ? PaletteNouvelle.or
+                : PaletteNouvelle.bleuNuit,
             labelStyle: TextStyle(
               color: filtre == f
-                  ? Colors.white
+                  ? (CouleursTheme.estSombre(context)
+                      ? PaletteNouvelle.bleuNuit
+                      : Colors.white)
                   : CouleursTheme.encre(context),
               fontWeight: FontWeight.w700,
             ),
