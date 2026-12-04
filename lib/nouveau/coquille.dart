@@ -73,6 +73,7 @@ class NouvelleCoquille extends StatefulWidget {
     this.cotisations,
     this.paroleVivante,
     this.elections,
+    this.competitions,
     this.camps,
     this.donEntraide,
     this.demarche,
@@ -155,6 +156,7 @@ class NouvelleCoquille extends StatefulWidget {
   final Widget? cotisations;
   final Widget? paroleVivante;
   final Widget? elections;
+  final Widget? competitions;
 
   /// Page Camps, tranche T20.
   final Widget? camps;
@@ -358,6 +360,8 @@ class NouvelleCoquilleState extends State<NouvelleCoquille> {
         widget.paroleVivante!,
       DestinationNouvelle.elections when widget.elections != null =>
         widget.elections!,
+      DestinationNouvelle.competitions when widget.competitions != null =>
+        widget.competitions!,
       DestinationNouvelle.camps when widget.camps != null => widget.camps!,
       DestinationNouvelle.donEntraide when widget.donEntraide != null =>
         widget.donEntraide!,

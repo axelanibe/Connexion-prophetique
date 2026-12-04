@@ -24,15 +24,15 @@ Future<File> _saveToDownloadsMobile(List<int> bytes, String filename) async {
 
 Future<void> openPrintDocument(String filename, String htmlContent) async {
   final file = await _saveToDownloadsMobile(utf8.encode(htmlContent), filename);
-  await Share.shareXFiles([XFile(file.path)], text: filename);
+  await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], text: filename));
 }
 
 Future<void> downloadTextFile(String filename, String content, String mimeType) async {
   final file = await _saveToDownloadsMobile(utf8.encode(content), filename);
-  await Share.shareXFiles([XFile(file.path)], text: filename);
+  await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], text: filename));
 }
 
 Future<void> downloadBytesFile(String filename, List<int> bytes, String mimeType) async {
   final file = await _saveToDownloadsMobile(bytes, filename);
-  await Share.shareXFiles([XFile(file.path)], text: filename);
+  await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], text: filename));
 }

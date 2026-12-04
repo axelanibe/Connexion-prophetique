@@ -88,12 +88,10 @@ class _PageGalerieState extends State<PageGalerie> {
   }
 }
 
-/// Visuel du badge de camp, réutilisé par la galerie et sa page
-/// dédiée : modèle officiel KAIROS 2027, correction de suivi
-/// 27 nov. 2026. Fond blanc et bleu, KAIROS 2027, photo, nom,
-/// ID KP2027, QR, bande CAMPEUR, devise. Données réelles du
-/// membre seulement, une ligne absente quand la donnée manque.
-/// Hors Kairos, le nom du camp remplace KAIROS 2027.
+/// Visuel du badge de camp, modèle premium KAIROS 2027.
+/// Les informations affichées proviennent exclusivement de l'inscription
+/// et du profil membre. Les champs facultatifs sont masqués s'ils sont vides.
+/// Le QR contient le code réel du pass (ou le fallback défini par le modèle).
 class BadgeCampVisuel extends StatelessWidget {
   const BadgeCampVisuel({
     super.key,
@@ -103,6 +101,9 @@ class BadgeCampVisuel extends StatelessWidget {
   final InscriptionBadge inscription;
   final Member? membre;
 
+  String _date(DateTime d) =>
+      '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
   @override
   Widget build(BuildContext context) {
     final m = membre;
@@ -111,287 +112,216 @@ class BadgeCampVisuel extends StatelessWidget {
         ? inscription.badgeId
         : (m?.matricule ?? '');
     final photo = m == null ? null : memberPhotoWidget(m);
-    final etiquette = kairos ? 'KAIROS 2027' : inscription.nom;
+    final titre = kairos ? 'KAIROS 2027' : inscription.nom;
+    final infos = <Widget>[
+      if (id.isNotEmpty)
+        _LigneBadge(icone: Icons.badge_outlined, texte: 'ID : $id'),
+      if (inscription.structureAppartenance.isNotEmpty)
+        _LigneBadge(
+          icone: Icons.account_balance_outlined,
+          texte: inscription.structureAppartenance,
+        ),
+      if (inscription.age != null)
+        _LigneBadge(
+          icone: Icons.cake_outlined,
+          texte: 'Âge : ${inscription.age} ans',
+        ),
+      if (inscription.niveauEtude.isNotEmpty)
+        _LigneBadge(
+          icone: Icons.school_outlined,
+          texte: inscription.niveauEtude,
+        ),
+    ];
+
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: PaletteNouvelle.bleuNuit, width: 2),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF102642), Color(0xFF071426), Color(0xFF142B45)],
+        ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: PaletteNouvelle.or, width: 2),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x33000000),
+            blurRadius: 14,
+            offset: Offset(0, 7),
+          ),
+        ],
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
-                width: 34,
-                height: 34,
-                decoration: const BoxDecoration(
-                  color: PaletteNouvelle.bleuNuit,
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
                   shape: BoxShape.circle,
+                  border: Border.all(color: PaletteNouvelle.or, width: 1.5),
+                  color: const Color(0xFF0B1F3A),
                 ),
                 alignment: Alignment.center,
                 child: const Text(
                   'CP',
                   style: TextStyle(
                     color: PaletteNouvelle.or,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1,
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              const Text(
-                'Connexion Prophétique',
-                style: TextStyle(
-                  color: PaletteNouvelle.bleuNuit,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
+              const SizedBox(width: 10),
+              const Flexible(
+                child: Text(
+                  'CONNEXION PROPHÉTIQUE',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.1,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 4),
-          if (kairos)
-            const Text.rich(
-              TextSpan(
-                style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900),
-                children: [
-                  TextSpan(
-                    text: 'KAIROS ',
-                    style: TextStyle(color: PaletteNouvelle.bleuNuit),
-                  ),
-                  TextSpan(
-                    text: '2027',
-                    style: TextStyle(color: Color(0xFFD92B2B)),
-                  ),
-                ],
+          const SizedBox(height: 15),
+          Text(
+            titre,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: PaletteNouvelle.or,
+              fontSize: kairos ? 30 : 23,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 1.2,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
+              decoration: BoxDecoration(
+                color: PaletteNouvelle.or,
+                borderRadius: BorderRadius.circular(5),
               ),
-            )
-          else
-            Text(
-              inscription.nom,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: PaletteNouvelle.bleuNuit,
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
+              child: const Text(
+                'INSCRIT',
+                style: TextStyle(
+                  color: Color(0xFF09182A),
+                  fontWeight: FontWeight.w900,
+                  fontSize: 13,
+                  letterSpacing: 2.2,
+                ),
               ),
             ),
-          if (kairos) ...[
-            const SizedBox(height: 2),
-            Row(
-              children: [
-                Expanded(
-                  child: Divider(color: PaletteNouvelle.bleuNuit),
-                ),
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8),
-                  child: Text(
-                    tr('Se disposer • S’aligner • Rayonner'),
-                    style: TextStyle(
-                      color: PaletteNouvelle.bleuNuit,
-                      fontSize: 12,
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Divider(color: PaletteNouvelle.bleuNuit),
-                ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 12),
+          ),
+          const SizedBox(height: 18),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 84,
-                height: 104,
+                width: 104,
+                height: 126,
                 decoration: BoxDecoration(
+                  color: const Color(0xFF203650),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: PaletteNouvelle.bleuNuit,
-                    width: 1.5,
-                  ),
-                  color: const Color(0xFFF5F6FA),
+                  border: Border.all(color: PaletteNouvelle.or, width: 1.5),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: photo == null
-                    ? const Icon(
-                        Icons.person_outlined,
-                        color: PaletteNouvelle.bleuNuit,
-                        size: 40,
-                      )
+                    ? const Icon(Icons.person, color: Colors.white70, size: 52)
                     : SizedBox.expand(child: photo),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      m?.name ?? '',
-                      style: const TextStyle(
-                        color: PaletteNouvelle.bleuNuit,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    if (kairos) ...[
-                      const SizedBox(height: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: PaletteNouvelle.bleuNuit,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.person_outlined,
-                              color: Colors.white,
-                              size: 14,
-                            ),
-                            SizedBox(width: 4),
-                            Text(
-                              'Campeur',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 8),
-                    if (id.isNotEmpty)
-                      _LigneBadge(
-                        icone: Icons.badge_outlined,
-                        texte: 'ID : $id',
-                      ),
-                    if (inscription.age != null)
-                      _LigneBadge(
-                        icone: Icons.cake_outlined,
-                        texte: 'Âge : ${inscription.age} ans',
-                      ),
-                    if (inscription.niveauEtude.isNotEmpty)
-                      _LigneBadge(
-                        icone: Icons.school_outlined,
-                        texte: 'Niveau : ${inscription.niveauEtude}',
-                      ),
-                    if (inscription.structureAppartenance.isNotEmpty)
-                      _LigneBadge(
-                        icone: Icons.church_outlined,
-                        texte:
-                            'Structure : ${inscription.structureAppartenance}',
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: PaletteNouvelle.bleuNuit,
-                    width: 1.5,
-                  ),
-                ),
-                child: Column(
-                  children: [
-                    QrImageView(
-                      data: inscription.qrData(m?.matricule ?? ''),
-                      version: QrVersions.auto,
-                      size: 76,
-                    ),
-                    const SizedBox(height: 4),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: PaletteNouvelle.bleuNuit,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        etiquette,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                    if ((m?.name ?? '').isNotEmpty)
+                      Text(
+                        m!.name,
                         style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w800,
+                          color: PaletteNouvelle.or,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
-                    ),
+                    const SizedBox(height: 8),
+                    ...infos,
                   ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            decoration: BoxDecoration(
-              color: PaletteNouvelle.bleuNuit,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              children: [
-                const SizedBox(width: 16),
-                const Expanded(child: Divider(color: Colors.white)),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Text(
-                    kairos ? 'CAMPEUR' : inscription.nom.toUpperCase(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 2,
-                    ),
-                  ),
-                ),
-                const Expanded(child: Divider(color: Colors.white)),
-                const SizedBox(width: 16),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          if (kairos)
-            Text(
-              tr('Ensemble pour une génération transformée par Dieu'),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: PaletteNouvelle.bleuNuit,
-                fontStyle: FontStyle.italic,
-                fontSize: 13,
+          if (inscription.dateDebut != null ||
+              inscription.lieu.trim().isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Container(height: 1, color: PaletteNouvelle.or.withValues(alpha: 0.65)),
+            const SizedBox(height: 10),
+            if (inscription.dateDebut != null)
+              _LigneBadge(
+                icone: Icons.calendar_month_outlined,
+                texte: _date(inscription.dateDebut!),
+              ),
+            if (inscription.lieu.trim().isNotEmpty)
+              _LigneBadge(
+                icone: Icons.location_on_outlined,
+                texte: inscription.lieu,
+              ),
+          ],
+          const SizedBox(height: 16),
+          Center(
+            child: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: PaletteNouvelle.or, width: 1.5),
+              ),
+              child: QrImageView(
+                data: inscription.qrData(m?.matricule ?? ''),
+                version: QrVersions.auto,
+                size: 104,
+                backgroundColor: Colors.white,
               ),
             ),
-          const SizedBox(height: 4),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 12),
+            decoration: BoxDecoration(
+              color: PaletteNouvelle.or,
+              borderRadius: BorderRadius.circular(7),
+            ),
+            child: Text(
+              kairos ? 'CAMPEUR' : inscription.nom.toUpperCase(),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Color(0xFF09182A),
+                fontSize: 19,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 2.5,
+              ),
+            ),
+          ),
+          const SizedBox(height: 9),
           Text(
-            kairos
-                ? 'KAIROS 2027 — Connexion Prophétique'
-                : 'Connexion Prophétique',
+            kairos ? 'CAMP NATIONAL KAIROS 2027' : 'CONNEXION PROPHÉTIQUE',
+            textAlign: TextAlign.center,
             style: const TextStyle(
-              color: PaletteNouvelle.bleuNuit,
-              fontSize: 11,
+              color: Colors.white70,
+              fontSize: 10,
               fontWeight: FontWeight.w700,
+              letterSpacing: 1.1,
             ),
           ),
         ],
@@ -409,18 +339,19 @@ class _LigneBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
+      padding: const EdgeInsets.only(bottom: 4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icone, size: 14, color: PaletteNouvelle.bleuNuit),
-          const SizedBox(width: 4),
+          Icon(icone, size: 14, color: PaletteNouvelle.or),
+          const SizedBox(width: 5),
           Expanded(
             child: Text(
               texte,
               style: const TextStyle(
-                color: PaletteNouvelle.bleuNuit,
+                color: Color(0xFFF4E7C3),
                 fontSize: 12,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),

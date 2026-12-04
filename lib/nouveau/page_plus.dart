@@ -31,6 +31,8 @@ final _entreesPlus = [
       sousTitre: 'Absences, autorisations et requêtes'),
   _EntreePlus('Aide et contact', LucideIcons.helpCircle, DestinationNouvelle.aide),
   _EntreePlus('Mes documents', LucideIcons.fileDown, DestinationNouvelle.documents),
+  _EntreePlus('Jeux & Compétitions', LucideIcons.trophy, DestinationNouvelle.competitions,
+      sousTitre: 'Quiz bibliques et compétitions sportives'),
 ];
 
 class PagePlus extends StatelessWidget {

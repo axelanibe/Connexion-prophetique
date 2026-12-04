@@ -33,6 +33,7 @@ enum DestinationNouvelle {
   paroleVivante('Parole vivante'),
   elections('Élections'),
   camps('Camps'),
+  competitions('Jeux & Compétitions'),
   donEntraide('Don et entraide'),
   demarche('Démarche administrative'),
   resultatsScolaires('Mes résultats scolaires');

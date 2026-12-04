@@ -9,7 +9,6 @@
 // obtenir un nouvel accès sans redemander le mot de passe.
 
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 
@@ -3155,8 +3154,8 @@ class ApiClient {
   // ne renvoie que sa propre ligne, jamais celle d'un autre membre.
   Future<Map<String, dynamic>> fetchMaPresence(String activiteId) async {
     final data = await _get('/moi/presences/$activiteId');
-    if (data is Map<String, dynamic>) return data;
-    return {'statut': null};
+    return data;
+
   }
 
   // Prochain culte, tranche 1, 19 nov. 2026 : le membre confirme
@@ -3164,14 +3163,12 @@ class ApiClient {
   // présent, reprise si annulée avant), et il peut l'annuler.
   Future<Map<String, dynamic>> confirmerPresenceCulte(String activiteId) async {
     final data = await _post('/moi/presences/$activiteId', {});
-    if (data is Map<String, dynamic>) return data;
-    return {};
+    return data;
   }
 
   Future<Map<String, dynamic>> annulerMaPresenceCulte(String activiteId) async {
     final data = await _post('/moi/presences/$activiteId/annuler', {});
-    if (data is Map<String, dynamic>) return data;
-    return {};
+    return data;
   }
 
   // Défi quiz hebdomadaire entre établissements, 31 oct. 2026 :
@@ -3196,6 +3193,144 @@ class ApiClient {
       'membre': <String, dynamic>{}
     };
   }
+
+  // Jeux & Compétitions : client API typé sur les routes serveur.
+  // Les règles d'accès, les périmètres et l'homologation restent
+  // exclusivement contrôlés par l'API ; le client ne calcule aucun score
+  // national et ne peut pas homologuer une épreuve.
+  Future<List<Map<String, dynamic>>> fetchCompetitionSaisons() =>
+      _list('/competitions/saisons');
+
+  Future<Map<String, dynamic>> creerCompetitionSaison({
+    required String nom,
+    required String dateDebut,
+    required String dateFin,
+  }) =>
+      _post('/competitions/saisons', {
+        'nom': nom,
+        'date_debut': dateDebut,
+        'date_fin': dateFin,
+      });
+
+  Future<Map<String, dynamic>> changerPhaseCompetitionSaison(
+    String saisonId,
+    String phase,
+  ) =>
+      _patch('/competitions/saisons/$saisonId/phase', {'phase': phase});
+
+  Future<Map<String, dynamic>> changerStatutCompetitionSaison(
+    String saisonId,
+    String statut,
+  ) =>
+      _patch('/competitions/saisons/$saisonId/statut', {'statut': statut});
+
+  Future<List<Map<String, dynamic>>> fetchCompetitions({
+    String? saisonId,
+    String? discipline,
+    String? statut,
+    String? delegationId,
+    String? evenementId,
+  }) {
+    final filtres = <String, String>{
+      if (saisonId != null && saisonId.isNotEmpty) 'saison_id': saisonId,
+      if (discipline != null && discipline.isNotEmpty) 'discipline': discipline,
+      if (delegationId != null && delegationId.isNotEmpty) 'delegation_id': delegationId,
+      if (evenementId != null && evenementId.isNotEmpty) 'evenement_id': evenementId,
+      if (statut != null && statut.isNotEmpty) 'statut': statut,
+    };
+    final query = filtres.entries
+        .map((e) =>
+            '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}')
+        .join('&');
+    return _list(query.isEmpty ? '/competitions' : '/competitions?$query');
+  }
+
+  Future<Map<String, dynamic>> fetchSyntheseCampNational(String evenementId) async {
+    final data = await _get('/competitions/evenements/$evenementId/synthese');
+    if (data is Map<String, dynamic>) return data;
+    return <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchCompetition(String competitionId) async {
+    final data = await _get('/competitions/$competitionId');
+    if (data is Map<String, dynamic>) return data;
+    return <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> creerCompetition(
+    Map<String, dynamic> donnees,
+  ) =>
+      _post('/competitions', donnees);
+
+  Future<Map<String, dynamic>> inscrireCompetition(String competitionId) =>
+      _post('/competitions/$competitionId/inscriptions', {});
+
+  Future<List<Map<String, dynamic>>> fetchInscriptionsCompetition(
+    String competitionId,
+  ) =>
+      _list('/competitions/$competitionId/inscriptions');
+
+  Future<Map<String, dynamic>> changerStatutCompetition(
+    String competitionId,
+    String statut,
+  ) =>
+      _patch('/competitions/$competitionId/statut', {'statut': statut});
+
+  Future<Map<String, dynamic>> soumettreHomologationCompetition(
+    String competitionId,
+  ) =>
+      _post('/competitions/$competitionId/soumettre-homologation', {});
+
+  Future<Map<String, dynamic>> deciderHomologationCompetition(
+    String competitionId, {
+    required String decision,
+    String? motif,
+  }) =>
+      _post('/admin/competitions/$competitionId/homologation', {
+        'decision': decision,
+        if (motif != null && motif.isNotEmpty) 'motif': motif,
+      });
+
+  // Délégations : le référentiel national est distinct des établissements.
+  // Les affectations et nominations sont réservées à l'administration générale.
+  Future<List<Map<String, dynamic>>> fetchCompetitionDelegations() =>
+      _list('/delegations');
+
+  Future<Map<String, dynamic>> creerDelegation({
+    required String code,
+    required String nom,
+    required String niveau,
+    String? parentId,
+  }) =>
+      _post('/admin/delegations', {
+        'code': code,
+        'nom': nom,
+        'niveau': niveau,
+        if (parentId != null) 'parent_id': parentId,
+      });
+
+  Future<Map<String, dynamic>> affecterMembreDelegation({
+    required String delegationId,
+    required String membreId,
+  }) =>
+      _post('/admin/delegations/$delegationId/membres', {'membre_id': membreId});
+
+  Future<Map<String, dynamic>> nommerResponsableDelegation({
+    required String delegationId,
+    required String membreId,
+    String permission = 'gerer_competitions',
+  }) =>
+      _post('/admin/delegations/$delegationId/responsables', {
+        'membre_id': membreId,
+        'permission': permission,
+      });
+
+  Future<Map<String, dynamic>> creerCompetitionDelegation({
+    required String delegationId,
+    required Map<String, dynamic> donnees,
+  }) =>
+      _post('/delegations/$delegationId/competitions', donnees);
+
 
   // Élections, carte 76, 7 nov. 2026 : visible seulement pendant
   // la période décidée par la structure. Hors période, le serveur

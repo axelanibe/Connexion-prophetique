@@ -95,7 +95,7 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                     piste.orateur,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                        fontSize: 14, color: Colors.white.withOpacity(0.75)),
+                        fontSize: 14, color: Colors.white.withValues(alpha: 0.75)),
                   ),
                   if (piste.description.isNotEmpty) ...[
                     const SizedBox(height: 12),
@@ -106,7 +106,7 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                           fontSize: 13,
-                          color: Colors.white.withOpacity(0.6)),
+                          color: Colors.white.withValues(alpha: 0.6)),
                     ),
                   ],
                   const SizedBox(height: 24),
@@ -128,7 +128,7 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                               )
                             : Icon(
                                 LucideIcons.bookmark,
-                                color: Colors.white.withOpacity(0.6),
+                                color: Colors.white.withValues(alpha: 0.6),
                                 size: 26,
                               ),
                         onPressed: () async {
@@ -138,7 +138,7 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                       ),
                       IconButton(
                         icon: Icon(Icons.add_circle_outline,
-                            color: Colors.white.withOpacity(0.85), size: 26),
+                            color: Colors.white.withValues(alpha: 0.85), size: 26),
                         onPressed: () async {
                           await feuilleAjoutPlaylistParole(
                               context, _service, piste);
@@ -147,7 +147,7 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                       ),
                       IconButton(
                         icon: Icon(Icons.queue_music,
-                            color: Colors.white.withOpacity(0.85), size: 26),
+                            color: Colors.white.withValues(alpha: 0.85), size: 26),
                         onPressed: () => _fileAttente(context),
                       ),
                     ],
@@ -193,12 +193,12 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
           color: PaletteNouvelle.bleuNuit,
           shape: BoxShape.circle,
           border: Border.all(
-            color: PaletteNouvelle.or.withOpacity(0.55),
+            color: PaletteNouvelle.or.withValues(alpha: 0.55),
             width: 1.5,
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.45),
+              color: Colors.black.withValues(alpha: 0.45),
               blurRadius: 28,
               offset: const Offset(0, 12),
             ),
@@ -224,7 +224,7 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                 fontSize: 10,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 3,
-                color: Colors.white.withOpacity(0.65),
+                color: Colors.white.withValues(alpha: 0.65),
               ),
             ),
           ],
@@ -246,9 +246,9 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
             SliderTheme(
               data: SliderTheme.of(context).copyWith(
                 activeTrackColor: PaletteNouvelle.or,
-                inactiveTrackColor: Colors.white.withOpacity(0.2),
+                inactiveTrackColor: Colors.white.withValues(alpha: 0.2),
                 thumbColor: PaletteNouvelle.or,
-                overlayColor: PaletteNouvelle.or.withOpacity(0.1),
+                overlayColor: PaletteNouvelle.or.withValues(alpha: 0.1),
                 trackHeight: 4,
                 thumbShape:
                     const RoundSliderThumbShape(enabledThumbRadius: 7),
@@ -272,7 +272,7 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                   Text(formaterDuree(pos),
                       style: TextStyle(
                           fontSize: 12,
-                          color: Colors.white.withOpacity(0.75))),
+                          color: Colors.white.withValues(alpha: 0.75))),
                   Text(
                       dureeConnue == null &&
                               _service.pisteCourante?.dureeTexte != null
@@ -280,7 +280,7 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                           : '-${formaterDuree(totale - pos)}',
                       style: TextStyle(
                           fontSize: 12,
-                          color: Colors.white.withOpacity(0.75))),
+                          color: Colors.white.withValues(alpha: 0.75))),
                 ],
               ),
             ),
@@ -305,7 +305,7 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                   style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
-                      color: Colors.white.withOpacity(0.85))),
+                      color: Colors.white.withValues(alpha: 0.85))),
             ),
             IconButton(
               icon: const Icon(Icons.skip_previous,
@@ -338,7 +338,7 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                   style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
-                      color: Colors.white.withOpacity(0.85))),
+                      color: Colors.white.withValues(alpha: 0.85))),
             ),
           ],
         );
@@ -365,7 +365,7 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: PaletteNouvelle.bleuNuit.withOpacity(0.2),
+                  color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),

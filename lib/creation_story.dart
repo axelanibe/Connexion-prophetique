@@ -35,6 +35,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:video_player/video_player.dart';
 
+import 'creation_story_video_stub.dart'
+    if (dart.library.io) 'creation_story_video_io.dart' as story_video;
+
 import 'api.dart';
 import 'i18n.dart';
 import 'magnetophone.dart';
@@ -50,9 +53,7 @@ const _grisTexte = Color(0xFF5E687C);
 const _tailleMaxPhoto = 5 * 1024 * 1024;
 const _tailleMaxVideo = 25 * 1024 * 1024;
 const _tailleMaxAudio = 10 * 1024 * 1024;
-// La durée de 60 s d'une vidéo n'est plus vérifiée côté client
-// depuis le retrait de la galerie, 3 déc. 2026 : le sélecteur
-// système ne donne pas la durée, seule la taille est vérifiée.
+const _dureeMaxVideo = Duration(seconds: 60);
 const _dureeMaxAudio = Duration(seconds: 60);
 
 /// Compression d'une photo pour une story : largeur 1280 px au
@@ -294,6 +295,27 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
     _videoEnCours = false;
   }
 
+  /// Vérifie la durée réelle du fichier avant publication.
+  /// Le serveur contrôle déjà le type et le poids ; la durée
+  /// est lue ici par le décodeur vidéo, et non déduite du nom.
+  Future<bool> _videoRespecteDuree(
+    Uint8List octets,
+    String nom, {
+    String? chemin,
+  }) async {
+    final controleur =
+        story_video.creerControleurVideoStory(octets, nom, chemin);
+    try {
+      await controleur.initialize();
+      final duree = controleur.value.duration;
+      return duree > Duration.zero && duree <= _dureeMaxVideo;
+    } catch (_) {
+      return false;
+    } finally {
+      await controleur.dispose();
+    }
+  }
+
   void _surveillerVideo() {
     final controleur = _controleurVideo;
     if (controleur == null || !mounted) return;
@@ -386,14 +408,26 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
         }
         final extension =
             fichier.name.split('.').last.toLowerCase();
+        final estVideo = ['mp4', 'mov', 'webm'].contains(extension);
+        if (estVideo) {
+          if (octets.length > _tailleMaxVideo) {
+            _erreur(tr('Vidéo trop volumineuse (25 Mo maximum).'));
+            return;
+          }
+          final dureeValide = await _videoRespecteDuree(octets, fichier.name);
+          if (!mounted) return;
+          if (!dureeValide) {
+            _erreur(tr('Vidéo invalide ou trop longue (60 secondes maximum).'));
+            return;
+          }
+        }
         _libererVideo();
         _controleurRecadrage.value = Matrix4.identity();
         setState(() {
           _apercuOctets = octets;
           _apercuNom = fichier.name;
           _apercuChemin = null;
-          _apercuEstVideo =
-              ['mp4', 'mov', 'webm'].contains(extension);
+          _apercuEstVideo = estVideo;
           _legendeControleur.clear();
           _audio = null;
         });
@@ -410,6 +444,22 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
       // comme une photo à la publication.
       final extension = fichier.name.split('.').last.toLowerCase();
       final estVideo = ['mp4', 'mov', 'webm'].contains(extension);
+      if (estVideo) {
+        if (octets.length > _tailleMaxVideo) {
+          _erreur(tr('Vidéo trop volumineuse (25 Mo maximum).'));
+          return;
+        }
+        final dureeValide = await _videoRespecteDuree(
+          octets,
+          fichier.name,
+          chemin: fichier.path,
+        );
+        if (!mounted) return;
+        if (!dureeValide) {
+          _erreur(tr('Vidéo invalide ou trop longue (60 secondes maximum).'));
+          return;
+        }
+      }
       setState(() {
         _apercuOctets = octets;
         _apercuNom = fichier.name;

@@ -12,12 +12,16 @@ class PageNeutre extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Text(
-        titre,
-        style: const TextStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.w700,
-          color: PaletteNouvelle.bleuNuit,
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(
+          titre,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            color: CouleursTheme.encre(context),
+          ),
         ),
       ),
     );
