@@ -29,10 +29,14 @@ L'en-tête affiche actuellement un monogramme « CP » textuel. Plusieurs actifs
 ## Validation
 Pour chaque lot : analyse Flutter, tests ciblés et vérification visuelle clair/sombre sur téléphone et Web. Le test Flutter « galerie, badge et page dédiée » (774 réussis, 1 échec signalé) reste explicitement hors périmètre et ne sera pas modifié dans cette passe.
 
-## Séquencement de réalisation
-1. Revue et correction de contraste sur une page à la fois.
-2. Accueil et tiroir.
-3. Pages métier.
-4. Vérification des captures/rendus et rapport des changements.
+## Réalisation de la première passe
+- Tiroir : largeur responsive portée à 86 % de l'écran, plafonnée à 320 px (au lieu de 70 %, 272 px), pour éviter un tiroir trop étroit sur téléphone.
+- Tiroir : fond des pastilles d'icônes raccordé au token `CouleursTheme.pastille`, afin qu'il suive le thème clair/sombre.
+- Test widget ajouté dans `test/nouveau_t15_test.dart` pour verrouiller la largeur plafonnée à 320 px sur un écran de 390 px.
+
+## Reste à traiter
+- Revue visuelle réelle sur appareils et Web : non effectuée depuis GitHub seul.
+- Accueil, pages Compétitions/Camps/Cotisations, Profil et Connexion : audit effectué, changements de widgets non encore réalisés.
+- Les tests/analyses CI du commit final sont en attente d'exécution ou de confirmation.
 
 Aucune fusion dans `main`, migration ou déploiement sans validation explicite.
