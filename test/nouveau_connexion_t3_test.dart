@@ -500,9 +500,11 @@ void main() {
         _FauxService(),
         theme: ThemeData.dark(),
       );
-      final selectionne = tester.widget<ChoiceChip>(
-        find.byWidgetPredicate((w) => w is ChoiceChip && w.selected).first,
+      final filtreTous = find.ancestor(
+        of: find.text('Tous'),
+        matching: find.byType(ChoiceChip),
       );
+      final selectionne = tester.widget<ChoiceChip>(filtreTous.first);
       expect(selectionne.selectedColor, const Color(0xFFD4A72C));
       expect(selectionne.labelStyle?.color, const Color(0xFF0B1F3A));
       expect(tester.takeException(), isNull);
