@@ -103,15 +103,17 @@ Future<void> ouvrirAssistant(
 }
 
 /// Bouton flottant Assistant CP, rond compact 34 px comme le
-/// bouton d'en-tête, fond or pâle, icône Assistant exacte or
-/// foncé, point de connexion. La pilule large de 48 px avec
+/// bouton d'en-tête, rond bleu nuit plein, étincelle or,
+/// point de connexion. La pilule large de 48 px avec
 /// libellé recouvrait le contenu sur chaque écran, lot A,
-/// 4 déc. 2026. Icône exacte de la maquette, tête souriante,
-/// ligne 2311 du fichier maquette-tiroir-messagerie-et-assistant-cp/index.html,
-/// rangée ici en chaîne comme la bulle Messagerie dans
-/// coquille.dart, jamais recopiée en dur dans le widget.
+/// 4 déc. 2026. La tête de robot SVG et le rond crème pâle
+/// sont remplacés par l'étincelle or sur bleu nuit, proposition
+/// 1 de la maquette pastille-assistant-cp, la plus nette et
+/// la plus lisible, sans le cliché du robot. Le fin liseré
+/// est gardé pour que le rond reste lisible sur le fond
+/// sombre, presque du même bleu nuit.
 const _svgAssistant =
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a4 4 0 0 1 4 4c2.4.4 4 2.3 4 4.7V15a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-3.3C4 9.3 5.6 7.4 8 7a4 4 0 0 1 4-4z"/><circle cx="9" cy="12.5" r=".6" fill="currentColor"/><circle cx="15" cy="12.5" r=".6" fill="currentColor"/><path d="M9.5 16h5"/></svg>';
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>';
 
 class BoutonFlottantAssistant extends StatelessWidget {
   const BoutonFlottantAssistant({super.key, required this.onPressed, this.enLigne});
@@ -143,7 +145,7 @@ class BoutonFlottantAssistant extends StatelessWidget {
                     width: 34,
                     height: 34,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFDF8E8),
+                      color: PaletteNouvelle.bleuNuit,
                       shape: BoxShape.circle,
                       border: Border.all(
                         color: CouleursTheme.ligne(context),
@@ -155,7 +157,7 @@ class BoutonFlottantAssistant extends StatelessWidget {
                         width: 17,
                         height: 17,
                         colorFilter: const ColorFilter.mode(
-                          PaletteNouvelle.orFonce,
+                          PaletteNouvelle.or,
                           BlendMode.srcIn,
                         ),
                       ),
@@ -197,8 +199,8 @@ void ouvrirAssistantLot(BuildContext context) {
 }
 
 /// Bouton Assistant de l'en-tête unifié, fichier Mobile,
-/// 30 nov. 2026 : rond 34 px, fond or pâle, icône Assistant
-/// exacte or foncé, point vert en ligne. Même pastille de
+/// 30 nov. 2026 : rond 34 px, rond bleu nuit plein,
+/// étincelle or, point vert en ligne. Même pastille de
 /// connexion que le bouton flottant, en plus petit.
 class BoutonAssistantEntete extends StatelessWidget {
   const BoutonAssistantEntete({super.key, required this.onPressed, this.enLigne});
@@ -229,7 +231,7 @@ class BoutonAssistantEntete extends StatelessWidget {
                     width: 34,
                     height: 34,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFDF8E8),
+                      color: PaletteNouvelle.bleuNuit,
                       shape: BoxShape.circle,
                       border: Border.all(
                         color: CouleursTheme.ligne(context),
@@ -241,7 +243,7 @@ class BoutonAssistantEntete extends StatelessWidget {
                         width: 17,
                         height: 17,
                         colorFilter: const ColorFilter.mode(
-                          PaletteNouvelle.orFonce,
+                          PaletteNouvelle.or,
                           BlendMode.srcIn,
                         ),
                       ),
