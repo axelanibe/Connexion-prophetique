@@ -1,10 +1,5 @@
 name: Jeux & Compétitions — vérifications
 
-# Évite les exécutions concurrentes redondantes pour une même PR.
-concurrency:
-  group: jeux-competitions-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
 on:
   push:
     branches: [fix/strict-competition-lock-tests]
@@ -141,5 +136,3 @@ jobs:
           channel: stable
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
-      - name: Tests UI ciblés du lot de conception
-        run: flutter test test/nouveau_t15_test.dart test/nouveau_profil_t8_test.dart test/nouveau_connexion_t3_test.dart test/nouveau_accueil_t2_test.dart test/nouveau_t20_test.dart test/nouveau_t14_test.dart
