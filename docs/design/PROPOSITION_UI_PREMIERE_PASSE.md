@@ -35,11 +35,13 @@ Pour chaque lot : analyse Flutter, tests ciblés et vérification visuelle clair
 - Test widget ajouté dans `test/nouveau_t15_test.dart` pour verrouiller la largeur plafonnée à 320 px sur un écran de 390 px.
 - Profil : champs, bordures, libellés, date vide et feuille de vérification du nouvel e-mail utilisent maintenant les couleurs du thème actif; la palette claire reste proche de la maquette et les surfaces/texte suivent le mode sombre.
 - Test widget ajouté dans `test/nouveau_profil_t8_test.dart` pour vérifier le fond des champs et la couleur du libellé en mode sombre.
+- Connexion : filtres sélectionnés en or avec texte bleu nuit en mode sombre; en mode clair, le bleu nuit et le texte blanc sont conservés.
+- Test widget ajouté dans `test/nouveau_connexion_t3_test.dart` pour verrouiller le contraste du filtre sélectionné en mode sombre.
 
 ## Reste à traiter
 - Revue visuelle réelle sur appareils et Web : non effectuée depuis GitHub seul.
 - Accueil : audit effectué; ne pas modifier la page d'accueil de la tranche T2 sans vérifier sa bascule effective dans la coquille.
-- Connexion : audit effectué; harmonisation ciblée à poursuivre.
+- Connexion : première correction de contraste appliquée aux filtres; audit des autres composants encore nécessaire.
 - Compétitions, Camps et Cotisations : harmonisation visuelle à poursuivre.
 - Les nouveaux tests Profil et les derniers changements de la branche doivent encore être confirmés par un workflow CI correspondant au dernier commit.
 
