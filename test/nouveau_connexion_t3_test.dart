@@ -473,11 +473,13 @@ Future<void> _pomperConnexion(
   VoidCallback? onRetour,
   Future<MediaChoisi?> Function(bool estVideo)? onChoisirMedia,
   Future<VersetChoisi?> Function()? onChoisirVerset,
+  ThemeData? theme,
 }) async {
   tester.view.physicalSize = const Size(390, 2400);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
   await tester.pumpWidget(MaterialApp(
+    theme: theme,
     home: PageConnexion(
       service: service,
       onRetour: onRetour,
@@ -491,6 +493,20 @@ Future<void> _pomperConnexion(
 
 void main() {
   group('T3, nouvelle Connexion', () {
+    testWidgets('filtres : sélection dorée et texte contrasté en mode sombre',
+        (tester) async {
+      await _pomperConnexion(
+        tester,
+        _FauxService(),
+        theme: ThemeData.dark(),
+      );
+      final selectionne = tester.widget<ChoiceChip>(
+        find.byWidgetPredicate((w) => w is ChoiceChip && w.selected).first,
+      );
+      expect(selectionne.selectedColor, const Color(0xFFD4A72C));
+      expect(selectionne.labelStyle?.color, const Color(0xFF0B1F3A));
+      expect(tester.takeException(), isNull);
+    });
     testWidgets(
         'fil : bande, compositeur, filtres, actualité épinglée, publications',
         (tester) async {
