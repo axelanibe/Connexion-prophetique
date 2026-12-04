@@ -20,6 +20,7 @@ import '../models.dart';
 import '../push_notifications.dart';
 import '../services.dart';
 import 'activites_venir.dart';
+import 'bible_quiz_screen.dart';
 import 'cache_contenus.dart';
 import 'carte_quiz.dart';
 import 'coquille.dart';
@@ -531,6 +532,15 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     });
   }
 
+  /// Grand quiz Bible, générateur combinatoire : ouvre
+  /// l'écran BibleQuizScreen depuis la section quiz.
+  void _ouvrirGrandQuiz() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const BibleQuizScreen()),
+    );
+  }
+
   void _ouvrirRecherche() {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -614,6 +624,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
             ajouterQuestionQuiz(context, onChange: _chargerQuizAjoutes),
         onGererQuestionsQuiz: () =>
             gererQuestionsQuiz(context, onChange: _chargerQuizAjoutes),
+        onGrandQuiz: _ouvrirGrandQuiz,
         onStructure: () => _ouvrirDestination(DestinationNouvelle.structure),
         onChainePriere: () =>
             _ouvrirDestination(DestinationNouvelle.chainePriere),

@@ -49,6 +49,7 @@ class CarteQuizAccueil extends StatefulWidget {
     this.estAdmin = false,
     this.onAjouterQuestion,
     this.onGererQuestions,
+    this.onGrandQuiz,
   });
   final QuizAccueil quiz;
   final ValueChanged<int>? onRepondre;
@@ -60,6 +61,10 @@ class CarteQuizAccueil extends StatefulWidget {
   final bool estAdmin;
   final VoidCallback? onAjouterQuestion;
   final VoidCallback? onGererQuestions;
+
+  /// Grand quiz Bible, générateur combinatoire : ouvre
+  /// l'écran BibleQuizScreen, à côté du quiz du jour.
+  final VoidCallback? onGrandQuiz;
 
   @override
   State<CarteQuizAccueil> createState() => _CarteQuizAccueilState();
@@ -162,6 +167,36 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
               ),
             ),
           ),
+          if (widget.onGrandQuiz != null) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(
+                      color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.4),
+                      width: 1.2),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24)),
+                ),
+                onPressed: widget.onGrandQuiz,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(tr('Grand Quiz'),
+                        style: TextStyle(
+                            color: PaletteNouvelle.bleuNuit,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700)),
+                    SizedBox(width: 8),
+                    Icon(LucideIcons.arrowRight,
+                        size: 16, color: PaletteNouvelle.bleuNuit),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
