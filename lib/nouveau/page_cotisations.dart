@@ -62,7 +62,7 @@ class _PageCotisationsState extends State<PageCotisations> {
   Color _couleurStatut(String statut) {
     switch (statut) {
       case 'confirme':
-        return Theme.of(context).colorScheme.tertiary;
+        return Colors.green.shade700;
       case 'refuse':
         return PaletteNouvelle.rougeBadge;
       default:
@@ -86,13 +86,13 @@ class _PageCotisationsState extends State<PageCotisations> {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: CouleursTheme.encre(context),
+              color: PaletteNouvelle.bleuNuit,
             ),
           ),
         ),
         if (paiements.isEmpty)
           Card(
-            color: CouleursTheme.carte(context),
+            color: Colors.white,
             margin: EdgeInsets.zero,
             child: ListTile(
               title: Text(tr('Aucun paiement pour le moment.')),
@@ -101,7 +101,7 @@ class _PageCotisationsState extends State<PageCotisations> {
         else
           for (final p in paiements)
             Card(
-              color: CouleursTheme.carte(context),
+              color: Colors.white,
               margin: const EdgeInsets.only(bottom: 8),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -117,22 +117,22 @@ class _PageCotisationsState extends State<PageCotisations> {
                             children: [
                               Text(
                                 p.libelle,
-                                style: TextStyle(
+                                style: const TextStyle(
                                   fontWeight: FontWeight.w700,
-                                  color: CouleursTheme.encre(context),
+                                  color: PaletteNouvelle.bleuNuit,
                                 ),
                               ),
                               if (p.detail.isNotEmpty)
                                 Text(
                                   p.detail,
-                                  style: TextStyle(
-                                      color: CouleursTheme.doux(context), fontSize: 13),
+                                  style: const TextStyle(
+                                      color: Colors.grey, fontSize: 13),
                                 ),
                               if (p.dateTexte.isNotEmpty)
                                 Text(
                                   p.dateTexte,
-                                  style: TextStyle(
-                                      color: CouleursTheme.doux(context), fontSize: 13),
+                                  style: const TextStyle(
+                                      color: Colors.grey, fontSize: 13),
                                 ),
                             ],
                           ),
@@ -143,9 +143,9 @@ class _PageCotisationsState extends State<PageCotisations> {
                           children: [
                             Text(
                               fcfa(p.montantFcfa),
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontWeight: FontWeight.w800,
-                                color: CouleursTheme.encre(context),
+                                color: PaletteNouvelle.bleuNuit,
                               ),
                             ),
                             Text(
