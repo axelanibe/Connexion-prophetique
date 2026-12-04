@@ -2,30 +2,36 @@
 
 Cette tranche branche les premières fonctions de gestion du module dans l'API Fastify existante. Elle est isolée dans une branche de travail et une pull request brouillon ; elle n'a pas été fusionnée ni déployée.
 
-Le lot 1 couvre la fondation seule : saisons, compétitions, inscriptions, délégations et homologation. Le lot 2 ajoute le quiz biblique : questions, tentatives chronométrées, contestations et corrections. Le football, les classements nationaux et les qualifications vivent dans des PR suivantes.
+Le lot 1 couvre la fondation seule : saisons, compétitions, inscriptions, délégations et homologation. Le lot 2 ajoute le quiz biblique : questions, tentatives chronométrées, contestations et corrections. Le lot 3 ajoute le football : équipes, effectifs, rencontres, feuilles de match, événements de match, scores et classement d'une compétition, en mode récréatif ou compétitif. Les classements nationaux et les qualifications vivent dans des PR suivantes.
 
 ## Fichiers ajoutés ou modifiés
 
 - `server-production/migrations/20261202_jeux_competitions.sql` : migration PostgreSQL additive de la fondation.
 - `server-production/migrations/20261203_competitions_delegations.sql` : migration de référence pour le référentiel hiérarchique des délégations.
 - `server-production/migrations/20261205_competitions_phases_saison.sql` : migration de la phase annuelle des saisons.
+- `server-production/migrations/20261204_competitions_football.sql` : tables football, équipes, effectifs, rencontres, feuilles de match et événements (lot 3).
+- `server-production/migrations/20261206_competitions_football_modes.sql` : mode football récréatif ou compétitif (lot 3).
 - `server-production/server.js` : migration de démarrage idempotente des tables de la fondation et des délégations ; le serveur ne lit pas automatiquement les fichiers SQL du dossier `migrations`.
 - `server-production/src/competitions.js` : règles métier pures, validations de compétition et contrôle de hiérarchie des délégations.
-- `server-production/src/routes_competitions.js` : point d'entrée des routes de la fondation.
+- `server-production/src/routes_competitions.js` : point d'entrée des routes de la fondation, du quiz et du football.
 - `server-production/src/routes_competitions_quiz.js` : API du quiz biblique (questions, tentatives, contestations).
 - `server-production/src/quiz_competitions.js` : validation des questions et correction côté serveur.
 - `server-production/migrations/20261207_competitions_quiz_review.sql` : migration des tentatives et des contestations du quiz.
 - `server-production/tests/quiz_competitions.test.js` : tests du moteur de quiz.
 - `docs/quiz-competitif-moteur.md` : documentation du moteur de quiz.
+- `server-production/src/football_competitions.js` : validation des équipes, effectifs, rencontres et calcul du classement football (lot 3).
+- `server-production/src/routes_competitions_football.js` : API football, équipes, matchs, feuilles, événements et scores (lot 3).
 - `server-production/src/routes_competitions_core.js` : API des saisons, compétitions, inscriptions, délégations et homologation.
 - `server-production/src/competition_route_helpers.js` : contexte commun, garde-fous d'archivage et contrôle du périmètre.
 - `server-production/tests/competitions.test.js` : tests unitaires.
+- `server-production/tests/football_competitions.test.js` : tests unitaires football (lot 3).
 - `server-production/tests/competitions_routes.integration.test.js` : tests d'intégration des routes de la fondation.
 - `server-production/tests/competitions_routes_security.test.js` : contrôles statiques de sécurité des routes.
 - `server-production/tests/competitions_migrations.integration.test.js` : application et rejeu des migrations.
-- `lib/api.dart` : méthodes client pour les saisons, compétitions, inscriptions, délégations et homologation.
-- `lib/nouveau/page_competitions.dart` : écran membre, consultation, filtres, inscription, création et interface d'administration des délégations.
-- `lib/nouveau/page_detail_competition.dart` : détail d'une compétition, inscriptions et circuit de soumission/décision d'homologation.
+- `lib/api.dart` : méthodes client pour les saisons, compétitions, inscriptions, délégations, homologation et football.
+- `docs/football-competitions.md` : documentation du football (lot 3).
+- `lib/nouveau/page_competitions.dart` : écran membre, consultation, filtres, inscription, création, choix du type de football et interface d'administration des délégations.
+- `lib/nouveau/page_detail_competition.dart` : détail d'une compétition, inscriptions, circuit de soumission/décision d'homologation et football (équipes, rencontres, feuilles, événements, scores, classement).
 - `lib/nouveau/destinations.dart`, `page_plus.dart`, `coquille.dart`, `racine.dart` : intégration de l'entrée dans la navigation « Plus ».
 - `docs/jeux-competitions-foundation.md` : cette documentation.
 
@@ -52,6 +58,33 @@ Le lot 1 couvre la fondation seule : saisons, compétitions, inscriptions, dél�
 | POST | `/admin/delegations/:id/responsables` | Administrateur général |
 | POST | `/delegations/:id/competitions` | Responsable actif de la délégation |
 
+## Routes du football (lot 3)
+
+| Méthode | Route | Accès |
+|---|---|---|
+| GET | `/competitions/:id/football/equipes` | Utilisateur authentifié |
+| POST | `/competitions/:id/football/equipes` | Responsable nommé dans le périmètre |
+| PATCH | `/competitions/:id/football/equipes/:equipeId` | Responsable nommé dans le périmètre |
+| GET | `/competitions/:id/football/equipes/:equipeId/joueurs` | Utilisateur authentifié |
+| POST | `/competitions/:id/football/equipes/:equipeId/joueurs` | Responsable nommé dans le périmètre |
+| PATCH | `/competitions/:id/football/equipes/:equipeId/joueurs/:joueurId` | Responsable nommé dans le périmètre |
+| DELETE | `/competitions/:id/football/equipes/:equipeId/joueurs/:joueurId` | Responsable nommé dans le périmètre |
+| GET | `/competitions/:id/football/matchs` | Utilisateur authentifié |
+| POST | `/competitions/:id/football/matchs` | Responsable nommé dans le périmètre |
+| PATCH | `/competitions/:id/football/matchs/:matchId` | Responsable nommé dans le périmètre |
+| GET | `/competitions/:id/football/matchs/:matchId/feuille` | Utilisateur authentifié |
+| PUT | `/competitions/:id/football/matchs/:matchId/equipes/:equipeId/feuille` | Responsable nommé dans le périmètre |
+| GET | `/competitions/:id/football/matchs/:matchId/evenements` | Utilisateur authentifié |
+| POST | `/competitions/:id/football/matchs/:matchId/evenements` | Responsable nommé dans le périmètre |
+| PATCH | `/competitions/:id/football/matchs/:matchId/score` | Responsable nommé dans le périmètre |
+| POST | `/competitions/:id/football/matchs/:matchId/confirmer-amical` | Responsable nommé dans le périmètre |
+| POST | `/admin/competitions/:id/football/matchs/:matchId/valider` | Administrateur général |
+| POST | `/admin/competitions/:id/football/matchs/:matchId/contester` | Administrateur général |
+| GET | `/competitions/:id/football/joueurs/:joueurId/statistiques` | Utilisateur authentifié |
+| GET | `/competitions/:id/football/classement` | Utilisateur authentifié |
+
+Le football gère les équipes, les effectifs, le calendrier, la saisie des scores, leur contestation et leur validation administrative. Seuls les scores de rencontres validées alimentent le classement d'une compétition de football. Le mode récréatif reste hors homologation : une finale du Camp National ne peut pas être récréative, et une rencontre récréative ne peut pas être homologuée.
+
 ## Périmètres et permissions
 
 La fonction `responsable_competitions` est ajoutée au catalogue serveur avec les permissions :
@@ -59,6 +92,7 @@ La fonction `responsable_competitions` est ajoutée au catalogue serveur avec le
 - `competitions.creer`
 - `competitions.modifier`
 - `competitions.inscrire`
+- `competitions.football.gerer`
 
 Cette fonction doit être attribuée par une nomination existante, à portée structure, établissement ou activité. Les gardes réutilisent le système de nominations ; elles n'accordent pas de pouvoir au-delà de la portée attribuée. L'homologation nationale reste réservée à l'administration générale.
 
@@ -71,6 +105,7 @@ Les établissements ne sont pas assimilés automatiquement à des délégations 
 - `competition_inscriptions` : inscriptions individuelles.
 - `competition_homologations` : historique des décisions.
 - `competition_journal` : traçabilité des actions.
+- `competition_football_equipes`, `competition_football_joueurs`, `competition_football_matchs`, `competition_football_feuilles_match`, `competition_football_evenements` : équipes, effectifs, rencontres, feuilles de match et événements (lot 3).
 
 Disciplines initiales : `quiz_biblique`, `football`, `autre`. La discipline est une donnée de l'épreuve ; les épreuves propres au football arrivent dans les tranches suivantes.
 
@@ -101,7 +136,7 @@ Disciplines initiales : `quiz_biblique`, `football`, `autre`. La discipline est 
 - L'action utilise la route existante `PATCH /competitions/saisons/:id/statut` avec le statut `archivee` ; elle ne supprime aucune compétition, inscription, tentative, homologation ni trace d'audit.
 - Les compétitions terminées restent consultables en sélectionnant leur saison dans le filtre de l'écran.
 - L'archivage est une opération administrative explicite.
-- L'archivage est bloqué tant que des compétitions ne sont pas terminées ou annulées, ou qu'une homologation est en attente (hors compétitions annulées).
+- L'archivage est bloqué tant que des compétitions ne sont pas terminées ou annulées, qu'une homologation est en attente, ou qu'une rencontre de football n'a pas été validée (hors compétitions annulées).
 - L'archivage est bloqué tant qu'une tentative de quiz est en cours ou qu'une contestation de quiz attend une décision.
 - La soumission d'une tentative de quiz est refusée si sa saison est archivée. Les résultats et historiques restent consultables en lecture seule.
 
@@ -109,6 +144,7 @@ Disciplines initiales : `quiz_biblique`, `football`, `autre`. La discipline est 
 
 - Les tests ciblés du lot 1 : règles des compétitions, routes de la fondation, contrôles de sécurité des routes et migrations PostgreSQL.
 - Les tests ciblés du lot 2 : moteur de quiz, routes du quiz, contrôles de sécurité des routes du quiz et migration de révision du quiz.
+- Les tests ciblés du lot 3 : règles du football, routes football, contrôles de sécurité des routes football et migrations football.
 - La migration des délégations garantit au niveau PostgreSQL la hiérarchie national > régional > local et l'unicité d'un rattachement actif par membre.
 - La CI applique puis rejoue les migrations sur PostgreSQL 16 afin de vérifier leur caractère rejouable et les contraintes principales.
 - La migration de démarrage doit encore être vérifiée sur une base PostgreSQL de test restaurée depuis une sauvegarde de production anonymisée.
@@ -129,12 +165,11 @@ Pull request brouillon : [#19 — Jeux & Compétitions](https://github.com/axela
 
 ## Consolidation des finales du Camp National
 
-- La synthèse administrative affiche, par épreuve et pour l'événement, les inscriptions aux épreuves, les résultats de quiz soumis, les tentatives encore en cours et les contestations en attente.
+- La synthèse administrative affiche, par épreuve et pour l'événement, le nombre d'épreuves, les homologations, les inscriptions aux épreuves, les résultats de quiz soumis, les tentatives encore en cours, les contestations en attente, les rencontres validées et les rencontres non résolues.
 - Ces compteurs servent au suivi opérationnel ; ils ne déterminent pas l'admissibilité ni le classement des candidats.
 - Les inscriptions, paiements, badges et présences au Camp restent gérés exclusivement par le module Événements.
 
 ## Tranches suivantes
 
-- Football : équipes, effectifs, rencontres, feuilles de match, événements et scores.
 - Classements nationaux : palmarès par discipline, à partir des compétitions terminées et homologuées.
 - Qualifications nationales : registre des décisions manuelles de l'administration générale.
