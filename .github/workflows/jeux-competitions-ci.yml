@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   api-tests:
-    name: Tests ciblés Jeux & Compétitions
+    name: Tests API complets
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -52,7 +52,13 @@ jobs:
         run: |
           npm audit --json > /tmp/npm-audit.json || true
           node -e "const a=require('/tmp/npm-audit.json'); console.log('Résumé audit npm:', JSON.stringify(a.metadata?.vulnerabilities ?? {})); for (const [name, v] of Object.entries(a.vulnerabilities ?? {})) console.log(JSON.stringify({package:name,severity:v.severity,isDirect:v.isDirect,range:v.range,effects:v.effects,nodes:v.nodes,via:v.via.map(x=>typeof x==='string'?{name:x}:{name:x.name,title:x.title,url:x.url,range:x.range}),fixAvailable:v.fixAvailable}));"
-      - run: node --test tests/competitions_routes.integration.test.js
+      - name: Préparer le schéma de la base d’intégration
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-client
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f schema.sql
+      - name: Exécuter la suite API existante
+        run: node --test --test-concurrency=1 "tests/*.test.js"
 
   dependency-compatibility:
     name: Compatibilité des versions correctives (diagnostic manuel)
