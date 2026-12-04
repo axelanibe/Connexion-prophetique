@@ -164,6 +164,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
   Widget _blocHomologation() {
     final statut = _competition['statut']?.toString() ?? '';
     final homologation = _competition['statut_homologation']?.toString() ?? 'non_soumise';
+    final incluse = _competition['compte_classement_national'] == true;
     final admin = api.role == 'admin_general';
     final peutDemarrer = _peutGerer && statut == 'ouverte';
     final peutTerminer = _peutGerer && statut == 'en_cours';
@@ -211,6 +212,13 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                   : 'Terminer la compétition'),
             ),
           ],
+          if (homologation == 'homologuee')
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(incluse
+                  ? 'Cette épreuve alimente le palmarès national de sa discipline.'
+                  : 'Cette épreuve est homologuée mais non retenue au palmarès national.'),
+            ),
           if (peutSoumettre) ...[
             const SizedBox(height: 8),
             const Text('La compétition est terminée. Vous pouvez transmettre le dossier à l’administration nationale.'),
@@ -322,7 +330,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('Homologuer cette compétition ?'),
-          content: const Text('La compétition sera marquée comme homologuée nationalement.'),
+          content: const Text('Les résultats seront publiés dans le palmarès national de leur discipline.'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false),
               child: const Text('Annuler')),
@@ -340,7 +348,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
         motif: decision == 'refusee' ? motif.text.trim() : null,
       );
       _message(decision == 'homologuee'
-          ? 'Compétition homologuée.'
+          ? 'Compétition homologuée et ajoutée au palmarès national.'
           : 'Homologation refusée. Le motif a été enregistré.');
       await _charger();
     } catch (e) {
