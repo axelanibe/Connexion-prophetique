@@ -156,6 +156,7 @@ class PageAccueil extends StatelessWidget {
     this.quizEstAdmin = false,
     this.onAjouterQuestionQuiz,
     this.onGererQuestionsQuiz,
+    this.onGrandQuiz,
     this.campsEstAdmin = false,
     this.onAjouterCamp,
     this.onModifierCamp,
@@ -199,6 +200,9 @@ class PageAccueil extends StatelessWidget {
   final bool quizEstAdmin;
   final VoidCallback? onAjouterQuestionQuiz;
   final VoidCallback? onGererQuestionsQuiz;
+
+  /// Grand quiz Bible, générateur combinatoire.
+  final VoidCallback? onGrandQuiz;
 
   /// Gestion des camps depuis l'accueil, administrateurs
   /// seulement, même formulaire que l'Espace structure.
@@ -254,6 +258,7 @@ class PageAccueil extends StatelessWidget {
               estAdmin: quizEstAdmin,
               onAjouterQuestion: onAjouterQuestionQuiz,
               onGererQuestions: onGererQuestionsQuiz,
+              onGrandQuiz: onGrandQuiz,
             ),
             const SizedBox(height: Grille.section),
           ],
