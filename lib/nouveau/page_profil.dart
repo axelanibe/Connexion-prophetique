@@ -167,7 +167,7 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
     final confirme = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: CouleursTheme.carte(context),
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (ctx) => StatefulBuilder(builder: (ctx, setS) {
@@ -182,22 +182,22 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
                   style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
-                      color: PaletteNouvelle.bleuNuit)),
+                      color: CouleursTheme.encre(ctx))),
               const SizedBox(height: 8),
               Text('Un code à 6 chiffres a été envoyé à $nouvelEmail.',
-                  style: const TextStyle(color: Colors.black87)),
+                  style: TextStyle(color: CouleursTheme.encre(ctx))),
               const SizedBox(height: 12),
               TextField(
                 keyboardType: TextInputType.number,
                 maxLength: 6,
                 onChanged: (v) => code = v,
-                decoration: _dec(hint: tr('Code à 6 chiffres')),
+                decoration: _dec(context, hint: tr('Code à 6 chiffres')),
               ),
               if (erreur.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Text(erreur,
-                      style: const TextStyle(color: Colors.red)),
+                      style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
                 ),
               SizedBox(
                 width: double.infinity,
@@ -271,15 +271,15 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
     }
   }
 
-  InputDecoration _dec({String? hint}) => InputDecoration(
+  InputDecoration _dec(BuildContext context, {String? hint}) => InputDecoration(
         hintText: hint,
         filled: true,
-        fillColor: Colors.white,
+        fillColor: CouleursTheme.carte(context),
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+          borderSide: BorderSide(color: CouleursTheme.ligne(context)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
@@ -291,9 +291,9 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label,
-              style: const TextStyle(
+              style: TextStyle(
                   fontWeight: FontWeight.w700,
-                  color: PaletteNouvelle.bleuNuit)),
+                  color: CouleursTheme.encre(context))),
           const SizedBox(height: 6),
           child,
           const SizedBox(height: 14),
@@ -335,9 +335,9 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
               key: const ValueKey('retourCarte'),
               onPressed: widget.onRetourCarte,
               icon: const Icon(Icons.arrow_back,
-                  color: PaletteNouvelle.bleuNuit),
+                  color: CouleursTheme.encre(context)),
               label: Text(tr('Retour vers la carte'),
-                  style: TextStyle(color: PaletteNouvelle.bleuNuit)),
+                  style: TextStyle(color: CouleursTheme.encre(context)),
             ),
           ),
         Center(
@@ -348,9 +348,9 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
               OutlinedButton.icon(
                 onPressed: _changerPhoto,
                 icon: const Icon(Icons.photo_camera_outlined,
-                    color: PaletteNouvelle.bleuNuit),
+                    color: CouleursTheme.encre(context)),
                 label: Text(tr('Changer la photo'),
-                    style: TextStyle(color: PaletteNouvelle.bleuNuit)),
+                    style: TextStyle(color: CouleursTheme.encre(context)),
               ),
             ],
           ),
@@ -375,7 +375,7 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
                       DropdownMenuItem(value: e, child: Text(e)),
                   ],
                   onChanged: (v) => setState(() => _etab = v),
-                  decoration: _dec(),
+                  decoration: _dec(context),
                 ),
         ),
         _champ(
@@ -403,8 +403,8 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
                     : afficherDate(_naissance!),
                 style: TextStyle(
                     color: _naissance == null
-                        ? Colors.grey
-                        : PaletteNouvelle.bleuNuit),
+                        ? CouleursTheme.doux(context)
+                        : CouleursTheme.encre(context)),
               ),
             ),
           ),
@@ -450,7 +450,7 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
           key: const ValueKey('boutonCarte'),
           onPressed: widget.onVoirCarte,
           child: Text(tr('Ma carte'),
-              style: TextStyle(color: PaletteNouvelle.bleuNuit)),
+              style: TextStyle(color: CouleursTheme.encre(context))),
         ),
       ],
     );
