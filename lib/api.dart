@@ -3331,6 +3331,204 @@ class ApiClient {
   }) =>
       _post('/delegations/$delegationId/competitions', donnees);
 
+  // Football : les classements affichés proviennent exclusivement
+  // des scores validés par l'administration.
+  Future<List<Map<String, dynamic>>> fetchEquipesFootball(
+    String competitionId,
+  ) =>
+      _list('/competitions/$competitionId/football/equipes');
+
+  Future<Map<String, dynamic>> creerEquipeFootball(
+    String competitionId, {
+    required String nom,
+    String? code,
+  }) =>
+      _post('/competitions/$competitionId/football/equipes', {
+        'nom': nom,
+        if (code != null && code.isNotEmpty) 'code': code,
+      });
+
+  Future<Map<String, dynamic>> modifierEquipeFootball(
+    String competitionId,
+    String equipeId, {
+    required String nom,
+    String? code,
+  }) =>
+      _patch('/competitions/$competitionId/football/equipes/$equipeId', {
+        'nom': nom,
+        'code': code,
+      });
+
+  Future<List<Map<String, dynamic>>> fetchJoueursEquipeFootball(
+    String competitionId,
+    String equipeId,
+  ) =>
+      _list('/competitions/$competitionId/football/equipes/$equipeId/joueurs');
+
+  Future<Map<String, dynamic>> ajouterJoueurEquipeFootball(
+    String competitionId,
+    String equipeId, {
+    required String membreId,
+    required int numero,
+    String? poste,
+  }) =>
+      _post('/competitions/$competitionId/football/equipes/$equipeId/joueurs', {
+        'membre_id': membreId,
+        'numero': numero,
+        if (poste != null && poste.isNotEmpty) 'poste': poste,
+      });
+
+  Future<Map<String, dynamic>> modifierJoueurEquipeFootball(
+    String competitionId,
+    String equipeId,
+    String joueurId, {
+    required int numero,
+    String? poste,
+  }) =>
+      _patch('/competitions/$competitionId/football/equipes/$equipeId/joueurs/$joueurId', {
+        'numero': numero,
+        'poste': poste,
+      });
+
+  Future<Map<String, dynamic>> retirerJoueurEquipeFootball(
+    String competitionId,
+    String equipeId,
+    String joueurId,
+  ) async {
+    final data = await _delete(
+      '/competitions/$competitionId/football/equipes/$equipeId/joueurs/$joueurId',
+    );
+    return data;
+  }
+
+  Future<List<Map<String, dynamic>>> fetchMatchsFootball(
+    String competitionId,
+  ) =>
+      _list('/competitions/$competitionId/football/matchs');
+
+  Future<Map<String, dynamic>> creerMatchFootball(
+    String competitionId, {
+    required String equipeDomicileId,
+    required String equipeExterieurId,
+    int journee = 1,
+    String? datePrevue,
+    String? lieu,
+  }) =>
+      _post('/competitions/$competitionId/football/matchs', {
+        'equipe_domicile_id': equipeDomicileId,
+        'equipe_exterieur_id': equipeExterieurId,
+        'journee': journee,
+        if (datePrevue != null && datePrevue.isNotEmpty)
+          'date_prevue': datePrevue,
+        if (lieu != null && lieu.isNotEmpty) 'lieu': lieu,
+      });
+
+  Future<Map<String, dynamic>> modifierProgrammationMatchFootball(
+    String competitionId,
+    String matchId, {
+    required int journee,
+    String? datePrevue,
+    String lieu = '',
+  }) =>
+      _patch('/competitions/$competitionId/football/matchs/$matchId', {
+        'journee': journee,
+        'date_prevue': datePrevue,
+        'lieu': lieu,
+      });
+
+  Future<Map<String, dynamic>> fetchFeuilleMatchFootball(
+    String competitionId,
+    String matchId,
+  ) async {
+    final data = await _get('/competitions/$competitionId/football/matchs/$matchId/feuille');
+    return data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> enregistrerFeuilleMatchFootball(
+    String competitionId,
+    String matchId,
+    String equipeId, {
+    required List<Map<String, String>> joueurs,
+  }) =>
+      _put('/competitions/$competitionId/football/matchs/$matchId/equipes/$equipeId/feuille', {
+        'joueurs': joueurs,
+      });
+
+  Future<List<Map<String, dynamic>>> fetchEvenementsMatchFootball(
+    String competitionId,
+    String matchId,
+  ) async {
+    final data = await _get('/competitions/$competitionId/football/matchs/$matchId/evenements');
+    return (data as List).cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> ajouterEvenementMatchFootball(
+    String competitionId,
+    String matchId, {
+    required String equipeId,
+    required String type,
+    required String joueurId,
+    String? joueurRemplaceId,
+    int? minute,
+    String? detail,
+  }) =>
+      _post('/competitions/$competitionId/football/matchs/$matchId/evenements', {
+        'equipe_id': equipeId,
+        'type': type,
+        'joueur_id': joueurId,
+        if (joueurRemplaceId != null) 'joueur_remplace_id': joueurRemplaceId,
+        if (minute != null) 'minute': minute,
+        if (detail != null && detail.trim().isNotEmpty) 'detail': detail.trim(),
+      });
+
+  Future<Map<String, dynamic>> soumettreScoreFootball(
+    String competitionId, {
+    required String matchId,
+    required int scoreDomicile,
+    required int scoreExterieur,
+  }) =>
+      _patch('/competitions/$competitionId/football/matchs/$matchId/score', {
+        'score_domicile': scoreDomicile,
+        'score_exterieur': scoreExterieur,
+      });
+
+  Future<Map<String, dynamic>> validerScoreFootball(
+    String competitionId,
+    String matchId,
+  ) =>
+      _post('/admin/competitions/$competitionId/football/matchs/$matchId/valider', {});
+
+  Future<Map<String, dynamic>> confirmerScoreAmicalFootball(
+    String competitionId,
+    String matchId,
+  ) =>
+      _post('/competitions/$competitionId/football/matchs/$matchId/confirmer-amical', {});
+
+  Future<Map<String, dynamic>> contesterScoreFootball(
+    String competitionId, {
+    required String matchId,
+    required String motif,
+  }) =>
+      _post('/admin/competitions/$competitionId/football/matchs/$matchId/contester', {
+        'motif': motif,
+      });
+
+  /// Statistiques individuelles d'un joueur sur les rencontres validées.
+  Future<Map<String, dynamic>> fetchStatistiquesJoueurFootball(
+    String competitionId,
+    String joueurId,
+  ) async {
+    final data = await _get(
+      '/competitions/$competitionId/football/joueurs/$joueurId/statistiques',
+    );
+    return data as Map<String, dynamic>;
+  }
+
+  Future<List<Map<String, dynamic>>> fetchClassementFootball(
+    String competitionId,
+  ) =>
+      _list('/competitions/$competitionId/football/classement');
+
 
   // Élections, carte 76, 7 nov. 2026 : visible seulement pendant
   // la période décidée par la structure. Hors période, le serveur
