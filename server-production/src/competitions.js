@@ -8,6 +8,10 @@ export const COMPETITION_PERMISSIONS = Object.freeze({
   modifier: 'competitions.modifier',
   inscrire: 'competitions.inscrire',
   homologuer: 'competitions.homologuer',
+  questionsGerer: 'competitions.questions.gerer',
+  questionsValider: 'competitions.questions.valider',
+  resultatsCorriger: 'competitions.resultats.corriger',
+  resultatsValider: 'competitions.resultats.valider',
   saisonGerer: 'competitions.saison.gerer',
 });
 
