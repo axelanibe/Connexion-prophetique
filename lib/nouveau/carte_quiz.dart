@@ -95,7 +95,7 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: CouleursTheme.carte(context),
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: PaletteNouvelle.or.withValues(alpha: 0.5), width: 1.2),
         boxShadow: [
@@ -124,7 +124,7 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
               Expanded(
                 child: Text(
                   tr('Quiz Bible'),
-                  style: TextStyle(color: PaletteNouvelle.bleuNuit, fontSize: 18, fontWeight: FontWeight.w800),
+                  style: TextStyle(color: CouleursTheme.encre(context), fontSize: 18, fontWeight: FontWeight.w800),
                 ),
               ),
               Container(
@@ -135,7 +135,7 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
                 ),
                 child: Text(
                   'Quiz ${quiz.numeroQuiz} sur ${quiz.totalQuiz}',
-                  style: const TextStyle(color: PaletteNouvelle.orFonce, fontSize: 12, fontWeight: FontWeight.w800),
+                  style: TextStyle(color: CouleursTheme.orTexte(context), fontSize: 12, fontWeight: FontWeight.w800),
                 ),
               ),
             ],
@@ -176,7 +176,7 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: CouleursTheme.carte(context),
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: PaletteNouvelle.or.withValues(alpha: 0.5), width: 1.2),
       ),
@@ -214,7 +214,7 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
               children: [
                 Text(
                   quiz.question,
-                  style: const TextStyle(color: PaletteNouvelle.bleuNuit, fontSize: 17, fontWeight: FontWeight.w700, height: 1.3),
+                  style: TextStyle(color: CouleursTheme.encre(context), fontSize: 17, fontWeight: FontWeight.w700, height: 1.3),
                 ),
                 const SizedBox(height: 16),
                 for (var i = 0; i < quiz.choix.length; i++) ...[
@@ -287,7 +287,7 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: CouleursTheme.carte(context),
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: PaletteNouvelle.or.withValues(alpha: 0.5), width: 1.2),
       ),
@@ -296,12 +296,12 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
         children: [
           Text(
             tr('Quiz Bible'),
-            style: TextStyle(color: PaletteNouvelle.bleuNuit, fontSize: 18, fontWeight: FontWeight.w800),
+            style: TextStyle(color: CouleursTheme.encre(context), fontSize: 18, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 8),
           Text(
             'Score : ${quiz.scoreFinal} / ${quiz.totalFinal}',
-            style: const TextStyle(color: PaletteNouvelle.bleuNuit, fontSize: 16, fontWeight: FontWeight.w700),
+            style: TextStyle(color: CouleursTheme.encre(context), fontSize: 16, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 16),
           SizedBox(
@@ -350,9 +350,9 @@ class _Choix extends StatelessWidget {
       fond = const Color(0xFFFDECEA);
       couleurLettre = const Color(0xFFB3261E);
     } else {
-      bordure = PaletteNouvelle.bleuNuit.withValues(alpha: 0.25);
-      fond = Colors.white;
-      couleurLettre = PaletteNouvelle.bleuNuit;
+      bordure = CouleursTheme.ligne(context);
+      fond = CouleursTheme.carte(context);
+      couleurLettre = CouleursTheme.encre(context);
     }
     return Opacity(
       opacity: diminue ? 0.5 : 1,
@@ -385,7 +385,7 @@ class _Choix extends StatelessWidget {
               Expanded(
                 child: Text(
                   texte,
-                  style: const TextStyle(color: PaletteNouvelle.bleuNuit, fontSize: 15, fontWeight: FontWeight.w600),
+                  style: TextStyle(color: CouleursTheme.encre(context), fontSize: 15, fontWeight: FontWeight.w600),
                 ),
               ),
               if (etat == 1) const Icon(Icons.check_circle_outlined, color: Color(0xFF1E7B34), size: 20),

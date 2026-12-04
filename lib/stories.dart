@@ -303,7 +303,10 @@ class _StoriesStripState extends State<StoriesStrip> {
             },
           ),
         ),
-        const SizedBox(height: 24),
+        // Sans story, la bande ne garde que le cercle
+        // Publier : l'espace sous la bande est réduit,
+        // lot D, 4 déc. 2026.
+        SizedBox(height: groupes.isEmpty ? 12 : 24),
       ],
     );
   }

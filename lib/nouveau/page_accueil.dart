@@ -493,7 +493,11 @@ class _CartePriere extends StatelessWidget {
           ),
           Container(height: 1, color: PaletteNouvelle.or.withValues(alpha: 0.35)),
           Container(
-            color: CouleursTheme.fondDoux(context),
+            // En sombre, le bas suit la carte, sinon il tire
+            // sur le brun ; en clair, la crème est gardée.
+            color: CouleursTheme.estSombre(context)
+                ? CouleursTheme.carte(context)
+                : CouleursTheme.fondDoux(context),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             child: Row(
               children: [
@@ -591,8 +595,8 @@ class _AccesRapides extends StatelessWidget {
       _TuileAcces(
         LucideIcons.circleDollarSign,
         tr('Cotisations'),
-        Color(0xFFE2F5E9),
-        Color(0xFF14713A),
+        Color(0xFFFDF3D3),
+        Color(0xFF8A6410),
       ),
       _TuileAcces(
         LucideIcons.circlePlay,

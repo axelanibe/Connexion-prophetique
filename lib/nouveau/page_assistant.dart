@@ -102,11 +102,12 @@ Future<void> ouvrirAssistant(
   );
 }
 
-/// Bouton flottant Assistant CP, pastille bleu nuit avec point
-/// de connexion, à poser dans la coquille à la bascule T11.
-/// Hauteur 48 px comme la maquette. Icône exacte de la
-/// maquette, tête souriante, ligne 2311 du fichier
-/// maquette-tiroir-messagerie-et-assistant-cp/index.html,
+/// Bouton flottant Assistant CP, rond compact 34 px comme le
+/// bouton d'en-tête, fond or pâle, icône Assistant exacte or
+/// foncé, point de connexion. La pilule large de 48 px avec
+/// libellé recouvrait le contenu sur chaque écran, lot A,
+/// 4 déc. 2026. Icône exacte de la maquette, tête souriante,
+/// ligne 2311 du fichier maquette-tiroir-messagerie-et-assistant-cp/index.html,
 /// rangée ici en chaîne comme la bulle Messagerie dans
 /// coquille.dart, jamais recopiée en dur dans le widget.
 const _svgAssistant =
@@ -124,64 +125,63 @@ class BoutonFlottantAssistant extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final source = enLigne ?? VeilleReseau.partage.enLigne;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        // Le FAB étendu fait 56 px par défaut en Material 3,
-        // la maquette en demande 48 : contrainte par le thème.
-        Theme(
-          data: Theme.of(context).copyWith(
-            floatingActionButtonTheme:
-                const FloatingActionButtonThemeData(
-              extendedSizeConstraints:
-                  BoxConstraints.tightFor(height: 48),
-            ),
-          ),
-          child: FloatingActionButton.extended(
-            key: const ValueKey('fabAssistant'),
-            tooltip: tr('Assistant CP'),
-            backgroundColor: PaletteNouvelle.bleuNuit,
-            onPressed: onPressed,
-            icon: SvgPicture.string(
-              _svgAssistant,
-              width: 21,
-              height: 21,
-              colorFilter: const ColorFilter.mode(
-                PaletteNouvelle.or,
-                BlendMode.srcIn,
-              ),
-            ),
-            label: Text(
-              tr('Assistant CP'),
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ),
-        ValueListenableBuilder<bool>(
-          valueListenable: source,
-          builder: (context, enLigne, _) {
-            return Positioned(
-              top: -3,
-              right: -3,
-              child: Container(
-                key: const ValueKey('pastilleAssistant'),
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: enLigne
-                      ? Colors.green
-                      : PaletteNouvelle.rougeBadge,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 2),
+    return ValueListenableBuilder<bool>(
+      valueListenable: source,
+      builder: (context, enLigne, _) {
+        return Tooltip(
+          message: tr('Assistant CP'),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: onPressed,
+                  customBorder: const CircleBorder(),
+                  child: Container(
+                    key: const ValueKey('fabAssistant'),
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFDF8E8),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: CouleursTheme.ligne(context),
+                      ),
+                    ),
+                    child: Center(
+                      child: SvgPicture.string(
+                        _svgAssistant,
+                        width: 17,
+                        height: 17,
+                        colorFilter: const ColorFilter.mode(
+                          PaletteNouvelle.orFonce,
+                          BlendMode.srcIn,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            );
-          },
-        ),
-      ],
+              Positioned(
+                top: 1,
+                right: 1,
+                child: Container(
+                  key: const ValueKey('pastilleAssistant'),
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: enLigne
+                        ? Colors.green
+                        : PaletteNouvelle.rougeBadge,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

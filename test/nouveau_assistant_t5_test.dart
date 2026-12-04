@@ -118,7 +118,7 @@ void main() {
     );
     await _pomper(tester);
     expect(find.byKey(const ValueKey('fabAssistant')), findsOneWidget);
-    expect(find.text('Assistant CP'), findsOneWidget);
+    expect(find.byTooltip('Assistant CP'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('fabAssistant')));
     expect(appuye, isTrue);
   });

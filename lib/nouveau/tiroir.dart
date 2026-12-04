@@ -299,7 +299,9 @@ class _CarteMembre extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (m != null && m.matricule.isNotEmpty)
+                    if (m != null &&
+                        m.matricule.isNotEmpty &&
+                        etat != EtatCarte.verrouillee)
                       Container(
                         padding: const EdgeInsets.all(4),
                         color: Colors.white,
@@ -318,14 +320,15 @@ class _CarteMembre extends StatelessWidget {
                   style: const TextStyle(fontSize: 13, color: Colors.white70),
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  tr('Ma carte'),
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: PaletteNouvelle.or,
+                if (etat != EtatCarte.verrouillee)
+                  Text(
+                    tr('Ma carte'),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteNouvelle.or,
+                    ),
                   ),
-                ),
               ],
             ),
           ),
@@ -334,21 +337,30 @@ class _CarteMembre extends StatelessWidget {
               child: IgnorePointer(
                 child: Container(
                   color: Colors.black.withValues(alpha: 0.55),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(LucideIcons.lock,
-                          color: PaletteNouvelle.or, size: 32),
-                      SizedBox(height: 4),
-                      Text(
-                        tr('Carte verrouillée'),
-                        style: TextStyle(
-                          color: PaletteNouvelle.or,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
+                  // Cadenas et libellé ancrés en bas à gauche,
+                  // à la place de « Ma carte » : ils ne recouvrent
+                  // plus le matricule, lot B, 4 déc. 2026.
+                  child: Align(
+                    alignment: Alignment.bottomLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 16, bottom: 12),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(LucideIcons.lock,
+                              color: PaletteNouvelle.or, size: 16),
+                          const SizedBox(width: 6),
+                          Text(
+                            tr('Carte verrouillée'),
+                            style: TextStyle(
+                              color: PaletteNouvelle.or,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
