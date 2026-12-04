@@ -131,7 +131,7 @@ class _PageCotisationsState extends State<PageCotisations> {
                               if (p.dateTexte.isNotEmpty)
                                 Text(
                                   p.dateTexte,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       color: CouleursTheme.doux(context), fontSize: 13),
                                 ),
                             ],
