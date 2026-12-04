@@ -197,10 +197,10 @@ class _PageDemarchesState extends State<PageDemarches> {
             const SizedBox(height: 12),
             Text(
               tr('Choisir une démarche'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w800,
-                color: PaletteNouvelle.bleuNuit,
+                color: CouleursTheme.encre(context),
               ),
             ),
             const SizedBox(height: 8),
@@ -378,10 +378,10 @@ class _PageDemarchesState extends State<PageDemarches> {
               children: [
                 Text(
                   tr('Démarche administrative'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
-                    color: PaletteNouvelle.bleuNuit,
+                    color: CouleursTheme.encre(context),
                   ),
                 ),
                 const SizedBox(height: 12),

@@ -1049,8 +1049,8 @@ class _PageCompetitionsState extends State<PageCompetitions> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(tr('Jeux & Compétitions'),
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800,
-                  color: PaletteNouvelle.bleuNuit)),
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800,
+                  color: CouleursTheme.encre(context))),
               const SizedBox(height: 4),
               Wrap(
                 spacing: 2,

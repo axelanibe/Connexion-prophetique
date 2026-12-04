@@ -121,13 +121,13 @@ class _PageMesPresencesState extends State<PageMesPresences> {
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w700,
-            color: PaletteNouvelle.bleuNuit,
+            color: CouleursTheme.encre(context),
           ),
         ),
         const SizedBox(height: 4),
         Text(
           tr('Mes présences aux activités, cultes et camps.'),
-          style: TextStyle(color: Colors.black54),
+          style: TextStyle(color: CouleursTheme.doux(context)),
         ),
         const SizedBox(height: Grille.section),
         if (!_charge)
@@ -179,7 +179,7 @@ class _Vide extends StatelessWidget {
       child: Text(
         texte,
         textAlign: TextAlign.center,
-        style: const TextStyle(color: Colors.black54),
+        style: TextStyle(color: CouleursTheme.doux(context)),
       ),
     );
   }

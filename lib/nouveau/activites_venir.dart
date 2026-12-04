@@ -297,14 +297,21 @@ class _CarteActivite extends StatelessWidget {
   }
 
   /// Dates de l'activité, « À confirmer » sans date serveur.
+  /// L'heure ne s'affiche pas quand elle est à 00h00 : les
+  /// dates issues du texte de la structure sont à 00h00 par
+  /// construction et n'ont pas d'heure, lot C, 4 déc. 2026.
   static String _ligneDates(ActiviteAVenir a) {
     final debut = a.dateDebut;
     if (debut == null) return tr('À confirmer');
-    final texte = '${_dateCourte(debut)} · ${_heureCourte(debut)}';
+    final texte = _aHeure(debut)
+        ? '${_dateCourte(debut)} · ${_heureCourte(debut)}'
+        : _dateCourte(debut);
     final fin = a.dateFin;
     if (fin == null || _memeJour(debut, fin)) return texte;
     return '$texte – ${_dateCourte(fin)}';
   }
+
+  static bool _aHeure(DateTime d) => d.hour != 0 || d.minute != 0;
 
   static bool _memeJour(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;

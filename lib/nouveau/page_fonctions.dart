@@ -67,7 +67,7 @@ class _PageFonctionsState extends State<PageFonctions> {
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w700,
-            color: PaletteNouvelle.bleuNuit,
+            color: CouleursTheme.encre(context),
           ),
         ),
         const SizedBox(height: 8),
@@ -76,7 +76,7 @@ class _PageFonctionsState extends State<PageFonctions> {
             padding: EdgeInsets.symmetric(vertical: 12),
             child: Text(
               tr('Aucune responsabilité affectée.'),
-              style: TextStyle(fontSize: 14, color: Colors.black54),
+              style: TextStyle(fontSize: 14, color: CouleursTheme.doux(context)),
             ),
           )
         else
