@@ -86,8 +86,8 @@ VALUES (
   'responsable_competitions',
   'Responsable Jeux & Compétitions',
   'Organise les compétitions dans le périmètre de sa nomination.',
-  '["Créer et gérer les compétitions de son périmètre", "Suivre les inscriptions"]'::jsonb,
-  '["competitions.lire", "competitions.creer", "competitions.modifier", "competitions.inscrire"]'::jsonb,
+  '["Créer et gérer les compétitions de son périmètre", "Suivre les inscriptions", "Organiser les épreuves de football"]'::jsonb,
+  '["competitions.lire", "competitions.creer", "competitions.modifier", "competitions.inscrire", "competitions.football.gerer"]'::jsonb,
   30
 )
 ON CONFLICT (code) DO NOTHING;
