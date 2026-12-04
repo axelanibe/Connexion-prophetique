@@ -26,14 +26,25 @@ const MDP = 'MotDePasseTest123';
 const SUFFIXE = Date.now().toString(36);
 
 let server;
+let erreurDemarrageServeur = null;
+let sortieServeur = null;
+
 async function attendreSante(delaiMaxMs = 60000) {
   const debut = Date.now();
   for (;;) {
+    if (erreurDemarrageServeur) {
+      throw new Error(`Échec du processus serveur de test : ${erreurDemarrageServeur.message}`);
+    }
+    if (sortieServeur) {
+      throw new Error(`Le processus serveur de test s’est arrêté avant /sante (code=${sortieServeur.code}, signal=${sortieServeur.signal}).`);
+    }
     try {
       const r = await fetch(`${BASE}/sante`);
       if (r.ok) return;
     } catch (_) {}
-    if (Date.now() - debut > delaiMaxMs) throw new Error('Le serveur de test ne démarre pas.');
+    if (Date.now() - debut > delaiMaxMs) {
+      throw new Error('Le serveur de test ne répond pas à /sante après 60 secondes ; consulter les journaux [serveur-test] ci-dessus.');
+    }
     await new Promise((r) => setTimeout(r, 500));
   }
 }
@@ -93,6 +104,26 @@ test.before(async () => {
     env: { ...process.env, PORT: String(PORT), DATABASE_URL, JWT_SECRET, DATABASE_SSL: 'false' },
     silent: true,
   });
+
+  // Les pipes créés par silent:true doivent être consommés : sans cela,
+  // les erreurs de démarrage restent invisibles et peuvent bloquer le processus.
+  server.stdout?.on('data', (chunk) => {
+    process.stdout.write(`[serveur-test] ${chunk}`);
+  });
+  server.stderr?.on('data', (chunk) => {
+    process.stderr.write(`[serveur-test][stderr] ${chunk}`);
+  });
+  server.on('error', (error) => {
+    erreurDemarrageServeur = error;
+    console.error('[serveur-test] Erreur du processus enfant :', error);
+  });
+  server.on('exit', (code, signal) => {
+    sortieServeur = { code, signal };
+    if (code !== 0) {
+      console.error(`[serveur-test] Arrêt inattendu (code=${code}, signal=${signal}).`);
+    }
+  });
+
   await attendreSante();
 
   client = new pg.Client({ connectionString: DATABASE_URL });
