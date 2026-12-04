@@ -38,6 +38,17 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+/// Échec d'enregistrement de la session dans le coffre de
+/// l'appareil, 3 déc. 2026 : étend ApiException pour que les
+/// écrans de connexion, qui montrent déjà e.message, affichent
+/// ce message clair au lieu de « Serveur injoignable » ou
+/// « Code refusé ». Le jeton reste en mémoire pour la séance,
+/// il n'est simplement pas conservé pour la prochaine ouverture.
+class EchecEnregistrementSession extends ApiException {
+  EchecEnregistrementSession()
+      : super('Enregistrement de la session impossible sur cet appareil.');
+}
+
 /// Pièce jointe d'une démarche administrative, point 8,
 /// 28 nov. 2026 : nom et octets lus par le sélecteur de fichier.
 class PieceJointeDemarche {
@@ -113,7 +124,11 @@ class ApiClient {
     if (token == null) {
       await StockageAuth.effacer('api_access_token');
     } else if (persist ?? _persistTokens) {
-      await StockageAuth.ecrire('api_access_token', token);
+      try {
+        await StockageAuth.ecrire('api_access_token', token);
+      } catch (_) {
+        throw EchecEnregistrementSession();
+      }
     }
   }
 
@@ -123,7 +138,11 @@ class ApiClient {
       await StockageAuth.effacer('api_refresh_token');
     } else {
       if (persist ?? _persistTokens) {
-        await StockageAuth.ecrire('api_refresh_token', token);
+        try {
+          await StockageAuth.ecrire('api_refresh_token', token);
+        } catch (_) {
+          throw EchecEnregistrementSession();
+        }
       }
     }
   }
@@ -855,6 +874,15 @@ class ApiClient {
   /// Désactivation par le code à 6 chiffres.
   Future<void> desactiver2fa(String code) async {
     await _post('/auth/double-authentification/desactiver', {'code': code});
+  }
+
+  /// État réel de la double authentification côté serveur,
+  /// 3 déc. 2026, pour l'interrupteur des Paramètres : vrai
+  /// quand elle est active, faux sinon. Évite l'interrupteur
+  /// gardé seulement sur l'appareil, qui se désynchronisait.
+  Future<bool> etat2fa() async {
+    final data = await _get('/auth/double-authentification/etat');
+    return data is Map && data['double_authentification_active'] == true;
   }
 
   /// Renouvellement de session, 21 nov. 2026 : un seul
