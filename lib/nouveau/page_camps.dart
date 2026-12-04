@@ -392,18 +392,18 @@ class _PageCampsState extends State<PageCamps> {
     return ListView(
       padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
       children: [
-        const Text(
+        Text(
           'Camps',
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
-            color: PaletteNouvelle.bleuNuit,
+            color: CouleursTheme.encre(context),
           ),
         ),
         const SizedBox(height: 12),
         if (camps.isEmpty && retraites.isEmpty)
           Card(
-            color: Colors.white,
+            color: CouleursTheme.carte(context),
             margin: EdgeInsets.zero,
             child: ListTile(
               title: Text(tr('Aucun camp ni retraite pour le moment.')),
@@ -448,8 +448,8 @@ class _TitreSection extends StatelessWidget {
       children: [
         Text(
           titre,
-          style: const TextStyle(
-            color: PaletteNouvelle.bleuNuit,
+          style: TextStyle(
+            color: CouleursTheme.encre(context),
             fontSize: 17,
             fontWeight: FontWeight.w800,
           ),
@@ -492,9 +492,9 @@ class _CarteCamp extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: CouleursTheme.carte(context),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFFE3E7EE)),
+          border: Border.all(color: CouleursTheme.ligne(context)),
           boxShadow: [
             BoxShadow(
               color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.06),
@@ -512,8 +512,8 @@ class _CarteCamp extends StatelessWidget {
                 Expanded(
                   child: Text(
                     activite.titre,
-                    style: const TextStyle(
-                      color: PaletteNouvelle.bleuNuit,
+                    style: TextStyle(
+                      color: CouleursTheme.encre(context),
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                     ),
@@ -524,7 +524,7 @@ class _CarteCamp extends StatelessWidget {
                     onPressed: () => onModifierCamp!(activite),
                     icon: const Icon(Icons.edit_outlined, size: 20),
                     tooltip: tr('Modifier le camp'),
-                    color: Colors.grey,
+                    color: CouleursTheme.doux(context),
                     padding: const EdgeInsets.all(4),
                     constraints: const BoxConstraints(
                       minWidth: 40,
@@ -536,7 +536,7 @@ class _CarteCamp extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               _ligneDatesLieu(activite),
-              style: const TextStyle(color: Colors.grey, fontSize: 14),
+              style: TextStyle(color: CouleursTheme.doux(context), fontSize: 14),
             ),
             const SizedBox(height: 12),
             Align(
@@ -685,10 +685,10 @@ class _DetailCamp extends StatelessWidget {
         ],
         Text(
           a.titre,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
-            color: PaletteNouvelle.bleuNuit,
+            color: CouleursTheme.encre(context),
           ),
         ),
         const SizedBox(height: 8),
@@ -700,8 +700,8 @@ class _DetailCamp extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             a.description,
-            style: const TextStyle(
-              color: PaletteNouvelle.bleuNuit,
+            style: TextStyle(
+              color: CouleursTheme.encre(context),
               fontSize: 15,
               height: 1.4,
             ),
