@@ -137,4 +137,4 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - name: Tests UI ciblés du lot de conception
-        run: flutter test test/nouveau_t15_test.dart test/nouveau_profil_t8_test.dart test/nouveau_connexion_t3_test.dart
+        run: flutter test test/nouveau_t15_test.dart test/nouveau_profil_t8_test.dart test/nouveau_connexion_t3_test.dart test/nouveau_accueil_t2_test.dart
