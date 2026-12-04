@@ -1,0 +1,38 @@
+# Proposition UI — première passe
+
+## Objectif
+Améliorer la lisibilité et la cohérence de Connexion Prophétique sans refonte, suppression de fonctionnalités ni changement des règles métier. Palette de référence conservée : bleu nuit et or. Les changements UI restent isolés.
+
+## Priorité 1 — thème clair/sombre
+- Harmoniser progressivement les pages qui utilisent encore des couleurs fixes.
+- Employer les tokens de `CouleursTheme` pour les surfaces, textes secondaires, bordures et accents, au niveau du composant.
+- Ne pas faire de remplacement global de couleurs : boutons inversés, badges et états peuvent dépendre de couleurs fixes intentionnelles.
+- Vérifier les paires texte/fond, états sélectionné/désactivé et contraste des statuts.
+
+## Priorité 2 — Accueil
+- Conserver recherche, stories, prière du jour, quiz, accès rapides, cotisation et activités.
+- Clarifier la hiérarchie : titre de section, contenu, action secondaire; limiter les cartes concurrentes.
+- Garder les sections conditionnelles masquées lorsque les données manquent.
+- Contrôler le défilement, les marges de bas de page et les écrans étroits.
+
+## Priorité 3 — tiroir et navigation
+- Vérifier les libellés longs, la recherche locale, les zones tactiles et la lisibilité sur petits écrans.
+- Préserver les cinq onglets principaux et les destinations existantes.
+- Ne pas remplacer les destinations non branchées par du contenu fictif; distinguer clairement les pages neutres.
+
+## Priorité 4 — pages métier
+Ordre proposé : Compétitions, Camps, Cotisations, puis Profil et Connexion. Harmoniser cartes, titres, actions, formulaires et états sans modifier les parcours ni les contrats API.
+
+## Logo
+L'en-tête affiche actuellement un monogramme « CP » textuel. Plusieurs actifs sont présents dans le dépôt; ne pas en substituer un avant confirmation de l'actif officiel.
+
+## Validation
+Pour chaque lot : analyse Flutter, tests ciblés et vérification visuelle clair/sombre sur téléphone et Web. Le test Flutter « galerie, badge et page dédiée » (774 réussis, 1 échec signalé) reste explicitement hors périmètre et ne sera pas modifié dans cette passe.
+
+## Séquencement de réalisation
+1. Revue et correction de contraste sur une page à la fois.
+2. Accueil et tiroir.
+3. Pages métier.
+4. Vérification des captures/rendus et rapport des changements.
+
+Aucune fusion dans `main`, migration ou déploiement sans validation explicite.
