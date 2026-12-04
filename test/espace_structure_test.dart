@@ -95,7 +95,10 @@ void main() {
       final valeur = tester.widget<Text>(valeurs.first);
       expect(valeur.style?.fontSize, 21.6);
       expect(valeur.style?.fontWeight, FontWeight.w800);
-      expect(valeur.style?.color, const Color(0xFF0F172A));
+      // Calibrage des thèmes, 2 déc. 2026 : le chiffre suit
+      // CouleursTheme.encre, #0B1F3A en clair, et non plus
+      // le littéral #0F172A de la maquette.
+      expect(valeur.style?.color, const Color(0xFF0B1F3A));
     });
 
     testWidgets('3 accès rapides sur une ligne, Membres, Publier, Scanner',
@@ -356,7 +359,10 @@ void main() {
       final barre = tester.widget<TabBar>(find.byType(TabBar));
       expect(barre.dividerColor, Colors.transparent);
       expect(barre.labelColor, Colors.white);
-      expect(barre.unselectedLabelColor, const Color(0xFF64748B));
+      // Calibrage des thèmes, 2 déc. 2026 : le libellé non
+      // choisi suit CouleursTheme.doux, #54626F en clair, et
+      // non plus le littéral #64748B de la maquette.
+      expect(barre.unselectedLabelColor, const Color(0xFF54626F));
       final indicateur = barre.indicator as BoxDecoration;
       expect(indicateur.color, const Color(0xFFB47B17));
       expect(indicateur.borderRadius, BorderRadius.circular(999));
@@ -672,7 +678,10 @@ void main() {
           .toSet();
       expect(
         couleurs500,
-        {const Color(0xFFB91C1C), const Color(0xFF0F172A)},
+        // Calibrage des thèmes, 2 déc. 2026 : le montant suit
+        // CouleursTheme.encre, #0B1F3A en clair, et non plus
+        // le littéral #0F172A de la maquette.
+        {const Color(0xFFB91C1C), const Color(0xFF0B1F3A)},
       );
       const mois = [
         'janvier',

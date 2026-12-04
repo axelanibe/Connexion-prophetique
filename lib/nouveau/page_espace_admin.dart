@@ -36,10 +36,6 @@ import 'service_t18.dart';
 import 'texte_riche.dart';
 import 'grille.dart';
 
-/// Gris des titres denses du lot Espace structure (#64748B,
-/// maquette Mobile). Constante locale, palette.dart inchangée.
-const _grisTitreDense = Color(0xFF64748B);
-
 /// Boutons du lot Espace structure : action principale bleu nuit
 /// à texte blanc, action secondaire or foncé à texte blanc.
 /// Les états désactivés gardent leurs couleurs par défaut (la
@@ -84,14 +80,14 @@ Theme _themeBoutonsLot(BuildContext context, Widget enfant) {
 /// rayon 999, padding 9x6 ; actif fond or #B47B17 à texte
 /// blanc, maquette 1er déc. 2026.
 Widget _ongletsPilule({
+  required BuildContext context,
   required List<Tab> onglets,
   TabController? controleur,
-  Color couleurActive = const Color(0xFFB47B17),
 }) {
   return Container(
     decoration: BoxDecoration(
       color: Colors.white,
-      border: Border.all(color: const Color(0xFFE5E9F0)),
+      border: Border.all(color: CouleursTheme.ligne(context)),
       borderRadius: BorderRadius.circular(16),
     ),
     padding: const EdgeInsets.all(5),
@@ -99,12 +95,12 @@ Widget _ongletsPilule({
       controller: controleur,
       dividerColor: Colors.transparent,
       indicator: BoxDecoration(
-        color: couleurActive,
+        color: CouleursTheme.orIcone(context),
         borderRadius: BorderRadius.circular(999),
       ),
       indicatorSize: TabBarIndicatorSize.tab,
       labelColor: Colors.white,
-      unselectedLabelColor: _grisTitreDense,
+      unselectedLabelColor: CouleursTheme.doux(context),
       labelStyle: const TextStyle(
         fontSize: 12.5,
         fontWeight: FontWeight.w600,
@@ -273,7 +269,7 @@ class _PiluleRoleAdmin extends StatelessWidget {
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
-              color: actif ? Colors.white : _grisTitreDense,
+              color: actif ? Colors.white : CouleursTheme.doux(context),
             ),
           ),
         );
@@ -324,7 +320,7 @@ class PageAdmin extends StatelessWidget {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: const Color(0xFFE5E9F0),
+                      color: CouleursTheme.ligne(context),
                     ),
                   ),
                   child: const Icon(Icons.chevron_left, size: 22),
@@ -405,7 +401,7 @@ class _Ligne extends StatelessWidget {
       color: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0xFFE5E9F0)),
+        side: BorderSide(color: CouleursTheme.ligne(context)),
       ),
       child: ListTile(
         title: Text(
@@ -455,7 +451,7 @@ class _TitreBloc extends StatelessWidget {
           fontFamily: 'Cinzel',
           fontSize: 17,
           fontWeight: FontWeight.w700,
-          color: gris ? _grisTitreDense : PaletteNouvelle.bleuNuit,
+          color: gris ? CouleursTheme.doux(context) : PaletteNouvelle.bleuNuit,
         ),
       ),
     );
@@ -481,7 +477,7 @@ class _TitreSectionMaquette extends StatelessWidget {
             tr(texte).toUpperCase(),
             style: TextStyle(
               color: or
-                  ? const Color(0xFFB47B17)
+                  ? CouleursTheme.orIcone(context)
                   : const Color(0xFF475569),
               fontSize: 12.8,
               fontWeight: FontWeight.w800,
@@ -493,7 +489,7 @@ class _TitreSectionMaquette extends StatelessWidget {
             width: 26,
             height: 3,
             decoration: BoxDecoration(
-              color: const Color(0xFFB47B17),
+              color: CouleursTheme.orIcone(context),
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -1010,9 +1006,9 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
                   const Spacer(),
                   Text(
                     _moisEnCours(),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
-                      color: _grisTitreDense,
+                      color: CouleursTheme.doux(context),
                     ),
                   ),
                 ],
@@ -1035,7 +1031,7 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
                   _colonneFlux(
                     tr('Solde'),
                     formaterMontantF(solde),
-                    const Color(0xFF0F172A),
+                    CouleursTheme.encre(context),
                   ),
                 ],
               ),
@@ -1064,9 +1060,9 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
         children: [
           Text(
             libelle,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13.1,
-              color: _grisTitreDense,
+              color: CouleursTheme.doux(context),
             ),
           ),
           Text(
@@ -1139,7 +1135,7 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
                           ),
                         ),
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFB47B17),
+                          backgroundColor: CouleursTheme.orIcone(context),
                         ),
                         icon: const Icon(Icons.qr_code_scanner_outlined),
                         label: Text(tr('Scanner un QR · Paiement espèces')),
@@ -1149,6 +1145,7 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                     child: _ongletsPilule(
+                      context: context,
                       controleur: _controleurOnglets,
                       onglets: [
                         Tab(text: tr('Encaissements & Dons')),
@@ -1254,9 +1251,9 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
                                 const SizedBox(height: 6),
                                 Text(
                                   '${formaterFcfa(collecte)} ${tr('sur')} ${formaterFcfa(cible)}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 14.4,
-                                    color: _grisTitreDense,
+                                    color: CouleursTheme.doux(context),
                                   ),
                                 ),
                               ],
@@ -1271,7 +1268,7 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
                       const SizedBox(height: 9),
                       LinearProgressIndicator(
                         value: pourcentage,
-                        backgroundColor: const Color(0xFFE5E9F0),
+                        backgroundColor: CouleursTheme.ligne(context),
                         color: PaletteNouvelle.or,
                         minHeight: 8,
                         borderRadius: BorderRadius.circular(99),
@@ -1283,10 +1280,10 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
           _CarteLignesCompta(
             enfants: [
               _LigneCompta(
-                pastille: const Icon(
+                pastille: Icon(
                   Icons.history_outlined,
                   size: 18,
-                  color: Color(0xFFB47B17),
+                  color: CouleursTheme.orIcone(context),
                 ),
                 titre:
                     '${tr('Historique complet & Export CSV')} (${service.paiementsTous.length})',
@@ -1327,10 +1324,10 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
               onTap: () => _aller(context, PageComptaNouvelle(service: service)),
             ),
             _LigneCompta(
-              pastille: const Icon(
+              pastille: Icon(
                 Icons.check_outlined,
                 size: 18,
-                color: Color(0xFFB47B17),
+                color: CouleursTheme.orIcone(context),
               ),
               titre: tr('Validations en attente'),
               sousTitre: tr('Double contrôle des encaissements et dépenses'),
@@ -1349,10 +1346,10 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
                   _aller(context, PageComptaTresorerie(service: service)),
             ),
             _LigneCompta(
-              pastille: const Icon(
+              pastille: Icon(
                 Icons.description_outlined,
                 size: 18,
-                color: Color(0xFFB47B17),
+                color: CouleursTheme.orIcone(context),
               ),
               titre: tr('Budgets & Départements'),
               sousTitre: tr('Prévu, engagé, payé et solde analytique'),
@@ -1360,10 +1357,10 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
               onTap: () => _aller(context, PageComptaBudgets(service: service)),
             ),
             _LigneCompta(
-              pastille: const Icon(
+              pastille: Icon(
                 Icons.swap_horiz,
                 size: 18,
-                color: Color(0xFFB47B17),
+                color: CouleursTheme.orIcone(context),
               ),
               titre: tr('Multi-devises'),
               sousTitre: tr('Devise principale FCFA (XOF)'),
@@ -1393,10 +1390,10 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
         _CarteLignesCompta(
           enfants: [
             _LigneCompta(
-              pastille: const Icon(
+              pastille: Icon(
                 Icons.menu,
                 size: 18,
-                color: Color(0xFFB47B17),
+                color: CouleursTheme.orIcone(context),
               ),
               titre: tr('Journal comptable'),
               sousTitre: tr('Écritures en partie double & grand livre'),
@@ -1404,10 +1401,10 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
               onTap: () => _aller(context, PageComptaJournal(service: service)),
             ),
             _LigneCompta(
-              pastille: const Icon(
+              pastille: Icon(
                 Icons.balance_outlined,
                 size: 18,
-                color: Color(0xFFB47B17),
+                color: CouleursTheme.orIcone(context),
               ),
               titre: tr('Bilan et résultats'),
               sousTitre: tr('Synthèse financière OBNL et flux nets'),
@@ -1415,10 +1412,10 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
               onTap: () => _aller(context, PageComptaEtats(service: service)),
             ),
             _LigneCompta(
-              pastille: const Icon(
+              pastille: Icon(
                 Icons.file_download_outlined,
                 size: 18,
-                color: Color(0xFFB47B17),
+                color: CouleursTheme.orIcone(context),
               ),
               titre: tr('Rapports & Export CSV'),
               sousTitre: tr('Télécharger le relevé comptable complet'),
@@ -1427,10 +1424,10 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
                   _aller(context, PageComptaRapports(service: service)),
             ),
             _LigneCompta(
-              pastille: const Icon(
+              pastille: Icon(
                 Icons.shield_outlined,
                 size: 18,
-                color: Color(0xFFB47B17),
+                color: CouleursTheme.orIcone(context),
               ),
               titre: tr('Rôles & Audit'),
               sousTitre: tr('Traçabilité des validations et clôtures'),
@@ -1474,7 +1471,7 @@ class _CarteSynthese extends StatelessWidget {
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Color(0xFFE5E9F0)),
+          side: BorderSide(color: CouleursTheme.ligne(context)),
         ),
         child: InkWell(
           onTap: onTap,
@@ -1486,20 +1483,20 @@ class _CarteSynthese extends StatelessWidget {
               children: [
                 Text(
                   tr(libelle),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13.1,
-                    color: _grisTitreDense,
+                    color: CouleursTheme.doux(context),
                   ),
                 ),
                 Text(
                   valeur,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'JetBrains Mono',
                     fontSize: 16.8,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF0F172A),
+                    color: CouleursTheme.encre(context),
                   ),
                 ),
                 if (pastille != null) ...[
@@ -1513,10 +1510,10 @@ class _CarteSynthese extends StatelessWidget {
                     ),
                     child: Text(
                       tr(pastille!),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFFB47B17),
+                        color: CouleursTheme.orIcone(context),
                       ),
                     ),
                   ),
@@ -1575,10 +1572,10 @@ class _GlyphePastille extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       glyphe,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 18,
         fontWeight: FontWeight.w700,
-        color: Color(0xFFB47B17),
+        color: CouleursTheme.orIcone(context),
       ),
     );
   }
@@ -1650,7 +1647,7 @@ class _LigneCompta extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: const Color(0xFFEEF2F9),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFE5E9F0)),
+                  border: Border.all(color: CouleursTheme.ligne(context)),
                 ),
                 child: pastille,
               ),
@@ -1670,9 +1667,9 @@ class _LigneCompta extends StatelessWidget {
                     if (sousTitre != null)
                       Text(
                         sousTitre!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12.5,
-                          color: _grisTitreDense,
+                          color: CouleursTheme.doux(context),
                         ),
                       ),
                   ],
@@ -1704,14 +1701,14 @@ class _CarteLignesCompta extends StatelessWidget {
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0xFFE5E9F0)),
+        side: BorderSide(color: CouleursTheme.ligne(context)),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           for (var i = 0; i < enfants.length; i++) ...[
-            if (i > 0) const Divider(height: 1, color: Color(0xFFE5E9F0)),
+            if (i > 0) Divider(height: 1, color: CouleursTheme.ligne(context)),
             enfants[i],
           ],
         ],
@@ -1734,13 +1731,13 @@ class _CarteVide extends StatelessWidget {
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0xFFE5E9F0)),
+        side: BorderSide(color: CouleursTheme.ligne(context)),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
         child: Text(
           texte,
-          style: const TextStyle(fontSize: 14.7, color: _grisTitreDense),
+          style: TextStyle(fontSize: 14.7, color: CouleursTheme.doux(context)),
         ),
       ),
     );
@@ -2265,11 +2262,11 @@ class _CarteChiffre extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0xFFE5E9F0)),
+        side: BorderSide(color: CouleursTheme.ligne(context)),
       ),
       child: InkWell(
         onTap: onTap,
@@ -2282,19 +2279,19 @@ class _CarteChiffre extends StatelessWidget {
             children: [
               Text(
                 chiffre.valeur,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'JetBrains Mono',
                   fontSize: 21.6,
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFF0F172A),
+                  color: CouleursTheme.encre(context),
                 ),
               ),
               const SizedBox(height: 3),
               Text(
                 tr(chiffre.libelle),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13.1,
-                  color: _grisTitreDense,
+                  color: CouleursTheme.doux(context),
                 ),
               ),
             ],
@@ -3154,7 +3151,7 @@ class _PagePublierActualiteState extends State<PagePublierActualite>
             color: Colors.white,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
-              side: const BorderSide(color: Color(0xFFE5E9F0)),
+              side: BorderSide(color: CouleursTheme.ligne(context)),
             ),
             child: Padding(
               padding: const EdgeInsets.all(14),
@@ -3183,7 +3180,7 @@ class _PagePublierActualiteState extends State<PagePublierActualite>
       color: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0xFFE5E9F0)),
+        side: BorderSide(color: CouleursTheme.ligne(context)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -3290,6 +3287,7 @@ class _PagePublierActualiteState extends State<PagePublierActualite>
             height: 62,
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: _ongletsPilule(
+              context: context,
               controleur: _controleurOnglets,
               onglets: [
                 Tab(text: tr('Créer')),
@@ -3326,7 +3324,7 @@ class _PagePublierActualiteState extends State<PagePublierActualite>
                 color: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
-                  side: const BorderSide(color: Color(0xFFE5E9F0)),
+                  side: BorderSide(color: CouleursTheme.ligne(context)),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(14),
@@ -3710,10 +3708,10 @@ class _PagePublierActualiteState extends State<PagePublierActualite>
                 padding: const EdgeInsets.only(top: 16, bottom: 8, left: 2),
                 child: Text(
                   tr('Diffusion'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: _grisTitreDense,
+                    color: CouleursTheme.doux(context),
                   ),
                 ),
               ),
@@ -3722,7 +3720,7 @@ class _PagePublierActualiteState extends State<PagePublierActualite>
                 color: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
-                  side: const BorderSide(color: Color(0xFFE5E9F0)),
+                  side: BorderSide(color: CouleursTheme.ligne(context)),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(14),
@@ -4054,10 +4052,10 @@ class _ApercuActualite extends StatelessWidget {
                     ),
                     child: Text(
                       tr(categorie!),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFFB47B17),
+                        color: CouleursTheme.orIcone(context),
                       ),
                     ),
                   ),
@@ -4363,7 +4361,7 @@ class _PageActualitesAdminState extends State<PageActualitesAdmin> {
       color: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0xFFE5E9F0)),
+        side: BorderSide(color: CouleursTheme.ligne(context)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -4465,8 +4463,8 @@ class _PageActualitesAdminState extends State<PageActualitesAdmin> {
                             color: Colors.white,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
-                              side: const BorderSide(
-                                color: Color(0xFFE5E9F0),
+                              side: BorderSide(
+                                color: CouleursTheme.ligne(context),
                               ),
                             ),
                             child: Padding(
@@ -4632,6 +4630,7 @@ class _PageCampAdminState extends State<PageCampAdmin> {
                 height: 62,
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: _ongletsPilule(
+                  context: context,
                   onglets: [
                     Tab(text: tr('Prochain camp')),
                     Tab(text: tr('Inscriptions au camp')),
@@ -4960,7 +4959,7 @@ class _ProchainCamp extends StatelessWidget {
           const SizedBox(height: 12),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFB47B17),
+              backgroundColor: CouleursTheme.orIcone(context),
               foregroundColor: Colors.white,
             ),
             onPressed: () async {
@@ -4995,7 +4994,7 @@ class _ProchainCamp extends StatelessWidget {
           color: Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: Color(0xFFE5E9F0)),
+            side: BorderSide(color: CouleursTheme.ligne(context)),
           ),
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -5062,7 +5061,7 @@ class _ProchainCamp extends StatelessWidget {
         const SizedBox(height: 12),
         FilledButton(
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFFB47B17),
+            backgroundColor: CouleursTheme.orIcone(context),
             foregroundColor: Colors.white,
           ),
           onPressed: () async {
@@ -5504,7 +5503,7 @@ class _PageInscriptionsCampState extends State<PageInscriptionsCamp> {
                 color: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
-                  side: const BorderSide(color: Color(0xFFE5E9F0)),
+                  side: BorderSide(color: CouleursTheme.ligne(context)),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
@@ -5560,7 +5559,7 @@ class _PageInscriptionsCampState extends State<PageInscriptionsCamp> {
                       color: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
-                        side: const BorderSide(color: Color(0xFFE5E9F0)),
+                        side: BorderSide(color: CouleursTheme.ligne(context)),
                       ),
                       // Ligne maquette 1er déc. 2026 : nom,
                       // matricule · badge, pastille « Pass
@@ -5945,7 +5944,7 @@ class _PageBadgesCampState extends State<PageBadgesCamp> {
                       color: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
-                        side: const BorderSide(color: Color(0xFFE5E9F0)),
+                        side: BorderSide(color: CouleursTheme.ligne(context)),
                       ),
                       // Carte badge, maquette 1er déc. 2026 :
                       // pastille QR, nom, « Pass … · camp »,
@@ -6503,9 +6502,9 @@ class _PageAuditAdminState extends State<PageAuditAdmin> {
                   child: Text(
                     tr('Traçabilité des actions de la structure. '
                         'Contenu à confirmer.'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13.8,
-                      color: _grisTitreDense,
+                      color: CouleursTheme.doux(context),
                     ),
                   ),
                 ),
@@ -9345,10 +9344,10 @@ class _PagePlanningResponsablesState extends State<PagePlanningResponsables> {
                     enfants: [
                       for (final p in plannings)
                         _LigneCompta(
-                          pastille: const Icon(
+                          pastille: Icon(
                             Icons.event_available_outlined,
                             size: 18,
-                            color: Color(0xFFB47B17),
+                            color: CouleursTheme.orIcone(context),
                           ),
                           titre: p.titre,
                           titreWidget: Row(
@@ -9372,10 +9371,10 @@ class _PagePlanningResponsablesState extends State<PagePlanningResponsables> {
                                     if (p.heureFin.isNotEmpty)
                                       '– ${p.heureFin}',
                                   ].join(' ').trim(),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 14.7,
                                     fontWeight: FontWeight.w600,
-                                    color: _grisTitreDense,
+                                    color: CouleursTheme.doux(context),
                                   ),
                                 ),
                               ],

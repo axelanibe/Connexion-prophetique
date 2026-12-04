@@ -189,7 +189,7 @@ class _PageDemarchesState extends State<PageDemarches> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE5E9F0),
+                  color: CouleursTheme.ligne(context),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -214,8 +214,8 @@ class _PageDemarchesState extends State<PageDemarches> {
                   borderRadius: BorderRadius.circular(16),
                   side: BorderSide(
                     color: _typeChoisi == d.type
-                        ? const Color(0xFFB47B17)
-                        : const Color(0xFFE5E9F0),
+                        ? CouleursTheme.orIcone(context)
+                        : CouleursTheme.ligne(context),
                   ),
                 ),
                 child: ListTile(
@@ -230,9 +230,9 @@ class _PageDemarchesState extends State<PageDemarches> {
                   ),
                   subtitle: Text(tr(d.description)),
                   trailing: _typeChoisi == d.type
-                      ? const Icon(
+                      ? Icon(
                           Icons.check_circle,
-                          color: Color(0xFFB47B17),
+                          color: CouleursTheme.orIcone(context),
                           size: 18,
                         )
                       : null,
@@ -244,7 +244,7 @@ class _PageDemarchesState extends State<PageDemarches> {
               child: TextButton(
                 onPressed: () => Navigator.of(ctx).pop(),
                 style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFFB47B17),
+                  foregroundColor: CouleursTheme.orIcone(context),
                   minimumSize: const Size(0, 40),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 18,
@@ -465,7 +465,7 @@ class _PageDemarchesState extends State<PageDemarches> {
                 OutlinedButton(
                   onPressed: _choisirType,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFFB47B17),
+                    foregroundColor: CouleursTheme.orIcone(context),
                     minimumSize: const Size(0, 38),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
@@ -522,7 +522,7 @@ class _PageDemarchesState extends State<PageDemarches> {
                             : LucideIcons.paperclip,
                         size: 18,
                         color: _piecesJointes.containsKey(piece)
-                            ? const Color(0xFFB47B17)
+                            ? CouleursTheme.orIcone(context)
                             : PaletteNouvelle.bleuNuit,
                       ),
                       title: Text(tr(piece)),
@@ -634,14 +634,14 @@ class _OngletsPilule extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border.all(color: const Color(0xFFE5E9F0)),
+        border: Border.all(color: CouleursTheme.ligne(context)),
         borderRadius: BorderRadius.circular(999),
       ),
       padding: const EdgeInsets.all(4),
       child: TabBar(
         dividerColor: Colors.transparent,
         indicator: BoxDecoration(
-          color: const Color(0xFFB47B17),
+          color: CouleursTheme.orIcone(context),
           borderRadius: BorderRadius.circular(999),
         ),
         indicatorSize: TabBarIndicatorSize.tab,
@@ -677,10 +677,10 @@ class _Pastille extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: const Color(0xFFEEF2F9),
-        border: Border.all(color: const Color(0xFFE5E9F0)),
+        border: Border.all(color: CouleursTheme.ligne(context)),
         borderRadius: BorderRadius.circular(10),
       ),
-      child: Icon(icone, color: const Color(0xFFB47B17), size: 18),
+      child: Icon(icone, color: CouleursTheme.orIcone(context), size: 18),
     );
   }
 }

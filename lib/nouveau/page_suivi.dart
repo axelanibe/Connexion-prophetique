@@ -100,14 +100,14 @@ class _PageParrainagePrieresState extends State<PageParrainagePrieres> {
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 9),
                 child: Text(
                   tr('Filiation spirituelle'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15.7,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF0F172A),
+                    color: CouleursTheme.encre(context),
                   ),
                 ),
               ),
-              const Divider(height: 1, color: Color(0xFFE5E9F0)),
+              Divider(height: 1, color: CouleursTheme.ligne(context)),
               _LigneFiliation(
                 libelle: tr('Mon parrain'),
                 valeur: s.monParrain == null ||
@@ -115,7 +115,7 @@ class _PageParrainagePrieresState extends State<PageParrainagePrieres> {
                     ? tr('À confirmer')
                     : s.monParrain!.nom,
               ),
-              const Divider(height: 1, color: Color(0xFFE5E9F0)),
+              Divider(height: 1, color: CouleursTheme.ligne(context)),
               _LigneFiliation(
                 libelle: tr('Mes filleuls'),
                 valeur: _compteurFilleuls(s.filleuls.length),
@@ -132,10 +132,10 @@ class _PageParrainagePrieresState extends State<PageParrainagePrieres> {
               children: [
                 Text(
                   tr('Nouvelle demande de prière'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15.7,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF0F172A),
+                    color: CouleursTheme.encre(context),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -185,8 +185,8 @@ class _PageParrainagePrieresState extends State<PageParrainagePrieres> {
                   const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
               child: Text(
                 tr('Aucune demande pour le moment.'),
-                style: const TextStyle(
-                    color: Color(0xFF64748B), fontSize: 14.7),
+                style: TextStyle(
+                    color: CouleursTheme.doux(context), fontSize: 14.7),
               ),
             ),
           )
@@ -209,7 +209,7 @@ class _CarteMaquette extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border.all(color: const Color(0xFFE5E9F0)),
+        border: Border.all(color: CouleursTheme.ligne(context)),
         borderRadius: BorderRadius.circular(16),
         boxShadow: const [
           BoxShadow(
@@ -242,7 +242,7 @@ class _LigneFiliation extends StatelessWidget {
             child: Text(
               libelle,
               style:
-                  const TextStyle(color: Color(0xFF64748B), fontSize: 14.7),
+                  TextStyle(color: CouleursTheme.doux(context), fontSize: 14.7),
             ),
           ),
           const SizedBox(width: 12),
@@ -250,9 +250,9 @@ class _LigneFiliation extends StatelessWidget {
             child: Text(
               valeur,
               textAlign: TextAlign.right,
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF0F172A),
+                color: CouleursTheme.encre(context),
                 fontSize: 14.7,
               ),
             ),
@@ -290,7 +290,7 @@ class _TitreSectionMaquette extends StatelessWidget {
             width: 26,
             height: 3,
             decoration: BoxDecoration(
-              color: const Color(0xFFB47B17),
+              color: CouleursTheme.orIcone(context),
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -341,8 +341,8 @@ class _CarteDemande extends StatelessWidget {
                     const SizedBox(width: 6),
                     Text(
                       date,
-                      style: const TextStyle(
-                          color: Color(0xFF64748B), fontSize: 12.5),
+                      style: TextStyle(
+                          color: CouleursTheme.doux(context), fontSize: 12.5),
                     ),
                   ],
                 ],
@@ -350,21 +350,21 @@ class _CarteDemande extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 demande.texte,
-                style: const TextStyle(
-                    color: Color(0xFF0F172A), fontSize: 14.7),
+                style: TextStyle(
+                    color: CouleursTheme.encre(context), fontSize: 14.7),
               ),
               const SizedBox(height: 4),
               Text(
                 libelleStatutDemande(demande.statut),
-                style: const TextStyle(
-                    color: Color(0xFF64748B), fontSize: 12.5),
+                style: TextStyle(
+                    color: CouleursTheme.doux(context), fontSize: 12.5),
               ),
               if (demande.noteSuivi.isNotEmpty) ...[
                 const SizedBox(height: 4),
                 Text(
                   demande.noteSuivi,
-                  style: const TextStyle(
-                      color: Color(0xFF64748B), fontSize: 12.5),
+                  style: TextStyle(
+                      color: CouleursTheme.doux(context), fontSize: 12.5),
                 ),
               ],
             ],

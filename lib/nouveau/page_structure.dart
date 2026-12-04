@@ -1114,7 +1114,7 @@ class _PageEspaceStructureState extends State<PageEspaceStructure> {
   /// entrées, un renommage fait retomber sur Material.
   Widget? _iconeEntree(String titre) {
     if (titre == 'Comptabilité') {
-      return const IconeComptabiliteArgent(taille: 22);
+      return const IconeComptabiliteArgent(taille: 18);
     }
     if (titre == 'Liens parent-enfant') {
       return const IconeLienParentEnfant(taille: 18);
@@ -1456,7 +1456,7 @@ class _CarteVide extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border.all(color: const Color(0xFFE5E9F0)),
+        border: Border.all(color: CouleursTheme.ligne(context)),
         borderRadius: BorderRadius.circular(16),
         boxShadow: const [
           BoxShadow(
@@ -1469,9 +1469,9 @@ class _CarteVide extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
       child: Text(
         texte,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 14.7,
-          color: Color(0xFF64748B),
+          color: CouleursTheme.doux(context),
         ),
       ),
     );
@@ -1517,8 +1517,8 @@ class _CarteGroupe extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: const Color(0xFFE5E9F0)),
+        color: CouleursTheme.carte(context),
+        border: Border.all(color: CouleursTheme.ligne(context)),
         borderRadius: BorderRadius.circular(16),
         boxShadow: const [
           BoxShadow(
@@ -1532,10 +1532,10 @@ class _CarteGroupe extends StatelessWidget {
         children: [
           for (var i = 0; i < lignes.length; i++) ...[
             if (i > 0)
-              const Divider(
+              Divider(
                 height: 1,
                 indent: 0,
-                color: Color(0xFFE5E9F0),
+                color: CouleursTheme.ligne(context),
               ),
             lignes[i],
           ],
@@ -1581,15 +1581,15 @@ class _LigneStructure extends StatelessWidget {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: const Color(0xFFEEF2F9),
-                border: Border.all(color: const Color(0xFFE5E9F0)),
+                color: CouleursTheme.pastille(context),
+                border: Border.all(color: CouleursTheme.ligne(context)),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Center(
                 child: iconeWidget ??
                     Icon(
                       icone,
-                      color: const Color(0xFFB47B17),
+                      color: CouleursTheme.orIcone(context),
                       size: 18,
                     ),
               ),
@@ -1601,19 +1601,19 @@ class _LigneStructure extends StatelessWidget {
                 children: [
                   Text(
                     titre,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14.7,
                       fontWeight: FontWeight.w700,
-                      color: PaletteNouvelle.bleuNuit,
+                      color: CouleursTheme.encre(context),
                     ),
                   ),
                   if (sousTitre.isNotEmpty) ...[
                     const SizedBox(height: 2),
                     Text(
                       sousTitre,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
-                        color: Color(0xFF64748B),
+                        color: CouleursTheme.doux(context),
                       ),
                     ),
                   ],
@@ -1678,11 +1678,11 @@ class _AccesRapideEspace extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           child: Container(
             decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border.all(color: const Color(0xFFE5E9F0)),
+              color: CouleursTheme.carte(context),
+              border: Border.all(color: CouleursTheme.ligne(context)),
               borderRadius: BorderRadius.circular(16),
             ),
-            padding: const EdgeInsets.fromLTRB(6, 14, 6, 12),
+            padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -1690,13 +1690,13 @@ class _AccesRapideEspace extends StatelessWidget {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEEF2F9),
-                    border: Border.all(color: const Color(0xFFE5E9F0)),
+                    color: CouleursTheme.pastille(context),
+                    border: Border.all(color: CouleursTheme.ligne(context)),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
                     tuile.$1,
-                    color: const Color(0xFFB47B17),
+                    color: CouleursTheme.orIcone(context),
                     size: 18,
                   ),
                 ),
@@ -1706,10 +1706,10 @@ class _AccesRapideEspace extends StatelessWidget {
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF0F172A),
+                    color: CouleursTheme.encre(context),
                   ),
                 ),
               ],

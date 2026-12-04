@@ -651,7 +651,7 @@ class _OngletsPiluleScanner extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
             decoration: BoxDecoration(
-              color: actif ? const Color(0xFFB47B17) : Colors.transparent,
+              color: actif ? CouleursTheme.orIcone(context) : Colors.transparent,
               borderRadius: BorderRadius.circular(999),
             ),
             alignment: Alignment.center,
@@ -671,7 +671,7 @@ class _OngletsPiluleScanner extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border.all(color: const Color(0xFFE5E9F0)),
+        border: Border.all(color: CouleursTheme.ligne(context)),
         borderRadius: BorderRadius.circular(16),
       ),
       padding: const EdgeInsets.all(5),

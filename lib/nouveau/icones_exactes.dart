@@ -69,16 +69,15 @@ class IconeMarquePagePlein extends StatelessWidget {
   }
 }
 
-/// Comptabilité en argent, tranche SVG, 30 nov. 2026.
-/// Recréé dans le style de la présentation Espace structure :
-/// billet et pièce en tons argent, dégradés métalliques, sur
-/// la pastille claire arrondie du lot. Les octets exacts du
-/// SVG de la présentation ne sont pas lisibles directement,
-/// ce dessin est une recréation fidèle dans ce style, pas une
-/// extraction. Les couleurs sont intrinsèques, jamais teintées
-/// par un colorFilter, sinon le métallique disparaît.
+/// Comptabilité en or trait fin, calibration des thèmes,
+/// 2 déc. 2026 : remplace l'argent de la tranche SVG du
+/// 30 nov. 2026, illisible sur la pastille claire, les
+/// remplissages clairs disparaissaient et ne restaient que
+/// les contours gris. Billet et pièce, trait fin currentColor,
+/// stroke 2, bouts ronds, style Lucide comme svgLoupeHorloge.
+/// La couleur vient du thème, or d'icône, jamais en dur.
 const svgComptabiliteArgent =
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><defs><linearGradient id="agBillet" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F4F5F7"/><stop offset=".5" stop-color="#9AA1AD"/><stop offset="1" stop-color="#E3E6EA"/></linearGradient><linearGradient id="agPiece" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FCFDFE"/><stop offset=".55" stop-color="#B9BFC9"/><stop offset="1" stop-color="#EDEFF2"/></linearGradient></defs><rect x="1.6" y="6.2" width="15.6" height="10.8" rx="2" fill="url(#agBillet)" stroke="#6B7280" stroke-width="1.1"/><circle cx="9.4" cy="11.6" r="3.1" fill="#FBFCFD" stroke="#6B7280" stroke-width="1"/><circle cx="9.4" cy="11.6" r="1.1" fill="#8B939F"/><path d="M4 8.6h1.8M4 14.6h1.8" stroke="#6B7280" stroke-width="1" stroke-linecap="round"/><circle cx="17.4" cy="16.6" r="4.2" fill="url(#agPiece)" stroke="#4B5563" stroke-width="1.2"/><circle cx="17.4" cy="16.6" r="2.3" fill="none" stroke="#6B7280" stroke-width="1"/><circle cx="17.4" cy="16.6" r=".8" fill="#6B7280"/></svg>';
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="11" rx="2"/><circle cx="9" cy="11.5" r="2.5"/><path d="M4.5 11.5h.01M13.5 11.5h.01"/><circle cx="17.5" cy="16.5" r="4"/><circle cx="17.5" cy="16.5" r="1.5"/></svg>';
 
 /// Lien parent-enfant, tranche SVG, 30 nov. 2026 : un parent
 /// bleu nuit et son enfant or, un cœur or au-dessus d'eux.
@@ -87,10 +86,17 @@ const svgComptabiliteArgent =
 const svgLienParentEnfant =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12.8 5.2C11.9 4.3 10.5 4.8 10.5 6c0 1 1.2 1.7 2.3 2.6 1.1-.9 2.3-1.6 2.3-2.6 0-1.2-1.4-1.7-2.3-1.2Z" fill="#D4A017"/><circle cx="7.5" cy="7.2" r="2.6" fill="#0D1B3E"/><path d="M3.1 20.5v-3.4c0-2.6 2-4.4 4.4-4.4s4.4 1.8 4.4 4.4v3.4Z" fill="#0D1B3E"/><circle cx="16.8" cy="11" r="2" fill="#D4A017"/><path d="M13.7 20.5v-2.6c0-1.8 1.4-3.1 3.1-3.1s3.1 1.3 3.1 3.1v2.6Z" fill="#D4A017"/></svg>';
 
-/// Icône Comptabilité en argent, couleurs intrinsèques.
+/// Icône Comptabilité en or du thème, sans couleur elle
+/// suit le thème, or de la maquette en clair, or vif en
+/// sombre, comme IconeMarquePagePlein.
 class IconeComptabiliteArgent extends StatelessWidget {
-  const IconeComptabiliteArgent({super.key, this.taille = 24});
+  const IconeComptabiliteArgent({
+    super.key,
+    this.taille = 24,
+    this.couleur,
+  });
   final double taille;
+  final Color? couleur;
 
   @override
   Widget build(BuildContext context) {
@@ -98,6 +104,10 @@ class IconeComptabiliteArgent extends StatelessWidget {
       svgComptabiliteArgent,
       width: taille,
       height: taille,
+      colorFilter: ColorFilter.mode(
+        couleur ?? CouleursTheme.orIcone(context),
+        BlendMode.srcIn,
+      ),
     );
   }
 }

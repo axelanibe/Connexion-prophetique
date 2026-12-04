@@ -230,11 +230,11 @@ class _TuileEntree extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: const Color(0xFFEEF2F9),
-          border: Border.all(color: const Color(0xFFE5E9F0)),
+          border: Border.all(color: CouleursTheme.ligne(context)),
           borderRadius: BorderRadius.circular(10),
         ),
         child: entree.iconeWidget ??
-            Icon(entree.icone, color: const Color(0xFFB47B17), size: 18),
+            Icon(entree.icone, color: CouleursTheme.orIcone(context), size: 18),
       ),
       title: Text(tr(entree.titre)),
       onTap: onTap,

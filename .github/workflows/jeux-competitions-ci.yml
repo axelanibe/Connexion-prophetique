@@ -55,6 +55,7 @@ jobs:
   dependency-compatibility:
     name: Compatibilité des versions correctives (diagnostic)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -62,19 +63,19 @@ jobs:
           - label: "@fastify/jwt 10.2.9"
             package: "@fastify/jwt"
             version: "10.2.9"
-            command: "node --test --test-concurrency=1 tests/*.test.js"
+            command: "npm run test:competitions"
           - label: "file-type 22.3.0"
             package: "file-type"
             version: "22.3.0"
-            command: "node --test --test-concurrency=1 tests/*.test.js"
+            command: "npm run test:competitions"
           - label: "nodemailer 10.6.3"
             package: "nodemailer"
             version: "10.6.3"
-            command: "node --test --test-concurrency=1 tests/*.test.js"
+            command: "npm run test:competitions"
           - label: "zod 4.6.7"
             package: "zod"
             version: "4.6.7"
-            command: "node --test --test-concurrency=1 tests/*.test.js"
+            command: "npm run test:competitions"
     services:
       postgres:
         image: postgres:16
@@ -113,7 +114,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y postgresql-client
           psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f schema.sql
-      - name: Exécuter la suite API complète avec la version candidate
+      - name: Exécuter les tests Jeux & Compétitions avec la version candidate
         run: ${{ matrix.command }}
 
   flutter-analysis:

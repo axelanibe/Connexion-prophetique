@@ -58,26 +58,16 @@ import 'page_assistant.dart';
 import 'palette.dart';
 import 'reglage_theme.dart';
 
-/// Or unique de la maquette Paramètres (#B47B17), en clair.
-/// En sombre, l'or vif de la palette design (#D4A72C).
-const _orMaquette = Color(0xFFB47B17);
-
-/// Ligne des cartes et des séparateurs, maquette (#E5E9F0).
-const _ligneClaire = Color(0xFFE5E9F0);
-
-/// Fond des pastilles, maquette (#EEF2F9).
-const _pastilleFond = Color(0xFFEEF2F9);
+/// Fond des pastilles, maquette (#EEF2F9 en clair,
+/// #24384E en sombre).
+Color _pastilleFond(BuildContext context) => CouleursTheme.pastille(context);
 
 /// Rouge de la zone sensible, maquette (#DC2626).
 const _rougeDanger = Color(0xFFDC2626);
 
-Color _ligne(BuildContext context) => CouleursTheme.estSombre(context)
-    ? PaletteNouvelle.ligneSombre
-    : _ligneClaire;
+Color _ligne(BuildContext context) => CouleursTheme.ligne(context);
 
-Color _or(BuildContext context) => CouleursTheme.estSombre(context)
-    ? PaletteNouvelle.or
-    : _orMaquette;
+Color _or(BuildContext context) => CouleursTheme.orIcone(context);
 
 /// Piste de l'interrupteur actif, maquette : bleu nuit en
 /// clair, or vif en sombre.
@@ -113,16 +103,16 @@ Theme _themeBoutonsLot(BuildContext context, Widget enfant) {
       ),
       textButtonTheme: TextButtonThemeData(
         style: ButtonStyle(
-          foregroundColor: couleur(_orMaquette),
+          foregroundColor: couleur(_or(context)),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: ButtonStyle(
-          foregroundColor: couleur(_orMaquette),
+          foregroundColor: couleur(_or(context)),
           side: WidgetStateProperty.resolveWith(
             (etats) => etats.contains(WidgetState.disabled)
                 ? null
-                : const BorderSide(color: _orMaquette),
+                : BorderSide(color: _or(context)),
           ),
         ),
       ),
@@ -468,7 +458,7 @@ class _PageParametresState extends State<PageParametres> {
                 color: PaletteNouvelle.bleuNuit,
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: const Color(0xB3D4A11E),
+                  color: const Color(0xFFD4A11E),
                   width: 1.5,
                 ),
               ),
@@ -877,7 +867,7 @@ class _LigneSecurite extends StatelessWidget {
             height: 36,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: _pastilleFond,
+              color: _pastilleFond(context),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: _ligne(context)),
             ),
@@ -922,10 +912,13 @@ class _EtiquetteMaquette extends StatelessWidget {
         couleurTexte = const Color(0xFF0F766E);
   const _EtiquetteMaquette.or(this.texte)
       : couleurFond = const Color(0xFFFEF9E0),
-        couleurTexte = _orMaquette;
+        couleurTexte = null;
   final String texte;
   final Color couleurFond;
-  final Color couleurTexte;
+
+  /// Couleur du texte, null pour l'étiquette or : résolue
+  /// dans build, or du thème, calibration des thèmes.
+  final Color? couleurTexte;
 
   @override
   Widget build(BuildContext context) {
@@ -940,7 +933,7 @@ class _EtiquetteMaquette extends StatelessWidget {
         style: TextStyle(
           fontSize: 11.8,
           fontWeight: FontWeight.w800,
-          color: couleurTexte,
+          color: couleurTexte ?? CouleursTheme.orIcone(context),
         ),
       ),
     );
@@ -961,9 +954,10 @@ class _SegmentTaille extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final libelles = [tr('Petit'), tr('Normal'), tr('Grand')];
+    final sombre = CouleursTheme.estSombre(context);
     return Container(
       decoration: BoxDecoration(
-        color: _pastilleFond,
+        color: _pastilleFond(context),
         borderRadius: BorderRadius.circular(999),
       ),
       padding: const EdgeInsets.all(4),
@@ -979,7 +973,7 @@ class _SegmentTaille extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: niveau == i ? _or(context) : Colors.transparent,
                     borderRadius: BorderRadius.circular(999),
-                    boxShadow: niveau == i
+                    boxShadow: niveau == i && !sombre
                         ? const [
                             BoxShadow(
                               color: Color(0x40B47B17),
@@ -1037,7 +1031,7 @@ class _LigneLangue extends StatelessWidget {
                 height: 36,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: _pastilleFond,
+                  color: _pastilleFond(context),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: _ligne(context)),
                 ),

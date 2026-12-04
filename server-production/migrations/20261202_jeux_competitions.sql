@@ -30,7 +30,6 @@ CREATE TABLE IF NOT EXISTS competitions (
     CHECK (statut IN ('brouillon', 'ouverte', 'en_cours', 'terminee', 'annulee')),
   statut_homologation text NOT NULL DEFAULT 'non_soumise'
     CHECK (statut_homologation IN ('non_soumise', 'en_attente', 'homologuee', 'refusee')),
-  compte_classement_national boolean NOT NULL DEFAULT false,
   date_debut timestamptz,
   date_fin timestamptz,
   cree_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
@@ -41,16 +40,11 @@ CREATE TABLE IF NOT EXISTS competitions (
     OR (portee = 'etablissement' AND etablissement_id IS NOT NULL AND evenement_id IS NULL)
     OR (portee = 'activite' AND evenement_id IS NOT NULL AND etablissement_id IS NULL)
   ),
-  CONSTRAINT ck_competition_dates CHECK (date_fin IS NULL OR date_debut IS NULL OR date_fin >= date_debut),
-  CONSTRAINT ck_competition_homologation_nationale CHECK (
-    compte_classement_national = false
-    OR (statut = 'terminee' AND statut_homologation = 'homologuee')
-  )
+  CONSTRAINT ck_competition_dates CHECK (date_fin IS NULL OR date_debut IS NULL OR date_fin >= date_debut)
 );
 CREATE INDEX IF NOT EXISTS ix_competitions_saison ON competitions (saison_id, cree_le DESC);
 CREATE INDEX IF NOT EXISTS ix_competitions_portee_etab ON competitions (etablissement_id) WHERE etablissement_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS ix_competitions_evenement ON competitions (evenement_id) WHERE evenement_id IS NOT NULL;
-CREATE INDEX IF NOT EXISTS ix_competitions_classement ON competitions (saison_id, discipline) WHERE compte_classement_national;
 
 CREATE TABLE IF NOT EXISTS competition_inscriptions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -92,8 +86,8 @@ VALUES (
   'responsable_competitions',
   'Responsable Jeux & Compétitions',
   'Organise les compétitions dans le périmètre de sa nomination.',
-  '["Créer et gérer les compétitions de son périmètre", "Suivre les inscriptions", "Organiser les épreuves de football"]'::jsonb,
-  '["competitions.lire", "competitions.creer", "competitions.modifier", "competitions.inscrire", "competitions.football.gerer"]'::jsonb,
+  '["Créer et gérer les compétitions de son périmètre", "Suivre les inscriptions"]'::jsonb,
+  '["competitions.lire", "competitions.creer", "competitions.modifier", "competitions.inscrire"]'::jsonb,
   30
 )
 ON CONFLICT (code) DO NOTHING;

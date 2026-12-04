@@ -17,7 +17,9 @@ ThemeData buildThemeSombre() {
   const fond = Color(0xFF0A141F);
   const carte = Color(0xFF122335);
   const encre = Color(0xFFEDF1F5);
-  const doux = Color(0xFFA7B4C0);
+  // Texte secondaire : blanc en sombre, comme les titres,
+// consigne d'Axel du 3 déc. 2026, comme dans Muse et Facebook.
+const doux = Color(0xFFFFFFFF);
   const ligne = Color(0xFF24384E);
   const or = PaletteNouvelle.or;
   final scheme = ColorScheme(
