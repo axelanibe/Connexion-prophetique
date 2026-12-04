@@ -13,6 +13,7 @@ export const COMPETITION_PERMISSIONS = Object.freeze({
   resultatsCorriger: 'competitions.resultats.corriger',
   resultatsValider: 'competitions.resultats.valider',
   footballGerer: 'competitions.football.gerer',
+  classementPublier: 'competitions.classement.publier',
   saisonGerer: 'competitions.saison.gerer',
 });
 
@@ -47,6 +48,11 @@ export function validerScoreMatch(input = {}) {
   return { ok: true, valeur: { score_domicile: domicile, score_exterieur: exterieur } };
 }
 
+export function compteAuClassementNational(competition) {
+  return competition?.statut === 'terminee'
+    && competition?.statut_homologation === 'homologuee'
+    && competition?.compte_classement_national === true;
+}
 
 function dateIsoValide(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
