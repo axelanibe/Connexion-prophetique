@@ -145,13 +145,13 @@ class _VerificationEmailPageState extends State<VerificationEmailPage> {
 }
 
 /// Écran de double authentification à la connexion : quand POST
-/// /auth/connexion renvoie double_authentification_requise, cet
-/// écran demande le code à 6 chiffres, appelle
-/// POST /auth/connexion-2fa, puis rend vrai à la fermeture, les
-/// jetons étant enregistrés par l'API.
+/// /auth/connexion renvoie double_authentification_requise avec
+/// un défi à usage unique, cet écran demande le code à 6 chiffres,
+/// appelle POST /auth/connexion-2fa avec le défi et le code, puis
+/// rend vrai à la fermeture, les jetons étant enregistrés par l'API.
 class Connexion2faPage extends StatefulWidget {
-  const Connexion2faPage({super.key, required this.identifiant});
-  final String identifiant;
+  const Connexion2faPage({super.key, required this.defi});
+  final String defi;
 
   @override
   State<Connexion2faPage> createState() => _Connexion2faPageState();
@@ -178,7 +178,7 @@ class _Connexion2faPageState extends State<Connexion2faPage> {
       _erreur = null;
     });
     try {
-      await api.connexion2fa(identifiant: widget.identifiant, code: _code.text);
+      await api.connexion2fa(defi: widget.defi, code: _code.text);
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } on ApiException catch (e) {
