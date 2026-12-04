@@ -16404,8 +16404,8 @@ try {
     `INSERT INTO fonctions_admin (code, libelle, description, droits, permissions, ordre)
      VALUES ('responsable_competitions', 'Responsable Jeux & Compétitions',
        'Organise les compétitions dans le périmètre de sa nomination.',
-       '["Créer et gérer les compétitions de son périmètre", "Suivre les inscriptions"]'::jsonb,
-       '["competitions.lire", "competitions.creer", "competitions.modifier", "competitions.inscrire"]'::jsonb,
+       '["Créer et gérer les compétitions de son périmètre", "Suivre les inscriptions", "Organiser les épreuves de football"]'::jsonb,
+       '["competitions.lire", "competitions.creer", "competitions.modifier", "competitions.inscrire", "competitions.football.gerer"]'::jsonb,
        30)
      ON CONFLICT (code) DO NOTHING`
   );
@@ -16467,6 +16467,124 @@ try {
 
  
 
+
+// Football compétitif : équipes, effectifs, rencontres et validation des scores.
+// Le classement n'est alimenté que par les matchs validés.
+try {
+  await q(`CREATE TABLE IF NOT EXISTS competition_football_equipes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    competition_id uuid NOT NULL REFERENCES competitions(id) ON DELETE RESTRICT,
+    nom text NOT NULL CHECK (length(trim(nom)) BETWEEN 2 AND 80),
+    code text,
+    cree_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (competition_id, id)
+  )`);
+  await q("CREATE UNIQUE INDEX IF NOT EXISTS ux_competition_football_equipe_nom ON competition_football_equipes(competition_id, lower(nom))");
+  await q("CREATE UNIQUE INDEX IF NOT EXISTS ux_competition_football_equipe_code ON competition_football_equipes(competition_id, code) WHERE code IS NOT NULL");
+  await q(`CREATE TABLE IF NOT EXISTS competition_football_joueurs (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    competition_id uuid NOT NULL REFERENCES competitions(id) ON DELETE RESTRICT,
+    equipe_id uuid NOT NULL REFERENCES competition_football_equipes(id) ON DELETE RESTRICT,
+    membre_id uuid NOT NULL REFERENCES membres(id) ON DELETE RESTRICT,
+    numero integer NOT NULL CHECK (numero BETWEEN 1 AND 99),
+    poste text,
+    actif boolean NOT NULL DEFAULT true,
+    ajoute_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    ajoute_le timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT fk_competition_football_joueur_equipe_scope FOREIGN KEY (competition_id, equipe_id)
+      REFERENCES competition_football_equipes(competition_id, id) ON DELETE RESTRICT
+  )`);
+  await q("CREATE UNIQUE INDEX IF NOT EXISTS ux_competition_football_joueur_actif ON competition_football_joueurs(competition_id, membre_id) WHERE actif");
+  await q("CREATE UNIQUE INDEX IF NOT EXISTS ux_competition_football_numero_actif ON competition_football_joueurs(equipe_id, numero) WHERE actif");
+  await q("CREATE INDEX IF NOT EXISTS ix_competition_football_joueurs_equipe ON competition_football_joueurs(equipe_id, actif)");
+  await q(`CREATE TABLE IF NOT EXISTS competition_football_matchs (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    competition_id uuid NOT NULL REFERENCES competitions(id) ON DELETE RESTRICT,
+    equipe_domicile_id uuid NOT NULL REFERENCES competition_football_equipes(id) ON DELETE RESTRICT,
+    equipe_exterieur_id uuid NOT NULL REFERENCES competition_football_equipes(id) ON DELETE RESTRICT,
+    journee integer NOT NULL DEFAULT 1 CHECK (journee BETWEEN 1 AND 100),
+    date_prevue timestamptz,
+    lieu text,
+    score_domicile integer CHECK (score_domicile BETWEEN 0 AND 99),
+    score_exterieur integer CHECK (score_exterieur BETWEEN 0 AND 99),
+    statut text NOT NULL DEFAULT 'planifie' CHECK (statut IN ('planifie','soumis','valide','conteste')),
+    motif_contestation text,
+    soumis_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    soumis_le timestamptz,
+    valide_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    valide_le timestamptz,
+    cree_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    modifie_le timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT ck_competition_football_equipes_distinctes CHECK (equipe_domicile_id <> equipe_exterieur_id),
+    CONSTRAINT ck_competition_football_scores_paires CHECK ((score_domicile IS NULL AND score_exterieur IS NULL) OR (score_domicile IS NOT NULL AND score_exterieur IS NOT NULL)),
+    CONSTRAINT ck_competition_football_statut_score CHECK (
+      (statut = 'planifie' AND score_domicile IS NULL AND score_exterieur IS NULL)
+      OR (statut IN ('soumis','valide','conteste') AND score_domicile IS NOT NULL AND score_exterieur IS NOT NULL)
+    ),
+    CONSTRAINT fk_competition_football_match_domicile_scope FOREIGN KEY (competition_id, equipe_domicile_id)
+      REFERENCES competition_football_equipes(competition_id, id) ON DELETE RESTRICT,
+    CONSTRAINT fk_competition_football_match_exterieur_scope FOREIGN KEY (competition_id, equipe_exterieur_id)
+      REFERENCES competition_football_equipes(competition_id, id) ON DELETE RESTRICT
+  )`);
+  await q("CREATE INDEX IF NOT EXISTS ix_competition_football_matchs_calendrier ON competition_football_matchs(competition_id, journee, date_prevue)");
+  await q("CREATE UNIQUE INDEX IF NOT EXISTS ux_competition_football_match_scope ON competition_football_matchs(competition_id, id)");
+  await q("CREATE UNIQUE INDEX IF NOT EXISTS ux_competition_football_joueur_scope ON competition_football_joueurs(competition_id, equipe_id, id)");
+  // Feuille de match : composition indépendante pour chaque rencontre.
+  // Aucun nombre minimal/maximal de titulaires n'est imposé par défaut.
+  await q(`CREATE TABLE IF NOT EXISTS competition_football_feuilles_match (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    match_id uuid NOT NULL REFERENCES competition_football_matchs(id) ON DELETE RESTRICT,
+    competition_id uuid NOT NULL REFERENCES competitions(id) ON DELETE RESTRICT,
+    equipe_id uuid NOT NULL REFERENCES competition_football_equipes(id) ON DELETE RESTRICT,
+    joueur_id uuid NOT NULL REFERENCES competition_football_joueurs(id) ON DELETE RESTRICT,
+    statut text NOT NULL CHECK (statut IN ('titulaire','remplacant')),
+    cree_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (match_id, joueur_id),
+    CONSTRAINT fk_competition_football_feuille_match_scope
+      FOREIGN KEY (competition_id, match_id)
+      REFERENCES competition_football_matchs(competition_id, id) ON DELETE RESTRICT,
+    CONSTRAINT fk_competition_football_feuille_equipe_scope
+      FOREIGN KEY (competition_id, equipe_id)
+      REFERENCES competition_football_equipes(competition_id, id) ON DELETE RESTRICT,
+    CONSTRAINT fk_competition_football_feuille_joueur_scope
+      FOREIGN KEY (competition_id, equipe_id, joueur_id)
+      REFERENCES competition_football_joueurs(competition_id, equipe_id, id) ON DELETE RESTRICT
+  )`);
+  await q("CREATE INDEX IF NOT EXISTS ix_competition_football_feuille_match ON competition_football_feuilles_match(match_id, equipe_id, statut)");
+  // Historique des événements sportifs saisis pendant une rencontre.
+  await q(`CREATE TABLE IF NOT EXISTS competition_football_evenements (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    match_id uuid NOT NULL REFERENCES competition_football_matchs(id) ON DELETE RESTRICT,
+    competition_id uuid NOT NULL REFERENCES competitions(id) ON DELETE RESTRICT,
+    equipe_id uuid NOT NULL REFERENCES competition_football_equipes(id) ON DELETE RESTRICT,
+    type text NOT NULL CHECK (type IN ('but','carton_jaune','carton_rouge','remplacement')),
+    minute integer CHECK (minute BETWEEN 0 AND 180),
+    joueur_id uuid NOT NULL REFERENCES competition_football_joueurs(id) ON DELETE RESTRICT,
+    joueur_remplace_id uuid REFERENCES competition_football_joueurs(id) ON DELETE RESTRICT,
+    detail text CHECK (detail IS NULL OR length(detail) <= 500),
+    cree_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT ck_competition_football_evenement_remplacement
+      CHECK ((type = 'remplacement' AND joueur_remplace_id IS NOT NULL AND joueur_id <> joueur_remplace_id)
+        OR (type <> 'remplacement' AND joueur_remplace_id IS NULL)),
+    CONSTRAINT fk_competition_football_evenement_match_scope
+      FOREIGN KEY (competition_id, match_id)
+      REFERENCES competition_football_matchs(competition_id, id) ON DELETE RESTRICT,
+    CONSTRAINT fk_competition_football_evenement_equipe_scope
+      FOREIGN KEY (competition_id, equipe_id)
+      REFERENCES competition_football_equipes(competition_id, id) ON DELETE RESTRICT,
+    CONSTRAINT fk_competition_football_evenement_joueur_scope
+      FOREIGN KEY (competition_id, equipe_id, joueur_id)
+      REFERENCES competition_football_joueurs(competition_id, equipe_id, id) ON DELETE RESTRICT,
+    CONSTRAINT fk_competition_football_evenement_joueur_remplace_scope
+      FOREIGN KEY (competition_id, equipe_id, joueur_remplace_id)
+      REFERENCES competition_football_joueurs(competition_id, equipe_id, id) ON DELETE RESTRICT
+  )`);
+  await q("CREATE INDEX IF NOT EXISTS ix_competition_football_evenements_match ON competition_football_evenements(match_id, minute, cree_le)");
+} catch (e) { app.log.error({ err: e, migration: 'Jeux & Compétitions football schema' }, 'Échec de création du schéma football'); }
 
 // Référentiel des délégations Jeux & Compétitions, 3 déc. 2026.
 // Migration de démarrage additive et rejouable. Aucun établissement
