@@ -294,4 +294,14 @@ void main() {
     expect(find.text('Carte verrouillée'), findsNothing);
     expect(find.text('En attente de validation'), findsNothing);
   });
+
+  testWidgets('tiroir : largeur adaptée et plafonnée sur mobile', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await _ouvrirTiroir(tester, null);
+    final drawer = tester.widget<Drawer>(find.byType(Drawer));
+    expect(drawer.width, 320);
+  });
 }

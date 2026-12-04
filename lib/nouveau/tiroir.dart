@@ -135,7 +135,7 @@ class _TiroirNouveauState extends State<TiroirNouveau> {
     final filtrees = _filtrees;
     final rechercheActive = _recherche.trim().isNotEmpty;
     return Drawer(
-      width: math.min(largeur * 0.7, 272),
+      width: math.min(largeur * 0.86, 320),
       backgroundColor: CouleursTheme.carte(context),
       shape: const RoundedRectangleBorder(),
       child: SingleChildScrollView(
@@ -229,7 +229,7 @@ class _TuileEntree extends StatelessWidget {
         height: 36,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: const Color(0xFFEEF2F9),
+          color: CouleursTheme.pastille(context),
           border: Border.all(color: CouleursTheme.ligne(context)),
           borderRadius: BorderRadius.circular(10),
         ),

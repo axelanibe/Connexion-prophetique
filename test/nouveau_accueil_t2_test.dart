@@ -9,6 +9,7 @@ import 'package:connexion_prophetique/app_models.dart';
 import 'package:connexion_prophetique/nouveau/carte_quiz.dart';
 import 'package:connexion_prophetique/nouveau/coquille.dart';
 import 'package:connexion_prophetique/nouveau/page_accueil.dart';
+import 'package:connexion_prophetique/nouveau/palette.dart';
 
 // Données de test seulement.
 const _versetTest = VersetPriere(
@@ -68,6 +69,7 @@ Future<void> _pomper(
   VoidCallback? onRecommencerQuiz,
   VoidCallback? onSearch,
   VoidCallback? onStructure,
+  ThemeData? theme,
 }) async {
   // Fenêtre haute, 2400 px : la ListView ne construit que les
   // enfants visibles, la hauteur fait construire toute la page
@@ -77,6 +79,7 @@ Future<void> _pomper(
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
   await tester.pumpWidget(MaterialApp(
+    theme: theme,
     home: Scaffold(
       body: PageAccueil(
         versetPriere: verset,
@@ -192,6 +195,28 @@ void main() {
       await tester.tap(find.text('Recommencer'));
       await tester.pump();
       expect(recommencements, 1);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('accès rapides : icônes adaptées au mode sombre', (tester) async {
+      await _pomper(tester, theme: ThemeData.dark());
+      expect(find.text('Structure'), findsOneWidget);
+      expect(find.text('Chaîne de prière'), findsOneWidget);
+      expect(find.text('Cotisations'), findsOneWidget);
+      expect(find.text('Parole vivante'), findsOneWidget);
+
+      final conteneurIcone = tester.widget<Container>(
+        find.ancestor(
+          of: find.byIcon(LucideIcons.church),
+          matching: find.byType(Container),
+        ).first,
+      );
+      final decoration = conteneurIcone.decoration! as BoxDecoration;
+      expect(decoration.color, PaletteNouvelle.ligneSombre);
+      expect(
+        tester.widget<Icon>(find.byIcon(LucideIcons.church)).color,
+        PaletteNouvelle.or,
+      );
       expect(tester.takeException(), isNull);
     });
 
