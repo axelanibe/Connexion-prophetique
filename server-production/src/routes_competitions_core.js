@@ -1,6 +1,4 @@
 import { niveauDelegationParentValide } from './competitions.js';
-import { calculerClassementQuiz } from './classements_nationaux.js';
-import { calculerClassementFootball } from './football_competitions.js';
 
 /** Routes extraites sans modifier les chemins HTTP ni les contrôles métier. */
 export function registerCompetitionCoreRoutes(app, context) {
@@ -39,7 +37,7 @@ export function registerCompetitionCoreRoutes(app, context) {
     if (filtre.delegation_id) { params.push(filtre.delegation_id); where.push(`c.delegation_id = $${params.length}`); }
     if (filtre.evenement_id) { params.push(filtre.evenement_id); where.push(`c.evenement_id = $${params.length}`); }
     return (await q(
-      `SELECT c.id, c.saison_id, s.nom AS saison, s.statut AS saison_statut, c.titre, c.description, c.discipline, c.mode_football, c.portee, c.etablissement_id, c.evenement_id, e.nom AS evenement_nom, c.delegation_id, d.nom AS delegation, c.statut, c.statut_homologation, c.compte_classement_national, c.date_debut, c.date_fin
+      `SELECT c.id, c.saison_id, s.nom AS saison, s.statut AS saison_statut, c.titre, c.description, c.discipline, c.portee, c.etablissement_id, c.evenement_id, e.nom AS evenement_nom, c.delegation_id, d.nom AS delegation, c.statut, c.statut_homologation, c.date_debut, c.date_fin
        FROM competitions c JOIN competition_saisons s ON s.id = c.saison_id
        LEFT JOIN competition_delegations d ON d.id = c.delegation_id
        LEFT JOIN evenements e ON e.id = c.evenement_id
@@ -76,16 +74,7 @@ export function registerCompetitionCoreRoutes(app, context) {
         const bilan = (await c.query(
           `SELECT
              count(*) FILTER (WHERE statut NOT IN ('terminee', 'annulee'))::int AS competitions_non_terminees,
-             count(*) FILTER (WHERE statut_homologation = 'en_attente')::int AS homologations_en_attente,
-             (SELECT count(*)::int FROM competition_quiz_tentatives t
-              JOIN competitions c ON c.id = t.competition_id
-              WHERE c.saison_id = $1 AND c.statut <> 'annulee' AND t.statut = 'en_cours') AS tentatives_quiz_actives,
-             (SELECT count(*)::int FROM competition_quiz_contestations cc
-              JOIN competitions c ON c.id = cc.competition_id
-              WHERE c.saison_id = $1 AND c.statut <> 'annulee' AND cc.statut = 'en_attente') AS contestations_quiz_en_attente,
-             (SELECT count(*)::int FROM competition_football_matchs m
-              JOIN competitions c ON c.id = m.competition_id
-              WHERE c.saison_id = $1 AND c.statut <> 'annulee' AND m.statut <> 'valide') AS matchs_football_non_resolus
+             count(*) FILTER (WHERE statut_homologation = 'en_attente')::int AS homologations_en_attente
            FROM competitions WHERE saison_id = $1`,
           [id],
         )).rows[0] ?? {};
@@ -94,15 +83,6 @@ export function registerCompetitionCoreRoutes(app, context) {
         }
         if (Number(bilan.homologations_en_attente ?? 0) > 0) {
           throw httpError(409, 'Impossible d’archiver : des homologations sont encore en attente.');
-        }
-        if (Number(bilan.tentatives_quiz_actives ?? 0) > 0) {
-          throw httpError(409, 'Impossible d’archiver : des tentatives de quiz sont encore en cours.');
-        }
-        if (Number(bilan.contestations_quiz_en_attente ?? 0) > 0) {
-          throw httpError(409, 'Impossible d’archiver : des contestations de quiz attendent une décision.');
-        }
-        if (Number(bilan.matchs_football_non_resolus ?? 0) > 0) {
-          throw httpError(409, 'Impossible d’archiver : des rencontres de football ne sont pas encore validées.');
         }
       }
 
@@ -149,8 +129,6 @@ export function registerCompetitionCoreRoutes(app, context) {
 
   app.post('/competitions', { preHandler: membreG }, async (req, reply) => {
     const b = competitionSchema.parse(req.body ?? {});
-    if (b.discipline !== 'football' && b.mode_football != null) throw httpError(400, 'Le mode football ne peut être défini que pour la discipline football.');
-    const modeFootball = b.discipline === 'football' ? (b.mode_football ?? 'competitif') : null;
     if (b.portee === 'structure' && (b.etablissement_id || b.evenement_id)) throw httpError(400, 'Une compétition de structure ne doit pas cibler un établissement ou une activité.');
     if (b.portee === 'etablissement' && (!b.etablissement_id || b.evenement_id)) throw httpError(400, 'Une compétition d’établissement doit cibler uniquement un établissement.');
     if (b.portee === 'activite' && (!b.evenement_id || b.etablissement_id)) throw httpError(400, 'Une compétition d’activité doit cibler uniquement une activité.');
@@ -160,9 +138,6 @@ export function registerCompetitionCoreRoutes(app, context) {
     if (b.evenement_id) {
       const ev = (await q('SELECT id, etablissement_id, est_kairos FROM evenements WHERE id = $1', [b.evenement_id])).rows[0];
       if (!ev) throw httpError(404, 'Activité introuvable.');
-      if (ev.est_kairos && b.discipline === 'football' && modeFootball === 'recreatif') {
-        throw httpError(400, 'Une finale de football du Camp National doit être une compétition officielle, pas un match récréatif.');
-      }
       await exigerPerimetre(req, 'competitions.creer', { evenement_id: ev.id, etablissement_id: ev.etablissement_id });
     } else {
       if (b.etablissement_id && !(await q('SELECT id FROM etablissements WHERE id = $1', [b.etablissement_id])).rows[0]) throw httpError(404, 'Établissement introuvable.');
@@ -179,10 +154,10 @@ export function registerCompetitionCoreRoutes(app, context) {
         throw httpError(409, 'La saison vient d’être clôturée ou archivée. Aucune compétition ne peut y être créée.');
       }
       const created = (await c.query(
-        `INSERT INTO competitions (saison_id, titre, description, discipline, mode_football, portee, etablissement_id, evenement_id, date_debut, date_fin, statut, cree_par)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
-         RETURNING id, saison_id, titre, description, discipline, mode_football, portee, etablissement_id, evenement_id, statut, statut_homologation`,
-        [b.saison_id, b.titre, b.description ?? '', b.discipline, modeFootball, b.portee, b.etablissement_id ?? null, b.evenement_id ?? null, b.date_debut ?? null, b.date_fin ?? null, b.statut, req.user.sub],
+        `INSERT INTO competitions (saison_id, titre, description, discipline, portee, etablissement_id, evenement_id, date_debut, date_fin, statut, cree_par)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+         RETURNING id, saison_id, titre, description, discipline, portee, etablissement_id, evenement_id, statut, statut_homologation`,
+        [b.saison_id, b.titre, b.description ?? '', b.discipline, b.portee, b.etablissement_id ?? null, b.evenement_id ?? null, b.date_debut ?? null, b.date_fin ?? null, b.statut, req.user.sub],
       )).rows[0];
       await audit(c, req, 'competition.creee', 'competitions', created.id, { discipline: b.discipline, portee: b.portee });
       return created;
@@ -228,37 +203,16 @@ export function registerCompetitionCoreRoutes(app, context) {
     const competition = await contexteCompetition(id);
     exigerSaisonModifiable(competition);
     await exigerPerimetre(req, 'competitions.modifier', competition);
-    if (competition.discipline === 'football' && competition.mode_football === 'recreatif') throw httpError(409, 'Une rencontre de football récréatif ne peut pas être homologuée comme compétition nationale.');
     if (competition.statut !== 'terminee') throw httpError(409, 'La compétition doit être terminée avant de demander son homologation.');
     if (competition.statut_homologation === 'homologuee') throw httpError(409, 'Cette compétition est déjà homologuée.');
     if (competition.statut_homologation === 'en_attente') throw httpError(409, 'Une demande d’homologation est déjà en cours.');
-    if (competition.discipline === 'football') {
-      const etat = (await q(
-        `SELECT count(*)::int AS total,
-           count(*) FILTER (WHERE statut <> 'valide')::int AS non_homologues
-         FROM competition_football_matchs WHERE competition_id = $1`,
-        [id],
-      )).rows[0];
-      if (!etat || etat.total < 1) throw httpError(409, 'Ajoutez au moins une rencontre avant de demander l’homologation.');
-      if (etat.non_homologues > 0) throw httpError(409, 'Toutes les rencontres doivent avoir un score validé avant l’homologation.');
-    }
-    if (competition.discipline === 'quiz_biblique') {
-      const etat = (await q(
-        `SELECT count(*) FILTER (WHERE statut = 'soumise' AND score IS NOT NULL)::int AS resultats,
-           count(*) FILTER (WHERE statut = 'en_cours')::int AS tentatives_actives
-         FROM competition_quiz_tentatives WHERE competition_id = $1`,
-        [id],
-      )).rows[0];
-      if (!etat || etat.resultats < 1) throw httpError(409, 'Aucun résultat de quiz soumis ne peut être homologué.');
-      if (etat.tentatives_actives > 0) throw httpError(409, 'Attendez la fin de toutes les tentatives actives avant l’homologation.');
-    }
     return tx(async (c) => {
       await verrouillerCompetitionModifiable(c, id);
       const updated = (await c.query(
-        `UPDATE competitions SET statut_homologation = 'en_attente', compte_classement_national = false, modifie_le = now()
+        `UPDATE competitions SET statut_homologation = 'en_attente', modifie_le = now()
          WHERE id = $1 AND statut = 'terminee'
            AND statut_homologation NOT IN ('en_attente', 'homologuee')
-         RETURNING id, statut, statut_homologation, compte_classement_national`,
+         RETURNING id, statut, statut_homologation`,
         [id],
       )).rows[0];
       if (!updated) throw httpError(409, 'Cette demande d’homologation a déjà été soumise ou ne peut plus être soumise.');
@@ -288,7 +242,7 @@ export function registerCompetitionCoreRoutes(app, context) {
         throw httpError(409, 'Une compétition terminée ou annulée est définitive : son statut ne peut plus être réouvert ou modifié.');
       }
       const updated = (await c.query(
-        'UPDATE competitions SET statut = $2, compte_classement_national = false, modifie_le = now() WHERE id = $1 AND statut = $3 RETURNING id, statut, statut_homologation, compte_classement_national',
+        'UPDATE competitions SET statut = $2, modifie_le = now() WHERE id = $1 AND statut = $3 RETURNING id, statut, statut_homologation',
         [id, b.statut, verrou.competition_statut],
       )).rows[0];
       if (!updated) throw httpError(409, 'Le statut de la compétition a changé. Rechargez la fiche avant de réessayer.');
@@ -300,300 +254,7 @@ export function registerCompetitionCoreRoutes(app, context) {
 
 
 
-  // Vue privée du gestionnaire : les réponses correctes ne sont jamais renvoyées aux participants.
 
-  app.get('/classements-nationaux', { preHandler: membreG }, async (req) => {
-    const filtre = z.object({
-      saison_id: z.string().uuid().optional(),
-      discipline: z.enum(['quiz_biblique', 'football']).optional(),
-      delegation_id: z.string().uuid().optional(),
-      evenement_id: z.string().uuid().optional(),
-    }).parse(req.query ?? {});
-    if (filtre.evenement_id) {
-      const evenement = (await q(
-        'SELECT id, est_kairos FROM evenements WHERE id = $1',
-        [filtre.evenement_id],
-      )).rows[0];
-      if (!evenement || !evenement.est_kairos) {
-        throw httpError(404, 'Camp National introuvable.');
-      }
-    }
-    const params = [];
-    const where = [
-      "c.statut = 'terminee'",
-      "c.statut_homologation = 'homologuee'",
-      'c.compte_classement_national = true',
-      "c.discipline IN ('quiz_biblique','football')",
-      "(c.discipline <> 'football' OR c.mode_football = 'competitif')",
-    ];
-    if (filtre.saison_id) {
-      params.push(filtre.saison_id);
-      where.push(`c.saison_id = $${params.length}`);
-    }
-    if (filtre.discipline) {
-      params.push(filtre.discipline);
-      where.push(`c.discipline = $${params.length}`);
-    }
-    if (filtre.delegation_id) {
-      params.push(filtre.delegation_id);
-      where.push(`c.delegation_id = $${params.length}`);
-    }
-    if (filtre.evenement_id) {
-      params.push(filtre.evenement_id);
-      where.push(`c.evenement_id = $${params.length}`);
-    }
-    const competitions = (await q(
-      `SELECT c.id, c.titre, c.discipline, c.saison_id, s.nom AS saison,
-          d.nom AS delegation, c.date_debut, c.date_fin
-       FROM competitions c
-       JOIN competition_saisons s ON s.id = c.saison_id
-       LEFT JOIN competition_delegations d ON d.id = c.delegation_id
-       WHERE ${where.join(' AND ')}
-       ORDER BY s.date_debut DESC, c.date_fin DESC NULLS LAST, c.titre ASC
-       LIMIT 200`,
-      params,
-    )).rows;
-
-    const classements = { quiz_biblique: [], football: [] };
-    const quizIds = competitions
-      .filter((c) => c.discipline === 'quiz_biblique')
-      .map((c) => c.id);
-    const footballIds = competitions
-      .filter((c) => c.discipline === 'football')
-      .map((c) => c.id);
-    const parCompetition = (rows) => {
-      const groupes = new Map();
-      for (const row of rows) {
-        if (!groupes.has(row.competition_id)) groupes.set(row.competition_id, []);
-        groupes.get(row.competition_id).push(row);
-      }
-      return groupes;
-    };
-
-    const quizParCompetition = new Map();
-    if (quizIds.length) {
-      const resultats = (await q(
-        `WITH meilleures_tentatives AS (
-           SELECT DISTINCT ON (t.competition_id, t.membre_id)
-             t.competition_id, t.membre_id, m.nom_complet,
-             COALESCE(cc.score_corrige, t.score) AS score, t.total, t.soumise_le
-           FROM competition_quiz_tentatives t
-           LEFT JOIN competition_quiz_contestations cc
-             ON cc.tentative_id = t.id AND cc.statut = 'acceptee'
-           JOIN membres m ON m.id = t.membre_id
-           JOIN competition_inscriptions i
-             ON i.competition_id = t.competition_id AND i.membre_id = t.membre_id
-            AND i.statut IN ('inscrit','confirme')
-           WHERE t.competition_id = ANY($1::uuid[])
-             AND t.statut = 'soumise'
-             AND t.score IS NOT NULL AND t.total > 0
-           ORDER BY t.competition_id, t.membre_id, COALESCE(cc.score_corrige, t.score) DESC, t.soumise_le ASC
-         )
-         SELECT competition_id, membre_id, nom_complet, score, total, soumise_le
-         FROM meilleures_tentatives
-         ORDER BY competition_id, score DESC, soumise_le ASC, nom_complet ASC`,
-        [quizIds],
-      )).rows;
-      for (const [competitionId, lignes] of parCompetition(resultats)) {
-        quizParCompetition.set(competitionId, calculerClassementQuiz(lignes));
-      }
-    }
-
-    const equipesParCompetition = new Map();
-    const matchsParCompetition = new Map();
-    if (footballIds.length) {
-      const equipes = (await q(
-        'SELECT competition_id, id, nom FROM competition_football_equipes WHERE competition_id = ANY($1::uuid[])',
-        [footballIds],
-      )).rows;
-      const matchs = (await q(
-        `SELECT competition_id, equipe_domicile_id, equipe_exterieur_id,
-           score_domicile, score_exterieur, statut
-         FROM competition_football_matchs
-         WHERE competition_id = ANY($1::uuid[]) AND statut = 'valide'`,
-        [footballIds],
-      )).rows;
-      for (const [competitionId, lignes] of parCompetition(equipes)) {
-        equipesParCompetition.set(competitionId, lignes);
-      }
-      for (const [competitionId, lignes] of parCompetition(matchs)) {
-        matchsParCompetition.set(competitionId, lignes);
-      }
-    }
-
-    for (const competition of competitions) {
-      const classement = competition.discipline === 'quiz_biblique'
-        ? quizParCompetition.get(competition.id) ?? []
-        : calculerClassementFootball(
-          equipesParCompetition.get(competition.id) ?? [],
-          matchsParCompetition.get(competition.id) ?? [],
-        );
-      classements[competition.discipline].push({
-        competition_id: competition.id,
-        titre: competition.titre,
-        saison_id: competition.saison_id,
-        saison: competition.saison,
-        delegation: competition.delegation,
-        date_debut: competition.date_debut,
-        date_fin: competition.date_fin,
-        classement,
-      });
-    }
-    return {
-      saison_id: filtre.saison_id ?? null,
-      discipline: filtre.discipline ?? null,
-      delegation_id: filtre.delegation_id ?? null,
-      evenement_id: filtre.evenement_id ?? null,
-      classements,
-    };
-  });
-
-  // Décisions de qualification : décision humaine explicite, sans seuil ni quota implicite.
-  app.get('/competitions/saisons/:id/qualifications', { preHandler: adminG }, async (req) => {
-    const { id } = idSchema.parse(req.params);
-    const saison = (await q('SELECT id FROM competition_saisons WHERE id = $1', [id])).rows[0];
-    if (!saison) throw httpError(404, 'Saison introuvable.');
-    return (await q(
-      `SELECT q.id, q.saison_id, q.competition_id, c.titre AS competition,
-         q.discipline, q.cible_type, q.membre_id, m.nom_complet AS membre,
-         q.equipe_id, e.nom AS equipe,
-         q.decision, q.motif, q.decide_par, q.decide_le
-       FROM competition_qualifications q
-       JOIN competitions c ON c.id = q.competition_id
-       LEFT JOIN membres m ON m.id = q.membre_id
-       LEFT JOIN competition_football_equipes e
-         ON e.id = q.equipe_id AND e.competition_id = q.competition_id
-       WHERE q.saison_id = $1
-       ORDER BY q.decide_le DESC, q.id DESC`,
-      [id],
-    )).rows;
-  });
-
-  app.post('/competitions/saisons/:id/qualifications', { preHandler: adminG }, async (req, reply) => {
-    const { id: saisonId } = idSchema.parse(req.params);
-    const b = z.object({
-      competition_id: z.string().uuid(),
-      cible_type: z.enum(['membre', 'equipe']),
-      membre_id: z.string().uuid().optional(),
-      equipe_id: z.string().uuid().optional(),
-      decision: z.enum(['qualifie', 'non_qualifie', 'reserve']),
-      motif: z.string().trim().min(5).max(2000),
-    }).parse(req.body ?? {});
-    if (b.cible_type === 'membre' && (!b.membre_id || b.equipe_id)) {
-      throw httpError(400, 'Une qualification individuelle exige un membre et aucun identifiant d’équipe.');
-    }
-    if (b.cible_type === 'equipe' && (!b.equipe_id || b.membre_id)) {
-      throw httpError(400, 'Une qualification de football exige une équipe et aucun identifiant de membre.');
-    }
-
-    const competition = (await q(
-      `SELECT c.id, c.saison_id, c.discipline, c.mode_football, c.statut,
-         c.statut_homologation, c.compte_classement_national,
-         s.statut AS saison_statut
-       FROM competitions c
-       JOIN competition_saisons s ON s.id = c.saison_id
-       WHERE c.id = $1 AND c.saison_id = $2`,
-      [b.competition_id, saisonId],
-    )).rows[0];
-    if (!competition) throw httpError(404, 'Compétition introuvable dans cette saison.');
-    if (competition.saison_statut === 'archivee') {
-      throw httpError(409, 'Cette saison est archivée : aucune décision de qualification ne peut être ajoutée.');
-    }
-    if (
-      competition.statut !== 'terminee'
-      || competition.statut_homologation !== 'homologuee'
-      || !competition.compte_classement_national
-    ) {
-      throw httpError(409, 'La décision doit s’appuyer sur une compétition terminée et homologuée au classement national.');
-    }
-    if (!['quiz_biblique', 'football'].includes(competition.discipline)) {
-      throw httpError(409, 'Cette discipline ne possède pas de classement national dans ce registre.');
-    }
-    if (
-      (competition.discipline === 'quiz_biblique' && b.cible_type !== 'membre')
-      || (competition.discipline === 'football' && b.cible_type !== 'equipe')
-    ) {
-      throw httpError(400, 'Le type de candidat ne correspond pas à la discipline de la compétition.');
-    }
-    if (competition.discipline === 'football' && competition.mode_football !== 'competitif') {
-      throw httpError(409, 'Une rencontre ou compétition de football récréatif ne peut produire une qualification nationale.');
-    }
-
-    if (b.cible_type === 'membre') {
-      const participation = (await q(
-        `SELECT id FROM competition_quiz_tentatives
-         WHERE competition_id = $1 AND membre_id = $2
-           AND statut IN ('soumise', 'expiree') AND score IS NOT NULL
-         LIMIT 1`,
-        [b.competition_id, b.membre_id],
-      )).rows[0];
-      if (!participation) throw httpError(409, 'Ce membre ne possède aucun résultat de quiz enregistré dans cette compétition.');
-    } else {
-      const equipe = (await q(
-        'SELECT id FROM competition_football_equipes WHERE competition_id = $1 AND id = $2',
-        [b.competition_id, b.equipe_id],
-      )).rows[0];
-      if (!equipe) throw httpError(404, 'Équipe introuvable dans cette compétition.');
-      const participation = (await q(
-        `SELECT id FROM competition_football_matchs
-         WHERE competition_id = $1 AND statut = 'valide'
-           AND (equipe_domicile_id = $2 OR equipe_exterieur_id = $2)
-         LIMIT 1`,
-        [b.competition_id, b.equipe_id],
-      )).rows[0];
-      if (!participation) throw httpError(409, 'Cette équipe ne possède aucune rencontre validée dans cette compétition.');
-    }
-
-    const row = await tx(async (db) => {
-      // Verrouille la saison et la compétition dans la même transaction
-      // que l'écriture : une archive ou une déshomologation concurrente
-      // ne peut pas passer entre le contrôle initial et l'insertion.
-      const contexteVerrouille = (await db.query(
-        `SELECT s.statut AS saison_statut, c.statut, c.statut_homologation,
-           c.compte_classement_national, c.discipline, c.mode_football
-         FROM competition_saisons s
-         JOIN competitions c ON c.saison_id = s.id
-         WHERE s.id = $1 AND c.id = $2
-         FOR UPDATE OF s, c`,
-        [saisonId, b.competition_id],
-      )).rows[0];
-      if (!contexteVerrouille) throw httpError(404, 'Compétition introuvable dans cette saison.');
-      if (contexteVerrouille.saison_statut === 'archivee') {
-        throw httpError(409, 'Cette saison est archivée : aucune décision de qualification ne peut être ajoutée.');
-      }
-      if (
-        contexteVerrouille.statut !== 'terminee'
-        || contexteVerrouille.statut_homologation !== 'homologuee'
-        || !contexteVerrouille.compte_classement_national
-        || contexteVerrouille.discipline !== competition.discipline
-        || (contexteVerrouille.discipline === 'football' && contexteVerrouille.mode_football !== 'competitif')
-      ) {
-        throw httpError(409, 'La compétition a changé d’état : vérifiez à nouveau son homologation avant la décision.');
-      }
-      const created = (await db.query(
-        `INSERT INTO competition_qualifications
-         (saison_id, competition_id, discipline, cible_type, membre_id, equipe_id, decision, motif, decide_par)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
-         RETURNING id, saison_id, competition_id, discipline, cible_type,
-           membre_id, equipe_id, decision, motif, decide_par, decide_le`,
-        [
-          saisonId, b.competition_id, competition.discipline, b.cible_type,
-          b.membre_id ?? null, b.equipe_id ?? null, b.decision, b.motif, req.user.sub,
-        ],
-      )).rows[0];
-      await audit(db, req, 'competition.qualification.' + b.decision, 'competition_qualifications', created.id, {
-        saison_id: saisonId,
-        competition_id: b.competition_id,
-        discipline: competition.discipline,
-        cible_type: b.cible_type,
-        membre_id: b.membre_id ?? null,
-        equipe_id: b.equipe_id ?? null,
-        motif: b.motif,
-      });
-      return created;
-    });
-    return reply.code(201).send(row);
-  });
 
   // Synthèse administrative des épreuves rattachées au Camp National.
   // Les inscriptions, paiements, badges et présences restent gérés par le module Événements.
@@ -607,22 +268,10 @@ export function registerCompetitionCoreRoutes(app, context) {
     await exigerNomination(req, 'competitions.lire', { evenementId: id, obligatoire: true });
     const epreuves = (await q(
       `SELECT c.id, c.saison_id, s.statut AS saison_statut,
-         c.titre, c.discipline, c.mode_football, c.statut, c.statut_homologation,
+         c.titre, c.discipline, c.statut, c.statut_homologation,
          c.date_debut, c.date_fin,
          (SELECT count(*)::int FROM competition_inscriptions i
-           WHERE i.competition_id = c.id AND i.statut = 'inscrit') AS participants_competition,
-         (SELECT count(*)::int FROM competition_quiz_tentatives t
-           WHERE t.competition_id = c.id AND t.statut = 'soumise' AND t.score IS NOT NULL) AS resultats_quiz_soumis,
-         (SELECT count(*)::int FROM competition_quiz_tentatives t
-           WHERE t.competition_id = c.id AND t.statut = 'en_cours') AS tentatives_quiz_en_cours,
-         (SELECT count(*)::int FROM competition_quiz_contestations cc
-           WHERE cc.competition_id = c.id AND cc.statut = 'en_attente') AS contestations_quiz_en_attente,
-         (SELECT count(*)::int FROM competition_football_matchs m
-           WHERE m.competition_id = c.id AND m.statut = 'valide') AS rencontres_validees,
-         (SELECT count(*)::int FROM competition_football_matchs m
-           WHERE m.competition_id = c.id AND m.statut <> 'valide') AS rencontres_non_resolues,
-         (SELECT count(*)::int FROM competition_qualifications q
-           WHERE q.competition_id = c.id) AS decisions_qualification
+           WHERE i.competition_id = c.id AND i.statut = 'inscrit') AS participants_competition
        FROM competitions c
        JOIN competition_saisons s ON s.id = c.saison_id
        WHERE c.evenement_id = $1 AND c.portee = 'activite'
@@ -634,12 +283,6 @@ export function registerCompetitionCoreRoutes(app, context) {
       homologues: epreuves.filter((e) => e.statut_homologation === 'homologuee').length,
       en_attente_homologation: epreuves.filter((e) => e.statut_homologation === 'en_attente').length,
       participants_competition: epreuves.reduce((total, e) => total + Number(e.participants_competition ?? 0), 0),
-      resultats_quiz_soumis: epreuves.reduce((total, e) => total + Number(e.resultats_quiz_soumis ?? 0), 0),
-      tentatives_quiz_en_cours: epreuves.reduce((total, e) => total + Number(e.tentatives_quiz_en_cours ?? 0), 0),
-      contestations_quiz_en_attente: epreuves.reduce((total, e) => total + Number(e.contestations_quiz_en_attente ?? 0), 0),
-      rencontres_validees: epreuves.reduce((total, e) => total + Number(e.rencontres_validees ?? 0), 0),
-      rencontres_non_resolues: epreuves.reduce((total, e) => total + Number(e.rencontres_non_resolues ?? 0), 0),
-      decisions_qualification: epreuves.reduce((total, e) => total + Number(e.decisions_qualification ?? 0), 0),
     };
     return { evenement, synthese, epreuves };
   });
@@ -745,13 +388,10 @@ export function registerCompetitionCoreRoutes(app, context) {
       titre: z.string().trim().min(3).max(160),
       description: z.string().max(10000).optional(),
       discipline: z.enum(['quiz_biblique', 'football', 'autre']),
-      mode_football: z.enum(['recreatif', 'competitif']).optional().nullable(),
       statut: z.enum(['brouillon', 'ouverte']).default('brouillon'),
       date_debut: z.string().datetime().optional().nullable(),
       date_fin: z.string().datetime().optional().nullable(),
     }).parse(req.body ?? {});
-    if (b.discipline !== 'football' && b.mode_football != null) throw httpError(400, 'Le mode football ne peut être défini que pour la discipline football.');
-    const modeFootball = b.discipline === 'football' ? (b.mode_football ?? 'competitif') : null;
     if (b.date_debut && b.date_fin && b.date_fin < b.date_debut) throw httpError(400, 'La fin doit être postérieure au début.');
     const delegation = (await q('SELECT id FROM competition_delegations WHERE id = $1 AND actif', [id])).rows[0];
     if (!delegation) throw httpError(404, 'Délégation introuvable.');
@@ -774,10 +414,10 @@ export function registerCompetitionCoreRoutes(app, context) {
         throw httpError(409, 'La saison vient d’être clôturée ou archivée. Aucune compétition ne peut y être créée.');
       }
       const created = (await db.query(
-        `INSERT INTO competitions (saison_id, titre, description, discipline, mode_football, portee, delegation_id, date_debut, date_fin, statut, cree_par)
-         VALUES ($1,$2,$3,$4,$5,'delegation',$6,$7,$8,$9,$10)
-         RETURNING id, saison_id, titre, description, discipline, mode_football, portee, delegation_id, statut, statut_homologation`,
-        [b.saison_id, b.titre, b.description ?? '', b.discipline, modeFootball, id, b.date_debut ?? null, b.date_fin ?? null, b.statut, req.user.sub],
+        `INSERT INTO competitions (saison_id, titre, description, discipline, portee, delegation_id, date_debut, date_fin, statut, cree_par)
+         VALUES ($1,$2,$3,$4,'delegation',$5,$6,$7,$8,$9)
+         RETURNING id, saison_id, titre, description, discipline, portee, delegation_id, statut, statut_homologation`,
+        [b.saison_id, b.titre, b.description ?? '', b.discipline, id, b.date_debut ?? null, b.date_fin ?? null, b.statut, req.user.sub],
       )).rows[0];
       await audit(db, req, 'competition.delegation.creee', 'competitions', created.id, { delegation_id: id, discipline: b.discipline });
       return created;
@@ -790,7 +430,6 @@ export function registerCompetitionCoreRoutes(app, context) {
     const b = z.object({ decision: z.enum(['homologuee', 'refusee']), motif: z.string().max(2000).optional() }).parse(req.body ?? {});
     const competition = await contexteCompetition(id);
     exigerSaisonModifiable(competition);
-    if (competition.discipline === 'football' && competition.mode_football === 'recreatif') throw httpError(409, 'Le football récréatif ne peut pas être homologué au classement national.');
     if (competition.statut_homologation !== 'en_attente') {
       throw httpError(409, 'Aucune demande d’homologation en attente pour cette compétition.');
     }
@@ -802,9 +441,8 @@ export function registerCompetitionCoreRoutes(app, context) {
       // Verrou optimiste : une seule décision nationale peut traiter la demande en attente.
       const updated = (await c.query(
         `UPDATE competitions SET statut_homologation = $2,
-           compte_classement_national = ($2 = 'homologuee' AND statut = 'terminee'),
            modifie_le = now() WHERE id = $1 AND statut_homologation = 'en_attente'
-         RETURNING id, statut, statut_homologation, compte_classement_national`,
+         RETURNING id, statut, statut_homologation`,
         [id, b.decision],
       )).rows[0];
       if (!updated) throw httpError(409, 'La demande d’homologation a déjà été traitée.');
@@ -818,4 +456,3 @@ export function registerCompetitionCoreRoutes(app, context) {
   });
 }
 
-}

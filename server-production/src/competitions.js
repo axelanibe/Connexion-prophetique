@@ -8,12 +8,6 @@ export const COMPETITION_PERMISSIONS = Object.freeze({
   modifier: 'competitions.modifier',
   inscrire: 'competitions.inscrire',
   homologuer: 'competitions.homologuer',
-  questionsGerer: 'competitions.questions.gerer',
-  questionsValider: 'competitions.questions.valider',
-  resultatsCorriger: 'competitions.resultats.corriger',
-  resultatsValider: 'competitions.resultats.valider',
-  classementPublier: 'competitions.classement.publier',
-  footballGerer: 'competitions.football.gerer',
   saisonGerer: 'competitions.saison.gerer',
 });
 
@@ -37,21 +31,6 @@ export function validerCompetition(input = {}) {
   if (input.date_fin != null && !dateIsoValide(input.date_fin)) return { ok: false, erreur: 'Date de fin invalide.' };
   if (input.date_debut && input.date_fin && input.date_fin < input.date_debut) return { ok: false, erreur: 'La fin doit être postérieure ou égale au début.' };
   return { ok: true, valeur: { titre, description: typeof input.description === 'string' ? input.description.trim() : '', discipline: input.discipline, statut, date_debut: input.date_debut ?? null, date_fin: input.date_fin ?? null } };
-}
-
-export function validerScoreMatch(input = {}) {
-  const domicile = input.score_domicile;
-  const exterieur = input.score_exterieur;
-  if (!Number.isInteger(domicile) || domicile < 0 || domicile > 99 || !Number.isInteger(exterieur) || exterieur < 0 || exterieur > 99) {
-    return { ok: false, erreur: 'Les scores doivent être des entiers de 0 à 99.' };
-  }
-  return { ok: true, valeur: { score_domicile: domicile, score_exterieur: exterieur } };
-}
-
-export function compteAuClassementNational(competition) {
-  return competition?.statut === 'terminee'
-    && competition?.statut_homologation === 'homologuee'
-    && competition?.compte_classement_national === true;
 }
 
 function dateIsoValide(value) {
