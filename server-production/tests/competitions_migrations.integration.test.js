@@ -15,6 +15,7 @@ const migrations = [
   path.join(dossier, '..', 'migrations', '20261205_competitions_phases_saison.sql'),
   path.join(dossier, '..', 'migrations', '20261206_competitions_football_modes.sql'),
   path.join(dossier, '..', 'migrations', '20261207_competitions_quiz_review.sql'),
+  path.join(dossier, '..', 'migrations', '20261208_competitions_football_recreatif_classement.sql'),
 ];
 
 test('Migrations Jeux & Compétitions : application, rejeu et intégrité PostgreSQL', {
@@ -111,6 +112,14 @@ test('Migrations Jeux & Compétitions : application, rejeu et intégrité Postgr
       ),
       /ck_competitions_football_recreatif_non_homologable/,
       'une rencontre récréative ne peut jamais être homologuée ni intégrée au palmarès national',
+    );
+    await assert.rejects(
+      client.query(
+        'UPDATE competitions SET compte_classement_national = true WHERE id = $1',
+        [recreatif],
+      ),
+      /ck_competitions_football_recreatif_non_homologable/,
+      'une rencontre récréative ne peut pas compter au palmarès national',
     );
 
     const equipeA = (await client.query(
