@@ -127,7 +127,7 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
     final afficherFootball = _discipline != 'quiz_biblique';
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Classements nationaux'),
+        title: const Text('Palmarès'),
         backgroundColor: Colors.white,
         foregroundColor: PaletteNouvelle.bleuNuit,
       ),
@@ -279,7 +279,9 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
     child: Text(texte, style: const TextStyle(color: Colors.black54)),
   );
 
-  Widget _enteteEpreuve(Map<String, dynamic> epreuve) => Column(
+  /// En-tête d'épreuve : titre, saison et délégation, plus
+  /// le nombre de participants au classement.
+  Widget _enteteEpreuve(Map<String, dynamic> epreuve, int participants) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(epreuve['titre']?.toString() ?? 'Compétition',
@@ -291,6 +293,7 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
           epreuve['saison'].toString(),
         if ((epreuve['delegation'] ?? '').toString().isNotEmpty)
           epreuve['delegation'].toString(),
+        '$participants participant(s)',
       ].join(' · '), style: const TextStyle(fontSize: 12, color: Colors.black54)),
     ],
   );
@@ -307,7 +310,7 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _enteteEpreuve(epreuve),
+          _enteteEpreuve(epreuve, lignes.length),
           const Divider(height: 22),
           if (lignes.isEmpty)
             const Text('Aucun résultat enregistré.')
@@ -344,7 +347,7 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _enteteEpreuve(epreuve),
+          _enteteEpreuve(epreuve, lignes.length),
           const Divider(height: 22),
           if (lignes.isEmpty)
             const Text('Aucun résultat homologué enregistré.')
