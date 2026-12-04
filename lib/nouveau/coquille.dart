@@ -181,7 +181,8 @@ class NouvelleCoquille extends StatefulWidget {
 /// État public, T11 : la racine pilote la navigation (retour à
 /// l'accueil depuis la bande Connexion, ouverture de la Bible
 /// depuis la Prière du jour, tuiles de l'accueil) par la clé.
-class NouvelleCoquilleState extends State<NouvelleCoquille> {
+class NouvelleCoquilleState extends State<NouvelleCoquille>
+    with WidgetsBindingObserver {
   int _onglet = 0;
   DestinationNouvelle? _destination;
   late final VeilleReseau _veille;
@@ -191,6 +192,38 @@ class NouvelleCoquilleState extends State<NouvelleCoquille> {
   /// 300 ms après sa fin.
   bool _boutonVisible = true;
   Timer? _minuteurBouton;
+
+  /// Minuteur de bascule horaire, lot E, 4 déc. 2026 : en
+  /// Automatique, le sombre effectif change à 7 h et 18 h
+  /// sans que le réglage change. Le minuteur reconstruit la
+  /// coquille à la prochaine bascule, puis se reprogramme.
+  /// Sans lui, le thème ne changeait qu'à la prochaine
+  /// navigation ou interaction.
+  Timer? _minuteurTheme;
+
+  void _programmerBasculeTheme() {
+    _minuteurTheme?.cancel();
+    if (reglageTheme.mode.value != ThemeMode.system) return;
+    final maintenant = DateTime.now();
+    _minuteurTheme = Timer(
+      _prochaineBascule(maintenant).difference(maintenant),
+      () {
+        if (!mounted) return;
+        setState(() {});
+        _programmerBasculeTheme();
+      },
+    );
+  }
+
+  static DateTime _prochaineBascule(DateTime maintenant) {
+    final sept =
+        DateTime(maintenant.year, maintenant.month, maintenant.day, 7);
+    final dixHuit =
+        DateTime(maintenant.year, maintenant.month, maintenant.day, 18);
+    if (maintenant.isBefore(sept)) return sept;
+    if (maintenant.isBefore(dixHuit)) return dixHuit;
+    return sept.add(const Duration(days: 1));
+  }
 
   /// Retour à l'accueil, quel que soit l'onglet ou la destination.
   void allerAccueil() {
@@ -223,14 +256,30 @@ class NouvelleCoquilleState extends State<NouvelleCoquille> {
     _veille = widget.veille ?? VeilleReseau.partage;
     _veille.enLigne.addListener(_surChangementLigne);
     _veille.demarrer();
+    WidgetsBinding.instance.addObserver(this);
+    reglageTheme.mode.addListener(_programmerBasculeTheme);
+    _programmerBasculeTheme();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    reglageTheme.mode.removeListener(_programmerBasculeTheme);
+    _minuteurTheme?.cancel();
     _minuteurBouton?.cancel();
     _veille.enLigne.removeListener(_surChangementLigne);
     unawaited(_veille.arreter());
     super.dispose();
+  }
+
+  /// Reprise de l'application : l'heure a pu passer une
+  /// bascule (7 h ou 18 h) pendant la pause, le thème
+  /// Automatique est réévalué, lot E, 4 déc. 2026.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      setState(() {});
+    }
   }
 
   /// Défilement : le bouton Assistant se cache dès que le
@@ -418,8 +467,10 @@ class NouvelleCoquilleState extends State<NouvelleCoquille> {
   /// tranche, et Structure, dont les couleurs suivent le thème
   /// depuis le calibrage. Librairie et Plus convertis le
   /// 3 déc. 2026, Plus aussi comme destination, depuis le
-  /// tiroir. Les autres écrans restent clairs, leurs couleurs
-  /// codées en dur ne suivent pas encore le thème.
+  /// tiroir. Galerie, Fonctions, Abonnement, présences,
+  /// démarches, documents, Jeux et camps convertis lot E,
+  /// 4 déc. 2026. Les autres écrans restent clairs, leurs
+  /// couleurs codées en dur ne suivent pas encore le thème.
   bool get _destinationConvertie {
     final destination = _destination;
     if (destination != null) {
@@ -428,7 +479,15 @@ class NouvelleCoquilleState extends State<NouvelleCoquille> {
           destination == DestinationNouvelle.opportunite ||
           destination == DestinationNouvelle.structure ||
           destination == DestinationNouvelle.messagerie ||
-          destination == DestinationNouvelle.plus;
+          destination == DestinationNouvelle.plus ||
+          destination == DestinationNouvelle.galerie ||
+          destination == DestinationNouvelle.fonctions ||
+          destination == DestinationNouvelle.abonnement ||
+          destination == DestinationNouvelle.presences ||
+          destination == DestinationNouvelle.demarche ||
+          destination == DestinationNouvelle.documents ||
+          destination == DestinationNouvelle.competitions ||
+          destination == DestinationNouvelle.camps;
     }
     final onglet = _onglets[_onglet];
     return onglet == DestinationNouvelle.accueil ||
@@ -608,11 +667,21 @@ class NouvelleCoquilleState extends State<NouvelleCoquille> {
                   child: corps,
                 ),
         ),
-        // Sur Parole vivante le bouton flottant Assistant est
-        // masqué : il recouvrirait le mini-lecteur, tranche T13.
-        // Ailleurs, il s'efface en fondu pendant le défilement
-        // et n'intercepte plus les touchers quand il est caché.
-        floatingActionButton: _pleinEcranParole || widget.boutonFlottant == null
+        // Le bouton flottant Assistant ne vit que sur
+        // l'accueil, sans destination ouverte : ailleurs il
+        // recouvrait le contenu, lignes du Plus, bouton
+        // Commencer du quiz, compte à rebours du camp.
+        // Une destination ouverte le masque, Messagerie
+        // comprise, où il doublonnait le bouton Nouvelle
+        // discussion, lot A, 4 déc. 2026. Sur Parole vivante
+        // il est masqué : il recouvrirait le mini-lecteur,
+        // tranche T13. Sur l'accueil, il s'efface en fondu
+        // pendant le défilement et n'intercepte plus les
+        // touchers quand il est caché.
+        floatingActionButton: _pleinEcranParole ||
+                widget.boutonFlottant == null ||
+                _onglet != 0 ||
+                _destination != null
             ? null
             : IgnorePointer(
                 key: const ValueKey('toucherBoutonAssistant'),

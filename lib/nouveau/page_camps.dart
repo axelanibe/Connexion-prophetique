@@ -392,12 +392,12 @@ class _PageCampsState extends State<PageCamps> {
     return ListView(
       padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
       children: [
-        const Text(
+        Text(
           'Camps',
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
-            color: PaletteNouvelle.bleuNuit,
+            color: CouleursTheme.encre(context),
           ),
         ),
         const SizedBox(height: 12),
@@ -448,8 +448,8 @@ class _TitreSection extends StatelessWidget {
       children: [
         Text(
           titre,
-          style: const TextStyle(
-            color: PaletteNouvelle.bleuNuit,
+          style: TextStyle(
+            color: CouleursTheme.encre(context),
             fontSize: 17,
             fontWeight: FontWeight.w800,
           ),
@@ -685,23 +685,23 @@ class _DetailCamp extends StatelessWidget {
         ],
         Text(
           a.titre,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
-            color: PaletteNouvelle.bleuNuit,
+            color: CouleursTheme.encre(context),
           ),
         ),
         const SizedBox(height: 8),
         Text(
           _ligneDatesLieu(a),
-          style: const TextStyle(color: Colors.grey, fontSize: 14),
+          style: TextStyle(color: CouleursTheme.doux(context), fontSize: 14),
         ),
         if (a.description.isNotEmpty) ...[
           const SizedBox(height: 12),
           Text(
             a.description,
-            style: const TextStyle(
-              color: PaletteNouvelle.bleuNuit,
+            style: TextStyle(
+              color: CouleursTheme.encre(context),
               fontSize: 15,
               height: 1.4,
             ),
@@ -722,7 +722,7 @@ class _DetailCamp extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             '${a.inscrits} inscrits · ${a.nombrePlaces} places',
-            style: const TextStyle(color: Colors.grey, fontSize: 14),
+            style: TextStyle(color: CouleursTheme.doux(context), fontSize: 14),
           ),
         ],
         const SizedBox(height: 20),
@@ -793,7 +793,7 @@ class _DetailCamp extends StatelessWidget {
             child: OutlinedButton.icon(
               onPressed: occupe ? null : onOffrir,
               style: OutlinedButton.styleFrom(
-                foregroundColor: PaletteNouvelle.bleuNuit,
+                foregroundColor: CouleursTheme.encre(context),
                 side: const BorderSide(
                   color: PaletteNouvelle.bleuNuit,
                 ),
@@ -811,7 +811,7 @@ class _DetailCamp extends StatelessWidget {
             child: OutlinedButton.icon(
               onPressed: onVoirProgramme,
               style: OutlinedButton.styleFrom(
-                foregroundColor: PaletteNouvelle.bleuNuit,
+                foregroundColor: CouleursTheme.encre(context),
                 side: const BorderSide(
                   color: PaletteNouvelle.bleuNuit,
                 ),

@@ -169,10 +169,10 @@ class _TitreSection extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(
         texte,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 16,
           fontWeight: FontWeight.w800,
-          color: PaletteNouvelle.bleuNuit,
+          color: CouleursTheme.encre(context),
         ),
       ),
     );
