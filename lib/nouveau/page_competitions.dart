@@ -330,7 +330,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                     modeFootball == 'recreatif'
                         ? tr('Les matchs récréatifs restent hors homologation et du classement national.')
                         : tr('Le football compétitif peut suivre le parcours de validation et d’homologation.'),
-                    style: const TextStyle(fontSize: 12, color: Colors.black54),
+                    style: TextStyle(fontSize: 12, color: CouleursTheme.doux(context)),
                   ),
                 ],
               ],
@@ -684,7 +684,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                     child: CircularProgressIndicator(),
                   ),
                   if (!chargement && erreur != null)
-                    Text(erreur!, style: const TextStyle(color: Colors.red)),
+                    Text(erreur!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   if (!chargement && erreur == null && decisions.isEmpty)
                     Padding(
                       padding: const EdgeInsets.all(20),
@@ -852,7 +852,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                           },
                         ),
                       if (chargement) const Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()),
-                      if (erreur != null) Text(erreur!, style: const TextStyle(color: Colors.red)),
+                      if (erreur != null) Text(erreur!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                       if (!chargement && candidats.isNotEmpty)
                         DropdownButtonFormField<String>(
                           value: candidatId, isExpanded: true,
@@ -960,7 +960,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
               const SizedBox(height: 8),
               Text(
                 tr('La phase indique l’avancement de la saison. Elle ne détermine pas automatiquement les qualifiés.'),
-                style: const TextStyle(fontSize: 12, color: Colors.black54),
+                style: TextStyle(fontSize: 12, color: CouleursTheme.doux(context)),
               ),
             ],
           ),
@@ -1199,10 +1199,10 @@ class _PageCompetitionsState extends State<PageCompetitions> {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       elevation: 0,
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0xFFE5E9F0)),
+        side: BorderSide(color: CouleursTheme.ligne(context)),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -1213,11 +1213,11 @@ class _PageCompetitionsState extends State<PageCompetitions> {
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            const Icon(Icons.emoji_events_outlined, color: Color(0xFFB47B17)),
+            Icon(Icons.emoji_events_outlined, color: CouleursTheme.orIcone(context)),
             const SizedBox(width: 8),
-            Expanded(child: Text(discipline, style: const TextStyle(
-              color: Color(0xFFB47B17), fontWeight: FontWeight.w700))),
-            Text(statut, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+            Expanded(child: Text(discipline, style: TextStyle(
+              color: CouleursTheme.orTexte(context), fontWeight: FontWeight.w700))),
+            Text(statut, style: TextStyle(fontSize: 12, color: CouleursTheme.doux(context))),
           ]),
           if (c['discipline'] == 'football') ...[
             const SizedBox(height: 4),
@@ -1230,22 +1230,22 @@ class _PageCompetitionsState extends State<PageCompetitions> {
           ],
           const SizedBox(height: 8),
           Text(c['titre']?.toString() ?? '',
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700,
-              color: PaletteNouvelle.bleuNuit)),
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700,
+              color: CouleursTheme.encre(context))),
           if ((c['description'] ?? '').toString().isNotEmpty) ...[
             const SizedBox(height: 5),
             Text(c['description'].toString()),
           ],
           if ((c['delegation'] ?? '').toString().isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text(c['delegation'].toString(), style: const TextStyle(color: Colors.black54)),
+            Text(c['delegation'].toString(), style: TextStyle(color: CouleursTheme.doux(context))),
           ],
           if (saison.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
               saisonArchivee ? '$saison · ${tr('Archivée')}' : saison,
               style: TextStyle(
-                color: saisonArchivee ? const Color(0xFF8A5A13) : Colors.black54,
+                color: saisonArchivee ? CouleursTheme.orTexte(context) : CouleursTheme.doux(context),
                 fontWeight: saisonArchivee ? FontWeight.w600 : FontWeight.normal,
               ),
             ),
