@@ -5,12 +5,33 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../i18n.dart';
+import 'carte_quiz.dart';
 import 'palette.dart';
 import 'page_detail_competition.dart';
 import 'page_classements_nationaux.dart';
 
 class PageCompetitions extends StatefulWidget {
-  const PageCompetitions({super.key});
+  const PageCompetitions({
+    super.key,
+    this.quiz,
+    this.onRepondre,
+    this.onQuestionSuivante,
+    this.onRecommencerQuiz,
+    this.quizEstAdmin = false,
+    this.onAjouterQuestionQuiz,
+    this.onGererQuestionsQuiz,
+  });
+
+  /// Quiz du jour de l'accueil, affiché dans l'onglet Jouer,
+  /// mêmes données et mêmes rappels que la page d'accueil.
+  final QuizAccueil? quiz;
+  final ValueChanged<int>? onRepondre;
+  final VoidCallback? onQuestionSuivante;
+  final VoidCallback? onRecommencerQuiz;
+  final bool quizEstAdmin;
+  final VoidCallback? onAjouterQuestionQuiz;
+  final VoidCallback? onGererQuestionsQuiz;
+
   @override
   State<PageCompetitions> createState() => _PageCompetitionsState();
 }
@@ -27,6 +48,15 @@ class _PageCompetitionsState extends State<PageCompetitions> {
   String? _saisonId;
   String? _discipline;
   String? _evenementId;
+
+  /// Onglet affiché : 0 Jouer, 1 Compétitions, 2 Classements.
+  var _onglet = 0;
+
+  /// Mes compétitions : épreuves où je suis inscrit, chargées
+  /// à la première ouverture de l'onglet Jouer, depuis les
+  /// inscriptions de chaque épreuve ouverte ou en cours.
+  var _mesCompetitions = <Map<String, dynamic>>[];
+  var _mesCompetitionsChargees = false;
 
   bool get _peutOrganiser =>
       api.role == 'admin_general' ||
@@ -107,6 +137,38 @@ class _PageCompetitionsState extends State<PageCompetitions> {
       if (!mounted) return;
       setState(() { _chargement = false; _erreur = true; });
     }
+  }
+
+  /// Mes compétitions : pour chaque épreuve ouverte ou en
+  /// cours déjà chargée, je regarde si mon matricule figure
+  /// dans ses inscriptions. Une épreuve illisible est
+  /// simplement ignorée, elle ne bloque pas les autres.
+  Future<void> _chargerMesCompetitions() async {
+    if (_mesCompetitionsChargees) return;
+    final moi = api.membreId;
+    if (moi == null) {
+      if (mounted) setState(() => _mesCompetitionsChargees = true);
+      return;
+    }
+    final miennes = <Map<String, dynamic>>[];
+    for (final c in _competitions) {
+      if (c['statut'] != 'ouverte' && c['statut'] != 'en_cours') continue;
+      final id = c['id']?.toString() ?? '';
+      if (id.isEmpty) continue;
+      try {
+        final inscrits = await api.fetchInscriptionsCompetition(id);
+        if (inscrits.any((i) => i['membre_id']?.toString() == moi)) {
+          miennes.add(c);
+        }
+      } catch (_) {
+        // Épreuve illisible : ignorée, pas bloquante.
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _mesCompetitions = miennes;
+      _mesCompetitionsChargees = true;
+    });
   }
 
   void _message(String texte) {
@@ -573,26 +635,90 @@ class _PageCompetitionsState extends State<PageCompetitions> {
     final nom = TextEditingController();
     final debut = TextEditingController();
     final fin = TextEditingController();
+    DateTime? dateDebut;
+    DateTime? dateFin;
+    String? erreurOrdre;
+    String formater(DateTime d) =>
+        '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
     final ok = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(tr('Nouvelle saison')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(controller: nom, decoration: InputDecoration(labelText: tr('Nom'))),
-            TextField(controller: debut, keyboardType: TextInputType.datetime,
-              decoration: InputDecoration(labelText: tr('Date de début (AAAA-MM-JJ)'))),
-            TextField(controller: fin, keyboardType: TextInputType.datetime,
-              decoration: InputDecoration(labelText: tr('Date de fin (AAAA-MM-JJ)'))),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(tr('Annuler'))),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(tr('Créer'))),
-        ],
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, actualiser) {
+          Future<void> choisirDate(bool estDebut) async {
+            final choisie = await showDatePicker(
+              context: dialogContext,
+              initialDate: (estDebut ? dateDebut : dateFin) ?? DateTime.now(),
+              firstDate: DateTime(2020),
+              lastDate: DateTime(2100),
+            );
+            if (choisie == null) return;
+            actualiser(() {
+              if (estDebut) {
+                dateDebut = choisie;
+                debut.text = formater(choisie);
+              } else {
+                dateFin = choisie;
+                fin.text = formater(choisie);
+              }
+              erreurOrdre = null;
+            });
+          }
+
+          Widget champDate({
+            required TextEditingController controleur,
+            required String libelle,
+            required bool estDebut,
+          }) {
+            return TextField(
+              controller: controleur,
+              readOnly: true,
+              onTap: () => choisirDate(estDebut),
+              decoration: InputDecoration(
+                labelText: libelle,
+                suffixIcon: const Icon(Icons.calendar_month_outlined),
+              ),
+            );
+          }
+
+          return AlertDialog(
+            title: Text(tr('Nouvelle saison')),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(controller: nom, decoration: InputDecoration(labelText: tr('Nom'))),
+                champDate(
+                  controleur: debut,
+                  libelle: tr('Date de début'),
+                  estDebut: true,
+                ),
+                champDate(
+                  controleur: fin,
+                  libelle: tr('Date de fin'),
+                  estDebut: false,
+                ),
+                if (erreurOrdre != null) ...[
+                  const SizedBox(height: 8),
+                  Text(erreurOrdre!, style: const TextStyle(color: Colors.red)),
+                ],
+              ],
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(tr('Annuler'))),
+              FilledButton(
+                onPressed: () {
+                  if (dateDebut != null && dateFin != null && dateFin!.isBefore(dateDebut!)) {
+                    actualiser(() {
+                      erreurOrdre = tr('La date de fin doit être après la date de début.');
+                    });
+                    return;
+                  }
+                  Navigator.pop(dialogContext, true);
+                },
+                child: Text(tr('Créer'))),
+            ],
+          );
+        },
       ),
     );
     if (ok == true && mounted) {
@@ -1039,146 +1165,503 @@ class _PageCompetitionsState extends State<PageCompetitions> {
   }
 
   @override
+  /// Onglet affiché : 0 Jouer, 1 Compétitions, 2 Classements.
+  /// L'administration ne vit plus dans ces onglets : elle est
+  /// dans la section Organiser, en bas de page, pour les
+  /// organisateurs et l'administration générale seulement.
   Widget build(BuildContext context) {
     return RefreshIndicator(
       onRefresh: _charger,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(tr('Jeux & Compétitions'),
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800,
-                  color: CouleursTheme.encre(context))),
-              const SizedBox(height: 4),
-              Wrap(
-                spacing: 2,
-                children: [
-              IconButton(
-                tooltip: tr('Classements nationaux'),
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => const PageClassementsNationaux(),
-                )),
-                icon: const Icon(Icons.leaderboard_outlined),
-              ),
-              if (_peutOrganiser)
-                IconButton(onPressed: _action ? null : _creerCompetition,
-                  tooltip: tr('Créer une compétition'),
-                  icon: const Icon(Icons.add_circle_outline)),
-              if (api.role == 'admin_general')
-                IconButton(onPressed: _action ? null : _gererDelegations,
-                  tooltip: tr('Gérer les délégations'),
-                  icon: const Icon(Icons.account_tree_outlined)),
-              if (api.role == 'admin_general')
-                IconButton(onPressed: _action ? null : _creerSaison,
-                  tooltip: tr('Créer une saison'),
-                  icon: const Icon(Icons.calendar_month_outlined)),
-              if (api.role == 'admin_general')
-                IconButton(onPressed: _action ? null : _changerPhaseSaison,
-                  tooltip: tr('Modifier la phase annuelle'),
-                  icon: const Icon(Icons.timeline_outlined)),
-              if (api.role == 'admin_general')
-                IconButton(onPressed: _action ? null : _consulterQualifications,
-                  tooltip: tr('Décisions de qualification'),
-                  icon: const Icon(Icons.fact_check_outlined)),
-              if (api.role == 'admin_general')
-                IconButton(onPressed: _action ? null : _creerDecisionQualification,
-                  tooltip: tr('Enregistrer une qualification'),
-                  icon: const Icon(Icons.playlist_add_check_circle_outlined)),
-              if (api.role == 'admin_general')
-                IconButton(onPressed: _action ? null : _archiverSaison,
-                  tooltip: tr('Archiver une saison'),
-                  icon: const Icon(Icons.archive_outlined)),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
+          Text(tr('Jeux & Compétitions'),
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800,
+              color: CouleursTheme.encre(context))),
+          const SizedBox(height: 4),
           Text(tr('Participe aux défis bibliques et aux compétitions de Connexion Prophétique.')),
           const SizedBox(height: 16),
-          if (_saisons.isNotEmpty)
-            DropdownButtonFormField<String?>(
-              value: _saisonId,
-              decoration: InputDecoration(labelText: tr('Toutes les saisons'),
-                border: const OutlineInputBorder()),
-              items: [
-                DropdownMenuItem<String?>(value: null, child: Text(tr('Toutes les saisons'))),
-                ..._saisons.map((s) => DropdownMenuItem<String?>(
-                  value: s['id'].toString(), child: Text('${s['nom'] ?? ''} · ${_libellePhaseSaison(s['phase']?.toString())}'),
-                )),
-              ],
-              onChanged: (v) { setState(() => _saisonId = v); _charger(); },
-            ),
-          const SizedBox(height: 10),
-          if (_evenementsLies.isNotEmpty || _evenementId != null) ...[
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String?>(
-              value: _evenementId,
-              decoration: InputDecoration(
-                labelText: tr('Épreuves liées à un événement'),
-                border: const OutlineInputBorder(),
-              ),
-              items: [
-                DropdownMenuItem<String?>(
-                  value: null,
-                  child: Text(tr('Tous les événements')),
-                ),
-                ..._evenementsLies.map((evenement) => DropdownMenuItem<String?>(
-                  value: evenement['id'],
-                  child: Text(evenement['nom'] ?? ''),
-                )),
-              ],
-              onChanged: (v) {
-                setState(() => _evenementId = v);
-                _charger();
-              },
-            ),
-          ],
-          if (_evenementId != null &&
-              _peutOrganiser &&
-              _campsNationaux.any(
-                (camp) => camp['id']?.toString() == _evenementId,
-              )) ...[
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                onPressed: _action ? null : _afficherSyntheseCampNational,
-                icon: const Icon(Icons.assessment_outlined),
-                label: Text(tr('Voir la synthèse du Camp National')),
-              ),
-            ),
-          ],
-          const SizedBox(height: 10),
-          DropdownButtonFormField<String?>(
-            value: _discipline,
-            decoration: InputDecoration(labelText: tr('Toutes les disciplines'),
-              border: const OutlineInputBorder()),
-            items: [
-              DropdownMenuItem<String?>(value: null, child: Text(tr('Toutes les disciplines'))),
-              DropdownMenuItem<String?>(value: 'quiz_biblique', child: Text(tr('Quiz biblique'))),
-              DropdownMenuItem<String?>(value: 'football', child: Text(tr('Football'))),
-              DropdownMenuItem<String?>(value: 'autre', child: Text(tr('Autre'))),
+          SegmentedButton<int>(
+            segments: [
+              ButtonSegment(value: 0, label: Text(tr('Jouer'))),
+              ButtonSegment(value: 1, label: Text(tr('Compétitions'))),
+              ButtonSegment(value: 2, label: Text(tr('Classements'))),
             ],
-            onChanged: (v) { setState(() => _discipline = v); _charger(); },
+            selected: {_onglet},
+            onSelectionChanged: (v) {
+              setState(() => _onglet = v.first);
+              if (_onglet == 0) _chargerMesCompetitions();
+              if (_onglet == 2) _chargerMesResultats();
+            },
           ),
           const SizedBox(height: 16),
-          if (_chargement) const Center(child: Padding(
-            padding: EdgeInsets.all(28), child: CircularProgressIndicator())),
-          if (_erreur) Center(child: Column(children: [
-            Text(tr('Impossible de charger les compétitions.')),
-            TextButton(onPressed: _charger, child: Text(tr('Réessayer'))),
-          ])),
-          if (!_chargement && !_erreur && _competitions.isEmpty)
-            Padding(padding: const EdgeInsets.all(24),
-              child: Text(tr('Aucune compétition publiée pour le moment.'),
-                textAlign: TextAlign.center)),
-          if (!_chargement && !_erreur)
-            for (final c in _competitions) _carteCompetition(c),
+          if (_onglet == 0) ..._contenuJouer(),
+          if (_onglet == 1) ..._contenuCompetitions(),
+          if (_onglet == 2) ..._contenuClassements(),
+          if (_organisateurVisible) ..._sectionOrganiser(),
         ],
       ),
     );
+  }
+
+  bool get _organisateurVisible =>
+      _peutOrganiser || api.role == 'admin_general';
+
+  /// Onglet Jouer : le thème biblique du jour en héros, puis
+  /// les cartes d'activité Solo et En équipe, puis mes
+  /// compétitions avec leur état. Le Grand Quiz n'existe pas
+  /// encore dans l'application (PR 28, non fusionnée) : il
+  /// n'apparaît pas ici, aucune entrée fictive.
+  List<Widget> _contenuJouer() {
+    final quiz = widget.quiz;
+    final miennes = _mesCompetitions;
+    final enEquipe =
+        miennes.where((c) => c['discipline'] == 'football').toList();
+    return [
+      if (quiz != null) ...[
+        _herosThemeDuJour(quiz.personnage),
+        const SizedBox(height: 12),
+        _titreSection(tr('Solo')),
+        const SizedBox(height: 8),
+        CarteQuizAccueil(
+          quiz: quiz,
+          onRepondre: widget.onRepondre,
+          onQuestionSuivante: widget.onQuestionSuivante,
+          onRecommencer: widget.onRecommencerQuiz,
+          estAdmin: widget.quizEstAdmin,
+          onAjouterQuestion: widget.onAjouterQuestionQuiz,
+          onGererQuestions: widget.onGererQuestionsQuiz,
+        ),
+        const SizedBox(height: 16),
+      ],
+      _titreSection(tr('En équipe')),
+      const SizedBox(height: 8),
+      if (_chargement)
+        const Center(child: Padding(
+          padding: EdgeInsets.all(28), child: CircularProgressIndicator()))
+      else if (_erreur)
+        Center(child: Column(children: [
+          Text(tr('Impossible de charger les compétitions.')),
+          TextButton(onPressed: _charger, child: Text(tr('Réessayer'))),
+        ]))
+      else if (enEquipe.isEmpty)
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(tr('Aucune compétition en équipe pour le moment.')),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () {
+                  setState(() {
+                    _onglet = 1;
+                    _discipline = 'football';
+                  });
+                  _charger();
+                },
+                icon: const Icon(Icons.sports_soccer_outlined),
+                label: Text(tr('Voir les compétitions de football')),
+              ),
+            ],
+          ),
+        )
+      else
+        for (final c in enEquipe) _carteCompetition(c),
+      const SizedBox(height: 16),
+      _titreSection(tr('Mes compétitions')),
+      const SizedBox(height: 8),
+      if (_chargement)
+        const Center(child: Padding(
+          padding: EdgeInsets.all(28), child: CircularProgressIndicator()))
+      else if (_erreur)
+        Center(child: Column(children: [
+          Text(tr('Impossible de charger les compétitions.')),
+          TextButton(onPressed: _charger, child: Text(tr('Réessayer'))),
+        ]))
+      else if (miennes.isEmpty)
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(tr('Vous n’êtes inscrit à aucune compétition pour le moment.')),
+        )
+      else
+        for (final c in miennes) _carteCompetition(c),
+    ];
+  }
+
+  /// Héros du thème du jour : le personnage du quiz du jour,
+  /// fil conducteur de l'onglet Jouer. Aucun thème inventé :
+  /// il vient du quiz, rien d'autre.
+  Widget _herosThemeDuJour(String personnage) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: PaletteNouvelle.bleuNuit,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr('Thème du jour'),
+            style: TextStyle(
+              color: PaletteNouvelle.or,
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 3,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            personnage,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _titreSection(String titre) => Text(
+        titre,
+        style: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w800,
+          color: CouleursTheme.encre(context),
+        ),
+      );
+
+  /// Onglet Compétitions : les 3 filtres sur une seule
+  /// rangée, puis la liste des épreuves avec inscription et
+  /// Participer, comme avant.
+  List<Widget> _contenuCompetitions() {
+    final filtres = <Widget>[];
+    if (_saisons.isNotEmpty) {
+      filtres.add(Expanded(
+        child: DropdownButtonFormField<String?>(
+          value: _saisonId,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: tr('Toutes les saisons'),
+            border: const OutlineInputBorder()),
+          items: [
+            DropdownMenuItem<String?>(value: null, child: Text(tr('Toutes les saisons'))),
+            ..._saisons.map((s) => DropdownMenuItem<String?>(
+              value: s['id'].toString(), child: Text('${s['nom'] ?? ''} · ${_libellePhaseSaison(s['phase']?.toString())}'),
+            )),
+          ],
+          onChanged: (v) { setState(() => _saisonId = v); _charger(); },
+        ),
+      ));
+    }
+    if (_evenementsLies.isNotEmpty || _evenementId != null) {
+      filtres.add(Expanded(
+        child: DropdownButtonFormField<String?>(
+          value: _evenementId,
+          isExpanded: true,
+          decoration: InputDecoration(
+            labelText: tr('Événement'),
+            border: const OutlineInputBorder(),
+          ),
+          items: [
+            DropdownMenuItem<String?>(
+              value: null,
+              child: Text(tr('Tous les événements')),
+            ),
+            ..._evenementsLies.map((evenement) => DropdownMenuItem<String?>(
+              value: evenement['id'],
+              child: Text(evenement['nom'] ?? ''),
+            )),
+          ],
+          onChanged: (v) {
+            setState(() => _evenementId = v);
+            _charger();
+          },
+        ),
+      ));
+    }
+    filtres.add(Expanded(
+      child: DropdownButtonFormField<String?>(
+        value: _discipline,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: tr('Toutes les disciplines'),
+          border: const OutlineInputBorder()),
+        items: [
+          DropdownMenuItem<String?>(value: null, child: Text(tr('Toutes les disciplines'))),
+          DropdownMenuItem<String?>(value: 'quiz_biblique', child: Text(tr('Quiz biblique'))),
+          DropdownMenuItem<String?>(value: 'football', child: Text(tr('Football'))),
+          DropdownMenuItem<String?>(value: 'autre', child: Text(tr('Autre'))),
+        ],
+        onChanged: (v) { setState(() => _discipline = v); _charger(); },
+      ),
+    ));
+    return [
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < filtres.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            filtres[i],
+          ],
+        ],
+      ),
+      if (_evenementId != null &&
+          _peutOrganiser &&
+          _campsNationaux.any(
+            (camp) => camp['id']?.toString() == _evenementId,
+          )) ...[
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            onPressed: _action ? null : _afficherSyntheseCampNational,
+            icon: const Icon(Icons.assessment_outlined),
+            label: Text(tr('Voir la synthèse du Camp National')),
+          ),
+        ),
+      ],
+      const SizedBox(height: 16),
+      if (_chargement) const Center(child: Padding(
+        padding: EdgeInsets.all(28), child: CircularProgressIndicator())),
+      if (_erreur) Center(child: Column(children: [
+        Text(tr('Impossible de charger les compétitions.')),
+        TextButton(onPressed: _charger, child: Text(tr('Réessayer'))),
+      ])),
+      if (!_chargement && !_erreur && _competitions.isEmpty)
+        Padding(padding: const EdgeInsets.all(24),
+          child: Text(tr('Aucune compétition publiée pour le moment.'),
+            textAlign: TextAlign.center)),
+      if (!_chargement && !_erreur)
+        for (final c in _competitions) _carteCompetition(c),
+    ];
+  }
+
+  /// Onglet Classements : le Palmarès national, mes
+  /// résultats, et un seul point d'entrée Qualifications.
+  List<Widget> _contenuClassements() {
+    return [
+      _titreSection(tr('Palmarès')),
+      const SizedBox(height: 8),
+      Card(
+        margin: EdgeInsets.zero,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: Color(0xFFE5E9F0)),
+        ),
+        child: ListTile(
+          leading: const Icon(Icons.leaderboard_outlined, color: Color(0xFFB47B17)),
+          title: Text(tr('Palmarès')),
+          subtitle: Text(tr('Palmarès officiel des compétitions terminées et homologuées.')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => const PageClassementsNationaux(),
+          )),
+        ),
+      ),
+      const SizedBox(height: 16),
+      _titreSection(tr('Mes résultats')),
+      const SizedBox(height: 8),
+      if (_mesResultats.isEmpty)
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(tr('Aucun résultat enregistré pour le moment.')),
+        )
+      else
+        for (final r in _mesResultats)
+          Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: const BorderSide(color: Color(0xFFE5E9F0)),
+            ),
+            child: ListTile(
+              title: Text(r['titre']?.toString() ?? ''),
+              subtitle: Text(r['statut']?.toString() ?? ''),
+              trailing: Text(
+                '${r['score'] ?? '—'} / ${r['total'] ?? '—'}',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              onTap: () {
+                final competition = _competitions.firstWhere(
+                  (c) => c['id']?.toString() == r['competition_id']?.toString(),
+                  orElse: () => <String, dynamic>{},
+                );
+                if (competition.isEmpty) return;
+                Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => PageDetailCompetition(competition: competition),
+                ));
+              },
+            ),
+          ),
+      if (api.role == 'admin_general') ...[
+        const SizedBox(height: 16),
+        _titreSection(tr('Qualifications')),
+        const SizedBox(height: 8),
+        Card(
+          margin: EdgeInsets.zero,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: Color(0xFFE5E9F0)),
+          ),
+          child: ListTile(
+            leading: const Icon(Icons.fact_check_outlined, color: Color(0xFFB47B17)),
+            title: Text(tr('Qualifications')),
+            subtitle: Text(tr('Voir les décisions ou en enregistrer une.')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: _choisirQualification,
+          ),
+        ),
+      ],
+    ];
+  }
+
+  /// Mes résultats : mes tentatives de quiz dans mes
+  /// compétitions, score et total, avec le statut.
+  var _mesResultats = <Map<String, dynamic>>[];
+  var _mesResultatsCharges = false;
+
+  Future<void> _chargerMesResultats() async {
+    if (_mesResultatsCharges) return;
+    await _chargerMesCompetitions();
+    final resultats = <Map<String, dynamic>>[];
+    for (final c in _mesCompetitions) {
+      if (c['discipline'] != 'quiz_biblique') continue;
+      final id = c['id']?.toString() ?? '';
+      if (id.isEmpty) continue;
+      try {
+        final tentatives = await api.fetchMesTentativesQuiz(id);
+        for (final t in tentatives) {
+          resultats.add({
+            'competition_id': id,
+            'titre': c['titre']?.toString() ?? '',
+            'score': t['score'],
+            'total': t['total'],
+            'statut': t['statut']?.toString() ?? '',
+          });
+        }
+      } catch (_) {
+        // Compétition illisible : ignorée, pas bloquante.
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _mesResultats = resultats;
+      _mesResultatsCharges = true;
+    });
+  }
+
+  /// Un seul point d'entrée Qualifications : voir les
+  /// décisions, ou en enregistrer une. Remplace les deux
+  /// boutons icônes quasi identiques de l'ancienne page.
+  Future<void> _choisirQualification() async {
+    if (api.role != 'admin_general') return;
+    final choix = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(tr('Qualifications')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.fact_check_outlined),
+              title: Text(tr('Voir les décisions')),
+              onTap: () => Navigator.pop(dialogContext, 'voir'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.playlist_add_check_circle_outlined),
+              title: Text(tr('Enregistrer une qualification')),
+              onTap: () => Navigator.pop(dialogContext, 'enregistrer'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(tr('Annuler')),
+          ),
+        ],
+      ),
+    );
+    if (choix == 'voir') {
+      await _consulterQualifications();
+    } else if (choix == 'enregistrer') {
+      await _creerDecisionQualification();
+    }
+  }
+
+  /// Section Organiser, à part, pour les organisateurs et
+  /// l'administration générale seulement : six entrées
+  /// libellées, plus d'icônes seules sans libellé.
+  List<Widget> _sectionOrganiser() {
+    Widget entree({
+      required IconData icone,
+      required String libelle,
+      required VoidCallback? action,
+    }) {
+      return Card(
+        margin: const EdgeInsets.only(bottom: 8),
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: Color(0xFFE5E9F0)),
+        ),
+        child: ListTile(
+          leading: Icon(icone, color: const Color(0xFFB47B17)),
+          title: Text(libelle),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: action,
+        ),
+      );
+    }
+
+    final admin = api.role == 'admin_general';
+    return [
+      const SizedBox(height: 24),
+      _titreSection(tr('Organiser')),
+      const SizedBox(height: 8),
+      if (_peutOrganiser)
+        entree(
+          icone: Icons.add_circle_outline,
+          libelle: tr('Créer une compétition'),
+          action: _action ? null : _creerCompetition,
+        ),
+      if (admin)
+        entree(
+          icone: Icons.calendar_month_outlined,
+          libelle: tr('Créer une saison'),
+          action: _action ? null : _creerSaison,
+        ),
+      if (admin)
+        entree(
+          icone: Icons.timeline_outlined,
+          libelle: tr('Modifier la phase annuelle'),
+          action: _action ? null : _changerPhaseSaison,
+        ),
+      if (admin)
+        entree(
+          icone: Icons.account_tree_outlined,
+          libelle: tr('Gérer les délégations'),
+          action: _action ? null : _gererDelegations,
+        ),
+      if (admin)
+        entree(
+          icone: Icons.fact_check_outlined,
+          libelle: tr('Qualifications'),
+          action: _action ? null : _choisirQualification,
+        ),
+      if (admin)
+        entree(
+          icone: Icons.archive_outlined,
+          libelle: tr('Archiver une saison'),
+          action: _action ? null : _archiverSaison,
+        ),
+    ];
   }
 
   Widget _carteCompetition(Map<String, dynamic> c) {

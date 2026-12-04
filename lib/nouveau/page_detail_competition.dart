@@ -32,6 +32,17 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
   bool _peutGerer = false;
   Map<String, dynamic> _competition = {};
 
+  /// Onglet du détail : 0 Jouer, 1 Résultats, 2 Gérer.
+  /// Gérer n'existe que pour le gestionnaire.
+  int _ongletDetail = 0;
+
+  /// Mon équipe de football, trouvée en cherchant mon
+  /// matricule dans les effectifs. Nulle si je ne suis
+  /// dans aucune équipe de cette compétition.
+  Map<String, dynamic>? _monEquipe;
+  List<Map<String, dynamic>> _monEffectif = [];
+  bool _monEquipeCherchee = false;
+
   String get _id => widget.competition['id'].toString();
   bool get _quiz => widget.competition['discipline'] == 'quiz_biblique';
   bool get _football => widget.competition['discipline'] == 'football';
@@ -106,6 +117,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
           _matchs = resultats[1];
           _classement = resultats[2];
         });
+        await _chargerMonEquipe();
       }
     } catch (e) {
       if (mounted) setState(() => _erreur =
@@ -113,6 +125,86 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     } finally {
       if (mounted) setState(() => _chargement = false);
     }
+  }
+
+  /// Cherche mon équipe : l'équipe dont l'effectif
+  /// contient mon matricule. Une seule requête par équipe,
+  /// tolérante aux erreurs : si la recherche échoue, la
+  /// carte Mon équipe n'apparaît simplement pas.
+  Future<void> _chargerMonEquipe() async {
+    if (_monEquipeCherchee || _equipes.isEmpty) return;
+    _monEquipeCherchee = true;
+    final moi = api.membreId;
+    if (moi == null) return;
+    for (final equipe in _equipes) {
+      final equipeId = equipe['id']?.toString() ?? '';
+      if (equipeId.isEmpty) continue;
+      try {
+        final joueurs = await api.fetchJoueursEquipeFootball(_id, equipeId);
+        if (joueurs.any((j) => j['membre_id']?.toString() == moi)) {
+          if (!mounted) return;
+          setState(() {
+            _monEquipe = equipe;
+            _monEffectif = joueurs;
+          });
+          return;
+        }
+      } catch (_) {
+        // Équipe illisible : on passe à la suivante.
+      }
+    }
+  }
+
+  /// Carte Mon équipe : composition et saisie du résultat
+  /// pour le prochain match de mon équipe qui attend un
+  /// score, pour le gestionnaire seulement.
+  Widget _carteMonEquipe() {
+    final equipe = _monEquipe;
+    if (equipe == null) return const SizedBox.shrink();
+    final prochain = _matchs.where((m) {
+      final domicile = m['equipe_domicile_id']?.toString() == equipe['id']?.toString();
+      final exterieur = m['equipe_exterieur_id']?.toString() == equipe['id']?.toString();
+      return (domicile || exterieur) &&
+          ['planifie', 'conteste'].contains(m['statut']);
+    }).toList();
+    return Card(
+      elevation: 0,
+      color: const Color(0xFFFFF7E8),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFFEAD9A0)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _sectionTitre('Mon équipe'),
+          Text(equipe['nom']?.toString() ?? '',
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          if (_monEffectif.isEmpty)
+            const Text('Composition non renseignée.')
+          else
+            for (final joueur in _monEffectif)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Text(
+                  '${joueur['numero']?.toString() ?? '—'} · ${joueur['nom_complet']?.toString() ?? ''}${(joueur['poste'] ?? '').toString().isNotEmpty ? ' · ${joueur['poste']}' : ''}',
+                ),
+              ),
+          if (_peutGerer && prochain.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: _action ? null : () => _saisirScoreFootball(prochain.first),
+                icon: const Icon(Icons.edit_note),
+                label: const Text('Saisir le résultat'),
+              ),
+            ),
+          ],
+        ]),
+      ),
+    );
   }
 
   void _message(String message) {
@@ -195,19 +287,28 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     }
   }
 
-  Widget _contenuInscriptions() {
+  /// Bouton d'inscription, héros de l'onglet Jouer.
+  Widget _inscrireBouton() {
     final ouverte = _competition['statut']?.toString() == 'ouverte';
+    if (!ouverte) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SizedBox(
+        width: double.infinity,
+        height: 52,
+        child: FilledButton.tonalIcon(
+          onPressed: _action ? null : _inscrire,
+          icon: const Icon(Icons.how_to_reg_outlined),
+          label: const Text('S’inscrire'),
+        ),
+      ),
+    );
+  }
+
+  /// Liste des inscrits, dans l'onglet Résultats.
+  Widget _listeInscriptions() {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _sectionTitre('Inscriptions (${_inscriptions.length})'),
-      if (ouverte)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: FilledButton.tonalIcon(
-            onPressed: _action ? null : _inscrire,
-            icon: const Icon(Icons.how_to_reg_outlined),
-            label: const Text('S’inscrire'),
-          ),
-        ),
       if (_inscriptions.isEmpty)
         const Text('Aucune inscription pour le moment.'),
       for (final inscription in _inscriptions)
@@ -223,6 +324,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
   @override
   Widget build(BuildContext context) {
     final titre = widget.competition['titre']?.toString() ?? 'Compétition';
+    final gerer = _peutGerer;
     return Scaffold(
       appBar: AppBar(
         title: Text(titre, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -247,9 +349,48 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
               Text(_erreur!, style: const TextStyle(color: Colors.red)),
               TextButton(onPressed: _charger, child: const Text('Réessayer')),
             ],
-            if (!_chargement && _erreur == null && _quiz) _contenuQuiz(),
-            if (!_chargement && _erreur == null) _contenuInscriptions(),
-            if (!_chargement && _erreur == null && _football) _contenuFootball(),
+            if (!_chargement && _erreur == null) ...[
+              SegmentedButton<int>(
+                segments: [
+                  const ButtonSegment(value: 0, label: Text('Jouer')),
+                  const ButtonSegment(value: 1, label: Text('Résultats')),
+                  if (gerer)
+                    const ButtonSegment(value: 2, label: Text('Gérer')),
+                ],
+                selected: {_ongletDetail},
+                onSelectionChanged: (v) =>
+                    setState(() => _ongletDetail = v.first),
+              ),
+              const SizedBox(height: 16),
+              if (_ongletDetail == 0) ...[
+                _inscrireBouton(),
+                if (_quiz) ...[
+                  _sectionTitre('Épreuve Quiz'),
+                  const SizedBox(height: 8),
+                  _quizJouer(),
+                ],
+                if (_quiz && _football) const SizedBox(height: 18),
+                if (_football) ...[
+                  _sectionTitre('Épreuve Football'),
+                  const SizedBox(height: 8),
+                  _footballJouer(),
+                ],
+                if (!_quiz && !_football)
+                  const Text('Cette compétition n’a pas de mode de jeu.'),
+              ],
+              if (_ongletDetail == 1) ...[
+                if (_quiz) _quizResultats(),
+                if (_quiz && _football) const SizedBox(height: 18),
+                if (_football) _footballResultats(),
+                const SizedBox(height: 18),
+                _listeInscriptions(),
+              ],
+              if (_ongletDetail == 2 && gerer) ...[
+                if (_quiz) _quizGerer(),
+                if (_quiz && _football) const SizedBox(height: 18),
+                if (_football) _footballGerer(),
+              ],
+            ],
           ],
         ),
       ),
@@ -593,134 +734,9 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     }
   }
 
-  Widget _contenuQuiz() {
-    if (_tentative == null) {
+  Widget _quizJouer() {
+    if (_tentative != null) {
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _sectionTitre('Questionnaire'),
-        Text('${_questions.length} question(s) publiée(s).'),
-        const SizedBox(height: 12),
-        if (_questions.isEmpty)
-          const Text('Le questionnaire n’est pas encore publié.')
-        else
-          FilledButton.icon(
-            onPressed: _action ? null : _demarrerQuiz,
-            icon: const Icon(Icons.play_arrow_rounded),
-            label: const Text('Commencer le quiz'),
-          ),
-        if (_peutGerer) ...[
-          const SizedBox(height: 20),
-          _sectionTitre('Administration du questionnaire'),
-          if (!_questionsVerrouillees)
-            FilledButton.tonalIcon(
-              onPressed: _action ? null : _ajouterQuestionQuiz,
-              icon: const Icon(Icons.add), label: const Text('Ajouter une question'),
-            )
-          else
-            const Text('Questionnaire verrouillé : une tentative a déjà commencé. Les questions ne peuvent plus être modifiées.'),
-          for (final q in _questionsAdmin)
-            Card(
-              elevation: 0,
-              margin: const EdgeInsets.only(top: 6, bottom: 6),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(q['enonce']?.toString() ?? ''),
-                      subtitle: Text(
-                        '${q['type'] ?? 'qcm'} · ${q['points'] ?? 1} point(s) · Réponse : ${q['reponse_correcte'] ?? q['reponses_acceptees'] ?? ''}',
-                      ),
-                      value: q['publiee'] == true,
-                      onChanged: _action || _questionsVerrouillees ? null : (v) => _publierQuestion(q, v),
-                    ),
-                    if (!_questionsVerrouillees)
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          TextButton.icon(
-                            onPressed: _action ? null : () => _ajouterQuestionQuiz(q),
-                            icon: const Icon(Icons.edit_outlined),
-                            label: const Text('Modifier'),
-                          ),
-                          TextButton.icon(
-                            onPressed: _action ? null : () => _supprimerQuestionQuiz(q),
-                            icon: const Icon(Icons.delete_outline),
-                            label: const Text('Supprimer'),
-                          ),
-                        ],
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          const SizedBox(height: 18),
-          _sectionTitre('Résultats et contestations'),
-          if (_tentativesQuiz.isEmpty)
-            const Text('Aucune tentative enregistrée.')
-          else
-            for (final tentative in _tentativesQuiz)
-              Card(
-                elevation: 0,
-                margin: const EdgeInsets.only(top: 6, bottom: 6),
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(tentative['nom_complet']?.toString() ?? 'Participant',
-                      style: const TextStyle(fontWeight: FontWeight.w700)),
-                    Text('Statut : ${tentative['statut']} · Score : ${tentative['score'] ?? '—'} / ${tentative['total'] ?? '—'}'),
-                    if (tentative['motif_contestation'] != null)
-                      Text('Motif : ${tentative['motif_contestation']}'),
-                    if (tentative['statut_contestation'] == 'en_attente')
-                      const Text('Contestation en attente de décision.',
-                        style: TextStyle(color: Colors.deepOrange)),
-                    if (tentative['statut_contestation'] == 'en_attente')
-                      Wrap(alignment: WrapAlignment.end, children: [
-                        TextButton(
-                          onPressed: _action ? null : () => _traiterContestationQuiz(tentative, 'refusee'),
-                          child: const Text('Refuser'),
-                        ),
-                        FilledButton.tonal(
-                          onPressed: _action ? null : () => _traiterContestationQuiz(tentative, 'acceptee'),
-                          child: const Text('Accepter et corriger'),
-                        ),
-                      ]),
-                  ]),
-                ),
-              ),
-        ],
-        if (!_peutGerer && _tentativesQuiz.isNotEmpty) ...[
-          const SizedBox(height: 20),
-          _sectionTitre('Mes résultats'),
-          for (final tentative in _tentativesQuiz)
-            Card(
-              elevation: 0,
-              child: ListTile(
-                title: Text('Score : ${tentative['score'] ?? '—'} / ${tentative['total'] ?? '—'}'),
-                subtitle: Text(tentative['statut_contestation'] == 'en_attente'
-                    ? 'Vérification en attente'
-                    : tentative['statut_contestation'] == 'acceptee'
-                        ? 'Résultat corrigé'
-                        : tentative['statut_contestation'] == 'refusee'
-                            ? 'Contestation refusée'
-                            : 'Tentative ${tentative['statut']}'),
-                trailing: tentative['statut'] == 'soumise' && tentative['statut_contestation'] == null
-                    ? IconButton(
-                        tooltip: 'Contester le résultat',
-                        onPressed: _action ? null : () => _contesterResultatQuiz(tentative),
-                        icon: const Icon(Icons.flag_outlined),
-                      )
-                    : null,
-              ),
-            ),
-        ],
-        const SizedBox(height: 8),
-        const Text('Le chronomètre et la correction sont gérés par le serveur.',
-          style: TextStyle(color: Colors.black54, fontSize: 12)),
-      ]);
-    }
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _sectionTitre('Votre questionnaire'),
       Text('Répondez à chaque question, puis envoyez vos réponses.'),
       const SizedBox(height: 12),
@@ -733,9 +749,144 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
         icon: const Icon(Icons.send_rounded),
         label: const Text('Soumettre mes réponses'),
       ),
+      ]);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _sectionTitre('Questionnaire'),
+      Text('${_questions.length} question(s) publiée(s).'),
+      const SizedBox(height: 12),
+      if (_questions.isEmpty)
+        const Text('Le questionnaire n’est pas encore publié.')
+      else
+        FilledButton.icon(
+          onPressed: _action ? null : _demarrerQuiz,
+          icon: const Icon(Icons.play_arrow_rounded),
+          label: const Text('Commencer le quiz'),
+        ),
     ]);
   }
 
+  Widget _quizResultats() {
+    if (_peutGerer) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _sectionTitre('Résultats et contestations'),
+      if (_tentativesQuiz.isEmpty)
+        const Text('Aucune tentative enregistrée.')
+      else
+        for (final tentative in _tentativesQuiz)
+          Card(
+            elevation: 0,
+            margin: const EdgeInsets.only(top: 6, bottom: 6),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tentative['nom_complet']?.toString() ?? 'Participant',
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text('Statut : ${tentative['statut']} · Score : ${tentative['score'] ?? '—'} / ${tentative['total'] ?? '—'}'),
+                if (tentative['motif_contestation'] != null)
+                  Text('Motif : ${tentative['motif_contestation']}'),
+                if (tentative['statut_contestation'] == 'en_attente')
+                  const Text('Contestation en attente de décision.',
+                    style: TextStyle(color: Colors.deepOrange)),
+                if (tentative['statut_contestation'] == 'en_attente')
+                  Wrap(alignment: WrapAlignment.end, children: [
+                    TextButton(
+                      onPressed: _action ? null : () => _traiterContestationQuiz(tentative, 'refusee'),
+                      child: const Text('Refuser'),
+                    ),
+                    FilledButton.tonal(
+                      onPressed: _action ? null : () => _traiterContestationQuiz(tentative, 'acceptee'),
+                      child: const Text('Accepter et corriger'),
+                    ),
+                  ]),
+              ]),
+            ),
+          ),
+      ]);
+    }
+    if (_tentativesQuiz.isEmpty) {
+      return const Text('Aucun résultat enregistré.');
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _sectionTitre('Mes résultats'),
+      for (final tentative in _tentativesQuiz)
+        Card(
+          elevation: 0,
+          child: ListTile(
+            title: Text('Score : ${tentative['score'] ?? '—'} / ${tentative['total'] ?? '—'}'),
+            subtitle: Text(tentative['statut_contestation'] == 'en_attente'
+                ? 'Vérification en attente'
+                : tentative['statut_contestation'] == 'acceptee'
+                    ? 'Résultat corrigé'
+                    : tentative['statut_contestation'] == 'refusee'
+                        ? 'Contestation refusée'
+                        : 'Tentative ${tentative['statut']}'),
+            trailing: tentative['statut'] == 'soumise' && tentative['statut_contestation'] == null
+                ? IconButton(
+                    tooltip: 'Contester le résultat',
+                    onPressed: _action ? null : () => _contesterResultatQuiz(tentative),
+                    icon: const Icon(Icons.flag_outlined),
+                  )
+                : null,
+          ),
+        ),
+      const SizedBox(height: 8),
+      const Text('Le chronomètre et la correction sont gérés par le serveur.',
+        style: TextStyle(color: Colors.black54, fontSize: 12)),
+    ]);
+  }
+
+  Widget _quizGerer() {
+    if (!_peutGerer) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _sectionTitre('Administration du questionnaire'),
+      if (!_questionsVerrouillees)
+        FilledButton.tonalIcon(
+          onPressed: _action ? null : _ajouterQuestionQuiz,
+          icon: const Icon(Icons.add), label: const Text('Ajouter une question'),
+        )
+      else
+        const Text('Questionnaire verrouillé : une tentative a déjà commencé. Les questions ne peuvent plus être modifiées.'),
+      for (final q in _questionsAdmin)
+        Card(
+          elevation: 0,
+          margin: const EdgeInsets.only(top: 6, bottom: 6),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(q['enonce']?.toString() ?? ''),
+                  subtitle: Text(
+                    '${q['type'] ?? 'qcm'} · ${q['points'] ?? 1} point(s) · Réponse : ${q['reponse_correcte'] ?? q['reponses_acceptees'] ?? ''}',
+                  ),
+                  value: q['publiee'] == true,
+                  onChanged: _action || _questionsVerrouillees ? null : (v) => _publierQuestion(q, v),
+                ),
+                if (!_questionsVerrouillees)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton.icon(
+                        onPressed: _action ? null : () => _ajouterQuestionQuiz(q),
+                        icon: const Icon(Icons.edit_outlined),
+                        label: const Text('Modifier'),
+                      ),
+                      TextButton.icon(
+                        onPressed: _action ? null : () => _supprimerQuestionQuiz(q),
+                        icon: const Icon(Icons.delete_outline),
+                        label: const Text('Supprimer'),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ),
+    ]);
+  }
   Widget _carteChronometre() {
     final restant = _tempsRestant ?? Duration.zero;
     final minutes = restant.inMinutes.toString().padLeft(2, '0');
@@ -1008,9 +1159,15 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     }
   }
 
-  Widget _contenuFootball() {
+  /// Classement football : rang, équipe, J/V/N/D et
+  /// points. Le nombre d'équipes est le nombre de
+  /// participants ; la délégation est celle de la
+  /// compétition, déjà visible dans l'en-tête.
+  Widget _tableauClassement() {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _sectionTitre('Classement'),
+      if (_classement.isNotEmpty)
+        Text('${_classement.length} équipe(s) au classement.'),
       if (_classement.isEmpty)
         const Text('Le classement sera disponible après validation des premiers résultats.')
       else
@@ -1042,10 +1199,24 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
               ),
           ]),
         ),
-      const SizedBox(height: 18),
+      const SizedBox(height: 8),
+      Text(
+        _competition['mode_football'] == 'recreatif'
+            ? 'Les scores des matchs amicaux sont confirmés par le gestionnaire. Ils restent hors du palmarès national.'
+            : 'Seuls les scores validés par l’administration comptent au classement.',
+        style: const TextStyle(color: Colors.black54, fontSize: 12),
+      ),
+    ]);
+  }
+
+  /// Équipes, en lecture ou en gestion selon [admin] :
+  /// l'ajout et la modification n'apparaissent qu'en
+  /// gestion. L'effectif se voit en touchant l'équipe.
+  Widget _listeEquipes({bool admin = false}) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Expanded(child: _sectionTitre('Équipes · ${_equipes.length}')),
-        if (_peutGerer) IconButton(
+        if (admin) IconButton(
           tooltip: 'Ajouter une équipe',
           onPressed: _action ? null : _ajouterEquipeFootball,
           icon: const Icon(Icons.add_circle_outline),
@@ -1059,7 +1230,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
           title: Text(equipe['nom']?.toString() ?? ''),
           subtitle: Text('${equipe['nombre_joueurs'] ?? 0} joueur(s) · Voir l’effectif'),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (_peutGerer)
+            if (admin)
               IconButton(
                 tooltip: 'Modifier l’équipe',
                 onPressed: _action ? null : () => _ajouterEquipeFootball(equipe),
@@ -1069,10 +1240,87 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
           ]),
           onTap: () => _ouvrirEffectifFootball(equipe),
         ),
-      const SizedBox(height: 12),
+    ]);
+  }
+
+  /// Une rencontre : feuille et événements pour tout le
+  /// monde, programmation et saisie du score seulement
+  /// en gestion.
+  Widget _carteMatchFootball(Map<String, dynamic> match, {bool admin = false}) {
+    return Card(
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Column(children: [
+          ListTile(
+            title: Text('${match['equipe_domicile'] ?? 'Équipe A'}  -  ${match['equipe_exterieur'] ?? 'Équipe B'}'),
+            subtitle: Text('Journée ${match['journee'] ?? 1} · ${match['statut'] ?? ''}'),
+            trailing: Text(
+              match['score_domicile'] == null
+                  ? 'À jouer'
+                  : '${match['score_domicile']} - ${match['score_exterieur']}',
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+          ),
+          if (admin && match['statut'] == 'planifie')
+            Align(alignment: Alignment.centerRight, child: TextButton.icon(
+              onPressed: _action ? null : () => _modifierProgrammationMatchFootball(match),
+              icon: const Icon(Icons.edit_calendar_outlined),
+              label: const Text('Modifier la programmation'),
+            )),
+          Align(alignment: Alignment.centerRight, child: TextButton.icon(
+            onPressed: _action ? null : () => _ouvrirFeuilleMatchFootball(match),
+            icon: const Icon(Icons.assignment_outlined),
+            label: const Text('Feuille de match'),
+          )),
+          Align(alignment: Alignment.centerRight, child: TextButton.icon(
+            onPressed: _action ? null : () => _ouvrirEvenementsMatchFootball(match),
+            icon: const Icon(Icons.sports_soccer_outlined),
+            label: const Text('Événements du match'),
+          )),
+          if (admin && ['planifie', 'conteste'].contains(match['statut']))
+            Align(alignment: Alignment.centerRight, child: TextButton.icon(
+              onPressed: _action ? null : () => _saisirScoreFootball(match),
+              icon: const Icon(Icons.edit_note),
+              label: const Text('Saisir le score'),
+            )),
+          if (admin && _competition['mode_football'] == 'recreatif' && match['statut'] == 'soumis')
+            Align(alignment: Alignment.centerRight, child: TextButton.icon(
+              onPressed: _action ? null : () => _confirmerScoreAmicalFootball(match),
+              icon: const Icon(Icons.handshake_outlined),
+              label: const Text('Confirmer le match amical'),
+            )),
+          if (api.role == 'admin_general' && _competition['mode_football'] != 'recreatif' && match['statut'] == 'soumis')
+            Wrap(alignment: WrapAlignment.end, children: [
+              TextButton.icon(
+                onPressed: _action ? null : () => _contesterScoreFootball(match),
+                icon: const Icon(Icons.flag_outlined),
+                label: const Text('Contester'),
+              ),
+              TextButton.icon(
+                onPressed: _action ? null : () => _validerScoreFootball(match),
+                icon: const Icon(Icons.verified_outlined),
+                label: const Text('Valider le résultat'),
+              ),
+            ]),
+          if ((match['motif_contestation'] ?? '').toString().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text('Motif : ${match['motif_contestation']}',
+                style: const TextStyle(color: Colors.deepOrange, fontSize: 12)),
+            ),
+        ]),
+      ),
+    );
+  }
+
+  /// Rencontres, en lecture ou en gestion selon [admin].
+  Widget _listeRencontres({bool admin = false}) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Expanded(child: _sectionTitre('Rencontres · ${_matchs.length}')),
-        if (_peutGerer) IconButton(
+        if (admin) IconButton(
           tooltip: 'Programmer une rencontre',
           onPressed: _action || _equipes.length < 2 ? null : _programmerMatchFootball,
           icon: const Icon(Icons.event_available_outlined),
@@ -1080,79 +1328,35 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
       ]),
       if (_matchs.isEmpty) const Text('Le calendrier n’a pas encore été publié.'),
       for (final match in _matchs)
-        Card(
-          elevation: 0,
-          margin: const EdgeInsets.only(bottom: 8),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Column(children: [
-              ListTile(
-                title: Text('${match['equipe_domicile'] ?? 'Équipe A'}  -  ${match['equipe_exterieur'] ?? 'Équipe B'}'),
-                subtitle: Text('Journée ${match['journee'] ?? 1} · ${match['statut'] ?? ''}'),
-                trailing: Text(
-                  match['score_domicile'] == null
-                      ? 'À jouer'
-                      : '${match['score_domicile']} - ${match['score_exterieur']}',
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-              ),
-              if (_peutGerer && match['statut'] == 'planifie')
-                Align(alignment: Alignment.centerRight, child: TextButton.icon(
-                  onPressed: _action ? null : () => _modifierProgrammationMatchFootball(match),
-                  icon: const Icon(Icons.edit_calendar_outlined),
-                  label: const Text('Modifier la programmation'),
-                )),
-              Align(alignment: Alignment.centerRight, child: TextButton.icon(
-                onPressed: _action ? null : () => _ouvrirFeuilleMatchFootball(match),
-                icon: const Icon(Icons.assignment_outlined),
-                label: const Text('Feuille de match'),
-              )),
-              Align(alignment: Alignment.centerRight, child: TextButton.icon(
-                onPressed: _action ? null : () => _ouvrirEvenementsMatchFootball(match),
-                icon: const Icon(Icons.sports_soccer_outlined),
-                label: const Text('Événements du match'),
-              )),
-              if (_peutGerer && ['planifie', 'conteste'].contains(match['statut']))
-                Align(alignment: Alignment.centerRight, child: TextButton.icon(
-                  onPressed: _action ? null : () => _saisirScoreFootball(match),
-                  icon: const Icon(Icons.edit_note),
-                  label: const Text('Saisir le score'),
-                )),
-              if (_peutGerer && _competition['mode_football'] == 'recreatif' && match['statut'] == 'soumis')
-                Align(alignment: Alignment.centerRight, child: TextButton.icon(
-                  onPressed: _action ? null : () => _confirmerScoreAmicalFootball(match),
-                  icon: const Icon(Icons.handshake_outlined),
-                  label: const Text('Confirmer le match amical'),
-                )),
-              if (api.role == 'admin_general' && _competition['mode_football'] != 'recreatif' && match['statut'] == 'soumis')
-                Wrap(alignment: WrapAlignment.end, children: [
-                  TextButton.icon(
-                    onPressed: _action ? null : () => _contesterScoreFootball(match),
-                    icon: const Icon(Icons.flag_outlined),
-                    label: const Text('Contester'),
-                  ),
-                  TextButton.icon(
-                    onPressed: _action ? null : () => _validerScoreFootball(match),
-                    icon: const Icon(Icons.verified_outlined),
-                    label: const Text('Valider le résultat'),
-                  ),
-                ]),
-              if ((match['motif_contestation'] ?? '').toString().isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: Text('Motif : ${match['motif_contestation']}',
-                    style: const TextStyle(color: Colors.deepOrange, fontSize: 12)),
-                ),
-            ]),
-          ),
-        ),
-      const SizedBox(height: 8),
-      Text(
-        _competition['mode_football'] == 'recreatif'
-            ? 'Les scores des matchs amicaux sont confirmés par le gestionnaire. Ils restent hors du palmarès national.'
-            : 'Seuls les scores validés par l’administration comptent au classement.',
-        style: const TextStyle(color: Colors.black54, fontSize: 12),
-      ),
+        _carteMatchFootball(match, admin: admin),
+    ]);
+  }
+
+  /// Onglet Jouer : mon équipe, les équipes et les
+  /// rencontres, en lecture.
+  Widget _footballJouer() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (_monEquipe != null) ...[
+        _carteMonEquipe(),
+        const SizedBox(height: 16),
+      ],
+      _listeEquipes(),
+      const SizedBox(height: 12),
+      _listeRencontres(),
+    ]);
+  }
+
+  /// Onglet Résultats : le classement, rien d'autre.
+  Widget _footballResultats() => _tableauClassement();
+
+  /// Onglet Gérer : équipes et rencontres, avec ajout,
+  /// modification, programmation et saisie du score.
+  Widget _footballGerer() {
+    if (!_peutGerer) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _listeEquipes(admin: true),
+      const SizedBox(height: 12),
+      _listeRencontres(admin: true),
     ]);
   }
 

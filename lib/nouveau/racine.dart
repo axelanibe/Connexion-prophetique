@@ -781,7 +781,17 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       ),
       cotisations: PageCotisations(service: _serviceT14),
       elections: PageElectionMembre(service: _serviceT18),
-      competitions: const PageCompetitions(),
+      competitions: PageCompetitions(
+        quiz: _quizAccueil,
+        onRepondre: _repondreQuiz,
+        onQuestionSuivante: _questionSuivanteQuiz,
+        onRecommencerQuiz: _recommencerQuiz,
+        quizEstAdmin: api.role == 'admin_general',
+        onAjouterQuestionQuiz: () =>
+            ajouterQuestionQuiz(context, onChange: _chargerQuizAjoutes),
+        onGererQuestionsQuiz: () =>
+            gererQuestionsQuiz(context, onChange: _chargerQuizAjoutes),
+      ),
       paroleVivante: PageParoleVivante(
         service: _serviceParole,
         onRetour: _allerAccueil,

@@ -204,6 +204,16 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
                   'Question ${quiz.indexQuestion} sur ${quiz.nombreQuestions} · Score en cours : ${quiz.score}',
                   style: const TextStyle(color: Colors.white70, fontSize: 14),
                 ),
+                const SizedBox(height: 10),
+                LinearProgressIndicator(
+                  value: quiz.nombreQuestions > 0
+                      ? quiz.indexQuestion / quiz.nombreQuestions
+                      : 0,
+                  backgroundColor: Colors.white24,
+                  valueColor: AlwaysStoppedAnimation<Color>(PaletteNouvelle.or),
+                  minHeight: 6,
+                  borderRadius: BorderRadius.circular(3),
+                ),
               ],
             ),
           ),
