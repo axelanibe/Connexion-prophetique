@@ -3,13 +3,13 @@
  *
  * Centralise la lecture du contexte d'une compétition, les garde-fous
  * d'archivage et le contrôle du périmètre administratif. Les règles sont
- * partagées par les routes du noyau et du quiz.
+ * partagées par les routes du noyau, du quiz et du football.
  */
 export function creerAidesRoutesCompetition({ q, httpError, exigerNomination }) {
   async function contexteCompetition(id) {
     const row = (await q(
       `SELECT c.id, c.portee, c.etablissement_id, c.evenement_id, c.delegation_id,
-         c.discipline, c.statut, c.statut_homologation, c.quiz_duree_minutes,
+         c.discipline, c.quiz_duree_minutes, c.mode_football, c.statut, c.statut_homologation,
          s.statut AS saison_statut
        FROM competitions c
        JOIN competition_saisons s ON s.id = c.saison_id
