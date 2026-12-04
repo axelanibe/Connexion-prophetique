@@ -1045,11 +1045,16 @@ class _PageCompetitionsState extends State<PageCompetitions> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
         children: [
-          Row(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: Text(tr('Jeux & Compétitions'),
+              Text(tr('Jeux & Compétitions'),
                 style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800,
-                  color: PaletteNouvelle.bleuNuit))),
+                  color: PaletteNouvelle.bleuNuit)),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 2,
+                children: [
               IconButton(
                 tooltip: tr('Classements nationaux'),
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(
@@ -1085,6 +1090,8 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                 IconButton(onPressed: _action ? null : _archiverSaison,
                   tooltip: tr('Archiver une saison'),
                   icon: const Icon(Icons.archive_outlined)),
+                ],
+              ),
             ],
           ),
           const SizedBox(height: 6),
