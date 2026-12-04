@@ -361,13 +361,13 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
             TextField(
                 key: const ValueKey('champNom'),
                 controller: _nom,
-                decoration: _dec(hint: tr('Nom et prénom')))),
+                decoration: _dec(context, hint: tr('Nom et prénom')))),
         _champ(
           tr('Établissement'),
           _service.etablissements.isEmpty
               ? TextField(
                   controller: _etabTexte,
-                  decoration: _dec(hint: tr('Établissement')))
+                  decoration: _dec(context, hint: tr('Établissement')))
               : DropdownButtonFormField<String>(
                   value: _etab,
                   items: [
@@ -387,7 +387,7 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
                 DropdownMenuItem(value: f, child: Text(f)),
             ],
             onChanged: (v) => setState(() => _fonction = v),
-            decoration: _dec(),
+            decoration: _dec(context),
           ),
         ),
         _champ(
@@ -396,7 +396,7 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
             key: const ValueKey('champNaissance'),
             onTap: _choisirNaissance,
             child: InputDecorator(
-              decoration: _dec(),
+              decoration: _dec(context),
               child: Text(
                 _naissance == null
                     ? tr('À renseigner')
@@ -414,17 +414,17 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
             TextField(
                 controller: _telephone,
                 keyboardType: TextInputType.phone,
-                decoration: _dec(hint: tr('Numéro de téléphone')))),
+                decoration: _dec(context, hint: tr('Numéro de téléphone')))),
         _champ(
             tr('E-mail'),
             TextField(
                 controller: _email,
                 keyboardType: TextInputType.emailAddress,
-                decoration: _dec(hint: tr('Adresse e-mail')))),
+                decoration: _dec(context, hint: tr('Adresse e-mail')))),
         _champ(
             tr('Ville de résidence'),
             TextField(
-                controller: _ville, decoration: _dec(hint: 'Ville'))),
+                controller: _ville, decoration: _dec(context, hint: 'Ville'))),
         _champ(
           tr('Pays de résidence'),
           DropdownButtonFormField<String>(
@@ -434,7 +434,7 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
                 DropdownMenuItem(value: p, child: Text(p)),
             ],
             onChanged: (v) => setState(() => _pays = v),
-            decoration: _dec(),
+            decoration: _dec(context),
           ),
         ),
         FilledButton(
