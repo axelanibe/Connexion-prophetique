@@ -117,8 +117,10 @@ Future<void> _pomperProfil(
   bool depuisCarte = false,
   VoidCallback? onVoirCarte,
   VoidCallback? onRetourCarte,
+  ThemeData? theme,
 }) async {
   await tester.pumpWidget(MaterialApp(
+    theme: theme,
     home: Scaffold(
       body: PageMonProfilNouvelle(
         service: service,
@@ -184,6 +186,21 @@ void main() {
     expect(find.text('Pays de résidence'), findsOneWidget);
     expect(find.text('Enregistrer'), findsOneWidget);
     expect(find.text('Ma carte'), findsOneWidget);
+  });
+
+  testWidgets('profil : champs et libellés suivent le thème sombre',
+      (tester) async {
+    await _pomperProfil(
+      tester,
+      _FauxServiceProfil(),
+      theme: ThemeData.dark(),
+    );
+    final champNom = tester.widget<TextField>(
+      find.byKey(const ValueKey('champNom')),
+    );
+    expect(champNom.decoration?.fillColor, const Color(0xFF122335));
+    final labelNom = tester.widget<Text>(find.text('Nom'));
+    expect(labelNom.style?.color, const Color(0xFFEDF1F5));
   });
 
   testWidgets('profil depuis la carte : retour vers la carte',
