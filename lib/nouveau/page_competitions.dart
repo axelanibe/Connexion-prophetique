@@ -1050,7 +1050,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
             children: [
               Text(tr('Jeux & Compétitions'),
                 style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800,
-                  color: PaletteNouvelle.bleuNuit)),
+                  color: CouleursTheme.encre(context))),
               const SizedBox(height: 4),
               Wrap(
                 spacing: 2,
@@ -1225,7 +1225,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
               c['mode_football'] == 'recreatif'
                   ? tr('Football récréatif · hors classement national')
                   : tr('Football compétitif'),
-              style: const TextStyle(fontSize: 12, color: Colors.black54),
+              style: TextStyle(fontSize: 12, color: CouleursTheme.doux(context)),
             ),
           ],
           const SizedBox(height: 8),
