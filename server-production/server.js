@@ -16412,7 +16412,8 @@ try {
 } catch (e) { app.log.warn({ err: e, migration: 'seed fonction responsable_competitions' }, 'Échec de migration — poursuite du démarrage'); }
 
 // Jeux & Compétitions : schéma additif, tables créées sans toucher aux
-// données existantes.
+// données existantes. Les compétitions locales homologuées seules peuvent
+// alimenter le classement national.
 try {
   await q(`CREATE TABLE IF NOT EXISTS competition_saisons (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(), nom text NOT NULL CHECK (length(trim(nom)) BETWEEN 3 AND 120),
@@ -16447,6 +16448,15 @@ try {
     CONSTRAINT ck_competition_dates CHECK (date_fin IS NULL OR date_debut IS NULL OR date_fin >= date_debut)
   )`);
   await q(`CREATE INDEX IF NOT EXISTS ix_competitions_saison ON competitions (saison_id, cree_le DESC)`);
+  // Classement national : drapeau additif, activé uniquement par la décision
+  // d'homologation d'une compétition terminée.
+  await q(`ALTER TABLE competitions ADD COLUMN IF NOT EXISTS compte_classement_national boolean NOT NULL DEFAULT false`);
+  await q(`DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ck_competition_homologation_nationale') THEN
+      ALTER TABLE competitions ADD CONSTRAINT ck_competition_homologation_nationale CHECK (compte_classement_national = false OR (statut='terminee' AND statut_homologation='homologuee'));
+    END IF;
+  END $$`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_competitions_classement ON competitions (saison_id, discipline) WHERE compte_classement_national`);
   await q(`CREATE TABLE IF NOT EXISTS competition_inscriptions (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(), competition_id uuid NOT NULL REFERENCES competitions(id) ON DELETE RESTRICT,
     membre_id uuid NOT NULL REFERENCES membres(id) ON DELETE RESTRICT,

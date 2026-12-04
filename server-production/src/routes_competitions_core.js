@@ -1,5 +1,6 @@
 import { niveauDelegationParentValide } from './competitions.js';
 import { calculerClassementFootball } from './football_competitions.js';
+import { calculerClassementQuiz } from './classements_nationaux.js';
 
 /** Routes extraites sans modifier les chemins HTTP ni les contrôles métier. */
 export function registerCompetitionCoreRoutes(app, context) {
@@ -38,7 +39,7 @@ export function registerCompetitionCoreRoutes(app, context) {
     if (filtre.delegation_id) { params.push(filtre.delegation_id); where.push(`c.delegation_id = $${params.length}`); }
     if (filtre.evenement_id) { params.push(filtre.evenement_id); where.push(`c.evenement_id = $${params.length}`); }
     return (await q(
-      `SELECT c.id, c.saison_id, s.nom AS saison, s.statut AS saison_statut, c.titre, c.description, c.discipline, c.mode_football, c.portee, c.etablissement_id, c.evenement_id, e.nom AS evenement_nom, c.delegation_id, d.nom AS delegation, c.statut, c.statut_homologation, c.date_debut, c.date_fin
+      `SELECT c.id, c.saison_id, s.nom AS saison, s.statut AS saison_statut, c.titre, c.description, c.discipline, c.mode_football, c.portee, c.etablissement_id, c.evenement_id, e.nom AS evenement_nom, c.delegation_id, d.nom AS delegation, c.statut, c.statut_homologation, c.compte_classement_national, c.date_debut, c.date_fin
        FROM competitions c JOIN competition_saisons s ON s.id = c.saison_id
        LEFT JOIN competition_delegations d ON d.id = c.delegation_id
        LEFT JOIN evenements e ON e.id = c.evenement_id
@@ -254,10 +255,10 @@ export function registerCompetitionCoreRoutes(app, context) {
     return tx(async (c) => {
       await verrouillerCompetitionModifiable(c, id);
       const updated = (await c.query(
-        `UPDATE competitions SET statut_homologation = 'en_attente', modifie_le = now()
+        `UPDATE competitions SET statut_homologation = 'en_attente', compte_classement_national = false, modifie_le = now()
          WHERE id = $1 AND statut = 'terminee'
            AND statut_homologation NOT IN ('en_attente', 'homologuee')
-         RETURNING id, statut, statut_homologation`,
+         RETURNING id, statut, statut_homologation, compte_classement_national`,
         [id],
       )).rows[0];
       if (!updated) throw httpError(409, 'Cette demande d’homologation a déjà été soumise ou ne peut plus être soumise.');
@@ -287,7 +288,7 @@ export function registerCompetitionCoreRoutes(app, context) {
         throw httpError(409, 'Une compétition terminée ou annulée est définitive : son statut ne peut plus être réouvert ou modifié.');
       }
       const updated = (await c.query(
-        'UPDATE competitions SET statut = $2, modifie_le = now() WHERE id = $1 AND statut = $3 RETURNING id, statut, statut_homologation',
+        'UPDATE competitions SET statut = $2, compte_classement_national = false, modifie_le = now() WHERE id = $1 AND statut = $3 RETURNING id, statut, statut_homologation, compte_classement_national',
         [id, b.statut, verrou.competition_statut],
       )).rows[0];
       if (!updated) throw httpError(409, 'Le statut de la compétition a changé. Rechargez la fiche avant de réessayer.');
@@ -297,6 +298,129 @@ export function registerCompetitionCoreRoutes(app, context) {
     return row;
   });
 
+
+
+
+
+  // Palmarès national par discipline : seules les compétitions terminées,
+  // homologuées et activées pour le classement national sont retenues.
+  // Le quiz est servi par ce lot ; le football sera ajouté par son lot.
+  app.get('/classements-nationaux', { preHandler: membreG }, async (req) => {
+    const filtre = z.object({
+      saison_id: z.string().uuid().optional(),
+      discipline: z.enum(['quiz_biblique', 'football']).optional(),
+      delegation_id: z.string().uuid().optional(),
+      evenement_id: z.string().uuid().optional(),
+    }).parse(req.query ?? {});
+    if (filtre.evenement_id) {
+      const evenement = (await q(
+        'SELECT id, est_kairos FROM evenements WHERE id = $1',
+        [filtre.evenement_id],
+      )).rows[0];
+      if (!evenement || !evenement.est_kairos) {
+        throw httpError(404, 'Camp National introuvable.');
+      }
+    }
+    const params = [];
+    const where = [
+      "c.statut = 'terminee'",
+      "c.statut_homologation = 'homologuee'",
+      'c.compte_classement_national = true',
+      "c.discipline = 'quiz_biblique'",
+    ];
+    if (filtre.saison_id) {
+      params.push(filtre.saison_id);
+      where.push(`c.saison_id = $${params.length}`);
+    }
+    if (filtre.discipline) {
+      params.push(filtre.discipline);
+      where.push(`c.discipline = $${params.length}`);
+    }
+    if (filtre.delegation_id) {
+      params.push(filtre.delegation_id);
+      where.push(`c.delegation_id = $${params.length}`);
+    }
+    if (filtre.evenement_id) {
+      params.push(filtre.evenement_id);
+      where.push(`c.evenement_id = $${params.length}`);
+    }
+    const competitions = (await q(
+      `SELECT c.id, c.titre, c.discipline, c.saison_id, s.nom AS saison,
+          d.nom AS delegation, c.date_debut, c.date_fin
+       FROM competitions c
+       JOIN competition_saisons s ON s.id = c.saison_id
+       LEFT JOIN competition_delegations d ON d.id = c.delegation_id
+       WHERE ${where.join(' AND ')}
+       ORDER BY s.date_debut DESC, c.date_fin DESC NULLS LAST, c.titre ASC
+       LIMIT 200`,
+      params,
+    )).rows;
+
+    const classements = { quiz_biblique: [], football: [] };
+    const quizIds = competitions
+      .filter((c) => c.discipline === 'quiz_biblique')
+      .map((c) => c.id);
+    const parCompetition = (rows) => {
+      const groupes = new Map();
+      for (const row of rows) {
+        if (!groupes.has(row.competition_id)) groupes.set(row.competition_id, []);
+        groupes.get(row.competition_id).push(row);
+      }
+      return groupes;
+    };
+
+    const quizParCompetition = new Map();
+    if (quizIds.length) {
+      const resultats = (await q(
+        `WITH meilleures_tentatives AS (
+           SELECT DISTINCT ON (t.competition_id, t.membre_id)
+             t.competition_id, t.membre_id, m.nom_complet,
+             COALESCE(cc.score_corrige, t.score) AS score, t.total, t.soumise_le
+           FROM competition_quiz_tentatives t
+           LEFT JOIN competition_quiz_contestations cc
+             ON cc.tentative_id = t.id AND cc.statut = 'acceptee'
+           JOIN membres m ON m.id = t.membre_id
+           JOIN competition_inscriptions i
+             ON i.competition_id = t.competition_id AND i.membre_id = t.membre_id
+            AND i.statut IN ('inscrit','confirme')
+           WHERE t.competition_id = ANY($1::uuid[])
+             AND t.statut = 'soumise'
+             AND t.score IS NOT NULL AND t.total > 0
+           ORDER BY t.competition_id, t.membre_id, COALESCE(cc.score_corrige, t.score) DESC, t.soumise_le ASC
+         )
+         SELECT competition_id, membre_id, nom_complet, score, total, soumise_le
+         FROM meilleures_tentatives
+         ORDER BY competition_id, score DESC, soumise_le ASC, nom_complet ASC`,
+        [quizIds],
+      )).rows;
+      for (const [competitionId, lignes] of parCompetition(resultats)) {
+        quizParCompetition.set(competitionId, calculerClassementQuiz(lignes));
+      }
+    }
+
+    for (const competition of competitions) {
+      // Seul le quiz est servi par ce lot : une ligne football éventuelle
+      // (lot 3) n'apparaît pas dans le palmarès.
+      if (competition.discipline !== 'quiz_biblique') continue;
+      classements.quiz_biblique.push({
+        competition_id: competition.id,
+        titre: competition.titre,
+        saison_id: competition.saison_id,
+        saison: competition.saison,
+        delegation: competition.delegation,
+        date_debut: competition.date_debut,
+        date_fin: competition.date_fin,
+        classement: quizParCompetition.get(competition.id) ?? [],
+      });
+    }
+    return {
+      saison_id: filtre.saison_id ?? null,
+      discipline: filtre.discipline ?? null,
+      delegation_id: filtre.delegation_id ?? null,
+      evenement_id: filtre.evenement_id ?? null,
+      classements,
+    };
+  });
 
 
 
@@ -505,8 +629,9 @@ export function registerCompetitionCoreRoutes(app, context) {
       // Verrou optimiste : une seule décision nationale peut traiter la demande en attente.
       const updated = (await c.query(
         `UPDATE competitions SET statut_homologation = $2,
+           compte_classement_national = ($2 = 'homologuee' AND statut = 'terminee'),
            modifie_le = now() WHERE id = $1 AND statut_homologation = 'en_attente'
-         RETURNING id, statut, statut_homologation`,
+         RETURNING id, statut, statut_homologation, compte_classement_national`,
         [id, b.decision],
       )).rows[0];
       if (!updated) throw httpError(409, 'La demande d’homologation a déjà été traitée.');

@@ -51,6 +51,38 @@ test('Homologation : les résultats de quiz doivent être finalisés', () => {
 });
 
 
+test('Palmarès national : seules les compétitions terminées et homologuées sont retenues', () => {
+  const debut = routes.indexOf("app.get('/classements-nationaux'");
+  const fin = routes.indexOf('// Référentiel de délégations', debut);
+  assert.ok(debut >= 0 && fin > debut, 'route de palmarès national présente');
+  const palmares = routes.slice(debut, fin);
+  assert.ok(palmares.includes("{ preHandler: membreG }"), 'lecture réservée aux membres authentifiés');
+  assert.ok(palmares.includes("c.statut = 'terminee'"), 'compétition terminée obligatoire');
+  assert.ok(palmares.includes("c.statut_homologation = 'homologuee'"), 'homologation obligatoire');
+  assert.ok(palmares.includes('c.compte_classement_national = true'), 'activation nationale obligatoire');
+  assert.ok(palmares.includes('quiz_biblique: []') && palmares.includes('football: []'),
+    'classements séparés par discipline');
+});
+
+test('Palmarès national : les filtres utilisent des paramètres PostgreSQL liés', () => {
+  const debut = routes.indexOf("app.get('/classements-nationaux'");
+  const fin = routes.indexOf('// Référentiel de délégations', debut);
+  const palmares = routes.slice(debut, fin);
+  assert.ok(palmares.includes('c.saison_id = $${params.length}'), 'filtre saison paramétré');
+  assert.ok(palmares.includes('c.discipline = $${params.length}'), 'filtre discipline paramétré');
+  assert.ok(!palmares.includes('c.saison_id = ${params.length}'), 'aucune interpolation numérique SQL');
+  assert.ok(!palmares.includes('c.discipline = ${params.length}'), 'aucune interpolation numérique SQL');
+});
+
+test('Palmarès national : le filtre de délégation est paramétré côté serveur', () => {
+  const debut = routes.indexOf("app.get('/classements-nationaux'");
+  const fin = routes.indexOf('// Référentiel de délégations', debut);
+  const palmares = routes.slice(debut, fin);
+  assert.ok(palmares.includes('delegation_id: z.string().uuid().optional()'), 'identifiant de délégation validé');
+  assert.ok(palmares.includes('c.delegation_id = $${params.length}'), 'filtre de délégation lié en paramètre SQL');
+  assert.ok(palmares.includes('delegation_id: filtre.delegation_id ?? null'), 'filtre renvoyé dans la réponse');
+});
+
 test('Compétitions : les statuts terminée et annulée sont définitifs', () => {
   const debut = routes.indexOf("app.patch('/competitions/:id/statut'");
   const fin = routes.indexOf("app.get('/competitions/:id/quiz/administration/questions'", debut);
