@@ -15,7 +15,9 @@ const migrations = [
 ];
 
 test('Migrations Jeux & Compétitions : application, rejeu et intégrité PostgreSQL', {
-  skip: !process.env.TEST_DATABASE_URL,
+  // En CI (REQUIRE_TEST_DB=1), l'absence de base fait tourner le test,
+  // qui échoue sur la connexion, au lieu de passer silencieusement.
+  skip: !process.env.TEST_DATABASE_URL && process.env.REQUIRE_TEST_DB !== '1',
 }, async () => {
   const client = new Client({ connectionString: process.env.TEST_DATABASE_URL });
   const schema = `jc_test_${randomUUID().replaceAll('-', '')}`;

@@ -18,7 +18,7 @@ const JWT_SECRET = process.env.JWT_SECRET || 'test-secret';
 
 if (!DATABASE_URL) {
   console.error('TEST_DATABASE_URL manquant.');
-  process.exit(0);
+  process.exit(process.env.REQUIRE_TEST_DB === '1' ? 1 : 0);
 }
 
 let server;
