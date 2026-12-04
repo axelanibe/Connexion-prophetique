@@ -48,3 +48,11 @@ Pour chaque lot : analyse Flutter, tests ciblés et vérification visuelle clair
 - Validation CI du commit de code `bb15bacf3268598e6a6b589a713fd3eeb7665c05` : analyse Flutter réussie, 46 tests widget ciblés réussis et tests API Jeux & Compétitions réussis. Workflow GitHub Actions #678 terminé avec succès le 4 décembre 2026.
 
 Aucune fusion dans `main`, migration ou déploiement sans validation explicite.
+
+
+## Validation de la deuxième passe — 4 décembre 2026
+- Workflow GitHub Actions #682 : [résultat](https://github.com/axelanibe/Connexion-prophetique/actions/runs/47349609601), terminé avec succès.
+- Analyse Flutter : `No issues found!` (20,9 s).
+- Tests UI ciblés : **55 tests réussis**, dont le nouveau test des accès rapides en mode sombre.
+- Tests API Jeux & Compétitions : réussis.
+- Aucun changement de routes, de permissions, de données ou de règles métier.
