@@ -19,6 +19,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
   var _action = false;
   String? _erreur;
   List<Map<String, dynamic>> _inscriptions = [];
+  bool _inscriptionsErreur = false;
   List<Map<String, dynamic>> _questions = [];
   List<Map<String, dynamic>> _questionsAdmin = [];
   List<Map<String, dynamic>> _tentativesQuiz = [];
@@ -55,7 +56,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
   }
 
   Future<void> _charger() async {
-    if (mounted) setState(() { _chargement = true; _erreur = null; });
+    if (mounted) setState(() { _chargement = true; _erreur = null; _inscriptionsErreur = false; });
     try {
       final details = await api.fetchCompetition(_id);
       final delegations = await api.fetchCompetitionDelegations();
@@ -69,8 +70,19 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
             : details;
         _peutGerer = peutGerer;
       });
-      final inscriptions = await api.fetchInscriptionsCompetition(_id);
-      if (mounted) setState(() => _inscriptions = inscriptions);
+      // La liste complète contient les noms et matricules : elle est réservée
+      // aux gestionnaires habilités. Un membre ordinaire ne doit pas appeler
+      // la route administrative, qui lui répondrait 403 et bloquerait le détail.
+      if (peutGerer) {
+        try {
+          final inscriptions = await api.fetchInscriptionsCompetition(_id);
+          if (mounted) setState(() => _inscriptions = inscriptions);
+        } catch (_) {
+          if (mounted) setState(() => _inscriptionsErreur = true);
+        }
+      } else if (mounted) {
+        setState(() => _inscriptions = []);
+      }
       if (_quiz) {
         List<Map<String, dynamic>> questions;
         List<Map<String, dynamic>> adminRows = [];
@@ -307,6 +319,13 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
 
   /// Liste des inscrits, dans l'onglet Résultats.
   Widget _listeInscriptions() {
+    if (_inscriptionsErreur) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _sectionTitre('Inscriptions'),
+        const Text('La liste des inscriptions est temporairement indisponible.'),
+        TextButton(onPressed: _charger, child: const Text('Réessayer')),
+      ]);
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _sectionTitre('Inscriptions (${_inscriptions.length})'),
       if (_inscriptions.isEmpty)
@@ -383,7 +402,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                 if (_quiz && _football) const SizedBox(height: 18),
                 if (_football) _footballResultats(),
                 const SizedBox(height: 18),
-                _listeInscriptions(),
+                if (_peutGerer) _listeInscriptions(),
               ],
               if (_ongletDetail == 2 && gerer) ...[
                 if (_quiz) _quizGerer(),
