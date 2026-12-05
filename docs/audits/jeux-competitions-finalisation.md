@@ -24,12 +24,13 @@
 ## Performance — point non encore résolu
 - `_chargerMesCompetitions()` utilisait une requête personnelle par compétition. Un endpoint `GET /competitions/mes-inscriptions`, filtré côté serveur par `req.user.mid`, remplace désormais cette séquence par un seul appel réseau et une seule requête SQL.
 - `_chargerMesResultats()` conserve une lecture personnelle par compétition quiz, mais les exécute désormais par lots de six requêtes concurrentes au maximum pour réduire l'attente sans lancer une rafale illimitée.
-- Dans le détail football, la recherche de l'équipe personnelle ne télécharge plus les effectifs équipe par équipe : `GET /competitions/:id/football/mon-equipe` renvoie l'équipe du membre et son effectif en un seul aller-retour, filtré par `req.user.mid`.
+- Dans le détail football, la recherche de l'équipe personnelle ne télécharge plus les effectifs équipe par équipe : `GET /competitions/:id/football/mon-equipe` renvoie l'équipe du membre et son effectif en un seul aller-retour, filtré par `req.user.mid` et soutenu par l'index unique des joueurs actifs `(competition_id, membre_id)`.
+- Le chargement initial des saisons, événements, compétitions et délégations est parallélisé; dans le détail quiz, les questions et tentatives personnelles sont également lues en parallèle.
 - Les chargements des inscriptions et résultats distinguent désormais l'échec d'un résultat vide, affichent un état de chargement dédié et autorisent une nouvelle tentative. Les résultats partiels restent visibles lorsqu'une épreuve échoue.
 - Ces éléments sont des causes plausibles de lenteur et d'affichage incomplet, mais leur contribution exacte n'a pas encore été mesurée. Ne pas les présenter comme cause unique sans mesure.
 
 ## Vérifications GitHub Actions
-Pour le commit `c06c5168d4ce00e12010a548b47a86d567828cda`, le workflow « Jeux & Compétitions — vérifications » (run 719) est terminé :
+Pour le commit `cfceb317af872997b607728e268a816c8eddb670`, le workflow « Jeux & Compétitions — vérifications » (run 721) est terminé :
 - `npm run test:competitions` : succès.
 - `flutter analyze --no-fatal-infos --no-fatal-warnings` : succès.
 - « Compatibilité des versions correctives (diagnostic) » : ignoré (skipped), donc non validé.
@@ -41,5 +42,5 @@ Pour le commit `c06c5168d4ce00e12010a548b47a86d567828cda`, le workflow « Jeux &
 ## État
 - Le run 716 a validé les tests serveur ciblés et `flutter analyze`. Le run 714 a révélé une virgule manquante dans le code Dart; elle a été corrigée avant le run 716.
 - Le N+1 des inscriptions personnelles est remplacé par un endpoint groupé. Les tentatives quiz sont chargées par lots bornés; les erreurs partielles sont visibles et réessayables.
-- Le run 719 a validé le endpoint d'équipe personnelle, les tests serveur et l'analyse Flutter; la liste nominative reste réservée aux gestionnaires.
+- Le run 721 a validé les optimisations de chargement, les tests serveur ciblés et `flutter analyze`; la liste nominative reste réservée aux gestionnaires.
 - PR maintenue en brouillon; aucun merge ni déploiement.
