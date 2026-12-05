@@ -2044,3 +2044,135 @@ test('API saisons : refuse l’archivage avec des rencontres football non résol
   assert.equal(response.statusCode, 409);
   assert.match(response.json().message, /rencontres de football.*pas encore validées/i);
 });
+
+function creerApiSuppression({ competition, tentatives = false, matchs = false, exigerNomination, operations }) {
+  const q = async (sql) => {
+    if (sql.includes('SELECT c.id, c.portee, c.etablissement_id, c.evenement_id, c.delegation_id')) {
+      return { rows: competition ? [competition] : [] };
+    }
+    if (sql.includes('SELECT 1 FROM competition_quiz_tentatives')) return { rows: tentatives ? [{ '?column?': 1 }] : [] };
+    if (sql.includes('SELECT 1 FROM competition_football_matchs')) return { rows: matchs ? [{ '?column?': 1 }] : [] };
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({ query: async (sql, params) => {
+    operations.push({ sql, params });
+    if (sql.startsWith('DELETE FROM competitions ')) return { rows: [{ id: competition.id }] };
+    if (sql.startsWith('DELETE FROM ')) return { rows: [] };
+    throw new Error(`Écriture inattendue : ${sql}`);
+  } });
+  return creerApi(q, { tx, user: utilisateurAdmin, ...(exigerNomination ? { exigerNomination } : {}) });
+}
+
+const brouillonQuiz = {
+  id: quizId, discipline: 'quiz_biblique', statut: 'brouillon',
+  statut_homologation: 'non_soumise', saison_statut: 'ouverte',
+  delegation_id: null, etablissement_id: null, evenement_id: null,
+};
+
+const ordreSuppressionsEnfants = [
+  'competition_football_feuilles_match',
+  'competition_football_evenements',
+  'competition_football_matchs',
+  'competition_football_joueurs',
+  'competition_football_equipes',
+  'competition_quiz_questions',
+  'competition_quiz_contestations',
+  'competition_quiz_tentatives',
+  'competition_inscriptions',
+  'competition_homologations',
+  'competition_journal',
+  'competition_qualifications',
+];
+
+test('API compétitions : supprime un brouillon vide avec ses enfants et retourne supprimee', async (t) => {
+  const operations = [];
+  const app = creerApiSuppression({ competition: brouillonQuiz, operations });
+  t.after(() => app.close());
+
+  const response = await app.inject({ method: 'DELETE', url: `/competitions/${quizId}` });
+
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.json(), { id: quizId, supprimee: true });
+  const suppressions = operations
+    .filter(({ sql }) => sql.startsWith('DELETE FROM '))
+    .map(({ sql }) => sql.match(/^DELETE FROM (\w+)/)[1]);
+  assert.deepEqual(suppressions, [...ordreSuppressionsEnfants, 'competitions']);
+  const suppressionCompetition = operations.find(({ sql }) => sql.startsWith('DELETE FROM competitions '));
+  assert.deepEqual(suppressionCompetition.params, [quizId, 'brouillon']);
+});
+
+test('API compétitions : refuse la suppression d’un brouillon avec une tentative de quiz', async (t) => {
+  const operations = [];
+  const app = creerApiSuppression({ competition: brouillonQuiz, tentatives: true, operations });
+  t.after(() => app.close());
+
+  const response = await app.inject({ method: 'DELETE', url: `/competitions/${quizId}` });
+
+  assert.equal(response.statusCode, 409);
+  assert.match(response.json().message, /tentatives de quiz/);
+  assert.equal(operations.length, 0);
+});
+
+test('API compétitions : refuse la suppression d’un brouillon avec une rencontre de football', async (t) => {
+  const operations = [];
+  const app = creerApiSuppression({ competition: brouillonQuiz, matchs: true, operations });
+  t.after(() => app.close());
+
+  const response = await app.inject({ method: 'DELETE', url: `/competitions/${quizId}` });
+
+  assert.equal(response.statusCode, 409);
+  assert.match(response.json().message, /rencontres de football/);
+  assert.equal(operations.length, 0);
+});
+
+test('API compétitions : refuse la suppression d’une compétition ouverte', async (t) => {
+  const operations = [];
+  const app = creerApiSuppression({ competition: { ...brouillonQuiz, statut: 'ouverte' }, operations });
+  t.after(() => app.close());
+
+  const response = await app.inject({ method: 'DELETE', url: `/competitions/${quizId}` });
+
+  assert.equal(response.statusCode, 409);
+  assert.match(response.json().message, /brouillon/);
+  assert.equal(operations.length, 0);
+});
+
+test('API compétitions : refuse la suppression d’un brouillon en attente d’homologation', async (t) => {
+  const operations = [];
+  const app = creerApiSuppression({ competition: { ...brouillonQuiz, statut_homologation: 'en_attente' }, operations });
+  t.after(() => app.close());
+
+  const response = await app.inject({ method: 'DELETE', url: `/competitions/${quizId}` });
+
+  assert.equal(response.statusCode, 409);
+  assert.match(response.json().message, /homologation/);
+  assert.equal(operations.length, 0);
+});
+
+test('API compétitions : refuse la suppression sans le périmètre competitions.modifier', async (t) => {
+  const operations = [];
+  const refuser = async () => {
+    const erreur = new Error('Cette nomination ne permet pas cette action.');
+    erreur.statusCode = 403;
+    throw erreur;
+  };
+  const app = creerApiSuppression({ competition: brouillonQuiz, exigerNomination: refuser, operations });
+  t.after(() => app.close());
+
+  const response = await app.inject({ method: 'DELETE', url: `/competitions/${quizId}` });
+
+  assert.equal(response.statusCode, 403);
+  assert.equal(operations.length, 0);
+});
+
+test('API compétitions : retourne 404 pour une compétition inconnue', async (t) => {
+  const operations = [];
+  const app = creerApiSuppression({ competition: null, operations });
+  t.after(() => app.close());
+
+  const response = await app.inject({ method: 'DELETE', url: `/competitions/${quizId}` });
+
+  assert.equal(response.statusCode, 404);
+  assert.match(response.json().message, /introuvable/);
+  assert.equal(operations.length, 0);
+});
