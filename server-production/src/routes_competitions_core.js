@@ -48,6 +48,18 @@ export function registerCompetitionCoreRoutes(app, context) {
     )).rows;
   });
 
+  // Lecture groupée des inscriptions du membre connecté : un seul aller-retour réseau.
+  // La requête ne retourne jamais les inscriptions d'un autre membre.
+  app.get('/competitions/mes-inscriptions', { preHandler: membreG }, async (req) => {
+    if (!req.user.mid) throw httpError(403, 'Un profil membre est requis.');
+    return (await q(
+      `SELECT competition_id, membre_id, statut
+       FROM competition_inscriptions
+       WHERE membre_id = $1 AND statut = 'inscrit'`,
+      [req.user.mid],
+    )).rows;
+  });
+
   app.get('/competitions/:id', { preHandler: membreG }, async (req) => {
     const { id } = idSchema.parse(req.params);
     const row = (await q(
