@@ -133,7 +133,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
   String? _campOuvertId;
 
   /// Questions de quiz ajoutées par la structure, T20, qui
-  /// entrent dans la rotation après la banque de départ.
+  /// entrent dans le vivier de la session mélangée.
   var _questionsAjoutees = <QuestionQuizAjoutee>[];
 
   /// Paiements chargés, pour l'état de la cotisation du mois.
@@ -162,10 +162,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     _serviceT14 = ServiceT14Reel();
     _serviceT18 = ServiceT18Reel();
     _cache = CacheContenus(api);
-    _quizCourant = QuizService.quizOfTheDay(
-      QuizService.seedQuizzesFr,
-      DateTime.now(),
-    );
+    _quizCourant = _sessionDuJour();
     _chargerVersetPriere();
     _chargerActivites();
     _chargerEtatCarte();
@@ -272,7 +269,18 @@ class _RacineNouvelleState extends State<RacineNouvelle>
   /// locale, jamais d'écriture en base.
   Future<void> _chargerQuizAjoutes() async {
     final ajoutees = await QuestionsQuizAjoutees.charger();
-    if (mounted) setState(() => _questionsAjoutees = ajoutees);
+    if (!mounted) return;
+    setState(() {
+      _questionsAjoutees = ajoutees;
+      // Session pas encore commencée : les questions ajoutées
+      // entrent dans le tirage du jour.
+      if (_indexQuestion == 0 &&
+          _score == 0 &&
+          _reponseChoisie == null &&
+          !_termine) {
+        _quizCourant = _sessionDuJour();
+      }
+    });
   }
 
   /// Paiements, T20, pour l'état de la cotisation du mois sur
@@ -282,12 +290,20 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     if (mounted) setState(() => _paiementsCharges = true);
   }
 
-  /// Rotation du quiz : la banque de départ, puis les
-  /// questions ajoutées par la structure, dans l'ordre.
+  /// Vivier du quiz : la banque dans la langue de
+  /// l'application, puis les questions ajoutées par la
+  /// structure, dans l'ordre. La session mélangée tire
+  /// ses 10 questions dans ce vivier.
   List<Quiz> get _quizsRotation => [
-        ...QuizService.seedQuizzesFr,
+        ...(isEn ? QuizService.seedQuizzesEn : QuizService.seedQuizzesFr),
         ..._questionsAjoutees.map((q) => q.versQuiz()),
       ];
+
+  /// Session mélangée du jour, tirée dans le vivier.
+  Quiz _sessionDuJour() => QuizService.sessionMelangee(
+        _quizsRotation,
+        DateTime.now(),
+      );
 
   /// État de la cotisation du mois en cours, T20 : payée si
   /// une cotisation confirmée vise le mois, en attente si
@@ -459,8 +475,11 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     );
   }
 
-  /// Quiz de l'accueil : quiz du jour, une question après
-  /// l'autre, puis le score, puis le quiz suivant.
+  /// Quiz de l'accueil : session mélangée de 10 questions,
+  /// une question après l'autre, puis le score. Le personnage
+  /// affiché est celui de la question en cours, il change à
+  /// chaque question. Une seule session par jour, la rotation
+  /// par personnage ne s'applique plus.
   QuizAccueil get _quizAccueil {
     final quiz = _quizCourant;
     if (quiz == null) {
@@ -476,17 +495,15 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       );
     }
     final question = quiz.questions[_indexQuestion];
-    final rotation = _quizsRotation;
-    final numero = rotation.indexWhere((q) => q.id == quiz.id) + 1;
     return QuizAccueil(
-      personnage: quiz.character,
+      personnage: question.character,
       indexQuestion: _indexQuestion + 1,
       nombreQuestions: quiz.questions.length,
       score: _score,
       question: question.question,
       choix: question.choices,
-      numeroQuiz: numero < 1 ? 1 : numero,
-      totalQuiz: rotation.length,
+      numeroQuiz: 1,
+      totalQuiz: 1,
       reponseChoisie: _reponseChoisie,
       bonneReponse: _reponseChoisie == null ? null : question.correctIndex,
       estDerniere: _indexQuestion + 1 >= quiz.questions.length,
@@ -520,10 +537,11 @@ class _RacineNouvelleState extends State<RacineNouvelle>
   }
 
   void _recommencerQuiz() {
-    final quiz = _quizCourant;
-    if (quiz == null) return;
+    if (_quizCourant == null) return;
     setState(() {
-      _quizCourant = QuizService.nextQuiz(_quizsRotation, quiz);
+      // Même jour, même graine, mêmes 10 questions.
+      // Recommencer rejoue la session du jour.
+      _quizCourant = _sessionDuJour();
       _indexQuestion = 0;
       _score = 0;
       _reponseChoisie = null;

@@ -134,7 +134,9 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  'Quiz ${quiz.numeroQuiz} sur ${quiz.totalQuiz}',
+                  // Session mélangée : le badge montre le
+                  // nombre de questions, plus de numéro de quiz.
+                  '${quiz.nombreQuestions} questions',
                   style: TextStyle(color: CouleursTheme.orTexte(context), fontSize: 12, fontWeight: FontWeight.w800),
                 ),
               ),
