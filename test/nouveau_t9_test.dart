@@ -5,6 +5,9 @@
 // les badges sont des exemples signalés comme tels.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'faux_compta.dart';
 
 import 'package:connexion_prophetique/app_models.dart';
 import 'package:connexion_prophetique/i18n.dart';
@@ -19,7 +22,11 @@ import 'package:connexion_prophetique/nouveau/page_galerie.dart';
 import 'package:connexion_prophetique/nouveau/page_opportunite.dart';
 import 'package:connexion_prophetique/nouveau/page_structure.dart';
 import 'package:connexion_prophetique/nouveau/page_suivi.dart';
+import 'package:connexion_prophetique/nouveau/palette.dart';
 import 'package:connexion_prophetique/nouveau/service_t9.dart';
+import 'package:connexion_prophetique/nouveau/theme_sombre.dart';
+
+import 'nouveau_t18_test.dart' show FauxServiceT18;
 
 Member _membreTest() => Member(
       'Axel Test',
@@ -221,13 +228,17 @@ class _FauxServiceT9 implements ServiceT9 {
   Future<void> chargerGalerie() async {}
 
   @override
-  List<InscriptionBadge> get inscriptions => const [
+  List<InscriptionBadge> get inscriptions => [
         InscriptionBadge(
           evenementId: 'camp1',
           nom: 'Camp National Kairos',
           codePass: 'PASS-EXEMPLE',
           estKairos: true,
           passVisible: true,
+          dateDebut: DateTime(2027, 8, 22),
+          dateFin: DateTime(2027, 8, 28),
+          lieu: 'Bonoua',
+          tarifFcfa: 15000,
         ),
       ];
 
@@ -434,6 +445,23 @@ void main() {
     expect(service.abonnementDemande, isTrue);
   });
 
+  test('badge kairos, date de fin et tarif lus du serveur', () {
+    final inscription = InscriptionBadge.depuisJson({
+      'evenement_id': 'camp1',
+      'nom': 'Camp National Kairos',
+      'date_debut': '2027-08-22T00:00:00.000Z',
+      'date_fin': '2027-08-28T00:00:00.000Z',
+      'lieu': 'Bonoua',
+      'tarif_fcfa': 15000,
+      'est_kairos': true,
+      'pass_visible': true,
+    });
+    expect(inscription.dateDebut, DateTime.utc(2027, 8, 22));
+    expect(inscription.dateFin, DateTime.utc(2027, 8, 28));
+    expect(inscription.lieu, 'Bonoua');
+    expect(inscription.tarifFcfa, 15000);
+  });
+
   testWidgets('galerie, badge et page dédiée', (tester) async {
     final service = _FauxServiceT9();
     await tester.pumpWidget(
@@ -450,6 +478,20 @@ void main() {
       find.text('Se disposer • S’aligner • Rayonner'),
       findsOneWidget,
     );
+    // Lot 6, badge premium, 5 déc. 2026 : les deux devises sont
+    // gardées, la plage montre les deux dates, 22 au 28 août
+    // 2027, le lieu Bonoua et la participation 15 000 FCFA.
+    expect(
+      find.text('Ensemble pour une génération transformée par Dieu'),
+      findsOneWidget,
+    );
+    expect(find.text('22/08/2027 – 28/08/2027'), findsOneWidget);
+    expect(find.text('Bonoua'), findsOneWidget);
+    expect(find.textContaining('15 000 FCFA'), findsOneWidget);
+    // Le badge a grandi de deux lignes, le bandeau sort de
+    // l'écran du test : le faire défiler avant le tap.
+    await tester.ensureVisible(find.text('CAMPEUR'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('CAMPEUR'));
     await tester.pumpAndSettle();
     expect(find.text('Télécharger'), findsOneWidget);
@@ -478,15 +520,77 @@ void main() {
     expect(find.text('Secrétaire Exemple'), findsOneWidget);
   });
 
-  testWidgets('espace structure, demandes à suivre', (tester) async {
+  testWidgets('espace structure, Tableau de Bord en première vue',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
     final service = _FauxServiceT9();
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: PageEspaceStructure(service: service))),
+      MaterialApp(
+        home: Scaffold(
+          body: PageEspaceStructure(
+            service: service,
+            serviceCompta: FauxServiceCompta(),
+          ),
+        ),
+      ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Demande exemple'), findsOneWidget);
-    // Titre de section bleu nuit, casse normale, maquette
-    // 1er déc. 2026.
-    expect(find.text('Demandes de prière à suivre'), findsOneWidget);
+    // Maquette validée, 5 déc. 2026 : le Tableau de Bord
+    // remplace les demandes à suivre, qui ne sont plus ici.
+    expect(find.text('Tableau de bord'), findsWidgets);
+    expect(find.text('Solde de la structure'), findsOneWidget);
+    expect(find.text('Demandes de prière à suivre'), findsNothing);
+    expect(find.text('Demande exemple'), findsNothing);
+  });
+
+  testWidgets('structure en sombre : cartes et titres lisibles',
+      (tester) async {
+    // Photos du 5 déc. 2026 : cartes blanches au texte clair
+    // invisible, titres bleu nuit invisibles sur fond sombre,
+    // lien Voir tout le Bureau invisible. En sombre, aucune
+    // carte blanche, aucun texte bleu nuit en dur.
+    void verifierSombre() {
+      expect(find.byType(Card), findsWidgets);
+      for (final carte in tester.widgetList<Card>(find.byType(Card))) {
+        expect(carte.color, PaletteNouvelle.carteSombre);
+      }
+      for (final texte in tester.widgetList<Text>(find.byType(Text))) {
+        expect(texte.style?.color, isNot(PaletteNouvelle.bleuNuit));
+      }
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Theme(
+          data: buildThemeSombre(),
+          child: Scaffold(
+            body: PageStructure(
+              service: _FauxServiceT9(),
+              serviceT18: FauxServiceT18(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    verifierSombre();
+    // TextButton.icon construit _TextButtonWithIcon, sous-classe
+    // privée : byType(TextButton) ne le voit pas, prédicat is.
+    final bouton = tester.widget<TextButton>(
+      find.ancestor(
+        of: find.text('Voir tout le Bureau'),
+        matching: find.byWidgetPredicate((w) => w is TextButton),
+      ),
+    );
+    expect(
+      bouton.style?.foregroundColor?.resolve({}),
+      PaletteNouvelle.or,
+    );
+    await tester.tap(find.text('Établissements').first);
+    await tester.pumpAndSettle();
+    verifierSombre();
+    await tester.tap(find.text('Liaison').first);
+    await tester.pumpAndSettle();
+    verifierSombre();
   });
 }

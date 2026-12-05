@@ -8,6 +8,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'faux_compta.dart';
 
 import 'package:connexion_prophetique/nouveau/modeles_t14.dart';
 import 'package:connexion_prophetique/nouveau/modeles_t18.dart';
@@ -243,9 +246,8 @@ class FauxServiceT18 implements ServiceT18 {
             etablissementId: a.etablissementId,
             imageId: imageId ?? a.imageId,
             publieeLe: a.publieeLe,
-            programmeeLe: annulerProgrammation
-                ? null
-                : (programmeeLe ?? a.programmeeLe),
+            programmeeLe:
+                annulerProgrammation ? null : (programmeeLe ?? a.programmeeLe),
             categorie: categorie ?? a.categorie,
             epingle: epingle ?? a.epingle,
             brouillon: brouillon ?? a.brouillon,
@@ -565,7 +567,15 @@ class FauxServiceT18 implements ServiceT18 {
   Future<void> chargerEtablissements() async {}
 
   @override
-  Future<bool> creerEtablissement(String nom) async => true;
+  Future<bool> creerEtablissement(String nom, {String? description}) async {
+    // Le serveur affiche le nom en majuscules : le faux
+    // fait pareil, pour que la suite retrouve l'établissement.
+    etablissements = [
+      ...etablissements,
+      EtablissementAdmin(id: 'e-nouveau', nom: nom.trim().toUpperCase()),
+    ];
+    return true;
+  }
 
   @override
   Future<bool> renommerEtablissement(String id, String nom) async => true;
@@ -580,6 +590,12 @@ class FauxServiceT18 implements ServiceT18 {
   Future<void> chargerFicheEtablissement(String id) async {}
 
   @override
+  Map<String, dynamic>? enseignementDuJour;
+
+  @override
+  Future<void> chargerEnseignementDuJour() async {}
+
+  @override
   Future<bool> publierActiviteEtablissement(String id, String titre) async =>
       true;
 
@@ -589,6 +605,7 @@ class FauxServiceT18 implements ServiceT18 {
       nom: 'Kofi Test',
       fonction: 'Trésorier',
       etablissement: 'Groupe Scolaire Test',
+      contact: '+225 07 00 00 00',
     ),
     MembreBureau(nom: 'Mariam Test', fonction: 'Secrétaire'),
   ];
@@ -1025,51 +1042,8 @@ void main() {
   });
 
   group('T18 Espace structure', () {
-    testWidgets('section Tableau de Bord en haut, 3 actions', (tester) async {
-      await telephone(tester);
-      final serviceT18 = FauxServiceT18();
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: PageEspaceStructure(
-              service: FauxServiceT9(),
-              serviceT18: serviceT18,
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      // Correction de suivi, 27 nov. 2026 : les chiffres sont
-      // en haut de l'Espace structure, et seulement ici.
-      // Maquette 1er déc. 2026 : Tableau de Bord, pas En chiffres.
-      expect(find.text('Tableau de Bord'), findsOneWidget);
-      expect(find.text('128'), findsOneWidget);
-      expect(find.text('Membres inscrits'), findsOneWidget);
-      // Point 6, salve 28 nov. 2026 : Valider les paiements
-      // n'est plus une entrée à part, la validation vit dans
-      // la Comptabilité seule.
-      expect(find.text('Valider les paiements'), findsNothing);
-      await voir(tester, 'Comptabilité');
-      await voir(tester, 'Membres');
-      // Point 7, salve 28 nov. 2026 : une seule entrée
-      // Actualités, le bouton Publier vit dans la liste.
-      // Maquette appliquée, 29 nov. 2026 : l'action rapide
-      // « Publier » est aussi en haut, comme sur l'accueil
-      // admin, ce n'est pas une entrée de plus. Maquette
-      // 1er déc. 2026 : libellés d'un mot, Membres, Publier,
-      // Scanner, les trois sur une ligne.
-      expect(find.text('Publier'), findsOneWidget);
-      await voir(tester, 'Scanner');
-      await voir(tester, 'Actualités');
-      await tester.tap(find.text('Actualités'));
-      await tester.pumpAndSettle();
-      // La page poussée a son propre bouton « Publier une
-      // actualité ». La tuile « Publier » de la page dessous
-      // n'est plus visible une fois la page poussée.
-      expect(find.text('Publier une actualité'), findsOneWidget);
-    });
-
-    testWidgets('entrées Quotidien et Gouvernance et réglages', (tester) async {
+    Future<void> pomperEspace(WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
       await telephone(tester);
       await tester.pumpWidget(
         MaterialApp(
@@ -1077,52 +1051,60 @@ void main() {
             body: PageEspaceStructure(
               service: FauxServiceT9(),
               serviceT18: FauxServiceT18(),
-              onOuvrirCamps: () {},
+              serviceCompta: FauxServiceCompta(),
             ),
           ),
         ),
       );
       await tester.pumpAndSettle();
-      await voir(tester, 'Quotidien');
-      await voir(tester, 'Gouvernance et réglages');
+    }
+
+    Future<void> allerOnglet(WidgetTester tester, String onglet) async {
+      await tester.ensureVisible(find.text(onglet).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(onglet).first);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Tableau de Bord en haut, 3 onglets', (tester) async {
+      await pomperEspace(tester);
+      // Maquette validée, 5 déc. 2026 : Tableau de Bord, pas
+      // En chiffres, puis Bureau, Finances, Scolarité.
+      expect(find.text('Tableau de bord'), findsWidgets);
+      expect(find.text('Solde de la structure'), findsOneWidget);
+      expect(find.text('Établissements'), findsOneWidget);
+      expect(find.text('Groupe Scolaire Test'), findsOneWidget);
+      expect(find.text('Les trois sections'), findsNothing);
+      expect(find.text('À confirmer'), findsNothing);
+      expect(find.text('Quotidien'), findsNothing);
+      expect(find.text('Gouvernance et réglages'), findsNothing);
+      expect(find.text('Accès rapide'), findsNothing);
+      await allerOnglet(tester, 'Bureau');
+      expect(find.text('LE BUREAU'), findsOneWidget);
+      expect(find.text('Structure'), findsOneWidget);
+      await allerOnglet(tester, 'Finances');
+      await voir(tester, 'Entrées par origine');
+      await allerOnglet(tester, 'Scolarité');
+      await voir(tester, 'Vue Parents');
+    });
+
+    testWidgets('anciennes entrées Quotidien et Gouvernance absentes',
+        (tester) async {
+      await pomperEspace(tester);
       for (final entree in [
         'Comptabilité',
         'Actualités',
-        // Point 7, salve 28 nov. 2026 : une seule entrée Camp,
-        // avec Prochain camp, Inscriptions et Badges dedans.
-        'Camp',
-        'Présences',
-        'Documents',
-        'Attestations',
+        'Quotidien',
+        'Gouvernance et réglages',
         'Journal d’audit',
         'Exports complets',
         'Administrateurs',
         'Nominations',
-        'Élections',
-        'Liens parent-enfant',
-        'Département scolaire',
-        'Tremplin professionnel',
-        'Planning des responsables',
-        // Maquette 1er déc. 2026 : Nos établissements sort de
-        // Gouvernance, 7 lignes restent.
-        // Paramètres hors de l'espace administrateur, 29 nov. 2026 :
-        // sa place est dans le tiroir, et « Réglages des
-        // notifications » faisait double emploi avec l'onglet
-        // Notifications des Paramètres.
+        'Présences',
+        'Attestations',
       ]) {
-        await voir(tester, entree);
+        expect(find.text(entree), findsNothing);
       }
-      // Bas de la liste : les deux entrées retirées n'y sont plus.
-      final liste = find.byType(ListView).first;
-      for (var i = 0; i < 30; i++) {
-        await tester.drag(liste, const Offset(0, -400));
-        await tester.pumpAndSettle();
-      }
-      expect(find.text('Paramètres'), findsNothing);
-      expect(find.text('Réglages des notifications'), findsNothing);
-      expect(find.text('Prochain camp'), findsNothing);
-      expect(find.text('Inscriptions au camp'), findsNothing);
-      expect(find.text('Badges du camp'), findsNothing);
     });
   });
 
@@ -1200,9 +1182,86 @@ void main() {
     });
   });
 
+  group('T18 fiche établissement', () {
+    Future<void> pomperFiche(
+      WidgetTester tester, {
+      FauxServiceT18? service,
+    }) async {
+      await telephone(tester);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PageFicheEtablissement(
+            service: service ?? FauxServiceT18(),
+            etablissement: const EtablissementAdmin(
+              id: 'e1',
+              nom: 'Groupe Scolaire Test',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('activités et enseignement du jour affichés',
+        (tester) async {
+      final service = FauxServiceT18()
+        ..ficheEtablissement = const FicheEtablissement(
+          etablissement: EtablissementAdmin(
+            id: 'e1',
+            nom: 'Groupe Scolaire Test',
+          ),
+          activites: [
+            ActiviteEtablissement(
+              id: 'a1',
+              titre: 'Culte du dimanche',
+              description: 'Louange et enseignement.',
+            ),
+          ],
+          actualites: [
+            ActualiteAdmin(
+              id: 'n1',
+              titre: 'Rentrée',
+              texte: 'La rentrée a eu lieu.',
+            ),
+          ],
+          bureau: [],
+          nominations: [],
+          mesAttestations: [],
+        )
+        ..enseignementDuJour = const {
+          'titre': 'La foi qui déplace',
+          'description': 'Résumé du jour.',
+          'orateur': 'Orateur Test',
+        };
+      await pomperFiche(tester, service: service);
+      await voir(tester, 'Culte du dimanche');
+      expect(find.text('Louange et enseignement.'), findsOneWidget);
+      expect(find.text('Enseignement du jour'), findsOneWidget);
+      expect(find.text('La foi qui déplace'), findsOneWidget);
+      expect(find.text('Résumé du jour. · Orateur Test'), findsOneWidget);
+      expect(find.text('Programme à venir'), findsOneWidget);
+    });
+
+    testWidgets('états vides quand le serveur ne renvoie rien',
+        (tester) async {
+      await pomperFiche(tester);
+      expect(find.text('Activités'), findsOneWidget);
+      expect(
+        find.text('Aucune activité pour cet établissement.'),
+        findsOneWidget,
+      );
+      expect(find.text('Enseignement du jour'), findsOneWidget);
+      expect(
+        find.text("Aucun enseignement aujourd'hui."),
+        findsOneWidget,
+      );
+    });
+  });
+
   group('T18 retours', () {
     testWidgets('Espace structure poussé : flèche retour, et retour',
         (tester) async {
+      SharedPreferences.setMockInitialValues({});
       await telephone(tester);
       await tester.pumpWidget(
         MaterialApp(
@@ -1216,6 +1275,7 @@ void main() {
                         builder: (_) => PageEspaceStructure(
                           service: FauxServiceT9(),
                           serviceT18: FauxServiceT18(),
+                          serviceCompta: FauxServiceCompta(),
                           poussee: true,
                         ),
                       ),
@@ -1231,7 +1291,7 @@ void main() {
       await tester.tap(find.text('Ouvrir'));
       await tester.pumpAndSettle();
       expect(find.byType(BackButton), findsOneWidget);
-      await voir(tester, 'Quotidien');
+      expect(find.text('Tableau de bord'), findsWidgets);
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       expect(find.text('Ouvrir'), findsOneWidget);
@@ -1239,6 +1299,7 @@ void main() {
 
     testWidgets('Espace structure en destination : pas de double barre',
         (tester) async {
+      SharedPreferences.setMockInitialValues({});
       await telephone(tester);
       await tester.pumpWidget(
         MaterialApp(
@@ -1246,6 +1307,7 @@ void main() {
             body: PageEspaceStructure(
               service: FauxServiceT9(),
               serviceT18: FauxServiceT18(),
+              serviceCompta: FauxServiceCompta(),
             ),
           ),
         ),
@@ -1742,7 +1804,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Aperçu avant publication'), findsOneWidget);
       expect(
-        find.text('Rien à afficher pour le moment, ajoutez un titre ou un contenu.'),
+        find.text(
+            'Rien à afficher pour le moment, ajoutez un titre ou un contenu.'),
         findsOneWidget,
       );
       expect(find.text('Retour'), findsOneWidget);
@@ -1777,8 +1840,7 @@ void main() {
             body: Builder(
               builder: (context) => Center(
                 child: TextButton(
-                  onPressed: () =>
-                      formulaireCamp(context, service, camp: camp),
+                  onPressed: () => formulaireCamp(context, service, camp: camp),
                   child: const Text('Ouvrir'),
                 ),
               ),

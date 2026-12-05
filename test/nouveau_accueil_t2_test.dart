@@ -112,9 +112,16 @@ void main() {
       // le nombre de questions, 5 ici, plus de numéro de quiz.
       expect(find.text('5 questions'), findsOneWidget);
       expect(find.text('Accès rapides'), findsOneWidget);
-      for (final tuile in ['Structure', 'Chaîne de prière', 'Cotisations', 'Parole vivante']) {
+      for (final tuile in ['Chaîne de prière', 'Cotisations', 'Parole vivante']) {
         expect(find.text(tuile), findsOneWidget);
       }
+      // La tuile Structure est un seul paragraphe, titre et
+      // sous-titre : textContaining, pas find.text.
+      expect(find.textContaining('Structure'), findsOneWidget);
+      expect(
+        find.textContaining('Bureau, Finances, Scolarité'),
+        findsOneWidget,
+      );
       // T20 : aucune tuile Librairie sur l'accueil, la Librairie
       // vit dans la barre du bas.
       expect(find.text('Librairie'), findsNothing);
@@ -203,7 +210,9 @@ void main() {
       expect(find.text('PRIÈRE DU JOUR'), findsNothing);
       expect(find.text('Quiz Bible'), findsNothing);
       expect(find.text('Activités à venir'), findsNothing);
-      expect(find.text('Structure'), findsOneWidget);
+      // La tuile Structure est un seul paragraphe, titre et
+      // sous-titre : textContaining, pas find.text.
+      expect(find.textContaining('Structure'), findsOneWidget);
       expect(find.text('Librairie'), findsNothing);
       expect(tester.takeException(), isNull);
     });
@@ -228,8 +237,8 @@ void main() {
       );
       await tester.tap(find.text('Rechercher…'));
       await tester.pump();
-      await tester.ensureVisible(find.text('Structure'));
-      await tester.tap(find.text('Structure'));
+      await tester.ensureVisible(find.textContaining('Structure'));
+      await tester.tap(find.textContaining('Structure'));
       await tester.pump();
       expect(recherches, 1);
       expect(structures, 1);

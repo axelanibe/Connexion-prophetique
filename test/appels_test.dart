@@ -425,7 +425,11 @@ void main() {
 
     test('Sons d’appel : la sonnerie et la tonalité sont deux assets distincts', () {
       expect(assetSonnerieAppel, 'assets/audio/sonnerie-appel.wav');
-      expect(assetTonaliteAppel, 'assets/audio/tonalite-appel.wav');
+      // Lot 4 : la tonalité est le spot voix off du camp.
+      expect(
+        assetTonaliteAppel,
+        'assets/audio/annonce-camp-national-2027-voix-off.mp3',
+      );
       expect(assetSonnerieAppel, isNot(assetTonaliteAppel));
     });
   });
@@ -441,10 +445,15 @@ void main() {
   group('Écran d’appel entrant', () {
     const canalPermissions =
         MethodChannel('flutter.baseflow.com/permissions/methods');
+    const canalWebRtc = MethodChannel('FlutterWebRTC.Method');
 
     // Carte 155 : accepter demande le micro et la caméra avant
     // d'ouvrir l'écran, le canal est moqué comme dans le groupe
     // en cours d'appel, accordé par défaut.
+    // Lot 4 : la sonnerie attend le haut-parleur, le canal
+    // WebRTC est moqué comme dans le test haut-parleur,
+    // sinon l'appel plateforme ne se résout jamais en test
+    // et la sonnerie ne démarre pas.
     setUp(() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(canalPermissions,
@@ -455,11 +464,28 @@ void main() {
         }
         return null;
       });
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(canalWebRtc,
+              (MethodCall call) async {
+        // WebRTC.invokeMethod initialise d'abord le greffon :
+        // sans 'initialize', enableSpeakerphone n'est jamais
+        // atteint. Le reste ne se résout jamais en test, comme
+        // sans mock, l'écran en cours d'appel reste bloqué
+        // avant le minuteur de 3 secondes, qui resterait sinon
+        // en attente à la fin du test.
+        if (call.method == 'initialize' ||
+            call.method == 'enableSpeakerphone') {
+          return null;
+        }
+        return Completer<void>().future;
+      });
     });
 
     tearDown(() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(canalPermissions, null);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(canalWebRtc, null);
     });
 
     testWidgets('affiche accepter et refuser, accepter envoie accepte',

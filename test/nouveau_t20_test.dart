@@ -148,13 +148,19 @@ void main() {
       await _pomperAccueil(tester);
       expect(find.text('Accès rapides'), findsOneWidget);
       for (final tuile in [
-        'Structure',
         'Chaîne de prière',
         'Cotisations',
         'Parole vivante',
       ]) {
         expect(find.text(tuile), findsOneWidget);
       }
+      // La tuile Structure est un seul paragraphe, titre et
+      // sous-titre : textContaining, pas find.text.
+      expect(find.textContaining('Structure'), findsOneWidget);
+      expect(
+        find.textContaining('Bureau, Finances, Scolarité'),
+        findsOneWidget,
+      );
       expect(find.text('Librairie'), findsNothing);
       // Une seule grille, deux colonnes, comme la maquette.
       expect(find.byType(GridView), findsOneWidget);
