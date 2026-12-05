@@ -2046,6 +2046,37 @@ test('API saisons : refuse l’archivage avec des rencontres football non résol
 });
 
 
+test('API football : mon équipe et son effectif sont limités au membre connecté', async (t) => {
+  const membreId = '77777777-7777-4777-8777-777777777777';
+  const equipeId = '88888888-8888-4888-8888-888888888888';
+  const requetes = [];
+  const q = async (sql, params = []) => {
+    requetes.push({ sql, params });
+    if (sql.includes('FROM competitions c') && sql.includes('JOIN competition_saisons s')) {
+      return { rows: [{ id: footballId, portee: 'structure', discipline: 'football', statut: 'en_cours', saison_statut: 'ouverte' }] };
+    }
+    if (sql.includes('FROM competition_football_equipes e') && sql.includes('moi.membre_id = $2')) {
+      return { rows: [{
+        id: equipeId, nom: 'Équipe test', code: 'TST',
+        joueurs: [{ id: 'joueur-test', membre_id: membreId, nom_complet: 'Membre test', numero: 7 }],
+      }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const app = creerApi(q, { user: utilisateurMembre });
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: 'GET', url: `/competitions/${footballId}/football/mon-equipe`,
+  });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().id, equipeId);
+  assert.equal(response.json().joueurs[0].membre_id, membreId);
+  const lecture = requetes.find(({ sql }) => sql.includes('FROM competition_football_equipes e'));
+  assert.deepEqual(lecture.params, [footballId, membreId]);
+  assert.match(lecture.sql, /moi\.membre_id = \$2/);
+});
+
 test('API compétitions : mes inscriptions sont chargées en une requête limitée au membre connecté', async (t) => {
   const membreId = '77777777-7777-4777-8777-777777777777';
   const requetes = [];

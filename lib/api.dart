@@ -3490,6 +3490,15 @@ class ApiClient {
         'code': code,
       });
 
+  Future<Map<String, dynamic>?> fetchMonEquipeFootball(
+    String competitionId,
+  ) async {
+    final data = await _get('/competitions/$competitionId/football/mon-equipe');
+    if (data == null) return null;
+    if (data is Map<String, dynamic>) return data;
+    throw ApiException('Réponse invalide pour mon équipe.');
+  }
+
   Future<List<Map<String, dynamic>>> fetchJoueursEquipeFootball(
     String competitionId,
     String equipeId,

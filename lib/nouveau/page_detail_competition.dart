@@ -144,26 +144,24 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
   /// tolérante aux erreurs : si la recherche échoue, la
   /// carte Mon équipe n'apparaît simplement pas.
   Future<void> _chargerMonEquipe() async {
-    if (_monEquipeCherchee || _equipes.isEmpty) return;
+    if (_monEquipeCherchee || _equipes.isEmpty || api.membreId == null) return;
     _monEquipeCherchee = true;
-    final moi = api.membreId;
-    if (moi == null) return;
-    for (final equipe in _equipes) {
-      final equipeId = equipe['id']?.toString() ?? '';
-      if (equipeId.isEmpty) continue;
-      try {
-        final joueurs = await api.fetchJoueursEquipeFootball(_id, equipeId);
-        if (joueurs.any((j) => j['membre_id']?.toString() == moi)) {
-          if (!mounted) return;
-          setState(() {
-            _monEquipe = equipe;
-            _monEffectif = joueurs;
-          });
-          return;
-        }
-      } catch (_) {
-        // Équipe illisible : on passe à la suivante.
-      }
+    try {
+      final data = await api.fetchMonEquipeFootball(_id);
+      if (!mounted || data == null) return;
+      final joueursBruts = data['joueurs'];
+      final joueurs = joueursBruts is List
+          ? joueursBruts.whereType<Map>()
+              .map((j) => j.cast<String, dynamic>())
+              .toList()
+          : <Map<String, dynamic>>[];
+      final equipe = Map<String, dynamic>.from(data)..remove('joueurs');
+      setState(() {
+        _monEquipe = equipe;
+        _monEffectif = joueurs;
+      });
+    } catch (_) {
+      _monEquipeCherchee = false;
     }
   }
 
