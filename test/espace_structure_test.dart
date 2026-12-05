@@ -87,54 +87,44 @@ void main() {
       expect(find.text('Établissements'), findsOneWidget);
       expect(find.text('Groupe Scolaire Test'), findsOneWidget);
       expect(find.text('Collège Test'), findsOneWidget);
-      expect(find.text('Les trois sections'), findsOneWidget);
-      expect(find.text('Les personnes'), findsOneWidget);
-      expect(find.text("L'argent"), findsOneWidget);
-      expect(find.text('Les élèves'), findsOneWidget);
+      expect(find.text('Les trois sections'), findsNothing);
+      expect(find.text('À confirmer'), findsNothing);
+      expect(find.text('+ Nouvel établissement'), findsOneWidget);
       expect(find.text('Quotidien'), findsNothing);
       expect(find.text('Gouvernance et réglages'), findsNothing);
       expect(find.text('Accès rapide'), findsNothing);
     });
 
-    testWidgets('les trois sections ouvrent leur onglet', (tester) async {
+    testWidgets('les onglets ouvrent leur section', (tester) async {
       await pomper(tester);
-      await tester.tap(find.text('Finances').last);
-      await tester.pumpAndSettle();
+      await allerOnglet(tester, 'Finances');
       expect(find.text('Entrées par origine'), findsOneWidget);
-      await tester.tap(find.text('Tableau de bord').first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Scolarité').last);
-      await tester.pumpAndSettle();
+      await allerOnglet(tester, 'Tableau de bord');
+      await allerOnglet(tester, 'Scolarité');
       expect(find.text('Vue Parents'), findsOneWidget);
     });
 
-    testWidgets('Bureau : membres, recherche, téléphone, pôles, liaison',
+    testWidgets('Bureau : cartes, recherche, détail, retour unique',
         (tester) async {
       await pomper(tester);
       await allerOnglet(tester, 'Bureau');
-      expect(find.text('Bureau Exécutif'), findsOneWidget);
-      expect(find.text('3 membres'), findsOneWidget);
-      expect(find.text('Awa Test'), findsOneWidget);
-      expect(find.text('Présidente'), findsOneWidget);
-      expect(find.text('Kofi Test'), findsOneWidget);
+      expect(find.text('LE BUREAU'), findsOneWidget);
+      expect(find.text('Contacts affichés avec accord.'), findsOneWidget);
       expect(find.text('Rechercher un membre'), findsOneWidget);
-      expect(find.text('Affichage des téléphones'), findsOneWidget);
-      expect(
-        find.text('Afficher mon téléphone au Bureau'),
-        findsOneWidget,
-      );
-      expect(
-        find.text('Téléphones affichés avec accord du membre.'),
-        findsOneWidget,
-      );
-      final interrupteur = tester.widget<Switch>(find.byType(Switch));
-      expect(interrupteur.value, isFalse);
-      await tester.tap(find.byType(Switch));
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<Switch>(find.byType(Switch)).value,
-        isTrue,
-      );
+      expect(find.text('Structure'), findsOneWidget);
+      expect(find.text('Bureau national'), findsOneWidget);
+      expect(find.text('Céleste'), findsOneWidget);
+      expect(find.text('ISPAM'), findsOneWidget);
+      expect(find.text('La Silhouette'), findsOneWidget);
+      expect(find.text('Groupe Scolaire Test'), findsOneWidget);
+      expect(find.text('2 responsables'), findsOneWidget);
+      expect(find.text('1 responsable'), findsOneWidget);
+      expect(find.text('0 responsable'), findsWidgets);
+      expect(find.text('Bureau Exécutif'), findsNothing);
+      expect(find.text('Affichage des téléphones'), findsNothing);
+      expect(find.text('Pôles et Équipes'), findsNothing);
+      expect(find.text('Liaison'), findsNothing);
+      expect(find.text('+ Nouvel établissement'), findsOneWidget);
       await tester.enterText(
         find.byWidgetPredicate(
           (w) =>
@@ -144,12 +134,116 @@ void main() {
         'Awa',
       );
       await tester.pumpAndSettle();
+      expect(find.text('1 responsable'), findsOneWidget);
+      expect(find.text('Groupe Scolaire Test'), findsNothing);
+      await tester.enterText(
+        find.byWidgetPredicate(
+          (w) =>
+              w is TextField &&
+              w.decoration?.hintText == 'Rechercher un membre',
+        ),
+        '',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('2 responsables'), findsOneWidget);
+      await tester.tap(find.text('Structure'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bureaux'), findsOneWidget);
+      expect(find.text('Ajouter'), findsOneWidget);
+      expect(find.text('Importer un fichier'), findsOneWidget);
+      expect(find.text('Nominations'), findsOneWidget);
+      expect(find.text('Déplacer ce bureau'), findsOneWidget);
+      expect(find.text('2 membres'), findsOneWidget);
       expect(find.text('Awa Test'), findsOneWidget);
+      expect(find.text('Mariam Test'), findsOneWidget);
       expect(find.text('Kofi Test'), findsNothing);
-      await voir(tester, 'Pôles et Équipes');
-      await voir(tester, 'Aucun pôle.');
-      await voir(tester, 'Liaison');
-      await voir(tester, 'Aucune note.');
+      await tester.tap(find.text('Awa Test'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fermer'), findsOneWidget);
+      expect(find.text('Téléphone'), findsNothing);
+      expect(find.text('Appeler'), findsNothing);
+      expect(
+        find.text('Moyenne du trimestre · Trimestre 2'),
+        findsNothing,
+      );
+      await tester.tap(find.text('Fermer'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fermer'), findsNothing);
+      await tester.tap(find.text('Bureaux'));
+      await tester.pumpAndSettle();
+      expect(find.text('LE BUREAU'), findsOneWidget);
+      expect(find.text('Structure'), findsOneWidget);
+    });
+
+    testWidgets('Bureau : fiche membre, téléphone et moyenne T2',
+        (tester) async {
+      final serviceT18 = FauxServiceT18()
+        ..suivisScolaires = const [
+          SuiviScolaire(
+            id: 's1',
+            membreId: 'm2',
+            membreNom: 'Kofi Test',
+            matricule: 'CP-KT-2602',
+            anneeScolaire: '2025-2026',
+            moyenneT2: 14.5,
+          ),
+        ];
+      await pomper(tester, serviceT18: serviceT18);
+      await allerOnglet(tester, 'Bureau');
+      await tester.tap(find.text('Groupe Scolaire Test'));
+      await tester.pumpAndSettle();
+      expect(find.text('Kofi Test'), findsOneWidget);
+      await tester.tap(find.text('Kofi Test'));
+      await tester.pumpAndSettle();
+      expect(find.text('Téléphone'), findsOneWidget);
+      expect(find.text('+225 07 00 00 00'), findsOneWidget);
+      expect(find.text('Appeler'), findsOneWidget);
+      expect(
+        find.text('Moyenne du trimestre · Trimestre 2'),
+        findsOneWidget,
+      );
+      expect(find.text('14,50'), findsOneWidget);
+    });
+
+    testWidgets('Nouvel établissement : création puis responsable',
+        (tester) async {
+      await pomper(tester);
+      expect(find.text('+ Nouvel établissement'), findsOneWidget);
+      await tester.tap(find.text('+ Nouvel établissement'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nouvel établissement'), findsOneWidget);
+      await tester.tap(find.text('Créer'));
+      await tester.pumpAndSettle();
+      expect(find.text('Le nom est obligatoire.'), findsOneWidget);
+      await tester.enterText(
+        find.byWidgetPredicate(
+          (w) =>
+              w is TextField &&
+              w.decoration?.labelText == "Nom de l'établissement",
+        ),
+        'Nouveau Test',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Créer'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ajouter un responsable'), findsOneWidget);
+      await tester.enterText(
+        find.byWidgetPredicate(
+          (w) => w is TextField && w.decoration?.labelText == 'Nom',
+        ),
+        'Paul Test',
+      );
+      await tester.enterText(
+        find.byWidgetPredicate(
+          (w) => w is TextField && w.decoration?.labelText == 'Fonction',
+        ),
+        'Président',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Enregistrer'));
+      await tester.pumpAndSettle();
+      expect(find.text('Responsable ajouté.'), findsOneWidget);
+      expect(find.text('NOUVEAU TEST'), findsOneWidget);
     });
 
     testWidgets('Finances : KPI, ventilation, journal, nouvelle opération',
@@ -195,19 +289,36 @@ void main() {
       expect(find.text('Recette enregistrée.'), findsOneWidget);
     });
 
-    testWidgets('Scolarité : Vue Parents, Matrice, Saisie Notes',
+    testWidgets('Scolarité : trois boutons, Vue Parents, Saisie Notes',
         (tester) async {
       await pomper(tester);
       await allerOnglet(tester, 'Scolarité');
       expect(find.text('Vue Parents'), findsOneWidget);
+      expect(find.text('+ Nouvel élève'), findsOneWidget);
+      expect(find.text('+ Note'), findsOneWidget);
+      expect(find.text('Importer une matrice'), findsOneWidget);
       expect(find.text('Trimestre 1'), findsWidgets);
       expect(find.text('Aucun bulletin.'), findsOneWidget);
       expect(find.text('Voir le bulletin'), findsOneWidget);
-      await voir(tester, 'Matrice');
-      expect(find.text('Importer une matrice'), findsOneWidget);
+      expect(
+        find.text('Bulletins par trimestre, transmis aux parents.'),
+        findsNothing,
+      );
+      expect(find.text('Matrice'), findsNothing);
       await voir(tester, 'Saisie Notes');
       expect(find.text('Aucune note.'), findsOneWidget);
-      await voir(tester, 'Importer une matrice');
+      expect(
+        find.text(
+          'Saisie manuelle, pour les cas sans fichier. Notes saisies par classe, avec les coefficients CI.',
+        ),
+        findsNothing,
+      );
+      expect(
+        find.text('Calculées avec les coefficients CI de la classe.'),
+        findsNothing,
+      );
+      await tester.ensureVisible(find.text('Importer une matrice'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Importer une matrice'));
       await tester.pumpAndSettle();
       expect(find.text('Import'), findsOneWidget);

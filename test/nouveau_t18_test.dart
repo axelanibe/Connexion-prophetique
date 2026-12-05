@@ -568,7 +568,15 @@ class FauxServiceT18 implements ServiceT18 {
   Future<void> chargerEtablissements() async {}
 
   @override
-  Future<bool> creerEtablissement(String nom) async => true;
+  Future<bool> creerEtablissement(String nom, {String? description}) async {
+    // Le serveur affiche le nom en majuscules : le faux
+    // fait pareil, pour que la suite retrouve l'établissement.
+    etablissements = [
+      ...etablissements,
+      EtablissementAdmin(id: 'e-nouveau', nom: nom.trim().toUpperCase()),
+    ];
+    return true;
+  }
 
   @override
   Future<bool> renommerEtablissement(String id, String nom) async => true;
@@ -592,6 +600,7 @@ class FauxServiceT18 implements ServiceT18 {
       nom: 'Kofi Test',
       fonction: 'Trésorier',
       etablissement: 'Groupe Scolaire Test',
+      contact: '+225 07 00 00 00',
     ),
     MembreBureau(nom: 'Mariam Test', fonction: 'Secrétaire'),
   ];
@@ -1060,12 +1069,14 @@ void main() {
       expect(find.text('Solde de la structure'), findsOneWidget);
       expect(find.text('Établissements'), findsOneWidget);
       expect(find.text('Groupe Scolaire Test'), findsOneWidget);
-      expect(find.text('Les trois sections'), findsOneWidget);
+      expect(find.text('Les trois sections'), findsNothing);
+      expect(find.text('À confirmer'), findsNothing);
       expect(find.text('Quotidien'), findsNothing);
       expect(find.text('Gouvernance et réglages'), findsNothing);
       expect(find.text('Accès rapide'), findsNothing);
       await allerOnglet(tester, 'Bureau');
-      expect(find.text('Bureau Exécutif'), findsOneWidget);
+      expect(find.text('LE BUREAU'), findsOneWidget);
+      expect(find.text('Structure'), findsOneWidget);
       await allerOnglet(tester, 'Finances');
       await voir(tester, 'Entrées par origine');
       await allerOnglet(tester, 'Scolarité');
