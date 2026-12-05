@@ -2101,6 +2101,60 @@ test('API compétitions : mes inscriptions sont chargées en une requête limit�
   assert.doesNotMatch(requetes[0].sql, /JOIN membres/);
 });
 
+test('API quiz : un membre confirmé peut lire les questions', async (t) => {
+  const requetes = [];
+  const q = async (sql, params = []) => {
+    requetes.push({ sql, params });
+    if (sql.includes('FROM competitions c') && sql.includes('JOIN competition_saisons s')) {
+      return { rows: [{ id: quizId, discipline: 'quiz_biblique', statut: 'ouverte', quiz_duree_minutes: 20, saison_statut: 'ouverte' }] };
+    }
+    if (sql.includes('FROM competition_inscriptions')) return { rows: [{ id: 'inscription-confirmee' }] };
+    if (sql.includes('FROM competition_quiz_questions')) {
+      return { rows: [{ id: 'question-1', ordre: 1, type: 'qcm', enonce: 'Question ?', options: ['A', 'B'], points: 1 }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const app = creerApi(q, { user: utilisateurMembre });
+  t.after(() => app.close());
+
+  const response = await app.inject({ method: 'GET', url: `/competitions/${quizId}/quiz/questions` });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().questions.length, 1);
+  const inscription = requetes.find(({ sql }) => sql.includes('FROM competition_inscriptions'));
+  assert.deepEqual(inscription.params, [quizId, utilisateurMembre.mid]);
+  assert.match(inscription.sql, /statut IN \('inscrit', 'confirme'\)/);
+});
+
+test('API quiz : un membre confirmé peut démarrer une tentative', async (t) => {
+  const requetes = [];
+  const q = async (sql, params = []) => {
+    requetes.push({ sql, params });
+    if (sql.includes('FROM competitions c') && sql.includes('JOIN competition_saisons s')) {
+      return { rows: [{ id: quizId, discipline: 'quiz_biblique', statut: 'ouverte', quiz_duree_minutes: 20, saison_statut: 'ouverte' }] };
+    }
+    if (sql.includes('FROM competition_inscriptions')) return { rows: [{ id: 'inscription-confirmee' }] };
+    if (sql.includes('count(*)::int AS total FROM competition_quiz_questions')) return { rows: [{ total: 1 }] };
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const tx = async (operation) => operation({ query: async (sql, params = []) => {
+    if (sql.includes('FOR UPDATE OF s, c')) return { rows: [{ saison_statut: 'ouverte', competition_statut: 'ouverte' }] };
+    if (sql.includes('FROM competition_quiz_tentatives') && sql.includes('FOR UPDATE')) return { rows: [] };
+    if (sql.includes('INSERT INTO competition_quiz_tentatives')) {
+      return { rows: [{ id: '99999999-9999-4999-8999-999999999999', commence_le: '2026-12-05T00:00:00Z', expire_le: '2026-12-05T00:20:00Z' }] };
+    }
+    throw new Error(`Requête transactionnelle inattendue : ${sql}`);
+  } });
+  const app = creerApi(q, { user: utilisateurMembre, tx });
+  t.after(() => app.close());
+
+  const response = await app.inject({ method: 'POST', url: `/competitions/${quizId}/quiz/demarrer` });
+  assert.equal(response.statusCode, 201);
+  assert.ok(response.json().tentative_id);
+  const inscription = requetes.find(({ sql }) => sql.includes('FROM competition_inscriptions'));
+  assert.deepEqual(inscription.params, [quizId, utilisateurMembre.mid]);
+  assert.match(inscription.sql, /statut IN \('inscrit', 'confirme'\)/);
+});
+
 test('API compétitions : mon inscription ne lit que le membre connecté', async (t) => {
   const membreId = '77777777-7777-4777-8777-777777777777';
   const requetes = [];

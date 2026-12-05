@@ -24,7 +24,7 @@ export function registerCompetitionQuizRoutes(app, context) {
     if (!['ouverte', 'en_cours'].includes(competition.statut)) throw httpError(409, 'Le quiz n’est pas accessible actuellement.');
     if (!req.user.mid) throw httpError(403, 'Un profil membre est requis pour participer.');
     const inscrit = (await q(
-      "SELECT id FROM competition_inscriptions WHERE competition_id = $1 AND membre_id = $2 AND statut = 'inscrit'",
+      "SELECT id FROM competition_inscriptions WHERE competition_id = $1 AND membre_id = $2 AND statut IN ('inscrit', 'confirme')",
       [id, req.user.mid],
     )).rows[0];
     if (!inscrit) throw httpError(403, 'Inscrivez-vous à la compétition pour accéder aux questions.');
@@ -196,7 +196,7 @@ export function registerCompetitionQuizRoutes(app, context) {
     exigerSaisonModifiable(competition);
     if (competition.discipline !== 'quiz_biblique' || !['ouverte', 'en_cours'].includes(competition.statut)) throw httpError(409, 'Cette compétition n’accepte pas de nouvelle tentative.');
     const inscrit = (await q(
-      "SELECT id FROM competition_inscriptions WHERE competition_id = $1 AND membre_id = $2 AND statut = 'inscrit'",
+      "SELECT id FROM competition_inscriptions WHERE competition_id = $1 AND membre_id = $2 AND statut IN ('inscrit', 'confirme')",
       [id, req.user.mid],
     )).rows[0];
     if (!inscrit) throw httpError(403, 'Inscrivez-vous à la compétition avant de commencer.');
