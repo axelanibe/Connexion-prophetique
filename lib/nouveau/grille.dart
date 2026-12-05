@@ -27,8 +27,10 @@ class Grille {
   /// Largeur maximale du contenu sur grand écran, centré.
   static const double largeurMax = 720;
 
-  /// Hauteur fixe d'une tuile d'accès rapide.
-  static const double hauteurTuileAcces = 76;
+  /// Hauteur fixe d'une tuile d'accès rapide. 104 px depuis le
+  /// 5 déc. 2026 : la tuile Structure porte un sous-titre sur
+  /// trois lignes, titre plus sous-titre font 73 px.
+  static const double hauteurTuileAcces = 104;
 
   /// Hauteur fixe d'une tuile de sujet ou de moyen.
   static const double hauteurTuileLigne = 76;

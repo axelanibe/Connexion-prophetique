@@ -632,7 +632,8 @@ class _RacineNouvelleState extends State<RacineNouvelle>
             ajouterQuestionQuiz(context, onChange: _chargerQuizAjoutes),
         onGererQuestionsQuiz: () =>
             gererQuestionsQuiz(context, onChange: _chargerQuizAjoutes),
-        onStructure: () => _ouvrirDestination(DestinationNouvelle.structure),
+        onStructure: () =>
+            _ouvrirDestination(DestinationNouvelle.espaceStructure),
         onChainePriere: () =>
             _ouvrirDestination(DestinationNouvelle.chainePriere),
         onCotisations: () =>
