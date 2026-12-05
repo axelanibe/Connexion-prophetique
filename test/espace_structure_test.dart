@@ -1,22 +1,22 @@
-// Espace structure, maquette 1er déc. 2026, base 6b2be60.
-// Design : titres de section bleu nuit, casse normale,
-// icônes or #B47B17 sur pastilles gris bleu #EEF2F9, cartes
-// blanches, titres bleu nuit, sous-titres gris, chevrons
-// argent. Accès rapide 3 tuiles sur une ligne, Membres,
-// Publier, Scanner, sans chevron. Lignes Gouvernance sur
-// leurs anciens accès, les autres sans écran en
-// « écran à confirmer ». Écran Camp en 3 onglets.
-// Données de test seulement, jamais les vraies données d'Axel.
+// Espace structure, maquette validée, 5 déc. 2026, base 75708df.
+// Tableau de Bord, Bureau, Finances, Scolarité. Données de
+// test seulement, jamais les vraies données d'Axel.
+import 'dart:convert';
+
+import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:connexion_prophetique/nouveau/matrice_import.dart';
+import 'package:connexion_prophetique/nouveau/modeles_t14.dart';
 import 'package:connexion_prophetique/nouveau/modeles_t18.dart';
-import 'package:connexion_prophetique/nouveau/icones_exactes.dart';
 import 'package:connexion_prophetique/nouveau/page_assistant.dart';
 import 'package:connexion_prophetique/nouveau/page_espace_admin.dart';
 import 'package:connexion_prophetique/nouveau/page_structure.dart';
 
+import 'faux_compta.dart';
 import 'nouveau_t18_test.dart' show FauxServiceT18, FauxServiceT9;
 
 void main() {
@@ -47,15 +47,21 @@ void main() {
     expect(find.text(texte), findsWidgets, reason: texte);
   }
 
-  group('Espace structure, maquette 1er déc. 2026', () {
-    Future<void> pomper(WidgetTester tester) async {
+  group('Espace structure, maquette validée, 5 déc. 2026', () {
+    Future<void> pomper(
+      WidgetTester tester, {
+      FauxServiceT18? serviceT18,
+      FauxServiceCompta? serviceCompta,
+    }) async {
+      SharedPreferences.setMockInitialValues({});
       await telephone(tester);
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
             body: PageEspaceStructure(
               service: FauxServiceT9(),
-              serviceT18: FauxServiceT18(),
+              serviceT18: serviceT18 ?? FauxServiceT18(),
+              serviceCompta: serviceCompta ?? FauxServiceCompta(),
               onOuvrirCamps: () {},
             ),
           ),
@@ -64,167 +70,446 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('titres de section bleu nuit, casse normale',
-        (tester) async {
-      await pomper(tester);
-      await voir(tester, 'Tableau de Bord');
-      await voir(tester, 'Accès rapide');
-      await voir(tester, 'Quotidien');
-      await voir(tester, 'Gouvernance et réglages');
-      await voir(tester, 'Demandes de prière à suivre');
-      expect(find.text('EN CHIFFRES'), findsNothing);
-      expect(find.text('En chiffres'), findsNothing);
-      expect(find.text('QUOTIDIEN'), findsNothing);
-      expect(find.text('GOUVERNANCE ET RÉGLAGES'), findsNothing);
-    });
-
-    testWidgets('mesures maquette : pastilles 36, chiffres JetBrains Mono',
-        (tester) async {
-      await pomper(tester);
-      final titre = tester.widget<Text>(find.text('Tableau de Bord'));
-      expect(titre.style?.fontWeight, FontWeight.w800);
-      await voir(tester, 'Comptabilité');
-      final icone =
-          tester.widget<Icon>(find.byIcon(Icons.newspaper_outlined));
-      expect(icone.size, 18);
-      expect(icone.color, const Color(0xFFB47B17));
-      final valeurs = find.byWidgetPredicate(
-        (w) => w is Text && w.style?.fontFamily == 'JetBrains Mono',
-      );
-      expect(valeurs, findsWidgets);
-      final valeur = tester.widget<Text>(valeurs.first);
-      expect(valeur.style?.fontSize, 21.6);
-      expect(valeur.style?.fontWeight, FontWeight.w800);
-      // Calibrage des thèmes, 2 déc. 2026 : le chiffre suit
-      // CouleursTheme.encre, #0B1F3A en clair, et non plus
-      // le littéral #0F172A de la maquette.
-      expect(valeur.style?.color, const Color(0xFF0B1F3A));
-    });
-
-    testWidgets('3 accès rapides sur une ligne, Membres, Publier, Scanner',
-        (tester) async {
-      await pomper(tester);
-      // Les trois tuiles sont sur la même ligne, même hauteur.
-      final hautMembres = tester.getCenter(find.text('Membres')).dy;
-      final hautPublier = tester.getCenter(find.text('Publier')).dy;
-      final hautScanner = tester.getCenter(find.text('Scanner')).dy;
-      expect(hautMembres, hautPublier);
-      expect(hautPublier, hautScanner);
-      expect(find.text('Gérer les membres'), findsNothing);
-      expect(find.text('Publier une actualité'), findsNothing);
-      expect(find.text('Scanner un QR'), findsNothing);
-      expect(find.text('QR'), findsNothing);
-      expect(find.text('Fiches, statuts et cartes de membre'), findsNothing);
-      expect(find.text('Texte, audio, vidéo ou événement'), findsNothing);
-      expect(find.text('Scanner QR · Encaisser espèces'), findsNothing);
-      expect(find.text('Validation immédiate au comptant'), findsNothing);
-    });
-
-    testWidgets('Établissements hors Gouvernance, Réglages des notifications absent',
-        (tester) async {
-      await pomper(tester);
-      expect(find.text('Nos établissements'), findsNothing);
-      await voir(tester, 'Encaissements, validations QR, trésorerie & journal');
-      await voir(tester, 'Modifier ou supprimer une publication');
-      await voir(tester, 'Inscriptions et badges du camp');
-      final liste = find.byType(ListView).first;
-      for (var i = 0; i < 30; i++) {
-        await tester.drag(liste, const Offset(0, -400));
-        await tester.pumpAndSettle();
-      }
-      expect(find.text('Réglages des notifications'), findsNothing);
-      expect(find.text('Paramètres'), findsNothing);
-    });
-
-    testWidgets('lignes Gouvernance : anciens accès rétablis',
-        (tester) async {
-      Future<void> toucherLigne(String titre, String message) async {
-        await voir(tester, titre);
-        await tester.ensureVisible(find.text(titre));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(titre));
-        await tester.pumpAndSettle();
-        expect(find.text(message), findsOneWidget);
-        // La SnackBar dure 4 s : la laisser partir avant la
-        // ligne suivante, sinon elle recouvre la ligne.
-        await tester.pump(const Duration(seconds: 5));
-        await tester.pumpAndSettle();
-      }
-
-      Future<void> ouvrirLigne(String titre) async {
-        await voir(tester, titre);
-        await tester.ensureVisible(find.text(titre));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(titre));
-        await tester.pumpAndSettle();
-        // Le titre de la page ouverte, dans sa barre.
-        expect(
-          find.descendant(
-            of: find.byType(AppBar),
-            matching: find.text(titre),
-          ),
-          findsOneWidget,
-        );
-        expect(find.text('$titre, écran à confirmer.'), findsNothing);
-        // Retour par le chevron de la barre, pas de bouton
-        // retour standard dans PageAdmin.
-        await tester.tap(find.descendant(
-          of: find.byType(AppBar),
-          matching: find.byIcon(Icons.chevron_left),
-        ));
-        await tester.pumpAndSettle();
-      }
-
-      await pomper(tester);
-      await toucherLigne('Présences', 'Présences, écran à confirmer.');
-      await toucherLigne('Attestations', 'Attestations, écran à confirmer.');
-      await ouvrirLigne('Administrateurs');
-      await ouvrirLigne('Nominations');
-      await ouvrirLigne('Liens parent-enfant');
-      await ouvrirLigne('Département scolaire');
-      await ouvrirLigne('Tremplin professionnel');
-    });
-
-    testWidgets('Exports complets : bandeau de la maquette',
-        (tester) async {
-      await pomper(tester);
-      await voir(tester, 'Exports complets');
-      await tester.ensureVisible(find.text('Exports complets'));
+    Future<void> allerOnglet(WidgetTester tester, String onglet) async {
+      await tester.ensureVisible(find.text(onglet).first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Exports complets'));
+      await tester.tap(find.text(onglet).first);
       await tester.pumpAndSettle();
+    }
+
+    testWidgets('Tableau de Bord en première vue, solde et établissements',
+        (tester) async {
+      await pomper(tester);
+      expect(find.text('Tableau de bord'), findsWidgets);
+      expect(find.text('Solde de la structure'), findsOneWidget);
+      expect(find.text('•••'), findsWidgets);
+      expect(find.text('Aucune opération enregistrée.'), findsOneWidget);
+      expect(find.text('Établissements'), findsOneWidget);
+      expect(find.text('Groupe Scolaire Test'), findsOneWidget);
+      expect(find.text('Collège Test'), findsOneWidget);
+      expect(find.text('Les trois sections'), findsOneWidget);
+      expect(find.text('Les personnes'), findsOneWidget);
+      expect(find.text("L'argent"), findsOneWidget);
+      expect(find.text('Les élèves'), findsOneWidget);
+      expect(find.text('Quotidien'), findsNothing);
+      expect(find.text('Gouvernance et réglages'), findsNothing);
+      expect(find.text('Accès rapide'), findsNothing);
+    });
+
+    testWidgets('les trois sections ouvrent leur onglet', (tester) async {
+      await pomper(tester);
+      await tester.tap(find.text('Finances').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Entrées par origine'), findsOneWidget);
+      await tester.tap(find.text('Tableau de bord').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Scolarité').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Vue Parents'), findsOneWidget);
+    });
+
+    testWidgets('Bureau : membres, recherche, téléphone, pôles, liaison',
+        (tester) async {
+      await pomper(tester);
+      await allerOnglet(tester, 'Bureau');
+      expect(find.text('Bureau Exécutif'), findsOneWidget);
+      expect(find.text('3 membres'), findsOneWidget);
+      expect(find.text('Awa Test'), findsOneWidget);
+      expect(find.text('Présidente'), findsOneWidget);
+      expect(find.text('Kofi Test'), findsOneWidget);
+      expect(find.text('Rechercher un membre'), findsOneWidget);
+      expect(find.text('Affichage des téléphones'), findsOneWidget);
       expect(
-        find.text('Exports complets : export demandé, à confirmer.'),
+        find.text('Afficher mon téléphone au Bureau'),
         findsOneWidget,
       );
+      expect(
+        find.text('Téléphones affichés avec accord du membre.'),
+        findsOneWidget,
+      );
+      final interrupteur = tester.widget<Switch>(find.byType(Switch));
+      expect(interrupteur.value, isFalse);
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Switch>(find.byType(Switch)).value,
+        isTrue,
+      );
+      await tester.enterText(
+        find.byWidgetPredicate(
+          (w) =>
+              w is TextField &&
+              w.decoration?.hintText == 'Rechercher un membre',
+        ),
+        'Awa',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Awa Test'), findsOneWidget);
+      expect(find.text('Kofi Test'), findsNothing);
+      await voir(tester, 'Pôles et Équipes');
+      await voir(tester, 'Aucun pôle.');
+      await voir(tester, 'Liaison');
+      await voir(tester, 'Aucune note.');
     });
 
-    testWidgets('icônes sur mesure Comptabilité argent et Liens parent-enfant',
+    testWidgets('Finances : KPI, ventilation, journal, nouvelle opération',
+        (tester) async {
+      final fauxCompta = FauxServiceCompta();
+      await pomper(tester, serviceCompta: fauxCompta);
+      await allerOnglet(tester, 'Finances');
+      expect(find.text('Solde'), findsWidgets);
+      await voir(tester, 'Entrées par origine');
+      expect(find.text('Cotisation'), findsWidgets);
+      expect(find.text('Offrande'), findsWidgets);
+      expect(find.text('Don'), findsWidgets);
+      expect(find.text('Autre'), findsWidgets);
+      expect(find.text('Aucune entrée'), findsWidgets);
+      await voir(tester, "Journal des opérations");
+      await voir(tester, 'Aucune opération.');
+      await tester.ensureVisible(find.text('+ Nouvelle opération'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('+ Nouvelle opération'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nouvelle opération'), findsOneWidget);
+      expect(find.text("Type d'opération"), findsOneWidget);
+      expect(find.text('Origine suggérée'), findsOneWidget);
+      expect(
+        find.textContaining('Cotisation mensuelle de '),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Offrande').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Offrande du culte'), findsOneWidget);
+      await tester.enterText(
+        find.byWidgetPredicate(
+          (w) =>
+              w is TextField && w.decoration?.labelText == 'Montant (FCFA)',
+        ),
+        '5000',
+      );
+      await tester.ensureVisible(find.text("Enregistrer l'opération"));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text("Enregistrer l'opération"));
+      await tester.pumpAndSettle();
+      expect(fauxCompta.recettesCreees, 1);
+      expect(find.text('Recette enregistrée.'), findsOneWidget);
+    });
+
+    testWidgets('Scolarité : Vue Parents, Matrice, Saisie Notes',
         (tester) async {
       await pomper(tester);
-      await voir(tester, 'Comptabilité');
-      expect(find.byType(IconeComptabiliteArgent), findsOneWidget);
-      await voir(tester, 'Liens parent-enfant');
-      expect(find.byType(IconeLienParentEnfant), findsOneWidget);
+      await allerOnglet(tester, 'Scolarité');
+      expect(find.text('Vue Parents'), findsOneWidget);
+      expect(find.text('Trimestre 1'), findsWidgets);
+      expect(find.text('Aucun bulletin.'), findsOneWidget);
+      expect(find.text('Voir le bulletin'), findsOneWidget);
+      await voir(tester, 'Matrice');
+      expect(find.text('Importer une matrice'), findsOneWidget);
+      await voir(tester, 'Saisie Notes');
+      expect(find.text('Aucune note.'), findsOneWidget);
+      await voir(tester, 'Importer une matrice');
+      await tester.tap(find.text('Importer une matrice'));
+      await tester.pumpAndSettle();
+      expect(find.text('Import'), findsOneWidget);
+      expect(find.text('Libellés'), findsOneWidget);
+      expect(find.text('Sélection'), findsOneWidget);
+      expect(find.text('Résultat'), findsOneWidget);
+      expect(find.text('Choisir un fichier'), findsOneWidget);
+      expect(find.text('Ou collez la matrice'), findsOneWidget);
     });
 
-    testWidgets('barre poussée : bouton Assistant dans l’en-tête',
+    testWidgets('Matrice : collage, libellés, tri, cases à cocher',
         (tester) async {
+      final serviceT18 = FauxServiceT18()
+        ..membresAdmin = const [
+          MembreAdmin(
+            id: 'm1',
+            matricule: 'CP-AT-2601',
+            nomComplet: 'Awa Test',
+            fonction: 'Membre',
+            etablissementId: 'e1',
+            etablissement: 'Groupe Scolaire Test',
+            cotisationStatut: '',
+            dernierPaiementCotisation: null,
+            photo: null,
+            valideJusqua: '',
+            inscritLe: '',
+            statutAdhesion: 'validee',
+            dateNaissance: '',
+            telephone: '',
+            email: '',
+            roleCompte: 'membre',
+          ),
+          MembreAdmin(
+            id: 'm2',
+            matricule: 'CP-KT-2602',
+            nomComplet: 'Kofi Test',
+            fonction: 'Membre',
+            etablissementId: 'e1',
+            etablissement: 'Groupe Scolaire Test',
+            cotisationStatut: '',
+            dernierPaiementCotisation: null,
+            photo: null,
+            valideJusqua: '',
+            inscritLe: '',
+            statutAdhesion: 'validee',
+            dateNaissance: '',
+            telephone: '',
+            email: '',
+            roleCompte: 'membre',
+          ),
+        ];
+      await pomper(tester, serviceT18: serviceT18);
+      await allerOnglet(tester, 'Scolarité');
+      await voir(tester, 'Importer une matrice');
+      await tester.tap(find.text('Importer une matrice'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byWidgetPredicate(
+          (w) => w is TextField && w.maxLines == 5,
+        ),
+        'Nom;Matricule;Note;Coefficient\n'
+        'Awa Test;CP-AT-2601;14,5;2\n'
+        'Kofi Test;CP-KT-2602;12;1\n'
+        'Inconnu;CP-XX-9999;10;1\n',
+      );
+      await tester.ensureVisible(find.text('Continuer'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continuer'));
+      await tester.pumpAndSettle();
+      await voir(tester, "Nom de l'élève");
+      expect(find.text('Matière'), findsWidgets);
+      expect(find.text('Coefficient'), findsWidgets);
+      await tester.ensureVisible(find.text('Confirmer les libellés'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirmer les libellés'));
+      await tester.pumpAndSettle();
+      await voir(tester, 'Niveau');
+      expect(find.text('Pas de série au collège.'), findsOneWidget);
+      expect(find.text("Ce qu'on extrait"), findsOneWidget);
+      expect(find.text('Les élèves de la structure'), findsOneWidget);
+      await tester.ensureVisible(find.text('Trier et afficher'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Trier et afficher'));
+      await tester.pumpAndSettle();
+      await voir(tester, 'Résultat du tri');
+      expect(find.text('0 élève coché'), findsOneWidget);
+      expect(find.text('Awa Test'), findsOneWidget);
+      expect(find.text('Kofi Test'), findsOneWidget);
+      expect(find.text('Inconnu'), findsNothing);
+      expect(find.text('Moyenne pondérée 14,50'), findsOneWidget);
+      expect(find.text('Moyenne pondérée 12,00'), findsOneWidget);
+      expect(find.text('1 lignes ignorées, élèves hors structure.'),
+          findsOneWidget);
+      await tester.ensureVisible(find.byType(CheckboxListTile).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(CheckboxListTile).first);
+      await tester.pumpAndSettle();
+      expect(find.text('1 élève coché'), findsOneWidget);
+      await tester.ensureVisible(find.text('Enregistrer'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Enregistrer'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('1 élève enregistré. Les autres ont été ignorés.'),
+        findsWidgets,
+      );
+      expect(find.text('Awa Test'), findsNothing);
+      expect(find.text('Kofi Test'), findsOneWidget);
+    });
+
+    testWidgets('page poussée : flèche retour, et retour', (tester) async {
+      SharedPreferences.setMockInitialValues({});
       await telephone(tester);
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(
-            body: PageEspaceStructure(
-              service: FauxServiceT9(),
-              serviceT18: FauxServiceT18(),
-              onOuvrirCamps: () {},
-              poussee: true,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => PageEspaceStructure(
+                          service: FauxServiceT9(),
+                          serviceT18: FauxServiceT18(),
+                          serviceCompta: FauxServiceCompta(),
+                          poussee: true,
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('Ouvrir'),
+                ),
+              ),
             ),
           ),
         ),
       );
+      await tester.tap(find.text('Ouvrir'));
       await tester.pumpAndSettle();
-      expect(find.byType(BoutonAssistantEntete), findsOneWidget);
+      expect(find.byType(BackButton), findsOneWidget);
+      expect(find.text('Tableau de bord'), findsWidgets);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Ouvrir'), findsOneWidget);
+    });
+
+    testWidgets('page en destination : pas de double barre', (tester) async {
+      await pomper(tester);
+      expect(find.byType(AppBar), findsNothing);
+    });
+  });
+
+  group('Matrice, lecture et extraction', () {
+    test('CSV : point-virgule, guillemets, lignes vides ignorées', () {
+      const texte =
+          'Nom;Note\n"Awa; Test";"14,5"\n\nKofi Test;12\n';
+      final matrice = lireMatriceCsv(texte);
+      expect(matrice.entetes, ['Nom', 'Note']);
+      expect(matrice.lignes, [
+        ['Awa; Test', '14,5'],
+        ['Kofi Test', '12'],
+      ]);
+    });
+
+    test('CSV : virgule quand aucun point-virgule', () {
+      final matrice = lireMatriceCsv('Nom,Note\nAwa Test,14.5\n');
+      expect(matrice.entetes, ['Nom', 'Note']);
+      expect(matrice.lignes, [
+        ['Awa Test', '14.5'],
+      ]);
+    });
+
+    test('Excel : première feuille, chaînes partagées résolues', () {
+      final chaines = utf8.encode(
+        '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="3" uniqueCount="3"><si><t>Nom</t></si><si><t>Note</t></si><si><t>Awa Test</t></si></sst>',
+      );
+      final feuille = utf8.encode(
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
+        '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row>'
+        '<row r="2"><c r="A2" t="s"><v>2</v></c><c r="B2"><v>14.5</v></c></row>'
+        '</sheetData></worksheet>',
+      );
+      final archive = Archive()
+        ..addFile(ArchiveFile('xl/sharedStrings.xml', chaines.length, chaines))
+        ..addFile(
+          ArchiveFile('xl/worksheets/sheet1.xml', feuille.length, feuille),
+        );
+      final octets = ZipEncoder().encode(archive);
+      final matrice = lireMatriceXlsx(octets);
+      expect(matrice.entetes, ['Nom', 'Note']);
+      expect(matrice.lignes, [
+        ['Awa Test', '14.5'],
+      ]);
+    });
+
+    test('libellés suggérés depuis les en-têtes réels', () {
+      const entetes = ['Nom et prénoms', 'Discipline', 'Moyenne', 'Coef.'];
+      expect(suggererLibelle(entetes, 'nom'), 'Nom et prénoms');
+      expect(suggererLibelle(entetes, 'matiere'), 'Discipline');
+      expect(suggererLibelle(entetes, 'note'), 'Moyenne');
+      expect(suggererLibelle(entetes, 'coefficient'), 'Coef.');
+      expect(suggererLibelle(['Autre'], 'nom'), 'Nom');
+    });
+
+    test('niveau suggéré depuis le contenu', () {
+      const matrice = MatriceLue(
+        entetes: ['Nom', 'Classe'],
+        lignes: [
+          ['Awa Test', '2nde'],
+          ['Kofi Test', '2nde'],
+          ['Mariam Test', '6e'],
+        ],
+      );
+      expect(suggererNiveau(matrice), '2nde');
+      expect(
+        suggererNiveau(
+          const MatriceLue(entetes: ['Nom'], lignes: [
+            ['Awa Test'],
+          ]),
+        ),
+        isNull,
+      );
+    });
+
+    test('extraction : matricule, regroupement, moyenne pondérée', () {
+      const matrice = MatriceLue(
+        entetes: ['Nom', 'Matricule', 'Matière', 'Note', 'Coefficient'],
+        lignes: [
+          ['Awa Test', 'CP-AT-2601', 'Français', '14', '2'],
+          ['Awa Test', 'CP-AT-2601', 'Maths', '12', '3'],
+          ['Kofi Test', 'CP-KT-2602', 'Français', '10', '1'],
+          ['Inconnu', 'CP-XX-9999', 'Français', '18', '1'],
+          ['Sans note', 'CP-KT-2602', 'Français', '', '1'],
+        ],
+      );
+      final extraction = extraireEleves(
+        matrice: matrice,
+        colonneNom: 0,
+        colonneNote: 3,
+        colonneCoefficient: 4,
+        colonneMatricule: 1,
+        membres: const [
+          MembreMatrice(id: 'm1', nom: 'Awa Test', matricule: 'CP-AT-2601'),
+          MembreMatrice(id: 'm2', nom: 'Kofi Test', matricule: 'CP-KT-2602'),
+        ],
+      );
+      expect(extraction.eleves.length, 2);
+      expect(extraction.eleves.first.nom, 'Awa Test');
+      expect(extraction.eleves.first.moyenne, closeTo(12.8, 0.001));
+      expect(extraction.eleves.first.ponderee, isTrue);
+      expect(extraction.eleves.last.moyenne, 10);
+      expect(extraction.lignesIgnorees, 2);
+    });
+
+    test('libellé suggéré selon le type et l’origine', () {
+      final maintenant = DateTime(2026, 12, 5);
+      expect(
+        libelleOperationSuggere(
+          estEntree: true,
+          origine: 'Cotisation',
+          maintenant: maintenant,
+        ),
+        'Cotisation mensuelle de décembre',
+      );
+      expect(
+        libelleOperationSuggere(
+          estEntree: true,
+          origine: 'Offrande',
+          maintenant: maintenant,
+        ),
+        'Offrande du culte',
+      );
+      expect(
+        libelleOperationSuggere(
+          estEntree: true,
+          origine: 'Don',
+          maintenant: maintenant,
+        ),
+        'Don',
+      );
+      expect(
+        libelleOperationSuggere(
+          estEntree: false,
+          origine: 'Cotisation',
+          maintenant: maintenant,
+        ),
+        'Opération',
+      );
+    });
+
+    test('année scolaire courante, septembre à août', () {
+      expect(anneeScolaireCourante(DateTime(2026, 12, 5)), '2026-2027');
+      expect(anneeScolaireCourante(DateTime(2027, 3, 1)), '2026-2027');
+      expect(anneeScolaireCourante(DateTime(2026, 9, 1)), '2026-2027');
+    });
+
+    test('série serveur : 2nde A absente, 2nde C et Tle D gardées', () {
+      expect(serieServeur('2nde A'), isNull);
+      expect(serieServeur('2nde C'), 'C');
+      expect(serieServeur('Tle D'), 'D');
+      expect(serieServeur(null), isNull);
     });
   });
 

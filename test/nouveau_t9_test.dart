@@ -5,6 +5,9 @@
 // les badges sont des exemples signalés comme tels.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'faux_compta.dart';
 
 import 'package:connexion_prophetique/app_models.dart';
 import 'package:connexion_prophetique/i18n.dart';
@@ -478,15 +481,26 @@ void main() {
     expect(find.text('Secrétaire Exemple'), findsOneWidget);
   });
 
-  testWidgets('espace structure, demandes à suivre', (tester) async {
+  testWidgets('espace structure, Tableau de Bord en première vue',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
     final service = _FauxServiceT9();
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: PageEspaceStructure(service: service))),
+      MaterialApp(
+        home: Scaffold(
+          body: PageEspaceStructure(
+            service: service,
+            serviceCompta: FauxServiceCompta(),
+          ),
+        ),
+      ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Demande exemple'), findsOneWidget);
-    // Titre de section bleu nuit, casse normale, maquette
-    // 1er déc. 2026.
-    expect(find.text('Demandes de prière à suivre'), findsOneWidget);
+    // Maquette validée, 5 déc. 2026 : le Tableau de Bord
+    // remplace les demandes à suivre, qui ne sont plus ici.
+    expect(find.text('Tableau de bord'), findsWidgets);
+    expect(find.text('Solde de la structure'), findsOneWidget);
+    expect(find.text('Demandes de prière à suivre'), findsNothing);
+    expect(find.text('Demande exemple'), findsNothing);
   });
 }
