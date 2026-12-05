@@ -11,19 +11,18 @@ import 'package:flutter/material.dart';
 import '../app_models.dart';
 import '../i18n.dart';
 import 'grille.dart';
-import 'icones_exactes.dart';
 import 'modeles_t14.dart';
 import 'modeles_t15.dart';
 import 'modeles_t18.dart';
 import 'modeles_t9.dart';
-import 'page_assistant.dart';
 import 'page_carte.dart';
 import 'page_espace_admin.dart';
+import 'page_espace_structure_nouveau.dart';
 import 'page_etablissements.dart';
 import '../print_doc.dart';
 import 'page_fiche_membre.dart';
-import 'page_scanner_presence.dart';
 import 'palette.dart';
+import 'service_compta.dart';
 import 'service_t14.dart';
 import 'service_t18.dart';
 import 'service_t9.dart';
@@ -187,34 +186,34 @@ class _PageStructureState extends State<PageStructure> {
           children: [
             Text(
               etablissement.nom,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w800,
-                color: PaletteNouvelle.bleuNuit,
+                color: CouleursTheme.encre(context),
               ),
             ),
             const SizedBox(height: 8),
             ListTile(
-              leading: const Icon(
+              leading: Icon(
                 Icons.school_outlined,
-                color: PaletteNouvelle.bleuNuit,
+                color: CouleursTheme.encre(context),
               ),
               title: Text(tr('Voir les activités')),
               onTap: () => Navigator.of(context).pop('voir'),
             ),
             if (serviceT18.accesAdmin) ...[
               ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.add_outlined,
-                  color: PaletteNouvelle.bleuNuit,
+                  color: CouleursTheme.encre(context),
                 ),
                 title: Text(tr('Publier une activité')),
                 onTap: () => Navigator.of(context).pop('publier'),
               ),
               ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.calendar_month_outlined,
-                  color: PaletteNouvelle.bleuNuit,
+                  color: CouleursTheme.encre(context),
                 ),
                 title: Text(tr('Planification')),
                 onTap: () => Navigator.of(context).pop('planning'),
@@ -262,7 +261,7 @@ class _PageStructureState extends State<PageStructure> {
     final totaux = service.comptabilite!.totaux;
     int montant(String cle) => (totaux[cle] as num?)?.toInt() ?? 0;
     return Card(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       margin: EdgeInsets.zero,
       child: InkWell(
         onTap: () => Navigator.of(context).push(
@@ -282,7 +281,11 @@ class _PageStructureState extends State<PageStructure> {
                       in <(String, String, Color)>[
                     (tr('Entrées'), 'entrees', const Color(0xFF15803D)),
                     (tr('Dépenses'), 'depenses', const Color(0xFFB91C1C)),
-                    (tr('Solde'), 'solde', PaletteNouvelle.bleuNuit),
+                    (
+                      tr('Solde'),
+                      'solde',
+                      CouleursTheme.encre(context),
+                    ),
                   ])
                     Expanded(
                       child: Column(
@@ -299,9 +302,9 @@ class _PageStructureState extends State<PageStructure> {
                           const SizedBox(height: 2),
                           Text(
                             libelle,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: Colors.black54,
+                              color: CouleursTheme.doux(context),
                             ),
                           ),
                         ],
@@ -362,6 +365,9 @@ class _PageStructureState extends State<PageStructure> {
                   for (final m in s.bureau.take(3)) _TuileBureau(m),
                 TextButton.icon(
                   onPressed: () => _ouvrirBureau(),
+                  style: TextButton.styleFrom(
+                    foregroundColor: CouleursTheme.orTexte(context),
+                  ),
                   icon: const Icon(Icons.groups_outlined),
                   label: Text(tr('Voir tout le Bureau')),
                 ),
@@ -375,12 +381,12 @@ class _PageStructureState extends State<PageStructure> {
                   _TitreSection(tr('Établissements')),
                   for (final e in serviceT18.etablissements)
                     Card(
-                      color: Colors.white,
+                      color: CouleursTheme.carte(context),
                       margin: const EdgeInsets.only(bottom: 8),
                       child: ListTile(
-                        leading: const Icon(
+                        leading: Icon(
                           Icons.school_outlined,
-                          color: PaletteNouvelle.bleuNuit,
+                          color: CouleursTheme.encre(context),
                         ),
                         title: Text(e.nom),
                         subtitle: Text(
@@ -416,11 +422,13 @@ class _PageStructureState extends State<PageStructure> {
                     // raccourcis de l'établissement.
                     for (final e in serviceT18.etablissements.take(3))
                       Card(
-                        color: Colors.white,
+                        color: CouleursTheme.carte(context),
                         margin: const EdgeInsets.only(bottom: 8),
                         child: ListTile(
-                          leading: const Icon(Icons.school_outlined,
-                              color: PaletteNouvelle.bleuNuit),
+                          leading: Icon(
+                            Icons.school_outlined,
+                            color: CouleursTheme.encre(context),
+                          ),
                           title: Text(e.nom),
                           subtitle: Text(e.compteurs),
                           trailing: const Icon(
@@ -436,7 +444,10 @@ class _PageStructureState extends State<PageStructure> {
                 const _TitreSection('Liaison'),
                 Text(
                   tr('Le parent lié au compte de son enfant suit ses résultats et ses autres informations.'),
-                  style: TextStyle(color: Colors.grey, fontSize: 14),
+                  style: TextStyle(
+                    color: CouleursTheme.doux(context),
+                    fontSize: 14,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 // Salve 28 nov. 2026 : la barre de recherche est
@@ -446,7 +457,7 @@ class _PageStructureState extends State<PageStructure> {
                   decoration: InputDecoration(
                     hintText: tr('Nom ou matricule de l’enfant…'),
                     filled: true,
-                    fillColor: Colors.white,
+                    fillColor: CouleursTheme.carte(context),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                       borderSide: BorderSide.none,
@@ -464,13 +475,16 @@ class _PageStructureState extends State<PageStructure> {
                 else
                   for (final e in _resultats)
                     Card(
-                      color: Colors.white,
+                      color: CouleursTheme.carte(context),
                       margin: const EdgeInsets.only(bottom: 8),
                       child: ListTile(
                         title: Text(e.nom),
                         subtitle: Text(e.matricule),
                         trailing: TextButton(
                           onPressed: () => _demanderLien(e),
+                          style: TextButton.styleFrom(
+                            foregroundColor: CouleursTheme.orTexte(context),
+                          ),
                           child: Text(tr('Demander le lien')),
                         ),
                       ),
@@ -481,22 +495,26 @@ class _PageStructureState extends State<PageStructure> {
                 else ...[
                   for (final e in s.enfants)
                     Card(
-                      color: Colors.white,
+                      color: CouleursTheme.carte(context),
                       margin: const EdgeInsets.only(bottom: 8),
                       child: ListTile(
-                        leading: const Icon(Icons.child_care_outlined,
-                            color: PaletteNouvelle.bleuNuit),
+                        leading: Icon(
+                          Icons.child_care_outlined,
+                          color: CouleursTheme.encre(context),
+                        ),
                         title: Text(e.nom),
                         subtitle: Text(e.matricule),
                       ),
                     ),
                   for (final l in s.liens.where((e) => e.statut != 'valide'))
                     Card(
-                      color: Colors.white,
+                      color: CouleursTheme.carte(context),
                       margin: const EdgeInsets.only(bottom: 8),
                       child: ListTile(
-                        leading: const Icon(Icons.hourglass_empty_outlined,
-                            color: PaletteNouvelle.bleuNuit),
+                        leading: Icon(
+                          Icons.hourglass_empty_outlined,
+                          color: CouleursTheme.encre(context),
+                        ),
                         title: Text(l.nom),
                         subtitle: Text(tr('En attente de validation')),
                         trailing: IconButton(
@@ -690,7 +708,8 @@ class _PageBureauState extends State<PageBureau> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(ajoute ? tr('Responsable ajouté.') : tr('Ajout impossible.')),
+        content:
+            Text(ajoute ? tr('Responsable ajouté.') : tr('Ajout impossible.')),
       ),
     );
     if (ajoute) _charger();
@@ -713,10 +732,13 @@ class _PageBureauState extends State<PageBureau> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Colle une ligne par responsable :\n'
                   'Nom ; Fonction ; Établissement ; Contact',
-                  style: TextStyle(fontSize: 13, color: Colors.black54),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: CouleursTheme.doux(context),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
@@ -879,14 +901,14 @@ class _PageBureauState extends State<PageBureau> {
     final service = widget.serviceT18;
     final visibles = _visibles;
     return Scaffold(
-      backgroundColor: PaletteNouvelle.papier,
+      backgroundColor: CouleursTheme.fond(context),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: CouleursTheme.carte(context),
         title: Text(
           tr('Le Bureau'),
-          style: TextStyle(color: PaletteNouvelle.bleuNuit),
+          style: TextStyle(color: CouleursTheme.encre(context)),
         ),
-        iconTheme: const IconThemeData(color: PaletteNouvelle.bleuNuit),
+        iconTheme: IconThemeData(color: CouleursTheme.encre(context)),
       ),
       body: !_charge
           ? const Center(child: CircularProgressIndicator())
@@ -900,13 +922,16 @@ class _PageBureauState extends State<PageBureau> {
                     fontFamily: 'Cinzel',
                     fontSize: 28,
                     fontWeight: FontWeight.w700,
-                    color: PaletteNouvelle.bleuNuit,
+                    color: CouleursTheme.encre(context),
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   tr('Contacts affichés avec accord.'),
-                  style: TextStyle(fontSize: 14, color: Colors.black54),
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: CouleursTheme.doux(context),
+                  ),
                 ),
                 const SizedBox(height: 16),
                 SingleChildScrollView(
@@ -976,7 +1001,7 @@ class _PageBureauState extends State<PageBureau> {
                 else
                   for (final m in visibles)
                     Card(
-                      color: Colors.white,
+                      color: CouleursTheme.carte(context),
                       margin: const EdgeInsets.only(bottom: 8),
                       child: ListTile(
                         leading: CircleAvatar(
@@ -1007,11 +1032,10 @@ class _PageBureauState extends State<PageBureau> {
   }
 }
 
-/// Espace structure, administrateurs seulement. Les lectures
-/// échouent en 403 hors périmètre, la page le dit alors.
-/// T18 : les 6 chiffres de la maquette, les 3 actions, puis les
-/// entrées des lots 1 et 2, puis les sections existantes.
-class PageEspaceStructure extends StatefulWidget {
+/// Espace structure, maquette validée, 5 déc. 2026.
+/// Tableau de Bord, Bureau, Finances, Scolarité. La mise en
+/// œuvre vit dans page_espace_structure_nouveau.dart.
+class PageEspaceStructure extends StatelessWidget {
   const PageEspaceStructure({
     super.key,
     required this.service,
@@ -1019,6 +1043,7 @@ class PageEspaceStructure extends StatefulWidget {
     this.serviceT18,
     this.onOuvrirCamps,
     this.poussee = false,
+    this.serviceCompta,
   });
   final ServiceT9 service;
 
@@ -1033,692 +1058,22 @@ class PageEspaceStructure extends StatefulWidget {
   final VoidCallback? onOuvrirCamps;
 
   /// Vrai quand la page est poussée depuis la page Structure :
-  /// une AppBar avec flèche retour s'affiche alors. En
-  /// destination (Plus, tiroir), le chevron de la coquille
-  /// suffit, pas de double barre.
+  /// une AppBar avec flèche retour s'affiche alors.
   final bool poussee;
 
-  @override
-  State<PageEspaceStructure> createState() => _PageEspaceStructureState();
-}
-
-class _PageEspaceStructureState extends State<PageEspaceStructure> {
-  var _charge = false;
-  var _bandeauExports = false;
-  final _defilement = ScrollController();
+  /// Service Comptabilité, pour la nouvelle opération. Sans
+  /// lui, le service réel est utilisé.
+  final ServiceCompta? serviceCompta;
 
   @override
-  void initState() {
-    super.initState();
-    _charger();
-  }
-
-  @override
-  void dispose() {
-    _defilement.dispose();
-    super.dispose();
-  }
-
-  Future<void> _charger() async {
-    await widget.service.chargerEspaceStructure();
-    await widget.serviceT18?.chargerTableauDeBord();
-    if (mounted) setState(() => _charge = true);
-  }
-
-  void _ouvrir(Widget page) {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => page),
-    );
-  }
-
-  /// Message de la maquette quand une ligne n'ouvre pas
-  /// d'écran : « écran à confirmer », ou le message propre
-  /// à la ligne, Exports complets.
-  void _aConfirmer(String texte) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(texte)),
-    );
-  }
-
-  /// Une ligne de Quotidien ou de Gouvernance : une page
-  /// quand la maquette en donne une, sinon le message
-  /// « écran à confirmer », ou le message de la maquette
-  /// quand elle en donne un.
-  _LigneStructure _ligneEntree(
-    (String, String, IconData, Widget?, String?) entree,
-  ) {
-    final (titre, sousTitre, icone, page, message) = entree;
-    return _LigneStructure(
-      icone: icone,
-      iconeWidget: _iconeEntree(titre),
-      titre: tr(titre),
-      sousTitre: tr(sousTitre),
-      onTap: () {
-        if (page != null) {
-          _ouvrir(page);
-        } else if (message != null) {
-          if (titre == 'Exports complets') {
-            setState(() => _bandeauExports = !_bandeauExports);
-          } else {
-            _aConfirmer(tr(message));
-          }
-        } else {
-          _aConfirmer('${tr(titre)}, ${tr('écran à confirmer')}.');
-        }
-      },
-    );
-  }
-
-  /// Icône sur mesure de l'entrée, sinon null et l'icône
-  /// Material de l'entrée sert. Couplé aux titres des deux
-  /// entrées, un renommage fait retomber sur Material.
-  Widget? _iconeEntree(String titre) {
-    if (titre == 'Comptabilité') {
-      return const IconeComptabiliteArgent(taille: 18);
-    }
-    if (titre == 'Liens parent-enfant') {
-      return const IconeLienParentEnfant(taille: 18);
-    }
-    return null;
-  }
-
-  /// Toucher d'une carte du tableau de bord : chaque chiffre
-  /// s'ouvre sur son détail, correction de suivi 27 nov. 2026.
-  void _ouvrirChiffre(int index) {
-    final serviceT18 = widget.serviceT18;
-    if (serviceT18 == null) return;
-    switch (index) {
-      case 0:
-        final serviceT14 = widget.serviceT14;
-        if (serviceT14 == null) return;
-        _ouvrir(PageGererMembres(
-          serviceT14: serviceT14,
-          serviceT18: serviceT18,
-        ));
-      case 1:
-        _ouvrir(PagePresencesAdmin(service: serviceT18));
-      case 2:
-        _ouvrir(PageDetailCotisationsAdmin(service: serviceT18));
-      case 3:
-        _ouvrir(PageInscriptionsCamp(service: serviceT18));
-      case 4:
-        _ouvrir(PageLiensAdmin(service: serviceT18));
-      case 5:
-        _ouvrir(PageEtablissements(service: serviceT18, poussee: true));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = widget.service;
-    final serviceT18 = widget.serviceT18;
-    final Widget contenu;
-    if (!_charge) {
-      contenu = const Center(child: CircularProgressIndicator());
-    } else if (!s.accesAdmin) {
-      contenu = Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            tr('Espace structure, réservé aux administrateurs.'),
-            textAlign: TextAlign.center,
-          ),
-        ),
+  Widget build(BuildContext context) => PageEspaceStructureNouveau(
+        service: service,
+        serviceT14: serviceT14,
+        serviceT18: serviceT18,
+        onOuvrirCamps: onOuvrirCamps,
+        poussee: poussee,
+        serviceCompta: serviceCompta,
       );
-    } else {
-      contenu = ListView(
-        controller: _defilement,
-        padding: EdgeInsets.fromLTRB(
-            16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
-        children: [
-          if (serviceT18 != null) ...[
-            // Correction de suivi, 27 nov. 2026 : les chiffres
-            // sont en haut de l'Espace structure, et seulement
-            // ici. Chaque carte s'ouvre sur son détail.
-            _TitreSectionEspace(tr('Tableau de Bord')),
-            GrilleChiffresAdmin(
-              chiffres: serviceT18.chiffres,
-              onOuvrir: _ouvrirChiffre,
-            ),
-            const SizedBox(height: 12),
-            // Maquette 1er déc. 2026, report : les 3 actions
-            // rapides sur une seule ligne, grille de 3 colonnes,
-            // icône au-dessus du texte, libellés d'un mot, sans
-            // chevron, après Tableau de Bord, avant Quotidien.
-            _TitreSectionEspace(tr('Accès rapide')),
-            _AccesRapideEspace(
-              onMembres: () {
-                final serviceT14 = widget.serviceT14;
-                if (serviceT14 == null) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        tr('Gérer les membres n’est pas disponible.'),
-                      ),
-                    ),
-                  );
-                  return;
-                }
-                _ouvrir(PageGererMembres(
-                  serviceT14: serviceT14,
-                  serviceT18: serviceT18,
-                ));
-              },
-              onPublier: () => _ouvrir(
-                PagePublierActualite(service: serviceT18),
-              ),
-              onScanner: () => _ouvrir(
-                PageScannerPresence(service: serviceT18),
-              ),
-            ),
-            const SizedBox(height: 12),
-            _TitreSectionEspace(tr('Quotidien')),
-            _CarteGroupe(
-              lignes: [
-                for (final entree in _entreesLot1(serviceT18))
-                  _ligneEntree(entree),
-              ],
-            ),
-            if (_bandeauExports)
-              const Padding(
-                padding: EdgeInsets.only(top: 12),
-                child: _BandeauExports(),
-              ),
-            const SizedBox(height: 12),
-            _TitreSectionEspace(tr('Gouvernance et réglages')),
-            _CarteGroupe(
-              lignes: [
-                for (final entree in _entreesLot2(serviceT18))
-                  _ligneEntree(entree),
-              ],
-            ),
-            const SizedBox(height: 12),
-          ],
-          _TitreSectionEspace(tr('Demandes de prière à suivre')),
-          if (s.demandesBureau.isEmpty)
-            _CarteVide(tr('Aucune demande pour le moment.'))
-          else
-            for (final d in s.demandesBureau)
-              Card(
-                color: Colors.white,
-                margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  title: Text(d.texte),
-                  subtitle: Text(libelleStatutDemande(d.statut)),
-                ),
-              ),
-        ],
-      );
-    }
-    if (!widget.poussee) return _themeBoutonsLot(context, contenu);
-    return _themeBoutonsLot(
-      context,
-      Scaffold(
-        backgroundColor: PaletteNouvelle.papier,
-        appBar: AppBar(
-          title: Text(
-            tr('Espace structure'),
-            style: TextStyle(color: PaletteNouvelle.bleuNuit),
-          ),
-          backgroundColor: Colors.white,
-          foregroundColor: PaletteNouvelle.bleuNuit,
-          actions: [
-            BoutonAssistantEntete(
-              onPressed: () => ouvrirAssistantLot(context),
-            ),
-            const SizedBox(width: 8),
-          ],
-        ),
-        body: contenu,
-      ),
-    );
-  }
-
-  /// Entrées du lot 1, sauf « Camp » qui regroupe Prochain
-  /// camp, Inscriptions et Badges, salve 28 nov. 2026 : trois
-  /// tuiles pour une seule activité, une seule entrée reste.
-  /// Maquette 1er déc. 2026 : Présences et Attestations
-  /// n'ont pas d'écran dédié, la page est null, le toucher
-  /// dit « écran à confirmer » ; Exports complets montre
-  /// le bandeau de la maquette, pas une page.
-  List<(String, String, IconData, Widget?, String?)> _entreesLot1(
-    ServiceT18 service,
-  ) =>
-      [
-        (
-          'Comptabilité',
-          'Encaissements, validations QR, trésorerie & journal',
-          Icons.account_balance_outlined,
-          PageComptabiliteAdmin(service: service),
-          null,
-        ),
-        (
-          'Actualités',
-          'Modifier ou supprimer une publication',
-          Icons.newspaper_outlined,
-          PageActualitesAdmin(service: service),
-          null,
-        ),
-        (
-          'Camp',
-          'Inscriptions et badges du camp',
-          Icons.event_outlined,
-          PageCampAdmin(
-            service: service,
-            onOuvrirCamps: widget.onOuvrirCamps,
-          ),
-          null,
-        ),
-        (
-          'Présences',
-          'Présences des membres',
-          Icons.check_circle_outlined,
-          null,
-          null,
-        ),
-        (
-          'Documents',
-          'Documents de la structure',
-          Icons.folder_outlined,
-          PageDocumentsAdmin(service: service),
-          null,
-        ),
-        (
-          'Attestations',
-          'Attestations et certificats',
-          Icons.workspace_premium_outlined,
-          null,
-          null,
-        ),
-        (
-          'Journal d’audit',
-          'Traçabilité des actions, à confirmer',
-          Icons.history_outlined,
-          PageAuditAdmin(service: service),
-          null,
-        ),
-        (
-          'Exports complets',
-          'Membres, présences et inscriptions',
-          Icons.download_outlined,
-          null,
-          'Exports complets : export demandé, à confirmer.',
-        ),
-      ];
-
-  /// Entrées du lot 2. Maquette 29 nov. 2026 : « Nos
-  /// établissements » entre en Gouvernance, « Réglages des
-  /// notifications » sort, les paramètres vivent dans la
-  /// coquille, pas dans l'Espace structure. Maquette
-  /// 1er déc. 2026 : « Nos établissements » sort de
-  /// Gouvernance, 7 lignes restent. Rétabli 1er déc. 2026,
-  /// décision d'Axel : les 5 lignes sont leurs anciens
-  /// accès, adaptés avec la nouvelle mise en forme.
-  List<(String, String, IconData, Widget?, String?)> _entreesLot2(
-    ServiceT18 service,
-  ) =>
-      [
-        (
-          'Administrateurs',
-          'Administrateurs de la structure',
-          Icons.admin_panel_settings_outlined,
-          PageAdministrateurs(service: service),
-          null,
-        ),
-        (
-          'Nominations',
-          'Nominations des responsables',
-          Icons.badge_outlined,
-          PageNominationsAdmin(service: service),
-          null,
-        ),
-        (
-          'Élections',
-          'Scrutins et résultats',
-          Icons.how_to_vote_outlined,
-          PageElectionsAdmin(service: service),
-          null,
-        ),
-        (
-          'Liens parent-enfant',
-          'Liens entre parents et enfants',
-          Icons.family_restroom_outlined,
-          PageLiensAdmin(service: service),
-          null,
-        ),
-        (
-          'Département scolaire',
-          'Département scolaire de la structure',
-          Icons.school_outlined,
-          PageDepartementScolaire(service: service),
-          null,
-        ),
-        (
-          'Tremplin professionnel',
-          'Accompagnement professionnel',
-          Icons.work_outline,
-          PageTremplinBureau(service: service),
-          null,
-        ),
-        (
-          'Planning des responsables',
-          'Planning des responsables',
-          Icons.calendar_month_outlined,
-          PagePlanningResponsables(service: service),
-          null,
-        ),
-      ];
-}
-
-/// Bandeau vert des Exports complets, maquette 1er déc. 2026 :
-/// fond #ecfdf5, texte #059669, affiché quand on touche la
-/// ligne, pas une SnackBar.
-class _BandeauExports extends StatelessWidget {
-  const _BandeauExports();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFFECFDF5),
-        borderRadius: BorderRadius.circular(13),
-      ),
-      padding: const EdgeInsets.fromLTRB(13, 11, 13, 11),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.check, size: 18, color: Color(0xFF059669)),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Text(
-              tr('Exports complets : export demandé, à confirmer.'),
-              style: const TextStyle(
-                fontSize: 14.7,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF059669),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// État vide dans une carte bordurée, maquette 1er déc. 2026,
-/// comme « Aucune demande pour le moment. ».
-class _CarteVide extends StatelessWidget {
-  const _CarteVide(this.texte);
-  final String texte;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: CouleursTheme.ligne(context)),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: const [
-          BoxShadow(
-            color: Color.fromRGBO(13, 27, 62, 0.05),
-            offset: Offset(0, 1),
-            blurRadius: 3,
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
-      child: Text(
-        texte,
-        style: TextStyle(
-          fontSize: 14.7,
-          color: CouleursTheme.doux(context),
-        ),
-      ),
-    );
-  }
-}
-
-/// Titre de section bleu nuit, casse normale, maquette
-/// Espace structure 1er déc. 2026, pour l'Espace structure
-/// seulement, les pages publiques gardent _TitreSection.
-class _TitreSectionEspace extends StatelessWidget {
-  const _TitreSectionEspace(this.texte);
-  final String texte;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Text(
-            texte,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: PaletteNouvelle.bleuNuit,
-            ),
-          ),
-        ),
-        const SizedBox(height: 6),
-      ],
-    );
-  }
-}
-
-/// Une carte blanche, des lignes séparées par un trait fin,
-/// design validé 30 nov. 2026.
-class _CarteGroupe extends StatelessWidget {
-  const _CarteGroupe({required this.lignes});
-  final List<Widget> lignes;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: CouleursTheme.carte(context),
-        border: Border.all(color: CouleursTheme.ligne(context)),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: const [
-          BoxShadow(
-            color: Color.fromRGBO(13, 27, 62, 0.05),
-            offset: Offset(0, 1),
-            blurRadius: 3,
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          for (var i = 0; i < lignes.length; i++) ...[
-            if (i > 0)
-              Divider(
-                height: 1,
-                indent: 0,
-                color: CouleursTheme.ligne(context),
-              ),
-            lignes[i],
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// Une ligne de l'Espace structure : icône or trait fin
-/// #9A7414 sur pastille gris bleu #EEF2F9, titre bleu nuit,
-/// sous-titre gris quand il y en a un, chevron argent.
-/// Maquette 1er déc. 2026, pas de bronze, pas de crème.
-class _LigneStructure extends StatelessWidget {
-  const _LigneStructure({
-    required this.icone,
-    this.iconeWidget,
-    required this.titre,
-    this.sousTitre = '',
-    this.onTap,
-  });
-  final IconData icone;
-
-  /// Icône sur mesure, un SVG aux couleurs intrinsèques,
-  /// qui remplace l'icône Material quand elle est fournie.
-  final Widget? iconeWidget;
-  final String titre;
-
-  /// Sous-titre, vide pour les lignes d'Accès rapide.
-  final String sousTitre;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: CouleursTheme.pastille(context),
-                border: Border.all(color: CouleursTheme.ligne(context)),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Center(
-                child: iconeWidget ??
-                    Icon(
-                      icone,
-                      color: CouleursTheme.orIcone(context),
-                      size: 18,
-                    ),
-              ),
-            ),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    titre,
-                    style: TextStyle(
-                      fontSize: 14.7,
-                      fontWeight: FontWeight.w700,
-                      color: CouleursTheme.encre(context),
-                    ),
-                  ),
-                  if (sousTitre.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      sousTitre,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: CouleursTheme.doux(context),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const Icon(
-              Icons.chevron_right,
-              size: 20,
-              color: Color(0xFF8FA3BC),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Accès rapide de l'Espace structure, maquette 1er déc. 2026,
-/// report : 3 tuiles sur une seule ligne, grille de 3 colonnes,
-/// icône or #9A7414 sur pastille gris bleu #EEF2F9 au-dessus
-/// du libellé d'un mot, sans chevron, comme les cartes de
-/// thème de la maquette. Hauteur fixe 96 px, jamais un ratio.
-class _AccesRapideEspace extends StatelessWidget {
-  const _AccesRapideEspace({
-    required this.onMembres,
-    required this.onPublier,
-    required this.onScanner,
-  });
-  final VoidCallback onMembres;
-  final VoidCallback onPublier;
-  final VoidCallback onScanner;
-
-  @override
-  Widget build(BuildContext context) {
-    final tuiles = [
-      (Icons.group_outlined, tr('Membres')),
-      (Icons.edit_outlined, tr('Publier')),
-      (Icons.qr_code_scanner_outlined, tr('Scanner')),
-    ];
-    final rappels = [onMembres, onPublier, onScanner];
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      // Sans padding explicite, la grille reprend le padding
-      // du MediaQuery ambiant : la coquille y ajoute 120 px
-      // en bas, margeBasseCoquille, ce qui gonflait la grille
-      // à 216 px et laissait 120 px de vide sous les tuiles,
-      // soit 132 px jusqu'au titre Quotidien en ligne.
-      padding: EdgeInsets.zero,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        mainAxisExtent: 96,
-      ),
-      itemCount: tuiles.length,
-      itemBuilder: (context, i) {
-        final tuile = tuiles[i];
-        return InkWell(
-          onTap: rappels[i],
-          borderRadius: BorderRadius.circular(16),
-          child: Container(
-            decoration: BoxDecoration(
-              color: CouleursTheme.carte(context),
-              border: Border.all(color: CouleursTheme.ligne(context)),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: CouleursTheme.pastille(context),
-                    border: Border.all(color: CouleursTheme.ligne(context)),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    tuile.$1,
-                    color: CouleursTheme.orIcone(context),
-                    size: 18,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  tuile.$2,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: CouleursTheme.encre(context),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
 }
 
 /// Membres de l'administration, tranche T14 : liste chargée
@@ -1850,7 +1205,8 @@ class _PageGererMembresState extends State<PageGererMembres> {
                 OutlinedButton.icon(
                   onPressed: _occupe ? null : _imprimer,
                   icon: const Icon(Icons.print_outlined),
-                  label: Text(_occupe ? 'Impression…' : tr('Imprimer la liste')),
+                  label:
+                      Text(_occupe ? 'Impression…' : tr('Imprimer la liste')),
                 ),
               ],
             ),
@@ -2248,10 +1604,10 @@ class _TitreSection extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(
         texte,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 16,
           fontWeight: FontWeight.w800,
-          color: PaletteNouvelle.bleuNuit,
+          color: CouleursTheme.encre(context),
         ),
       ),
     );
@@ -2265,7 +1621,7 @@ class _Vide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       margin: EdgeInsets.zero,
       child: ListTile(title: Text(texte)),
     );
@@ -2279,11 +1635,13 @@ class _TuileBureau extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
-        leading:
-            const Icon(Icons.person_outline, color: PaletteNouvelle.bleuNuit),
+        leading: Icon(
+          Icons.person_outline,
+          color: CouleursTheme.encre(context),
+        ),
         title: Text(m.nom),
         subtitle: Text(
           [

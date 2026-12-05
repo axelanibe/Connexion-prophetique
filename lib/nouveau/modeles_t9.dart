@@ -188,6 +188,7 @@ class InscriptionBadge {
     this.estKairos = false,
     this.passVisible = false,
     this.dateDebut,
+    this.dateFin,
     this.tarifFcfa = 0,
     this.montantPaye = 0,
     this.versementEnAttenteReference = '',
@@ -205,6 +206,12 @@ class InscriptionBadge {
   final bool estKairos;
   final bool passVisible;
   final DateTime? dateDebut;
+
+  /// Badge premium KAIROS 2027, lot 6, 5 déc. 2026 : la date de
+  /// fin vient de /moi/inscriptions (e.date_fin), le badge
+  /// montre la plage, 22 au 28 août 2027, jamais la seule date
+  /// de début quand la fin est connue.
+  final DateTime? dateFin;
 
   /// Progression des versements pour les camps payants, T20 :
   /// tarif, montant payé, versement en attente, pour payer le
@@ -232,6 +239,7 @@ class InscriptionBadge {
         estKairos: j['est_kairos'] == true,
         passVisible: j['pass_visible'] == true,
         dateDebut: DateTime.tryParse((j['date_debut'] ?? '').toString()),
+        dateFin: DateTime.tryParse((j['date_fin'] ?? '').toString()),
         tarifFcfa: (j['tarif_fcfa'] as num?)?.toInt() ?? 0,
         montantPaye: (j['montant_paye'] as num?)?.toInt() ?? 0,
         versementEnAttenteReference:

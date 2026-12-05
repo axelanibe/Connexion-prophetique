@@ -176,6 +176,16 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       (data) => _ouvrirAppelEntrant(data),
     );
     _demarrerSondageAppels();
+    // Lot 4, 5 déc. 2026 : le jeton FCM n'était jamais
+    // enregistré, registerIfMember n'était appelé nulle part,
+    // donc aucun appel ne signalait hors Messagerie. La racine
+    // vit toute la session, c'est ici que l'enregistrement a
+    // lieu, au démarrage comme après une connexion.
+    unawaited(PushNotifications.instance.registerIfMember());
+    // Premier tour aussitôt, pas dans 10 secondes : un appel
+    // arrivé juste après l'ouverture attendait sinon un tour
+    // entier.
+    unawaited(_verifierAppelsEntrants());
   }
 
   @override
@@ -188,29 +198,35 @@ class _RacineNouvelleState extends State<RacineNouvelle>
   }
 
   /// Sondage global des appels entrants, T21, miroir de
-  /// l'ancien AppShell : 10 secondes quand l'onglet est
-  /// visible, 30 secondes quand il est masqué.
-  void _demarrerSondageAppels({int secondes = 10}) {
+  /// l'ancien AppShell : 10 secondes, onglet visible ou
+  /// masqué, lot 4.
+  void _demarrerSondageAppels() {
     _minuteurAppelsEntrants?.cancel();
     _minuteurAppelsEntrants = Timer.periodic(
-      Duration(seconds: secondes),
+      delaiSondageAppelsEntrants,
       (_) => _verifierAppelsEntrants(),
     );
   }
 
-  /// Onglet masqué ou retour, T21 : sur le web, quand l'onglet
-  /// est masqué, le sondage passe à 30 secondes, sans jamais
-  /// s'arrêter, le web n'a ni FCM ni CallKit, le sondage est
-  /// la seule voie d'appel entrant. Au retour, 10 secondes.
+  /// Retour au premier plan, T21 : le sondage repart et un
+  /// tour part aussitôt, pour un appel arrivé pendant
+  /// l'absence et qui sonne encore. Le jeton FCM est aussi
+  /// renvoyé, pour une permission accordée entre-temps ou un
+  /// enregistrement raté au démarrage, lot 4.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (!mounted) return;
-    if (state == AppLifecycleState.hidden && kIsWeb) {
-      _demarrerSondageAppels(secondes: 30);
-    } else if (state == AppLifecycleState.resumed) {
+    if (state == AppLifecycleState.resumed) {
       _demarrerSondageAppels();
+      unawaited(_verifierAppelsEntrants());
+      unawaited(PushNotifications.instance.registerIfMember());
     }
   }
+
+  /// Garde anti chevauchement, lot 4 : sans elle, un tour lent
+  /// (réseau faible) laissait le tour suivant partir avant son
+  /// retour, les lectures se marchaient dessus.
+  bool _verificationAppelsEnCours = false;
 
   /// Un tour de sondage : un appel en sonnerie ouvre l'écran
   /// d'appel entrant. Silencieux : le prochain tour réessaiera.
@@ -222,6 +238,8 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     // Recul sur 429 : pendant la pause, on saute les tours
     // sans appeler le serveur, puis on reprend à 10 s.
     if (_pauseSondage.enPause) return;
+    if (_verificationAppelsEnCours) return;
+    _verificationAppelsEnCours = true;
     try {
       final entrants = await api.fetchAppelsEntrants();
       if (!mounted || entrants.isEmpty) return;
@@ -233,7 +251,10 @@ class _RacineNouvelleState extends State<RacineNouvelle>
           delaiReessai429(e.message, retryAfter: e.delaiReessai),
         );
       }
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      _verificationAppelsEnCours = false;
+    }
   }
 
   /// Écran d'appel entrant, depuis une notification touchée ou
@@ -632,7 +653,8 @@ class _RacineNouvelleState extends State<RacineNouvelle>
             ajouterQuestionQuiz(context, onChange: _chargerQuizAjoutes),
         onGererQuestionsQuiz: () =>
             gererQuestionsQuiz(context, onChange: _chargerQuizAjoutes),
-        onStructure: () => _ouvrirDestination(DestinationNouvelle.structure),
+        onStructure: () =>
+            _ouvrirDestination(DestinationNouvelle.espaceStructure),
         onChainePriere: () =>
             _ouvrirDestination(DestinationNouvelle.chainePriere),
         onCotisations: () =>

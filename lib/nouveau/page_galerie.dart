@@ -14,6 +14,7 @@ import '../app_models.dart' show Member, memberPhotoWidget;
 import '../gallery_save.dart';
 import '../telechargement_image.dart';
 import 'modeles_t9.dart';
+import 'modeles_t18.dart' show formaterFcfa;
 import 'palette.dart';
 import 'service_t9.dart';
 import '../i18n.dart';
@@ -103,6 +104,19 @@ class BadgeCampVisuel extends StatelessWidget {
 
   String _date(DateTime d) =>
       '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+  /// Plage du camp, lot 6 : les deux dates quand la fin est
+  /// connue, « 22/08/2027 – 28/08/2027 », la seule date de
+  /// début sinon, rien quand aucune date n'est connue.
+  String? _dates() {
+    final debut = inscription.dateDebut;
+    final fin = inscription.dateFin;
+    if (debut == null && fin == null) return null;
+    if (debut != null && fin != null && fin != debut) {
+      return '${_date(debut)} – ${_date(fin)}';
+    }
+    return _date(debut ?? fin!);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -216,6 +230,18 @@ class BadgeCampVisuel extends StatelessWidget {
                 letterSpacing: 0.6,
               ),
             ),
+            const SizedBox(height: 3),
+            Text(
+              tr('Ensemble pour une génération transformée par Dieu'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Color(0xFFF4E7C3),
+                fontSize: 12,
+                fontStyle: FontStyle.italic,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.6,
+              ),
+            ),
           ],
           const SizedBox(height: 10),
           Center(
@@ -274,20 +300,27 @@ class BadgeCampVisuel extends StatelessWidget {
               ),
             ],
           ),
-          if (inscription.dateDebut != null ||
-              inscription.lieu.trim().isNotEmpty) ...[
+          if (_dates() != null ||
+              inscription.lieu.trim().isNotEmpty ||
+              (kairos && inscription.tarifFcfa > 0)) ...[
             const SizedBox(height: 14),
             Container(height: 1, color: PaletteNouvelle.or.withValues(alpha: 0.65)),
             const SizedBox(height: 10),
-            if (inscription.dateDebut != null)
+            if (_dates() != null)
               _LigneBadge(
                 icone: Icons.calendar_month_outlined,
-                texte: _date(inscription.dateDebut!),
+                texte: _dates()!,
               ),
             if (inscription.lieu.trim().isNotEmpty)
               _LigneBadge(
                 icone: Icons.location_on_outlined,
                 texte: inscription.lieu,
+              ),
+            if (kairos && inscription.tarifFcfa > 0)
+              _LigneBadge(
+                icone: Icons.payments_outlined,
+                texte:
+                    'Participation : ${formaterFcfa(inscription.tarifFcfa)}',
               ),
           ],
           const SizedBox(height: 16),

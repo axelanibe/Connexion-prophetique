@@ -207,8 +207,8 @@ class _PageDemarchesState extends State<PageDemarches> {
             for (final d in _demarches)
               Card(
                 color: _typeChoisi == d.type
-                    ? const Color(0xFFFDF8EA)
-                    : Colors.white,
+                    ? CouleursTheme.fondDoux(context)
+                    : CouleursTheme.carte(context),
                 margin: const EdgeInsets.only(bottom: 8),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
@@ -426,7 +426,7 @@ class _PageDemarchesState extends State<PageDemarches> {
       padding: _margesPanneau,
       children: [
         Card(
-          color: Colors.white,
+          color: CouleursTheme.carte(context),
           margin: EdgeInsets.zero,
           child: Padding(
             padding: const EdgeInsets.all(Grille.carte),
@@ -440,8 +440,8 @@ class _PageDemarchesState extends State<PageDemarches> {
                     children: [
                       Text(
                         tr('Type de démarche'),
-                        style: const TextStyle(
-                          color: Colors.black54,
+                        style: TextStyle(
+                          color: CouleursTheme.doux(context),
                           fontSize: 13,
                         ),
                       ),
@@ -455,8 +455,8 @@ class _PageDemarchesState extends State<PageDemarches> {
                               ? FontWeight.w600
                               : FontWeight.w700,
                           color: info == null
-                              ? Colors.black54
-                              : PaletteNouvelle.bleuNuit,
+                              ? CouleursTheme.doux(context)
+                              : CouleursTheme.encre(context),
                         ),
                       ),
                     ],
@@ -482,7 +482,7 @@ class _PageDemarchesState extends State<PageDemarches> {
         ),
         const SizedBox(height: 12),
         Card(
-          color: Colors.white,
+          color: CouleursTheme.carte(context),
           margin: EdgeInsets.zero,
           child: Padding(
             padding: const EdgeInsets.all(Grille.carte),
@@ -509,7 +509,7 @@ class _PageDemarchesState extends State<PageDemarches> {
                   info == null
                       ? tr('Choisis un type de démarche, les pièces requises s’affichent aussitôt.')
                       : '${tr('Pièces pour :')} ${tr(info.titre)}',
-                  style: const TextStyle(color: Colors.black54),
+                  style: TextStyle(color: CouleursTheme.doux(context)),
                 ),
                 if (info != null) ...[
                   const SizedBox(height: 8),
@@ -523,7 +523,7 @@ class _PageDemarchesState extends State<PageDemarches> {
                         size: 18,
                         color: _piecesJointes.containsKey(piece)
                             ? CouleursTheme.orIcone(context)
-                            : PaletteNouvelle.bleuNuit,
+                            : CouleursTheme.encre(context),
                       ),
                       title: Text(tr(piece)),
                       subtitle: _piecesJointes.containsKey(piece)
@@ -556,7 +556,7 @@ class _PageDemarchesState extends State<PageDemarches> {
                         : tr(info.motif),
                     border: const OutlineInputBorder(),
                     filled: true,
-                    fillColor: Colors.white,
+                    fillColor: CouleursTheme.carte(context),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -633,7 +633,7 @@ class _OngletsPilule extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: CouleursTheme.carte(context),
         border: Border.all(color: CouleursTheme.ligne(context)),
         borderRadius: BorderRadius.circular(999),
       ),
@@ -645,8 +645,10 @@ class _OngletsPilule extends StatelessWidget {
           borderRadius: BorderRadius.circular(999),
         ),
         indicatorSize: TabBarIndicatorSize.tab,
-        labelColor: Colors.white,
-        unselectedLabelColor: const Color(0xFF475569),
+        labelColor: CouleursTheme.estSombre(context)
+            ? PaletteNouvelle.bleuNuit
+            : Colors.white,
+        unselectedLabelColor: CouleursTheme.doux(context),
         labelStyle: const TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w700,
@@ -676,7 +678,7 @@ class _Pastille extends StatelessWidget {
       height: 36,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: const Color(0xFFEEF2F9),
+        color: CouleursTheme.pastille(context),
         border: Border.all(color: CouleursTheme.ligne(context)),
         borderRadius: BorderRadius.circular(10),
       ),
@@ -732,7 +734,7 @@ class _Vide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       margin: EdgeInsets.zero,
       child: ListTile(title: Text(texte)),
     );
@@ -746,7 +748,7 @@ class _Erreur extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       margin: EdgeInsets.zero,
       child: ListTile(
         title: Text(tr('Chargement impossible.')),
@@ -781,7 +783,7 @@ class _LigneDemande extends StatelessWidget {
     final statut = _libelleStatut((demande['statut'] ?? '').toString());
     final validee = statut == tr('Validée');
     return Card(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       margin: const EdgeInsets.only(bottom: Grille.tuile),
       child: Padding(
         padding: const EdgeInsets.all(Grille.carte),
@@ -804,8 +806,8 @@ class _LigneDemande extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           '${tr('Soumise le')} $date',
-                          style: const TextStyle(
-                            color: Colors.black54,
+                          style: TextStyle(
+                            color: CouleursTheme.doux(context),
                             fontSize: 13,
                           ),
                         ),
@@ -907,7 +909,7 @@ class _LigneRecue extends StatelessWidget {
       'nom_etablissement',
     ]);
     return Card(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       margin: const EdgeInsets.only(bottom: Grille.tuile),
       child: Padding(
         padding: const EdgeInsets.all(Grille.carte),
@@ -932,8 +934,8 @@ class _LigneRecue extends StatelessWidget {
                           TextSpan(text: ' · $etablissement'),
                       ],
                     ),
-                    style: const TextStyle(
-                      color: Colors.black54,
+                    style: TextStyle(
+                      color: CouleursTheme.doux(context),
                       fontSize: 13,
                     ),
                   ),

@@ -146,11 +146,18 @@ class ComptabiliteAdmin {
     required this.totaux,
     required this.parCategorie,
     required this.lignes,
+    this.brouillonLignes = const [],
   });
   final String mois;
   final Map<String, dynamic> totaux;
   final List<(String, int)> parCategorie;
   final List<Map<String, dynamic>> lignes;
+
+  /// Lignes en attente, rapports brouillons et dépenses du
+  /// module Comptabilité en attente de validation. Elles ne
+  /// comptent pas dans les totaux, elles s'affichent dans le
+  /// journal avec leur statut.
+  final List<Map<String, dynamic>> brouillonLignes;
 
   factory ComptabiliteAdmin.depuisJson(Map<String, dynamic> j) {
     final par = <(String, int)>[];
@@ -177,6 +184,10 @@ class ComptabiliteAdmin {
       parCategorie: par,
       lignes: [
         for (final l in (j['lignes'] as List?) ?? const [])
+          if (l is Map<String, dynamic>) l,
+      ],
+      brouillonLignes: [
+        for (final l in (j['brouillon_lignes'] as List?) ?? const [])
           if (l is Map<String, dynamic>) l,
       ],
     );

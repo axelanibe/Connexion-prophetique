@@ -264,12 +264,19 @@ abstract class ServiceT18 {
   List<EtablissementAdmin> get etablissements;
   String? get monEtablissementId;
   Future<void> chargerEtablissements();
-  Future<bool> creerEtablissement(String nom);
+  Future<bool> creerEtablissement(String nom, {String? description});
   Future<bool> renommerEtablissement(String id, String nom);
   Future<bool> definirMonEtablissement(String? id);
   FicheEtablissement? get ficheEtablissement;
   Future<void> chargerFicheEtablissement(String id);
   Future<bool> publierActiviteEtablissement(String id, String titre);
+
+  /// Enseignement publié aujourd'hui, GET /enseignements, null
+  /// quand aucun. Le serveur ne lie aucun enseignement à un
+  /// établissement et n'a pas de route du jour : la fiche montre
+  /// le dernier enseignement publié aujourd'hui, sinon rien.
+  Map<String, dynamic>? get enseignementDuJour;
+  Future<void> chargerEnseignementDuJour();
 
   List<MembreBureau> get bureau;
   Future<void> chargerBureau({String? etablissementId});
@@ -366,8 +373,7 @@ abstract class ServiceT18 {
     bool bureauSeulement = false,
   });
   Future<bool> creerSuiviScolaire(Map<String, dynamic> corps);
-  Future<bool> modifierSuiviScolaire(
-      String id, Map<String, dynamic> corps);
+  Future<bool> modifierSuiviScolaire(String id, Map<String, dynamic> corps);
   Future<List<MatiereScolaire>> chargerMatieresSuivi(String suiviId);
   Future<bool> enregistrerMatiereSuivi(
       String suiviId, Map<String, dynamic> corps);
@@ -377,8 +383,7 @@ abstract class ServiceT18 {
       String suiviId, Map<String, dynamic> corps);
   Future<bool> retirerAbsenceSuivi(String suiviId, String absenceId);
   Future<List<NoteDevoir>> chargerNotesSuivi(String suiviId);
-  Future<bool> enregistrerNoteSuivi(
-      String suiviId, Map<String, dynamic> corps);
+  Future<bool> enregistrerNoteSuivi(String suiviId, Map<String, dynamic> corps);
   Future<bool> retirerNoteSuivi(String suiviId, String noteId);
 
   List<PlanningResponsable> get plannings;
@@ -1260,7 +1265,13 @@ class ServiceT18Reel implements ServiceT18 {
 
   @override
   String exporterMembresCsv(List<MembreAdmin> membres) => _csv([
-        [tr('Nom'), tr('Matricule'), tr('Fonction'), tr('Rôle'), tr('Établissement')],
+        [
+          tr('Nom'),
+          tr('Matricule'),
+          tr('Fonction'),
+          tr('Rôle'),
+          tr('Établissement')
+        ],
         for (final m in membres)
           [
             m.nomComplet,
@@ -1273,7 +1284,14 @@ class ServiceT18Reel implements ServiceT18 {
 
   @override
   String exporterPaiementsCsv() => _csv([
-        [tr('Référence'), tr('Type'), tr('Montant FCFA'), tr('Statut'), tr('Moyen'), tr('Membre')],
+        [
+          tr('Référence'),
+          tr('Type'),
+          tr('Montant FCFA'),
+          tr('Statut'),
+          tr('Moyen'),
+          tr('Membre')
+        ],
         for (final p in paiementsTous)
           [
             p.reference,
@@ -1287,7 +1305,13 @@ class ServiceT18Reel implements ServiceT18 {
 
   @override
   String exporterPresencesCsv() => _csv([
-        [tr('Activité'), tr('Statut'), tr('Scanné le'), tr('Méthode'), tr('Scanné par')],
+        [
+          tr('Activité'),
+          tr('Statut'),
+          tr('Scanné le'),
+          tr('Méthode'),
+          tr('Scanné par')
+        ],
         for (final p in presences)
           [
             p.activiteId,
@@ -1366,9 +1390,9 @@ class ServiceT18Reel implements ServiceT18 {
   }
 
   @override
-  Future<bool> creerEtablissement(String nom) async {
+  Future<bool> creerEtablissement(String nom, {String? description}) async {
     try {
-      await _api.createEtablissement(nom: nom);
+      await _api.createEtablissement(nom: nom, description: description);
       await chargerEtablissements();
       return true;
     } catch (_) {
@@ -1400,6 +1424,30 @@ class ServiceT18Reel implements ServiceT18 {
 
   @override
   FicheEtablissement? ficheEtablissement;
+
+  @override
+  Map<String, dynamic>? enseignementDuJour;
+
+  @override
+  Future<void> chargerEnseignementDuJour() async {
+    try {
+      final lignes = await _api.fetchEnseignements();
+      final maintenant = DateTime.now();
+      for (final ligne in lignes) {
+        final publie = DateTime.tryParse((ligne['publie_le'] ?? '').toString());
+        if (publie != null &&
+            publie.year == maintenant.year &&
+            publie.month == maintenant.month &&
+            publie.day == maintenant.day) {
+          enseignementDuJour = ligne;
+          return;
+        }
+      }
+      enseignementDuJour = null;
+    } catch (_) {
+      enseignementDuJour = null;
+    }
+  }
 
   @override
   Future<void> chargerFicheEtablissement(String id) async {
@@ -1836,10 +1884,10 @@ class ServiceT18Reel implements ServiceT18 {
     try {
       final data = await _api.fetchElectionActuelle();
       final e = data['election'];
-      electionActuelle = e is Map<String, dynamic> &&
-              (e['id'] ?? '').toString().isNotEmpty
-          ? ElectionMembre.depuisJson(data)
-          : null;
+      electionActuelle =
+          e is Map<String, dynamic> && (e['id'] ?? '').toString().isNotEmpty
+              ? ElectionMembre.depuisJson(data)
+              : null;
     } catch (_) {
       electionActuelle = null;
     }

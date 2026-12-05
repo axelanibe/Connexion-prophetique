@@ -51,3 +51,97 @@ final groupesNouveauTestament = <GroupeLivresBible>[
 /// Groupes du testament demandé.
 List<GroupeLivresBible> groupesTestament(bool ancien) =>
     ancien ? groupesAncienTestament : groupesNouveauTestament;
+
+// Études bibliques, personnages et versets à mémoriser,
+// 5 déc. 2026. Données extraites des 20 études de la série
+// et de la maquette validée, jamais recopiées à la main.
+// Textes bibliques : Louis Segond 1910, citations exactes.
+
+/// Un bloc titré d'une fiche : un repère, un point retenu,
+/// une leçon. Le titre est un intitulé, jamais un fait
+/// inventé ; la référence est celle de l'étude.
+class BlocEtude {
+  const BlocEtude(this.titre, this.texte, [this.reference = '']);
+  final String titre;
+  final String texte;
+  final String reference;
+}
+
+/// Une étape de « L'histoire en détail », titre numéroté
+/// dans l'étude, texte et références.
+class EtapeHistoire {
+  const EtapeHistoire(this.titre, this.texte, [this.reference = '']);
+  final String titre;
+  final String texte;
+  final String reference;
+}
+
+/// Un jour du plan de lecture de 7 jours.
+class JourLecture {
+  const JourLecture(this.jour, this.texte);
+  final int jour;
+  final String texte;
+}
+
+/// Une fiche personnage, une des 20 études de la série.
+/// Aucune rubrique succès ou erreur forcée : quand le récit
+/// ne rapporte pas de chute, la fiche ne présente pas de
+/// rubrique erreurs, et pour Jésus le titre est Son œuvre.
+class FichePersonnage {
+  const FichePersonnage({
+    required this.nom,
+    required this.role,
+    required this.reference,
+    required this.ancienTestament,
+    required this.femme,
+    required this.resume,
+    required this.significationNom,
+    required this.reperes,
+    required this.histoire,
+    required this.titreRetient,
+    required this.retient,
+    required this.lecons,
+    required this.questions,
+    required this.planLecture,
+    required this.verset,
+    required this.referenceVerset,
+    required this.priere,
+  });
+  final String nom;
+  final String role;
+  final String reference;
+  final bool ancienTestament;
+  final bool femme;
+  final String resume;
+  final String significationNom;
+  final List<BlocEtude> reperes;
+  final List<EtapeHistoire> histoire;
+  final String titreRetient;
+  final List<BlocEtude> retient;
+  final List<BlocEtude> lecons;
+  final List<String> questions;
+  final List<JourLecture> planLecture;
+  final String verset;
+  final String referenceVerset;
+  final String priere;
+}
+
+/// Un verset à mémoriser, Louis Segond 1910.
+class VersetMemoriser {
+  const VersetMemoriser(this.reference, this.theme, this.texte);
+  final String reference;
+  final String theme;
+  final String texte;
+}
+
+/// Thèmes des versets à mémoriser, dans l'ordre de la maquette.
+const themesVersetsMemoriser = <String>[
+  'Foi',
+  'Courage',
+  'Paix',
+  'Prière',
+  'Confiance',
+  'Amour',
+  'Espérance',
+  'Repentance',
+];

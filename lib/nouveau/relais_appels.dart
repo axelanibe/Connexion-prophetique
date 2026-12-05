@@ -131,6 +131,14 @@ int delaiReessai429(String message, {int? retryAfter}) {
   return secondes.clamp(1, 65);
 }
 
+/// Délai du sondage global des appels entrants, lot 4,
+/// 5 déc. 2026 : 10 secondes, onglet visible ou masqué.
+/// 30 secondes quand l'onglet est masqué ratait des appels :
+/// la sonnerie ne dure que 30 secondes, et le navigateur
+/// bride les minuteurs d'un onglet masqué, un tour pouvait
+/// ne jamais voir l'appel.
+const delaiSondageAppelsEntrants = Duration(seconds: 10);
+
 /// Pause du sondage des appels entrants après une 429, 22 nov.
 /// 2026 : le sondage ne doit pas alimenter la tempête. La pause
 /// expire d'elle-même, le sondage reprend ensuite à 10 secondes.

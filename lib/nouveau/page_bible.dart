@@ -23,6 +23,8 @@ import '../bible.dart';
 import '../i18n.dart';
 import '../littre.dart';
 import '../parcours_bible.dart';
+import 'donnees_personnages.dart';
+import 'donnees_versets_memoriser.dart';
 import 'modeles_bible.dart';
 import 'palette.dart';
 import 'service_bible.dart';
@@ -36,7 +38,9 @@ enum _Vue {
   dictionnaire,
   favoris,
   plan,
-  reglages
+  reglages,
+  personnages,
+  versets
 }
 
 class PageBibleNouvelle extends StatefulWidget {
@@ -80,6 +84,17 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   double _tailleTexte = 16;
   final _rechercheCtrl = TextEditingController();
   final _dictCtrl = TextEditingController();
+  // Personnages et versets à mémoriser, 5 déc. 2026 : filtres
+  // et recherche locaux, progression en SharedPreferences,
+  // jamais une écriture en base lors d'une lecture.
+  String _filtrePerso = 'tous';
+  String _filtreVerset = 'tous';
+  final _recherchePersoCtrl = TextEditingController();
+  final _rechercheVersetCtrl = TextEditingController();
+  Set<int> _sus = {};
+  Set<int> _masques = {};
+  Set<int> _indices = {};
+  bool _vedetteMasquee = false;
 
   ServiceBible get _svc => _service;
 
@@ -98,6 +113,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
     _charger();
     _chargerVersion();
     _chargerTaille();
+    _chargerSus();
     if (widget.livreInitial != null && widget.chapitreInitial != null) {
       _livre = widget.livreInitial;
       _chapitre = widget.chapitreInitial;
@@ -106,6 +122,53 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
       _livre = widget.livreInitial;
       _vue = _Vue.chapitres;
     }
+  }
+
+  /// Versets sus, rangés en local sous forme d'indices.
+  /// Lecture seule : rien n'est écrit tant que l'utilisateur
+  /// ne touche pas « Je le connais ».
+  Future<void> _chargerSus() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final lus = prefs.getStringList('nouveau_bible_versets_sus') ?? const [];
+      if (!mounted) return;
+      setState(() => _sus = lus.map(int.parse).toSet());
+    } catch (_) {}
+  }
+
+  Future<void> _basculerSu(int index) async {
+    final suivants = {..._sus};
+    if (suivants.contains(index)) {
+      suivants.remove(index);
+    } else {
+      suivants.add(index);
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList('nouveau_bible_versets_sus',
+          suivants.map((i) => '$i').toList());
+    } catch (_) {}
+    if (mounted) setState(() => _sus = suivants);
+  }
+
+  /// Verset du jour : rotation sur les 18 versets, selon le
+  /// jour de l'année, même verset pour tous ce jour-là.
+  VersetMemoriser get _versetDuJour {
+    final maintenant = DateTime.now();
+    final debut = DateTime(maintenant.year);
+    final jour = maintenant.difference(debut).inDays;
+    return versetsMemoriser[jour % versetsMemoriser.length];
+  }
+
+  /// Comparaison sans accents, comme la recherche Bible.
+  String _sansAccents(String texte) {
+    const avec = 'àâäéèêëîïôöùûüçÀÂÄÉÈÊËÎÏÔÖÙÛÜÇ';
+    const sans = 'aaaeeeeiioouuucAAAEEEEIIOOUUUC';
+    var sortie = texte.toLowerCase();
+    for (var i = 0; i < avec.length; i++) {
+      sortie = sortie.replaceAll(avec[i], sans[i]);
+    }
+    return sortie;
   }
 
   Future<void> _chargerTaille() async {
@@ -195,6 +258,8 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   void dispose() {
     _rechercheCtrl.dispose();
     _dictCtrl.dispose();
+    _recherchePersoCtrl.dispose();
+    _rechercheVersetCtrl.dispose();
     _svc.arreterAudio();
     super.dispose();
   }
@@ -382,6 +447,8 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
       _Vue.favoris => _favorisVue(),
       _Vue.plan => _plan(),
       _Vue.reglages => _reglages(),
+      _Vue.personnages => _personnages(),
+      _Vue.versets => _versetsVue(),
     };
   }
 
@@ -476,7 +543,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
             crossAxisSpacing: Grille.tuile,
             mainAxisExtent: Grille.hauteurTuileLigne,
           ),
-          itemCount: 6,
+          itemCount: 8,
           itemBuilder: (context, index) => switch (index) {
             0 => _tuileGrille(LucideIcons.search, tr('Recherche'), _Vue.recherche,
                   onOuvrir: null),
@@ -490,6 +557,13 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                   LucideIcons.calendar, tr('Plan de lecture'), _Vue.plan,
                   onOuvrir: () => _chargerPlan()),
             4 => _tuileGrille(LucideIcons.settings, tr('Réglages'), _Vue.reglages,
+                  onOuvrir: null),
+            5 => _tuileGrille(
+                  LucideIcons.users, tr('Personnages'), _Vue.personnages,
+                  onOuvrir: null),
+            6 => _tuileGrille(LucideIcons.bookmark, tr('Versets à mémoriser'),
+                  _Vue.versets,
+                  pastille: versetsMemoriser.length - _sus.length,
                   onOuvrir: null),
             _ => _tuileGrille(
                   LucideIcons.listOrdered, tr('Chapitres'), _Vue.chapitres,
@@ -1127,5 +1201,853 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
         ),
       ],
     );
+  }
+
+  // ---------- Personnages, 5 déc. 2026 ----------
+  // Rubrique de la maquette validée : 20 fiches, de la
+  // Genèse à l'Apocalypse, recherche et filtres locaux.
+  // La fiche s'ouvre en feuille plafonnée, le titre reste
+  // visible, comme le journal.
+
+  List<FichePersonnage> get _personnagesFiltres {
+    final q = _sansAccents(_recherchePersoCtrl.text.trim());
+    return fichesPersonnages.where((f) {
+      if (_filtrePerso == 'at' && !f.ancienTestament) return false;
+      if (_filtrePerso == 'nt' && f.ancienTestament) return false;
+      if (_filtrePerso == 'femmes' && !f.femme) return false;
+      if (q.isEmpty) return true;
+      final cible = _sansAccents(
+          '${f.nom} ${f.reference} ${f.resume} ${f.role}');
+      return cible.contains(q);
+    }).toList();
+  }
+
+  Widget _personnages() {
+    final fiches = _personnagesFiltres;
+    return Column(
+      children: [
+        _entete(titre: tr('Personnages'), onRetour: _retourAccueil),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            children: [
+              Text(
+                tr('Connaître les personnes de la Bible aide à '
+                    'comprendre le texte. Chaque fiche raconte une vie, '
+                    'de la Genèse à l\u2019Apocalypse.'),
+                style: TextStyle(color: CouleursTheme.doux(context)),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  _statPerso('20', tr('personnages')),
+                  const SizedBox(width: 10),
+                  _statPerso('66', tr('livres couverts')),
+                  const SizedBox(width: 10),
+                  _statPerso('2', tr('Testaments')),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _recherchePersoCtrl,
+                decoration: InputDecoration(
+                  hintText: tr('Rechercher un personnage'),
+                  prefixIcon: Icon(LucideIcons.search,
+                      color: CouleursTheme.doux(context)),
+                  border: const OutlineInputBorder(),
+                  filled: true,
+                  fillColor: CouleursTheme.carte(context),
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _filtreChip(tr('Tous'), 'tous', _filtrePerso,
+                      (v) => setState(() => _filtrePerso = v)),
+                  _filtreChip(tr('Ancien Testament'), 'at', _filtrePerso,
+                      (v) => setState(() => _filtrePerso = v)),
+                  _filtreChip(tr('Nouveau Testament'), 'nt', _filtrePerso,
+                      (v) => setState(() => _filtrePerso = v)),
+                  _filtreChip(tr('Femmes de la Bible'), 'femmes',
+                      _filtrePerso, (v) => setState(() => _filtrePerso = v)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Text(tr('Genèse'),
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: CouleursTheme.orTexte(context))),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Container(
+                      height: 3,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(2),
+                        gradient: const LinearGradient(colors: [
+                          Color(0xFFB47B17),
+                          PaletteNouvelle.or,
+                        ]),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(tr('Apocalypse'),
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: CouleursTheme.orTexte(context))),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (fiches.isEmpty)
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                        tr('Aucun personnage ne correspond à cette recherche.')),
+                  ),
+                )
+              else
+                for (final fiche in fiches) _tuilePersonnage(fiche),
+              const SizedBox(height: 12),
+              Text(
+                tr('Textes bibliques : Louis Segond 1910. Quand le récit '
+                    'ne rapporte pas de chute, la fiche le dit simplement, '
+                    'sans forcer une rubrique.'),
+                style: TextStyle(
+                    fontSize: 13, color: CouleursTheme.doux(context)),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _statPerso(String nombre, String libelle) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+        decoration: BoxDecoration(
+          color: CouleursTheme.carte(context),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: CouleursTheme.ligne(context)),
+        ),
+        child: Column(
+          children: [
+            Text(nombre,
+                style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: CouleursTheme.encre(context))),
+            Text(libelle,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: CouleursTheme.doux(context))),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _filtreChip(String libelle, String valeur, String actif,
+      ValueChanged<String> onChoisir) {
+    final choisi = actif == valeur;
+    return ChoiceChip(
+      label: Text(libelle),
+      selected: choisi,
+      onSelected: (_) => onChoisir(valeur),
+      selectedColor: PaletteNouvelle.bleuNuit,
+      labelStyle: TextStyle(
+        fontWeight: FontWeight.w700,
+        color: choisi
+            ? Colors.white
+            : CouleursTheme.encre(context),
+      ),
+      backgroundColor: CouleursTheme.carte(context),
+      side: BorderSide(color: CouleursTheme.ligne(context)),
+    );
+  }
+
+  Widget _tuilePersonnage(FichePersonnage fiche) {
+    return Card(
+      color: CouleursTheme.carte(context),
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: PaletteNouvelle.bleuNuit,
+          foregroundColor: PaletteNouvelle.or,
+          child: Text(fiche.nom[0],
+              style: const TextStyle(fontWeight: FontWeight.w800)),
+        ),
+        title: Text(fiche.nom,
+            style: const TextStyle(fontWeight: FontWeight.w800)),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(fiche.reference,
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: CouleursTheme.orTexte(context))),
+            Text(fiche.resume,
+                style: TextStyle(color: CouleursTheme.doux(context))),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              children: [
+                _pastille(fiche.ancienTestament
+                    ? tr('Ancien Testament')
+                    : tr('Nouveau Testament')),
+                _pastille(tr('Vie, moments, leçon')),
+              ],
+            ),
+          ],
+        ),
+        trailing: Icon(LucideIcons.chevronRight,
+            color: CouleursTheme.doux(context)),
+        onTap: () => _ouvrirFiche(fiche),
+      ),
+    );
+  }
+
+  Widget _pastille(String libelle) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(
+        color: CouleursTheme.fondDoux(context),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(libelle,
+          style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: CouleursTheme.orTexte(context))),
+    );
+  }
+
+  /// Feuille plafonnée à 92 % de la hauteur : le titre
+  /// reste visible, le contenu défile en dessous.
+  Future<void> _ouvrirFiche(FichePersonnage fiche) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: CouleursTheme.fond(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => FractionallySizedBox(
+        heightFactor: 0.92,
+        child: Column(
+          children: [
+            Container(
+              width: 44,
+              height: 5,
+              margin: const EdgeInsets.only(top: 10),
+              decoration: BoxDecoration(
+                color: CouleursTheme.ligne(ctx),
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 12, 4),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 30,
+                    backgroundColor: PaletteNouvelle.bleuNuit,
+                    foregroundColor: PaletteNouvelle.or,
+                    child: Text(fiche.nom[0],
+                        style: const TextStyle(
+                            fontSize: 26, fontWeight: FontWeight.w800)),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(fiche.nom,
+                            style: TextStyle(
+                                fontSize: 26,
+                                fontWeight: FontWeight.w800,
+                                color: CouleursTheme.encre(ctx))),
+                        Text(
+                          '${fiche.reference} · ${fiche.ancienTestament ? tr('Ancien Testament') : tr('Nouveau Testament')}',
+                          style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: CouleursTheme.orTexte(ctx)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: Icon(Icons.close,
+                        color: CouleursTheme.encre(ctx)),
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 36),
+                children: [
+                  _blocFiche(
+                    ctx,
+                    tr('Repères'),
+                    [
+                      Text(fiche.significationNom,
+                          style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: CouleursTheme.encre(ctx))),
+                      const SizedBox(height: 8),
+                      for (final repere in fiche.reperes.where(
+                          (r) => r.titre != 'Son nom'))
+                        _paragrapheBloc(ctx, repere),
+                    ],
+                  ),
+                  _blocFiche(
+                    ctx,
+                    tr('L\u2019histoire en détail'),
+                    [
+                      for (var i = 0; i < fiche.histoire.length; i++) ...[
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            CircleAvatar(
+                              radius: 14,
+                              backgroundColor:
+                                  CouleursTheme.fondDoux(ctx),
+                              child: Text('${i + 1}',
+                                  style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                      color: CouleursTheme.orTexte(ctx))),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.start,
+                                children: [
+                                  Text(fiche.histoire[i].titre,
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          color:
+                                              CouleursTheme.encre(ctx))),
+                                  Text(fiche.histoire[i].texte,
+                                      style: TextStyle(
+                                          color:
+                                              CouleursTheme.doux(ctx))),
+                                  if (fiche.histoire[i].reference
+                                      .isNotEmpty)
+                                    _referenceTexte(
+                                        ctx, fiche.histoire[i].reference),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (i < fiche.histoire.length - 1)
+                          const SizedBox(height: 12),
+                      ],
+                    ],
+                  ),
+                  _blocFiche(
+                    ctx,
+                    fiche.titreRetient,
+                    [
+                      for (final bloc in fiche.retient)
+                        _paragrapheBloc(ctx, bloc),
+                    ],
+                    fondDore: true,
+                  ),
+                  _blocFiche(
+                    ctx,
+                    tr('Cinq leçons'),
+                    [
+                      for (var i = 0; i < fiche.lecons.length; i++)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Row(
+                            crossAxisAlignment:
+                                CrossAxisAlignment.start,
+                            children: [
+                              Text('${i + 1}. ',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      color: CouleursTheme.orTexte(ctx))),
+                              Expanded(child: _paragrapheBloc(
+                                  ctx, fiche.lecons[i])),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                  _blocFiche(
+                    ctx,
+                    tr('Questions pour réfléchir'),
+                    [
+                      for (final question in fiche.questions)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text('•  $question',
+                              style: TextStyle(
+                                  color: CouleursTheme.doux(ctx))),
+                        ),
+                    ],
+                  ),
+                  _blocFiche(
+                    ctx,
+                    tr('Plan de lecture, 7 jours'),
+                    [
+                      for (final jour in fiche.planLecture)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 64,
+                                child: Text('${tr('Jour')} ${jour.jour}',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        color: CouleursTheme.encre(ctx))),
+                              ),
+                              Expanded(
+                                child: Text(jour.texte,
+                                    style: TextStyle(
+                                        color:
+                                            CouleursTheme.doux(ctx))),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                  Container(
+                    margin: const EdgeInsets.only(top: 12),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: PaletteNouvelle.bleuNuit,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(tr('Verset à mémoriser'),
+                            style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: PaletteNouvelle.or)),
+                        const SizedBox(height: 8),
+                        Text('« ${fiche.verset} »',
+                            style: const TextStyle(
+                                fontSize: 19,
+                                fontStyle: FontStyle.italic,
+                                height: 1.45,
+                                color: Colors.white)),
+                        const SizedBox(height: 8),
+                        Text(fiche.referenceVerset,
+                            style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: PaletteNouvelle.or)),
+                      ],
+                    ),
+                  ),
+                  _blocFiche(
+                    ctx,
+                    tr('Prière courte'),
+                    [
+                      Text(fiche.priere,
+                          style:
+                              TextStyle(color: CouleursTheme.doux(ctx))),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _blocFiche(BuildContext ctx, String titre, List<Widget> enfants,
+      {bool fondDore = false}) {
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: fondDore
+            ? CouleursTheme.fondDoux(ctx)
+            : CouleursTheme.carte(ctx),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: CouleursTheme.ligne(ctx)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(titre,
+              style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: CouleursTheme.encre(ctx))),
+          const SizedBox(height: 8),
+          ...enfants,
+        ],
+      ),
+    );
+  }
+
+  Widget _paragrapheBloc(BuildContext ctx, BlocEtude bloc) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (bloc.titre.isNotEmpty)
+            Text(bloc.titre,
+                style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: CouleursTheme.encre(ctx))),
+          Text(bloc.texte,
+              style: TextStyle(color: CouleursTheme.doux(ctx))),
+          if (bloc.reference.isNotEmpty)
+            _referenceTexte(ctx, bloc.reference),
+        ],
+      ),
+    );
+  }
+
+  Widget _referenceTexte(BuildContext ctx, String reference) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Text(reference,
+          style: TextStyle(
+              fontSize: 13, color: CouleursTheme.doux(ctx))),
+    );
+  }
+
+  // ---------- Versets à mémoriser, 5 déc. 2026 ----------
+  // Les 18 versets de la maquette, verset du jour en
+  // rotation, trois temps d'apprentissage : lire, masquer
+  // et réciter, premières lettres comme repère.
+
+  List<VersetMemoriser> get _versetsFiltres {
+    final q = _sansAccents(_rechercheVersetCtrl.text.trim());
+    return versetsMemoriser.where((v) {
+      if (_filtreVerset != 'tous' && v.theme != _filtreVerset) {
+        return false;
+      }
+      if (q.isEmpty) return true;
+      return _sansAccents('${v.reference} ${v.texte} ${v.theme}')
+          .contains(q);
+    }).toList();
+  }
+
+  Widget _versetsVue() {
+    final versets = _versetsFiltres;
+    final vedette = _versetDuJour;
+    final indexVedette = versetsMemoriser.indexOf(vedette);
+    return Column(
+      children: [
+        _entete(titre: tr('Versets à mémoriser'), onRetour: _retourAccueil),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            children: [
+              Text(
+                tr('Des versets courts, choisis pour être appris par '
+                    'cœur. Lis le verset, masque le texte, récite le, '
+                    'puis marque le comme su quand tu le connais.'),
+                style: TextStyle(color: CouleursTheme.doux(context)),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: PaletteNouvelle.bleuNuit,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tr('Verset du jour, à apprendre aujourd\u2019hui'),
+                        style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.12,
+                            color: PaletteNouvelle.or)),
+                    const SizedBox(height: 10),
+                    Opacity(
+                      opacity: _vedetteMasquee ? 0.14 : 1,
+                      child: Text('« ${vedette.texte} »',
+                          style: const TextStyle(
+                              fontSize: 23,
+                              fontStyle: FontStyle.italic,
+                              height: 1.4,
+                              color: Colors.white)),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(vedette.reference,
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: PaletteNouvelle.or)),
+                    const SizedBox(height: 14),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        FilledButton(
+                          onPressed: () => setState(
+                              () => _vedetteMasquee = !_vedetteMasquee),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: PaletteNouvelle.or,
+                            foregroundColor:
+                                const Color(0xFF221A05),
+                          ),
+                          child: Text(_vedetteMasquee
+                              ? tr('Révéler le texte')
+                              : tr('Masquer et réciter')),
+                        ),
+                        OutlinedButton(
+                          onPressed: () => _basculerSu(indexVedette),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Colors.white38),
+                          ),
+                          child: Text(_sus.contains(indexVedette)
+                              ? tr('Su ✓')
+                              : tr('Je le connais')),
+                        ),
+                      ],
+                    ),
+                    if (_vedetteMasquee)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Text(
+                          tr('Récite le verset à voix haute, puis révèle '
+                              'le texte pour vérifier.'),
+                          style: const TextStyle(
+                              fontSize: 14, color: Color(0xFFE8EDF3)),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: CouleursTheme.carte(context),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: CouleursTheme.ligne(context)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(tr('Ma mémorisation'),
+                            style: const TextStyle(
+                                fontSize: 15, fontWeight: FontWeight.w800)),
+                        Text(
+                          '${_sus.length} ${tr('sur')} ${versetsMemoriser.length} ${tr('versets sus')}',
+                          style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: CouleursTheme.orTexte(context)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    LinearProgressIndicator(
+                      value: versetsMemoriser.isEmpty
+                          ? 0
+                          : _sus.length / versetsMemoriser.length,
+                      color: PaletteNouvelle.or,
+                      backgroundColor: CouleursTheme.ligne(context),
+                      minHeight: 9,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      tr('Trois temps pour apprendre : lire, masquer et '
+                          'réciter, puis utiliser les premières lettres '
+                          'comme repère quand un mot échappe.'),
+                      style: TextStyle(
+                          fontSize: 13,
+                          color: CouleursTheme.doux(context)),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _rechercheVersetCtrl,
+                decoration: InputDecoration(
+                  hintText: tr('Rechercher un verset ou un thème'),
+                  prefixIcon: Icon(LucideIcons.search,
+                      color: CouleursTheme.doux(context)),
+                  border: const OutlineInputBorder(),
+                  filled: true,
+                  fillColor: CouleursTheme.carte(context),
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _filtreChip(tr('Tous'), 'tous', _filtreVerset,
+                      (v) => setState(() => _filtreVerset = v)),
+                  for (final theme in themesVersetsMemoriser)
+                    _filtreChip(theme, theme, _filtreVerset,
+                        (v) => setState(() => _filtreVerset = v)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (versets.isEmpty)
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(tr(
+                        'Aucun verset ne correspond à cette recherche.')),
+                  ),
+                )
+              else
+                for (final verset in versets)
+                  _carteVerset(
+                      verset, versetsMemoriser.indexOf(verset)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _carteVerset(VersetMemoriser verset, int index) {
+    final su = _sus.contains(index);
+    final masque = _masques.contains(index);
+    final indice = _indices.contains(index);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: CouleursTheme.carte(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: su
+              ? const Color(0xFF1F7A4D)
+              : CouleursTheme.ligne(context),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            children: [
+              Text(verset.reference,
+                  style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w800)),
+              _pastille(verset.theme),
+              if (su) _pastille(tr('Su')),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Opacity(
+            opacity: masque ? 0.14 : 1,
+            child: Text(
+              indice ? _premieresLettres(verset.texte) : verset.texte,
+              style: TextStyle(
+                  fontSize: 20,
+                  fontStyle: FontStyle.italic,
+                  height: 1.45,
+                  color: CouleursTheme.encre(context)),
+            ),
+          ),
+          if (indice)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: CouleursTheme.fondDoux(context),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  tr('Repère : ne garde que la première lettre de '
+                      'chaque mot pour retrouver le texte.'),
+                  style: TextStyle(
+                      fontSize: 14, color: CouleursTheme.encre(context)),
+                ),
+              ),
+            ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton(
+                onPressed: () => setState(() {
+                  if (masque) {
+                    _masques.remove(index);
+                  } else {
+                    _masques.add(index);
+                    _indices.remove(index);
+                  }
+                }),
+                style: FilledButton.styleFrom(
+                  backgroundColor: PaletteNouvelle.bleuNuit,
+                  foregroundColor: Colors.white,
+                ),
+                child: Text(masque
+                    ? tr('Révéler le texte')
+                    : tr('Masquer et réciter')),
+              ),
+              OutlinedButton(
+                onPressed: () => setState(() {
+                  if (indice) {
+                    _indices.remove(index);
+                  } else {
+                    _indices.add(index);
+                    _masques.remove(index);
+                  }
+                }),
+                child: Text(indice
+                    ? tr('Masquer l\u2019indice')
+                    : tr('Premières lettres')),
+              ),
+              OutlinedButton(
+                onPressed: () => _basculerSu(index),
+                child: Text(su
+                    ? tr('Marquer à revoir')
+                    : tr('Je le connais')),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Premières lettres de chaque mot, séparées par des
+  /// espaces, comme l'indice de la maquette.
+  String _premieresLettres(String texte) {
+    return texte
+        .split(' ')
+        .where((mot) => mot.isNotEmpty)
+        .map((mot) => mot[0])
+        .join(' ');
   }
 }

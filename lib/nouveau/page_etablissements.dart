@@ -479,6 +479,7 @@ class _PageFicheEtablissementState extends State<PageFicheEtablissement> {
     await widget.service.chargerFicheEtablissement(
       widget.etablissement.id,
     );
+    await widget.service.chargerEnseignementDuJour();
     await widget.service.chargerEvenements();
     if (mounted) setState(() => _charge = true);
   }
@@ -588,6 +589,26 @@ class _PageFicheEtablissementState extends State<PageFicheEtablissement> {
                       ],
                     ),
                   ],
+                  const SizedBox(height: 24),
+                  _TitreSectionFiche(tr('Enseignement du jour')),
+                  const SizedBox(height: 10),
+                  if (widget.service.enseignementDuJour == null)
+                    Text(
+                      tr("Aucun enseignement aujourd'hui."),
+                      style: TextStyle(fontSize: 14, color: Colors.black54),
+                    )
+                  else
+                    _LigneFiche(
+                      titre: (widget.service.enseignementDuJour!['titre'] ?? '')
+                          .toString(),
+                      sousTitre: [
+                        (widget.service.enseignementDuJour!['description'] ??
+                                '')
+                            .toString(),
+                        (widget.service.enseignementDuJour!['orateur'] ?? '')
+                            .toString(),
+                      ].where((s) => s.isNotEmpty).join(' · '),
+                    ),
                   const SizedBox(height: 24),
                   _TitreSectionFiche(tr('Programme à venir')),
                   const SizedBox(height: 10),

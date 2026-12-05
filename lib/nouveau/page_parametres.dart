@@ -26,9 +26,11 @@
 // la confirmation à 6 chiffres appelle
 // confirmerActivation2fa ; le couper demande le code à
 // 6 chiffres, puis appelle desactiver2fa. L'état de
-// l'interrupteur est gardé sur l'appareil ('2fa_actif'),
-// le serveur n'expose pas d'état à lire. La 2FA ne
-// concerne que les administrateurs, comme avant.
+// l'interrupteur est lu sur le serveur (route d'état,
+// 3 déc. 2026) quand la session est connectée, avec la
+// valeur gardée sur l'appareil ('2fa_actif') en repli
+// quand le serveur ne répond pas. La 2FA ne concerne
+// que les administrateurs, comme avant.
 //
 // Les lignes Sauvegarde et Appareils reprennent le texte
 // de la maquette mot pour mot, valeurs d'exemple
@@ -46,8 +48,10 @@
 // Grand 1,2, voir lib/text_size.dart, avec migration
 // des niveaux enregistrés.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../i18n.dart';
@@ -219,9 +223,23 @@ class _PageParametresState extends State<PageParametres> {
     try {
       final prefs = await SharedPreferences.getInstance();
       if (!mounted) return;
+      var actif2fa = prefs.getBool('2fa_actif') ?? false;
+      final nouvelleDemande =
+          prefs.getBool('notif_nouvelle_demande') ?? false;
+      // Vrai état serveur quand la session est connectée,
+      // 3 déc. 2026 : l'interrupteur local seul se
+      // désynchronisait. Sans serveur, on garde la valeur
+      // locale, sans bloquer l'écran.
+      if (api.isConnected) {
+        try {
+          actif2fa = await api.etat2fa();
+          await prefs.setBool('2fa_actif', actif2fa);
+        } catch (_) {}
+      }
+      if (!mounted) return;
       setState(() {
-        _actif2fa = prefs.getBool('2fa_actif') ?? false;
-        _nouvelleDemande = prefs.getBool('notif_nouvelle_demande') ?? false;
+        _actif2fa = actif2fa;
+        _nouvelleDemande = nouvelleDemande;
       });
     } catch (_) {
       // Sans stockage local, les deux interrupteurs restent
@@ -291,6 +309,21 @@ class _PageParametresState extends State<PageParametres> {
       return;
     }
     if (!mounted) return;
+    // Déjà active côté serveur : l'interrupteur local était
+    // faux, on le remet à vrai sans rouvrir la feuille, le
+    // serveur n'a rien régénéré.
+    if (data['deja_active'] == true) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool('2fa_actif', true);
+      } catch (_) {}
+      setState(() {
+        _actif2fa = true;
+        _occupe2fa = false;
+      });
+      _dire(tr('Double authentification déjà activée.'));
+      return;
+    }
     final url = (data['otpauth_url'] ?? '').toString();
     final secret = (data['secret'] ?? '').toString();
     await showDialog<void>(
@@ -309,7 +342,10 @@ class _PageParametresState extends State<PageParametres> {
 
   /// Confirmation de l'activation par le code à 6 chiffres.
   /// Vrai quand le serveur confirme, l'interrupteur passe
-  /// alors à vrai et le reste jusqu'à désactivation.
+  /// alors à vrai et le reste jusqu'à désactivation. Le
+  /// message du serveur est montré tel quel (« Code invalide
+  /// ou expiré ») au lieu du générique, pour qu'un mauvais
+  /// code ne ressemble pas à une panne.
   Future<bool> _confirmer2fa(String code) async {
     if (code.trim().length != 6) {
       _dire(tr('Le code a 6 chiffres.'));
@@ -317,6 +353,9 @@ class _PageParametresState extends State<PageParametres> {
     }
     try {
       await api.confirmerActivation2fa(code.trim());
+    } on ApiException catch (e) {
+      _dire(e.message);
+      return false;
     } catch (_) {
       _dire(tr('Code refusé. Vérifiez et réessayez.'));
       return false;
@@ -1166,6 +1205,37 @@ class _DialogueActivation2faState extends State<_DialogueActivation2fa> {
     super.dispose();
   }
 
+  void _dire(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  Future<void> _copierSecret() async {
+    try {
+      await Clipboard.setData(ClipboardData(text: widget.secret));
+    } catch (_) {
+      if (mounted) _dire(tr('Copie impossible pour le moment.'));
+      return;
+    }
+    if (mounted) _dire(tr('Secret copié.'));
+  }
+
+  Future<void> _ouvrirAuthentificateur() async {
+    bool ok = false;
+    try {
+      ok = await launchUrl(
+        Uri.parse(widget.url),
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (_) {
+      ok = false;
+    }
+    if (!ok && mounted) {
+      _dire(tr('Aucune application d’authentification trouvée.'));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
@@ -1187,6 +1257,26 @@ class _DialogueActivation2faState extends State<_DialogueActivation2fa> {
                 SelectableText(
                   'Code secret : ${widget.secret}',
                   style: const TextStyle(fontSize: 13),
+                ),
+                const SizedBox(height: 8),
+                // Sur téléphone, le QR affiché ici ne peut pas
+                // être scanné par le téléphone lui-même : on
+                // copie le secret ou on ouvre directement
+                // l'application d'authentification.
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    TextButton(
+                      onPressed: _occupe ? null : _copierSecret,
+                      child: Text(tr('Copier le secret')),
+                    ),
+                    TextButton(
+                      onPressed: _occupe ? null : _ouvrirAuthentificateur,
+                      child: Text(
+                        tr('Ouvrir dans l’application d’authentification'),
+                      ),
+                    ),
+                  ],
                 ),
               ],
               const SizedBox(height: 12),

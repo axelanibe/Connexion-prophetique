@@ -585,6 +585,7 @@ class _AccesRapides extends StatelessWidget {
         tr('Structure'),
         Color(0xFFE0E9F4),
         PaletteNouvelle.bleuNuit,
+        tr('Bureau, Finances, Scolarité'),
       ),
       _TuileAcces(
         LucideIcons.link,
@@ -661,12 +662,31 @@ class _AccesRapides extends StatelessWidget {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      tuile.libelle,
-                      style: TextStyle(
-                        color: CouleursTheme.encre(context),
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
+                    // Un seul paragraphe, titre puis sous-titre :
+                    // un Text direct dans l'Expanded se cale sur la
+                    // hauteur de la tuile comme avant, sans débordement.
+                    // Une Column donnerait aux textes une hauteur libre
+                    // et ferait déborder la tuile.
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: tuile.libelle,
+                            style: TextStyle(
+                              color: CouleursTheme.encre(context),
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (tuile.sousTitre != null)
+                            TextSpan(
+                              text: '\n${tuile.sousTitre!}',
+                              style: TextStyle(
+                                color: CouleursTheme.doux(context),
+                                fontSize: 12,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ),
@@ -681,9 +701,16 @@ class _AccesRapides extends StatelessWidget {
 }
 
 class _TuileAcces {
-  const _TuileAcces(this.icone, this.libelle, this.fond, this.couleurIcone);
+  const _TuileAcces(
+    this.icone,
+    this.libelle,
+    this.fond,
+    this.couleurIcone, [
+    this.sousTitre,
+  ]);
   final IconData icone;
   final String libelle;
   final Color fond;
   final Color couleurIcone;
+  final String? sousTitre;
 }

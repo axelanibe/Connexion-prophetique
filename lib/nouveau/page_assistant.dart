@@ -14,6 +14,17 @@
 // nuit, mention Échanges confidentiels. La pastille IA reste
 // telle que validée : si Axel choisit le chatbox, elle sera
 // retirée plus tard, pas dans cette tranche.
+//
+// Chatbox intelligent, options A et B, 3 déc. 2026 : les
+// réponses aux questions libres passent par le modèle avec
+// score, en français et en anglais, fautes de frappe
+// tolérées, clarification par pastilles quand c'est ambigu,
+// suite de conversation, réponses branchées sur les données
+// réelles de la feuille (cotisation, carte, activités,
+// actualités), verset par référence exacte, et bouton
+// d'action sous la réponse (Régler, Voir, Voir ma carte).
+// Rien d'inventé, rien n'est envoyé dehors, sauf la demande
+// de prière privée, comme avant.
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -21,6 +32,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api.dart';
+import '../bible.dart';
 import '../i18n.dart';
 import '../messagerie.dart';
 import 'grille.dart';
@@ -81,6 +93,9 @@ Future<void> ouvrirAssistant(
   ServiceMessagerie? serviceMessagerie,
   String? monMembreId,
   String? role,
+  EtatCarteAssistant etatCarte = EtatCarteAssistant.inconnu,
+  List<String> actualites = const [],
+  VoidCallback? onVoirCarte,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -97,6 +112,9 @@ Future<void> ouvrirAssistant(
         serviceMessagerie: serviceMessagerie,
         monMembreId: monMembreId,
         role: role,
+        etatCarte: etatCarte,
+        actualites: actualites,
+        onVoirCarte: onVoirCarte,
       ),
     ),
   );
@@ -289,6 +307,9 @@ class FeuilleAssistant extends StatefulWidget {
     this.activites = const [],
     this.onPayerCotisation,
     this.onVoirActivite,
+    this.etatCarte = EtatCarteAssistant.inconnu,
+    this.actualites = const [],
+    this.onVoirCarte,
   });
   final ServiceAssistant service;
 
@@ -329,6 +350,17 @@ class FeuilleAssistant extends StatefulWidget {
   /// ouvrirAssistantLot(), la bulle n'a alors pas de bouton.
   final ValueChanged<ActiviteAVenir>? onVoirActivite;
 
+  /// Chatbox intelligent, 3 déc. 2026 : état de la carte et
+  /// titres des actualités, pour les réponses branchées sur
+  /// les données réelles. Inconnus tant que la racine ne les
+  /// fournit pas : la réponse reste alors générique, jamais
+  /// inventée. Ouvre la page Carte depuis le bouton
+  /// « Voir ma carte », absent tant que la racine ne le
+  /// fournit pas.
+  final EtatCarteAssistant etatCarte;
+  final List<String> actualites;
+  final VoidCallback? onVoirCarte;
+
   @override
   State<FeuilleAssistant> createState() => _FeuilleAssistantState();
 }
@@ -342,11 +374,40 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
   bool _enTrainDEcrire = false;
   bool _attendSujetPriere = false;
 
+  /// Chatbox intelligent, 3 déc. 2026 : dernier sujet
+  /// répondu, pour la suite de conversation ; sujets
+  /// ambigus en attente de choix ; référence de chapitre
+  /// en attente de son numéro de verset.
+  SujetAssistant? _dernierSujet;
+  List<SujetAssistant> _clarificationEnCours = const [];
+  ReferenceVersetDemandee? _versetEnAttente;
+
   /// Clé de l'historique, suffixée par le membre quand il est
   /// connu : widget.monMembreId, sinon l'identifiant lu dans
   /// le jeton par l'api globale.
   String get _cleHistorique =>
       cleHistoriqueAssistant(widget.monMembreId ?? api.membreId);
+
+  /// Données réelles déjà connues de la feuille, pour les
+  /// réponses branchées sur les données : cotisation, carte,
+  /// activités à venir, actualités. Jamais inventées.
+  DonneesAssistant get _donnees => DonneesAssistant(
+        cotisationChargee: widget.cotisationChargee,
+        cotisationPayee: widget.cotisationPayee,
+        cotisationEnAttente: widget.cotisationEnAttente,
+        etatCarte: widget.etatCarte,
+        activites: widget.activites
+            .map((a) => ActiviteConnue(
+                  titre: a.titre,
+                  evenementId: a.evenementId,
+                  dateDebut: a.dateDebut,
+                  dateFin: a.dateFin,
+                  lieu: a.lieu,
+                  terminee: a.terminee,
+                ))
+            .toList(),
+        actualites: widget.actualites,
+      );
 
   @override
   void initState() {
@@ -460,13 +521,14 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
   }
 
   void _ajouterMessage(String texte, bool estUtilisateur,
-      {bool persistant = true}) {
+      {bool persistant = true, ActionAssistant? action}) {
     setState(() {
       _messages.add(MessageAssistant(
         texte: texte,
         estUtilisateur: estUtilisateur,
         creeLe: DateTime.now(),
         persistant: persistant,
+        action: action,
       ));
     });
     _defilerBas();
@@ -479,16 +541,54 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
     setState(() => _sujetsVisibles = false);
   }
 
-  Future<void> _repondre(String texte) async {
+  Future<void> _repondre(String texte, {ActionAssistant? action}) async {
     setState(() => _enTrainDEcrire = true);
     _defilerBas();
     await Future<void>.delayed(widget.delaiReponse);
     if (!mounted) return;
     setState(() => _enTrainDEcrire = false);
-    _ajouterMessage(texte, false);
+    _ajouterMessage(texte, false, action: action);
+  }
+
+  /// Verset par référence, 3 déc. 2026 : texte exact de la
+  /// Bible chargée, Louis Segond en français, King James en
+  /// anglais, jamais approximatif. Référence introuvable ou
+  /// Bible indisponible : on le dit, on n'invente rien.
+  Future<void> _repondreVerset(ReferenceVersetDemandee ref) async {
+    setState(() => _enTrainDEcrire = true);
+    _defilerBas();
+    await BibleService.instance.load();
+    await Future<void>.delayed(widget.delaiReponse);
+    if (!mounted) return;
+    setState(() => _enTrainDEcrire = false);
+    if (!BibleService.instance.loaded) {
+      _ajouterMessage(
+        tr('La Bible n’est pas disponible pour le moment, réessaie plus tard.'),
+        false,
+      );
+      return;
+    }
+    final texte = BibleService.instance
+        .verseText(ref.langue, ref.livre, ref.chapitre, ref.verset ?? 0);
+    if (texte == null || texte.isEmpty) {
+      _ajouterMessage(
+        tr('Je n’ai pas trouvé cette référence dans la Bible.'),
+        false,
+      );
+      return;
+    }
+    final etiquette = BibleService.instance
+        .label(ref.langue, ref.livre, ref.chapitre, ref.verset ?? 0);
+    _ajouterMessage('« $texte » ($etiquette)', false);
   }
 
   Future<void> _choisirSujet(SujetAssistant sujet) async {
+    setState(() {
+      _clarificationEnCours = const [];
+      if (sujet.id != 'structure' && sujet.id != 'priere') {
+        _dernierSujet = sujet;
+      }
+    });
     if (sujet.id == 'structure') {
       // Titre exclu de l'historique : c'est un déclencheur
       // vers le fil d'aide, pas un message.
@@ -500,7 +600,15 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
     _ajouterMessage(sujet.titre, true);
     _retirerSujets();
     if (sujet.id == 'priere') _attendSujetPriere = true;
-    await _repondre(sujet.reponse);
+    final reponse = reponseSujet(sujet, _donnees);
+    await _repondre(reponse.texte, action: reponse.action);
+  }
+
+  /// Choix d'une pastille de clarification : comme le choix
+  /// d'un sujet, avec sa réponse branchée sur les données.
+  void _choisirClarification(SujetAssistant sujet) {
+    setState(() => _clarificationEnCours = const []);
+    _choisirSujet(sujet);
   }
 
   /// Fil aide, chatbox, 2 déc. 2026 : ouvre ou crée le fil
@@ -542,6 +650,9 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
     final texte = _saisie.text.trim();
     if (texte.isEmpty) return;
     _saisie.clear();
+    if (_clarificationEnCours.isNotEmpty) {
+      setState(() => _clarificationEnCours = const []);
+    }
     // Texte de prière exclu de l'historique : seule la
     // confirmation de transmission est gardée.
     _ajouterMessage(texte, true, persistant: !_attendSujetPriere);
@@ -567,12 +678,126 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
       }
       return;
     }
-    final sujet = trouverSujetParTexte(texte);
+    // Un nombre seul complète une référence de chapitre en
+    // attente : « Psaume 23 » puis « 1 ».
+    final numeroSeul = int.tryParse(texte);
+    if (numeroSeul != null && _versetEnAttente != null) {
+      final enAttente = _versetEnAttente!;
+      setState(() => _versetEnAttente = null);
+      await _repondreVerset(ReferenceVersetDemandee(
+        livre: enAttente.livre,
+        nomLivre: enAttente.nomLivre,
+        chapitre: enAttente.chapitre,
+        verset: numeroSeul,
+        langue: enAttente.langue,
+      ));
+      return;
+    }
+    setState(() => _versetEnAttente = null);
+    // Verset par référence : la Bible est chargée seulement
+    // quand la question contient un chiffre, pour ne pas
+    // ralentir les autres questions.
+    Map<String, List<String>> nomsLivres = const {};
+    if (RegExp(r'\d').hasMatch(texte)) {
+      setState(() => _enTrainDEcrire = true);
+      _defilerBas();
+      await BibleService.instance.load();
+      if (!mounted) return;
+      setState(() => _enTrainDEcrire = false);
+      if (!BibleService.instance.loaded &&
+          RegExp(r'\d+\s*[:,.]\s*\d+').hasMatch(texte)) {
+        await _repondre(
+          tr('La Bible n’est pas disponible pour le moment, réessaie plus tard.'),
+        );
+        return;
+      }
+      final langues = currentLang == 'en' ? ['en', 'fr'] : ['fr', 'en'];
+      nomsLivres = {
+        for (final langue in langues)
+          langue: BibleService.instance
+              .books(langue)
+              .map((livre) => livre.name)
+              .toList(),
+      };
+    }
+    final resultat = repondreQuestionLibre(
+      texte,
+      _donnees,
+      sujetPrecedent: _dernierSujet,
+      nomsLivresParLangue: nomsLivres,
+    );
+    if (resultat.versetEnAttente != null) {
+      setState(() => _versetEnAttente = resultat.versetEnAttente);
+      await _repondre(resultat.texte);
+      return;
+    }
+    if (resultat.verset != null) {
+      await _repondreVerset(resultat.verset!);
+      return;
+    }
+    if (resultat.clarification.isNotEmpty) {
+      setState(() => _clarificationEnCours = resultat.clarification);
+      await _repondre(resultat.texte);
+      return;
+    }
+    final sujet = resultat.sujet;
     if (sujet?.id == 'structure') {
       await _ouvrirFilAide(sujet!);
       return;
     }
-    await _repondre(sujet?.reponse ?? reponseRepliAssistant);
+    if (sujet != null && sujet.id != 'priere') {
+      setState(() => _dernierSujet = sujet);
+    }
+    if (sujet?.id == 'priere') _attendSujetPriere = true;
+    await _repondre(resultat.texte, action: resultat.action);
+  }
+
+  /// Une action sous une réponse : le bouton disparaît dès
+  /// qu'on le touche, puis l'écran s'ouvre. Sans rappel
+  /// fourni par la racine, le bouton ne s'affiche pas.
+  void _executerAction(int index, ActionAssistant action) {
+    setState(() {
+      final message = _messages[index];
+      _messages[index] = MessageAssistant(
+        texte: message.texte,
+        estUtilisateur: message.estUtilisateur,
+        creeLe: message.creeLe,
+        persistant: message.persistant,
+      );
+    });
+    switch (action.type) {
+      case TypeActionAssistant.payerCotisation:
+        widget.onPayerCotisation?.call();
+      case TypeActionAssistant.voirActivite:
+        final activite = _activiteParId(action.evenementId);
+        if (activite != null) widget.onVoirActivite?.call(activite);
+      case TypeActionAssistant.voirCarte:
+        widget.onVoirCarte?.call();
+      case TypeActionAssistant.filAide:
+        break;
+    }
+  }
+
+  bool _actionDisponible(ActionAssistant action) {
+    switch (action.type) {
+      case TypeActionAssistant.payerCotisation:
+        return widget.onPayerCotisation != null;
+      case TypeActionAssistant.voirActivite:
+        return widget.onVoirActivite != null &&
+            _activiteParId(action.evenementId) != null;
+      case TypeActionAssistant.voirCarte:
+        return widget.onVoirCarte != null;
+      case TypeActionAssistant.filAide:
+        return false;
+    }
+  }
+
+  ActiviteAVenir? _activiteParId(String? id) {
+    if (id == null) return null;
+    for (final activite in widget.activites) {
+      if (activite.evenementId == id) return activite;
+    }
+    return null;
   }
 
   void _reinitialiser() {
@@ -582,6 +807,9 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
       _sujetsRetires = false;
       _enTrainDEcrire = false;
       _attendSujetPriere = false;
+      _dernierSujet = null;
+      _clarificationEnCours = const [];
+      _versetEnAttente = null;
     });
   }
 
@@ -701,12 +929,21 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
                   },
                   child: _GrilleSujets(onChoisir: _choisirSujet),
                 ),
-              for (final message in _messages) ...[
+              for (var i = 0; i < _messages.length; i++) ...[
                 const SizedBox(height: 10),
-                if (message.estUtilisateur)
-                  _BulleUtilisateur(texte: message.texte)
+                if (_messages[i].estUtilisateur)
+                  _BulleUtilisateur(texte: _messages[i].texte)
                 else
-                  _BulleAssistant(texte: message.texte),
+                  _BulleAssistant(texte: _messages[i].texte),
+                if (_messages[i].action != null &&
+                    _actionDisponible(_messages[i].action!)) ...[
+                  const SizedBox(height: 8),
+                  _LigneAction(
+                    action: _messages[i].action!,
+                    onExecuter: () =>
+                        _executerAction(i, _messages[i].action!),
+                  ),
+                ],
               ],
               if (_enTrainDEcrire) ...[
                 const SizedBox(height: 10),
@@ -715,6 +952,11 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
             ],
           ),
         ),
+        if (_clarificationEnCours.isNotEmpty)
+          _ChoixClarification(
+            sujets: _clarificationEnCours,
+            onChoisir: _choisirClarification,
+          ),
         _BarreSaisie(
           controleur: _saisie,
           onEnvoyer: _envoyer,
@@ -1194,6 +1436,85 @@ class _BulleUtilisateur extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Bouton d'action sous une réponse, 3 déc. 2026 : Régler,
+/// Voir, Voir ma carte. Il disparaît dès qu'on le touche.
+class _LigneAction extends StatelessWidget {
+  const _LigneAction({required this.action, required this.onExecuter});
+  final ActionAssistant action;
+  final VoidCallback onExecuter;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        const SizedBox(width: 38),
+        FilledButton(
+          key: ValueKey('actionAssistant-${action.type.name}'),
+          onPressed: onExecuter,
+          style: FilledButton.styleFrom(
+            backgroundColor: PaletteNouvelle.bleuNuit,
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          child: Text(
+            action.libelle,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Pastilles de clarification, 3 déc. 2026 : quand la
+/// question est ambiguë, le membre touche le sujet voulu.
+class _ChoixClarification extends StatelessWidget {
+  const _ChoixClarification({
+    required this.sujets,
+    required this.onChoisir,
+  });
+  final List<SujetAssistant> sujets;
+  final ValueChanged<SujetAssistant> onChoisir;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final sujet in sujets)
+            OutlinedButton(
+              key: ValueKey('clarification-${sujet.id}'),
+              onPressed: () => onChoisir(sujet),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: PaletteNouvelle.bleuNuit,
+                side: const BorderSide(color: Color(0xFFEAD9A0)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+              ),
+              child: Text(
+                sujet.titre,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
