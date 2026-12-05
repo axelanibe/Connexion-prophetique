@@ -340,6 +340,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
             _entete(),
             const SizedBox(height: 12),
             if (!_chargement && _erreur == null) _blocHomologation(),
+            if (!_chargement && _erreur == null) _blocSuppression(),
             const SizedBox(height: 18),
             if (_chargement)
               const Center(child: Padding(
@@ -515,6 +516,38 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
               ),
             ]),
           ],
+        ]),
+      ),
+    );
+  }
+
+  /// Suppression d'un brouillon : zone de danger sous
+  /// l'homologation. Le serveur refuse toute compétition
+  /// qui n'est plus en brouillon.
+  Widget _blocSuppression() {
+    final brouillon = _competition['statut']?.toString() == 'brouillon';
+    if (!_peutGerer || !brouillon) return const SizedBox.shrink();
+    return Card(
+      elevation: 0,
+      color: const Color(0xFFFDF0F0),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.delete_outline, color: Color(0xFFB3261E)),
+            const SizedBox(width: 8),
+            const Expanded(child: Text('Supprimer la compétition',
+              style: TextStyle(fontWeight: FontWeight.w700))),
+          ]),
+          const SizedBox(height: 8),
+          const Text('Cette compétition est un brouillon. La suppression est définitive.'),
+          const SizedBox(height: 8),
+          FilledButton.tonalIcon(
+            onPressed: _action ? null : _supprimerCompetition,
+            icon: const Icon(Icons.delete_outline),
+            label: const Text('Supprimer'),
+          ),
         ]),
       ),
     );
@@ -1139,6 +1172,37 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
       await api.supprimerQuestionQuiz(_id, question['id'].toString());
       _message('Question supprimée.');
       await _charger();
+    } catch (e) {
+      _message(e is ApiException ? e.message : 'Suppression impossible.');
+    } finally {
+      if (mounted) setState(() => _action = false);
+    }
+  }
+
+  Future<void> _supprimerCompetition() async {
+    final confirmer = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Supprimer cette compétition ?'),
+        content: const Text('Cette compétition est un brouillon. La suppression est définitive.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+    if (confirmer != true) return;
+    setState(() => _action = true);
+    try {
+      await api.supprimerCompetition(_id);
+      _message('Compétition supprimée.');
+      if (mounted) Navigator.pop(context);
     } catch (e) {
       _message(e is ApiException ? e.message : 'Suppression impossible.');
     } finally {
