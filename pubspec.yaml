@@ -127,6 +127,8 @@ dependencies:
   lucide_icons_flutter: ^4.0.3
   encrypt: ^5.0.3
   crypto: ^3.0.0
+  archive: ^4.7.1
+  xml: ^6.5.0
 
 dev_dependencies:
   flutter_test:
@@ -250,6 +252,11 @@ flutter:
     # tools/generer_sons_appel.py, joués en boucle par just_audio.
     - assets/audio/sonnerie-appel.wav
     - assets/audio/tonalite-appel.wav
+    # Tonalité d'attente, lot 4, 5 déc. 2026 : le spot voix off
+    # du camp, choisi par Axel, remplace la tonalité 440 Hz.
+    # Fichier binaire, à déposer par l'interface web GitHub
+    # avant les fichiers texte, comme main.dart.js.
+    - assets/audio/annonce-camp-national-2027-voix-off.mp3
     # Sons choisis par le membre, 21 nov. 2026 : trois variantes de
     # sonnerie d'appel et deux variantes de son des messages, avec
     # écoute avant de choisir, dans Paramètres. La variante
