@@ -53,9 +53,11 @@ export function registerCompetitionCoreRoutes(app, context) {
   app.get('/competitions/mes-inscriptions', { preHandler: membreG }, async (req) => {
     if (!req.user.mid) throw httpError(403, 'Un profil membre est requis.');
     return (await q(
-      `SELECT competition_id, membre_id, statut
-       FROM competition_inscriptions
-       WHERE membre_id = $1 AND statut = 'inscrit'`,
+      `SELECT i.competition_id, i.membre_id, i.statut
+       FROM competition_inscriptions i
+       JOIN competitions c ON c.id = i.competition_id
+       WHERE i.membre_id = $1 AND i.statut = 'inscrit'
+         AND c.statut IN ('ouverte', 'en_cours')`,
       [req.user.mid],
     )).rows;
   });
