@@ -31,6 +31,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
   List<Map<String, dynamic>> _matchs = [];
   List<Map<String, dynamic>> _classement = [];
   bool _peutGerer = false;
+  String? _statutInscription;
   Map<String, dynamic> _competition = {};
 
   /// Onglet du détail : 0 Jouer, 1 Résultats, 2 Gérer.
@@ -58,12 +59,17 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
   Future<void> _charger() async {
     if (mounted) setState(() { _chargement = true; _erreur = null; _inscriptionsErreur = false; });
     try {
-      final donneesInitiales = await Future.wait<Object>([
+      final donneesInitiales = await Future.wait<dynamic>([
         api.fetchCompetition(_id),
         api.fetchCompetitionDelegations(),
+        if (api.membreId != null)
+          api.fetchMonInscriptionCompetition(_id).catchError((_) => null)
+        else
+          Future<Map<String, dynamic>?>.value(null),
       ]);
       final details = donneesInitiales[0] as Map<String, dynamic>;
       final delegations = donneesInitiales[1] as List<Map<String, dynamic>>;
+      final inscriptionPersonnelle = donneesInitiales[2] as Map<String, dynamic>?;
       final peutGerer = api.role == 'admin_general' ||
           api.fonctionAdmin == 'responsable_competitions' ||
           delegations.any((d) => d['est_responsable'] == true &&
@@ -73,6 +79,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
             ? Map<String, dynamic>.from(widget.competition)
             : details;
         _peutGerer = peutGerer;
+        _statutInscription = inscriptionPersonnelle?['statut']?.toString();
       });
       // La liste complète contient les noms et matricules : elle est réservée
       // aux gestionnaires habilités. Un membre ordinaire ne doit pas appeler
@@ -309,6 +316,19 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
   Widget _inscrireBouton() {
     final ouverte = _competition['statut']?.toString() == 'ouverte';
     if (!ouverte) return const SizedBox.shrink();
+    if (_statutInscription == 'inscrit' || _statutInscription == 'confirme') {
+      return Card(
+        margin: const EdgeInsets.only(bottom: 12),
+        elevation: 0,
+        color: const Color(0xFFEAF5EE),
+        child: ListTile(
+          leading: const Icon(Icons.check_circle_outline, color: Color(0xFF247A45)),
+          title: Text(_statutInscription == 'confirme'
+              ? 'Votre inscription est confirmée.'
+              : 'Vous êtes inscrit à cette compétition.'),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: SizedBox(
