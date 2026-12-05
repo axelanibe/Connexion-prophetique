@@ -147,10 +147,8 @@ class _PageCompetitionsState extends State<PageCompetitions> {
     }
   }
 
-  /// Mes compétitions : pour chaque épreuve ouverte ou en
-  /// cours déjà chargée, je regarde si mon matricule figure
-  /// dans ses inscriptions. Une épreuve illisible est
-  /// simplement ignorée, elle ne bloque pas les autres.
+  /// Mes compétitions : récupère en un seul appel les inscriptions
+  /// du membre connecté, puis filtre la liste déjà chargée.
   var _mesCompetitionsEnChargement = false;
   var _mesCompetitionsErreur = false;
 
@@ -1506,8 +1504,8 @@ class _PageCompetitionsState extends State<PageCompetitions> {
             onPressed: () => _chargerMesResultats(forcer: true),
             child: Text(tr('Réessayer')),
           ),
-        ]))
-      if (_mesResultats.isEmpty && !_mesResultatsEnChargement)
+        ])),
+      if (_mesResultats.isEmpty && !_mesResultatsEnChargement && !_mesResultatsErreur)
         Padding(
           padding: const EdgeInsets.all(16),
           child: Text(tr('Aucun résultat enregistré pour le moment.')),
