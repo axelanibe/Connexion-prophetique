@@ -3299,6 +3299,11 @@ class ApiClient {
   ) =>
       _patch('/competitions/$competitionId/statut', {'statut': statut});
 
+  Future<Map<String, dynamic>> supprimerCompetition(
+    String competitionId,
+  ) =>
+      _delete('/competitions/$competitionId');
+
   Future<Map<String, dynamic>> soumettreHomologationCompetition(
     String competitionId,
   ) =>
