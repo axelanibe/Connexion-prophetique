@@ -2516,10 +2516,12 @@ class ApiClient {
 
   /// Publication d'un établissement côté serveur, POST /admin/etablissements.
   Future<Map<String, dynamic>> createEtablissement(
-      {required String nom, String? imageId}) async {
+      {required String nom, String? imageId, String? description}) async {
     return _post('/admin/etablissements', {
       'nom': nom,
       if (imageId != null && imageId.isNotEmpty) 'image_id': imageId,
+      if (description != null && description.isNotEmpty)
+        'description': description,
     });
   }
 
