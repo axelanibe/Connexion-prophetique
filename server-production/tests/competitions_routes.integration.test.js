@@ -2044,3 +2044,29 @@ test('API saisons : refuse l’archivage avec des rencontres football non résol
   assert.equal(response.statusCode, 409);
   assert.match(response.json().message, /rencontres de football.*pas encore validées/i);
 });
+
+
+test('API compétitions : mon inscription ne lit que le membre connecté', async (t) => {
+  const membreId = '77777777-7777-4777-8777-777777777777';
+  const requetes = [];
+  const q = async (sql, params = []) => {
+    requetes.push({ sql, params });
+    if (sql.includes('FROM competitions c') && sql.includes('JOIN competition_saisons s')) {
+      return { rows: [{ id: quizId, portee: 'structure', discipline: 'quiz_biblique', statut: 'ouverte', saison_statut: 'ouverte' }] };
+    }
+    if (sql.includes('FROM competition_inscriptions') && sql.includes('membre_id = $2')) {
+      return { rows: [{ id: 'inscription-test', competition_id: quizId, membre_id: params[1], statut: 'inscrit' }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const app = creerApi(q, { user: utilisateurMembre });
+  t.after(() => app.close());
+
+  const response = await app.inject({ method: 'GET', url: `/competitions/${quizId}/mon-inscription` });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().membre_id, membreId);
+  const lecture = requetes.find(({ sql }) => sql.includes('FROM competition_inscriptions'));
+  assert.deepEqual(lecture.params, [quizId, membreId]);
+  assert.match(lecture.sql, /membre_id = \\$2/);
+  assert.doesNotMatch(lecture.sql, /JOIN membres/);
+});
