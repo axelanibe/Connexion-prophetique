@@ -2096,7 +2096,7 @@ test('API compétitions : mes inscriptions sont chargées en une requête limit�
   assert.equal(response.json()[0].membre_id, membreId);
   assert.equal(requetes.length, 1);
   assert.deepEqual(requetes[0].params, [membreId]);
-  assert.match(requetes[0].sql, /WHERE i\.membre_id = \$1 AND i\.statut = 'inscrit'/);
+  assert.match(requetes[0].sql, /WHERE i\.membre_id = \$1 AND i\.statut IN \('inscrit', 'confirme'\)/);
   assert.match(requetes[0].sql, /c\.statut IN \('ouverte', 'en_cours', 'terminee'\)/);
   assert.doesNotMatch(requetes[0].sql, /JOIN membres/);
 });
@@ -2123,5 +2123,6 @@ test('API compétitions : mon inscription ne lit que le membre connecté', async
   const lecture = requetes.find(({ sql }) => sql.includes('FROM competition_inscriptions'));
   assert.deepEqual(lecture.params, [quizId, membreId]);
   assert.ok(lecture.sql.includes('membre_id = $2'));
+  assert.ok(lecture.sql.includes("statut IN ('inscrit', 'confirme')"));
   assert.doesNotMatch(lecture.sql, /JOIN membres/);
 });

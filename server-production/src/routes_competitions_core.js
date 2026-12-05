@@ -56,7 +56,7 @@ export function registerCompetitionCoreRoutes(app, context) {
       `SELECT i.competition_id, i.membre_id, i.statut
        FROM competition_inscriptions i
        JOIN competitions c ON c.id = i.competition_id
-       WHERE i.membre_id = $1 AND i.statut = 'inscrit'
+       WHERE i.membre_id = $1 AND i.statut IN ('inscrit', 'confirme')
          AND c.statut IN ('ouverte', 'en_cours', 'terminee')`,
       [req.user.mid],
     )).rows;
@@ -233,7 +233,7 @@ export function registerCompetitionCoreRoutes(app, context) {
     return (await q(
       `SELECT id, competition_id, membre_id, statut, inscrit_le
        FROM competition_inscriptions
-       WHERE competition_id = $1 AND membre_id = $2 AND statut = 'inscrit'
+       WHERE competition_id = $1 AND membre_id = $2 AND statut IN ('inscrit', 'confirme')
        LIMIT 1`,
       [id, req.user.mid],
     )).rows[0] ?? null;
