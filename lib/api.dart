@@ -3297,6 +3297,9 @@ class ApiClient {
     throw ApiException('Réponse invalide pour mon inscription.');
   }
 
+  Future<List<Map<String, dynamic>>> fetchMesInscriptionsCompetitions() =>
+      _list('/competitions/mes-inscriptions');
+
   Future<List<Map<String, dynamic>>> fetchInscriptionsCompetition(
     String competitionId,
   ) =>
