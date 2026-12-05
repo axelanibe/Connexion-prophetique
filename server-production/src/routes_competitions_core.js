@@ -211,6 +211,20 @@ export function registerCompetitionCoreRoutes(app, context) {
     return reply.code(201).send(row);
   });
 
+  // Lecture personnelle : ne divulgue jamais la liste des autres participants.
+  app.get('/competitions/:id/mon-inscription', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    if (!req.user.mid) throw httpError(403, 'Un profil membre est requis.');
+    await contexteCompetition(id);
+    return (await q(
+      `SELECT id, competition_id, membre_id, statut, inscrit_le
+       FROM competition_inscriptions
+       WHERE competition_id = $1 AND membre_id = $2 AND statut = 'inscrit'
+       LIMIT 1`,
+      [id, req.user.mid],
+    )).rows[0] ?? null;
+  });
+
   app.get('/competitions/:id/inscriptions', { preHandler: membreG }, async (req) => {
     const { id } = idSchema.parse(req.params);
     const competition = await contexteCompetition(id);
