@@ -16,29 +16,30 @@
 ## Constat — « Mes compétitions » et accès aux inscriptions
 - Le chargement initial parcourait les compétitions ouvertes/en cours et appelait séquentiellement la liste complète des inscriptions pour déterminer si le membre courant était inscrit.
 - Cette route de liste est destinée aux responsables nommés et expose les informations des participants nécessaires à la gestion. L'utiliser dans le parcours d'un membre ordinaire créait un risque de refus 403; les erreurs étant absorbées, l'écran pouvait afficher une liste vide ou incomplète.
-- Le parcours « Mes compétitions » utilise désormais `GET /competitions/:id/mon-inscription`, qui exige un profil membre et filtre strictement par `competition_id` et `req.user.mid`. Il ne joint pas la table des membres et ne divulgue pas les autres inscriptions.
+- Le parcours « Mes compétitions » utilise désormais `GET /competitions/mes-inscriptions`, qui exige un profil membre et filtre strictement par `req.user.mid`. La requête ne joint pas la table des membres et ne divulgue pas les autres inscriptions.
+- L'endpoint individuel `GET /competitions/:id/mon-inscription` reste disponible; l'endpoint groupé évite de l'appeler une fois par épreuve.
 - La route administrative `GET /competitions/:id/inscriptions` reste inchangée pour les écrans de détail/gestion qui ont besoin de la liste complète.
-- Le test d'intégration vérifie le membre retourné, les paramètres SQL [competitionId, membreId], le filtre `membre_id = $2` et l'absence de jointure avec `membres`.
+- Les tests d'intégration vérifient le filtrage des lectures personnelle et groupée par l'identifiant du membre connecté, ainsi que l'absence de jointure avec `membres`.
 
 ## Performance — point non encore résolu
 - `_chargerMesCompetitions()` utilisait une requête personnelle par compétition. Un endpoint `GET /competitions/mes-inscriptions`, filtré côté serveur par `req.user.mid`, remplace désormais cette séquence par un seul appel réseau et une seule requête SQL.
-- `_chargerMesResultats()` conserve une lecture par compétition quiz, mais les exécute désormais par lots de six requêtes concurrentes au maximum pour réduire l'attente sans lancer une rafale illimitée.
+- `_chargerMesResultats()` conserve une lecture personnelle par compétition quiz, mais les exécute désormais par lots de six requêtes concurrentes au maximum pour réduire l'attente sans lancer une rafale illimitée.
 - Les chargements des inscriptions et résultats distinguent désormais l'échec d'un résultat vide, affichent un état de chargement dédié et autorisent une nouvelle tentative. Les résultats partiels restent visibles lorsqu'une épreuve échoue.
 - Ces éléments sont des causes plausibles de lenteur et d'affichage incomplet, mais leur contribution exacte n'a pas encore été mesurée. Ne pas les présenter comme cause unique sans mesure.
 
 ## Vérifications GitHub Actions
-Pour le commit `23132fa2b364f756271c7bd98ca4eb9944e004b9`, le workflow « Jeux & Compétitions — vérifications » (run 709) est terminé :
+Pour le commit `c6a68d26502e914d2cf432e3db08364390c72b74`, le workflow « Jeux & Compétitions — vérifications » (run 713) est terminé :
 - `npm run test:competitions` : succès.
 - `flutter analyze --no-fatal-infos --no-fatal-warnings` : succès.
 - « Compatibilité des versions correctives (diagnostic) » : ignoré (skipped), donc non validé.
 
 ## Suite de l'audit
-- Mesurer les appels réseau et temps de chargement des parcours « Mes compétitions » et « Mes résultats ».
-- Étudier un endpoint groupé strictement filtré par `req.user.mid` afin de supprimer le N+1 sans exposer les inscriptions d'autres membres.
-- Corriger le traitement des erreurs/états de chargement pour distinguer liste vide, chargement partiel et échec réessayable.
+- Mesurer en conditions réelles les temps de chargement et le volume d'appels réseau; les optimisations de code réduisent les allers-retours mais ne remplacent pas une mesure de latence.
+- Auditer les parcours Jouer, Palmarès, détail d'épreuve et organisation, y compris les permissions, les cas limites et les transitions d'état.
 - Poursuivre l'audit des parcours Jouer, Palmarès, détail d'épreuve et organisation; le présent travail ne constitue pas encore un audit complet du module.
 
 ## État
-- Correctif d'accès personnel implémenté et contrôles CI ciblés réussis.
-- Le N+1 du chargement des inscriptions personnelles est corrigé par un endpoint groupé. Le chargement des tentatives de quiz reste séquentiel et son traitement des erreurs doit encore être amélioré.
+- Le correctif d'accès personnel est implémenté; le run 713 a validé les tests serveur ciblés et l'analyse Flutter.
+- Le N+1 des inscriptions personnelles est remplacé par un endpoint groupé. Les tentatives quiz sont chargées par lots bornés; les erreurs partielles sont visibles et réessayables.
+- Le run 714, qui vérifie ces derniers changements, est en cours au moment de cette mise à jour.
 - PR maintenue en brouillon; aucun merge ni déploiement.
