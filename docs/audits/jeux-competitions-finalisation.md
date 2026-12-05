@@ -24,22 +24,22 @@
 ## Performance — point non encore résolu
 - `_chargerMesCompetitions()` utilisait une requête personnelle par compétition. Un endpoint `GET /competitions/mes-inscriptions`, filtré côté serveur par `req.user.mid`, remplace désormais cette séquence par un seul appel réseau et une seule requête SQL.
 - `_chargerMesResultats()` conserve une lecture personnelle par compétition quiz, mais les exécute désormais par lots de six requêtes concurrentes au maximum pour réduire l'attente sans lancer une rafale illimitée.
+- Dans le détail football, la recherche de l'équipe personnelle ne télécharge plus les effectifs équipe par équipe : `GET /competitions/:id/football/mon-equipe` renvoie l'équipe du membre et son effectif en un seul aller-retour, filtré par `req.user.mid`.
 - Les chargements des inscriptions et résultats distinguent désormais l'échec d'un résultat vide, affichent un état de chargement dédié et autorisent une nouvelle tentative. Les résultats partiels restent visibles lorsqu'une épreuve échoue.
 - Ces éléments sont des causes plausibles de lenteur et d'affichage incomplet, mais leur contribution exacte n'a pas encore été mesurée. Ne pas les présenter comme cause unique sans mesure.
 
 ## Vérifications GitHub Actions
-Pour le commit `c96b2429c3ac5ac3443a943d2d6b9fe685c18f47`, le workflow « Jeux & Compétitions — vérifications » (run 716) est terminé :
+Pour le commit `c06c5168d4ce00e12010a548b47a86d567828cda`, le workflow « Jeux & Compétitions — vérifications » (run 719) est terminé :
 - `npm run test:competitions` : succès.
 - `flutter analyze --no-fatal-infos --no-fatal-warnings` : succès.
 - « Compatibilité des versions correctives (diagnostic) » : ignoré (skipped), donc non validé.
 
 ## Suite de l'audit
 - Mesurer en conditions réelles les temps de chargement et le volume d'appels réseau; les optimisations de code réduisent les allers-retours mais ne remplacent pas une mesure de latence.
-- Auditer les parcours Jouer, Palmarès, détail d'épreuve et organisation, y compris les permissions, les cas limites et les transitions d'état.
-- Poursuivre l'audit des parcours Jouer, Palmarès, détail d'épreuve et organisation; le présent travail ne constitue pas encore un audit complet du module.
+- Terminer l'audit des parcours Jouer, Palmarès, détail d'épreuve et organisation, y compris les permissions, les cas limites et les transitions d'état; le présent travail ne constitue pas encore un audit complet du module.
 
 ## État
 - Le run 716 a validé les tests serveur ciblés et `flutter analyze`. Le run 714 a révélé une virgule manquante dans le code Dart; elle a été corrigée avant le run 716.
 - Le N+1 des inscriptions personnelles est remplacé par un endpoint groupé. Les tentatives quiz sont chargées par lots bornés; les erreurs partielles sont visibles et réessayables.
-- Le dernier correctif du détail de compétition réserve la liste nominative des participants aux gestionnaires; sa validation CI reste à obtenir.
+- Le run 719 a validé le endpoint d'équipe personnelle, les tests serveur et l'analyse Flutter; la liste nominative reste réservée aux gestionnaires.
 - PR maintenue en brouillon; aucun merge ni déploiement.
