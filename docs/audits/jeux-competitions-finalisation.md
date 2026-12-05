@@ -21,9 +21,9 @@
 - Le test d'intégration vérifie le membre retourné, les paramètres SQL [competitionId, membreId], le filtre `membre_id = $2` et l'absence de jointure avec `membres`.
 
 ## Performance — point non encore résolu
-- `_chargerMesCompetitions()` conserve une requête personnelle par compétition, en séquence. L'exposition de données est corrigée, mais le coût N+1 demeure.
+- `_chargerMesCompetitions()` utilisait une requête personnelle par compétition. Un endpoint `GET /competitions/mes-inscriptions`, filtré côté serveur par `req.user.mid`, remplace désormais cette séquence par un seul appel réseau et une seule requête SQL.
 - `_chargerMesResultats()` répète aussi des appels séquentiels `fetchMesTentativesQuiz(id)` pour chaque compétition quiz.
-- Les erreurs par épreuve sont actuellement absorbées; l'état de chargement peut donc masquer un résultat partiel et empêcher une nouvelle tentative durant la vie de la page.
+- Le chargement des inscriptions personnelles distingue désormais l'échec d'un résultat vide et autorise une nouvelle tentative explicite.
 - Ces éléments sont des causes plausibles de lenteur et d'affichage incomplet, mais leur contribution exacte n'a pas encore été mesurée. Ne pas les présenter comme cause unique sans mesure.
 
 ## Vérifications GitHub Actions
@@ -40,5 +40,5 @@ Pour le commit `23132fa2b364f756271c7bd98ca4eb9944e004b9`, le workflow « Jeux &
 
 ## État
 - Correctif d'accès personnel implémenté et contrôles CI ciblés réussis.
-- Optimisation N+1, robustesse du chargement et audit fonctionnel global restent à faire.
+- Le N+1 du chargement des inscriptions personnelles est corrigé par un endpoint groupé. Le chargement des tentatives de quiz reste séquentiel et son traitement des erreurs doit encore être amélioré.
 - PR maintenue en brouillon; aucun merge ni déploiement.
