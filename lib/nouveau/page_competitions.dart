@@ -156,8 +156,8 @@ class _PageCompetitionsState extends State<PageCompetitions> {
       final id = c['id']?.toString() ?? '';
       if (id.isEmpty) continue;
       try {
-        final inscrits = await api.fetchInscriptionsCompetition(id);
-        if (inscrits.any((i) => i['membre_id']?.toString() == moi)) {
+        final inscription = await api.fetchMonInscriptionCompetition(id);
+        if (inscription?['membre_id']?.toString() == moi) {
           miennes.add(c);
         }
       } catch (_) {
