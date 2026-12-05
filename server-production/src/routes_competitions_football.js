@@ -70,6 +70,37 @@ export function registerCompetitionFootballRoutes(app, context) {
     });
   });
 
+  // Une seule lecture pour retrouver l'équipe du membre et son effectif.
+  // L'identité vient exclusivement du JWT; aucun identifiant membre n'est accepté du client.
+  app.get('/competitions/:id/football/mon-equipe', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    if (!req.user.mid) throw httpError(403, 'Un profil membre est requis.');
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'football') throw httpError(409, 'Cette compétition ne concerne pas le football.');
+    return (await q(
+      `SELECT e.id, e.nom, e.code,
+         COALESCE(
+           json_agg(json_build_object(
+             'id', j.id, 'membre_id', j.membre_id, 'nom_complet', m.nom_complet,
+             'numero', j.numero, 'poste', j.poste, 'ajoute_le', j.ajoute_le
+           ) ORDER BY j.numero, m.nom_complet) FILTER (WHERE j.id IS NOT NULL),
+           '[]'::json
+         ) AS joueurs
+       FROM competition_football_equipes e
+       JOIN competition_football_joueurs moi
+         ON moi.equipe_id = e.id AND moi.competition_id = e.competition_id
+        AND moi.membre_id = $2 AND moi.actif
+       LEFT JOIN competition_football_joueurs j
+         ON j.equipe_id = e.id AND j.competition_id = e.competition_id AND j.actif
+       LEFT JOIN membres m ON m.id = j.membre_id
+       WHERE e.competition_id = $1
+       GROUP BY e.id, e.nom, e.code
+       ORDER BY e.nom
+       LIMIT 1`,
+      [id, req.user.mid],
+    )).rows[0] ?? null;
+  });
+
   app.get('/competitions/:id/football/equipes/:equipeId/joueurs', { preHandler: membreG }, async (req) => {
     const { id } = idSchema.parse(req.params);
     const { equipeId } = z.object({ equipeId: z.string().uuid() }).parse(req.params);

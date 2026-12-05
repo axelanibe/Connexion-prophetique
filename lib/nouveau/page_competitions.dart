@@ -56,6 +56,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
   /// à la première ouverture de l'onglet Jouer, depuis les
   /// inscriptions de chaque épreuve ouverte ou en cours.
   var _mesCompetitions = <Map<String, dynamic>>[];
+  var _mesCompetitionsInscrites = <Map<String, dynamic>>[];
   var _mesCompetitionsChargees = false;
 
   bool get _peutOrganiser =>
@@ -72,19 +73,20 @@ class _PageCompetitionsState extends State<PageCompetitions> {
   Future<void> _charger() async {
     if (mounted) setState(() { _chargement = true; _erreur = false; });
     try {
-      final saisons = await api.fetchCompetitionSaisons();
-      var campsNationaux = <Map<String, dynamic>>[];
-      try {
-        campsNationaux = (await api.fetchEvenements())
-            .where((evenement) => evenement['est_kairos'] == true)
-            .toList();
-      } catch (_) {
-        // La liste des camps est facultative pour consulter les compétitions.
-      }
-      final toutesCompetitions = await api.fetchCompetitions(
-        saisonId: _saisonId,
-        discipline: _discipline,
-      );
+      // Ces référentiels sont indépendants : les charger en parallèle réduit
+      // le temps d'ouverture sans modifier les filtres ni les données affichées.
+      final initial = await Future.wait<Object>([
+        api.fetchCompetitionSaisons(),
+        api.fetchEvenements().catchError((_) => <Map<String, dynamic>>[]),
+        api.fetchCompetitions(saisonId: _saisonId, discipline: _discipline),
+        api.fetchCompetitionDelegations(),
+      ]);
+      final saisons = initial[0] as List<Map<String, dynamic>>;
+      final campsNationaux = (initial[1] as List<Map<String, dynamic>>)
+          .where((evenement) => evenement['est_kairos'] == true)
+          .toList();
+      final toutesCompetitions = initial[2] as List<Map<String, dynamic>>;
+      final delegations = initial[3] as List<Map<String, dynamic>>;
       final evenementsParId = <String, String>{};
       // Les camps Kairos doivent rester sélectionnables même avant
       // la création de leur première épreuve rattachée.
@@ -122,53 +124,81 @@ class _PageCompetitionsState extends State<PageCompetitions> {
               discipline: _discipline,
               evenementId: evenementSelectionne,
             );
-      final delegations = await api.fetchCompetitionDelegations();
       if (!mounted) return;
       setState(() {
         _saisons = saisons;
         _competitions = competitions;
+        _mesCompetitions = [];
+        _mesCompetitionsInscrites = [];
+        _mesCompetitionsChargees = false;
+        _mesCompetitionsErreur = false;
+        _mesResultats = [];
+        _mesResultatsCharges = false;
+        _mesResultatsErreur = false;
         _evenementsLies = evenements;
         _campsNationaux = campsNationaux;
         _evenementId = evenementSelectionne;
         _delegations = delegations;
         _chargement = false;
       });
+      if (_onglet == 0) _chargerMesCompetitions();
+      if (_onglet == 2) _chargerMesResultats();
     } catch (_) {
       if (!mounted) return;
       setState(() { _chargement = false; _erreur = true; });
     }
   }
 
-  /// Mes compétitions : pour chaque épreuve ouverte ou en
-  /// cours déjà chargée, je regarde si mon matricule figure
-  /// dans ses inscriptions. Une épreuve illisible est
-  /// simplement ignorée, elle ne bloque pas les autres.
-  Future<void> _chargerMesCompetitions() async {
-    if (_mesCompetitionsChargees) return;
-    final moi = api.membreId;
-    if (moi == null) {
-      if (mounted) setState(() => _mesCompetitionsChargees = true);
-      return;
+  /// Mes compétitions : récupère en un seul appel les inscriptions
+  /// du membre connecté, puis filtre la liste déjà chargée.
+  var _mesCompetitionsEnChargement = false;
+  var _mesCompetitionsErreur = false;
+
+  Future<void> _chargerMesCompetitions({bool forcer = false}) async {
+    if (_mesCompetitionsEnChargement || (_mesCompetitionsChargees && !forcer)) return;
+    if (mounted) {
+      setState(() {
+        _mesCompetitionsEnChargement = true;
+        _mesCompetitionsErreur = false;
+      });
     }
-    final miennes = <Map<String, dynamic>>[];
-    for (final c in _competitions) {
-      if (c['statut'] != 'ouverte' && c['statut'] != 'en_cours') continue;
-      final id = c['id']?.toString() ?? '';
-      if (id.isEmpty) continue;
-      try {
-        final inscrits = await api.fetchInscriptionsCompetition(id);
-        if (inscrits.any((i) => i['membre_id']?.toString() == moi)) {
-          miennes.add(c);
-        }
-      } catch (_) {
-        // Épreuve illisible : ignorée, pas bloquante.
+    try {
+      final moi = api.membreId;
+      if (moi == null) {
+        if (mounted) setState(() {
+          _mesCompetitions = [];
+          _mesCompetitionsInscrites = [];
+          _mesCompetitionsChargees = true;
+        });
+        return;
       }
+      // Un seul appel réseau, au lieu d'un appel séquentiel par compétition.
+      final inscriptions = await api.fetchMesInscriptionsCompetitions();
+      final idsInscrites = inscriptions
+          .where((i) => i['membre_id']?.toString() == moi)
+          .map((i) => i['competition_id']?.toString() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toSet();
+      final toutesMiennes = _competitions.where((c) {
+        final id = c['id']?.toString() ?? '';
+        return id.isNotEmpty && idsInscrites.contains(id);
+      }).toList();
+      final miennes = toutesMiennes.where((c) =>
+          c['statut'] == 'ouverte' || c['statut'] == 'en_cours').toList();
+      if (!mounted) return;
+      setState(() {
+        _mesCompetitions = miennes;
+        _mesCompetitionsInscrites = toutesMiennes;
+        _mesCompetitionsChargees = true;
+      });
+    } catch (_) {
+      if (mounted) setState(() {
+        _mesCompetitionsErreur = true;
+        _mesCompetitionsChargees = false;
+      });
+    } finally {
+      if (mounted) setState(() => _mesCompetitionsEnChargement = false);
     }
-    if (!mounted) return;
-    setState(() {
-      _mesCompetitions = miennes;
-      _mesCompetitionsChargees = true;
-    });
   }
 
   void _message(String texte) {
@@ -1271,13 +1301,16 @@ class _PageCompetitionsState extends State<PageCompetitions> {
       const SizedBox(height: 16),
       _titreSection(tr('Mes compétitions')),
       const SizedBox(height: 8),
-      if (_chargement)
+      if (_mesCompetitionsEnChargement)
         const Center(child: Padding(
-          padding: EdgeInsets.all(28), child: CircularProgressIndicator()))
-      else if (_erreur)
+          padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
+      else if (_mesCompetitionsErreur)
         Center(child: Column(children: [
-          Text(tr('Impossible de charger les compétitions.')),
-          TextButton(onPressed: _charger, child: Text(tr('Réessayer'))),
+          Text(tr('Impossible de charger vos inscriptions.')),
+          TextButton(
+            onPressed: () => _chargerMesCompetitions(forcer: true),
+            child: Text(tr('Réessayer')),
+          ),
         ]))
       else if (miennes.isEmpty)
         Padding(
@@ -1465,7 +1498,18 @@ class _PageCompetitionsState extends State<PageCompetitions> {
       const SizedBox(height: 16),
       _titreSection(tr('Mes résultats')),
       const SizedBox(height: 8),
-      if (_mesResultats.isEmpty)
+      if (_mesResultatsEnChargement)
+        const Center(child: Padding(
+          padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
+      else if (_mesResultatsErreur)
+        Center(child: Column(children: [
+          Text(tr('Certains résultats n’ont pas pu être chargés.')),
+          TextButton(
+            onPressed: () => _chargerMesResultats(forcer: true),
+            child: Text(tr('Réessayer')),
+          ),
+        ])),
+      if (_mesResultats.isEmpty && !_mesResultatsEnChargement && !_mesResultatsErreur)
         Padding(
           padding: const EdgeInsets.all(16),
           child: Text(tr('Aucun résultat enregistré pour le moment.')),
@@ -1525,35 +1569,72 @@ class _PageCompetitionsState extends State<PageCompetitions> {
   /// compétitions, score et total, avec le statut.
   var _mesResultats = <Map<String, dynamic>>[];
   var _mesResultatsCharges = false;
+  var _mesResultatsEnChargement = false;
+  var _mesResultatsErreur = false;
 
-  Future<void> _chargerMesResultats() async {
-    if (_mesResultatsCharges) return;
-    await _chargerMesCompetitions();
-    final resultats = <Map<String, dynamic>>[];
-    for (final c in _mesCompetitions) {
-      if (c['discipline'] != 'quiz_biblique') continue;
-      final id = c['id']?.toString() ?? '';
-      if (id.isEmpty) continue;
-      try {
-        final tentatives = await api.fetchMesTentativesQuiz(id);
-        for (final t in tentatives) {
-          resultats.add({
-            'competition_id': id,
-            'titre': c['titre']?.toString() ?? '',
-            'score': t['score'],
-            'total': t['total'],
-            'statut': t['statut']?.toString() ?? '',
-          });
-        }
-      } catch (_) {
-        // Compétition illisible : ignorée, pas bloquante.
-      }
-    }
-    if (!mounted) return;
-    setState(() {
-      _mesResultats = resultats;
-      _mesResultatsCharges = true;
+  Future<void> _chargerMesResultats({bool forcer = false}) async {
+    if (_mesResultatsEnChargement || (_mesResultatsCharges && !forcer)) return;
+    if (mounted) setState(() {
+      _mesResultatsEnChargement = true;
+      _mesResultatsErreur = false;
     });
+    try {
+      await _chargerMesCompetitions();
+      if (_mesCompetitionsErreur) {
+        throw StateError('Impossible de charger les inscriptions personnelles.');
+      }
+      // Inclut aussi les compétitions terminées pour conserver l'historique du membre.
+      final quiz = _mesCompetitionsInscrites
+          .where((c) => c['discipline'] == 'quiz_biblique' &&
+              (c['id']?.toString() ?? '').isNotEmpty)
+          .toList();
+      final resultats = <Map<String, dynamic>>[];
+      var erreurPartielle = false;
+
+      // Limite la concurrence à six requêtes pour réduire la latence sans
+      // provoquer une rafale de connexions si le membre a beaucoup d'épreuves.
+      for (var debut = 0; debut < quiz.length; debut += 6) {
+        final lot = quiz.skip(debut).take(6).toList();
+        final lectures = await Future.wait(lot.map((competition) async {
+          final id = competition['id'].toString();
+          try {
+            final tentatives = await api.fetchMesTentativesQuiz(id);
+            return <String, dynamic>{'competition': competition, 'tentatives': tentatives};
+          } catch (_) {
+            erreurPartielle = true;
+            return null;
+          }
+        }));
+        for (final lecture in lectures) {
+          if (lecture == null) continue;
+          final competition = lecture['competition'] as Map<String, dynamic>;
+          final id = competition['id'].toString();
+          final tentatives = lecture['tentatives'] as List<Map<String, dynamic>>;
+          for (final tentative in tentatives) {
+            resultats.add({
+              'competition_id': id,
+              'titre': competition['titre']?.toString() ?? '',
+              'score': tentative['score'],
+              'total': tentative['total'],
+              'statut': tentative['statut']?.toString() ?? '',
+            });
+          }
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _mesResultats = resultats;
+        _mesResultatsErreur = erreurPartielle;
+        _mesResultatsCharges = !erreurPartielle;
+      });
+    } catch (_) {
+      if (mounted) setState(() {
+        _mesResultatsErreur = true;
+        _mesResultatsCharges = false;
+      });
+    } finally {
+      if (mounted) setState(() => _mesResultatsEnChargement = false);
+    }
   }
 
   /// Un seul point d'entrée Qualifications : voir les

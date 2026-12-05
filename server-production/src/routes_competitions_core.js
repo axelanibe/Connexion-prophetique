@@ -48,6 +48,20 @@ export function registerCompetitionCoreRoutes(app, context) {
     )).rows;
   });
 
+  // Lecture groupée des inscriptions du membre connecté : un seul aller-retour réseau.
+  // La requête ne retourne jamais les inscriptions d'un autre membre.
+  app.get('/competitions/mes-inscriptions', { preHandler: membreG }, async (req) => {
+    if (!req.user.mid) throw httpError(403, 'Un profil membre est requis.');
+    return (await q(
+      `SELECT i.competition_id, i.membre_id, i.statut
+       FROM competition_inscriptions i
+       JOIN competitions c ON c.id = i.competition_id
+       WHERE i.membre_id = $1 AND i.statut IN ('inscrit', 'confirme')
+         AND c.statut IN ('ouverte', 'en_cours', 'terminee')`,
+      [req.user.mid],
+    )).rows;
+  });
+
   app.get('/competitions/:id', { preHandler: membreG }, async (req) => {
     const { id } = idSchema.parse(req.params);
     const row = (await q(
@@ -209,6 +223,20 @@ export function registerCompetitionCoreRoutes(app, context) {
       return result;
     });
     return reply.code(201).send(row);
+  });
+
+  // Lecture personnelle : ne divulgue jamais la liste des autres participants.
+  app.get('/competitions/:id/mon-inscription', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    if (!req.user.mid) throw httpError(403, 'Un profil membre est requis.');
+    await contexteCompetition(id);
+    return (await q(
+      `SELECT id, competition_id, membre_id, statut, inscrit_le
+       FROM competition_inscriptions
+       WHERE competition_id = $1 AND membre_id = $2 AND statut IN ('inscrit', 'confirme')
+       LIMIT 1`,
+      [id, req.user.mid],
+    )).rows[0] ?? null;
   });
 
   app.get('/competitions/:id/inscriptions', { preHandler: membreG }, async (req) => {

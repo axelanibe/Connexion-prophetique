@@ -19,6 +19,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
   var _action = false;
   String? _erreur;
   List<Map<String, dynamic>> _inscriptions = [];
+  bool _inscriptionsErreur = false;
   List<Map<String, dynamic>> _questions = [];
   List<Map<String, dynamic>> _questionsAdmin = [];
   List<Map<String, dynamic>> _tentativesQuiz = [];
@@ -30,6 +31,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
   List<Map<String, dynamic>> _matchs = [];
   List<Map<String, dynamic>> _classement = [];
   bool _peutGerer = false;
+  String? _statutInscription;
   Map<String, dynamic> _competition = {};
 
   /// Onglet du détail : 0 Jouer, 1 Résultats, 2 Gérer.
@@ -55,10 +57,19 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
   }
 
   Future<void> _charger() async {
-    if (mounted) setState(() { _chargement = true; _erreur = null; });
+    if (mounted) setState(() { _chargement = true; _erreur = null; _inscriptionsErreur = false; });
     try {
-      final details = await api.fetchCompetition(_id);
-      final delegations = await api.fetchCompetitionDelegations();
+      final donneesInitiales = await Future.wait<dynamic>([
+        api.fetchCompetition(_id),
+        api.fetchCompetitionDelegations(),
+        if (api.membreId != null)
+          api.fetchMonInscriptionCompetition(_id).catchError((_) => null)
+        else
+          Future<Map<String, dynamic>?>.value(null),
+      ]);
+      final details = donneesInitiales[0] as Map<String, dynamic>;
+      final delegations = donneesInitiales[1] as List<Map<String, dynamic>>;
+      final inscriptionPersonnelle = donneesInitiales[2] as Map<String, dynamic>?;
       final peutGerer = api.role == 'admin_general' ||
           api.fonctionAdmin == 'responsable_competitions' ||
           delegations.any((d) => d['est_responsable'] == true &&
@@ -68,9 +79,21 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
             ? Map<String, dynamic>.from(widget.competition)
             : details;
         _peutGerer = peutGerer;
+        _statutInscription = inscriptionPersonnelle?['statut']?.toString();
       });
-      final inscriptions = await api.fetchInscriptionsCompetition(_id);
-      if (mounted) setState(() => _inscriptions = inscriptions);
+      // La liste complète contient les noms et matricules : elle est réservée
+      // aux gestionnaires habilités. Un membre ordinaire ne doit pas appeler
+      // la route administrative, qui lui répondrait 403 et bloquerait le détail.
+      if (peutGerer) {
+        try {
+          final inscriptions = await api.fetchInscriptionsCompetition(_id);
+          if (mounted) setState(() => _inscriptions = inscriptions);
+        } catch (_) {
+          if (mounted) setState(() => _inscriptionsErreur = true);
+        }
+      } else if (mounted) {
+        setState(() => _inscriptions = []);
+      }
       if (_quiz) {
         List<Map<String, dynamic>> questions;
         List<Map<String, dynamic>> adminRows = [];
@@ -92,8 +115,12 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                 ..remove('reponses_acceptees'))
               .toList();
         } else {
-          final data = await api.fetchQuestionsQuiz(_id);
-          tentativesRows = await api.fetchMesTentativesQuiz(_id);
+          final lectures = await Future.wait<Object>([
+            api.fetchQuestionsQuiz(_id),
+            api.fetchMesTentativesQuiz(_id),
+          ]);
+          final data = lectures[0] as Map<String, dynamic>;
+          tentativesRows = lectures[1] as List<Map<String, dynamic>>;
           final rows = data['questions'];
           questions = rows is List
               ? rows.cast<Map<String, dynamic>>()
@@ -132,26 +159,24 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
   /// tolérante aux erreurs : si la recherche échoue, la
   /// carte Mon équipe n'apparaît simplement pas.
   Future<void> _chargerMonEquipe() async {
-    if (_monEquipeCherchee || _equipes.isEmpty) return;
+    if (_monEquipeCherchee || _equipes.isEmpty || api.membreId == null) return;
     _monEquipeCherchee = true;
-    final moi = api.membreId;
-    if (moi == null) return;
-    for (final equipe in _equipes) {
-      final equipeId = equipe['id']?.toString() ?? '';
-      if (equipeId.isEmpty) continue;
-      try {
-        final joueurs = await api.fetchJoueursEquipeFootball(_id, equipeId);
-        if (joueurs.any((j) => j['membre_id']?.toString() == moi)) {
-          if (!mounted) return;
-          setState(() {
-            _monEquipe = equipe;
-            _monEffectif = joueurs;
-          });
-          return;
-        }
-      } catch (_) {
-        // Équipe illisible : on passe à la suivante.
-      }
+    try {
+      final data = await api.fetchMonEquipeFootball(_id);
+      if (!mounted || data == null) return;
+      final joueursBruts = data['joueurs'];
+      final joueurs = joueursBruts is List
+          ? joueursBruts.whereType<Map>()
+              .map((j) => j.cast<String, dynamic>())
+              .toList()
+          : <Map<String, dynamic>>[];
+      final equipe = Map<String, dynamic>.from(data)..remove('joueurs');
+      setState(() {
+        _monEquipe = equipe;
+        _monEffectif = joueurs;
+      });
+    } catch (_) {
+      _monEquipeCherchee = false;
     }
   }
 
@@ -291,6 +316,19 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
   Widget _inscrireBouton() {
     final ouverte = _competition['statut']?.toString() == 'ouverte';
     if (!ouverte) return const SizedBox.shrink();
+    if (_statutInscription == 'inscrit' || _statutInscription == 'confirme') {
+      return Card(
+        margin: const EdgeInsets.only(bottom: 12),
+        elevation: 0,
+        color: const Color(0xFFEAF5EE),
+        child: ListTile(
+          leading: const Icon(Icons.check_circle_outline, color: Color(0xFF247A45)),
+          title: Text(_statutInscription == 'confirme'
+              ? 'Votre inscription est confirmée.'
+              : 'Vous êtes inscrit à cette compétition.'),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: SizedBox(
@@ -307,6 +345,13 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
 
   /// Liste des inscrits, dans l'onglet Résultats.
   Widget _listeInscriptions() {
+    if (_inscriptionsErreur) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _sectionTitre('Inscriptions'),
+        const Text('La liste des inscriptions est temporairement indisponible.'),
+        TextButton(onPressed: _charger, child: const Text('Réessayer')),
+      ]);
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _sectionTitre('Inscriptions (${_inscriptions.length})'),
       if (_inscriptions.isEmpty)
@@ -383,7 +428,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                 if (_quiz && _football) const SizedBox(height: 18),
                 if (_football) _footballResultats(),
                 const SizedBox(height: 18),
-                _listeInscriptions(),
+                if (_peutGerer) _listeInscriptions(),
               ],
               if (_ongletDetail == 2 && gerer) ...[
                 if (_quiz) _quizGerer(),

@@ -3288,6 +3288,18 @@ class ApiClient {
   Future<Map<String, dynamic>> inscrireCompetition(String competitionId) =>
       _post('/competitions/$competitionId/inscriptions', {});
 
+  Future<Map<String, dynamic>?> fetchMonInscriptionCompetition(
+    String competitionId,
+  ) async {
+    final data = await _get('/competitions/$competitionId/mon-inscription');
+    if (data == null) return null;
+    if (data is Map<String, dynamic>) return data;
+    throw ApiException('Réponse invalide pour mon inscription.');
+  }
+
+  Future<List<Map<String, dynamic>>> fetchMesInscriptionsCompetitions() =>
+      _list('/competitions/mes-inscriptions');
+
   Future<List<Map<String, dynamic>>> fetchInscriptionsCompetition(
     String competitionId,
   ) =>
@@ -3477,6 +3489,15 @@ class ApiClient {
         'nom': nom,
         'code': code,
       });
+
+  Future<Map<String, dynamic>?> fetchMonEquipeFootball(
+    String competitionId,
+  ) async {
+    final data = await _get('/competitions/$competitionId/football/mon-equipe');
+    if (data == null) return null;
+    if (data is Map<String, dynamic>) return data;
+    throw ApiException('Réponse invalide pour mon équipe.');
+  }
 
   Future<List<Map<String, dynamic>>> fetchJoueursEquipeFootball(
     String competitionId,
