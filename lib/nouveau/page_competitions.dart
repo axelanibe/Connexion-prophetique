@@ -143,32 +143,52 @@ class _PageCompetitionsState extends State<PageCompetitions> {
   /// cours déjà chargée, je regarde si mon matricule figure
   /// dans ses inscriptions. Une épreuve illisible est
   /// simplement ignorée, elle ne bloque pas les autres.
-  Future<void> _chargerMesCompetitions() async {
-    if (_mesCompetitionsChargees) return;
-    final moi = api.membreId;
-    if (moi == null) {
-      if (mounted) setState(() => _mesCompetitionsChargees = true);
-      return;
+  var _mesCompetitionsEnChargement = false;
+  var _mesCompetitionsErreur = false;
+
+  Future<void> _chargerMesCompetitions({bool forcer = false}) async {
+    if (_mesCompetitionsEnChargement || (_mesCompetitionsChargees && !forcer)) return;
+    if (mounted) {
+      setState(() {
+        _mesCompetitionsEnChargement = true;
+        _mesCompetitionsErreur = false;
+      });
     }
-    final miennes = <Map<String, dynamic>>[];
-    for (final c in _competitions) {
-      if (c['statut'] != 'ouverte' && c['statut'] != 'en_cours') continue;
-      final id = c['id']?.toString() ?? '';
-      if (id.isEmpty) continue;
-      try {
-        final inscription = await api.fetchMonInscriptionCompetition(id);
-        if (inscription?['membre_id']?.toString() == moi) {
-          miennes.add(c);
-        }
-      } catch (_) {
-        // Épreuve illisible : ignorée, pas bloquante.
+    try {
+      final moi = api.membreId;
+      if (moi == null) {
+        if (mounted) setState(() {
+          _mesCompetitions = [];
+          _mesCompetitionsChargees = true;
+        });
+        return;
       }
+      // Un seul appel réseau, au lieu d'un appel séquentiel par compétition.
+      final inscriptions = await api.fetchMesInscriptionsCompetitions();
+      final idsInscrites = inscriptions
+          .where((i) => i['membre_id']?.toString() == moi)
+          .map((i) => i['competition_id']?.toString() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toSet();
+      final miennes = _competitions.where((c) {
+        final statut = c['statut'];
+        final id = c['id']?.toString() ?? '';
+        return (statut == 'ouverte' || statut == 'en_cours') &&
+            id.isNotEmpty && idsInscrites.contains(id);
+      }).toList();
+      if (!mounted) return;
+      setState(() {
+        _mesCompetitions = miennes;
+        _mesCompetitionsChargees = true;
+      });
+    } catch (_) {
+      if (mounted) setState(() {
+        _mesCompetitionsErreur = true;
+        _mesCompetitionsChargees = false;
+      });
+    } finally {
+      if (mounted) setState(() => _mesCompetitionsEnChargement = false);
     }
-    if (!mounted) return;
-    setState(() {
-      _mesCompetitions = miennes;
-      _mesCompetitionsChargees = true;
-    });
   }
 
   void _message(String texte) {
@@ -1271,13 +1291,16 @@ class _PageCompetitionsState extends State<PageCompetitions> {
       const SizedBox(height: 16),
       _titreSection(tr('Mes compétitions')),
       const SizedBox(height: 8),
-      if (_chargement)
+      if (_mesCompetitionsEnChargement)
         const Center(child: Padding(
-          padding: EdgeInsets.all(28), child: CircularProgressIndicator()))
-      else if (_erreur)
+          padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
+      else if (_mesCompetitionsErreur)
         Center(child: Column(children: [
-          Text(tr('Impossible de charger les compétitions.')),
-          TextButton(onPressed: _charger, child: Text(tr('Réessayer'))),
+          Text(tr('Impossible de charger vos inscriptions.')),
+          TextButton(
+            onPressed: () => _chargerMesCompetitions(forcer: true),
+            child: Text(tr('Réessayer')),
+          ),
         ]))
       else if (miennes.isEmpty)
         Padding(
