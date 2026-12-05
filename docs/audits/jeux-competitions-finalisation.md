@@ -22,8 +22,8 @@
 
 ## Performance — point non encore résolu
 - `_chargerMesCompetitions()` utilisait une requête personnelle par compétition. Un endpoint `GET /competitions/mes-inscriptions`, filtré côté serveur par `req.user.mid`, remplace désormais cette séquence par un seul appel réseau et une seule requête SQL.
-- `_chargerMesResultats()` répète aussi des appels séquentiels `fetchMesTentativesQuiz(id)` pour chaque compétition quiz.
-- Le chargement des inscriptions personnelles distingue désormais l'échec d'un résultat vide et autorise une nouvelle tentative explicite.
+- `_chargerMesResultats()` conserve une lecture par compétition quiz, mais les exécute désormais par lots de six requêtes concurrentes au maximum pour réduire l'attente sans lancer une rafale illimitée.
+- Les chargements des inscriptions et résultats distinguent désormais l'échec d'un résultat vide, affichent un état de chargement dédié et autorisent une nouvelle tentative. Les résultats partiels restent visibles lorsqu'une épreuve échoue.
 - Ces éléments sont des causes plausibles de lenteur et d'affichage incomplet, mais leur contribution exacte n'a pas encore été mesurée. Ne pas les présenter comme cause unique sans mesure.
 
 ## Vérifications GitHub Actions
