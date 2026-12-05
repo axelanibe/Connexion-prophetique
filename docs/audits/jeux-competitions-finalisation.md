@@ -13,8 +13,15 @@
 4. Vérifier analyse Flutter et tests pertinents; consigner les résultats réels.
 5. Garder cette PR en brouillon jusqu'à validation finale.
 
-## Premier point à examiner
-Le chargement de « Mes compétitions » effectue une requête d'inscriptions séquentielle pour chaque épreuve ouverte/en cours. Mesurer et vérifier le coût et le comportement avant toute modification; ne pas présumer que c'est la cause de lenteur sans test.
+## Constat confirmé — chargement « Mes compétitions »
+- `_chargerMesCompetitions()` parcourt les compétitions ouvertes/en cours et attend `fetchInscriptionsCompetition(id)` dans une boucle séquentielle.
+- Chaque requête retourne la liste d'inscriptions d'une épreuve; le client ne dispose pas ici d'un endpoint groupé « mes inscriptions ».
+- Les erreurs par épreuve sont avalées, puis `_mesCompetitionsChargees` passe à `true` : une panne partielle peut donc être présentée comme une liste vide et ne sera pas réessayée durant la vie de cette page.
+- `_chargerMesResultats()` répète aussi des appels séquentiels `fetchMesTentativesQuiz(id)` pour chaque compétition quiz.
+- C'est un coût N+1 et un risque d'affichage incomplet; sa contribution exacte à la lenteur doit être mesurée. Je ne le présente pas encore comme cause unique.
+
+## Prochaine vérification
+Examiner les handlers serveur et les tests pour confirmer la portée d'accès de la route d'inscriptions (liste complète ou filtrée), puis choisir une correction sûre : endpoint groupé côté serveur si le contrat le permet, ou concurrence bornée côté client avec gestion explicite des échecs. Ne pas exposer les inscriptions d'autres membres ni modifier les règles d'homologation.
 
 ## État
-Audit initial commencé. Aucun correctif fonctionnel appliqué à ce stade.
+Audit initial en cours. Aucun correctif fonctionnel appliqué à ce stade.
