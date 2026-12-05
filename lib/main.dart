@@ -19,6 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
 import 'app_models.dart';
+import 'connexion_google.dart';
 import 'appel_en_cours.dart';
 import 'bible_sync.dart';
 import 'bug_reports.dart';
@@ -2756,6 +2757,9 @@ class _ProfilePageState extends State<ProfilePage> {
   // conservés sur cet appareil seulement.
   late bool _register;
   bool _busy = false;
+  // Connexion Google, 5 déc. 2026 : vrai pendant le choix du
+  // compte Google et l'appel au serveur, le bouton est grisé.
+  bool _googleEnCours = false;
   // Case « Rester connecté », 29 oct. 2026, cochée par défaut :
   // décochée, les jetons ne sont pas enregistrés sur l'appareil
   // et la prochaine ouverture complète exige une reconnexion.
@@ -2906,6 +2910,246 @@ class _ProfilePageState extends State<ProfilePage> {
         _indicatifIndex = choisi;
         _dialCode = _codesIndicatif[choisi].$1;
       });
+    }
+  }
+
+  /// Connexion Google, 5 déc. 2026 : choix du compte Google,
+  /// puis jetons de la structure, comme après login(). Sans
+  /// fusion automatique : sur 409, le membre choisit de lier
+  /// son compte existant ou de créer un compte séparé ; sur
+  /// 422, le nom complet Google est incomplet, à saisir.
+  Future<void> _seConnecterGoogle() async {
+    final google = ConnexionGoogle();
+    if (!google.configuree) {
+      setState(() => _error = tr('À configurer : la connexion Google n’est pas encore activée.'));
+      return;
+    }
+    setState(() {
+      _googleEnCours = true;
+      _error = null;
+    });
+    CompteGoogle? compteChoisi;
+    try {
+      final compte = await google.seConnecter();
+      if (compte == null) {
+        if (mounted) toast(context, tr('Connexion Google annulée.'));
+        return;
+      }
+      compteChoisi = compte;
+      final data = await api.connexionGoogle(
+        idToken: compte.idToken,
+        nomComplet: compte.nom,
+        rememberMe: _rememberMe,
+      );
+      await _terminerConnexionGoogle(data, compte);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.status == 409 && compteChoisi != null) {
+        await _proposerChoixFusion(compteChoisi);
+      } else if (e.status == 422 && compteChoisi != null) {
+        await _demanderNomComplet(compteChoisi);
+      } else {
+        setState(() => _error = e.message);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez. Aucun compte local n’est créé.'));
+      }
+    } finally {
+      if (mounted) setState(() => _googleEnCours = false);
+    }
+  }
+
+  /// Suite commune après POST /auth/google réussi : second
+  /// pas 2FA, changement de mot de passe temporaire,
+  /// suppression à annuler, puis profil et racine, comme
+  /// après login(). Renvoie faux quand le membre s'arrête.
+  Future<bool> _terminerConnexionGoogle(Map<String, dynamic> data, CompteGoogle compte) async {
+    final issue = interpreterReponseGoogle(data);
+    if (issue == IssueConnexionGoogle.doubleAuthentification) {
+      final confirme = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => Connexion2faPage(
+            identifiant: (data['identifiant'] ?? compte.email).toString(),
+          ),
+        ),
+      );
+      if (confirme != true) return false;
+    } else if (issue == IssueConnexionGoogle.motDePasseTemporaire) {
+      try {
+        await motDePasseForce.loadLibrary();
+      } catch (_) {
+        toast(context, tr('Impossible de charger cette page. Vérifiez votre connexion, puis réessayez.'));
+        return false;
+      }
+      final changed = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(builder: (_) => motDePasseForce.ForcedPasswordPage()),
+      );
+      if (changed != true) return false;
+    }
+    Map<String, dynamic> moi;
+    final m = data['membre'];
+    if (m is Map<String, dynamic>) {
+      moi = m;
+    } else {
+      moi = await api.fetchMoi();
+    }
+    if (issue == IssueConnexionGoogle.suppressionDemandee) {
+      final annulee = await _proposerAnnulationSuppression();
+      if (!annulee) {
+        app.logout();
+        if (mounted) {
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(builder: (_) => const ProfilePage()),
+            (_) => false,
+          );
+        }
+        return false;
+      }
+    }
+    await app.setServerMember(moi, fonction: '', photoPath: '');
+    unawaited(app.syncFromServer());
+    if (mounted) {
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => _racineNouvelle()),
+        (_) => false,
+      );
+    }
+    return true;
+  }
+
+  /// Conflit Google, 5 déc. 2026 : un compte existe déjà avec
+  /// cet e-mail, jamais de fusion silencieuse. Lier demande
+  /// le mot de passe du compte existant, preuve qu'il est à
+  /// lui. Créer un compte séparé bascule vers l'inscription,
+  /// nom prérempli, e-mail à saisir, autre que celui de Google.
+  Future<void> _proposerChoixFusion(CompteGoogle compte) async {
+    final choix = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(tr('Un compte existe déjà avec cet e-mail.')),
+              subtitle: Text(compte.email),
+            ),
+            ListTile(
+              leading: const Icon(Icons.link_outlined),
+              title: Text(tr('Lier à mon compte existant')),
+              subtitle: Text(tr('Ton compte Google sera lié à ton compte existant.')),
+              onTap: () => Navigator.pop(ctx, 'lier'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.person_add_outlined),
+              title: Text(tr('Créer un compte séparé')),
+              subtitle: Text(tr('Crée un compte séparé avec un autre e-mail.')),
+              onTap: () => Navigator.pop(ctx, 'separe'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choix == 'separe') {
+      setState(() {
+        _register = true;
+        _name.text = compte.nom;
+        _email.text = '';
+        _error = null;
+      });
+      return;
+    }
+    if (choix != 'lier' || !mounted) return;
+    final motDePasse = TextEditingController();
+    try {
+      final confirmer = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(tr('Lier à mon compte existant')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(tr('Saisis le mot de passe de ton compte existant pour le lier à Google.')),
+              const SizedBox(height: Cp.s2),
+              TextField(
+                controller: motDePasse,
+                obscureText: true,
+                decoration: _dec(tr('Mot de passe')),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Annuler'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Lier'))),
+          ],
+        ),
+      );
+      if (confirmer != true || !mounted) return;
+      try {
+        final data = await api.connexionGoogle(
+          idToken: compte.idToken,
+          choix: 'lier',
+          motDePasse: motDePasse.text,
+          rememberMe: _rememberMe,
+        );
+        await _terminerConnexionGoogle(data, compte);
+      } on ApiException catch (e) {
+        if (mounted) setState(() => _error = e.message);
+      } catch (_) {
+        if (mounted) {
+          setState(() => _error = tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez. Aucun compte local n’est créé.'));
+        }
+      }
+    } finally {
+      motDePasse.dispose();
+    }
+  }
+
+  /// Nom complet Google incomplet, 5 déc. 2026 : le serveur
+  /// exige prénom et nom pour créer le compte et le matricule.
+  /// Le membre saisit son nom complet, puis la connexion reprend.
+  Future<void> _demanderNomComplet(CompteGoogle compte) async {
+    final nom = TextEditingController(text: compte.nom);
+    try {
+      final confirmer = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(tr('Nom et prénom')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(tr('Nom complet incomplet : écris ton prénom et ton nom.')),
+              const SizedBox(height: Cp.s2),
+              TextField(
+                controller: nom,
+                textCapitalization: TextCapitalization.characters,
+                decoration: _dec(tr('Nom et prénom')),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Annuler'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Continuer'))),
+          ],
+        ),
+      );
+      if (confirmer != true || !mounted) return;
+      try {
+        final data = await api.connexionGoogle(
+          idToken: compte.idToken,
+          nomComplet: nom.text,
+          rememberMe: _rememberMe,
+        );
+        await _terminerConnexionGoogle(data, compte);
+      } on ApiException catch (e) {
+        if (mounted) setState(() => _error = e.message);
+      } catch (_) {
+        if (mounted) {
+          setState(() => _error = tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez. Aucun compte local n’est créé.'));
+        }
+      }
+    } finally {
+      nom.dispose();
     }
   }
 
@@ -3596,6 +3840,26 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
         ),
       ),
+      // Connexion Google, 5 déc. 2026 : en connexion seulement,
+      // sous le bouton principal, séparée par « ou ».
+      if (!_register) ...[
+        const SizedBox(height: Cp.s2),
+        Row(
+          children: [
+            const Expanded(child: Divider()),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text(tr('ou'), style: Theme.of(context).textTheme.bodyMedium),
+            ),
+            const Expanded(child: Divider()),
+          ],
+        ),
+        const SizedBox(height: Cp.s2),
+        BoutonConnexionGoogle(
+          enCours: _googleEnCours,
+          onPressed: _googleEnCours ? null : _seConnecterGoogle,
+        ),
+      ],
       const SizedBox(height: Cp.s1),
       Text(
         'En ligne seulement : sans connexion, aucun compte n’est créé et aucune reconnexion serveur n’est possible. Vos contenus déjà chargés restent consultables hors ligne.',

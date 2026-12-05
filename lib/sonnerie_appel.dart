@@ -10,8 +10,12 @@ import 'package:just_audio/just_audio.dart';
 /// Sonnerie de l'appelé, deux bips 880 Hz en boucle.
 const assetSonnerieAppel = 'assets/audio/sonnerie-appel.wav';
 
-/// Tonalité d'attente de l'appelant, 440 Hz en boucle.
-const assetTonaliteAppel = 'assets/audio/tonalite-appel.wav';
+/// Tonalité d'attente de l'appelant, lot 4, 5 déc. 2026 : le
+/// spot voix off du camp, choisi par Axel, en boucle. Il
+/// remplace la tonalité 440 Hz, le fichier reste déclaré pour
+/// ne rien casser d'autre.
+const assetTonaliteAppel =
+    'assets/audio/annonce-camp-national-2027-voix-off.mp3';
 
 /// Lecteur de sonnerie d'appel, en boucle jusqu'à l'arrêt.
 abstract class LecteurSonnerieAppel {

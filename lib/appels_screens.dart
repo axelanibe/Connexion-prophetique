@@ -123,21 +123,18 @@ class _EcranAppelEntrantState extends State<EcranAppelEntrant> {
     _lecteurCree = widget.lecteurSonnerie == null;
     _lecteurSonnerie =
         widget.lecteurSonnerie ?? LecteurSonnerieJustAudio();
+    // Haut-parleur forcé dès l'ouverture, 21 nov. 2026 : la
+    // sonnerie doit sortir fort, côté appelé comme côté appelant.
+    // Sur le web, pas de bascule écouteur, rien à faire. Lot 4 :
+    // il est posé avant le son, comme côté appelant, sinon la
+    // sonnerie pouvait sortir par l'écouteur.
+    if (!kIsWeb) _hautParleurForce = true;
     if (!widget.accepteViaCallKit) {
       // Sonnerie choisie par le membre, carte 4, 21 nov. 2026 :
       // la sonnerie jouée ici est celle de Paramètres, pas
       // l'ancienne sonnerie fixe.
-      unawaited(
-        _lecteurSonnerie.jouerEnBoucle(
-          choixSons.sonnerieChoisie.assetAudio,
-        ),
-      );
-    }
-    // Haut-parleur forcé dès l'ouverture, 21 nov. 2026 : la
-    // sonnerie doit sortir fort, comme la tonalité côté appelant.
-    // Sur le web, pas de bascule écouteur, rien à faire.
-    if (!kIsWeb) {
-      _hautParleurForce = true;
+      unawaited(_demarrerSonnerieEntrante());
+    } else if (!kIsWeb) {
       unawaited(_forcerHautParleurEntrant(true));
     }
     _charger();
@@ -167,6 +164,22 @@ class _EcranAppelEntrantState extends State<EcranAppelEntrant> {
       unawaited(_forcerHautParleurEntrant(false));
     }
     super.dispose();
+  }
+
+  /// Sonnerie entrante, lot 4 : le haut-parleur est posé AVANT
+  /// de lancer le son, puis réappliqué une fois le son lancé.
+  /// Avant, les deux partaient en même temps sans attendre, et
+  /// la lecture pouvait ouvrir sa piste sur l'écouteur avant
+  /// que la route change.
+  Future<void> _demarrerSonnerieEntrante() async {
+    if (!kIsWeb) await _forcerHautParleurEntrant(true);
+    if (!mounted || _termine) return;
+    await _lecteurSonnerie.jouerEnBoucle(
+      choixSons.sonnerieChoisie.assetAudio,
+    );
+    if (!kIsWeb && mounted && !_termine) {
+      await _forcerHautParleurEntrant(true);
+    }
   }
 
   /// Bascule haut-parleur de l'écran entrant : ne lève jamais, un
@@ -506,6 +519,13 @@ class _EcranAppelEnCoursState extends State<EcranAppelEnCours> {
   /// rien touché, la bascule manuelle reprend la main avant.
   bool _hautParleurSonnerie = false;
   bool _cameraActive = true;
+
+  /// Caméra locale ouverte, lot 4, 5 déc. 2026 : faux tant que
+  /// la caméra n'a jamais été ouverte, pour ne pas montrer une
+  /// fenêtre locale noire pendant la sonnerie et pour savoir
+  /// si le bouton caméra doit ouvrir la caméra ou seulement
+  /// couper une piste existante.
+  bool _videoLocaleOuverte = false;
   DateTime? _debutAppel;
   Duration _duree = Duration.zero;
   Timer? _minuteurSignaux;
@@ -575,28 +595,47 @@ class _EcranAppelEnCoursState extends State<EcranAppelEnCours> {
       unawaited(_reprendre());
       return;
     }
-    // Tonalité d'attente côté appelant, dès l'ouverture de
-    // l'écran, étape 2. Côté appelé, aucune tonalité.
-    if (widget.suisAppelant) {
-      unawaited(_lecteurSonnerie.jouerEnBoucle(assetTonaliteAppel));
-    }
     // Haut-parleur pendant la sonnerie, 20 nov. 2026 : l'ouverture
     // du micro bascule la session audio en mode communication et
     // la tonalité sort sinon par l'écouteur, très bas. Sur le web,
     // pas de bascule écouteur, rien à faire. Côté appelé comme
     // côté appelant, 21 nov. 2026 : la même règle s'applique dès
     // l'ouverture de l'écran.
+    // Carte 157 : la route forcée est posée dans l'état global,
+    // pour que la reprise après réduction retrouve le
+    // haut-parleur, pas l'écouteur. Sans ça, demarrer() remet le
+    // global à faux et la reprise perd la route.
     if (!kIsWeb) {
       _hautParleurSonnerie = true;
       _hautParleur = true;
-      // Carte 157 : la route forcée est posée dans l'état
-      // global, pour que la reprise après réduction retrouve le
-      // haut-parleur, pas l'écouteur. Sans ça, demarrer() remet
-      // le global à faux et la reprise perd la route.
       etatAppelGlobal.mettreAJourAudio(muet: _muet, hautParleur: true);
+    }
+    // Tonalité d'attente côté appelant, dès l'ouverture de
+    // l'écran, étape 2. Côté appelé, aucune tonalité. Lot 4 :
+    // la tonalité ne démarre qu'après le haut-parleur, voir
+    // _demarrerTonalite, sinon elle sortait par l'écouteur.
+    if (widget.suisAppelant) {
+      unawaited(_demarrerTonalite());
+    } else if (!kIsWeb) {
       unawaited(_appliquerHautParleur(true));
     }
     _demarrer();
+  }
+
+  /// Tonalité d'attente de l'appelant, lot 4 : le haut-parleur
+  /// est posé AVANT de lancer le son, puis réappliqué une fois
+  /// le son lancé. Avant, les deux partaient en même temps
+  /// sans attendre, et la lecture pouvait ouvrir sa piste sur
+  /// l'écouteur avant que la route change, la tonalité sortait
+  /// par l'écouteur, très bas. La réapplication après le micro
+  /// et après la préparation, plus bas, reste en place.
+  Future<void> _demarrerTonalite() async {
+    if (!kIsWeb) await _appliquerHautParleur(true);
+    if (!mounted || _termine) return;
+    await _lecteurSonnerie.jouerEnBoucle(assetTonaliteAppel);
+    if (!kIsWeb && mounted && !_termine) {
+      await _appliquerHautParleur(true);
+    }
   }
 
   @override
@@ -641,6 +680,10 @@ class _EcranAppelEnCoursState extends State<EcranAppelEnCours> {
     _muet = etatAppelGlobal.muet;
     _hautParleur = etatAppelGlobal.hautParleur;
     _cameraActive = etatAppelGlobal.cameraActive;
+    // Reprise, lot 4 : la caméra a pu être ouverte avant la
+    // réduction, la fenêtre locale se montre de nouveau.
+    _videoLocaleOuverte =
+        _service.fluxLocal?.getVideoTracks().isNotEmpty ?? false;
     _enCours = etatAppelGlobal.enCours;
     _debutAppel = etatAppelGlobal.debut;
     if (_debutAppel != null) {
@@ -779,8 +822,14 @@ class _EcranAppelEnCoursState extends State<EcranAppelEnCours> {
         unawaited(_appliquerHautParleur(_hautParleur));
       }
       etape = 'webrtc';
+      // Lot 4 : micro seul, jamais la caméra ici. Avant, un
+      // appel vidéo ouvrait la caméra dès l'ouverture de
+      // l'écran, donc pendant la sonnerie, avant tout choix.
+      // Elle s'ouvre au décrochage seulement, voir
+      // _creerOffreApresAcceptation et _repondreOffre, ou quand
+      // l'utilisateur rallume la caméra en cours d'appel.
       await _service.preparer(
-        video: _estVideo,
+        video: false,
         configIce: config.pourWebRtc,
       );
       // Bascule haut-parleur, 21 nov. 2026 : la préparation peut
@@ -855,14 +904,17 @@ class _EcranAppelEnCoursState extends State<EcranAppelEnCours> {
     return tr('Appel introuvable ou déjà terminé.');
   }
 
-  /// Micro (et caméra en vidéo), en parallèle de la config ICE.
-  /// Renvoie false quand l'autorisation est refusée, ou quand
-  /// l'ouverture échoue, par exemple micro refusé sur le web, où
-  /// permission_handler ne s'applique pas et getUserMedia refuse.
+  /// Micro seul, lot 4 : la caméra ne s'ouvre plus ici, même
+  /// pour un appel vidéo, sinon elle s'activait dès
+  /// l'ouverture de l'écran, pendant la sonnerie, sur le web
+  /// comme ailleurs. Renvoie false quand l'autorisation est
+  /// refusée, ou quand l'ouverture échoue, par exemple micro
+  /// refusé sur le web, où permission_handler ne s'applique
+  /// pas et getUserMedia refuse.
   Future<bool> _ouvrirMicro() async {
     try {
       if (!await _autorisations()) return false;
-      await _service.ouvrirMicro(video: _estVideo);
+      await _service.ouvrirMicro(video: false);
       return true;
     } catch (_) {
       return false;
@@ -920,19 +972,40 @@ class _EcranAppelEnCoursState extends State<EcranAppelEnCours> {
         }));
       case 'accepte':
         if (!widget.suisAppelant || _enCours) return;
-        _service.creerOffre().then((offre) {
-          if (mounted && !_termine) {
-            unawaited(_envoyerSignal('offre', offre));
-          }
-        }).catchError((_) {
-          _terminerLocal(tr('L’appel n’a pas pu aboutir.'));
-        });
+        unawaited(_creerOffreApresAcceptation());
       case 'refuse':
         _terminerLocal(tr('Appel refusé'));
       case 'annule':
         _terminerLocal(tr('Appel annulé'));
       case 'termine':
         _terminerLocal(tr('Appel terminé'));
+    }
+  }
+
+  /// Offre de l'appelant, lot 4 : la caméra ne s'ouvre qu'au
+  /// décrochage, pas pendant la sonnerie. On l'ouvre ici, juste
+  /// avant de créer l'offre, pour que l'image parte dès le
+  /// début de l'appel. Caméra refusée ou coupée par
+  /// l'utilisateur pendant la sonnerie : l'offre part sans
+  /// vidéo, l'appel continue en audio.
+  Future<void> _creerOffreApresAcceptation() async {
+    if (_estVideo && _cameraActive) {
+      try {
+        if (await _service.ajouterPisteVideo()) {
+          if (mounted && !_termine) {
+            setState(() => _videoLocaleOuverte = true);
+          }
+        }
+      } catch (_) {}
+    }
+    if (!mounted || _termine || _enCours) return;
+    try {
+      final offre = await _service.creerOffre();
+      if (mounted && !_termine) {
+        unawaited(_envoyerSignal('offre', offre));
+      }
+    } catch (_) {
+      _terminerLocal(tr('L’appel n’a pas pu aboutir.'));
     }
   }
 
@@ -947,12 +1020,22 @@ class _EcranAppelEnCoursState extends State<EcranAppelEnCours> {
     if (offre == null) return;
     final basculeVideo =
         !_estVideo && offre.sdp.contains('m=video');
-    if (basculeVideo) {
-      final ok = await _service.ajouterPisteVideo();
-      if (ok && mounted && !_termine) {
-        setState(() => _videoAjoutee = true);
-        etatAppelGlobal.mettreAJourTypeAppel('video');
-      }
+    // Lot 4 : appel vidéo, la caméra s'ouvre ici, au
+    // décrochage, juste avant de répondre, pas à l'ouverture
+    // de l'écran pendant la sonnerie. Caméra coupée par
+    // l'utilisateur : on répond sans vidéo.
+    if ((_estVideo || basculeVideo) && _cameraActive) {
+      try {
+        if (await _service.ajouterPisteVideo()) {
+          if (mounted && !_termine) {
+            setState(() => _videoLocaleOuverte = true);
+          }
+        }
+      } catch (_) {}
+    }
+    if (basculeVideo && mounted && !_termine) {
+      setState(() => _videoAjoutee = true);
+      etatAppelGlobal.mettreAJourTypeAppel('video');
     }
     try {
       final reponse = await _service
@@ -1123,12 +1206,34 @@ class _EcranAppelEnCoursState extends State<EcranAppelEnCours> {
     }
   }
 
+  /// Coupe ou remet la caméra, lot 4 : la remettre quand elle
+  /// n'a jamais été ouverte, appel vidéo décroché avec la
+  /// caméra coupée pendant la sonnerie, ouvre la caméra et
+  /// renégocie, comme la bascule vers la vidéo. Pendant la
+  /// sonnerie, sans piste, on ne fait que poser le choix,
+  /// la caméra s'ouvrira au décrochage si le choix est vrai.
   Future<void> _basculerCamera() async {
     final active = !_cameraActive;
+    if (active && !_videoLocaleOuverte && _enCours) {
+      final offre = await _service.ajouterVideo();
+      if (offre == null) {
+        if (mounted) {
+          toast(context, tr('La caméra n’a pas pu s’ouvrir.'));
+        }
+        return;
+      }
+      await _service.setCameraActive(true);
+      if (!mounted || _termine) return;
+      setState(() {
+        _cameraActive = true;
+        _videoLocaleOuverte = true;
+      });
+      etatAppelGlobal.mettreAJourCamera(true);
+      unawaited(_envoyerSignal('offre', offre));
+      return;
+    }
     await _service.setCameraActive(active);
     if (mounted) setState(() => _cameraActive = active);
-    // Carte 163 : l'état global garde le choix, pour que la
-    // reprise après une mise en attente retrouve la caméra.
     etatAppelGlobal.mettreAJourCamera(active);
   }
 
@@ -1173,7 +1278,10 @@ class _EcranAppelEnCoursState extends State<EcranAppelEnCours> {
       return;
     }
     if (!mounted || _termine) return;
-    setState(() => _videoAjoutee = true);
+    setState(() {
+      _videoAjoutee = true;
+      _videoLocaleOuverte = true;
+    });
     etatAppelGlobal.mettreAJourTypeAppel('video');
     unawaited(_envoyerSignal('offre', offre));
   }
@@ -1395,45 +1503,51 @@ class _EcranAppelEnCoursState extends State<EcranAppelEnCours> {
                               ),
                             ),
                     ),
-                    Positioned(
-                      right: 16,
-                      top: 16,
-                      width: 110,
-                      height: 160,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: RTCVideoView(
-                          _service.renduLocal,
-                          mirror: true,
-                          objectFit: RTCVideoViewObjectFit
-                              .RTCVideoViewObjectFitCover,
+                    // Fenêtre locale, lot 4 : montrée seulement
+                    // quand la caméra est ouverte, sinon une
+                    // fenêtre noire pendant la sonnerie, la
+                    // caméra ne s'ouvrant qu'au décrochage.
+                    if (_videoLocaleOuverte)
+                      Positioned(
+                        right: 16,
+                        top: 16,
+                        width: 110,
+                        height: 160,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: RTCVideoView(
+                            _service.renduLocal,
+                            mirror: true,
+                            objectFit: RTCVideoViewObjectFit
+                                .RTCVideoViewObjectFitCover,
+                          ),
                         ),
                       ),
-                    ),
                     // Retourner la caméra, carte 159 : petit
                     // bouton sur la fenêtre vidéo locale, en haut
                     // à droite, en plus de Plus puis Basculer.
-                    Positioned(
-                      right: 20,
-                      top: 20,
-                      child: SizedBox(
-                        width: 36,
-                        height: 36,
-                        child: FilledButton(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Colors.black45,
-                            shape: const CircleBorder(),
-                            padding: EdgeInsets.zero,
-                          ),
-                          onPressed: _basculerCameraAvantArriere,
-                          child: const Icon(
-                            Icons.switch_camera,
-                            size: 20,
-                            color: Colors.white,
+                    if (_videoLocaleOuverte)
+                      Positioned(
+                        right: 20,
+                        top: 20,
+                        child: SizedBox(
+                          width: 36,
+                          height: 36,
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: Colors.black45,
+                              shape: const CircleBorder(),
+                              padding: EdgeInsets.zero,
+                            ),
+                            onPressed: _basculerCameraAvantArriere,
+                            child: const Icon(
+                              Icons.switch_camera,
+                              size: 20,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                       ),
-                    ),
                     // Réduire, carte 4 : quitte l'écran sans
                     // raccrocher, une fois décroché, la pastille
                     // permet ensuite d'y revenir.

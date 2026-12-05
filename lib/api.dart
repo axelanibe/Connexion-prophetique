@@ -38,6 +38,17 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+/// Échec d'enregistrement de la session dans le coffre de
+/// l'appareil, 3 déc. 2026 : étend ApiException pour que les
+/// écrans de connexion, qui montrent déjà e.message, affichent
+/// ce message clair au lieu de « Serveur injoignable » ou
+/// « Code refusé ». Le jeton reste en mémoire pour la séance,
+/// il n'est simplement pas conservé pour la prochaine ouverture.
+class EchecEnregistrementSession extends ApiException {
+  EchecEnregistrementSession()
+      : super('Enregistrement de la session impossible sur cet appareil.');
+}
+
 /// Pièce jointe d'une démarche administrative, point 8,
 /// 28 nov. 2026 : nom et octets lus par le sélecteur de fichier.
 class PieceJointeDemarche {
@@ -113,7 +124,11 @@ class ApiClient {
     if (token == null) {
       await StockageAuth.effacer('api_access_token');
     } else if (persist ?? _persistTokens) {
-      await StockageAuth.ecrire('api_access_token', token);
+      try {
+        await StockageAuth.ecrire('api_access_token', token);
+      } catch (_) {
+        throw EchecEnregistrementSession();
+      }
     }
   }
 
@@ -123,7 +138,11 @@ class ApiClient {
       await StockageAuth.effacer('api_refresh_token');
     } else {
       if (persist ?? _persistTokens) {
-        await StockageAuth.ecrire('api_refresh_token', token);
+        try {
+          await StockageAuth.ecrire('api_refresh_token', token);
+        } catch (_) {
+          throw EchecEnregistrementSession();
+        }
       }
     }
   }
@@ -838,6 +857,34 @@ class ApiClient {
     return data;
   }
 
+  /// Connexion Google, 5 déc. 2026 : envoie le jeton d'identité
+  /// Google à POST /auth/google, qui le fait vérifier par
+  /// Google avant de délivrer les jetons de la structure.
+  /// Les jetons renvoyés sont enregistrés comme après login().
+  /// Sur 409, un compte existe déjà avec cet e-mail : jamais
+  /// de fusion silencieuse, le membre choisit de lier ou de
+  /// créer un compte séparé. Sur 422, le nom complet Google
+  /// est incomplet, à saisir avant de réessayer.
+  Future<Map<String, dynamic>> connexionGoogle({
+    required String idToken,
+    String? nomComplet,
+    String? choix,
+    String? motDePasse,
+    bool rememberMe = true,
+  }) async {
+    _persistTokens = rememberMe;
+    final data = await _postAuth('/auth/google', {
+      'id_token': idToken,
+      if (nomComplet != null && nomComplet.isNotEmpty) 'nom_complet': nomComplet,
+      if (choix != null) 'choix': choix,
+      if (motDePasse != null) 'mot_de_passe': motDePasse,
+    });
+    if (data['access'] is String) await saveToken(data['access'] as String);
+    if (data['refresh'] is String)
+      await _saveRefresh(data['refresh'] as String);
+    return data;
+  }
+
   /// Double authentification, activation pour un administrateur,
   /// MO-25 : renvoie otpauth_url, à afficher en QR, et le secret
   /// le cas échéant. Routes serveur :
@@ -855,6 +902,15 @@ class ApiClient {
   /// Désactivation par le code à 6 chiffres.
   Future<void> desactiver2fa(String code) async {
     await _post('/auth/double-authentification/desactiver', {'code': code});
+  }
+
+  /// État réel de la double authentification côté serveur,
+  /// 3 déc. 2026, pour l'interrupteur des Paramètres : vrai
+  /// quand elle est active, faux sinon. Évite l'interrupteur
+  /// gardé seulement sur l'appareil, qui se désynchronisait.
+  Future<bool> etat2fa() async {
+    final data = await _get('/auth/double-authentification/etat');
+    return data is Map && data['double_authentification_active'] == true;
   }
 
   /// Renouvellement de session, 21 nov. 2026 : un seul
@@ -2516,10 +2572,12 @@ class ApiClient {
 
   /// Publication d'un établissement côté serveur, POST /admin/etablissements.
   Future<Map<String, dynamic>> createEtablissement(
-      {required String nom, String? imageId}) async {
+      {required String nom, String? imageId, String? description}) async {
     return _post('/admin/etablissements', {
       'nom': nom,
       if (imageId != null && imageId.isNotEmpty) 'image_id': imageId,
+      if (description != null && description.isNotEmpty)
+        'description': description,
     });
   }
 

@@ -721,17 +721,30 @@ class PushNotifications {
   /// appeler au démarrage pour un membre déjà connecté, et depuis
   /// la page d'accueil après une connexion, car l'initialisation
   /// au démarrage a lieu avant la connexion dans ce cas.
+  /// Lot 4, 5 déc. 2026 : cette méthode n'était appelée nulle
+  /// part, le jeton n'était jamais enregistré, donc aucun appel
+  /// ne signalait hors Messagerie. Deux essais, 2 secondes
+  /// d'écart : init() tourne sans attendre au démarrage, un
+  /// membre déjà connecté arrivait ici avant que Firebase soit
+  /// prêt, available faux, et le jeton n'était jamais renvoyé.
   Future<void> registerIfMember() async {
-    if (!available) return;
-    if (!api.isConnected) return;
-    try {
-      if (!await notificationAutoriseeSiMembre()) return;
-      final token = await FirebaseMessaging.instance.getToken();
-      if (token == null || token.isEmpty) return;
-      _token = token;
-      await _sendToken(token);
-    } catch (_) {
-      // Voir _sendToken : un échec ne bloque jamais l'application.
+    for (var essai = 0; essai < 2; essai++) {
+      if (essai > 0) {
+        await Future.delayed(const Duration(seconds: 2));
+      }
+      if (!available) continue;
+      if (!api.isConnected) return;
+      try {
+        if (!await notificationAutoriseeSiMembre()) return;
+        final token = await FirebaseMessaging.instance.getToken();
+        if (token == null || token.isEmpty) return;
+        _token = token;
+        await _sendToken(token);
+      } catch (_) {
+        // Voir _sendToken : un échec ne bloque jamais
+        // l'application, le retour au premier plan réessaiera.
+      }
+      return;
     }
   }
 
