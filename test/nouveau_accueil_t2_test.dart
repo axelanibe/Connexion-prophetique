@@ -108,7 +108,9 @@ void main() {
       expect(find.text('Ouvrir dans la Bible'), findsOneWidget);
       expect(find.text('Quiz Bible'), findsOneWidget);
       expect(find.text('Commencer'), findsOneWidget);
-      expect(find.text('Quiz 1 sur 3'), findsOneWidget);
+      // Carte d'appel, session mélangée : le badge montre
+      // le nombre de questions, 5 ici, plus de numéro de quiz.
+      expect(find.text('5 questions'), findsOneWidget);
       expect(find.text('Accès rapides'), findsOneWidget);
       for (final tuile in ['Structure', 'Chaîne de prière', 'Cotisations', 'Parole vivante']) {
         expect(find.text(tuile), findsOneWidget);
