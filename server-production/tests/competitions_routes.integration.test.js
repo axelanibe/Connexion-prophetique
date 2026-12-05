@@ -2067,6 +2067,6 @@ test('API compétitions : mon inscription ne lit que le membre connecté', async
   assert.equal(response.json().membre_id, membreId);
   const lecture = requetes.find(({ sql }) => sql.includes('FROM competition_inscriptions'));
   assert.deepEqual(lecture.params, [quizId, membreId]);
-  assert.match(lecture.sql, /membre_id = \\$2/);
+  assert.ok(lecture.sql.includes('membre_id = $2'));
   assert.doesNotMatch(lecture.sql, /JOIN membres/);
 });
