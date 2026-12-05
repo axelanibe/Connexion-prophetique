@@ -298,6 +298,45 @@ export function registerCompetitionCoreRoutes(app, context) {
     return row;
   });
 
+  app.delete('/competitions/:id', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const competition = await contexteCompetition(id);
+    exigerSaisonModifiable(competition);
+    await exigerPerimetre(req, 'competitions.modifier', competition);
+    if (competition.statut !== 'brouillon') throw httpError(409, 'Seule une compétition en brouillon peut être supprimée.');
+    if (['en_attente', 'homologuee'].includes(competition.statut_homologation)) {
+      throw httpError(409, 'Le statut est verrouillé pendant ou après l’homologation nationale. Faites d’abord statuer l’administration générale.');
+    }
+    if ((await q('SELECT 1 FROM competition_quiz_tentatives WHERE competition_id = $1 LIMIT 1', [id])).rows[0]) {
+      throw httpError(409, 'La compétition ne peut pas être supprimée : des tentatives de quiz existent.');
+    }
+    if ((await q('SELECT 1 FROM competition_football_matchs WHERE competition_id = $1 LIMIT 1', [id])).rows[0]) {
+      throw httpError(409, 'La compétition ne peut pas être supprimée : des rencontres de football existent.');
+    }
+    return tx(async (c) => {
+      await verrouillerCompetitionModifiable(c, id);
+      await c.query('DELETE FROM competition_football_feuilles_match WHERE competition_id = $1', [id]);
+      await c.query('DELETE FROM competition_football_evenements WHERE competition_id = $1', [id]);
+      await c.query('DELETE FROM competition_football_matchs WHERE competition_id = $1', [id]);
+      await c.query('DELETE FROM competition_football_joueurs WHERE competition_id = $1', [id]);
+      await c.query('DELETE FROM competition_football_equipes WHERE competition_id = $1', [id]);
+      await c.query('DELETE FROM competition_quiz_questions WHERE competition_id = $1', [id]);
+      await c.query('DELETE FROM competition_quiz_contestations WHERE competition_id = $1', [id]);
+      await c.query('DELETE FROM competition_quiz_tentatives WHERE competition_id = $1', [id]);
+      await c.query('DELETE FROM competition_inscriptions WHERE competition_id = $1', [id]);
+      await c.query('DELETE FROM competition_homologations WHERE competition_id = $1', [id]);
+      await c.query('DELETE FROM competition_journal WHERE competition_id = $1', [id]);
+      await c.query('DELETE FROM competition_qualifications WHERE competition_id = $1', [id]);
+      const deleted = (await c.query(
+        'DELETE FROM competitions WHERE id = $1 AND statut = $2 RETURNING id',
+        [id, 'brouillon'],
+      )).rows[0];
+      if (!deleted) throw httpError(409, 'La compétition a changé. Rechargez la liste avant de réessayer.');
+      await audit(c, req, 'competition.supprimee', 'competitions', id, { statut: 'brouillon' });
+      return { id, supprimee: true };
+    });
+  });
+
 
 
 
