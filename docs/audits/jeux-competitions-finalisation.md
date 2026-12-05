@@ -13,20 +13,32 @@
 4. Vérifier analyse Flutter et tests pertinents; consigner les résultats réels.
 5. Garder cette PR en brouillon jusqu'à validation finale.
 
-## Constat confirmé — chargement « Mes compétitions »
-- `_chargerMesCompetitions()` parcourt les compétitions ouvertes/en cours et attend `fetchInscriptionsCompetition(id)` dans une boucle séquentielle.
-- Chaque requête retourne la liste d'inscriptions d'une épreuve; le client ne dispose pas ici d'un endpoint groupé « mes inscriptions ».
-- Les erreurs par épreuve sont avalées, puis `_mesCompetitionsChargees` passe à `true` : une panne partielle peut donc être présentée comme une liste vide et ne sera pas réessayée durant la vie de cette page.
+## Constat — « Mes compétitions » et accès aux inscriptions
+- Le chargement initial parcourait les compétitions ouvertes/en cours et appelait séquentiellement la liste complète des inscriptions pour déterminer si le membre courant était inscrit.
+- Cette route de liste est destinée aux responsables nommés et expose les informations des participants nécessaires à la gestion. L'utiliser dans le parcours d'un membre ordinaire créait un risque de refus 403; les erreurs étant absorbées, l'écran pouvait afficher une liste vide ou incomplète.
+- Le parcours « Mes compétitions » utilise désormais `GET /competitions/:id/mon-inscription`, qui exige un profil membre et filtre strictement par `competition_id` et `req.user.mid`. Il ne joint pas la table des membres et ne divulgue pas les autres inscriptions.
+- La route administrative `GET /competitions/:id/inscriptions` reste inchangée pour les écrans de détail/gestion qui ont besoin de la liste complète.
+- Le test d'intégration vérifie le membre retourné, les paramètres SQL [competitionId, membreId], le filtre `membre_id = $2` et l'absence de jointure avec `membres`.
+
+## Performance — point non encore résolu
+- `_chargerMesCompetitions()` conserve une requête personnelle par compétition, en séquence. L'exposition de données est corrigée, mais le coût N+1 demeure.
 - `_chargerMesResultats()` répète aussi des appels séquentiels `fetchMesTentativesQuiz(id)` pour chaque compétition quiz.
-- C'est un coût N+1 et un risque d'affichage incomplet; sa contribution exacte à la lenteur doit être mesurée. Je ne le présente pas encore comme cause unique.
+- Les erreurs par épreuve sont actuellement absorbées; l'état de chargement peut donc masquer un résultat partiel et empêcher une nouvelle tentative durant la vie de la page.
+- Ces éléments sont des causes plausibles de lenteur et d'affichage incomplet, mais leur contribution exacte n'a pas encore été mesurée. Ne pas les présenter comme cause unique sans mesure.
 
-## Constat d'accès à vérifier/corriger
-- La route GET `/competitions/:id/inscriptions` appelle `exigerPerimetre(..., 'competitions.lire', ...)` avant de retourner toutes les inscriptions de l'épreuve, avec nom complet et matricule.
-- Le client l'utilise pour déterminer si l'utilisateur courant est inscrit. Or ce parcours concerne aussi un membre ordinaire; le garde-fou de périmètre est administratif et peut répondre 403. Il faut confirmer dans les tests et la définition des nominations, puis séparer une route « mon inscription » de la liste administrative plutôt que d'élargir l'accès à la liste complète.
-- Ce point est potentiellement plus important que la seule latence : une erreur par compétition est actuellement avalée par le client, ce qui peut masquer l'échec et afficher une liste vide.
+## Vérifications GitHub Actions
+Pour le commit `23132fa2b364f756271c7bd98ca4eb9944e004b9`, le workflow « Jeux & Compétitions — vérifications » (run 709) est terminé :
+- `npm run test:competitions` : succès.
+- `flutter analyze --no-fatal-infos --no-fatal-warnings` : succès.
+- « Compatibilité des versions correctives (diagnostic) » : ignoré (skipped), donc non validé.
 
-## Prochaine vérification
-Lire les tests d'intégration et les règles de nomination pour établir le comportement attendu des membres ordinaires. Puis proposer une route minimale « mon inscription » ou un endpoint groupé strictement filtré par `req.user.mid`, avec tests d'accès; ne pas exposer les inscriptions d'autres membres ni modifier les règles d'homologation.
+## Suite de l'audit
+- Mesurer les appels réseau et temps de chargement des parcours « Mes compétitions » et « Mes résultats ».
+- Étudier un endpoint groupé strictement filtré par `req.user.mid` afin de supprimer le N+1 sans exposer les inscriptions d'autres membres.
+- Corriger le traitement des erreurs/états de chargement pour distinguer liste vide, chargement partiel et échec réessayable.
+- Poursuivre l'audit des parcours Jouer, Palmarès, détail d'épreuve et organisation; le présent travail ne constitue pas encore un audit complet du module.
 
 ## État
-Audit serveur/client avancé; aucun correctif fonctionnel appliqué à ce stade.
+- Correctif d'accès personnel implémenté et contrôles CI ciblés réussis.
+- Optimisation N+1, robustesse du chargement et audit fonctionnel global restent à faire.
+- PR maintenue en brouillon; aucun merge ni déploiement.
