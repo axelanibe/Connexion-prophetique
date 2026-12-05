@@ -51,6 +51,7 @@ import { listeMoyens, prestataireDisponible, idPrestataireValide, libellePrestat
 import { envoyerSujetPriere, envoyerCodeReinitialisation, envoyerCodeVerification, envoyerAnniversaire, envoyerCertificatParEmail, envoyerAttestationParEmail, envoyerRecuParEmail, envoyerCarteParEmail, envoyerMessageContact, smtpConfigure } from './src/email.js';
 import { ipClientCalculee, pairCloudflare, rafraichirPlagesCloudflare } from './src/ip_cloudflare.js';
 import { genererSecret2fa, urlOtpAuth, verifierCodeTotp, chiffrerSecret2fa, dechiffrerSecret2fa } from './src/double_authentification.js';
+import { verifierJetonGoogleInfo, nomCompletValide, deciderConnexionGoogle } from './src/connexion_google.js';
 import { tauxChangePlausible } from './src/taux_paypal.js';
 import { validerMessageContact } from './src/contact.js';
 import { anniversaireReference, estAnniversaireAujourdhui, formaterDateIntegration } from './src/anniversaires.js';
@@ -326,6 +327,13 @@ const CFG = {
   paypalApiBase:
     env.PAYPAL_API_BASE ||
     (env.PAYPAL_MODE === 'sandbox' ? 'https://api-m.sandbox.paypal.com' : 'https://api-m.paypal.com'),
+  // Connexion Google, 5 déc. 2026 : identifiant client OAuth
+  // Google, saisi par Axel dans Render (GOOGLE_CLIENT_ID),
+  // jamais en dur. Sans lui, POST /auth/google répond 503.
+  // Sur Android, le client OAuth se crée dans Google Cloud
+  // Console avec le paquet ci.connexionprophetique.app et
+  // l'empreinte SHA-1 de la clé de signature de l'APK.
+  googleClientId: env.GOOGLE_CLIENT_ID || '',
   // Adresse publique de l'API, pour le retour PayPal après approbation.
   // Par défaut, l'adresse Render de production ; à surcharger si besoin.
   publicBaseUrl: env.PUBLIC_BASE_URL || 'https://connexion-prophetique.onrender.com',
@@ -1446,17 +1454,162 @@ app.post('/auth/connexion-2fa', authLimit, async (req) => {
   return { ...tokens, mot_de_passe_temporaire: u.mot_de_passe_temporaire_expire_le != null };
 });
 
+// Connexion Google, 5 déc. 2026 : POST /auth/google.
+// Le jeton d'identité Google est vérifié par Google
+// (tokeninfo), jamais cru sur parole. Sans membre existant
+// pour cet e-mail, un compte séparé est créé, e-mail vérifié
+// par Google, matricule comme à l'inscription, mot de passe
+// aléatoire inutilisable, jamais montré : la connexion par
+// mot de passe reste impossible sans mot de passe choisi.
+// Avec un membre existant pour cet e-mail, jamais de fusion
+// silencieuse : 409 fusion_requise, et le membre choisit.
+// choix 'lier' avec le mot de passe du compte existant lie
+// le compte Google à ce compte, après vérification du mot
+// de passe. Le compte séparé, lui, se crée par l'inscription
+// avec un autre e-mail, l'e-mail Google étant déjà pris.
+// Le jeton Google ne porte pas de mot de passe, la double
+// authentification d'un administrateur lié passe par le
+// second pas habituel, sans jeton.
+app.post('/auth/google', authLimit, async (req, reply) => {
+  const b = z.object({
+    id_token: z.string().trim().min(10),
+    nom_complet: z.string().trim().min(2).max(120).optional(),
+    choix: z.enum(['lier']).optional(),
+    mot_de_passe: z.string().min(1).max(128).optional(),
+  }).parse(req.body);
+  if (!CFG.googleClientId) {
+    return reply.code(503).send({ erreur: 'Connexion Google non configurée.' });
+  }
+  let info;
+  try {
+    const res = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(b.id_token)}`,
+      { signal: AbortSignal.timeout(10000) },
+    );
+    if (!res.ok) throw new Error('Vérification Google refusée.');
+    info = verifierJetonGoogleInfo(await res.json(), CFG.googleClientId);
+  } catch (e) {
+    if (e instanceof Error && e.message.startsWith('Jeton Google')) {
+      throw httpError(401, e.message);
+    }
+    throw httpError(502, 'Vérification Google impossible pour le moment.');
+  }
+  const parSub = (await q(
+    'SELECT id, email, role, etablissement_admin_id, fonction_admin, mot_de_passe_hash, mot_de_passe_temporaire_expire_le, actif, supprime_le, email_verifie, double_authentification_active, google_sub FROM utilisateurs WHERE google_sub = $1',
+    [info.sub],
+  )).rows[0];
+  const parEmail = parSub ?? (await q(
+    'SELECT id, email, role, etablissement_admin_id, fonction_admin, mot_de_passe_hash, mot_de_passe_temporaire_expire_le, actif, supprime_le, email_verifie, double_authentification_active, google_sub FROM utilisateurs WHERE lower(email) = lower($1)',
+    [info.email],
+  )).rows[0];
+  const decision = deciderConnexionGoogle({
+    utilisateur: parEmail ?? null,
+    lie: parSub != null,
+    choix: b.choix ?? null,
+  });
+  if (decision === 'fusion_requise') {
+    return reply.code(409).send({
+      erreur: 'Un compte existe déjà avec cet e-mail.',
+      fusion_requise: true,
+      email: info.email,
+    });
+  }
+  if (decision === 'lier') {
+    if (!b.mot_de_passe) throw httpError(400, 'Saisis le mot de passe de ton compte existant pour le lier à Google.');
+    const ok = await argon2.verify(parEmail.mot_de_passe_hash, b.mot_de_passe).catch(() => false);
+    if (!ok) throw httpError(401, 'Identifiants incorrects.');
+    await tx(async (c) => {
+      await c.query('UPDATE utilisateurs SET google_sub = $2, email_verifie = true WHERE id = $1', [parEmail.id, info.sub]);
+      await audit(c, { user: { sub: parEmail.id }, ip: ipClient(req) }, 'auth.google.lie', 'utilisateurs', parEmail.id);
+    });
+  }
+  let u = parEmail;
+  if (decision === 'creer') {
+    const nomComplet = nomCompletValide(b.nom_complet) ? b.nom_complet : info.nom;
+    if (!nomCompletValide(nomComplet)) {
+      return reply.code(422).send({
+        erreur: 'Nom complet incomplet : écris ton prénom et ton nom.',
+        nom_complet_requis: true,
+        nom: info.nom,
+      });
+    }
+    const nomMajuscules = nomCompletMajuscules(nomComplet);
+    const hashInutilisable = await argon2.hash(crypto.randomBytes(32).toString('hex'), { type: argon2.argon2id });
+    const cree = await tx(async (c) => {
+      const nu = (await c.query(
+        "INSERT INTO utilisateurs (email, mot_de_passe_hash, role, email_verifie, google_sub) VALUES ($1,$2,'membre',true,$3) RETURNING id, role, etablissement_admin_id, fonction_admin",
+        [info.email, hashInutilisable, info.sub],
+      )).rows[0];
+      const numero = (await c.query("SELECT nextval('seq_matricule_nouveau') AS n")).rows[0].n;
+      const matricule = `CP-${initialesMatricule(nomMajuscules)}-${String(numero).padStart(4, '0')}`;
+      const m = (await c.query(
+        'INSERT INTO membres (utilisateur_id, nom_complet, etablissement_id, fonction, date_naissance, matricule, pays_residence) VALUES ($1,$2,NULL,$3,NULL,$4,NULL) RETURNING id, matricule, nom_complet, valide_jusqua, pays_residence',
+        [nu.id, nomMajuscules, '', matricule],
+      )).rows[0];
+      await audit(c, { user: { sub: nu.id }, ip: req.ip }, 'membre.inscrit', 'membres', m.id);
+      return { membre: m, utilisateur: nu };
+    });
+    attacherDonsEnAttente(cree.membre.id, info.email, null).catch((e) => app.log.error(e));
+    lierBureauAInscription(cree.membre.id, {
+      nomComplet: nomMajuscules,
+      email: info.email,
+      telephone: null,
+      telephoneNormalise: null,
+      etablissementId: null,
+    }).catch((e) => app.log.error(e));
+    const tokens = await tx((c) => issueTokens(c, cree.utilisateur));
+    return reply.code(201).send({ membre: cree.membre, ...tokens });
+  }
+  if (!u.actif) {
+    if (u.supprime_le && suppressionAnnulable(u.supprime_le, new Date())) {
+      const tokens = await tx((c) => issueTokens(c, u));
+      return { ...tokens, suppression_demandee: true, supprime_le: u.supprime_le };
+    }
+    throw httpError(401, 'Identifiants incorrects.');
+  }
+  if ((u.role === 'admin_general' || u.role === 'admin_etablissement') && u.double_authentification_active) {
+    return reply.code(200).send({ double_authentification_requise: true, identifiant: u.email });
+  }
+  const tokens = await tx((c) => issueTokens(c, u));
+  return { ...tokens, mot_de_passe_temporaire: u.mot_de_passe_temporaire_expire_le != null };
+});
+
 // Double authentification TOTP des administrateurs, MO-25 (c).
 // Activer génère un secret, le chiffre en base en attente, et
 // renvoie le secret et l'URL otpauth pour le QR. Confirmer
 // vérifie un code et active. Désactiver vérifie un code, puis
 // désactive et efface le secret.
+// Idempotente, 3 déc. 2026 : déjà active, on ne régénère rien
+// (la réactivation régénérait un secret et désactivait la 2FA,
+// invalidant les codes de l'authentificateur) ; activation en
+// cours, secret en attente jamais confirmé, on renvoie le secret
+// existant au lieu d'en invalider un déjà scanné ; sans secret,
+// on en génère un nouveau.
 app.post('/auth/double-authentification/activer', { preHandler: guard('admin_general', 'admin_etablissement') }, async (req) => {
-  const u = (await q('SELECT id, email FROM utilisateurs WHERE id = $1', [req.user.sub])).rows[0];
+  const u = (await q('SELECT id, email, double_authentification_active, secret_2fa_chiffre FROM utilisateurs WHERE id = $1', [req.user.sub])).rows[0];
   if (!u) throw httpError(401, 'Authentification requise.');
+  if (u.double_authentification_active) return { deja_active: true, double_authentification_active: true };
+  if (u.secret_2fa_chiffre) {
+    let secret;
+    try {
+      secret = dechiffrerSecret2fa(u.secret_2fa_chiffre, _cle2fa);
+    } catch (_) {
+      secret = null;
+    }
+    if (secret) return { secret, otpauth_url: urlOtpAuth(secret, u.email ?? '') };
+  }
   const secret = genererSecret2fa();
   await q('UPDATE utilisateurs SET secret_2fa_chiffre = $2, double_authentification_active = false WHERE id = $1', [u.id, chiffrerSecret2fa(secret, _cle2fa)]);
   return { secret, otpauth_url: urlOtpAuth(secret, u.email ?? '') };
+});
+
+// État de la double authentification, 3 déc. 2026, pour
+// l'interrupteur des Paramètres : le vrai état serveur, pas
+// celui gardé sur l'appareil, qui se désynchronisait à chaque
+// réactivation.
+app.get('/auth/double-authentification/etat', { preHandler: guard('admin_general', 'admin_etablissement') }, async (req) => {
+  const u = (await q('SELECT double_authentification_active FROM utilisateurs WHERE id = $1', [req.user.sub])).rows[0];
+  return { double_authentification_active: u?.double_authentification_active ?? false };
 });
 
 app.post('/auth/double-authentification/confirmer', { preHandler: guard('admin_general', 'admin_etablissement') }, async (req) => {
@@ -2175,7 +2328,7 @@ app.post('/admin/rapports-activite/:id/valider', { preHandler: adminG }, async (
 async function lireComptabilite(req, moisDemande, etabDemande) {
   const mois = moisDemande ?? (await q(`SELECT to_char(CURRENT_DATE, 'YYYY-MM') AS mois`)).rows[0].mois;
   const totauxVides = { entrees: 0, depenses: 0, solde: 0, offrandes_validees: 0, depenses_validees: 0, paiements_confirmes: 0, cotisations_enregistrees: 0, brouillon_offrandes: 0, brouillon_depenses: 0 };
-  const parCategorieVide = { don: 0, achat: 0, carte: 0, cotisation: 0, camp: 0, offrande: 0, depense: 0, cotisation_enregistree: 0 };
+  const parCategorieVide = { don: 0, achat: 0, carte: 0, cotisation: 0, camp: 0, offrande: 0, depense: 0, cotisation_enregistree: 0, autre: 0 };
   if (req.user.role === 'admin_etablissement' && !req.user.eid) {
     return { mois, etablissement_id: null, etablissement: null, totaux: totauxVides, par_categorie: parCategorieVide, doublons_cotisation_possibles: 0, lignes: [], brouillon_lignes: [] };
   }
@@ -2199,6 +2352,32 @@ async function lireComptabilite(req, moisDemande, etabDemande) {
   const cotisations = porteeNomination === null ? (await q(
     `SELECT c.id, c.mois, c.montant_fcfa, c.moyen, c.cree_le, m.nom_complet, m.matricule, e.nom AS etablissement FROM cotisations c JOIN membres m ON m.id = c.membre_id LEFT JOIN etablissements e ON e.id = m.etablissement_id WHERE c.mois = $1::date AND ($2::uuid IS NULL OR m.etablissement_id = $2) ORDER BY c.cree_le DESC`,
     [debut, filtre],
+  )).rows : [];
+  // Opérations du module Comptabilité, correctif 5 déc. 2026.
+  // Une opération créée par POST /compta/recettes ou
+  // /compta/depenses écrit dans compta_transactions, jamais
+  // dans les sources ci-dessus. Elle n'apparaissait donc pas
+  // dans le journal Finances. Lecture seule, aucune écriture
+  // en base. RG10, une seule source par ligne, jamais de
+  // double comptage avec paiements, cotisations ou rapports.
+  // compta_transactions ne porte pas d'établissement. Quand
+  // un filtre d'établissement s'applique, ou quand la portée
+  // nomination restreint la lecture, les lignes restent vides
+  // pour ce périmètre, comme les rapports et les cotisations.
+  // Elles ne sont jamais attribuées à un établissement
+  // qu'elles ne portent pas. Seule la devise XOF alimente ce
+  // journal en FCFA. montant_minor est dans la devise de
+  // l'opération, sans taux XOF le montant d'une autre devise
+  // ne peut pas y figurer, il reste visible dans /compta.
+  // Transfert exclu, RG08, jamais une recette ni une dépense.
+  // Rejetée exclue.
+  const operationsCompta = filtre === null && porteeNomination === null ? (await q(
+    `SELECT t.id, t.reference, t.type, t.libelle, t.categorie, t.montant_minor, t.statut, t.date_operation
+     FROM compta_transactions t
+     WHERE t.devise = 'XOF' AND t.statut <> 'rejetee' AND t.type IN ('recette', 'depense')
+       AND to_char(t.date_operation, 'YYYY-MM') = $1
+     ORDER BY t.date_operation DESC, t.cree_le DESC`,
+    [mois],
   )).rows : [];
   const doublons = porteeNomination === null ? (await q(
     `SELECT COUNT(*)::int AS n FROM (SELECT c.membre_id FROM cotisations c JOIN membres m ON m.id = c.membre_id JOIN paiements p ON p.membre_id = c.membre_id WHERE c.mois = $2::date AND p.type = 'cotisation' AND p.statut = 'confirme' AND to_char(p.confirme_le, 'YYYY-MM') = $1 AND ($3::uuid IS NULL OR m.etablissement_id = $3) GROUP BY c.membre_id) s`,
@@ -2243,11 +2422,51 @@ async function lireComptabilite(req, moisDemande, etabDemande) {
     totaux.cotisations_enregistrees += montant;
     parCategorie.cotisation_enregistree += montant;
   }
+  // Catégorie du journal pour une catégorie du module
+  // Comptabilité, mêmes clés que les paiements quand elles
+  // existent, sinon autre, repris dans Origine Autre.
+  const categorieCompta = (categorie) => {
+    switch ((categorie || '').trim()) {
+      case 'Cotisations': return 'cotisation';
+      case 'Offrandes': return 'offrande';
+      case 'Dons': return 'don';
+      default: return 'autre';
+    }
+  };
+  const statutCompta = (statut) => {
+    switch (statut) {
+      case 'en_attente': return 'En attente';
+      case 'validee_1': return 'Validée (1/2)';
+      case 'validee_2': return 'Validée (2/2)';
+      case 'a_payer': return 'À payer';
+      default: return '';
+    }
+  };
+  let recettesCompta = 0;
+  let depensesCompta = 0;
+  for (const t of operationsCompta) {
+    const montant = Number(t.montant_minor) || 0;
+    if (montant <= 0) continue;
+    // Recette comptabilisée aussitôt, dépense seulement quand
+    // elle est payée. Une dépense en attente de validation
+    // reste visible dans le journal, en brouillon, avec son
+    // statut, sans entrer dans les totaux validés.
+    const validee = t.statut === 'comptabilisee' || t.statut === 'payee';
+    const cible = validee ? lignes : brouillonLignes;
+    if (t.type === 'recette') {
+      const categorie = categorieCompta(t.categorie);
+      cible.push({ date: dateTexte(t.date_operation), categorie, libelle: t.libelle, source: 'compta_recette', etablissement: '', montant_fcfa: montant, reference: t.reference || '' });
+      if (validee) { recettesCompta += montant; parCategorie[categorie] += montant; }
+    } else {
+      cible.push({ date: dateTexte(t.date_operation), categorie: 'depense', libelle: t.libelle, source: validee ? 'compta_depense' : 'compta_depense_brouillon', etablissement: '', montant_fcfa: montant, reference: validee ? (t.reference || '') : statutCompta(t.statut) });
+      if (validee) { depensesCompta += montant; parCategorie.depense += montant; } else { totaux.brouillon_depenses += montant; }
+    }
+  }
   const triLignes = (a, b) => (b.date < a.date ? -1 : b.date > a.date ? 1 : (a.libelle < b.libelle ? -1 : a.libelle > b.libelle ? 1 : 0));
   lignes.sort(triLignes);
   brouillonLignes.sort(triLignes);
-  totaux.entrees = totaux.offrandes_validees + totaux.paiements_confirmes + totaux.cotisations_enregistrees;
-  totaux.depenses = totaux.depenses_validees;
+  totaux.entrees = totaux.offrandes_validees + totaux.paiements_confirmes + totaux.cotisations_enregistrees + recettesCompta;
+  totaux.depenses = totaux.depenses_validees + depensesCompta;
   totaux.solde = totaux.entrees - totaux.depenses;
   return { mois, etablissement_id: filtre, etablissement: etabNom, totaux, par_categorie: parCategorie, doublons_cotisation_possibles: doublons, lignes, brouillon_lignes: brouillonLignes };
 }
@@ -4812,7 +5031,7 @@ app.post('/evenements/:id/inscription', { preHandler: membreG }, async (req, rep
 app.get('/moi/inscriptions', { preHandler: membreG }, async (req) =>
   (
     await q(
-      `SELECT i.code_pass, i.inscrit_le, i.versements_requis, e.id AS evenement_id, e.nom, e.date_debut, e.lieu, e.est_kairos, e.tarif_fcfa,
+      `SELECT i.code_pass, i.inscrit_le, i.versements_requis, e.id AS evenement_id, e.nom, e.date_debut, e.date_fin, e.lieu, e.est_kairos, e.tarif_fcfa,
               i.badge_numero, i.age, i.niveau_etude, i.structure_appartenance,
               CASE WHEN e.est_kairos AND i.badge_numero IS NOT NULL THEN 'KP' || COALESCE(EXTRACT(YEAR FROM e.date_debut), EXTRACT(YEAR FROM CURRENT_DATE))::int::text || '-' || LPAD(i.badge_numero::text, 4, '0') END AS badge_id,
               (SELECT COUNT(DISTINCT numero_versement) FROM paiements WHERE (CASE WHEN beneficiaire_contact IS NOT NULL THEN beneficiaire_id ELSE membre_id END) = i.membre_id AND evenement_id = i.evenement_id AND type = 'camp' AND statut = 'confirme')::int AS versements_valides,
@@ -17076,6 +17295,11 @@ try {
   await q(`ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS email_verifie boolean NOT NULL DEFAULT true`);
   await q(`ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS double_authentification_active boolean NOT NULL DEFAULT false`);
   await q(`ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS secret_2fa_chiffre text`);
+  // Connexion Google, 5 déc. 2026 : identifiant du compte
+  // Google lié, un seul compte Google par membre, un seul
+  // membre par compte Google. Sans toucher à schema.sql.
+  await q(`ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS google_sub text`);
+  await q(`CREATE UNIQUE INDEX IF NOT EXISTS ux_utilisateurs_google_sub ON utilisateurs (google_sub) WHERE google_sub IS NOT NULL`);
   await q(`ALTER TABLE jetons_rafraichissement ADD COLUMN IF NOT EXISTS famille_cree_le timestamptz`);
   await q(`UPDATE jetons_rafraichissement SET famille_cree_le = cree_le WHERE famille_cree_le IS NULL`);
   await q(`CREATE TABLE IF NOT EXISTS codes_verification_email (
