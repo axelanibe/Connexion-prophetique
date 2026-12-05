@@ -136,3 +136,5 @@ jobs:
           channel: stable
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Tests Flutter
+        run: flutter test
