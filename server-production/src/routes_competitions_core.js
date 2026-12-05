@@ -57,7 +57,7 @@ export function registerCompetitionCoreRoutes(app, context) {
        FROM competition_inscriptions i
        JOIN competitions c ON c.id = i.competition_id
        WHERE i.membre_id = $1 AND i.statut = 'inscrit'
-         AND c.statut IN ('ouverte', 'en_cours')`,
+         AND c.statut IN ('ouverte', 'en_cours', 'terminee')`,
       [req.user.mid],
     )).rows;
   });

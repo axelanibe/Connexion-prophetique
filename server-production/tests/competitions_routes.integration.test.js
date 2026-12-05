@@ -2097,7 +2097,7 @@ test('API compétitions : mes inscriptions sont chargées en une requête limit�
   assert.equal(requetes.length, 1);
   assert.deepEqual(requetes[0].params, [membreId]);
   assert.match(requetes[0].sql, /WHERE i\.membre_id = \$1 AND i\.statut = 'inscrit'/);
-  assert.match(requetes[0].sql, /c\.statut IN \('ouverte', 'en_cours'\)/);
+  assert.match(requetes[0].sql, /c\.statut IN \('ouverte', 'en_cours', 'terminee'\)/);
   assert.doesNotMatch(requetes[0].sql, /JOIN membres/);
 });
 

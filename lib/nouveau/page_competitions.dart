@@ -56,6 +56,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
   /// à la première ouverture de l'onglet Jouer, depuis les
   /// inscriptions de chaque épreuve ouverte ou en cours.
   var _mesCompetitions = <Map<String, dynamic>>[];
+  var _mesCompetitionsInscrites = <Map<String, dynamic>>[];
   var _mesCompetitionsChargees = false;
 
   bool get _peutOrganiser =>
@@ -128,6 +129,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
         _saisons = saisons;
         _competitions = competitions;
         _mesCompetitions = [];
+        _mesCompetitionsInscrites = [];
         _mesCompetitionsChargees = false;
         _mesCompetitionsErreur = false;
         _mesResultats = [];
@@ -165,6 +167,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
       if (moi == null) {
         if (mounted) setState(() {
           _mesCompetitions = [];
+          _mesCompetitionsInscrites = [];
           _mesCompetitionsChargees = true;
         });
         return;
@@ -176,15 +179,16 @@ class _PageCompetitionsState extends State<PageCompetitions> {
           .map((i) => i['competition_id']?.toString() ?? '')
           .where((id) => id.isNotEmpty)
           .toSet();
-      final miennes = _competitions.where((c) {
-        final statut = c['statut'];
+      final toutesMiennes = _competitions.where((c) {
         final id = c['id']?.toString() ?? '';
-        return (statut == 'ouverte' || statut == 'en_cours') &&
-            id.isNotEmpty && idsInscrites.contains(id);
+        return id.isNotEmpty && idsInscrites.contains(id);
       }).toList();
+      final miennes = toutesMiennes.where((c) =>
+          c['statut'] == 'ouverte' || c['statut'] == 'en_cours').toList();
       if (!mounted) return;
       setState(() {
         _mesCompetitions = miennes;
+        _mesCompetitionsInscrites = toutesMiennes;
         _mesCompetitionsChargees = true;
       });
     } catch (_) {
@@ -1579,7 +1583,8 @@ class _PageCompetitionsState extends State<PageCompetitions> {
       if (_mesCompetitionsErreur) {
         throw StateError('Impossible de charger les inscriptions personnelles.');
       }
-      final quiz = _mesCompetitions
+      // Inclut aussi les compétitions terminées pour conserver l'historique du membre.
+      final quiz = _mesCompetitionsInscrites
           .where((c) => c['discipline'] == 'quiz_biblique' &&
               (c['id']?.toString() ?? '').isNotEmpty)
           .toList();
