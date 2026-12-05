@@ -2046,6 +2046,29 @@ test('API saisons : refuse l’archivage avec des rencontres football non résol
 });
 
 
+test('API compétitions : mes inscriptions sont chargées en une requête limitée au membre connecté', async (t) => {
+  const membreId = '77777777-7777-4777-8777-777777777777';
+  const requetes = [];
+  const q = async (sql, params = []) => {
+    requetes.push({ sql, params });
+    if (sql.includes('FROM competition_inscriptions')) {
+      return { rows: [{ competition_id: quizId, membre_id: params[0], statut: 'inscrit' }] };
+    }
+    throw new Error(`Requête inattendue : ${sql}`);
+  };
+  const app = creerApi(q, { user: utilisateurMembre });
+  t.after(() => app.close());
+
+  const response = await app.inject({ method: 'GET', url: '/competitions/mes-inscriptions' });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().length, 1);
+  assert.equal(response.json()[0].membre_id, membreId);
+  assert.equal(requetes.length, 1);
+  assert.deepEqual(requetes[0].params, [membreId]);
+  assert.match(requetes[0].sql, /WHERE membre_id = \$1 AND statut = 'inscrit'/);
+  assert.doesNotMatch(requetes[0].sql, /JOIN membres/);
+});
+
 test('API compétitions : mon inscription ne lit que le membre connecté', async (t) => {
   const membreId = '77777777-7777-4777-8777-777777777777';
   const requetes = [];
