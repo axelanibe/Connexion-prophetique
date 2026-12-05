@@ -72,19 +72,20 @@ class _PageCompetitionsState extends State<PageCompetitions> {
   Future<void> _charger() async {
     if (mounted) setState(() { _chargement = true; _erreur = false; });
     try {
-      final saisons = await api.fetchCompetitionSaisons();
-      var campsNationaux = <Map<String, dynamic>>[];
-      try {
-        campsNationaux = (await api.fetchEvenements())
-            .where((evenement) => evenement['est_kairos'] == true)
-            .toList();
-      } catch (_) {
-        // La liste des camps est facultative pour consulter les compétitions.
-      }
-      final toutesCompetitions = await api.fetchCompetitions(
-        saisonId: _saisonId,
-        discipline: _discipline,
-      );
+      // Ces référentiels sont indépendants : les charger en parallèle réduit
+      // le temps d'ouverture sans modifier les filtres ni les données affichées.
+      final initial = await Future.wait<Object>([
+        api.fetchCompetitionSaisons(),
+        api.fetchEvenements().catchError((_) => <Map<String, dynamic>>[]),
+        api.fetchCompetitions(saisonId: _saisonId, discipline: _discipline),
+        api.fetchCompetitionDelegations(),
+      ]);
+      final saisons = initial[0] as List<Map<String, dynamic>>;
+      final campsNationaux = (initial[1] as List<Map<String, dynamic>>)
+          .where((evenement) => evenement['est_kairos'] == true)
+          .toList();
+      final toutesCompetitions = initial[2] as List<Map<String, dynamic>>;
+      final delegations = initial[3] as List<Map<String, dynamic>>;
       final evenementsParId = <String, String>{};
       // Les camps Kairos doivent rester sélectionnables même avant
       // la création de leur première épreuve rattachée.
@@ -122,7 +123,6 @@ class _PageCompetitionsState extends State<PageCompetitions> {
               discipline: _discipline,
               evenementId: evenementSelectionne,
             );
-      final delegations = await api.fetchCompetitionDelegations();
       if (!mounted) return;
       setState(() {
         _saisons = saisons;

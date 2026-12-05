@@ -58,8 +58,12 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
   Future<void> _charger() async {
     if (mounted) setState(() { _chargement = true; _erreur = null; _inscriptionsErreur = false; });
     try {
-      final details = await api.fetchCompetition(_id);
-      final delegations = await api.fetchCompetitionDelegations();
+      final donneesInitiales = await Future.wait<Object>([
+        api.fetchCompetition(_id),
+        api.fetchCompetitionDelegations(),
+      ]);
+      final details = donneesInitiales[0] as Map<String, dynamic>;
+      final delegations = donneesInitiales[1] as List<Map<String, dynamic>>;
       final peutGerer = api.role == 'admin_general' ||
           api.fonctionAdmin == 'responsable_competitions' ||
           delegations.any((d) => d['est_responsable'] == true &&
@@ -104,8 +108,12 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                 ..remove('reponses_acceptees'))
               .toList();
         } else {
-          final data = await api.fetchQuestionsQuiz(_id);
-          tentativesRows = await api.fetchMesTentativesQuiz(_id);
+          final lectures = await Future.wait<Object>([
+            api.fetchQuestionsQuiz(_id),
+            api.fetchMesTentativesQuiz(_id),
+          ]);
+          final data = lectures[0] as Map<String, dynamic>;
+          tentativesRows = lectures[1] as List<Map<String, dynamic>>;
           final rows = data['questions'];
           questions = rows is List
               ? rows.cast<Map<String, dynamic>>()
