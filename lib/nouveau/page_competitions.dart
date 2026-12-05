@@ -127,12 +127,20 @@ class _PageCompetitionsState extends State<PageCompetitions> {
       setState(() {
         _saisons = saisons;
         _competitions = competitions;
+        _mesCompetitions = [];
+        _mesCompetitionsChargees = false;
+        _mesCompetitionsErreur = false;
+        _mesResultats = [];
+        _mesResultatsCharges = false;
+        _mesResultatsErreur = false;
         _evenementsLies = evenements;
         _campsNationaux = campsNationaux;
         _evenementId = evenementSelectionne;
         _delegations = delegations;
         _chargement = false;
       });
+      if (_onglet == 0) _chargerMesCompetitions();
+      if (_onglet == 2) _chargerMesResultats();
     } catch (_) {
       if (!mounted) return;
       setState(() { _chargement = false; _erreur = true; });
@@ -1488,7 +1496,18 @@ class _PageCompetitionsState extends State<PageCompetitions> {
       const SizedBox(height: 16),
       _titreSection(tr('Mes résultats')),
       const SizedBox(height: 8),
-      if (_mesResultats.isEmpty)
+      if (_mesResultatsEnChargement)
+        const Center(child: Padding(
+          padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
+      else if (_mesResultatsErreur)
+        Center(child: Column(children: [
+          Text(tr('Certains résultats n’ont pas pu être chargés.')),
+          TextButton(
+            onPressed: () => _chargerMesResultats(forcer: true),
+            child: Text(tr('Réessayer')),
+          ),
+        ]))
+      if (_mesResultats.isEmpty && !_mesResultatsEnChargement)
         Padding(
           padding: const EdgeInsets.all(16),
           child: Text(tr('Aucun résultat enregistré pour le moment.')),
@@ -1548,35 +1567,71 @@ class _PageCompetitionsState extends State<PageCompetitions> {
   /// compétitions, score et total, avec le statut.
   var _mesResultats = <Map<String, dynamic>>[];
   var _mesResultatsCharges = false;
+  var _mesResultatsEnChargement = false;
+  var _mesResultatsErreur = false;
 
-  Future<void> _chargerMesResultats() async {
-    if (_mesResultatsCharges) return;
-    await _chargerMesCompetitions();
-    final resultats = <Map<String, dynamic>>[];
-    for (final c in _mesCompetitions) {
-      if (c['discipline'] != 'quiz_biblique') continue;
-      final id = c['id']?.toString() ?? '';
-      if (id.isEmpty) continue;
-      try {
-        final tentatives = await api.fetchMesTentativesQuiz(id);
-        for (final t in tentatives) {
-          resultats.add({
-            'competition_id': id,
-            'titre': c['titre']?.toString() ?? '',
-            'score': t['score'],
-            'total': t['total'],
-            'statut': t['statut']?.toString() ?? '',
-          });
-        }
-      } catch (_) {
-        // Compétition illisible : ignorée, pas bloquante.
-      }
-    }
-    if (!mounted) return;
-    setState(() {
-      _mesResultats = resultats;
-      _mesResultatsCharges = true;
+  Future<void> _chargerMesResultats({bool forcer = false}) async {
+    if (_mesResultatsEnChargement || (_mesResultatsCharges && !forcer)) return;
+    if (mounted) setState(() {
+      _mesResultatsEnChargement = true;
+      _mesResultatsErreur = false;
     });
+    try {
+      await _chargerMesCompetitions();
+      if (_mesCompetitionsErreur) {
+        throw StateError('Impossible de charger les inscriptions personnelles.');
+      }
+      final quiz = _mesCompetitions
+          .where((c) => c['discipline'] == 'quiz_biblique' &&
+              (c['id']?.toString() ?? '').isNotEmpty)
+          .toList();
+      final resultats = <Map<String, dynamic>>[];
+      var erreurPartielle = false;
+
+      // Limite la concurrence à six requêtes pour réduire la latence sans
+      // provoquer une rafale de connexions si le membre a beaucoup d'épreuves.
+      for (var debut = 0; debut < quiz.length; debut += 6) {
+        final lot = quiz.skip(debut).take(6).toList();
+        final lectures = await Future.wait(lot.map((competition) async {
+          final id = competition['id'].toString();
+          try {
+            final tentatives = await api.fetchMesTentativesQuiz(id);
+            return <String, dynamic>{'competition': competition, 'tentatives': tentatives};
+          } catch (_) {
+            erreurPartielle = true;
+            return null;
+          }
+        }));
+        for (final lecture in lectures) {
+          if (lecture == null) continue;
+          final competition = lecture['competition'] as Map<String, dynamic>;
+          final id = competition['id'].toString();
+          final tentatives = lecture['tentatives'] as List<Map<String, dynamic>>;
+          for (final tentative in tentatives) {
+            resultats.add({
+              'competition_id': id,
+              'titre': competition['titre']?.toString() ?? '',
+              'score': tentative['score'],
+              'total': tentative['total'],
+              'statut': tentative['statut']?.toString() ?? '',
+            });
+          }
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _mesResultats = resultats;
+        _mesResultatsErreur = erreurPartielle;
+        _mesResultatsCharges = !erreurPartielle;
+      });
+    } catch (_) {
+      if (mounted) setState(() {
+        _mesResultatsErreur = true;
+        _mesResultatsCharges = false;
+      });
+    } finally {
+      if (mounted) setState(() => _mesResultatsEnChargement = false);
+    }
   }
 
   /// Un seul point d'entrée Qualifications : voir les
