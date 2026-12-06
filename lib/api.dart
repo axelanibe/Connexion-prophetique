@@ -1336,6 +1336,20 @@ class ApiClient {
     return const {'photos': []};
   }
 
+  /// Photos des membres en échange, en lot, 5 déc. 2026 : un
+  /// seul appel pour toute la page, mise en cache côté
+  /// application. Même règle que le mur, jamais de photo dans
+  /// une liste, la photo se va chercher ici, par identifiant.
+  Future<Map<String, dynamic>> fetchPhotosMembresMessagerie(
+      List<String> ids) async {
+    if (ids.isEmpty) return const {'photos': []};
+    final data = await _get(
+      '/messagerie/membres-photos?ids=${ids.map(Uri.encodeComponent).join(',')}',
+    );
+    if (data is Map<String, dynamic>) return data;
+    return const {'photos': []};
+  }
+
   /// Publication sur le mur, POST /mur en JSON : texte seul,
   /// photo seule, ou les deux. La photo est une adresse de
   /// données, réduite côté application comme la photo de profil.

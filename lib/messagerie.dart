@@ -221,6 +221,7 @@ class DemandeAide {
   final String motif;
   final String statut;
   final String? titre;
+  final String? demandeurId;
   final String? demandeurNom;
   final String? demandeurMatricule;
   final DateTime? createdAt;
@@ -231,6 +232,7 @@ class DemandeAide {
     required this.motif,
     required this.statut,
     this.titre,
+    this.demandeurId,
     this.demandeurNom,
     this.demandeurMatricule,
     this.createdAt,
@@ -248,6 +250,7 @@ class DemandeAide {
       motif: (json['motif'] ?? json['aide_motif'] ?? 'probleme').toString(),
       statut: (json['statut'] ?? json['aide_statut'] ?? 'ouvert').toString(),
       titre: (json['title'] ?? json['titre']) as String?,
+      demandeurId: json['demandeur_id'] as String?,
       demandeurNom: json['demandeur_nom'] as String?,
       demandeurMatricule: json['demandeur_matricule'] as String?,
       createdAt: lireDate(json['created_at']),
@@ -348,6 +351,10 @@ class ConversationMessagerie {
   /// nom complet, matricule et photo (data URL) renvoyés par la
   /// route liste. Null pour les groupes et la pastorale, et pour
   /// une directe dont l'autre membre n'est pas connu.
+  /// Identifiant de l'autre membre, 5 déc. 2026 : la liste ne
+  /// renvoie jamais la photo, l'application va la chercher en
+  /// lot, GET /messagerie/membres-photos, comme pour le mur.
+  final String? autreId;
   final String? autreNom;
   final String? autreMatricule;
   final String? autrePhoto;
@@ -384,6 +391,7 @@ class ConversationMessagerie {
     this.reponsesDesactivees = false,
     this.maSanction,
     this.sanctionJusqua,
+    this.autreId,
     this.autreNom,
     this.autreMatricule,
     this.autrePhoto,
@@ -412,6 +420,7 @@ class ConversationMessagerie {
           false,
       maSanction: json['ma_sanction'] as String?,
       sanctionJusqua: lireDate(json['sanction_jusqua']),
+      autreId: (json['autre'] is Map ? json['autre']['id'] : json['autre_id']) as String?,
       autreNom: (json['autre'] is Map ? json['autre']['nom'] : json['autre_nom']) as String?,
       autreMatricule: (json['autre'] is Map ? json['autre']['matricule'] : json['autre_matricule']) as String?,
       autrePhoto: (json['autre'] is Map ? json['autre']['photo'] : json['autre_photo']) as String?,
@@ -429,6 +438,7 @@ class ConversationMessagerie {
     bool? reponsesDesactivees,
     String? maSanction,
     DateTime? sanctionJusqua,
+    String? autreId,
     String? autreNom,
     String? autreMatricule,
     String? autrePhoto,
@@ -450,6 +460,7 @@ class ConversationMessagerie {
           reponsesDesactivees ?? this.reponsesDesactivees,
       maSanction: maSanction ?? this.maSanction,
       sanctionJusqua: sanctionJusqua ?? this.sanctionJusqua,
+      autreId: autreId ?? this.autreId,
       autreNom: autreNom ?? this.autreNom,
       autreMatricule: autreMatricule ?? this.autreMatricule,
       autrePhoto: autrePhoto ?? this.autrePhoto,
@@ -593,11 +604,18 @@ class MembreMessagerie {
   final String matricule;
   final String etablissement;
 
+  /// Photo de profil en data URL, 5 déc. 2026 : la recherche ne
+  /// la renvoie jamais, le service va la chercher en lot, GET
+  /// /messagerie/membres-photos, comme pour le mur. Null quand
+  /// le membre n'a pas de photo.
+  final String? photo;
+
   const MembreMessagerie({
     required this.id,
     required this.nomComplet,
     required this.matricule,
     required this.etablissement,
+    this.photo,
   });
 
   factory MembreMessagerie.fromJson(Map<String, dynamic> json) {
@@ -607,8 +625,17 @@ class MembreMessagerie {
           (json['nom_complet'] ?? json['nom'] ?? '').toString(),
       matricule: (json['matricule'] ?? '').toString(),
       etablissement: (json['etablissement'] ?? '').toString(),
+      photo: json['photo'] as String?,
     );
   }
+
+  MembreMessagerie withPhoto(String? photo) => MembreMessagerie(
+        id: id,
+        nomComplet: nomComplet,
+        matricule: matricule,
+        etablissement: etablissement,
+        photo: photo,
+      );
 }
 
 /// Un signalement, tel que renvoyé par le serveur. Le contexte
