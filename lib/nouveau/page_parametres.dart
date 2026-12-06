@@ -32,12 +32,12 @@
 // quand le serveur ne répond pas. La 2FA ne concerne
 // que les administrateurs, comme avant.
 //
-// Les lignes Sauvegarde et Appareils reprennent le texte
-// de la maquette mot pour mot, valeurs d'exemple
-// comprises (« Dernière sauvegarde aujourd'hui »,
-// « iPhone · Connexion active », « 1 actif ») : il n'y a
-// plus de sauvegarde ni de liste d'appareils derrière
-// elles. L'interrupteur « Nouvelle demande reçue » n'a
+// La ligne Appareils reprend le texte de la maquette mot
+// pour mot, valeurs d'exemple comprises (« iPhone ·
+// Connexion active », « 1 actif ») : il n'y a pas de liste
+// d'appareils derrière elle. La ligne Sauvegarde, elle,
+// est branchée depuis le 5 déc. 2026 : elle déclenche une
+// vraie sauvegarde et reflète sa dernière date. L'interrupteur « Nouvelle demande reçue » n'a
 // pas de type serveur, il est gardé sur l'appareil
 // ('notif_nouvelle_demande', éteint par défaut) et ne
 // filtre rien pour l'instant.
@@ -56,6 +56,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api.dart';
 import '../i18n.dart';
 import '../notif_settings.dart';
+import '../sauvegarde_app.dart';
 import '../text_size.dart';
 import 'grille.dart';
 import 'page_assistant.dart';
@@ -210,6 +211,13 @@ class _PageParametresState extends State<PageParametres> {
   /// serveur : gardé sur l'appareil, éteint par défaut.
   var _nouvelleDemande = false;
 
+  /// Sauvegarde de l'application, 5 déc. 2026 : dernière
+  /// sauvegarde faite sur cet appareil, null si aucune. La
+  /// ligne Sécurité déclenche une vraie sauvegarde et reflète
+  /// son état, au lieu du texte fixe de la maquette.
+  var _sauvegardeEnCours = false;
+  DateTime? _derniereSauvegarde;
+
   bool get _estAdmin =>
       api.role == 'admin_general' || api.role == 'admin_etablissement';
 
@@ -237,14 +245,149 @@ class _PageParametresState extends State<PageParametres> {
         } catch (_) {}
       }
       if (!mounted) return;
+      final derniereSauvegarde = await sauvegardeApp.derniereSauvegarde();
+      if (!mounted) return;
       setState(() {
         _actif2fa = actif2fa;
         _nouvelleDemande = nouvelleDemande;
+        _derniereSauvegarde = derniereSauvegarde;
       });
     } catch (_) {
       // Sans stockage local, les deux interrupteurs restent
       // éteints en mémoire.
     }
+  }
+
+  /// Sous-titre de la ligne Sauvegarde : état réel, dernière
+  /// sauvegarde faite sur cet appareil, jamais le texte fixe
+  /// de la maquette.
+  String _sousTitreSauvegarde() {
+    if (_sauvegardeEnCours) return tr('Sauvegarde en cours…');
+    final derniere = _derniereSauvegarde;
+    if (derniere == null) return tr('Aucune sauvegarde');
+    final maintenant = DateTime.now();
+    if (derniere.year == maintenant.year &&
+        derniere.month == maintenant.month &&
+        derniere.day == maintenant.day) {
+      return tr("Dernière sauvegarde aujourd'hui");
+    }
+    return '${tr('Dernière sauvegarde')} ${_dateCourte(derniere)}';
+  }
+
+  /// Pastille de la ligne Sauvegarde : verte Active quand une
+  /// sauvegarde existe, À configurer sinon, indicateur pendant
+  /// la sauvegarde.
+  Widget _finSauvegarde() {
+    if (_sauvegardeEnCours) {
+      return const SizedBox(
+        width: 20,
+        height: 20,
+        child: CircularProgressIndicator(strokeWidth: 2),
+      );
+    }
+    if (_derniereSauvegarde != null) {
+      return _EtiquetteMaquette.verte(tr('Active'));
+    }
+    return _EtiquetteMaquette.or(tr('À configurer'));
+  }
+
+  /// Date courte, jour mois année en français, mois jour année
+  /// en anglais.
+  String _dateCourte(DateTime date) {
+    if (isEn) return '${date.month}/${date.day}/${date.year}';
+    return '${date.day}/${date.month}/${date.year}';
+  }
+
+  /// Sauvegarde immédiate depuis la ligne Sécurité : mot de
+  /// passe d'abord, sans lui la sauvegarde refuse, puis compte
+  /// Google, puis envoi. L'état se reflète dans la ligne.
+  Future<void> _sauvegarderMaintenant() async {
+    if (_sauvegardeEnCours) return;
+    setState(() => _sauvegardeEnCours = true);
+    try {
+      if (!await sauvegardeApp.aUneCle()) {
+        if (!await _definirMotDePasseSauvegarde()) return;
+      }
+      if (await sauvegardeApp.compteLie() == null) {
+        if (await sauvegardeApp.lierCompte() == null) {
+          _dire(tr('La liaison du compte Google n’a pas abouti.'));
+          return;
+        }
+      }
+      final ok = await sauvegardeApp.sauvegarderMaintenant();
+      if (!mounted) return;
+      if (ok) {
+        _derniereSauvegarde = await sauvegardeApp.derniereSauvegarde();
+        _dire(tr('Sauvegarde terminée.'));
+      } else {
+        _dire(
+          tr('Sauvegarde impossible. Vérifiez votre connexion, puis réessayez.'),
+        );
+      }
+    } catch (_) {
+      _dire(
+        tr('Sauvegarde impossible. Vérifiez votre connexion, puis réessayez.'),
+      );
+    } finally {
+      if (mounted) setState(() => _sauvegardeEnCours = false);
+    }
+  }
+
+  /// Mot de passe de sauvegarde, 8 caractères minimum : sans
+  /// lui, aucune restauration sur un autre téléphone. Vrai
+  /// quand le mot de passe est enregistré.
+  Future<bool> _definirMotDePasseSauvegarde() async {
+    final controleur = TextEditingController();
+    final defini = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => _themeBoutonsLot(
+        ctx,
+        AlertDialog(
+          title: Text(tr('Mot de passe de sauvegarde')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tr('8 caractères minimum. Sans lui, aucune restauration sur un autre téléphone.'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controleur,
+                obscureText: true,
+                decoration: InputDecoration(
+                  labelText: tr('Mot de passe de sauvegarde'),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(tr('Annuler')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(tr('Définir le mot de passe')),
+            ),
+          ],
+        ),
+      ),
+    );
+    final motDePasse = controleur.text;
+    controleur.dispose();
+    if (defini != true || !mounted) return false;
+    if (motDePasse.length < SauvegardeApp.longueurMinMotDePasse) {
+      _dire(tr('Mot de passe trop court, 8 caractères minimum.'));
+      return false;
+    }
+    final ok = await sauvegardeApp.definirMotDePasse(motDePasse);
+    if (ok) {
+      _dire(tr('Mot de passe enregistré.'));
+      return true;
+    }
+    _dire(tr('Mot de passe impossible à enregistrer. Réessayez.'));
+    return false;
   }
 
   void _dire(String message) {
@@ -672,8 +815,9 @@ class _PageParametresState extends State<PageParametres> {
                 _LigneSecurite(
                   icone: Icons.shield_outlined,
                   titre: tr('Sauvegarde des données'),
-                  sousTitre: tr("Dernière sauvegarde aujourd'hui"),
-                  fin: _EtiquetteMaquette.verte(tr('Active')),
+                  sousTitre: _sousTitreSauvegarde(),
+                  fin: _finSauvegarde(),
+                  onTap: _sauvegardeEnCours ? null : _sauvegarderMaintenant,
                 ),
                 Divider(height: 1, color: _ligne(context)),
                 _LigneSecurite(
@@ -889,15 +1033,19 @@ class _LigneSecurite extends StatelessWidget {
     required this.titre,
     required this.sousTitre,
     required this.fin,
+    this.onTap,
   });
   final IconData icone;
   final String titre;
   final String sousTitre;
   final Widget fin;
 
+  /// Action au toucher, null pour une ligne fixe.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    final contenu = Padding(
       padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
       child: Row(
         children: [
@@ -940,6 +1088,8 @@ class _LigneSecurite extends StatelessWidget {
         ],
       ),
     );
+    if (onTap == null) return contenu;
+    return InkWell(onTap: onTap, child: contenu);
   }
 }
 
