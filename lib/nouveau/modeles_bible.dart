@@ -126,22 +126,46 @@ class FichePersonnage {
   final String priere;
 }
 
-/// Un verset à mémoriser, Louis Segond 1910.
+/// Un verset à mémoriser, Louis Segond 1910 en français,
+/// King James en anglais. Le thème est le nom FR du sujet.
 class VersetMemoriser {
-  const VersetMemoriser(this.reference, this.theme, this.texte);
+  const VersetMemoriser(this.reference, this.theme, this.texte,
+      {this.referenceEn = '', this.texteEn = ''});
   final String reference;
   final String theme;
   final String texte;
+  final String referenceEn;
+  final String texteEn;
+
+  /// Référence et texte selon la langue de l'application.
+  String referenceLangue(bool en) =>
+      en && referenceEn.isNotEmpty ? referenceEn : reference;
+  String texteLangue(bool en) =>
+      en && texteEn.isNotEmpty ? texteEn : texte;
 }
 
-/// Thèmes des versets à mémoriser, dans l'ordre de la maquette.
-const themesVersetsMemoriser = <String>[
-  'Foi',
-  'Courage',
-  'Paix',
-  'Prière',
-  'Confiance',
-  'Amour',
-  'Espérance',
-  'Repentance',
-];
+/// Un sujet de versets à mémoriser, modèle Bible Promise.
+class SujetVersets {
+  const SujetVersets(this.nomFr, this.nomEn, this.versets);
+  final String nomFr;
+  final String nomEn;
+  final List<VersetMemoriser> versets;
+
+  /// Nom selon la langue de l'application.
+  String nom(bool en) => en ? nomEn : nomFr;
+}
+
+/// Une section du parcours, de Genèse à Apocalypse.
+class SectionVersets {
+  const SectionVersets(
+      this.nomFr, this.nomEn, this.parcoursFr, this.parcoursEn, this.sujets);
+  final String nomFr;
+  final String nomEn;
+  final String parcoursFr;
+  final String parcoursEn;
+  final List<SujetVersets> sujets;
+
+  /// Nom et plage selon la langue de l'application.
+  String nom(bool en) => en ? nomEn : nomFr;
+  String parcours(bool en) => en ? parcoursEn : parcoursFr;
+}

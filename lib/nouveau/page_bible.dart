@@ -24,7 +24,7 @@ import '../i18n.dart';
 import '../littre.dart';
 import '../parcours_bible.dart';
 import 'donnees_personnages.dart';
-import 'donnees_versets_memoriser.dart';
+import 'donnees_versets_sujets.dart';
 import 'modeles_bible.dart';
 import 'palette.dart';
 import 'service_bible.dart';
@@ -88,13 +88,15 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   // et recherche locaux, progression en SharedPreferences,
   // jamais une écriture en base lors d'une lecture.
   String _filtrePerso = 'tous';
-  String _filtreVerset = 'tous';
   final _recherchePersoCtrl = TextEditingController();
   final _rechercheVersetCtrl = TextEditingController();
   Set<int> _sus = {};
   Set<int> _masques = {};
-  Set<int> _indices = {};
   bool _vedetteMasquee = false;
+  SujetVersets? _sujetVersetsOuvert;
+  // La page de sujet a son propre défilement : sans lui,
+  // elle reprend la position de la liste et s'ouvre décalée.
+  final _sujetScrollCtrl = ScrollController();
 
   ServiceBible get _svc => _service;
 
@@ -151,13 +153,13 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
     if (mounted) setState(() => _sus = suivants);
   }
 
-  /// Verset du jour : rotation sur les 18 versets, selon le
+  /// Verset du jour : rotation sur les 322 versets, selon le
   /// jour de l'année, même verset pour tous ce jour-là.
   VersetMemoriser get _versetDuJour {
     final maintenant = DateTime.now();
     final debut = DateTime(maintenant.year);
     final jour = maintenant.difference(debut).inDays;
-    return versetsMemoriser[jour % versetsMemoriser.length];
+    return tousVersetsMemoriser[jour % tousVersetsMemoriser.length];
   }
 
   /// Comparaison sans accents, comme la recherche Bible.
@@ -260,6 +262,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
     _dictCtrl.dispose();
     _recherchePersoCtrl.dispose();
     _rechercheVersetCtrl.dispose();
+    _sujetScrollCtrl.dispose();
     _svc.arreterAudio();
     super.dispose();
   }
@@ -271,6 +274,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
       _livre = null;
       _chapitre = null;
       _versetSelectionne = null;
+      _sujetVersetsOuvert = null;
     });
   }
 
@@ -563,7 +567,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                   onOuvrir: null),
             6 => _tuileGrille(LucideIcons.bookmark, tr('Versets à mémoriser'),
                   _Vue.versets,
-                  pastille: versetsMemoriser.length - _sus.length,
+                  pastille: tousVersetsMemoriser.length - _sus.length,
                   onOuvrir: null),
             _ => _tuileGrille(
                   LucideIcons.listOrdered, tr('Chapitres'), _Vue.chapitres,
@@ -1739,26 +1743,37 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   }
 
   // ---------- Versets à mémoriser, 5 déc. 2026 ----------
-  // Les 18 versets de la maquette, verset du jour en
-  // rotation, trois temps d'apprentissage : lire, masquer
-  // et réciter, premières lettres comme repère.
-
-  List<VersetMemoriser> get _versetsFiltres {
-    final q = _sansAccents(_rechercheVersetCtrl.text.trim());
-    return versetsMemoriser.where((v) {
-      if (_filtreVerset != 'tous' && v.theme != _filtreVerset) {
-        return false;
-      }
-      if (q.isEmpty) return true;
-      return _sansAccents('${v.reference} ${v.texte} ${v.theme}')
-          .contains(q);
-    }).toList();
-  }
+  // Modèle Bible Promise : 106 sujets en 9 sections, 322
+  // versets, textes Louis Segond 1910 et King James.
+  // Progression en SharedPreferences, jamais une écriture
+  // en base lors d'une lecture.
 
   Widget _versetsVue() {
-    final versets = _versetsFiltres;
+    final ouvert = _sujetVersetsOuvert;
+    if (ouvert != null) return _sujetVue(ouvert);
+    final en = isEn;
     final vedette = _versetDuJour;
-    final indexVedette = versetsMemoriser.indexOf(vedette);
+    final indexVedette = tousVersetsMemoriser.indexOf(vedette);
+    final q = _sansAccents(_rechercheVersetCtrl.text.trim());
+    bool garde(SujetVersets sujet) {
+      if (q.isEmpty) return true;
+      final cible = _sansAccents([
+        sujet.nomFr,
+        sujet.nomEn,
+        for (final v in sujet.versets)
+          '${v.reference} ${v.referenceEn} ${v.texte} ${v.texteEn}',
+      ].join(' '));
+      return cible.contains(q);
+    }
+
+    final sections = <({SectionVersets section, List<SujetVersets> sujets})>[];
+    for (final section in sectionsVersets) {
+      final sujets = section.sujets.where(garde).toList()
+        ..sort((a, b) =>
+            _sansAccents(a.nom(en)).compareTo(_sansAccents(b.nom(en))));
+      sections.add((section: section, sujets: sujets));
+    }
+    final vide = sections.every((e) => e.sujets.isEmpty);
     return Column(
       children: [
         _entete(titre: tr('Versets à mémoriser'), onRetour: _retourAccueil),
@@ -1766,13 +1781,6 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
-              Text(
-                tr('Des versets courts, choisis pour être appris par '
-                    'cœur. Lis le verset, masque le texte, récite le, '
-                    'puis marque le comme su quand tu le connais.'),
-                style: TextStyle(color: CouleursTheme.doux(context)),
-              ),
-              const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
@@ -1791,7 +1799,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                     const SizedBox(height: 10),
                     Opacity(
                       opacity: _vedetteMasquee ? 0.14 : 1,
-                      child: Text('« ${vedette.texte} »',
+                      child: Text('« ${vedette.texteLangue(en)} »',
                           style: const TextStyle(
                               fontSize: 23,
                               fontStyle: FontStyle.italic,
@@ -1799,7 +1807,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                               color: Colors.white)),
                     ),
                     const SizedBox(height: 10),
-                    Text(vedette.reference,
+                    Text(vedette.referenceLangue(en),
                         style: const TextStyle(
                             fontWeight: FontWeight.w700,
                             color: PaletteNouvelle.or)),
@@ -1831,16 +1839,6 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                         ),
                       ],
                     ),
-                    if (_vedetteMasquee)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 10),
-                        child: Text(
-                          tr('Récite le verset à voix haute, puis révèle '
-                              'le texte pour vérifier.'),
-                          style: const TextStyle(
-                              fontSize: 14, color: Color(0xFFE8EDF3)),
-                        ),
-                      ),
                   ],
                 ),
               ),
@@ -1862,7 +1860,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                             style: const TextStyle(
                                 fontSize: 15, fontWeight: FontWeight.w800)),
                         Text(
-                          '${_sus.length} ${tr('sur')} ${versetsMemoriser.length} ${tr('versets sus')}',
+                          '${_sus.length} ${tr('sur')} ${tousVersetsMemoriser.length} ${tr('versets sus')}',
                           style: TextStyle(
                               fontWeight: FontWeight.w800,
                               color: CouleursTheme.orTexte(context)),
@@ -1871,21 +1869,12 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                     ),
                     const SizedBox(height: 10),
                     LinearProgressIndicator(
-                      value: versetsMemoriser.isEmpty
+                      value: tousVersetsMemoriser.isEmpty
                           ? 0
-                          : _sus.length / versetsMemoriser.length,
+                          : _sus.length / tousVersetsMemoriser.length,
                       color: PaletteNouvelle.or,
                       backgroundColor: CouleursTheme.ligne(context),
                       minHeight: 9,
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      tr('Trois temps pour apprendre : lire, masquer et '
-                          'réciter, puis utiliser les premières lettres '
-                          'comme repère quand un mot échappe.'),
-                      style: TextStyle(
-                          fontSize: 13,
-                          color: CouleursTheme.doux(context)),
                     ),
                   ],
                 ),
@@ -1894,7 +1883,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
               TextField(
                 controller: _rechercheVersetCtrl,
                 decoration: InputDecoration(
-                  hintText: tr('Rechercher un verset ou un thème'),
+                  hintText: tr('Rechercher un sujet ou un verset'),
                   prefixIcon: Icon(LucideIcons.search,
                       color: CouleursTheme.doux(context)),
                   border: const OutlineInputBorder(),
@@ -1904,30 +1893,99 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                 onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _filtreChip(tr('Tous'), 'tous', _filtreVerset,
-                      (v) => setState(() => _filtreVerset = v)),
-                  for (final theme in themesVersetsMemoriser)
-                    _filtreChip(theme, theme, _filtreVerset,
-                        (v) => setState(() => _filtreVerset = v)),
-                ],
+              Text(
+                '${sujetsVersets.length} ${tr('sujets')} · '
+                '${tousVersetsMemoriser.length} ${tr('versets')}, '
+                '${tr('de Genèse à Apocalypse')}',
+                style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: CouleursTheme.doux(context)),
               ),
-              const SizedBox(height: 12),
-              if (versets.isEmpty)
+              const SizedBox(height: 4),
+              if (vide)
                 Center(
                   child: Padding(
                     padding: const EdgeInsets.all(24),
-                    child: Text(tr(
-                        'Aucun verset ne correspond à cette recherche.')),
+                    child: Text(tr('Aucun résultat.')),
                   ),
                 )
               else
-                for (final verset in versets)
-                  _carteVerset(
-                      verset, versetsMemoriser.indexOf(verset)),
+                for (final entree in sections)
+                  if (entree.sujets.isNotEmpty) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12, bottom: 8),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(entree.section.nom(en),
+                                style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800)),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(entree.section.parcours(en),
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  color: CouleursTheme.doux(context))),
+                        ],
+                      ),
+                    ),
+                    for (final sujet in entree.sujets)
+                      _ligneSujet(sujet),
+                  ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Une ligne de sujet : nom, nombre de versets, flèche.
+  /// Toucher la ligne ouvre les versets du sujet.
+  Widget _ligneSujet(SujetVersets sujet) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: CouleursTheme.carte(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: CouleursTheme.ligne(context)),
+      ),
+      child: ListTile(
+        title: Text(sujet.nom(isEn),
+            style: const TextStyle(fontWeight: FontWeight.w700)),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('${sujet.versets.length} ${tr('versets')}',
+                style: TextStyle(color: CouleursTheme.doux(context))),
+            const SizedBox(width: 6),
+            Icon(LucideIcons.chevronRight,
+                color: CouleursTheme.doux(context)),
+          ],
+        ),
+        onTap: () => setState(() => _sujetVersetsOuvert = sujet),
+      ),
+    );
+  }
+
+  /// Les versets d'un sujet, cartes seules, retour vers
+  /// la liste des sections.
+  Widget _sujetVue(SujetVersets sujet) {
+    return Column(
+      children: [
+        _entete(
+            titre: sujet.nom(isEn),
+            onRetour: () =>
+                setState(() => _sujetVersetsOuvert = null)),
+        Expanded(
+          child: ListView(
+            controller: _sujetScrollCtrl,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            children: [
+              for (final verset in sujet.versets)
+                _carteVerset(
+                    verset, tousVersetsMemoriser.indexOf(verset)),
             ],
           ),
         ),
@@ -1936,9 +1994,9 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   }
 
   Widget _carteVerset(VersetMemoriser verset, int index) {
+    final en = isEn;
     final su = _sus.contains(index);
     final masque = _masques.contains(index);
-    final indice = _indices.contains(index);
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
@@ -1957,10 +2015,9 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
           Wrap(
             spacing: 8,
             children: [
-              Text(verset.reference,
+              Text(verset.referenceLangue(en),
                   style: const TextStyle(
                       fontSize: 15, fontWeight: FontWeight.w800)),
-              _pastille(verset.theme),
               if (su) _pastille(tr('Su')),
             ],
           ),
@@ -1968,7 +2025,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
           Opacity(
             opacity: masque ? 0.14 : 1,
             child: Text(
-              indice ? _premieresLettres(verset.texte) : verset.texte,
+              verset.texteLangue(en),
               style: TextStyle(
                   fontSize: 20,
                   fontStyle: FontStyle.italic,
@@ -1976,23 +2033,6 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                   color: CouleursTheme.encre(context)),
             ),
           ),
-          if (indice)
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: CouleursTheme.fondDoux(context),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  tr('Repère : ne garde que la première lettre de '
-                      'chaque mot pour retrouver le texte.'),
-                  style: TextStyle(
-                      fontSize: 14, color: CouleursTheme.encre(context)),
-                ),
-              ),
-            ),
           const SizedBox(height: 14),
           Wrap(
             spacing: 8,
@@ -2004,7 +2044,6 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                     _masques.remove(index);
                   } else {
                     _masques.add(index);
-                    _indices.remove(index);
                   }
                 }),
                 style: FilledButton.styleFrom(
@@ -2014,19 +2053,6 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                 child: Text(masque
                     ? tr('Révéler le texte')
                     : tr('Masquer et réciter')),
-              ),
-              OutlinedButton(
-                onPressed: () => setState(() {
-                  if (indice) {
-                    _indices.remove(index);
-                  } else {
-                    _indices.add(index);
-                    _masques.remove(index);
-                  }
-                }),
-                child: Text(indice
-                    ? tr('Masquer l\u2019indice')
-                    : tr('Premières lettres')),
               ),
               OutlinedButton(
                 onPressed: () => _basculerSu(index),
@@ -2039,15 +2065,5 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
         ],
       ),
     );
-  }
-
-  /// Premières lettres de chaque mot, séparées par des
-  /// espaces, comme l'indice de la maquette.
-  String _premieresLettres(String texte) {
-    return texte
-        .split(' ')
-        .where((mot) => mot.isNotEmpty)
-        .map((mot) => mot[0])
-        .join(' ');
   }
 }
