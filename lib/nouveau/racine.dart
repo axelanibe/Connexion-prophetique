@@ -15,6 +15,7 @@ import '../appel_en_cours.dart';
 import '../app_models.dart';
 import '../audio.dart';
 import '../bible.dart';
+import '../creation_story.dart';
 import '../i18n.dart';
 import '../models.dart';
 import '../push_notifications.dart';
@@ -790,13 +791,16 @@ class _RacineNouvelleState extends State<RacineNouvelle>
             ),
           );
         },
-        onOuvrirJournal: () => _ouvrirDestination(DestinationNouvelle.journal),
-        onOuvrirChapitre: (livre, chapitre) {
-          setState(() {
-            _bibleLivre = livre;
-            _bibleChapitre = chapitre;
-          });
-          _allerOnglet(1);
+        onPartagerEnStory: ({required versetTexte, required versetReference}) {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => CreationStoryPage(
+                client: api,
+                versetTexteInitial: versetTexte,
+                versetReferenceInitial: versetReference,
+              ),
+            ),
+          );
         },
       ),
       aide: const PageAideContact(),

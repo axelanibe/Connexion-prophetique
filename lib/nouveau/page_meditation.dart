@@ -1,15 +1,16 @@
 // Page Méditation, salve 28 nov. 2026 : remplace l'état neutre.
 // La carte du jour (méditation du jour, rotation de 7 jours,
-// verset lu dans la Bible embarquée, jamais inventé), le plan
-// de lecture 365 jours avec la lecture du jour, et le journal :
-// les boutons ouvrent le journal prérempli, comme dans
-// l'ancienne version, révélation ou message. Aucune écriture
-// serveur, jours lus et journal en stockage local seulement.
+// verset lu dans la Bible embarquée, jamais inventé). Révision 2,
+// 5 déc. 2026 : une seule rangée de trois boutons, Écouter,
+// Partager, Noter, le plan de lecture et « Ouvrir mon journal »
+// sont retirés, ils existent déjà par leurs propres entrées
+// ailleurs. Le partage ouvre une feuille de choix, partage
+// système ou story. Aucune écriture serveur, journal en
+// stockage local seulement.
 import 'package:flutter/material.dart';
 
 import '../bible.dart';
 import '../meditation_journal.dart';
-import '../parcours_bible.dart';
 import 'palette.dart';
 import 'service_bible.dart';
 import '../i18n.dart';
@@ -19,8 +20,7 @@ class PageMeditation extends StatefulWidget {
     super.key,
     required this.serviceBible,
     required this.onNoter,
-    required this.onOuvrirJournal,
-    required this.onOuvrirChapitre,
+    required this.onPartagerEnStory,
   });
   final ServiceBible serviceBible;
 
@@ -30,11 +30,12 @@ class PageMeditation extends StatefulWidget {
     Map<String, dynamic>? prefill,
   }) onNoter;
 
-  /// Ouvre le journal, sans préremplissage.
-  final VoidCallback onOuvrirJournal;
-
-  /// Ouvre un chapitre dans la Bible, depuis le plan.
-  final void Function(int livre, int chapitre) onOuvrirChapitre;
+  /// Ouvre la création de story préremplie avec le verset
+  /// de la méditation du jour.
+  final void Function({
+    required String versetTexte,
+    required String versetReference,
+  }) onPartagerEnStory;
 
   @override
   State<PageMeditation> createState() => _PageMeditationState();
@@ -42,7 +43,6 @@ class PageMeditation extends StatefulWidget {
 
 class _PageMeditationState extends State<PageMeditation> {
   var _charge = false;
-  var _joursLus = <int>{};
   var _ecoute = false;
 
   DailyMeditation get _meditation => dailyMeditation();
@@ -55,56 +55,8 @@ class _PageMeditationState extends State<PageMeditation> {
 
   Future<void> _charger() async {
     await widget.serviceBible.charger();
-    final lus = await widget.serviceBible.joursLusPlan();
     if (!mounted) return;
-    setState(() {
-      _joursLus = lus;
-      _charge = true;
-    });
-  }
-
-  int get _jourAnnee {
-    final maintenant = DateTime.now();
-    final jour =
-        maintenant.difference(DateTime(maintenant.year, 1, 1)).inDays + 1;
-    return jour.clamp(1, nbJoursPlanAnnuel);
-  }
-
-  Future<void> _basculerJour() async {
-    await widget.serviceBible.basculerJourPlan(_jourAnnee);
-    final lus = await widget.serviceBible.joursLusPlan();
-    if (mounted) setState(() => _joursLus = lus);
-  }
-
-  void _ouvrirPlan() {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => Scaffold(
-          backgroundColor: PaletteNouvelle.papier,
-          appBar: AppBar(
-            title: Text(
-              tr('Plan de lecture'),
-              style: TextStyle(color: PaletteNouvelle.bleuNuit),
-            ),
-            backgroundColor: Colors.white,
-            foregroundColor: PaletteNouvelle.bleuNuit,
-          ),
-          body: ParcoursBiblePage(
-            lang: 'fr',
-            joursLus: _joursLus,
-            onBasculerJour: (jour) async {
-              await widget.serviceBible.basculerJourPlan(jour);
-              final lus = await widget.serviceBible.joursLusPlan();
-              if (mounted) setState(() => _joursLus = lus);
-            },
-            onOuvrirChapitre: (livre, chapitre) {
-              Navigator.of(context).pop();
-              widget.onOuvrirChapitre(livre, chapitre);
-            },
-          ),
-        ),
-      ),
-    );
+    setState(() => _charge = true);
   }
 
   Future<void> _ecouter() async {
@@ -120,6 +72,47 @@ class _PageMeditationState extends State<PageMeditation> {
     if (mounted) setState(() => _ecoute = false);
   }
 
+  /// Feuille de choix du partage : partage système, comme
+  /// aujourd'hui, ou story, qui ouvre la création de story
+  /// préremplie avec le verset du jour. Pas de bouton séparé.
+  Future<void> _choisirPartage(
+    DailyMeditation med,
+    String texteVerset,
+    String reference,
+  ) async {
+    final choix = await showModalBottomSheet<String>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.share_outlined),
+              title: Text(tr('Partager')),
+              onTap: () => Navigator.of(c).pop('systeme'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.auto_stories_outlined),
+              title: Text(tr('Partager en story')),
+              onTap: () => Navigator.of(c).pop('story'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choix == null || !mounted) return;
+    if (choix == 'systeme') {
+      await widget.serviceBible.partager(
+        meditationShareText(med, texteVerset, reference),
+      );
+      return;
+    }
+    widget.onPartagerEnStory(
+      versetTexte: texteVerset,
+      versetReference: reference,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_charge) {
@@ -131,16 +124,6 @@ class _PageMeditationState extends State<PageMeditation> {
             '';
     final reference =
         '${widget.serviceBible.nomLivre('fr', med.book)} ${med.chapter}:${med.verse}';
-    final livres = widget.serviceBible.livres('fr');
-    final chapitresParLivre =
-        livres.map((l) => l.chapters.length).toList();
-    final jours = joursPlanAnnuel(chapitresParLivre);
-    final nomsLivres =
-        livres.map((l) => l.name).toList();
-    final lectureJour = _jourAnnee <= jours.length
-        ? jours[_jourAnnee - 1]
-        : const <(int, int)>[];
-    final luAujourdhui = _joursLus.contains(_jourAnnee);
     return ListView(
       padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
       children: [
@@ -269,155 +252,58 @@ class _PageMeditationState extends State<PageMeditation> {
                 const SizedBox(height: 4),
                 Text(med.step, style: const TextStyle(height: 1.5)),
                 const SizedBox(height: 16),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    FilledButton.icon(
-                      onPressed: _ecouter,
-                      icon: Icon(
-                        _ecoute ? Icons.stop_outlined : Icons.play_arrow_outlined,
+                SizedBox(
+                  height: 48,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: _ecouter,
+                          icon: Icon(
+                            _ecoute
+                                ? Icons.stop_outlined
+                                : Icons.play_arrow_outlined,
+                          ),
+                          label: Text(
+                            _ecoute ? tr('Arrêter') : tr('Écouter'),
+                          ),
+                        ),
                       ),
-                      label: Text(_ecoute ? tr('Arrêter') : tr('Écouter')),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => widget.serviceBible.partager(
-                        meditationShareText(med, texteVerset, reference),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _choisirPartage(
+                            med,
+                            texteVerset,
+                            reference,
+                          ),
+                          icon: const Icon(Icons.share_outlined),
+                          label: Text(tr('Partager')),
+                        ),
                       ),
-                      icon: const Icon(Icons.share_outlined),
-                      label: Text(tr('Partager')),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: () => widget.onNoter(
-                        onglet: 2,
-                        prefill: {
-                          'type': tr('Révélation'),
-                          'titre': 'Suite à $reference',
-                          'description': '',
-                          'horizon': tr('Court terme'),
-                          'statut': tr('En attente'),
-                          'confirme': '',
-                        },
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => widget.onNoter(
+                            onglet: 2,
+                            prefill: {
+                              'type': tr('Révélation'),
+                              'titre': 'Suite à $reference',
+                              'description': '',
+                              'horizon': tr('Court terme'),
+                              'statut': tr('En attente'),
+                              'confirme': '',
+                            },
+                          ),
+                          icon: const Icon(Icons.lightbulb_outlined),
+                          label: Text(tr('Noter')),
+                        ),
                       ),
-                      icon: const Icon(Icons.lightbulb_outlined),
-                      label: Text(tr('Noter une révélation')),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => widget.onNoter(
-                        onglet: 3,
-                        prefill: {
-                          'titre': 'Message : ${med.title}',
-                          'public': '',
-                          'duree': '',
-                          'theme': reference,
-                          'accroche': med.reflection,
-                          'points': '',
-                          'illustration': '',
-                          'conclusion': '',
-                          'lien': '',
-                        },
-                      ),
-                      icon: const Icon(Icons.edit_outlined),
-                      label: Text(tr('Préparer un message')),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          tr('Plan de lecture'),
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-            color: PaletteNouvelle.bleuNuit,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Card(
-          color: Colors.white,
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Jour $_jourAnnee sur $nbJoursPlanAnnuel',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: PaletteNouvelle.bleuNuit,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  libelleJourPlanAnnuel(lectureJour, nomsLivres),
-                  style: const TextStyle(fontSize: 15),
-                ),
-                const SizedBox(height: 12),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: _joursLus.length / nbJoursPlanAnnuel,
-                    minHeight: 8,
-                    backgroundColor: Colors.black12,
-                    valueColor: const AlwaysStoppedAnimation(
-                      PaletteNouvelle.or,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${_joursLus.length} / $nbJoursPlanAnnuel jours lus',
-                  style: const TextStyle(color: Colors.black54, fontSize: 13),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _basculerJour,
-                        icon: Icon(
-                          luAujourdhui
-                              ? Icons.check_circle_outlined
-                              : Icons.check_outlined,
-                        ),
-                        label: Text(
-                          luAujourdhui ? tr('Jour lu') : tr('Marquer lu'),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _ouvrirPlan,
-                        icon: const Icon(Icons.calendar_month_outlined),
-                        label: Text(tr('Voir tout le plan')),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        SizedBox(
-          width: double.infinity,
-          height: 52,
-          child: FilledButton.icon(
-            onPressed: widget.onOuvrirJournal,
-            icon: const Icon(Icons.book_outlined),
-            label: Text(tr('Ouvrir mon journal')),
           ),
         ),
       ],
