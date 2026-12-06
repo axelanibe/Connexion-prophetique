@@ -132,6 +132,18 @@ test('câblage : route POST /auth/google avec vérification tokeninfo', () => {
   assert.ok(serveur.includes('GOOGLE_CLIENT_ID'), 'client par variable, jamais en dur');
 });
 
+test('câblage : le gestionnaire d’erreurs laisse passer le 502 Google', () => {
+  assert.ok(
+    serveur.includes('err.statusCode && err.statusCode >= 400 ? err.statusCode : 500'),
+    '502 et 503 explicites passent, le reste devient 500',
+  );
+  assert.ok(!serveur.includes('err.statusCode < 500'), 'plus de conversion 502 en 500');
+  assert.ok(
+    serveur.includes("throw httpError(502, 'Vérification Google impossible pour le moment.')"),
+    '502 prévu sur échec de vérification Google',
+  );
+});
+
 test('câblage : colonne google_sub par migration de démarrage, schema.sql intact', () => {
   assert.ok(
     serveur.includes('ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS google_sub text'),
