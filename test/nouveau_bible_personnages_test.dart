@@ -117,7 +117,7 @@ Future<void> _monter(WidgetTester tester) async {
 /// scrollUntilVisible ne convient pas ici : le TextField contient
 /// son propre Scrollable, le choix par défaut est ambigu.
 Future<void> _defilerJusqua(WidgetTester tester, Finder cible,
-    {bool derniereListe = false}) async {
+    {bool derniereListe = false, int tours = 40}) async {
   final liste = derniereListe
       ? find.byType(ListView).last
       : find.byType(ListView).first;
@@ -129,7 +129,7 @@ Future<void> _defilerJusqua(WidgetTester tester, Finder cible,
     return y > 0 && y < hauteur - 20;
   }
 
-  for (var i = 0; i < 40 && !visible(); i++) {
+  for (var i = 0; i < tours && !visible(); i++) {
     await tester.drag(liste, const Offset(0, -300));
     await tester.pump();
   }
@@ -203,7 +203,7 @@ void main() {
       await tester.tap(find.text('Personnages').first);
       await tester.pumpAndSettle();
       expect(find.text('Noé'), findsOneWidget);
-      expect(find.text('20'), findsOneWidget);
+      expect(find.text('98'), findsOneWidget);
       await _defilerJusqua(tester, find.text('Jean'));
       expect(find.text('Jean'), findsOneWidget);
     });
@@ -267,6 +267,56 @@ void main() {
           derniereListe: true);
       expect(find.text('Son œuvre'), findsOneWidget);
       expect(find.text('Ce que le récit retient'), findsNothing);
+    });
+
+    testWidgets('les volumes 1 à 5 s\u2019affichent avec leurs plages',
+        (tester) async {
+      await _monter(tester);
+      await tester.tap(find.text('Personnages').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Volume 1'), findsOneWidget);
+      expect(find.text('Noé à Jean'), findsOneWidget);
+      await _defilerJusqua(tester, find.text('Volume 2'));
+      expect(find.text('Volume 2'), findsOneWidget);
+      expect(find.text('Bath-Schéba à Éhud et Shamgar'), findsOneWidget);
+      await _defilerJusqua(tester, find.text('Volume 5'), tours: 120);
+      expect(find.text('Volume 5'), findsOneWidget);
+      expect(find.text('Jotham à Amazia et Achaz'), findsOneWidget);
+    });
+
+    testWidgets('la fiche Bath-Schéba a 3 leçons et pas de plan',
+        (tester) async {
+      await _monter(tester);
+      await tester.tap(find.text('Personnages').first);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byType(TextField).first, 'bath-scheba');
+      await tester.pump();
+      await tester.tap(find.text('Bath-Schéba').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Son nom'), findsOneWidget);
+      await _defilerJusqua(tester, find.text('3 leçons'),
+          derniereListe: true);
+      expect(find.text('3 leçons'), findsOneWidget);
+      expect(find.text('Plan de lecture, 7 jours'), findsNothing);
+      expect(find.text('Ce que le récit retient'), findsNothing);
+    });
+
+    testWidgets('la fiche Tobit est marquée deutérocanonique',
+        (tester) async {
+      await _monter(tester);
+      await tester.tap(find.text('Personnages').first);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'tobit');
+      await tester.pump();
+      expect(find.text('Livre deutérocanonique'), findsOneWidget);
+      await tester.tap(find.text('Tobit et Tobie').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Livre deutérocanonique'), findsWidgets);
+      await _defilerJusqua(tester, find.text('Verset à mémoriser'),
+          derniereListe: true);
+      expect(find.text('Verset hors des 66 livres.'), findsOneWidget);
+      expect(find.text('Tobie 13:6'), findsOneWidget);
     });
   });
 
