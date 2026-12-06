@@ -1,6 +1,7 @@
 import 'dart:html' as html;
 import 'dart:ui_web' as ui_web;
 import 'package:flutter/material.dart';
+import 'i18n.dart';
 import 'link_embed.dart';
 // Bleu nuit de la charte, sans import de main.dart pour eviter un cycle.
 
@@ -75,7 +76,7 @@ class _LinkViewPageState extends State<LinkViewPage> {
                     const SizedBox(height: 16),
                     FilledButton(
                       onPressed: _ouvrirExterne,
-                      child: const Text('Ouvrir dans le navigateur'),
+                      child: Text(tr('Ouvrir dans le navigateur')),
                     ),
                   ],
                 ),

@@ -142,11 +142,11 @@ class DailyVerseNotifications {
   // un seul canal, le carillon, son et vibration, importance
   // haute, visibilité publique. Le minuteur de prière et les
   // paiements ne l'utilisent pas, ils gardent le son par défaut.
-  static const NotificationDetails detailsCarillon = NotificationDetails(
+  static NotificationDetails get detailsCarillon => NotificationDetails(
     android: AndroidNotificationDetails(
       canalCarillon,
-      'Verset du jour',
-      channelDescription: 'Verset du jour et rappels, carillon doux',
+      tr('Verset du jour'),
+      channelDescription: tr('Verset du jour et rappels, carillon doux'),
       importance: Importance.high,
       priority: Priority.high,
       playSound: true,
@@ -391,10 +391,10 @@ class DailyVerseNotifications {
     try {
       await init();
       if (!await permissionGranted()) return false;
-      const details = NotificationDetails(
+      final details = NotificationDetails(
         android: AndroidNotificationDetails(
           'paiements',
-          'Paiements à valider',
+          tr('Paiements à valider'),
           importance: Importance.high,
           priority: Priority.high,
         ),
@@ -431,7 +431,7 @@ class DailyVerseNotifications {
       // Carte 105 : verset de 7 h sur le canal carillon, son
       // propre approuvé par Axel, au lieu du canal _son de la
       // carte 100, qui sonnait avec le son par défaut du téléphone.
-      const details = detailsCarillon;
+      final details = detailsCarillon;
       for (var i = 0; i < 7; i++) {
         final date = day.add(Duration(days: i));
         final ref = BibleService.instance.dailyVerse(lang, date: date);
@@ -494,7 +494,7 @@ class DailyVerseNotifications {
       await _plugin.cancel(3000);
       // Carte 105 : anniversaire sur le canal carillon, comme le
       // verset de 7 h, au lieu du canal _son de la carte 100.
-      const details = detailsCarillon;
+      final details = detailsCarillon;
       final label = BibleService.instance.label(lang, 18, 118, 24);
       await _plugin.zonedSchedule(
         3000,
@@ -532,7 +532,7 @@ class DailyVerseNotifications {
       }
       // Carte 105 : cotisation sur le canal carillon, comme le
       // verset de 7 h, au lieu du canal _son de la carte 100.
-      const details = detailsCarillon;
+      final details = detailsCarillon;
       final now = DateTime.now();
       var day = DateTime(now.year, now.month, now.day, 7);
       if (!day.isAfter(now)) day = day.add(const Duration(days: 1));
@@ -590,6 +590,16 @@ class DailyVerseNotifications {
     'Un moment de prière ce matin pour confier ta journée à Dieu.',
   ];
 
+  static const _priereMessagesEn = [
+    'Did you pray this morning?',
+    'Take 5 minutes to pray before starting your day.',
+    'Entrust your day to the Lord before going out.',
+    'Start your day with prayer, even for a few minutes.',
+    'Did you take a moment to pray today?',
+    'Pray first, then start your day.',
+    'A moment of prayer this morning to entrust your day to God.',
+  ];
+
   DateTime _prochainJour(int heure) {
     final now = DateTime.now();
     var day = DateTime(now.year, now.month, now.day, heure);
@@ -606,7 +616,7 @@ class DailyVerseNotifications {
       }
       // Carte 105 : prière du matin sur le canal carillon, comme
       // le verset de 7 h, au lieu du canal _son de la carte 100.
-      const details = detailsCarillon;
+      final details = detailsCarillon;
       final start = _prochainJour(6).add(const Duration(minutes: 30));
       for (var i = 0; i < 7; i++) {
         final date = start.add(Duration(days: i));
@@ -614,7 +624,9 @@ class DailyVerseNotifications {
         // avance de 1 chaque jour, donc jamais le même message
         // deux jours de suite, et la semaine couvre les 7 messages.
         final dayOfYear = DateTime(date.year, date.month, date.day).difference(DateTime(date.year, 1, 1)).inDays;
-        final message = _priereMessagesFr[(date.year * 366 + dayOfYear) % 7];
+        final messages =
+            lang == 'en' ? _priereMessagesEn : _priereMessagesFr;
+        final message = messages[(date.year * 366 + dayOfYear) % 7];
         await _plugin.zonedSchedule(
           4000 + i,
           lang == 'en' ? 'Morning prayer' : 'Prière du matin',
@@ -677,7 +689,7 @@ class DailyVerseNotifications {
       }
       // Carte 105 : défi de prière sur le canal carillon, comme
       // le verset de 7 h, avec le son propre approuvé par Axel.
-      const details = detailsCarillon;
+      final details = detailsCarillon;
       for (var i = 0; i < 7; i++) {
         final date = debutJour.add(Duration(days: i));
         if (!date.isAfter(now)) continue;
@@ -753,7 +765,7 @@ class DailyVerseNotifications {
       }
       // Carte 105 : Bible non lue sur le canal carillon, comme
       // le verset de 7 h, au lieu du canal _son de la carte 100.
-      const details = detailsCarillon;
+      final details = detailsCarillon;
       for (var i = 0; i < 7; i++) {
         final date = start.add(Duration(days: i));
         await _plugin.zonedSchedule(
@@ -813,11 +825,11 @@ class DailyVerseNotifications {
   // pour pouvoir l'annuler seul en cas de pause ou de remise à zéro.
   static const int _timerNotifId = 2000;
 
-  NotificationDetails _timerDetails() => const NotificationDetails(
+  NotificationDetails _timerDetails() => NotificationDetails(
         android: AndroidNotificationDetails(
           'minuteur_priere',
-          'Minuteur de prière',
-          channelDescription: 'Sonnerie de fin du minuteur de prière',
+          tr('Minuteur de prière'),
+          channelDescription: tr('Sonnerie de fin du minuteur de prière'),
           importance: Importance.max,
           priority: Priority.high,
           playSound: true,

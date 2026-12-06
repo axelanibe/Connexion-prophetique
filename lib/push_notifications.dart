@@ -56,6 +56,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'i18n.dart';
 import 'appel_en_cours.dart';
 import 'choix_sons.dart';
 import 'notif_settings.dart';
@@ -293,8 +294,8 @@ Future<void> recreerCanalNotifications() async {
     await android.createNotificationChannel(
       AndroidNotificationChannel(
         'push_connexion',
-        'Notifications poussées',
-        description: 'Notifications poussées de CONNEXION PROPHÉTIQUE',
+        tr('Notifications poussées'),
+        description: tr('Notifications poussées de CONNEXION PROPHÉTIQUE'),
         importance: Importance.high,
         playSound: reglagesAppareil.sonNotifications,
         enableVibration: reglagesAppareil.vibration,
@@ -562,9 +563,9 @@ class PushNotifications {
           ?.createNotificationChannel(
             AndroidNotificationChannel(
               'push_connexion',
-              'Notifications poussées',
+              tr('Notifications poussées'),
               description:
-                  'Notifications poussées de CONNEXION PROPHÉTIQUE',
+                  tr('Notifications poussées de CONNEXION PROPHÉTIQUE'),
               importance: Importance.high,
               playSound: reglagesAppareil.sonNotifications,
               enableVibration: reglagesAppareil.vibration,

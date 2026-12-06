@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'link_embed.dart';
 import 'responsive.dart';
+import 'i18n.dart';
 // Bleu nuit de la charte, sans import de main.dart pour eviter un cycle.
 
 /// Lecture d'un lien dans l'application, sur telephone : la video
@@ -97,15 +98,15 @@ class _LinkViewPageState extends State<LinkViewPage> {
                     ),
                     const SizedBox(height: 16),
                     if (_openFailed) ...[
-                      const Text(
-                        'L’ouverture a échoué. Réessayez.',
+                      Text(
+                        tr('L’ouverture a échoué. Réessayez.'),
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 16),
                     ],
                     FilledButton(
                       onPressed: _openExternally,
-                      child: const Text('Ouvrir dans le navigateur'),
+                      child: Text(tr('Ouvrir dans le navigateur')),
                     ),
                   ],
                 ),

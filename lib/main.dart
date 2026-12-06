@@ -2350,7 +2350,7 @@ class _PresentationApresInscriptionPageState extends State<PresentationApresInsc
                           width: double.infinity,
                           decoration: BoxDecoration(color: Cp.gold, borderRadius: BorderRadius.circular(20)),
                           padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: const Center(child: Text('Donner par Wave', style: TextStyle(color: Cp.navy, fontSize: 11, fontWeight: FontWeight.w800))),
+                          child: Center(child: Text(tr('Donner par Wave'), style: TextStyle(color: Cp.navy, fontSize: 11, fontWeight: FontWeight.w800))),
                         ),
                       ]),
                       titre: tr('Donner'),
@@ -3862,7 +3862,7 @@ class _ProfilePageState extends State<ProfilePage> {
       ],
       const SizedBox(height: Cp.s1),
       Text(
-        'En ligne seulement : sans connexion, aucun compte n’est créé et aucune reconnexion serveur n’est possible. Vos contenus déjà chargés restent consultables hors ligne.',
+        tr('En ligne seulement : sans connexion, aucun compte n’est créé et aucune reconnexion serveur n’est possible. Vos contenus déjà chargés restent consultables hors ligne.'),
         style: Theme.of(context).textTheme.bodyMedium,
       ),
     ]);
