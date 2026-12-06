@@ -1,6 +1,6 @@
 // Tests Personnages et Versets à mémoriser, 5 déc. 2026.
 // Données : les 20 fiches viennent des études fournies, les
-// 18 versets de la maquette validée, textes Louis Segond 1910.
+// versets à mémoriser sont testés dans versets_sujets_test.dart.
 // Le faux service reprend le contrat de la tranche T6.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,8 +9,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:connexion_prophetique/bible.dart';
 import 'package:connexion_prophetique/littre.dart';
 import 'package:connexion_prophetique/nouveau/donnees_personnages.dart';
-import 'package:connexion_prophetique/nouveau/donnees_versets_memoriser.dart';
-import 'package:connexion_prophetique/nouveau/modeles_bible.dart';
 import 'package:connexion_prophetique/nouveau/page_bible.dart';
 import 'package:connexion_prophetique/nouveau/service_bible.dart';
 
@@ -195,32 +193,6 @@ void main() {
     });
   });
 
-  group('Données versets à mémoriser', () {
-    test('18 versets, 8 thèmes, textes Louis Segond', () {
-      expect(versetsMemoriser.length, 18);
-      expect(versetsMemoriser.map((v) => v.theme).toSet(),
-          themesVersetsMemoriser.toSet());
-      for (final verset in versetsMemoriser) {
-        expect(verset.reference, isNotEmpty);
-        expect(verset.texte, isNotEmpty);
-      }
-      expect(versetsMemoriser.first.reference, 'Psaume 23, 1');
-      expect(versetsMemoriser.first.texte,
-          "L'Éternel est mon berger : je ne manque de rien.");
-      expect(
-          versetsMemoriser
-              .where((v) => v.theme == 'Amour')
-              .map((v) => v.reference)
-              .toList(),
-          ['1 Jean 4, 19', 'Jean 13, 34']);
-      expect(
-          versetsMemoriser
-              .where((v) => v.theme == 'Repentance')
-              .map((v) => v.reference)
-              .toList(),
-          ['Psaume 51, 12', '1 Jean 1, 9']);
-    });
-  });
 
   group('Page Bible, Personnages', () {
     testWidgets('les deux tuiles ouvrent les deux rubriques',
@@ -298,57 +270,4 @@ void main() {
     });
   });
 
-  group('Page Bible, Versets à mémoriser', () {
-    testWidgets('verset du jour, progression et masquage',
-        (tester) async {
-      await _monter(tester);
-      await tester.tap(find.text('Versets à mémoriser').first);
-      await tester.pumpAndSettle();
-      expect(find.textContaining('Verset du jour'), findsOneWidget);
-      expect(find.text('0 sur 18 versets sus'), findsOneWidget);
-      expect(find.text('Masquer et réciter'), findsWidgets);
-      await tester.tap(find.text('Masquer et réciter').first);
-      await tester.pump();
-      expect(find.text('Révéler le texte'), findsWidgets);
-    });
-
-    testWidgets('premières lettres et Je le connais persistent',
-        (tester) async {
-      await _monter(tester);
-      await tester.tap(find.text('Versets à mémoriser').first);
-      await tester.pumpAndSettle();
-      await _defilerJusqua(tester, find.text('Premières lettres'));
-      await tester.tap(find.text('Premières lettres').first);
-      await tester.pump();
-      expect(find.text('Masquer l\u2019indice'), findsWidgets);
-      await tester.tap(find.text('Je le connais').first);
-      await tester.pumpAndSettle();
-      for (var i = 0;
-          i < 20 &&
-              find.text('1 sur 18 versets sus').evaluate().isEmpty;
-          i++) {
-        await tester.drag(
-            find.byType(ListView).first, const Offset(0, 300));
-        await tester.pump();
-      }
-      expect(find.text('1 sur 18 versets sus'), findsOneWidget);
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getStringList('nouveau_bible_versets_sus'),
-          isNotEmpty);
-    });
-
-    testWidgets('filtre Amour ne garde que deux versets',
-        (tester) async {
-      await _monter(tester);
-      await tester.tap(find.text('Versets à mémoriser').first);
-      await tester.pumpAndSettle();
-      await _defilerJusqua(tester, find.widgetWithText(ChoiceChip, 'Amour'));
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Amour'));
-      await tester.pump();
-      expect(find.text('1 Jean 4, 19'), findsOneWidget);
-      await _defilerJusqua(tester, find.text('Jean 13, 34'));
-      expect(find.text('Jean 13, 34'), findsOneWidget);
-      expect(find.text('Psaume 23, 1'), findsNothing);
-    });
-  });
 }
