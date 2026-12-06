@@ -18,6 +18,7 @@ import 'package:connexion_prophetique/nouveau/modeles_t9.dart';
 import 'package:connexion_prophetique/nouveau/page_a_propos.dart';
 import 'package:connexion_prophetique/nouveau/page_chronogramme.dart';
 import 'package:connexion_prophetique/nouveau/page_espace_admin.dart';
+import 'package:connexion_prophetique/nouveau/page_espace_structure_nouveau.dart';
 import 'package:connexion_prophetique/nouveau/page_etablissements.dart';
 import 'package:connexion_prophetique/nouveau/page_structure.dart';
 import 'package:connexion_prophetique/nouveau/service_t14.dart';
@@ -1048,7 +1049,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: PageEspaceStructure(
+            body: PageEspaceStructureNouveau(
               service: FauxServiceT9(),
               serviceT18: FauxServiceT18(),
               serviceCompta: FauxServiceCompta(),
@@ -1202,8 +1203,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('activités et enseignement du jour affichés',
-        (tester) async {
+    testWidgets('activités et enseignement du jour affichés', (tester) async {
       final service = FauxServiceT18()
         ..ficheEtablissement = const FicheEtablissement(
           etablissement: EtablissementAdmin(
@@ -1242,8 +1242,7 @@ void main() {
       expect(find.text('Programme à venir'), findsOneWidget);
     });
 
-    testWidgets('états vides quand le serveur ne renvoie rien',
-        (tester) async {
+    testWidgets('états vides quand le serveur ne renvoie rien', (tester) async {
       await pomperFiche(tester);
       expect(find.text('Activités'), findsOneWidget);
       expect(
@@ -1272,7 +1271,7 @@ void main() {
                   onPressed: () {
                     Navigator.of(context).push(
                       MaterialPageRoute(
-                        builder: (_) => PageEspaceStructure(
+                        builder: (_) => PageEspaceStructureNouveau(
                           service: FauxServiceT9(),
                           serviceT18: FauxServiceT18(),
                           serviceCompta: FauxServiceCompta(),
@@ -1304,7 +1303,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: PageEspaceStructure(
+            body: PageEspaceStructureNouveau(
               service: FauxServiceT9(),
               serviceT18: FauxServiceT18(),
               serviceCompta: FauxServiceCompta(),

@@ -14,6 +14,7 @@ import 'package:connexion_prophetique/nouveau/modeles_t14.dart';
 import 'package:connexion_prophetique/nouveau/modeles_t18.dart';
 import 'package:connexion_prophetique/nouveau/page_assistant.dart';
 import 'package:connexion_prophetique/nouveau/page_espace_admin.dart';
+import 'package:connexion_prophetique/nouveau/page_espace_structure_nouveau.dart';
 import 'package:connexion_prophetique/nouveau/page_structure.dart';
 
 import 'faux_compta.dart';
@@ -58,7 +59,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: PageEspaceStructure(
+            body: PageEspaceStructureNouveau(
               service: FauxServiceT9(),
               serviceT18: serviceT18 ?? FauxServiceT18(),
               serviceCompta: serviceCompta ?? FauxServiceCompta(),
@@ -295,8 +296,7 @@ void main() {
       expect(find.text('Offrande du culte'), findsOneWidget);
       await tester.enterText(
         find.byWidgetPredicate(
-          (w) =>
-              w is TextField && w.decoration?.labelText == 'Montant (FCFA)',
+          (w) => w is TextField && w.decoration?.labelText == 'Montant (FCFA)',
         ),
         '5000',
       );
@@ -500,7 +500,7 @@ void main() {
                   onPressed: () {
                     Navigator.of(context).push(
                       MaterialPageRoute(
-                        builder: (_) => PageEspaceStructure(
+                        builder: (_) => PageEspaceStructureNouveau(
                           service: FauxServiceT9(),
                           serviceT18: FauxServiceT18(),
                           serviceCompta: FauxServiceCompta(),
@@ -533,8 +533,7 @@ void main() {
 
   group('Matrice, lecture et extraction', () {
     test('CSV : point-virgule, guillemets, lignes vides ignorées', () {
-      const texte =
-          'Nom;Note\n"Awa; Test";"14,5"\n\nKofi Test;12\n';
+      const texte = 'Nom;Note\n"Awa; Test";"14,5"\n\nKofi Test;12\n';
       final matrice = lireMatriceCsv(texte);
       expect(matrice.entetes, ['Nom', 'Note']);
       expect(matrice.lignes, [
@@ -595,7 +594,9 @@ void main() {
       expect(suggererNiveau(matrice), '2nde');
       expect(
         suggererNiveau(
-          const MatriceLue(entetes: ['Nom'], lignes: [
+          const MatriceLue(entetes: [
+            'Nom'
+          ], lignes: [
             ['Awa Test'],
           ]),
         ),
@@ -696,8 +697,7 @@ void main() {
       expect(find.byType(BoutonAssistantEntete), findsOneWidget);
     });
 
-    testWidgets('toucher le bouton ouvre la feuille Assistant',
-        (tester) async {
+    testWidgets('toucher le bouton ouvre la feuille Assistant', (tester) async {
       await telephone(tester);
       await tester.pumpWidget(
         const MaterialApp(
@@ -919,7 +919,8 @@ void main() {
       expect(find.text('Publier une actualité'), findsOneWidget);
     });
 
-    testWidgets('Modifier rouvre Publier prérempli, Enregistrer les modifications',
+    testWidgets(
+        'Modifier rouvre Publier prérempli, Enregistrer les modifications',
         (tester) async {
       await pomperActualites(tester, serviceActualites());
       await tester.tap(find.text('Modifier'));
@@ -1016,8 +1017,7 @@ void main() {
       expect(find.textContaining('Modifié le'), findsNothing);
     });
 
-    testWidgets('Publier un brouillon : Actualité publiée.',
-        (tester) async {
+    testWidgets('Publier un brouillon : Actualité publiée.', (tester) async {
       await pomperPublier(tester, serviceBrouillons());
       await ouvrirBrouillons(tester);
       await tester.tap(find.widgetWithText(OutlinedButton, 'Publier'));
@@ -1252,8 +1252,7 @@ void main() {
       expect(find.text('Tableau de bord'), findsNothing);
     });
 
-    testWidgets('bouton Scanner visible sur les 3 onglets',
-        (tester) async {
+    testWidgets('bouton Scanner visible sur les 3 onglets', (tester) async {
       await pomperCompta(tester, serviceCompta());
       expect(
         find.text('Scanner un QR · Paiement espèces'),
@@ -1271,6 +1270,69 @@ void main() {
         find.text('Scanner un QR · Paiement espèces'),
         findsOneWidget,
       );
+    });
+  });
+
+  group('Ancien Espace structure, porte de la gestion', () {
+    Future<void> pomperAncien(WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await telephone(tester);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PageEspaceStructure(
+              service: FauxServiceT9(),
+              serviceT18: FauxServiceT18(),
+              onOuvrirCamps: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('grille des 6 chiffres et 4 sections', (tester) async {
+      await pomperAncien(tester);
+      // Les 6 chiffres du faux service T18.
+      expect(find.text('Membres inscrits'), findsOneWidget);
+      expect(find.text('Présences ce mois'), findsOneWidget);
+      expect(find.text('Cotisations, FCFA'), findsOneWidget);
+      expect(find.text('Inscriptions au camp'), findsOneWidget);
+      expect(find.text('Demandes en attente'), findsOneWidget);
+      expect(find.text('Établissements'), findsOneWidget);
+      // Les 4 sections, maquette 5 déc. 2026.
+      await voir(tester, 'Quotidien');
+      await voir(tester, 'Gouvernance et réglages');
+      await voir(tester, 'Demandes de prière à suivre');
+      await voir(tester, 'Membres');
+      await voir(tester, 'Gérer les membres');
+      await voir(tester, 'Toutes les cartes');
+      await voir(tester, 'Fiches imprimables');
+      // Pas la nouvelle page : ni son Tableau de bord, ni ses
+      // onglets, ni son Accès rapide.
+      expect(find.text('Tableau de bord'), findsNothing);
+      expect(find.text('Solde de la structure'), findsNothing);
+      expect(find.text('Accès rapide'), findsNothing);
+      expect(find.text('Bureau'), findsNothing);
+      expect(find.text('Finances'), findsNothing);
+      expect(find.text('Scolarité'), findsNothing);
+    });
+
+    testWidgets('Membres sans service T14 : message, pas de page',
+        (tester) async {
+      await pomperAncien(tester);
+      await voir(tester, 'Gérer les membres');
+      await tester.tap(find.text('Gérer les membres').first);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Gérer les membres n’est pas disponible.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('en destination : pas de double barre', (tester) async {
+      await pomperAncien(tester);
+      expect(find.byType(AppBar), findsNothing);
     });
   });
 }

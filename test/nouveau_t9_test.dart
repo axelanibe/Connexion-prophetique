@@ -20,6 +20,7 @@ import 'package:connexion_prophetique/nouveau/page_documents.dart';
 import 'package:connexion_prophetique/nouveau/page_fonctions.dart';
 import 'package:connexion_prophetique/nouveau/page_galerie.dart';
 import 'package:connexion_prophetique/nouveau/page_opportunite.dart';
+import 'package:connexion_prophetique/nouveau/page_espace_structure_nouveau.dart';
 import 'package:connexion_prophetique/nouveau/page_structure.dart';
 import 'package:connexion_prophetique/nouveau/page_suivi.dart';
 import 'package:connexion_prophetique/nouveau/palette.dart';
@@ -527,7 +528,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: PageEspaceStructure(
+          body: PageEspaceStructureNouveau(
             service: service,
             serviceCompta: FauxServiceCompta(),
           ),
