@@ -24,6 +24,7 @@ import {
 
 // ── Requête de la liste ──────────────────────────────────────
 test('liste : autre participant joint, nom et matricule, jamais de photo base64', () => {
+  assert.match(SQL_CONVERSATIONS_LISTE, /a\.id AS autre_id/);
   assert.match(SQL_CONVERSATIONS_LISTE, /a\.nom_complet AS autre_nom/);
   assert.match(SQL_CONVERSATIONS_LISTE, /a\.matricule AS autre_matricule/);
   assert.doesNotMatch(SQL_CONVERSATIONS_LISTE, /photo_donnees/);
@@ -57,18 +58,19 @@ test('autreParticipantDeLigne : directe avec autre membre connu, photo toujours 
   assert.deepEqual(
     autreParticipantDeLigne({
       type: 'directe',
+      autre_id: '11111111-2222-3333-4444-555555555555',
       autre_nom: 'MARIE DUPONT',
       autre_matricule: 'CP-MD-2527',
       autre_photo: 'data:image/jpeg;base64,xxx',
     }),
-    { nom: 'MARIE DUPONT', matricule: 'CP-MD-2527', photo: null },
+    { id: '11111111-2222-3333-4444-555555555555', nom: 'MARIE DUPONT', matricule: 'CP-MD-2527', photo: null },
   );
 });
 
 test('autreParticipantDeLigne : directe sans photo, photo nulle', () => {
   assert.deepEqual(
-    autreParticipantDeLigne({ type: 'directe', autre_nom: 'MARIE DUPONT', autre_matricule: 'CP-MD-2527', autre_photo: null }),
-    { nom: 'MARIE DUPONT', matricule: 'CP-MD-2527', photo: null },
+    autreParticipantDeLigne({ type: 'directe', autre_id: '11111111-2222-3333-4444-555555555555', autre_nom: 'MARIE DUPONT', autre_matricule: 'CP-MD-2527', autre_photo: null }),
+    { id: '11111111-2222-3333-4444-555555555555', nom: 'MARIE DUPONT', matricule: 'CP-MD-2527', photo: null },
   );
 });
 
@@ -102,13 +104,15 @@ test('formaterConversationListe : objet autre pour une directe, colonnes plates 
     created_at: '2026-11-16T10:00:00.000Z',
     last_message_at: '2026-11-16T10:00:00.000Z',
     replies_disabled: false,
+    autre_id: '11111111-2222-3333-4444-555555555555',
     autre_nom: 'MARIE DUPONT',
     autre_matricule: 'CP-MD-2527',
     autre_photo: null,
   });
   assert.equal(formatee.id, 'c1');
   assert.equal(formatee.type, 'directe');
-  assert.deepEqual(formatee.autre, { nom: 'MARIE DUPONT', matricule: 'CP-MD-2527', photo: null });
+  assert.deepEqual(formatee.autre, { id: '11111111-2222-3333-4444-555555555555', nom: 'MARIE DUPONT', matricule: 'CP-MD-2527', photo: null });
+  assert.equal('autre_id' in formatee, false);
   assert.equal('autre_nom' in formatee, false);
   assert.equal('autre_matricule' in formatee, false);
   assert.equal('autre_photo' in formatee, false);
