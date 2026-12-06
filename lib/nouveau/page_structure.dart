@@ -1116,10 +1116,6 @@ class _PageEspaceStructureState extends State<PageEspaceStructure> {
       iconeWidget: _iconeEntree(titre),
       titre: tr(titre),
       sousTitre: tr(sousTitre),
-      // 6 déc. 2026 : Gérer les membres est le seul accès
-      // Membres, il se détache en bleu nuit à écriture
-      // blanche, les autres lignes gardent le fond clair.
-      surligne: titre == 'Gérer les membres',
       onTap: () {
         if (page != null) {
           _ouvrir(page);
@@ -1584,7 +1580,6 @@ class _LigneStructure extends StatelessWidget {
     required this.titre,
     this.sousTitre = '',
     this.onTap,
-    this.surligne = false,
   });
   final IconData icone;
 
@@ -1596,10 +1591,6 @@ class _LigneStructure extends StatelessWidget {
   /// Sous-titre, vide pour les lignes Membres.
   final String sousTitre;
   final VoidCallback? onTap;
-
-  /// Ligne détachée : fond bleu nuit, écriture blanche,
-  /// 6 déc. 2026, Gérer les membres, seul accès Membres.
-  final bool surligne;
 
   @override
   Widget build(BuildContext context) {
@@ -1634,9 +1625,7 @@ class _LigneStructure extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 14.7,
                     fontWeight: FontWeight.w700,
-                    color: surligne
-                        ? Colors.white
-                        : CouleursTheme.encre(context),
+                    color: CouleursTheme.encre(context),
                   ),
                 ),
                 if (sousTitre.isNotEmpty) ...[
@@ -1645,9 +1634,7 @@ class _LigneStructure extends StatelessWidget {
                     sousTitre,
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: surligne
-                          ? const Color(0xFFC7D2E4)
-                          : CouleursTheme.doux(context),
+                      color: CouleursTheme.doux(context),
                     ),
                   ),
                 ],
@@ -1657,28 +1644,15 @@ class _LigneStructure extends StatelessWidget {
           Icon(
             Icons.chevron_right,
             size: 20,
-            color: surligne ? Colors.white : const Color(0xFF8FA3BC),
+            color: const Color(0xFF8FA3BC),
           ),
         ],
       ),
     );
-    if (!surligne) {
-      return InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: contenu,
-      );
-    }
-    return Container(
-      decoration: BoxDecoration(
-        color: PaletteNouvelle.bleuNuit,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: contenu,
-      ),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: contenu,
     );
   }
 }
@@ -1782,12 +1756,9 @@ class _PageGererMembresState extends State<PageGererMembres> {
               runSpacing: 8,
               alignment: WrapAlignment.end,
               children: [
-                // 6 déc. 2026 : les cartes et les fiches vivent
-                // ici, elles se détachent en bleu nuit à
-                // écriture blanche, comme la tuile Gérer les
-                // membres. FilledButton prend le bleu nuit du
-                // thème du lot, Exporter et Imprimer restent
-                // en contour or.
+                // 6 déc. 2026 : les quatre boutons vivent ici,
+                // tous en bleu nuit à écriture blanche.
+                // FilledButton prend le bleu nuit du thème.
                 FilledButton.icon(
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute(
@@ -1799,7 +1770,7 @@ class _PageGererMembresState extends State<PageGererMembres> {
                   icon: const Icon(Icons.badge_outlined),
                   label: Text(tr('Toutes les cartes')),
                 ),
-                OutlinedButton.icon(
+                FilledButton.icon(
                   onPressed: _exporterFiches,
                   icon: const Icon(Icons.file_download_outlined),
                   label: Text(tr('Exporter les fiches')),
@@ -1815,7 +1786,7 @@ class _PageGererMembresState extends State<PageGererMembres> {
                   icon: const Icon(Icons.print_outlined),
                   label: Text(tr('Fiches imprimables')),
                 ),
-                OutlinedButton.icon(
+                FilledButton.icon(
                   onPressed: _occupe ? null : _imprimer,
                   icon: const Icon(Icons.print_outlined),
                   label:
