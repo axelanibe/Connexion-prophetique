@@ -2700,10 +2700,12 @@ const Map<String, String> _en = {
   'Voir': 'View',
   'Ouvrir file': 'Open queue',
   'Refusés 72h': 'Refused · 72h',
-  'Scanner un QR · Paiement espèces': 'Scan a QR · Cash payment',
-  'Encaissements & Dons': 'Receipts & Donations',
-  'Opérations & Trésorerie': 'Operations & Cash',
-  'États & Journal': 'Statements & Journal',
+  // 6 déc. 2026 : libellés retirés avec le bouton QR pleine
+  // largeur, les anciens onglets et la carte objectif.
+  // Comptabilité, 6 déc. 2026 : onglets raccourcis, zone QR.
+  'Encaissements': 'Receipts',
+  'États': 'Statements',
+  'Créer un objectif de don': 'Create a donation goal',
   'Flux financier': 'Cash flow',
   'sur': 'of',
   'Historique complet & Export CSV': 'Full history & CSV export',
@@ -2732,7 +2734,6 @@ const Map<String, String> _en = {
   'Rôles & Audit': 'Roles & Audit',
   'Traçabilité des validations et clôtures':
       'Validation and closing traceability',
-  'Aucun objectif de don.': 'No donation goal yet.',
   'Tout valider': 'Validate all',
   'Valider ce paiement': 'Validate this payment',
   'Refuser ce paiement': 'Refuse this payment',
