@@ -2056,6 +2056,10 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
               ),
               OutlinedButton(
                 onPressed: () => _basculerSu(index),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: CouleursTheme.encre(context),
+                  side: BorderSide(color: CouleursTheme.ligne(context)),
+                ),
                 child: Text(su
                     ? tr('Marquer à revoir')
                     : tr('Je le connais')),
