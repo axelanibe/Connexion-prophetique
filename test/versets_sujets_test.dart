@@ -372,5 +372,28 @@ void main() {
       expect(find.textContaining('For God so loved the world'),
           findsOneWidget);
     });
+
+    testWidgets('mode noir, Je le connais lisible sur la carte sombre',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(MaterialApp(
+        theme: ThemeData.dark(),
+        home: Scaffold(body: PageBibleNouvelle(service: _FauxServiceBible())),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Versets à mémoriser').first);
+      await tester.pumpAndSettle();
+      await _defilerJusqua(tester, find.text('Amour'));
+      await tester.tap(find.text('Amour').first);
+      await tester.pumpAndSettle();
+      final bouton = tester.widget<OutlinedButton>(find
+          .widgetWithText(OutlinedButton, 'Je le connais')
+          .first);
+      final avant =
+          bouton.style!.foregroundColor!.resolve(<WidgetState>{})!;
+      expect(avant.computeLuminance(), greaterThan(0.5));
+      final bord = bouton.style!.side!.resolve(<WidgetState>{})!;
+      expect(bord.color, const Color(0xFF24384E));
+    });
   });
 }
