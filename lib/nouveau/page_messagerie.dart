@@ -24,6 +24,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app_models.dart';
 import '../messagerie.dart';
+import 'avatar_membre.dart';
 import 'modeles_messagerie.dart';
 import 'page_conversation_messagerie.dart';
 import 'palette.dart';
@@ -441,6 +442,10 @@ class _PageMessagerieState extends State<PageMessagerie> {
                           : _VoletAppels(
                               appels: _appels,
                               monMembreId: _monMembreId,
+                              photosParConversation: {
+                                for (final c in _conversations)
+                                  c.id: c.autrePhoto,
+                              },
                               initiales: _initiales,
                               dateCourte: _dateCourte,
                               onRappeler: _rappeler,
@@ -682,16 +687,10 @@ class _VoletDiscussions extends StatelessWidget {
                         Stack(
                           clipBehavior: Clip.none,
                           children: [
-                            CircleAvatar(
-                              radius: 24,
-                              backgroundColor: PaletteNouvelle.bleuNuit,
-                              child: Text(
-                                initiales(nom),
-                                style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w800),
-                              ),
-                            ),
+                            AvatarPhoto(nom,
+                                photoDataUrl: c.autrePhoto,
+                                initiales: initiales(nom),
+                                radius: 24),
                             Positioned(
                               right: 0,
                               bottom: 0,
@@ -777,14 +776,18 @@ class _LigneConversation extends StatelessWidget {
         leading: Stack(
           clipBehavior: Clip.none,
           children: [
-            CircleAvatar(
-              backgroundColor: conversation.estDiscussionStructure
-                  ? PaletteNouvelle.or
-                  : PaletteNouvelle.bleuNuit,
-              child: Text(initiales,
-                  style: const TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.w800)),
-            ),
+            conversation.estDiscussionStructure
+                ? CircleAvatar(
+                    backgroundColor: PaletteNouvelle.or,
+                    child: Text(initiales,
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800)),
+                  )
+                : AvatarPhoto(nom,
+                    photoDataUrl: conversation.autrePhoto,
+                    initiales: initiales,
+                    radius: 20),
             if (enLigne)
               Positioned(
                 right: 0,
@@ -887,12 +890,18 @@ class _VoletAppels extends StatelessWidget {
   const _VoletAppels({
     required this.appels,
     required this.monMembreId,
+    required this.photosParConversation,
     required this.initiales,
     required this.dateCourte,
     required this.onRappeler,
   });
   final List<AppelMessagerie> appels;
   final String? monMembreId;
+
+  /// Photo de l'autre membre par identifiant de conversation,
+  /// 5 déc. 2026 : l'historique ne renvoie pas la photo, elle
+  /// vient de la liste des conversations, déjà enrichie en lot.
+  final Map<String, String?> photosParConversation;
   final String Function(String) initiales;
   final String Function(DateTime?) dateCourte;
   final ValueChanged<AppelMessagerie> onRappeler;
@@ -942,12 +951,10 @@ class _VoletAppels extends StatelessWidget {
             side: BorderSide(color: CouleursTheme.ligne(context)),
           ),
           child: ListTile(
-            leading: CircleAvatar(
-              backgroundColor: PaletteNouvelle.bleuNuit,
-              child: Text(initiales(nom),
-                  style: const TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.w800)),
-            ),
+            leading: AvatarPhoto(nom,
+                photoDataUrl: photosParConversation[appel.conversationId],
+                initiales: initiales(nom),
+                radius: 20),
             title: Text(
               nom,
               maxLines: 1,
@@ -1156,6 +1163,8 @@ class _FeuilleMembresState extends State<_FeuilleMembres> {
               children: [
                 for (final m in _resultats)
                   ListTile(
+                    leading: AvatarPhoto(m.nomComplet,
+                        photoDataUrl: m.photo, radius: 20),
                     title: Text(m.nomComplet),
                     subtitle: m.matricule.isNotEmpty
                         ? Text(m.matricule)

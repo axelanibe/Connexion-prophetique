@@ -14,6 +14,40 @@ class ServiceMessagerieApi implements ServiceMessagerie {
   ServiceMessagerieApi(this._api);
   final ApiClient _api;
 
+  /// Photos des membres en échange, par identifiant, 5 déc. 2026 :
+  /// un seul appel en lot par page, mise en cache, même règle que
+  /// le mur. Jamais de photo dans une liste.
+  final _photosParMembreId = <String, String>{};
+
+  /// Photos manquantes, en un seul appel en lot. Les identifiants
+  /// déjà en cache ne repartent pas.
+  Future<Map<String, String>> chargerPhotosMembres(
+      List<String> ids) async {
+    final manquants = ids
+        .where((id) => id.isNotEmpty && !_photosParMembreId.containsKey(id))
+        .toSet()
+        .toList();
+    if (manquants.isNotEmpty) {
+      try {
+        final data = await _api.fetchPhotosMembresMessagerie(manquants);
+        final liste = data['photos'];
+        if (liste is List) {
+          for (final ligne in liste.whereType<Map<String, dynamic>>()) {
+            final id = (ligne['membre_id'] ?? '').toString();
+            final photo = ligne['photo'] as String?;
+            if (id.isNotEmpty && photo != null && photo.isNotEmpty) {
+              _photosParMembreId[id] = photo;
+            }
+          }
+        }
+      } catch (_) {}
+    }
+    return {
+      for (final id in ids)
+        if (_photosParMembreId.containsKey(id)) id: _photosParMembreId[id]!,
+    };
+  }
+
   @override
   Future<String?> monMembreId() async {
     try {
@@ -59,8 +93,22 @@ class ServiceMessagerieApi implements ServiceMessagerie {
         enrichies.add(conversation);
       }
     }
-    lecture.recalculerNonLus(enrichies);
-    return enrichies;
+    // Photos des autres membres, en un seul appel en lot, 5 déc.
+    // 2026 : la liste ne renvoie jamais la photo, elle se va
+    // chercher ici, par identifiant, comme pour le mur.
+    final ids = <String>{
+      for (final c in enrichies)
+        if (c.type == 'directe' && (c.autreId ?? '').isNotEmpty)
+          c.autreId!,
+    }.toList();
+    final photos = await chargerPhotosMembres(ids);
+    final avecPhotos = enrichies
+        .map((c) => c.type == 'directe' && photos.containsKey(c.autreId)
+            ? c.copyWith(autrePhoto: photos[c.autreId])
+            : c)
+        .toList();
+    lecture.recalculerNonLus(avecPhotos);
+    return avecPhotos;
   }
 
   @override
@@ -152,7 +200,14 @@ class ServiceMessagerieApi implements ServiceMessagerie {
   @override
   Future<List<MembreMessagerie>> rechercherMembres(String q) async {
     final liste = await _api.fetchMembresMessagerie(q: q);
-    return liste.map(MembreMessagerie.fromJson).toList();
+    final membres = liste.map(MembreMessagerie.fromJson).toList();
+    final photos = await chargerPhotosMembres(
+      membres.map((m) => m.id).toList(),
+    );
+    return [
+      for (final m in membres)
+        photos.containsKey(m.id) ? m.withPhoto(photos[m.id]) : m,
+    ];
   }
 
   @override

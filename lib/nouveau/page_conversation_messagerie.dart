@@ -19,6 +19,7 @@ import '../app_models.dart';
 import '../appels.dart';
 import '../magnetophone.dart';
 import '../messagerie.dart' hide motifsSignalement;
+import 'avatar_membre.dart';
 import 'modeles_connexion.dart';
 import 'modeles_messagerie.dart';
 import 'palette.dart';
@@ -475,17 +476,10 @@ class _PageConversationMessagerieState
             Stack(
               clipBehavior: Clip.none,
               children: [
-                CircleAvatar(
-                  radius: 18,
-                  backgroundColor: PaletteNouvelle.bleuNuit,
-                  child: Text(
-                    _initiales(widget.titre),
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800),
-                  ),
-                ),
+                AvatarPhoto(widget.titre,
+                    photoDataUrl: conversation.autrePhoto,
+                    initiales: _initiales(widget.titre),
+                    radius: 18),
                 if (_enLigne)
                   Positioned(
                     right: 0,
