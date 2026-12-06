@@ -3,15 +3,21 @@
 // sans serveur ni réseau. La galerie de l'appareil a été
 // retirée le 3 déc. 2026, correctif Play Console : le choix
 // se fait par le sélecteur système, sans accès large.
-import 'dart:typed_data';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
 import 'package:connexion_prophetique/api.dart';
+import 'package:connexion_prophetique/bible.dart';
 import 'package:connexion_prophetique/creation_story.dart';
+import 'package:connexion_prophetique/littre.dart';
 import 'package:connexion_prophetique/magnetophone.dart';
+import 'package:connexion_prophetique/nouveau/page_meditation.dart';
+import 'package:connexion_prophetique/nouveau/service_bible.dart';
 import 'package:connexion_prophetique/stories.dart';
 
 class _ClientPublieFaux extends ApiClient {
@@ -118,6 +124,112 @@ class _EnregistreurEchec implements EnregistreurAudio {
 
   @override
   Future<void> liberer() async {}
+}
+
+/// Bible de test, même modèle que chatbox_intelligent_test :
+/// assets/bible.json vient du JSON ci-dessous, le reste des
+/// actifs vient du dossier de test, pour ne pas casser les
+/// polices des tests d'écran. Trois livres, avec le vrai texte
+/// Louis Segond et King James pour Jean 3:16 et Psaume 23:1.
+String _bibleTestJson() {
+  final livresFr = [
+    {
+      'name': 'Genèse',
+      'chapters': [
+        [
+          'Au commencement, Dieu créa le ciel et la terre.',
+          'Et la terre était informe et vide.',
+        ],
+      ],
+    },
+    {
+      'name': 'Jean',
+      'chapters': [
+        ['Verset de test Jean 1:1.'],
+        ['Verset de test Jean 2:1.'],
+        [
+          for (var v = 1; v <= 15; v++) 'Verset de test Jean 3:$v.',
+          'Car Dieu a tant aimé le monde qu’il a donné son Fils unique, afin que quiconque croit en lui ne périsse point, mais qu’il ait la vie éternelle.',
+        ],
+      ],
+    },
+    {
+      'name': 'Psaumes',
+      'chapters': [
+        for (var c = 1; c <= 22; c++) ['Verset de test Psaumes $c:1.'],
+        ['L’Éternel est mon berger: je ne manquerai de rien.'],
+      ],
+    },
+  ];
+  final livresEn = [
+    {
+      'name': 'Genesis',
+      'chapters': [
+        [
+          'In the beginning God created the heaven and the earth.',
+          'And the earth was without form, and void.',
+        ],
+      ],
+    },
+    {
+      'name': 'John',
+      'chapters': [
+        ['Test verse John 1:1.'],
+        ['Test verse John 2:1.'],
+        [
+          for (var v = 1; v <= 15; v++) 'Test verse John 3:$v.',
+          'For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.',
+        ],
+      ],
+    },
+    {
+      'name': 'Psalms',
+      'chapters': [
+        for (var c = 1; c <= 22; c++) ['Test verse Psalms $c:1.'],
+        ['The LORD is my shepherd; I shall not want.'],
+      ],
+    },
+  ];
+  return jsonEncode({
+    'fr': {'books': livresFr},
+    'en': {'books': livresEn},
+  });
+}
+
+/// Bible de test, même modèle que chatbox_intelligent_test.
+/// rootBundle met en cache le futur de loadString par clé : un
+/// futur terminé dans la zone fictive d'un test ne se réveille
+/// pas dans celle du test suivant, donc le deuxième test qui
+/// charge la même Bible se bloque pour toujours sans jamais
+/// rappeler le gestionnaire. On vide ce cache pour recharger
+/// à neuf dans ce test.
+Future<void> _installerBibleTest() async {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  BibleService.instance.resetForTest();
+  rootBundle.evict('assets/bible.json');
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMessageHandler('flutter/assets', (ByteData? message) async {
+    if (message == null) return null;
+    final cle = utf8.decode(message.buffer.asUint8List());
+    if (cle == 'assets/bible.json') {
+      return ByteData.sublistView(utf8.encode(_bibleTestJson()));
+    }
+    final reel = File('build/unit_test_assets/$cle');
+    if (reel.existsSync()) {
+      return ByteData.sublistView(reel.readAsBytesSync());
+    }
+    return null;
+  });
+  await BibleService.instance.load();
+}
+
+/// Pompe par pas fixes : le minuteur de 400 ms du remplissage
+/// automatique et le chargement de la Bible se font par
+/// microtâches, pumpAndSettle n'est pas nécessaire.
+Future<void> _pomper(WidgetTester tester) async {
+  for (var i = 0; i < 20; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
 }
 
 void main() {
@@ -399,6 +511,7 @@ void main() {
     });
 
     testWidgets('verset : texte et référence envoyés à la publication', (tester) async {
+      await _installerBibleTest();
       final client = _ClientPublieFaux();
       await tester.pumpWidget(
         MaterialApp(
@@ -411,13 +524,18 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Texte'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('+ Référence'));
+      await tester.tap(find.text('+ Verset'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'Texte du verset'), 'L’Éternel est mon berger, je ne manque de rien.');
       await tester.enterText(find.widgetWithText(TextField, 'Référence'), 'Psaume 23, 1');
+      await _pomper(tester);
+      final champVerset = tester.widget<TextField>(
+        find.widgetWithText(TextField, 'Texte du verset'),
+      );
+      expect(champVerset.controller?.text,
+          'L’Éternel est mon berger: je ne manquerai de rien.');
       await tester.tap(find.text('Enregistrer'));
       await tester.pumpAndSettle();
-      expect(find.text('Psaume 23, 1'), findsOneWidget);
+      expect(find.text('Verset : Psaumes 23:1'), findsOneWidget);
       await tester.enterText(find.byType(TextField).first, 'Shalom à tous');
       await tester.pumpAndSettle();
       await tester.runAsync(() async {
@@ -426,11 +544,12 @@ void main() {
       });
       await tester.pumpAndSettle();
       expect(client.appels, 1);
-      expect(client.dernierVersetTexte, 'L’Éternel est mon berger, je ne manque de rien.');
-      expect(client.dernierVersetReference, 'Psaume 23, 1');
+      expect(client.dernierVersetTexte, 'L’Éternel est mon berger: je ne manquerai de rien.');
+      expect(client.dernierVersetReference, 'Psaumes 23:1');
     });
 
     testWidgets('segment Verset : publie une image PNG du verset', (tester) async {
+      await _installerBibleTest();
       final client = _ClientPublieFaux();
       await tester.pumpWidget(
         MaterialApp(
@@ -446,11 +565,16 @@ void main() {
       expect(find.text('Ajouter un verset'), findsOneWidget);
       await tester.tap(find.text('Ajouter un verset'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'Texte du verset'), 'L’Éternel est mon berger, je ne manque de rien.');
       await tester.enterText(find.widgetWithText(TextField, 'Référence'), 'Psaume 23, 1');
+      await _pomper(tester);
+      final champVerset = tester.widget<TextField>(
+        find.widgetWithText(TextField, 'Texte du verset'),
+      );
+      expect(champVerset.controller?.text,
+          'L’Éternel est mon berger: je ne manquerai de rien.');
       await tester.tap(find.text('Enregistrer'));
       await tester.pumpAndSettle();
-      expect(find.text('Psaume 23, 1'), findsOneWidget);
+      expect(find.text('Psaumes 23:1'), findsOneWidget);
       await tester.runAsync(() async {
         await tester.tap(find.text('Publier'));
         await Future<void>.delayed(const Duration(seconds: 2));
@@ -459,8 +583,8 @@ void main() {
       expect(client.appels, 1);
       expect(client.dernierType, 'photo');
       expect(client.dernierNom, 'story-verset.png');
-      expect(client.dernierVersetTexte, 'L’Éternel est mon berger, je ne manque de rien.');
-      expect(client.dernierVersetReference, 'Psaume 23, 1');
+      expect(client.dernierVersetTexte, 'L’Éternel est mon berger: je ne manquerai de rien.');
+      expect(client.dernierVersetReference, 'Psaumes 23:1');
     });
 
     testWidgets('erreur serveur : le vrai message du serveur s’affiche', (tester) async {
@@ -525,4 +649,471 @@ void main() {
       expect(find.text('Créer une story'), findsOneWidget);
     });
   });
+
+  group('resoudreVersetStory, verset automatique, révision 2', () {
+    test('Jean 3:16 remplit le texte Louis Segond 1910', () async {
+      await _installerBibleTest();
+      final res = await resoudreVersetStory('Jean 3:16');
+      expect(res.etat, EtatReferenceVerset.trouve);
+      expect(
+        res.texte,
+        'Car Dieu a tant aimé le monde qu’il a donné son Fils unique, afin que quiconque croit en lui ne périsse point, mais qu’il ait la vie éternelle.',
+      );
+      expect(res.reference, 'Jean 3:16');
+    });
+
+    test('John 3:16 remplit le texte King James en anglais', () async {
+      await _installerBibleTest();
+      final res = await resoudreVersetStory('John 3:16', langue: 'en');
+      expect(res.etat, EtatReferenceVerset.trouve);
+      expect(
+        res.texte,
+        'For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.',
+      );
+      expect(res.reference, 'John 3:16');
+    });
+
+    test('Psaume 23, 1 remplit Psaume 23:1', () async {
+      await _installerBibleTest();
+      final res = await resoudreVersetStory('Psaume 23, 1');
+      expect(res.etat, EtatReferenceVerset.trouve);
+      expect(res.texte, 'L’Éternel est mon berger: je ne manquerai de rien.');
+      expect(res.reference, 'Psaumes 23:1');
+    });
+
+    test('chapitre seul, sans verset : incomplet, pas de remplissage', () async {
+      await _installerBibleTest();
+      final res = await resoudreVersetStory('Psaume 23');
+      expect(res.etat, EtatReferenceVerset.incomplet);
+      expect(res.texte, isNull);
+    });
+
+    test('verset hors limites : introuvable', () async {
+      await _installerBibleTest();
+      final res = await resoudreVersetStory('Jean 3:99');
+      expect(res.etat, EtatReferenceVerset.introuvable);
+      expect(res.texte, isNull);
+    });
+
+    test('livre inconnu : introuvable', () async {
+      await _installerBibleTest();
+      final res = await resoudreVersetStory('XYZ 3:16');
+      expect(res.etat, EtatReferenceVerset.introuvable);
+      expect(res.texte, isNull);
+    });
+
+    test('sans chiffre : vide, la saisie est encore en cours', () async {
+      expect((await resoudreVersetStory('Psaume')).etat,
+          EtatReferenceVerset.vide);
+      expect((await resoudreVersetStory('')).etat,
+          EtatReferenceVerset.vide);
+    });
+  });
+
+  group('contrasteWCAG et harmonies, révision 2', () {
+    test('blanc sur bleu nuit : 16,5', () {
+      expect(
+        contrasteWCAG(Colors.white, const Color(0xFF0B1F3A)),
+        closeTo(16.5, 0.2),
+      );
+    });
+
+    test('même couleur : 1, symétrique', () {
+      const nuit = Color(0xFF0B1F3A);
+      expect(contrasteWCAG(nuit, nuit), 1);
+      expect(
+        contrasteWCAG(Colors.white, nuit),
+        contrasteWCAG(nuit, Colors.white),
+      );
+    });
+
+    test('texte lisible : blanc sur fond sombre, bleu nuit sur fond clair', () {
+      expect(
+        texteLisibleSur(const Color(0xFF0B1F3A)),
+        Colors.white,
+      );
+      expect(
+        texteLisibleSur(const Color(0xFFD4A72C)),
+        const Color(0xFF0B1F3A),
+      );
+      expect(texteLisibleSur(Colors.white), const Color(0xFF0B1F3A));
+    });
+
+    test('six pastilles CP, quatre polices dont Manuscrit', () {
+      expect(fondsStoryTexte.length, 6);
+      expect(
+        fondsStoryTexte.map((f) => f.nom),
+        ['Bleu nuit', 'Or', 'Bordeaux', 'Forêt', 'Océan', 'Prune'],
+      );
+      expect(policesStoryTexte.length, 4);
+      expect(policesStoryTexte.last.nom, 'Manuscrit');
+      expect(policesStoryTexte.last.style, FontStyle.italic);
+    });
+
+    test('les quatre harmonies sont lisibles, contrastes vérifiés', () {
+      for (final harmonie in harmoniesStory) {
+        final contraste = contrasteWCAG(
+          texteLisibleSur(harmonie.fond),
+          harmonie.fond,
+        );
+        expect(contraste, greaterThanOrEqualTo(4.5));
+      }
+      final contrastes = {
+        for (final h in harmoniesStory)
+          h.nom: contrasteWCAG(texteLisibleSur(h.fond), h.fond),
+      };
+      expect(contrastes['Nuit'], closeTo(16.5, 0.3));
+      expect(contrastes['Aube'], closeTo(9.5, 0.5));
+      expect(contrastes['Forêt'], closeTo(9.7, 0.5));
+      expect(contrastes['Océan'], closeTo(16.5, 0.3));
+    });
+  });
+
+  group('CreationStoryPage, verset automatique, révision 2', () {
+    Future<void> ouvrirFeuilleVerset(WidgetTester tester) async {
+      await _installerBibleTest();
+      final client = _ClientPublieFaux();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CreationStoryPage(client: client, surWeb: false),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Verset'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ajouter un verset'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> attendreRemplissage(WidgetTester tester) async {
+      await _pomper(tester);
+    }
+
+    testWidgets('référence Jean 3:16 remplit le texte tout seul', (tester) async {
+      await ouvrirFeuilleVerset(tester);
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Référence'), 'Jean 3:16');
+      await attendreRemplissage(tester);
+      final champ = tester.widget<TextField>(
+        find.widgetWithText(TextField, 'Texte du verset'),
+      );
+      expect(
+        champ.controller?.text,
+        'Car Dieu a tant aimé le monde qu’il a donné son Fils unique, afin que quiconque croit en lui ne périsse point, mais qu’il ait la vie éternelle.',
+      );
+      expect(champ.readOnly, isTrue);
+    });
+
+    testWidgets('référence introuvable : état clair, champ vide', (tester) async {
+      await ouvrirFeuilleVerset(tester);
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Référence'), 'Jean 3:99');
+      await attendreRemplissage(tester);
+      expect(find.text('Référence introuvable dans la Bible'), findsOneWidget);
+      final champ = tester.widget<TextField>(
+        find.widgetWithText(TextField, 'Texte du verset'),
+      );
+      expect(champ.controller?.text, '');
+    });
+
+    testWidgets('chapitre seul : pas de remplissage, pas d’erreur', (tester) async {
+      await ouvrirFeuilleVerset(tester);
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Référence'), 'Psaume 23');
+      await attendreRemplissage(tester);
+      expect(find.text('Référence introuvable dans la Bible'), findsNothing);
+      final champ = tester.widget<TextField>(
+        find.widgetWithText(TextField, 'Texte du verset'),
+      );
+      expect(champ.controller?.text, '');
+      expect(champ.readOnly, isFalse);
+    });
+
+    testWidgets('plus de bouton + Référence ni Modifier le verset', (tester) async {
+      final client = _ClientPublieFaux();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CreationStoryPage(client: client, surWeb: false),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('+ Référence'), findsNothing);
+      expect(find.text('Modifier le verset'), findsNothing);
+      expect(find.text('+ Verset'), findsOneWidget);
+    });
+
+    testWidgets('deux boutons discrets Aa et pastille, un seul panneau à la fois', (tester) async {
+      final client = _ClientPublieFaux();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CreationStoryPage(client: client, surWeb: false),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Aa'), findsOneWidget);
+      expect(find.text('Manuscrit'), findsNothing);
+      expect(find.text('Harmonies'), findsNothing);
+      await tester.tap(find.text('Aa'));
+      await tester.pumpAndSettle();
+      expect(find.text('Manuscrit'), findsOneWidget);
+      expect(find.text('Harmonies'), findsNothing);
+      await tester.tap(find.text('Aa'));
+      await tester.pumpAndSettle();
+      expect(find.text('Manuscrit'), findsNothing);
+    });
+
+    testWidgets('panneau couleur : harmonie et pastille de lisibilité en direct', (tester) async {
+      final client = _ClientPublieFaux();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CreationStoryPage(client: client, surWeb: false),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Texte'));
+      await tester.pumpAndSettle();
+      expect(find.text('Harmonies'), findsNothing);
+      expect(find.textContaining('Contraste'), findsNothing);
+      await tester.tap(find.byTooltip('Couleur'));
+      await tester.pumpAndSettle();
+      expect(find.text('Harmonies'), findsOneWidget);
+      expect(find.text('Couleur exacte'), findsOneWidget);
+      expect(find.textContaining('Contraste 16,5'), findsOneWidget);
+      await tester.tap(find.text('Aube'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Contraste 9,4'), findsOneWidget);
+      await tester.tap(find.text('Océan').last);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Contraste 16,4'), findsOneWidget);
+      await tester.tap(find.byTooltip('Couleur'));
+      await tester.pumpAndSettle();
+      expect(find.text('Harmonies'), findsNothing);
+    });
+
+    testWidgets('verset prérempli : démarre en mode Verset', (tester) async {
+      final client = _ClientPublieFaux();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CreationStoryPage(
+            client: client,
+            surWeb: false,
+            versetTexteInitial: 'L’Éternel est mon berger: je ne manquerai de rien.',
+            versetReferenceInitial: 'Psaumes 23:1',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Ajouter un verset'), findsNothing);
+      expect(find.textContaining('L’Éternel est mon berger'), findsOneWidget);
+      expect(find.text('Psaumes 23:1'), findsOneWidget);
+    });
+  });
+
+  group('PageMeditation, révision 2', () {
+    late _FauxServiceBibleMeditation service;
+    late List<String> partages;
+    int noterOnglet = -1;
+    String? storyTexte;
+    String? storyReference;
+
+    setUp(() {
+      service = _FauxServiceBibleMeditation();
+      partages = service.partages;
+      noterOnglet = -1;
+      storyTexte = null;
+      storyReference = null;
+    });
+
+    Future<void> pomper(WidgetTester tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PageMeditation(
+              serviceBible: service,
+              onNoter: ({required onglet, prefill}) {
+                noterOnglet = onglet;
+              },
+              onPartagerEnStory: ({
+                required versetTexte,
+                required versetReference,
+              }) {
+                storyTexte = versetTexte;
+                storyReference = versetReference;
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('trois boutons Écouter, Partager, Noter, sans doublons', (tester) async {
+      await pomper(tester);
+      expect(find.text('Écouter'), findsOneWidget);
+      expect(find.text('Partager'), findsOneWidget);
+      expect(find.text('Noter'), findsOneWidget);
+      expect(find.text('Préparer un message'), findsNothing);
+      expect(find.text('Noter une révélation'), findsNothing);
+      expect(find.text('Plan de lecture'), findsNothing);
+      expect(find.text('Ouvrir mon journal'), findsNothing);
+      expect(find.text('Partager en story'), findsNothing);
+    });
+
+    testWidgets('Partager ouvre la feuille de choix, deux options', (tester) async {
+      await pomper(tester);
+      await tester.tap(find.text('Partager'));
+      await tester.pumpAndSettle();
+      expect(find.text('Partager en story'), findsOneWidget);
+      expect(find.text('Partager'), findsNWidgets(2));
+    });
+
+    testWidgets('Partager en story appelle le rappel avec le verset du jour', (tester) async {
+      await pomper(tester);
+      await tester.tap(find.text('Partager'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Partager en story'));
+      await tester.pumpAndSettle();
+      expect(storyTexte, 'Verset de test.');
+      expect(storyReference, contains(':'));
+      expect(partages, isEmpty);
+    });
+
+    testWidgets('Partager système partage le texte de la méditation', (tester) async {
+      await pomper(tester);
+      await tester.tap(find.text('Partager'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Partager').last);
+      await tester.pumpAndSettle();
+      expect(partages.length, 1);
+      expect(partages.single, contains('Verset de test.'));
+    });
+
+    testWidgets('Noter ouvre le journal, onglet révélation', (tester) async {
+      await pomper(tester);
+      await tester.tap(find.text('Noter'));
+      await tester.pumpAndSettle();
+      expect(noterOnglet, 2);
+    });
+  });
+}
+
+/// Faux service Bible pour la page méditation, révision 2 :
+/// un verset fixe, sans bornes à respecter, le partage est
+/// enregistré au lieu d'ouvrir le partage système.
+class _FauxServiceBibleMeditation implements ServiceBible {
+  final partages = <String>[];
+
+  List<BibleBook> get _livres => [
+        for (var i = 0; i < 66; i++)
+          BibleBook('Livre test ${i + 1}', [
+            ['Verset de test.'],
+          ]),
+      ];
+
+  @override
+  Future<void> charger() async {}
+
+  @override
+  List<BibleBook> livres(String lang) => _livres;
+
+  @override
+  String nomLivre(String lang, int livre) => 'Livre test ${livre + 1}';
+
+  @override
+  List<String> versetsChapitre(String lang, int livre, int chapitre) =>
+      ['Verset de test.'];
+
+  @override
+  String? texteVerset(String lang, int livre, int chapitre, int verset) =>
+      'Verset de test.';
+
+  @override
+  List<BibleHit> rechercher(String lang, String requete) => [];
+
+  @override
+  Future<List<BibleVerseRef>> favoris(String lang) async => [];
+
+  @override
+  Future<bool> estFavori(String lang, BibleVerseRef ref) async => false;
+
+  @override
+  Future<void> basculerFavori(String lang, BibleVerseRef ref) async {}
+
+  @override
+  Future<bool> estSurligne(String lang, BibleVerseRef ref) async => false;
+
+  @override
+  Future<void> basculerSurlignage(String lang, BibleVerseRef ref) async {}
+
+  @override
+  Future<String?> note(String lang, BibleVerseRef ref) async => null;
+
+  @override
+  Future<void> enregistrerNote(
+          String lang, BibleVerseRef ref, String note) async {}
+
+  @override
+  Future<String?> etiquette(String lang, BibleVerseRef ref) async => null;
+
+  @override
+  Future<void> enregistrerEtiquette(
+          String lang, BibleVerseRef ref, String etiquette) async {}
+
+  @override
+  Future<String?> lien(String lang, BibleVerseRef ref) async => null;
+
+  @override
+  Future<void> enregistrerLien(
+          String lang, BibleVerseRef ref, String lien) async {}
+
+  @override
+  Future<List<LittreEntry>> definir(String mot) async => [];
+
+  @override
+  Future<void> ecouterVerset(String lang, BibleVerseRef ref) async {}
+
+  @override
+  Future<void> ecouterChapitre(String lang, int livre, int chapitre) async {}
+
+  // Audio Hénoch, ajoutés par le lot audio, 6 déc. 2026 :
+  // faux sans audio, le faux ne lit rien.
+  @override
+  Future<bool> ecouterChapitreAudio(String lang, int livre, int chapitre,
+          {void Function()? onTermine}) async =>
+      false;
+
+  @override
+  Future<void> ecouterTextes(String lang, List<String> textes) async {}
+
+  @override
+  Future<bool> chapitreTelecharge(String lang, int livre, int chapitre) async =>
+      false;
+
+  @override
+  Future<bool> telechargerChapitre(String lang, int livre, int chapitre) async =>
+      false;
+
+  @override
+  Future<void> supprimerChapitreTelecharge(
+          String lang, int livre, int chapitre) async {}
+
+  @override
+  Future<void> arreterAudio() async {}
+
+  @override
+  Future<void> partager(String texte) async {
+    partages.add(texte);
+  }
+
+  @override
+  Future<BibleVerseRef?> reprise(String lang) async => null;
+
+  @override
+  Future<void> enregistrerReprise(String lang, BibleVerseRef ref) async {}
+
+  @override
+  Future<Set<int>> joursLusPlan() async => {};
+
+  @override
+  Future<void> basculerJourPlan(int jour) async {}
 }
