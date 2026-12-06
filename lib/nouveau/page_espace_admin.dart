@@ -78,11 +78,16 @@ Theme _themeBoutonsLot(BuildContext context, Widget enfant) {
 /// Onglets en pilules du lot Espace structure, maquette :
 /// conteneur blanc à bordure, rayon 16, padding 5 ; onglet
 /// rayon 999, padding 9x6 ; actif fond or #B47B17 à texte
-/// blanc, maquette 1er déc. 2026.
+/// blanc, maquette 1er déc. 2026. La Comptabilité passe
+/// l'or en bleu nuit, 6 déc. 2026, avec un indicateur
+/// rectangulaire rayon 12, vrai contrôle segmenté, les
+/// libellés entiers sans troncature.
 Widget _ongletsPilule({
   required BuildContext context,
   required List<Tab> onglets,
   TabController? controleur,
+  Color? couleurActive,
+  double rayonIndicateur = 999,
 }) {
   return Container(
     decoration: BoxDecoration(
@@ -95,8 +100,8 @@ Widget _ongletsPilule({
       controller: controleur,
       dividerColor: Colors.transparent,
       indicator: BoxDecoration(
-        color: CouleursTheme.orIcone(context),
-        borderRadius: BorderRadius.circular(999),
+        color: couleurActive ?? CouleursTheme.orIcone(context),
+        borderRadius: BorderRadius.circular(rayonIndicateur),
       ),
       indicatorSize: TabBarIndicatorSize.tab,
       labelColor: Colors.white,
@@ -1123,34 +1128,30 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
                     ),
                   ),
                   const SizedBox(height: 12),
+                  // 6 déc. 2026 : zone QR et objectif compacte,
+                  // une seule carte aérée, plus de carte
+                  // séparée « Aucun objectif de don. ». Le QR
+                  // ne prend plus toute la largeur, il partage
+                  // la rangée avec Créer un objectif de don,
+                  // ou Modifier quand l'objectif existe.
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                PageScannerPresence(service: service),
-                          ),
-                        ),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: CouleursTheme.orIcone(context),
-                        ),
-                        icon: const Icon(Icons.qr_code_scanner_outlined),
-                        label: Text(tr('Scanner un QR · Paiement espèces')),
-                      ),
-                    ),
+                    child: _zoneQrObjectif(),
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                     child: _ongletsPilule(
                       context: context,
                       controleur: _controleurOnglets,
+                      // 6 déc. 2026 : l'or devient bleu nuit
+                      // sur cette page, indicateur segmenté
+                      // rayon 12, libellés courts entiers.
+                      couleurActive: PaletteNouvelle.bleuNuit,
+                      rayonIndicateur: 12,
                       onglets: [
-                        Tab(text: tr('Encaissements & Dons')),
-                        Tab(text: tr('Opérations & Trésorerie')),
-                        Tab(text: tr('États & Journal')),
+                        Tab(text: tr('Encaissements')),
+                        Tab(text: tr('Trésorerie')),
+                        Tab(text: tr('États')),
                       ],
                     ),
                   ),
@@ -1187,9 +1188,98 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
   }
 
-  /// Encaissements, maquette 1er déc. 2026 : carte Flux
-  /// financier, carte Objectif de don, ligne Historique
-  /// complet. Les refusés 72h, la file À valider, la
+  /// Zone QR et objectif de don, 6 déc. 2026 : une seule
+  /// carte aérée. Sans objectif, le QR partage la rangée
+  /// avec Créer un objectif de don ; avec un objectif, la
+  /// rangée porte Modifier et le résumé s'affiche dessous,
+  /// jauge bleu nuit, sans carte séparée. Le libellé du QR
+  /// est raccourci, « Scanner un QR », pour tenir à côté
+  /// de l'objectif sans troncature.
+  Widget _zoneQrObjectif() {
+    final actif = _objectif != null && _objectif?['actif'] == true;
+    final collecte = (_objectif?['collecte_fcfa'] as num?)?.toInt() ?? 0;
+    final cible = (_objectif?['cible_fcfa'] as num?)?.toInt() ?? 0;
+    final pourcentage =
+        (((_objectif?['pourcentage'] as num?)?.toDouble() ?? 0) / 100)
+            .clamp(0.0, 1.0)
+            .toDouble();
+    final styleBouton = FilledButton.styleFrom(
+      backgroundColor: PaletteNouvelle.bleuNuit,
+      foregroundColor: Colors.white,
+      padding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+    );
+    return ComptaCarte(
+      enfant: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            PageScannerPresence(service: widget.service),
+                      ),
+                    ),
+                    style: styleBouton,
+                    icon: const Icon(Icons.qr_code_scanner_outlined),
+                    label: Text(tr('Scanner un QR')),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: _modifierObjectif,
+                    style: styleBouton,
+                    child: Text(
+                      actif
+                          ? tr('Modifier')
+                          : tr('Créer un objectif de don'),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (actif) ...[
+            const SizedBox(height: 10),
+            Text(
+              '${tr('Objectif de don')} · ${(_objectif?['libelle'] ?? '').toString()}',
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${formaterFcfa(collecte)} ${tr('sur')} ${formaterFcfa(cible)}',
+              style: TextStyle(
+                fontSize: 13.5,
+                color: CouleursTheme.doux(context),
+              ),
+            ),
+            const SizedBox(height: 8),
+            LinearProgressIndicator(
+              value: pourcentage,
+              backgroundColor: CouleursTheme.ligne(context),
+              color: PaletteNouvelle.bleuNuit,
+              minHeight: 8,
+              borderRadius: BorderRadius.circular(99),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Encaissements, maquette 1er déc. 2026, corrigée
+  /// 6 déc. 2026 : carte Flux financier, ligne Historique
+  /// complet. L'objectif de don vit dans la zone QR, plus
+  /// dans cet onglet. Les refusés 72h, la file À valider, la
   /// recherche, les filtres et l'export CSV vivent dans les
   /// écrans Historique et File de validation, ouverts par
   /// les cartes de synthèse et la ligne Historique.
@@ -1197,12 +1287,6 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
     ServiceT18 service,
     ComptabiliteAdmin? compta,
   ) {
-    final collecte = (_objectif?['collecte_fcfa'] as num?)?.toInt() ?? 0;
-    final cible = (_objectif?['cible_fcfa'] as num?)?.toInt() ?? 0;
-    final pourcentage =
-        (((_objectif?['pourcentage'] as num?)?.toDouble() ?? 0) / 100)
-            .clamp(0.0, 1.0)
-            .toDouble();
     return RefreshIndicator(
       onRefresh: _charger,
       child: ListView(
@@ -1214,68 +1298,6 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
         ),
         children: [
           _carteFluxFinancier(compta),
-          const SizedBox(height: 12),
-          ComptaCarte(
-            enfant: _objectif == null || _objectif?['actif'] != true
-                ? Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          tr('Aucun objectif de don.'),
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                      FilledButton(
-                        onPressed: _modifierObjectif,
-                        child: Text(tr('Créer')),
-                      ),
-                    ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${tr('Objectif de don')} · ${(_objectif?['libelle'] ?? '').toString()}',
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  '${formaterFcfa(collecte)} ${tr('sur')} ${formaterFcfa(cible)}',
-                                  style: TextStyle(
-                                    fontSize: 14.4,
-                                    color: CouleursTheme.doux(context),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          OutlinedButton(
-                            onPressed: _modifierObjectif,
-                            child: Text(tr('Modifier')),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 9),
-                      LinearProgressIndicator(
-                        value: pourcentage,
-                        backgroundColor: CouleursTheme.ligne(context),
-                        color: PaletteNouvelle.or,
-                        minHeight: 8,
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                    ],
-                  ),
-          ),
           const SizedBox(height: 12),
           _CarteLignesCompta(
             enfants: [
@@ -1457,9 +1479,10 @@ class _CarteSynthese extends StatelessWidget {
   final VoidCallback onTap;
 
   /// Pastille d'action sous la valeur, maquette 1er déc. 2026,
-  /// report : texte or #B47B17 sur pastille gris bleu #EEF2F9,
-  /// même action que la carte, le statut reste dans le libellé
-  /// et le chiffre.
+  /// corrigée 6 déc. 2026 : texte bleu nuit #0B1F3A sur
+  /// pastille gris bleu #EEF2F9, l'or devient bleu nuit sur
+  /// cette page, même action que la carte, le statut reste
+  /// dans le libellé et le chiffre.
   final String? pastille;
 
   @override
@@ -1510,10 +1533,10 @@ class _CarteSynthese extends StatelessWidget {
                     ),
                     child: Text(
                       tr(pastille!),
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
-                        color: CouleursTheme.orIcone(context),
+                        color: PaletteNouvelle.bleuNuit,
                       ),
                     ),
                   ),

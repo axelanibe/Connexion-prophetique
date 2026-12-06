@@ -75,7 +75,7 @@ final _entreesMonEspace = [
     LucideIcons.search,
     DestinationNouvelle.opportunite,
     iconeWidget:
-        const IconeLoupeHorloge(taille: 18, couleur: Color(0xFFB47B17)),
+        const IconeLoupeHorloge(taille: 18),
   ),
   _Entree('Suivi', LucideIcons.heart, DestinationNouvelle.suivi),
   _Entree('Démarche administrative', LucideIcons.fileText, DestinationNouvelle.demarche),
@@ -89,7 +89,7 @@ final _entreesQuotidien = [
     null, // Icône exacte par iconeWidget, pas de repli maillon.
     DestinationNouvelle.chainePriere,
     iconeWidget:
-        const IconeMainPriere(taille: 18, couleur: Color(0xFFB47B17)),
+        const IconeMainPriere(taille: 18),
   ),
   _Entree('Élections', LucideIcons.vote, DestinationNouvelle.elections),
   _Entree('Don et entraide', LucideIcons.heartHandshake, DestinationNouvelle.donEntraide),
@@ -226,16 +226,19 @@ class _TuileEntree extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      // Icône comme les lignes de l'Espace structure : trait
-      // fin or #B47B17 sur pastille gris bleu #EEF2F9, 36 px,
-      // bordure #E5E9F0. L'icône SVG sur mesure de l'entrée,
-      // quand elle existe, prend la place de l'icône Lucide.
+      // Icône comme les lignes du menu Plus : pastille du
+      // thème, 36 px, bordure du thème, icône 18 px en or
+      // d'icône du thème. La pastille fixe claire et la
+      // couleur bronze fixe ne suivaient pas le thème
+      // sombre, la pastille restait claire et l'icône
+      // sombre quand celles du Plus passaient au sombre
+      // et à l'or vif, 5 déc. 2026.
       leading: Container(
         width: 36,
         height: 36,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: const Color(0xFFEEF2F9),
+          color: CouleursTheme.pastille(context),
           border: Border.all(color: CouleursTheme.ligne(context)),
           borderRadius: BorderRadius.circular(10),
         ),
