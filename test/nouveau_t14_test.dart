@@ -10,6 +10,8 @@ import 'package:connexion_prophetique/nouveau/page_fiche_membre.dart';
 import 'package:connexion_prophetique/nouveau/page_structure.dart';
 import 'package:connexion_prophetique/nouveau/service_t14.dart';
 
+import 'nouveau_t18_test.dart' show FauxServiceT18;
+
 PaiementMembre _paiementTest({
   required String reference,
   required String type,
@@ -272,6 +274,38 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Membre Test B'), findsOneWidget);
       expect(find.text('Membre Test A'), findsNothing);
+    });
+
+    testWidgets('les quatre boutons en bleu nuit', (tester) async {
+      // 6 déc. 2026 : les quatre boutons de Gérer les
+      // membres sont en bleu nuit à écriture blanche.
+      // FilledButton.icon construit _FilledButtonWithIcon,
+      // sous-classe privée : byType rate la cible, le
+      // prédicat « is » la trouve.
+      Finder boutonBleu(String libelle) => find.ancestor(
+            of: find.text(libelle),
+            matching:
+                find.byWidgetPredicate((w) => w is FilledButton),
+          );
+      await _pomper(
+        tester,
+        PageGererMembres(
+          serviceT14: _FauxServiceT14(),
+          serviceT18: FauxServiceT18(),
+        ),
+      );
+      expect(boutonBleu('Toutes les cartes'), findsOneWidget);
+      expect(boutonBleu('Exporter les fiches'), findsOneWidget);
+      expect(boutonBleu('Fiches imprimables'), findsOneWidget);
+      expect(boutonBleu('Imprimer la liste'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate((w) => w is FilledButton),
+        findsNWidgets(4),
+      );
+      expect(
+        find.byWidgetPredicate((w) => w is OutlinedButton),
+        findsNothing,
+      );
     });
   });
 

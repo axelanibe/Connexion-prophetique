@@ -1313,10 +1313,10 @@ void main() {
       // dedans, les tuiles séparées sont retirées.
       expect(find.text('Toutes les cartes'), findsNothing);
       expect(find.text('Fiches imprimables'), findsNothing);
-      // Gérer les membres se détache en bleu nuit à
-      // écriture blanche.
+      // 6 déc. 2026 : Gérer les membres revient blanche
+      // comme les autres tuiles, titre bleu nuit.
       final gerer = tester.widget<Text>(find.text('Gérer les membres').first);
-      expect(gerer.style?.color, Colors.white);
+      expect(gerer.style?.color, const Color(0xFF0B1F3A));
       // Pas la nouvelle page : ni son Tableau de bord, ni ses
       // onglets, ni son Accès rapide.
       expect(find.text('Tableau de bord'), findsNothing);
