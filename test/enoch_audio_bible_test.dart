@@ -6,9 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:connexion_prophetique/bible.dart';
+import 'package:connexion_prophetique/i18n.dart';
 import 'package:connexion_prophetique/littre.dart';
 import 'package:connexion_prophetique/nouveau/audio_bible.dart';
 import 'package:connexion_prophetique/nouveau/donnees_enoch.dart';
+import 'package:connexion_prophetique/nouveau/donnees_enoch_fr.dart';
 import 'package:connexion_prophetique/nouveau/page_bible.dart';
 import 'package:connexion_prophetique/nouveau/service_bible.dart';
 
@@ -134,11 +136,11 @@ class _FauxServiceBible implements ServiceBible {
   Future<void> basculerJourPlan(int jour) async {}
 }
 
-Future<void> _ouvrirBible(WidgetTester tester) async {
+Future<void> _ouvrirBible(WidgetTester tester, {String lang = 'fr'}) async {
   await tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
-        body: PageBibleNouvelle(service: _FauxServiceBible()),
+        body: PageBibleNouvelle(service: _FauxServiceBible(), lang: lang),
       ),
     ),
   );
@@ -180,6 +182,68 @@ void main() {
     expect(total, 995);
   });
 
+  test('Hénoch français : 105 chapitres, 1022 versets, 6 parties', () {
+    expect(chapitresEnochFr.length, 105);
+    expect(partiesEnochFr.length, 6);
+    expect(
+        partiesEnochFr.map((p) => [p.debut, p.fin]).toList(),
+        [
+          [1, 5],
+          [6, 36],
+          [37, 71],
+          [72, 82],
+          [83, 90],
+          [91, 105],
+        ]);
+    var total = 0;
+    for (final chapitre in chapitresEnochFr) {
+      total += chapitre.versets.length;
+      expect(chapitre.titre, isNotEmpty);
+      expect(chapitre.versets, isNotEmpty);
+      for (final verset in chapitre.versets) {
+        expect(verset.trim(), isNotEmpty);
+      }
+    }
+    expect(total, 1022);
+  });
+
+  test('Hénoch français : versets repères et cas particuliers', () {
+    expect(chapitresEnochFr[0].titre, 'Prédiction du jugement dernier');
+    expect(chapitresEnochFr[0].versets[0],
+        startsWith('Parole de bénédiction'));
+    expect(chapitresEnochFr[24].versets[0], startsWith('Et il me dit'));
+    expect(chapitresEnochFr[43].titre,
+        'Les étoiles qui se transforment en éclairs');
+    expect(chapitresEnochFr[43].versets[0],
+        startsWith('Je vis encore'));
+    // Ch 74, verset 14 scindé en deux, recollé en un seul.
+    expect(chapitresEnochFr[73].versets[13],
+        contains('[Car à sa sortie (= au total des jours de cinq ans)'));
+    // Ch 90 : 41 versets, ch 91 : 13 versets, v11 entre crochets.
+    expect(chapitresEnochFr[89].versets.length, 41);
+    expect(chapitresEnochFr[90].versets.length, 13);
+    expect(chapitresEnochFr[90].versets[10],
+        startsWith('[Alors, les racines'));
+    // Ch 103, sans équivalent anglais.
+    expect(chapitresEnochFr[102].versets[0],
+        startsWith('Mais maintenant, je vous jure'));
+  });
+
+  test('Hénoch : correspondance français et anglais', () {
+    expect(enochEnVersFr.length, 25);
+    expect(enochEnVersFr[0], 1);
+    expect(enochEnVersFr[10], 0);
+    expect(enochEnVersFr[23], 0);
+    expect(enochEnVersFr[24], 104);
+    expect(enochFrVersEn.length, 105);
+    expect(enochFrVersEn[0], 0);
+    expect(enochFrVersEn[100], 22);
+    expect(enochFrVersEn[101], 22);
+    expect(enochFrVersEn[102], -1);
+    expect(enochFrVersEn[103], 24);
+    expect(enochFrVersEn[104], 24);
+  });
+
   test('Hénoch : titres des livres et premier verset exact', () {
     expect(livresEnoch.map((l) => l.titre).toList(), [
       'The Watchers',
@@ -201,30 +265,148 @@ void main() {
     expect(find.text('Hénoch'), findsOneWidget);
     // Titre de la section et pastille de la tuile.
     expect(find.text('Hors des 66 livres'), findsNWidgets(2));
-    expect(find.text('5 livres, 25 chapitres'), findsOneWidget);
+    expect(find.text('105 chapitres'), findsOneWidget);
   });
 
-  testWidgets('Hénoch : 5 livres puis chapitres puis lecture',
+  testWidgets('Hénoch français : 6 parties puis chapitres puis lecture',
       (tester) async {
     await _ouvrirBible(tester);
     await tester.tap(find.text('Hénoch'));
     await tester.pumpAndSettle();
+    expect(find.text('1, Introduction'), findsOneWidget);
+    expect(find.text('6, Livre de l\u2019exhortation et de la malédiction'),
+        findsOneWidget);
+    await tester.tap(find.text('1, Introduction'));
+    await tester.pumpAndSettle();
+    expect(find.text('5'), findsOneWidget);
+    await tester.tap(find.text('1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hénoch 1'), findsOneWidget);
+    expect(find.text('Écouter'), findsOneWidget);
+    expect(find.text('Lire en anglais'), findsOneWidget);
+    expect(find.text('Télécharger'), findsNothing);
+    expect(
+        find.textContaining('Parole de bénédiction',
+            findRichText: true),
+        findsOneWidget);
+  });
+
+  testWidgets('Hénoch anglais : 5 livres puis chapitres puis lecture',
+      (tester) async {
+    setCurrentLang('en');
+    addTearDown(() => setCurrentLang('fr'));
+    await _ouvrirBible(tester, lang: 'en');
+    expect(find.text('Enoch'), findsOneWidget);
+    expect(find.text('5 books, 25 chapters'), findsOneWidget);
+    await tester.tap(find.text('Enoch'));
+    await tester.pumpAndSettle();
     expect(find.text('1, The Watchers'), findsOneWidget);
     expect(find.text('5, Epistle of Enoch'), findsOneWidget);
+    expect(find.text('No English translation'), findsOneWidget);
     await tester.tap(find.text('1, The Watchers'));
     await tester.pumpAndSettle();
     expect(find.text('7'), findsOneWidget);
     await tester.tap(find.text('1'));
     await tester.pumpAndSettle();
     expect(find.text('The Watchers 1'), findsOneWidget);
-    expect(find.text('Écouter'), findsOneWidget);
-    expect(find.textContaining('Lecture par la voix du téléphone.'),
-        findsOneWidget);
-    expect(find.text('Télécharger'), findsNothing);
+    expect(find.text('Read in French'), findsOneWidget);
+    expect(find.text('Download'), findsNothing);
     expect(
         find.textContaining('The words of the blessing of Enoch',
             findRichText: true),
         findsOneWidget);
+  });
+
+  testWidgets('Hénoch : bascule français vers anglais au chapitre 1',
+      (tester) async {
+    await _ouvrirBible(tester);
+    await tester.tap(find.text('Hénoch'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1, Introduction'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hénoch 1'), findsOneWidget);
+    await tester.tap(find.text('Lire en anglais'));
+    await tester.pumpAndSettle();
+    expect(find.text('The Watchers 1'), findsOneWidget);
+    expect(find.text('Lire en français'), findsOneWidget);
+  });
+
+  testWidgets('Hénoch : bascule anglais vers français au chapitre 1',
+      (tester) async {
+    setCurrentLang('en');
+    addTearDown(() => setCurrentLang('fr'));
+    await _ouvrirBible(tester, lang: 'en');
+    await tester.tap(find.text('Enoch'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1, The Watchers'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1'));
+    await tester.pumpAndSettle();
+    expect(find.text('The Watchers 1'), findsOneWidget);
+    await tester.tap(find.text('Read in French'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enoch 1'), findsOneWidget);
+    expect(find.text('Read in English'), findsOneWidget);
+  });
+
+  testWidgets('Hénoch : chapitre 103 sans équivalent anglais',
+      (tester) async {
+    await _ouvrirBible(tester);
+    await tester.tap(find.text('Hénoch'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(
+        '6, Livre de l\u2019exhortation et de la malédiction'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('103'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hénoch 103'), findsOneWidget);
+    await tester.tap(find.text('Lire en anglais'));
+    await tester.pump();
+    expect(find.text('Sans équivalent en anglais.'), findsOneWidget);
+  });
+
+  testWidgets('Hénoch français : chapitres sans traduction en bas de liste',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await _ouvrirBible(tester);
+    await tester.tap(find.text('Hénoch'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sans traduction française'), findsNWidgets(2));
+    expect(find.text('Birth of Noah'), findsOneWidget);
+    expect(find.text('Wisdom of Enoch'), findsOneWidget);
+    await tester.tap(find.text('Birth of Noah'));
+    await tester.pumpAndSettle();
+    expect(find.text('The Book of Noah 1'), findsOneWidget);
+    expect(find.text('Lire en français'), findsOneWidget);
+    await tester.tap(find.text('Lire en français'));
+    await tester.pump();
+    expect(find.text('Sans équivalent en français.'), findsOneWidget);
+  });
+
+  testWidgets('Hénoch : chapitre français sans équivalent anglais',
+      (tester) async {
+    setCurrentLang('en');
+    addTearDown(() => setCurrentLang('fr'));
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await _ouvrirBible(tester, lang: 'en');
+    await tester.tap(find.text('Enoch'));
+    await tester.pumpAndSettle();
+    expect(find.text('No English translation'), findsOneWidget);
+    await tester.tap(
+        find.textContaining('Nouvelles objections des pécheurs'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enoch 103'), findsOneWidget);
+    await tester.tap(find.text('Read in English'));
+    await tester.pump();
+    expect(find.text('No English equivalent.'), findsOneWidget);
   });
 
   testWidgets('Audio : bouton Télécharger dans la lecture des 66 livres',
