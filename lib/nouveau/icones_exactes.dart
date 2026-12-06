@@ -19,52 +19,9 @@ const svgLoupeHorloge =
 const svgMarquePagePlein =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>';
 
-/// Main de prière, défaut 5, 5 déc. 2026, décision d'Axel,
-/// corrigée le 5 déc. 2026 puis le 6 déc. 2026 : l'ancien
-/// tracé trois lobes lisait la lettre A à 17-22 px (arche
-/// pointue, sommets recouverts, couture M12 16V21). Nouveau
-/// tracé : trois doigts droits bien espacés, x 7, 12 et 17,
-/// trait épais 2,5, coupe en U et courte couture basse, il
-/// ne converge plus vers une pointe. Vérifié par capture
-/// agrandie x8 à 17 px, 6 déc. 2026.
-/// Remplace la chaîne de la tuile Chaîne de prière et du
-/// tiroir. Trait currentColor, bouts ronds, style Lucide
-/// comme svgLoupeHorloge.
-const svgMainPriere =
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12.5V6.5"/><path d="M12 12.5V4"/><path d="M17 12.5V6.5"/><path d="M7 12.5C6.5 16.5 7.5 21 12 21C16.5 21 17.5 16.5 17 12.5"/><path d="M12 15V21"/></svg>';
-
-/// Main de prière exacte. Sans couleur, elle suit le
-/// thème, or d'icône comme les autres icônes du menu Plus
-/// et du tiroir, or de la maquette en clair, or vif en
-/// sombre. La couleur fixe bronze ne suit pas le thème
-/// sombre, elle restait sombre quand les autres passaient
-/// à l'or vif, pastille non conforme, 5 déc. 2026.
-class IconeMainPriere extends StatelessWidget {
-  const IconeMainPriere({
-    super.key,
-    this.taille = 24,
-    this.couleur,
-  });
-  final double taille;
-  final Color? couleur;
-
-  @override
-  Widget build(BuildContext context) {
-    return SvgPicture.string(
-      svgMainPriere,
-      width: taille,
-      height: taille,
-      colorFilter: ColorFilter.mode(
-        couleur ?? CouleursTheme.orIcone(context),
-        BlendMode.srcIn,
-      ),
-    );
-  }
-}
-
 /// Loupe-horloge exacte de la maquette. Sans couleur, elle
 /// suit le thème, or d'icône comme les autres icônes du
-/// menu Plus et du tiroir, même raison que IconeMainPriere.
+/// menu Plus et du tiroir.
 class IconeLoupeHorloge extends StatelessWidget {
   const IconeLoupeHorloge({
     super.key,

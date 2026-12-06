@@ -18,7 +18,6 @@ import '../stories.dart' show StoriesStrip;
 import 'activites_venir.dart';
 import 'carte_quiz.dart';
 import 'grille.dart';
-import 'icones_exactes.dart';
 import 'palette.dart';
 
 /// Verset de la Prière du jour, fourni par l'application.
@@ -588,14 +587,12 @@ class _AccesRapides extends StatelessWidget {
         PaletteNouvelle.bleuNuit,
       ),
       _TuileAcces(
-        null, // Icône exacte par iconeWidget, pas de repli maillon.
+        // 6 déc. 2026 : la main de prière ne convenait pas,
+        // retour à la chaîne par défaut, décision d'Axel.
+        LucideIcons.link,
         tr('Chaîne de prière'),
         Color(0xFFFDF3D3),
         Color(0xFF8A6410),
-        iconeWidget: const IconeMainPriere(
-          taille: 22,
-          couleur: Color(0xFF8A6410),
-        ),
       ),
       _TuileAcces(
         LucideIcons.circleDollarSign,
@@ -662,11 +659,10 @@ class _AccesRapides extends StatelessWidget {
                       color: tuile.fond,
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: tuile.iconeWidget ??
-                        (tuile.icone == null
-                            ? const SizedBox.shrink()
-                            : Icon(tuile.icone!,
-                                color: tuile.couleurIcone, size: 22)),
+                    child: tuile.icone == null
+                        ? const SizedBox.shrink()
+                        : Icon(tuile.icone!,
+                            color: tuile.couleurIcone, size: 22),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -698,14 +694,10 @@ class _TuileAcces {
     this.icone,
     this.libelle,
     this.fond,
-    this.couleurIcone, {
-    this.iconeWidget,
-  });
+    this.couleurIcone,
+  );
   final IconData? icone;
   final String libelle;
   final Color fond;
   final Color couleurIcone;
-
-  /// Icône exacte, prioritaire sur [icone], comme le tiroir.
-  final Widget? iconeWidget;
 }

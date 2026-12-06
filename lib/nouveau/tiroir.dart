@@ -86,10 +86,10 @@ final _entreesQuotidien = [
   _Entree('Méditation', LucideIcons.sun, DestinationNouvelle.meditation),
   _Entree(
     'Chaîne de prière',
-    null, // Icône exacte par iconeWidget, pas de repli maillon.
+    // 6 déc. 2026 : la main de prière ne convenait pas,
+    // retour à la chaîne par défaut, décision d'Axel.
+    LucideIcons.link,
     DestinationNouvelle.chainePriere,
-    iconeWidget:
-        const IconeMainPriere(taille: 18),
   ),
   _Entree('Élections', LucideIcons.vote, DestinationNouvelle.elections),
   _Entree('Don et entraide', LucideIcons.heartHandshake, DestinationNouvelle.donEntraide),
