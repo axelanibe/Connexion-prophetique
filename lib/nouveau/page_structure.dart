@@ -3,7 +3,8 @@
 // Bureau », la section Liaison parents et enfants, la section
 // Nos établissements, et l'entrée Espace structure, réservée
 // aux administrateurs. L'Espace structure affiche les 6 chiffres
-// de la maquette, les 3 actions, puis les entrées des lots 1 et 2.
+// de la maquette, puis les entrées des lots 1 et 2 et la section
+// Membres.
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -11,18 +12,18 @@ import 'package:flutter/material.dart';
 import '../app_models.dart';
 import '../i18n.dart';
 import 'grille.dart';
+import 'icones_exactes.dart';
 import 'modeles_t14.dart';
 import 'modeles_t15.dart';
 import 'modeles_t18.dart';
 import 'modeles_t9.dart';
 import 'page_carte.dart';
 import 'page_espace_admin.dart';
-import 'page_espace_structure_nouveau.dart';
+import 'page_assistant.dart';
 import 'page_etablissements.dart';
 import '../print_doc.dart';
 import 'page_fiche_membre.dart';
 import 'palette.dart';
-import 'service_compta.dart';
 import 'service_t14.dart';
 import 'service_t18.dart';
 import 'service_t9.dart';
@@ -1032,10 +1033,7 @@ class _PageBureauState extends State<PageBureau> {
   }
 }
 
-/// Espace structure, maquette validée, 5 déc. 2026.
-/// Tableau de Bord, Bureau, Finances, Scolarité. La mise en
-/// œuvre vit dans page_espace_structure_nouveau.dart.
-class PageEspaceStructure extends StatelessWidget {
+class PageEspaceStructure extends StatefulWidget {
   const PageEspaceStructure({
     super.key,
     required this.service,
@@ -1043,12 +1041,12 @@ class PageEspaceStructure extends StatelessWidget {
     this.serviceT18,
     this.onOuvrirCamps,
     this.poussee = false,
-    this.serviceCompta,
   });
   final ServiceT9 service;
 
-  /// Service T14, fiche membre côté Bureau. Sans lui, la
-  /// section Membres n'apparaît pas.
+  /// Service T14, fiche membre côté Bureau. Sans lui, les
+  /// lignes Membres disent que Gérer les membres n'est pas
+  /// disponible.
   final ServiceT14? serviceT14;
 
   /// Service T18, chiffres et pages administrateurs.
@@ -1058,22 +1056,617 @@ class PageEspaceStructure extends StatelessWidget {
   final VoidCallback? onOuvrirCamps;
 
   /// Vrai quand la page est poussée depuis la page Structure :
-  /// une AppBar avec flèche retour s'affiche alors.
+  /// une AppBar avec flèche retour s'affiche alors. En
+  /// destination (Plus, tiroir), le chevron de la coquille
+  /// suffit, pas de double barre.
   final bool poussee;
 
-  /// Service Comptabilité, pour la nouvelle opération. Sans
-  /// lui, le service réel est utilisé.
-  final ServiceCompta? serviceCompta;
+  @override
+  State<PageEspaceStructure> createState() => _PageEspaceStructureState();
+}
+
+class _PageEspaceStructureState extends State<PageEspaceStructure> {
+  var _charge = false;
+  var _bandeauExports = false;
+  final _defilement = ScrollController();
 
   @override
-  Widget build(BuildContext context) => PageEspaceStructureNouveau(
-        service: service,
-        serviceT14: serviceT14,
-        serviceT18: serviceT18,
-        onOuvrirCamps: onOuvrirCamps,
-        poussee: poussee,
-        serviceCompta: serviceCompta,
+  void initState() {
+    super.initState();
+    _charger();
+  }
+
+  @override
+  void dispose() {
+    _defilement.dispose();
+    super.dispose();
+  }
+
+  Future<void> _charger() async {
+    await widget.service.chargerEspaceStructure();
+    await widget.serviceT18?.chargerTableauDeBord();
+    if (mounted) setState(() => _charge = true);
+  }
+
+  void _ouvrir(Widget page) {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => page),
+    );
+  }
+
+  /// Message de la maquette quand une ligne n'ouvre pas
+  /// d'écran : « écran à confirmer », ou le message propre
+  /// à la ligne, Exports complets.
+  void _aConfirmer(String texte) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(texte)),
+    );
+  }
+
+  /// Une ligne de Quotidien ou de Gouvernance : une page
+  /// quand la maquette en donne une, sinon le message
+  /// « écran à confirmer », ou le message de la maquette
+  /// quand elle en donne un.
+  _LigneStructure _ligneEntree(
+    (String, String, IconData, Widget?, String?) entree,
+  ) {
+    final (titre, sousTitre, icone, page, message) = entree;
+    return _LigneStructure(
+      icone: icone,
+      iconeWidget: _iconeEntree(titre),
+      titre: tr(titre),
+      sousTitre: tr(sousTitre),
+      onTap: () {
+        if (page != null) {
+          _ouvrir(page);
+        } else if (message != null) {
+          if (titre == 'Exports complets') {
+            setState(() => _bandeauExports = !_bandeauExports);
+          } else {
+            _aConfirmer(tr(message));
+          }
+        } else {
+          _aConfirmer('${tr(titre)}, ${tr('écran à confirmer')}.');
+        }
+      },
+    );
+  }
+
+  /// Icône sur mesure de l'entrée, sinon null et l'icône
+  /// Material de l'entrée sert. Couplé aux titres des deux
+  /// entrées, un renommage fait retomber sur Material.
+  Widget? _iconeEntree(String titre) {
+    if (titre == 'Comptabilité') {
+      return const IconeComptabiliteArgent(taille: 18);
+    }
+    if (titre == 'Liens parent-enfant') {
+      return const IconeLienParentEnfant(taille: 18);
+    }
+    return null;
+  }
+
+  /// Toucher d'une carte du tableau de bord : chaque chiffre
+  /// s'ouvre sur son détail, correction de suivi 27 nov. 2026.
+  void _ouvrirChiffre(int index) {
+    final serviceT18 = widget.serviceT18;
+    if (serviceT18 == null) return;
+    switch (index) {
+      case 0:
+        final serviceT14 = widget.serviceT14;
+        if (serviceT14 == null) return;
+        _ouvrir(PageGererMembres(
+          serviceT14: serviceT14,
+          serviceT18: serviceT18,
+        ));
+      case 1:
+        _ouvrir(PagePresencesAdmin(service: serviceT18));
+      case 2:
+        _ouvrir(PageDetailCotisationsAdmin(service: serviceT18));
+      case 3:
+        _ouvrir(PageInscriptionsCamp(service: serviceT18));
+      case 4:
+        _ouvrir(PageLiensAdmin(service: serviceT18));
+      case 5:
+        _ouvrir(PageEtablissements(service: serviceT18, poussee: true));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.service;
+    final serviceT18 = widget.serviceT18;
+    final Widget contenu;
+    if (!_charge) {
+      contenu = const Center(child: CircularProgressIndicator());
+    } else if (!s.accesAdmin) {
+      contenu = Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            tr('Espace structure, réservé aux administrateurs.'),
+            textAlign: TextAlign.center,
+          ),
+        ),
       );
+    } else {
+      contenu = ListView(
+        controller: _defilement,
+        padding: EdgeInsets.fromLTRB(
+            16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
+        children: [
+          if (serviceT18 != null) ...[
+            // Les 6 chiffres en haut de l'Espace structure, et
+            // seulement ici. Chaque carte s'ouvre sur son détail.
+            GrilleChiffresAdmin(
+              chiffres: serviceT18.chiffres,
+              onOuvrir: _ouvrirChiffre,
+            ),
+            const SizedBox(height: 12),
+            _TitreSectionEspace(tr('Quotidien')),
+            _CarteGroupe(
+              lignes: [
+                for (final entree in _entreesLot1(serviceT18))
+                  _ligneEntree(entree),
+              ],
+            ),
+            if (_bandeauExports)
+              const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: _BandeauExports(),
+              ),
+            const SizedBox(height: 12),
+            _TitreSectionEspace(tr('Gouvernance et réglages')),
+            _CarteGroupe(
+              lignes: [
+                for (final entree in _entreesLot2(serviceT18))
+                  _ligneEntree(entree),
+              ],
+            ),
+            const SizedBox(height: 12),
+            _TitreSectionEspace(tr('Membres')),
+            _CarteGroupe(
+              lignes: [
+                for (final entree in _entreesMembres(serviceT18))
+                  _ligneEntree(entree),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
+          _TitreSectionEspace(tr('Demandes de prière à suivre')),
+          if (s.demandesBureau.isEmpty)
+            _CarteVide(tr('Aucune demande pour le moment.'))
+          else
+            for (final d in s.demandesBureau)
+              Card(
+                color: Colors.white,
+                margin: const EdgeInsets.only(bottom: 8),
+                child: ListTile(
+                  title: Text(d.texte),
+                  subtitle: Text(libelleStatutDemande(d.statut)),
+                ),
+              ),
+        ],
+      );
+    }
+    if (!widget.poussee) return _themeBoutonsLot(context, contenu);
+    return _themeBoutonsLot(
+      context,
+      Scaffold(
+        backgroundColor: PaletteNouvelle.papier,
+        appBar: AppBar(
+          title: Text(
+            tr('Espace structure'),
+            style: TextStyle(color: PaletteNouvelle.bleuNuit),
+          ),
+          backgroundColor: Colors.white,
+          foregroundColor: PaletteNouvelle.bleuNuit,
+          actions: [
+            BoutonAssistantEntete(
+              onPressed: () => ouvrirAssistantLot(context),
+            ),
+            const SizedBox(width: 8),
+          ],
+        ),
+        body: contenu,
+      ),
+    );
+  }
+
+  /// Entrées du lot 1, sauf « Camp » qui regroupe Prochain
+  /// camp, Inscriptions et Badges, salve 28 nov. 2026 : trois
+  /// tuiles pour une seule activité, une seule entrée reste.
+  /// Maquette 1er déc. 2026 : Présences et Attestations
+  /// n'ont pas d'écran dédié, la page est null, le toucher
+  /// dit « écran à confirmer » ; Exports complets montre
+  /// le bandeau de la maquette, pas une page.
+  List<(String, String, IconData, Widget?, String?)> _entreesLot1(
+    ServiceT18 service,
+  ) =>
+      [
+        (
+          'Comptabilité',
+          'Encaissements, validations QR, trésorerie & journal',
+          Icons.account_balance_outlined,
+          PageComptabiliteAdmin(service: service),
+          null,
+        ),
+        (
+          'Actualités',
+          'Modifier ou supprimer une publication',
+          Icons.newspaper_outlined,
+          PageActualitesAdmin(service: service),
+          null,
+        ),
+        (
+          'Camp',
+          'Inscriptions et badges du camp',
+          Icons.event_outlined,
+          PageCampAdmin(
+            service: service,
+            onOuvrirCamps: widget.onOuvrirCamps,
+          ),
+          null,
+        ),
+        (
+          'Présences',
+          'Présences des membres',
+          Icons.check_circle_outlined,
+          null,
+          null,
+        ),
+        (
+          'Documents',
+          'Documents de la structure',
+          Icons.folder_outlined,
+          PageDocumentsAdmin(service: service),
+          null,
+        ),
+        (
+          'Attestations',
+          'Attestations et certificats',
+          Icons.workspace_premium_outlined,
+          null,
+          null,
+        ),
+        (
+          'Journal d’audit',
+          'Traçabilité des actions, à confirmer',
+          Icons.history_outlined,
+          PageAuditAdmin(service: service),
+          null,
+        ),
+        (
+          'Exports complets',
+          'Membres, présences et inscriptions',
+          Icons.download_outlined,
+          null,
+          'Exports complets : export demandé, à confirmer.',
+        ),
+      ];
+
+  /// Entrées du lot 2. Maquette 29 nov. 2026 : « Nos
+  /// établissements » entre en Gouvernance, « Réglages des
+  /// notifications » sort, les paramètres vivent dans la
+  /// coquille, pas dans l'Espace structure. Maquette
+  /// 1er déc. 2026 : « Nos établissements » sort de
+  /// Gouvernance, 7 lignes restent. Rétabli 1er déc. 2026,
+  /// décision d'Axel : les 5 lignes sont leurs anciens
+  /// accès, adaptés avec la nouvelle mise en forme.
+  List<(String, String, IconData, Widget?, String?)> _entreesLot2(
+    ServiceT18 service,
+  ) =>
+      [
+        (
+          'Administrateurs',
+          'Administrateurs de la structure',
+          Icons.admin_panel_settings_outlined,
+          PageAdministrateurs(service: service),
+          null,
+        ),
+        (
+          'Nominations',
+          'Nominations des responsables',
+          Icons.badge_outlined,
+          PageNominationsAdmin(service: service),
+          null,
+        ),
+        (
+          'Élections',
+          'Scrutins et résultats',
+          Icons.how_to_vote_outlined,
+          PageElectionsAdmin(service: service),
+          null,
+        ),
+        (
+          'Liens parent-enfant',
+          'Liens entre parents et enfants',
+          Icons.family_restroom_outlined,
+          PageLiensAdmin(service: service),
+          null,
+        ),
+        (
+          'Département scolaire',
+          'Département scolaire de la structure',
+          Icons.school_outlined,
+          PageDepartementScolaire(service: service),
+          null,
+        ),
+        (
+          'Tremplin professionnel',
+          'Accompagnement professionnel',
+          Icons.work_outline,
+          PageTremplinBureau(service: service),
+          null,
+        ),
+        (
+          'Planning des responsables',
+          'Planning des responsables',
+          Icons.calendar_month_outlined,
+          PagePlanningResponsables(service: service),
+          null,
+        ),
+      ];
+
+  /// Entrées Membres, maquette Espace structure, 5 déc. 2026 :
+  /// Gérer les membres, Toutes les cartes, Fiches imprimables.
+  /// Sans service T14, la page est null et le toucher dit que
+  /// Gérer les membres n'est pas disponible.
+  List<(String, String, IconData, Widget?, String?)> _entreesMembres(
+    ServiceT18 service,
+  ) {
+    final serviceT14 = widget.serviceT14;
+    const indisponible = 'Gérer les membres n’est pas disponible.';
+    return [
+      (
+        'Gérer les membres',
+        '',
+        Icons.group_outlined,
+        serviceT14 == null
+            ? null
+            : PageGererMembres(
+                serviceT14: serviceT14,
+                serviceT18: service,
+              ),
+        serviceT14 == null ? indisponible : null,
+      ),
+      (
+        'Toutes les cartes',
+        '',
+        Icons.badge_outlined,
+        serviceT14 == null ? null : PageToutesLesCartes(service: serviceT14),
+        serviceT14 == null ? indisponible : null,
+      ),
+      (
+        'Fiches imprimables',
+        '',
+        Icons.print_outlined,
+        serviceT14 == null ? null : PageFichesImprimables(service: serviceT14),
+        serviceT14 == null ? indisponible : null,
+      ),
+    ];
+  }
+}
+
+/// Bandeau vert des Exports complets, maquette 1er déc. 2026 :
+/// fond #ecfdf5, texte #059669, affiché quand on touche la
+/// ligne, pas une SnackBar.
+class _BandeauExports extends StatelessWidget {
+  const _BandeauExports();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFFECFDF5),
+        borderRadius: BorderRadius.circular(13),
+      ),
+      padding: const EdgeInsets.fromLTRB(13, 11, 13, 11),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.check, size: 18, color: Color(0xFF059669)),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Text(
+              tr('Exports complets : export demandé, à confirmer.'),
+              style: const TextStyle(
+                fontSize: 14.7,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF059669),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// État vide dans une carte bordurée, maquette 1er déc. 2026,
+/// comme « Aucune demande pour le moment. ».
+class _CarteVide extends StatelessWidget {
+  const _CarteVide(this.texte);
+  final String texte;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: CouleursTheme.ligne(context)),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: const [
+          BoxShadow(
+            color: Color.fromRGBO(13, 27, 62, 0.05),
+            offset: Offset(0, 1),
+            blurRadius: 3,
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
+      child: Text(
+        texte,
+        style: TextStyle(
+          fontSize: 14.7,
+          color: CouleursTheme.doux(context),
+        ),
+      ),
+    );
+  }
+}
+
+/// Titre de section bleu nuit, casse normale, maquette
+/// Espace structure 1er déc. 2026, pour l'Espace structure
+/// seulement, les pages publiques gardent _TitreSection.
+class _TitreSectionEspace extends StatelessWidget {
+  const _TitreSectionEspace(this.texte);
+  final String texte;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Text(
+            texte,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: PaletteNouvelle.bleuNuit,
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+      ],
+    );
+  }
+}
+
+/// Une carte blanche, des lignes séparées par un trait fin,
+/// design validé 30 nov. 2026.
+class _CarteGroupe extends StatelessWidget {
+  const _CarteGroupe({required this.lignes});
+  final List<Widget> lignes;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: CouleursTheme.carte(context),
+        border: Border.all(color: CouleursTheme.ligne(context)),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: const [
+          BoxShadow(
+            color: Color.fromRGBO(13, 27, 62, 0.05),
+            offset: Offset(0, 1),
+            blurRadius: 3,
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < lignes.length; i++) ...[
+            if (i > 0)
+              Divider(
+                height: 1,
+                indent: 0,
+                color: CouleursTheme.ligne(context),
+              ),
+            lignes[i],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Une ligne de l'Espace structure : icône or trait fin
+/// #9A7414 sur pastille gris bleu #EEF2F9, titre bleu nuit,
+/// sous-titre gris quand il y en a un, chevron argent.
+/// Maquette 1er déc. 2026, pas de bronze, pas de crème.
+class _LigneStructure extends StatelessWidget {
+  const _LigneStructure({
+    required this.icone,
+    this.iconeWidget,
+    required this.titre,
+    this.sousTitre = '',
+    this.onTap,
+  });
+  final IconData icone;
+
+  /// Icône sur mesure, un SVG aux couleurs intrinsèques,
+  /// qui remplace l'icône Material quand elle est fournie.
+  final Widget? iconeWidget;
+  final String titre;
+
+  /// Sous-titre, vide pour les lignes Membres.
+  final String sousTitre;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: CouleursTheme.pastille(context),
+                border: Border.all(color: CouleursTheme.ligne(context)),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Center(
+                child: iconeWidget ??
+                    Icon(
+                      icone,
+                      color: CouleursTheme.orIcone(context),
+                      size: 18,
+                    ),
+              ),
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    titre,
+                    style: TextStyle(
+                      fontSize: 14.7,
+                      fontWeight: FontWeight.w700,
+                      color: CouleursTheme.encre(context),
+                    ),
+                  ),
+                  if (sousTitre.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      sousTitre,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: CouleursTheme.doux(context),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.chevron_right,
+              size: 20,
+              color: Color(0xFF8FA3BC),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// Membres de l'administration, tranche T14 : liste chargée

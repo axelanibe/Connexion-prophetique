@@ -63,6 +63,7 @@ import 'page_election_membre.dart';
 import 'page_competitions.dart';
 import 'page_espace_admin.dart';
 import 'page_etablissements.dart';
+import 'page_espace_structure_nouveau.dart';
 import 'page_structure.dart';
 import 'page_suivi.dart';
 import 'paiement_carte.dart';
@@ -653,8 +654,18 @@ class _RacineNouvelleState extends State<RacineNouvelle>
             ajouterQuestionQuiz(context, onChange: _chargerQuizAjoutes),
         onGererQuestionsQuiz: () =>
             gererQuestionsQuiz(context, onChange: _chargerQuizAjoutes),
-        onStructure: () =>
-            _ouvrirDestination(DestinationNouvelle.espaceStructure),
+        onStructure: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => PageEspaceStructureNouveau(
+              service: _serviceT9,
+              serviceT14: _serviceT14,
+              serviceT18: _serviceT18,
+              onOuvrirCamps: () =>
+                  _ouvrirDestination(DestinationNouvelle.camps),
+              poussee: true,
+            ),
+          ),
+        ),
         onChainePriere: () =>
             _ouvrirDestination(DestinationNouvelle.chainePriere),
         onCotisations: () =>
@@ -711,7 +722,8 @@ class _RacineNouvelleState extends State<RacineNouvelle>
               if (!context.mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text(tr('Cette publication ne peut pas être ouverte.')),
+                  content:
+                      Text(tr('Cette publication ne peut pas être ouverte.')),
                 ),
               );
             }
@@ -778,8 +790,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
             ),
           );
         },
-        onOuvrirJournal: () =>
-            _ouvrirDestination(DestinationNouvelle.journal),
+        onOuvrirJournal: () => _ouvrirDestination(DestinationNouvelle.journal),
         onOuvrirChapitre: (livre, chapitre) {
           setState(() {
             _bibleLivre = livre;
