@@ -720,7 +720,9 @@ app.setErrorHandler((err, req, reply) => {
   // au client.
   if (err.code === 'P0001') return reply.code(422).send({ erreur: 'Données refusées par la base.' });
   if (err.code === '23514' || err.code === '23503') return reply.code(422).send({ erreur: 'Données refusées par la base.' });
-  const status = err.statusCode && err.statusCode < 500 ? err.statusCode : 500;
+  // 5 déc. 2026 : les statuts explicites passent, 502 Google
+  // et 503 compris, seul l'inattendu devient 500.
+  const status = err.statusCode && err.statusCode >= 400 ? err.statusCode : 500;
   if (status === 500) req.log.error(err);
   return reply.code(status).send({ erreur: status === 500 ? 'Erreur interne.' : err.message });
 });
