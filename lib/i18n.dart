@@ -464,6 +464,12 @@ const Map<String, String> _en = {
   'Ma structure': 'My structure',
   'Mes services': 'My services',
   'Verset du jour': 'Verse of the day',
+  // Versets à mémoriser, modèle Bible Promise, 5 déc. 2026.
+  'Sujets': 'Topics',
+  'Rechercher un sujet ou un verset': 'Search a topic or a verse',
+  'sujets': 'topics',
+  'versets': 'verses',
+  'de Genèse à Apocalypse': 'from Genesis to Revelation',
   'Quiz Bible': 'Bible Quiz',
   'Enseignements': 'Teachings',
   // Parole Vivante, 21 nov. 2026 : nouveau nom de l'espace audio
@@ -4635,7 +4641,6 @@ const Map<String, String> _en = {
   'Phase de la saison': 'Season phase',
   'Phase de saison mise à jour.': 'Season phase updated.',
   'Plan de lecture, 7 jours': 'Reading plan, 7 days',
-  'Premières lettres': 'First letters',
   'Prière courte': 'Short prayer',
   'Précisez la justification de la décision.': 'State the reason for the decision.',
   'Qualifications nationales': 'National qualifications',
@@ -4866,7 +4871,6 @@ const Map<String, String> _en = {
   'Sonnerie de fin du minuteur de prière': 'End-of-timer ringtone for the prayer timer',
   'Textes bibliques : Louis Segond 1910. Quand le récit ne rapporte pas de chute, la fiche le dit simplement, sans forcer une rubrique.': 'Bible texts: Louis Segond 1910. When the story reports no fall, the card says so plainly, without forcing a section.',
   'Ton sujet de prière reste privé, il est transmis à la structure par e-mail, sans affichage public. Écris-le ci-dessous.': 'Your prayer request stays private, it is sent to the structure by email, with no public display. Write it below.',
-  'Trois temps pour apprendre : lire, masquer et réciter, puis utiliser les premières lettres comme repère quand un mot échappe.': 'Three steps to learn: read, hide and recite, then use the first letters as a hint when a word escapes you.',
   'Verset du jour et rappels, carillon doux': 'Verse of the day and reminders, soft chime',
   'abonnés': 'subscribers',
   'bientôt disponible.': 'coming soon.',
