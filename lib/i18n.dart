@@ -4616,6 +4616,13 @@ const Map<String, String> _en = {
   // Hénoch et audio de la Bible, 6 déc. 2026.
   'Hors des 66 livres': 'Outside the 66 books',
   'Hénoch': 'Enoch',
+  // Hénoch en français, 6 déc. 2026.
+  'Lire en anglais': 'Read in English',
+  'Lire en français': 'Read in French',
+  'Sans traduction française': 'No French translation',
+  'Sans traduction anglaise': 'No English translation',
+  'Sans équivalent en anglais.': 'No English equivalent.',
+  'Sans équivalent en français.': 'No French equivalent.',
   'Téléchargé': 'Downloaded',
   'Téléchargement impossible, vérifiez votre connexion.':
       'Download failed, check your connection.',
