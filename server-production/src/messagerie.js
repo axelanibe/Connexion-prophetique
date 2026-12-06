@@ -10,6 +10,11 @@
 // une liste, l'application affiche les initiales. La photo reste
 // dans le détail des participants, une conversation à laquelle
 // l'appelant participe déjà.
+// Photos en lot, 5 déc. 2026 : la liste porte désormais
+// l'identifiant de l'autre participant, jamais sa photo, pour
+// que l'application aille chercher les photos en un seul appel,
+// GET /messagerie/membres-photos, même règle que le mur, mise
+// en cache côté application. Jamais de base64 dans une liste.
 //
 // Ce module ne contient que des constantes et des aides pures,
 // sans accès base, pour être testé sans serveur ni base, comme
@@ -24,7 +29,7 @@
 export const SQL_CONVERSATIONS_LISTE = `SELECT c.id, c.type, c.title, c.created_at, c.last_message_at, c.replies_disabled, c.ephemere, c.aide_statut, c.aide_motif,
        cp.est_favori AS est_favori,
        (SELECT COUNT(*) FROM conversation_participants cp3 WHERE cp3.conversation_id = c.id AND cp3.is_active) AS nb_membres,
-       a.nom_complet AS autre_nom, a.matricule AS autre_matricule
+       a.id AS autre_id, a.nom_complet AS autre_nom, a.matricule AS autre_matricule
   FROM conversations c JOIN conversation_participants cp ON cp.conversation_id = c.id
   LEFT JOIN conversation_participants cp2 ON cp2.conversation_id = c.id AND cp2.member_id <> $1 AND cp2.is_active AND c.type = 'directe'
   LEFT JOIN membres a ON a.id = cp2.member_id
@@ -43,12 +48,15 @@ export const SQL_PARTICIPANTS_CONVERSATION = `SELECT cp.member_id, cp.role, cp.j
 /// porte des colonnes autre_* nulles. La photo vaut toujours null
 /// dans une liste, jamais de base64, l'application affiche les
 /// initiales ; une colonne autre_photo héritée est ignorée.
+/// L'identifiant est renvoyé, pour que l'application aille
+/// chercher la photo en lot, GET /messagerie/membres-photos.
 export function autreParticipantDeLigne(ligne) {
   if (!ligne || ligne.type !== 'directe') return null;
   const nom = typeof ligne.autre_nom === 'string' ? ligne.autre_nom.trim() : '';
   if (!nom) return null;
+  const id = typeof ligne.autre_id === 'string' ? ligne.autre_id : null;
   const matricule = typeof ligne.autre_matricule === 'string' ? ligne.autre_matricule : null;
-  return { nom, matricule, photo: null };
+  return { id, nom, matricule, photo: null };
 }
 
 /// Ligne de la liste telle que renvoyée au client : les colonnes
@@ -59,7 +67,7 @@ export function autreParticipantDeLigne(ligne) {
 /// groupes.
 export function formaterConversationListe(ligne) {
   if (!ligne) return ligne;
-  const { autre_nom: _autreNom, autre_matricule: _autreMatricule, autre_photo: _autrePhoto, nb_membres: nbMembres, ...reste } = ligne;
+  const { autre_id: _autreId, autre_nom: _autreNom, autre_matricule: _autreMatricule, autre_photo: _autrePhoto, nb_membres: nbMembres, ...reste } = ligne;
   return { ...reste, nb_membres: nbMembres == null ? null : Number(nbMembres), autre: autreParticipantDeLigne(ligne) };
 }
 
@@ -471,9 +479,32 @@ export function formaterDemandeAide(ligne) {
     title: ligne.title ?? titreDemandeAide(ligne.aide_motif),
     motif: ligne.aide_motif ?? null,
     statut: ligne.aide_statut ?? 'ouvert',
+    demandeur_id: ligne.demandeur_id ?? null,
     demandeur_nom: ligne.demandeur_nom ?? null,
     demandeur_matricule: ligne.demandeur_matricule ?? null,
     created_at: ligne.created_at ?? null,
     last_message_at: ligne.last_message_at ?? null,
   };
+}
+
+// ── Photos des membres en lot, 5 déc. 2026 ────────────────────
+// Même règle que le mur, GET /mur/auteurs-photos : un seul appel
+// pour toute la page, mise en cache côté application, jamais de
+// photo dans une liste. La photo d'un membre se voit par tout
+// membre qui voit son nom, comme sur le mur.
+
+/// Identifiant UUID, même motif que server.js et src/compta.js.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/// Nombre maximal d'identifiants par appel en lot, comme le mur.
+export const LIMITE_PHOTOS_MEMBRES = 100;
+
+/// Valide la liste d'identifiants de GET /messagerie/membres-photos :
+/// `{ ids }` avec les identifiants valides, `{ erreur }` quand la
+/// liste est vide ou trop longue. Les identifiants invalides sont
+/// écartés, jamais renvoyés, sans révéler lesquels.
+export function parseIdsPhotos(idsBruts) {
+  const bruts = String(idsBruts ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (bruts.length === 0 || bruts.length > LIMITE_PHOTOS_MEMBRES) return { erreur: 'La liste des membres est invalide.' };
+  return { ids: bruts.filter((id) => UUID_RE.test(id)) };
 }
