@@ -144,6 +144,23 @@ class FichePersonnage {
   final bool deuterocanonique;
 }
 
+/// Un chapitre d'Hénoch : titre et versets, dans l'ordre du PDF
+/// fourni par Axel. Texte anglais seulement, hors des 66 livres.
+class ChapitreEnoch {
+  const ChapitreEnoch(this.titre, this.versets);
+  final String titre;
+  final List<String> versets;
+}
+
+/// Un livre d'Hénoch : titre et chapitres. Hors des 66 livres :
+/// Hénoch n'entre ni dans le commentaire des 66 livres ni dans
+/// les Versets à mémoriser.
+class LivreEnoch {
+  const LivreEnoch(this.titre, this.chapitres);
+  final String titre;
+  final List<ChapitreEnoch> chapitres;
+}
+
 /// Un verset à mémoriser, Louis Segond 1910 en français,
 /// King James en anglais. Le thème est le nom FR du sujet.
 class VersetMemoriser {

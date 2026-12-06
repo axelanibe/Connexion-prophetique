@@ -13,6 +13,7 @@ import '../audio.dart';
 import '../bible.dart';
 import '../littre.dart';
 import '../parcours_bible.dart';
+import 'audio_bible.dart';
 
 /// Contrat du service Bible, pour la page et ses tests.
 abstract class ServiceBible {
@@ -37,6 +38,22 @@ abstract class ServiceBible {
   Future<List<LittreEntry>> definir(String mot);
   Future<void> ecouterVerset(String lang, BibleVerseRef ref);
   Future<void> ecouterChapitre(String lang, int livre, int chapitre);
+  /// Lit le chapitre en audio professionnel quand c'est possible,
+  /// sinon renvoie false pour que l'appelant passe à la voix du
+  /// téléphone. onTermine est appelé à la fin du chapitre, pour
+  /// enchaîner le chapitre suivant.
+  Future<bool> ecouterChapitreAudio(String lang, int livre, int chapitre,
+      {void Function()? onTermine});
+  /// Lit des textes par la voix du téléphone, Hénoch, dont le
+  /// texte est anglais dans les deux langues de l'application.
+  Future<void> ecouterTextes(String lang, List<String> textes);
+  /// Vrai si le chapitre est téléchargé pour le hors ligne.
+  Future<bool> chapitreTelecharge(String lang, int livre, int chapitre);
+  /// Télécharge le chapitre pour le hors ligne.
+  Future<bool> telechargerChapitre(String lang, int livre, int chapitre);
+  /// Retire le chapitre téléchargé.
+  Future<void> supprimerChapitreTelecharge(
+      String lang, int livre, int chapitre);
   Future<void> arreterAudio();
   Future<void> partager(String texte);
   Future<BibleVerseRef?> reprise(String lang);
@@ -48,6 +65,8 @@ abstract class ServiceBible {
 /// Implémentation réelle, sur les services existants.
 class ServiceBibleReel implements ServiceBible {
   final _tts = VerseTts();
+  final _lecteurChapitre = LecteurChapitreBible();
+  final _telechargements = TelechargementsAudioBible();
 
   @override
   Future<void> charger() => BibleService.instance.load();
@@ -127,12 +146,14 @@ class ServiceBibleReel implements ServiceBible {
 
   @override
   Future<void> ecouterVerset(String lang, BibleVerseRef ref) async {
+    await _lecteurChapitre.arreter();
     await _tts.speakVerses(
         ['Verset ${ref.verse}. ${ref.text}'], lang);
   }
 
   @override
   Future<void> ecouterChapitre(String lang, int livre, int chapitre) async {
+    await _lecteurChapitre.arreter();
     final versets = versetsChapitre(lang, livre, chapitre);
     await _tts.speakVerses(
       [
@@ -144,7 +165,45 @@ class ServiceBibleReel implements ServiceBible {
   }
 
   @override
-  Future<void> arreterAudio() async => _tts.stop();
+  Future<bool> ecouterChapitreAudio(String lang, int livre, int chapitre,
+      {void Function()? onTermine}) async {
+    await _tts.stop();
+    return _lecteurChapitre.jouer(lang, livre, chapitre,
+        onTermine: onTermine);
+  }
+
+  @override
+  Future<void> ecouterTextes(String lang, List<String> textes) async {
+    await _lecteurChapitre.arreter();
+    await _tts.speakVerses(
+      [
+        for (var i = 0; i < textes.length; i++)
+          'Verset ${i + 1}. ${textes[i]}'
+      ],
+      lang,
+    );
+  }
+
+  @override
+  Future<bool> chapitreTelecharge(
+          String lang, int livre, int chapitre) =>
+      _telechargements.estTelecharge(lang, livre, chapitre);
+
+  @override
+  Future<bool> telechargerChapitre(
+          String lang, int livre, int chapitre) =>
+      _telechargements.telecharger(lang, livre, chapitre);
+
+  @override
+  Future<void> supprimerChapitreTelecharge(
+          String lang, int livre, int chapitre) =>
+      _telechargements.supprimer(lang, livre, chapitre);
+
+  @override
+  Future<void> arreterAudio() async {
+    await _lecteurChapitre.arreter();
+    await _tts.stop();
+  }
 
   @override
   Future<void> partager(String texte) =>

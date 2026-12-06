@@ -14,6 +14,8 @@
 // avec badges, reprise de lecture, tuiles Recherche,
 // Dictionnaire, Favoris, Plan de lecture, Réglages.
 // Textes de la Bible réelle seulement, via ServiceBible.
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -23,6 +25,7 @@ import '../bible.dart';
 import '../i18n.dart';
 import '../littre.dart';
 import '../parcours_bible.dart';
+import 'donnees_enoch.dart';
 import 'donnees_personnages.dart';
 import 'donnees_personnages_78.dart';
 import 'donnees_versets_sujets.dart';
@@ -41,7 +44,8 @@ enum _Vue {
   plan,
   reglages,
   personnages,
-  versets
+  versets,
+  enoch,
 }
 
 class PageBibleNouvelle extends StatefulWidget {
@@ -80,6 +84,14 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   Set<int> _surlignes = {};
   bool _favoriSelectionne = false;
   bool _enCoursAudio = false;
+  // Hénoch, 6 déc. 2026 : lecture hors des 66 livres, texte
+  // anglais dans les deux langues, voix du téléphone seulement.
+  bool _enoch = false;
+  int? _livreEnoch;
+  // Audio professionnel du chapitre, 6 déc. 2026 : téléchargement
+  // par chapitre pour le hors ligne, avec indicateur.
+  bool _telechargeChapitre = false;
+  bool _telechargementEnCours = false;
   String? _version;
   bool _dictionnaireCherche = false;
   double _tailleTexte = 16;
@@ -276,6 +288,8 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
       _chapitre = null;
       _versetSelectionne = null;
       _sujetVersetsOuvert = null;
+      _enoch = false;
+      _livreEnoch = null;
     });
   }
 
@@ -284,6 +298,8 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
         livre, chapitre, 1, _svc.texteVerset(_lang, livre, chapitre, 1) ?? '');
     _svc.enregistrerReprise(_lang, ref);
     setState(() {
+      _enoch = false;
+      _livreEnoch = null;
       _livre = livre;
       _chapitre = chapitre;
       _vue = _Vue.lecture;
@@ -291,6 +307,20 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
       _reprise = ref;
     });
     _chargerSurlignes();
+    _chargerTelecharge();
+  }
+
+  /// Ouverture d'un chapitre d'Hénoch : pas de reprise dans les
+  /// 66 livres, pas de surlignage, lecture hors des 66 livres.
+  void _ouvrirLectureEnoch(int livreEnoch, int chapitre) {
+    setState(() {
+      _enoch = true;
+      _livreEnoch = livreEnoch;
+      _livre = null;
+      _chapitre = chapitre;
+      _vue = _Vue.lecture;
+      _versetSelectionne = null;
+    });
   }
 
   String _nomLivre(int livre) => _livres.isNotEmpty && livre < _livres.length
@@ -298,12 +328,20 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
       : _svc.nomLivre(_lang, livre);
 
   List<String> _versets() {
+    if (_enoch) {
+      if (_livreEnoch == null || _chapitre == null) return const [];
+      final livre = livresEnoch[_livreEnoch!];
+      if (_chapitre! < 1 || _chapitre! > livre.chapitres.length) {
+        return const [];
+      }
+      return livre.chapitres[_chapitre! - 1].versets;
+    }
     if (_livre == null || _chapitre == null) return const [];
     return _svc.versetsChapitre(_lang, _livre!, _chapitre!);
   }
 
   Future<void> _chargerSurlignes() async {
-    if (_livre == null || _chapitre == null) return;
+    if (_enoch || _livre == null || _chapitre == null) return;
     final versets = _versets();
     final trouves = <int>{};
     for (var i = 0; i < versets.length; i++) {
@@ -332,9 +370,117 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
 
   BibleVerseRef? get _refSelectionnee {
     final v = _versetSelectionne;
-    if (v == null || _livre == null || _chapitre == null) return null;
+    if (_enoch || v == null || _livre == null || _chapitre == null) {
+      return null;
+    }
     return BibleVerseRef(_livre!, _chapitre!, v,
         _svc.texteVerset(_lang, _livre!, _chapitre!, v) ?? '');
+  }
+
+  /// Indicateur de téléchargement du chapitre en cours, pour le
+  /// hors ligne. Hénoch n'a pas de chapitre téléchargeable.
+  Future<void> _chargerTelecharge() async {
+    if (_enoch) return;
+    final livre = _livre;
+    final chapitre = _chapitre;
+    if (livre == null || chapitre == null) return;
+    final telecharge =
+        await _svc.chapitreTelecharge(_lang, livre, chapitre);
+    if (mounted) setState(() => _telechargeChapitre = telecharge);
+  }
+
+  /// Bascule du téléchargement du chapitre en cours : téléchargé,
+  /// un toucher le retire du téléphone.
+  Future<void> _basculerTelechargement() async {
+    final livre = _livre;
+    final chapitre = _chapitre;
+    if (_enoch ||
+        livre == null ||
+        chapitre == null ||
+        _telechargementEnCours) {
+      return;
+    }
+    if (_telechargeChapitre) {
+      await _svc.supprimerChapitreTelecharge(_lang, livre, chapitre);
+      if (mounted) setState(() => _telechargeChapitre = false);
+      return;
+    }
+    setState(() => _telechargementEnCours = true);
+    final ok = await _svc.telechargerChapitre(_lang, livre, chapitre);
+    if (!mounted) return;
+    setState(() {
+      _telechargementEnCours = false;
+      _telechargeChapitre = ok;
+    });
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+              tr('Téléchargement impossible, vérifiez votre connexion.'))));
+    }
+  }
+
+  /// Lecture du chapitre : audio professionnel d'abord, voix du
+  /// téléphone quand l'audio ne peut pas jouer. L'enchaînement
+  /// du chapitre suivant ne vaut que pour l'audio professionnel.
+  Future<void> _basculerAudioChapitre() async {
+    final livre = _livre;
+    final chapitre = _chapitre;
+    if (livre == null || chapitre == null) return;
+    if (_enCoursAudio) {
+      await _svc.arreterAudio();
+      if (mounted) setState(() => _enCoursAudio = false);
+      return;
+    }
+    setState(() => _enCoursAudio = true);
+    final ok = await _svc.ecouterChapitreAudio(_lang, livre, chapitre,
+        onTermine: () => _apresChapitreAudio(livre, chapitre));
+    if (!ok) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(tr(
+                'Audio indisponible, lecture par la voix du téléphone.'))));
+      }
+      await _svc.ecouterChapitre(_lang, livre, chapitre);
+      if (mounted) setState(() => _enCoursAudio = false);
+    }
+  }
+
+  /// Lecture du chapitre en audio professionnel, sans bascule :
+  /// appelée par l'enchaînement automatique du chapitre suivant.
+  Future<void> _jouerAudioChapitre(int livre, int chapitre) async {
+    final ok = await _svc.ecouterChapitreAudio(_lang, livre, chapitre,
+        onTermine: () => _apresChapitreAudio(livre, chapitre));
+    if (!ok) {
+      await _svc.ecouterChapitre(_lang, livre, chapitre);
+    }
+    if (mounted) setState(() => _enCoursAudio = false);
+  }
+
+  /// Fin d'un chapitre en audio professionnel : on enchaîne le
+  /// chapitre suivant du même livre, comme sur le site.
+  void _apresChapitreAudio(int livre, int chapitre) {
+    if (!mounted || !_enCoursAudio) return;
+    final total =
+        livre < _livres.length ? _livres[livre].chapters.length : 0;
+    if (chapitre < total) {
+      _ouvrirLecture(livre, chapitre + 1);
+      unawaited(_jouerAudioChapitre(livre, chapitre + 1));
+    } else {
+      setState(() => _enCoursAudio = false);
+    }
+  }
+
+  /// Lecture d'un chapitre d'Hénoch : voix du téléphone
+  /// seulement, texte anglais dans les deux langues.
+  Future<void> _basculerAudioEnoch() async {
+    if (_enCoursAudio) {
+      await _svc.arreterAudio();
+      if (mounted) setState(() => _enCoursAudio = false);
+      return;
+    }
+    setState(() => _enCoursAudio = true);
+    await _svc.ecouterTextes('en', _versets());
+    if (mounted) setState(() => _enCoursAudio = false);
   }
 
   Future<void> _demanderTexte({
@@ -454,6 +600,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
       _Vue.reglages => _reglages(),
       _Vue.personnages => _personnages(),
       _Vue.versets => _versetsVue(),
+      _Vue.enoch => _enochLivres(),
     };
   }
 
@@ -537,6 +684,19 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
             for (var i = groupe.debut; i <= groupe.fin; i++) _tuileLivre(i),
           ],
         ],
+        const SizedBox(height: 16),
+        Padding(
+          padding: const EdgeInsets.only(top: 12, bottom: 4),
+          child: Text(
+            tr('Hors des 66 livres'),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: CouleursTheme.encre(context),
+            ),
+          ),
+        ),
+        _tuileEnoch(),
         const SizedBox(height: 20),
         if (_reprise != null) _carteReprise(),
         GridView.builder(
@@ -618,6 +778,76 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
           _vue = _Vue.chapitres;
         }),
       ),
+    );
+  }
+
+  /// Tuile Hénoch, hors des 66 livres, 6 déc. 2026 : 5 livres,
+  /// 25 chapitres, texte anglais dans les deux langues.
+  Widget _tuileEnoch() {
+    return Card(
+      color: CouleursTheme.carte(context),
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        title: Text(tr('Hénoch'),
+            style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('5 ${tr('livres')}, 25 ${tr('chapitres')}'),
+            const SizedBox(height: 4),
+            _pastille(tr('Hors des 66 livres')),
+          ],
+        ),
+        trailing: Icon(LucideIcons.chevronRight,
+            color: CouleursTheme.encre(context)),
+        onTap: () => setState(() {
+          _enoch = true;
+          _livreEnoch = null;
+          _vue = _Vue.enoch;
+        }),
+      ),
+    );
+  }
+
+  /// Les 5 livres d'Hénoch, hors des 66 livres.
+  Widget _enochLivres() {
+    return Column(
+      children: [
+        _entete(titre: tr('Hénoch'), onRetour: _retourAccueil),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: _pastille(tr('Hors des 66 livres')),
+          ),
+        ),
+        Expanded(
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            itemCount: livresEnoch.length,
+            itemBuilder: (context, i) {
+              final livre = livresEnoch[i];
+              return Card(
+                color: CouleursTheme.carte(context),
+                margin: const EdgeInsets.only(bottom: 8),
+                child: ListTile(
+                  title: Text('${i + 1}, ${livre.titre}',
+                      style:
+                          const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(
+                      '${livre.chapitres.length} ${tr('chapitres')}'),
+                  trailing: Icon(LucideIcons.chevronRight,
+                      color: CouleursTheme.encre(context)),
+                  onTap: () => setState(() {
+                    _livreEnoch = i;
+                    _vue = _Vue.chapitres;
+                  }),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 
@@ -716,11 +946,26 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   }
 
   Widget _chapitres() {
-    final livre = _livre ?? 0;
-    final nb = livre < _livres.length ? _livres[livre].chapters.length : 0;
+    final enoch = _enoch;
+    final livre = enoch ? (_livreEnoch ?? 0) : (_livre ?? 0);
+    final nb = enoch
+        ? livresEnoch[livre].chapitres.length
+        : livre < _livres.length
+            ? _livres[livre].chapters.length
+            : 0;
+    final titre =
+        enoch ? livresEnoch[livre].titre : _nomLivre(livre);
     return Column(
       children: [
-        _entete(titre: _nomLivre(livre), onRetour: _retourAccueil),
+        _entete(
+          titre: titre,
+          onRetour: enoch
+              ? () => setState(() {
+                    _vue = _Vue.enoch;
+                    _livreEnoch = null;
+                  })
+              : _retourAccueil,
+        ),
         Expanded(
           child: GridView.builder(
             padding: const EdgeInsets.all(16),
@@ -731,7 +976,9 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
             ),
             itemCount: nb,
             itemBuilder: (context, i) => FilledButton(
-              onPressed: () => _ouvrirLecture(livre, i + 1),
+              onPressed: () => enoch
+                  ? _ouvrirLectureEnoch(livre, i + 1)
+                  : _ouvrirLecture(livre, i + 1),
               style: FilledButton.styleFrom(
                 backgroundColor: CouleursTheme.carte(context),
                 foregroundColor: CouleursTheme.encre(context),
@@ -754,10 +1001,17 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
     final chapitre = _chapitre ?? 1;
     final versets = _versets();
     final ref = _refSelectionnee;
+    final titreChapitreEnoch = _enoch &&
+            chapitre >= 1 &&
+            chapitre <= livresEnoch[_livreEnoch ?? 0].chapitres.length
+        ? livresEnoch[_livreEnoch ?? 0].chapitres[chapitre - 1].titre
+        : null;
     return Column(
       children: [
         _entete(
-          titre: '${_nomLivre(livre)} $chapitre',
+          titre: _enoch
+              ? '${livresEnoch[_livreEnoch ?? 0].titre} $chapitre'
+              : '${_nomLivre(livre)} $chapitre',
           onRetour: _retourAccueil,
         ),
         Padding(
@@ -765,23 +1019,45 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
           child: Row(
             children: [
               OutlinedButton.icon(
-                onPressed: () async {
-                  if (_enCoursAudio) {
-                    await _svc.arreterAudio();
-                    if (mounted) setState(() => _enCoursAudio = false);
-                  } else {
-                    setState(() => _enCoursAudio = true);
-                    await _svc.ecouterChapitre(_lang, livre, chapitre);
-                    if (mounted) setState(() => _enCoursAudio = false);
-                  }
-                },
+                onPressed:
+                    _enoch ? _basculerAudioEnoch : _basculerAudioChapitre,
                 icon:
                     Icon(_enCoursAudio ? LucideIcons.square : LucideIcons.play),
                 label: Text(_enCoursAudio ? tr('Arrêter') : tr('Écouter')),
               ),
+              if (!_enoch) ...[
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed:
+                      _telechargementEnCours ? null : _basculerTelechargement,
+                  icon: Icon(_telechargeChapitre
+                      ? LucideIcons.check
+                      : LucideIcons.download),
+                  label: Text(_telechargeChapitre
+                      ? tr('Téléchargé')
+                      : tr('Télécharger')),
+                ),
+              ],
             ],
           ),
         ),
+        if (_enoch && titreChapitreEnoch != null) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '$titreChapitreEnoch '
+                '(${tr('Lecture par la voix du téléphone.')})',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontStyle: FontStyle.italic,
+                  color: CouleursTheme.doux(context),
+                ),
+              ),
+            ),
+          ),
+        ],
         Expanded(
           child: ListView.builder(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -792,7 +1068,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
               final surligne = _surlignes.contains(numero);
               return GestureDetector(
                 key: ValueKey('verset_$numero'),
-                onTap: () => _selectionnerVerset(numero),
+                onTap: _enoch ? null : () => _selectionnerVerset(numero),
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   color: selectionne
