@@ -83,10 +83,18 @@ class JourLecture {
   final String texte;
 }
 
-/// Une fiche personnage, une des 20 études de la série.
+/// Une fiche personnage, une des 20 études de la série (volume 1)
+/// ou une des 78 études du fichier d'Axel (volumes 2 à 5).
 /// Aucune rubrique succès ou erreur forcée : quand le récit
 /// ne rapporte pas de chute, la fiche ne présente pas de
 /// rubrique erreurs, et pour Jésus le titre est Son œuvre.
+/// Les 78 fiches ont 3 leçons, 2 questions, verset et prière,
+/// sans repères, sans rubrique retenue, sans plan de lecture :
+/// ces champs sont vides par défaut, la vue les masque.
+/// Les deux fiches deutérocanoniques (Tobit et Tobie, Judith)
+/// portent le drapeau deuterocanonique, leur verset n'a pas de
+/// texte dans bible.json (66 livres), seule la référence est
+/// gardée.
 class FichePersonnage {
   const FichePersonnage({
     required this.nom,
@@ -96,16 +104,18 @@ class FichePersonnage {
     required this.femme,
     required this.resume,
     required this.significationNom,
-    required this.reperes,
+    this.reperes = const <BlocEtude>[],
     required this.histoire,
-    required this.titreRetient,
-    required this.retient,
+    this.titreRetient = '',
+    this.retient = const <BlocEtude>[],
     required this.lecons,
     required this.questions,
-    required this.planLecture,
+    this.planLecture = const <JourLecture>[],
     required this.verset,
     required this.referenceVerset,
     required this.priere,
+    this.volume = 1,
+    this.deuterocanonique = false,
   });
   final String nom;
   final String role;
@@ -124,6 +134,14 @@ class FichePersonnage {
   final String verset;
   final String referenceVerset;
   final String priere;
+
+  /// Volume de la fiche : 1 pour les 20 premières études,
+  /// 2 à 5 pour les 78 du fichier d'Axel.
+  final int volume;
+
+  /// Vrai pour les fiches tirées d'un livre
+  /// deutérocanonique, hors des 66 livres de la Bible.
+  final bool deuterocanonique;
 }
 
 /// Un verset à mémoriser, Louis Segond 1910 en français,

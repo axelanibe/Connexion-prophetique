@@ -24,6 +24,7 @@ import '../i18n.dart';
 import '../littre.dart';
 import '../parcours_bible.dart';
 import 'donnees_personnages.dart';
+import 'donnees_personnages_78.dart';
 import 'donnees_versets_sujets.dart';
 import 'modeles_bible.dart';
 import 'palette.dart';
@@ -1213,9 +1214,16 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   // La fiche s'ouvre en feuille plafonnée, le titre reste
   // visible, comme le journal.
 
+  // Les 98 fiches : les 20 du volume 1 et les 78 des
+  // volumes 2 à 5, dans l'ordre du fichier d'Axel.
+  static const _toutesFichesPersonnages = <FichePersonnage>[
+    ...fichesPersonnages,
+    ...fichesPersonnages78,
+  ];
+
   List<FichePersonnage> get _personnagesFiltres {
     final q = _sansAccents(_recherchePersoCtrl.text.trim());
-    return fichesPersonnages.where((f) {
+    return _toutesFichesPersonnages.where((f) {
       if (_filtrePerso == 'at' && !f.ancienTestament) return false;
       if (_filtrePerso == 'nt' && f.ancienTestament) return false;
       if (_filtrePerso == 'femmes' && !f.femme) return false;
@@ -1244,11 +1252,11 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  _statPerso('20', tr('personnages')),
+                  _statPerso('98', tr('personnages')),
                   const SizedBox(width: 10),
                   _statPerso('66', tr('livres couverts')),
                   const SizedBox(width: 10),
-                  _statPerso('2', tr('Testaments')),
+                  _statPerso('5', tr('Volumes')),
                 ],
               ),
               const SizedBox(height: 12),
@@ -1318,7 +1326,11 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                   ),
                 )
               else
-                for (final fiche in fiches) _tuilePersonnage(fiche),
+                for (var i = 0; i < fiches.length; i++) ...[
+                  if (i == 0 || fiches[i].volume != fiches[i - 1].volume)
+                    _titreVolume(fiches, i),
+                  _tuilePersonnage(fiches[i]),
+                ],
               const SizedBox(height: 12),
               Text(
                 tr('Textes bibliques : Louis Segond 1910. Quand le récit '
@@ -1381,6 +1393,36 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
     );
   }
 
+  /// En-tête d'un volume dans la liste : numéro et plage
+  /// des fiches visibles, de la première à la dernière.
+  Widget _titreVolume(List<FichePersonnage> fiches, int debut) {
+    final volume = fiches[debut].volume;
+    var fin = debut;
+    while (fin + 1 < fiches.length && fiches[fin + 1].volume == volume) {
+      fin++;
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 12, bottom: 8),
+      child: Row(
+        children: [
+          Text('${tr('Volume')} $volume',
+              style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: CouleursTheme.orTexte(context))),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text('${fiches[debut].nom} à ${fiches[fin].nom}',
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: CouleursTheme.doux(context))),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _tuilePersonnage(FichePersonnage fiche) {
     return Card(
       color: CouleursTheme.carte(context),
@@ -1411,6 +1453,8 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                 _pastille(fiche.ancienTestament
                     ? tr('Ancien Testament')
                     : tr('Nouveau Testament')),
+                if (fiche.deuterocanonique)
+                  _pastille(tr('Livre deutérocanonique')),
                 _pastille(tr('Vie, moments, leçon')),
               ],
             ),
@@ -1484,7 +1528,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                                 fontWeight: FontWeight.w800,
                                 color: CouleursTheme.encre(ctx))),
                         Text(
-                          '${fiche.reference} · ${fiche.ancienTestament ? tr('Ancien Testament') : tr('Nouveau Testament')}',
+                          '${fiche.reference} · ${fiche.ancienTestament ? tr('Ancien Testament') : tr('Nouveau Testament')} · ${tr('Volume')} ${fiche.volume}${fiche.deuterocanonique ? ' · ${tr('Livre deutérocanonique')}' : ''}',
                           style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
@@ -1507,7 +1551,9 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                 children: [
                   _blocFiche(
                     ctx,
-                    tr('Repères'),
+                    fiche.reperes.isEmpty
+                        ? tr('Son nom')
+                        : tr('Repères'),
                     [
                       Text(fiche.significationNom,
                           style: TextStyle(
@@ -1566,18 +1612,21 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                       ],
                     ],
                   ),
+                  if (fiche.retient.isNotEmpty)
+                    _blocFiche(
+                      ctx,
+                      fiche.titreRetient,
+                      [
+                        for (final bloc in fiche.retient)
+                          _paragrapheBloc(ctx, bloc),
+                      ],
+                      fondDore: true,
+                    ),
                   _blocFiche(
                     ctx,
-                    fiche.titreRetient,
-                    [
-                      for (final bloc in fiche.retient)
-                        _paragrapheBloc(ctx, bloc),
-                    ],
-                    fondDore: true,
-                  ),
-                  _blocFiche(
-                    ctx,
-                    tr('Cinq leçons'),
+                    fiche.lecons.length == 5
+                        ? tr('Cinq leçons')
+                        : '${fiche.lecons.length} ${tr('leçons')}',
                     [
                       for (var i = 0; i < fiche.lecons.length; i++)
                         Padding(
@@ -1610,33 +1659,34 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                         ),
                     ],
                   ),
-                  _blocFiche(
-                    ctx,
-                    tr('Plan de lecture, 7 jours'),
-                    [
-                      for (final jour in fiche.planLecture)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Row(
-                            children: [
-                              SizedBox(
-                                width: 64,
-                                child: Text('${tr('Jour')} ${jour.jour}',
-                                    style: TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        color: CouleursTheme.encre(ctx))),
-                              ),
-                              Expanded(
-                                child: Text(jour.texte,
-                                    style: TextStyle(
-                                        color:
-                                            CouleursTheme.doux(ctx))),
-                              ),
-                            ],
+                  if (fiche.planLecture.isNotEmpty)
+                    _blocFiche(
+                      ctx,
+                      tr('Plan de lecture, 7 jours'),
+                      [
+                        for (final jour in fiche.planLecture)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Row(
+                              children: [
+                                SizedBox(
+                                  width: 64,
+                                  child: Text('${tr('Jour')} ${jour.jour}',
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          color: CouleursTheme.encre(ctx))),
+                                ),
+                                Expanded(
+                                  child: Text(jour.texte,
+                                      style: TextStyle(
+                                          color:
+                                              CouleursTheme.doux(ctx))),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                    ],
-                  ),
+                      ],
+                    ),
                   Container(
                     margin: const EdgeInsets.only(top: 12),
                     padding: const EdgeInsets.all(16),
@@ -1653,13 +1703,21 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                                 fontWeight: FontWeight.w800,
                                 color: PaletteNouvelle.or)),
                         const SizedBox(height: 8),
-                        Text('« ${fiche.verset} »',
-                            style: const TextStyle(
-                                fontSize: 19,
-                                fontStyle: FontStyle.italic,
-                                height: 1.45,
-                                color: Colors.white)),
-                        const SizedBox(height: 8),
+                        if (fiche.verset.isNotEmpty) ...[
+                          Text('« ${fiche.verset} »',
+                              style: const TextStyle(
+                                  fontSize: 19,
+                                  fontStyle: FontStyle.italic,
+                                  height: 1.45,
+                                  color: Colors.white)),
+                          const SizedBox(height: 8),
+                        ] else
+                          Text(tr('Verset hors des 66 livres.'),
+                              style: const TextStyle(
+                                  fontSize: 14,
+                                  color: Colors.white)),
+                        if (fiche.verset.isEmpty)
+                          const SizedBox(height: 8),
                         Text(fiche.referenceVerset,
                             style: const TextStyle(
                                 fontSize: 13,
