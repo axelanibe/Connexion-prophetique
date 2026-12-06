@@ -75,7 +75,7 @@ import { lieuPays } from './src/pays_evenement.js';
 import { genererCertificatPdf } from './src/generer_certificat_pdf.js';
 import { genererCartePdf } from './src/generer_carte_pdf.js';
 import { signatureValide } from './src/certificats.js';
-import { SQL_CONVERSATIONS_LISTE, SQL_PARTICIPANTS_CONVERSATION, formaterConversationListe, TAILLE_MAX_MESSAGE_VOCAL_OCTETS, cleMessageVocal, validerMessageVocal, libelleMessageVocal, formaterMessageAudio, TAILLE_MAX_MESSAGE_FICHIER_OCTETS, cleMessageFichier, validerMessageFichier, formaterMessageFichier, estTypeEvenementGroupe, SQL_GROUPE_EVENEMENT, SQL_CREER_GROUPE_EVENEMENT, SQL_AJOUTER_INSCRITS_GROUPE, SQL_FAVORI_BASCULER, ephemereValide, conversationEphemereAutorisee, dateExpirationEphemere, notificationNouveauMessage, SQL_MESSAGES_EPHEMERES_EXPIRES, planifierPurgeMessagesEphemeres, peutModifierMessage, peutSupprimerMessage, masquerMessageSupprime, MOTIFS_AIDE, STATUTS_AIDE, motifAideValide, statutAideValide, titreDemandeAide, libelleStatutAide, peutEnvoyerDansAide, peutRouvrirAide, peutChangerStatutAide, formaterDemandeAide } from './src/messagerie.js';
+import { SQL_CONVERSATIONS_LISTE, SQL_PARTICIPANTS_CONVERSATION, formaterConversationListe, TAILLE_MAX_MESSAGE_VOCAL_OCTETS, cleMessageVocal, validerMessageVocal, libelleMessageVocal, formaterMessageAudio, TAILLE_MAX_MESSAGE_FICHIER_OCTETS, cleMessageFichier, validerMessageFichier, formaterMessageFichier, estTypeEvenementGroupe, SQL_GROUPE_EVENEMENT, SQL_CREER_GROUPE_EVENEMENT, SQL_AJOUTER_INSCRITS_GROUPE, SQL_FAVORI_BASCULER, ephemereValide, conversationEphemereAutorisee, dateExpirationEphemere, notificationNouveauMessage, SQL_MESSAGES_EPHEMERES_EXPIRES, planifierPurgeMessagesEphemeres, peutModifierMessage, peutSupprimerMessage, masquerMessageSupprime, MOTIFS_AIDE, STATUTS_AIDE, motifAideValide, statutAideValide, titreDemandeAide, libelleStatutAide, peutEnvoyerDansAide, peutRouvrirAide, peutChangerStatutAide, formaterDemandeAide, parseIdsPhotos } from './src/messagerie.js';
 import { TYPES_NOTE_DEVOIR, validerAbsenceScolaire, validerNoteDevoir } from './src/suivi_scolaire_absences_notes.js';
 import { registerCertificatRoutes } from './src/routes_certificats.js';
 import { registerComptaRoutes } from './src/compta.js';
@@ -13887,6 +13887,24 @@ app.get('/messagerie/membres', { preHandler: membreG }, async (req) => {
   )).rows;
 });
 
+// ── GET /messagerie/membres-photos : photos des membres en lot.
+// Un seul appel pour toute la page, mise en cache côté
+// application. Même règle que le mur, GET /mur/auteurs-photos :
+// jamais de photo dans une liste, la photo se va chercher ici,
+// par identifiant. La photo d'un membre se voit par tout membre
+// qui voit son nom, comme sur le mur.
+app.get('/messagerie/membres-photos', { preHandler: membreG }, async (req) => {
+  const valide = parseIdsPhotos(req.query.ids ?? '');
+  if (valide.erreur) throw httpError(400, valide.erreur);
+  if (valide.ids.length === 0) return { photos: [] };
+  const lignes = (await q(
+    `SELECT id AS membre_id, photo_donnees AS photo FROM membres WHERE id = ANY($1::uuid[])`,
+    [valide.ids],
+  )).rows;
+  const parId = new Map(lignes.map((l) => [l.membre_id, l.photo ?? null]));
+  return { photos: valide.ids.map((id) => ({ membre_id: id, photo: parId.get(id) ?? null })) };
+});
+
 // ── GET /messagerie/signalements : mes signalements, statut et
 // notes de résolution, sans détail des sanctions prises à l'égard
 // d'un tiers. La preuve figée n'est pas renvoyée ici.
@@ -14237,7 +14255,7 @@ app.get('/aide/mes-demandes', { preHandler: membreG }, async (req) => {
   const lignes = (
     await q(
       `SELECT c.id, c.type, c.title, c.created_at, c.last_message_at, c.aide_statut, c.aide_motif,
-              m.nom_complet AS demandeur_nom, m.matricule AS demandeur_matricule
+              m.id AS demandeur_id, m.nom_complet AS demandeur_nom, m.matricule AS demandeur_matricule
          FROM conversations c JOIN conversation_participants cp ON cp.conversation_id = c.id
          LEFT JOIN membres m ON m.id = c.created_by
         WHERE cp.member_id = $1 AND cp.is_active AND c.type = 'aide' AND NOT c.is_archived
@@ -14267,7 +14285,7 @@ app.get('/aide/demandes', { preHandler: moderationG }, async (req) => {
   const lignes = (
     await q(
       `SELECT c.id, c.type, c.title, c.created_at, c.last_message_at, c.aide_statut, c.aide_motif,
-              m.nom_complet AS demandeur_nom, m.matricule AS demandeur_matricule
+              m.id AS demandeur_id, m.nom_complet AS demandeur_nom, m.matricule AS demandeur_matricule
          FROM conversations c LEFT JOIN membres m ON m.id = c.created_by
         WHERE ${filtre} ORDER BY c.last_message_at DESC NULLS LAST, c.created_at DESC LIMIT 200`,
       params,
@@ -14288,7 +14306,7 @@ app.get('/aide/demandes/:id', { preHandler: moderationG }, async (req, reply) =>
   const ligne = (
     await q(
       `SELECT c.id, c.type, c.title, c.created_at, c.last_message_at, c.aide_statut, c.aide_motif, c.created_by,
-              m.nom_complet AS demandeur_nom, m.matricule AS demandeur_matricule, m.etablissement_id AS demandeur_etablissement
+              m.id AS demandeur_id, m.nom_complet AS demandeur_nom, m.matricule AS demandeur_matricule, m.etablissement_id AS demandeur_etablissement
          FROM conversations c LEFT JOIN membres m ON m.id = c.created_by
         WHERE c.id = $1 AND c.type = 'aide'`,
       [id],
