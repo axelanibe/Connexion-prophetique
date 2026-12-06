@@ -4613,6 +4613,15 @@ const Map<String, String> _en = {
   'Le titre doit contenir au moins 3 caractères.': 'The title must contain at least 3 characters.',
   'Les matchs récréatifs restent hors homologation et du classement national.': 'Recreational matches stay outside approval and the national ranking.',
   'Livre deutérocanonique': 'Deuterocanonical book',
+  // Hénoch et audio de la Bible, 6 déc. 2026.
+  'Hors des 66 livres': 'Outside the 66 books',
+  'Hénoch': 'Enoch',
+  'Téléchargé': 'Downloaded',
+  'Téléchargement impossible, vérifiez votre connexion.':
+      'Download failed, check your connection.',
+  'Audio indisponible, lecture par la voix du téléphone.':
+      'Audio unavailable, reading with the phone voice.',
+  'Lecture par la voix du téléphone.': 'Read with the phone voice.',
   'Local': 'Local',
   'L’archivage est possible uniquement si toutes les compétitions sont terminées ou annulées et si aucune homologation ne reste en attente. Les résultats homologués resteront consultables dans les archives.': 'Archiving is possible only when every competition is finished or cancelled and no approval is still pending. Approved results will stay available in the archives.',
   'L’histoire en détail': 'The story in detail',
