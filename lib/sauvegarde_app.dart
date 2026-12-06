@@ -532,3 +532,7 @@ class SauvegardeApp {
     }
   }
 }
+
+/// Instance partagée par le démarrage et les Paramètres, 5 déc.
+/// 2026 : un seul GoogleSignIn pour toute l'application.
+final sauvegardeApp = SauvegardeApp();

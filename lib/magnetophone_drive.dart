@@ -14,6 +14,7 @@
 // de la clé de signature, sans rien saisir dans le code.
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:http/http.dart' as http;
@@ -21,6 +22,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:_discoveryapis_commons/_discoveryapis_commons.dart' as commons;
 
 import 'magnetophone.dart';
+
+/// Vrai quand l'échec de liaison vient du membre : annulation
+/// sur téléphone (code sign_in_canceled), fermeture de la
+/// fenêtre ou refus du consentement sur le web (types GIS
+/// popup_closed_by_user et access_denied). Tout le reste est
+/// un échec réel, configuration ou réseau.
+bool estAnnulationLiaison(Object erreur) {
+  if (erreur is! PlatformException) return false;
+  return erreur.code == GoogleSignIn.kSignInCanceledError ||
+      erreur.code == 'popup_closed_by_user' ||
+      erreur.code == 'access_denied';
+}
 
 /// Un fichier du dossier de sauvegarde, sur le Drive du membre.
 class FichierDrive {
@@ -99,14 +112,17 @@ class SauvegardeDrive {
   }
 
   /// Lie le compte Google du membre, renvoie son adresse, null
-  /// quand il annule. L'écran de consentement Google s'ouvre.
+  /// quand il annule. Un échec réel, configuration ou réseau,
+  /// lève au lieu de renvoyer null, pour que l'appelant ne
+  /// confonde pas un échec avec une annulation.
   Future<String?> lierCompte() async {
     if (!configuree) return null;
     try {
       final compte = await _connexion.signIn();
       return compte?.email;
-    } catch (_) {
-      return null;
+    } catch (e) {
+      if (estAnnulationLiaison(e)) return null;
+      rethrow;
     }
   }
 

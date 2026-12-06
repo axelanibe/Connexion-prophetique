@@ -957,15 +957,27 @@ class _MagnetophonePageState extends State<MagnetophonePage> {
       _driveEnCours = true;
       _driveMessage = null;
     });
-    final courriel = await _drive.lierCompte();
+    // 5 déc. 2026 : lierCompte lève sur un échec réel, null
+    // seulement sur annulation. Le message dit donc le vrai
+    // motif, échec ou annulation, au lieu d'annoncer une
+    // annulation quand la configuration est en cause.
+    String? courriel;
+    var echec = false;
+    try {
+      courriel = await _drive.lierCompte();
+    } catch (_) {
+      echec = true;
+    }
     if (!mounted) return;
     setState(() {
       _driveEnCours = false;
       _driveLiee = courriel != null;
       _driveCourriel = courriel ?? '';
-      _driveMessage = courriel == null
-          ? tr('Connexion Google annulée.')
-          : tr('Compte Google lié.');
+      _driveMessage = courriel != null
+          ? tr('Compte Google lié.')
+          : echec
+              ? tr('La connexion Google a échoué. Réessayez.')
+              : tr('Connexion Google annulée.');
     });
     if (courriel != null) await _chargerSauvegardes();
   }

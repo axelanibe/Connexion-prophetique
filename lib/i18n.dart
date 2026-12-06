@@ -2625,6 +2625,8 @@ const Map<String, String> _en = {
   'Compte Google lié.': 'Google account linked.',
   'Compte Google dissocié.': 'Google account unlinked.',
   'Connexion Google annulée.': 'Google sign-in cancelled.',
+  // 5 déc. 2026 : échec réel de liaison, pas une annulation.
+  'La connexion Google a échoué. Réessayez.': 'Google sign-in failed. Try again.',
   // Connexion Google, 5 déc. 2026 : sans fusion automatique.
   'Se connecter avec Google': 'Sign in with Google',
   'Un compte existe déjà avec cet e-mail.': 'An account already exists with this email.',
@@ -2647,6 +2649,10 @@ const Map<String, String> _en = {
   'Dernière sauvegarde': 'Last backup',
   'Aucune sauvegarde': 'No backup yet',
   'Sauvegarder maintenant': 'Back up now',
+  // 5 déc. 2026 : ligne Sauvegarde des Paramètres branchée.
+  'À configurer': 'To set up',
+  'Sauvegarde en cours…': 'Backing up…',
+  'La liaison du compte Google n’a pas abouti.': 'Google account linking did not complete.',
   'Restaurer': 'Restore',
   'Sauvegarde terminée.': 'Backup done.',
   'Sauvegarde impossible. Vérifiez votre connexion, puis réessayez.': 'Backup failed. Check your connection, then try again.',

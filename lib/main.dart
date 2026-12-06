@@ -42,6 +42,7 @@ import 'nouveau/service_t9.dart';
 import 'push_notifications.dart';
 import 'responsive.dart';
 import 'retrait_chargement.dart';
+import 'sauvegarde_app.dart';
 import 'stockage_auth.dart';
 import 'text_size.dart';
 import 'ux_global.dart';
@@ -198,6 +199,9 @@ Future<void> main() async {
   // Synchronisation avec le serveur de production, sans bloquer l'ouverture.
   // En cas d'échec, l'application continue avec ses données locales.
   unawaited(app.syncFromServer());
+  // Sauvegarde de l'application, 5 déc. 2026 : sauvegarde
+  // automatique due, silencieuse, sans bloquer l'ouverture.
+  unawaited(sauvegardeApp.declencherSiDue());
 }
 
 // ═══════════════════════════════════════════════════════════════════
