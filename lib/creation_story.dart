@@ -39,8 +39,10 @@ import 'creation_story_video_stub.dart'
     if (dart.library.io) 'creation_story_video_io.dart' as story_video;
 
 import 'api.dart';
+import 'bible.dart';
 import 'i18n.dart';
 import 'magnetophone.dart';
+import 'nouveau/modeles_assistant.dart';
 import 'nouveau/palette.dart';
 
 // Palette nouvelle, salve 28 nov. 2026 : l'ancienne palette
@@ -169,35 +171,147 @@ class FondStoryTexte {
 
 const fondsStoryTexte = <FondStoryTexte>[
   FondStoryTexte('Bleu nuit', PaletteNouvelle.bleuNuit),
+  FondStoryTexte('Or', PaletteNouvelle.or),
   FondStoryTexte('Bordeaux', Color(0xFF5B2333)),
   FondStoryTexte('Forêt', Color(0xFF1E5631)),
-  FondStoryTexte('Bronze', Color(0xFFB47B17)),
+  FondStoryTexte('Océan', Color(0xFF0D4A5F)),
   FondStoryTexte('Prune', Color(0xFF3B2E5A)),
-  FondStoryTexte('Noir', Color(0xFF101418)),
 ];
 
 /// Police du texte posé sur le fond, celles de l'application.
+/// Manuscrit n'a pas de police manuscrite embarquée, c'est
+/// Lora en italique, distincte des trois autres.
 class PoliceStoryTexte {
-  const PoliceStoryTexte(this.nom, this.famille);
+  const PoliceStoryTexte(this.nom, this.famille, {this.style = FontStyle.normal});
   final String nom;
   final String famille;
+  final FontStyle style;
 }
 
 const policesStoryTexte = <PoliceStoryTexte>[
   PoliceStoryTexte('Sans', 'Public Sans'),
   PoliceStoryTexte('Serif', 'Lora'),
   PoliceStoryTexte('Titre', 'Cinzel'),
+  PoliceStoryTexte('Manuscrit', 'Lora', style: FontStyle.italic),
 ];
 
 /// Tailles du texte posé sur le fond : petit, moyen, grand.
 const taillesStoryTexte = <double>[18, 24, 32];
+
+/// Contraste WCAG entre deux couleurs, 1 pour deux couleurs
+/// identiques, 21 pour noir sur blanc. Publique pour les tests.
+double contrasteWCAG(Color a, Color b) {
+  final clair = math.max(a.computeLuminance(), b.computeLuminance());
+  final sombre = math.min(a.computeLuminance(), b.computeLuminance());
+  return (clair + 0.05) / (sombre + 0.05);
+}
+
+/// Couleur de texte la plus lisible sur un fond : blanc ou
+/// bleu nuit, celle dont le contraste est le meilleur.
+/// Publique pour les tests.
+Color texteLisibleSur(Color fond) {
+  final blanc = contrasteWCAG(Colors.white, fond);
+  final nuit = contrasteWCAG(_nuit, fond);
+  return blanc >= nuit ? Colors.white : _nuit;
+}
+
+/// Harmonie, 5 déc. 2026, révision 2 : un accord prêt, fond,
+/// police et couleur de texte d'un coup, contraste vérifié.
+/// Nuit 16,5, Aube 9,5, Forêt 9,7, Océan 16,5, tous au-dessus
+/// de 4,5. La couleur du texte vient de texteLisibleSur.
+class HarmonieStory {
+  const HarmonieStory(this.nom, this.fond, this.policeIndex);
+  final String nom;
+  final Color fond;
+  final int policeIndex;
+}
+
+const harmoniesStory = <HarmonieStory>[
+  HarmonieStory('Nuit', Color(0xFF0B1F3A), 0),
+  HarmonieStory('Aube', Color(0xFFE5BE72), 1),
+  HarmonieStory('Forêt', Color(0xFF104E2C), 2),
+  HarmonieStory('Océan', Color(0xFF062230), 3),
+];
+
+/// État d'une référence tapée dans la feuille du verset.
+enum EtatReferenceVerset { trouve, introuvable, incomplet, indisponible, vide }
+
+/// Résultat de la recherche d'un verset par sa référence.
+class VersetResolu {
+  const VersetResolu(this.etat, {this.texte, this.reference});
+  final EtatReferenceVerset etat;
+
+  /// Texte exact de la Bible, jamais inventé.
+  final String? texte;
+
+  /// Libellé canonique, par exemple « Psaumes 23:1 ».
+  final String? reference;
+}
+
+/// Cherche un verset par sa référence tapée, « Jean 3:16 »,
+/// « Psaume 23, 1 », « John 3:16 ». Le texte vient seulement
+/// de BibleService, Louis Segond 1910 en français, King James
+/// en anglais, jamais d'une saisie recopiée. Publique pour
+/// les tests. Incomplet : chapitre seul, sans verset, le
+/// champ texte attend, sans message d'erreur. Sans chiffre,
+/// rien à chercher : la saisie est encore en cours.
+Future<VersetResolu> resoudreVersetStory(
+  String saisie, {
+  String langue = 'fr',
+}) async {
+  final propre = saisie.trim();
+  if (propre.isEmpty || !RegExp(r'\d').hasMatch(propre)) {
+    return const VersetResolu(EtatReferenceVerset.vide);
+  }
+  await BibleService.instance.load();
+  if (!BibleService.instance.loaded) {
+    return const VersetResolu(EtatReferenceVerset.indisponible);
+  }
+  final langues = langue == 'en' ? ['en', 'fr'] : ['fr', 'en'];
+  ReferenceVersetDemandee? ref;
+  for (final l in langues) {
+    final noms = BibleService.instance
+        .books(l)
+        .map((b) => b.name)
+        .toList();
+    ref = analyserReferenceVerset(propre, noms, langue: l);
+    if (ref != null) break;
+  }
+  if (ref == null) {
+    return const VersetResolu(EtatReferenceVerset.introuvable);
+  }
+  if (ref.verset == null) {
+    return const VersetResolu(EtatReferenceVerset.incomplet);
+  }
+  final texte = BibleService.instance.verseText(
+    ref.langue,
+    ref.livre,
+    ref.chapitre,
+    ref.verset!,
+  );
+  if (texte == null || texte.isEmpty) {
+    return const VersetResolu(EtatReferenceVerset.introuvable);
+  }
+  return VersetResolu(
+    EtatReferenceVerset.trouve,
+    texte: texte,
+    reference: BibleService.instance.label(
+      ref.langue,
+      ref.livre,
+      ref.chapitre,
+      ref.verset!,
+    ),
+  );
+}
 
 class CreationStoryPage extends StatefulWidget {
   const CreationStoryPage(
       {super.key,
       required this.client,
       this.surWeb,
-      this.enregistreur});
+      this.enregistreur,
+      this.versetTexteInitial,
+      this.versetReferenceInitial});
 
   final ApiClient client;
 
@@ -207,6 +321,11 @@ class CreationStoryPage extends StatefulWidget {
   /// Enregistreur audio injecté pour les tests, celui de la
   /// plateforme sinon.
   final EnregistreurAudio? enregistreur;
+
+  /// Verset prérempli, depuis la méditation du jour : la page
+  /// démarre alors en mode Verset, avec le verset affiché.
+  final String? versetTexteInitial;
+  final String? versetReferenceInitial;
 
   @override
   State<CreationStoryPage> createState() => _CreationStoryPageState();
@@ -218,7 +337,6 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
   final _legendeControleur = TextEditingController();
   final _clePhoto = GlobalKey();
   final _controleurRecadrage = TransformationController();
-  int _fondIndex = 0;
   int _policeIndex = 0;
   int _tailleIndex = 1;
   final _cleApercu = GlobalKey();
@@ -240,6 +358,28 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
   StreamSubscription<double>? _abonnementNiveaux;
   String? _versetTexte;
   String? _versetReference;
+
+  /// Fond de l'aperçu en mode Texte ou Verset, pastille CP,
+  /// teinte de la bande, couleur exacte ou harmonie. -1 quand
+  /// le fond n'est pas une des six pastilles.
+  Color _couleurFond = PaletteNouvelle.bleuNuit;
+  int _fondIndex = 0;
+
+  /// Panneau ouvert, un seul à la fois : 'couleur' ou
+  /// 'police', null quand aucun n'est ouvert.
+  String? _panneau;
+
+  @override
+  void initState() {
+    super.initState();
+    final texteInitial = widget.versetTexteInitial;
+    final referenceInitiale = widget.versetReferenceInitial;
+    if (texteInitial != null && texteInitial.trim().isNotEmpty) {
+      _versetTexte = texteInitial;
+      _versetReference = referenceInitiale;
+      _mode = 'verset';
+    }
+  }
 
   bool get _surWeb => widget.surWeb ?? kIsWeb;
 
@@ -561,55 +701,141 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
+  /// Feuille du verset, révision 2 : la référence d'abord,
+  /// le texte se remplit tout seul dès qu'une référence
+  /// complète est saisie, Louis Segond 1910 en français,
+  /// King James en anglais, jamais de texte inventé. Le
+  /// champ texte est en lecture seule quand il vient de la
+  /// Bible. Référence introuvable : état clair, champ vide,
+  /// la saisie manuelle reste possible. Chapitre seul, sans
+  /// verset : le champ attend, sans message d'erreur.
   Future<void> _modifierVerset() async {
     final texteControleur = TextEditingController(text: _versetTexte ?? '');
     final referenceControleur =
         TextEditingController(text: _versetReference ?? '');
+    var texteAuto = false;
+    var introuvable = false;
+    var indisponible = false;
+    String? referenceCanonique;
+    Timer? delai;
+    var dialogueOuvert = true;
     final choix = await showDialog<String>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: Text(tr('Verset de la story')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: texteControleur,
-              maxLines: 3,
-              maxLength: 500,
-              decoration: InputDecoration(
-                labelText: tr('Texte du verset'),
-                border: const OutlineInputBorder(),
+      builder: (c) => StatefulBuilder(
+        builder: (c, rafraichirDialogue) {
+          void rafraichir() {
+            if (dialogueOuvert) rafraichirDialogue(() {});
+          }
+
+          return AlertDialog(
+            title: Text(tr('Verset de la story')),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: referenceControleur,
+                  maxLength: 80,
+                  decoration: InputDecoration(
+                    labelText: tr('Référence'),
+                    hintText: tr('Exemple : Psaume 23, 1'),
+                    border: const OutlineInputBorder(),
+                  ),
+                  onChanged: (saisie) {
+                    delai?.cancel();
+                    if (saisie.trim().isEmpty) {
+                      if (texteAuto) texteControleur.clear();
+                      texteAuto = false;
+                      referenceCanonique = null;
+                      introuvable = false;
+                      indisponible = false;
+                      rafraichir();
+                      return;
+                    }
+                    delai = Timer(const Duration(milliseconds: 400), () async {
+                      final res = await resoudreVersetStory(
+                        saisie,
+                        langue: currentLang,
+                      );
+                      if (!dialogueOuvert) return;
+                      switch (res.etat) {
+                        case EtatReferenceVerset.trouve:
+                          texteControleur.text = res.texte!;
+                          texteAuto = true;
+                          referenceCanonique = res.reference;
+                          introuvable = false;
+                          indisponible = false;
+                        case EtatReferenceVerset.introuvable:
+                          texteControleur.clear();
+                          texteAuto = false;
+                          referenceCanonique = null;
+                          introuvable = true;
+                          indisponible = false;
+                        case EtatReferenceVerset.incomplet:
+                        case EtatReferenceVerset.vide:
+                          introuvable = false;
+                          indisponible = false;
+                        case EtatReferenceVerset.indisponible:
+                          introuvable = false;
+                          indisponible = true;
+                      }
+                      rafraichir();
+                    });
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: texteControleur,
+                  maxLines: 3,
+                  maxLength: 500,
+                  readOnly: texteAuto,
+                  decoration: InputDecoration(
+                    labelText: tr('Texte du verset'),
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                if (introuvable) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      tr('Référence introuvable dans la Bible'),
+                      style: const TextStyle(color: Colors.red, fontSize: 13),
+                    ),
+                  ),
+                ],
+                if (indisponible) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      tr('La Bible n’est pas disponible pour le moment, réessaie plus tard.'),
+                      style: const TextStyle(color: Colors.red, fontSize: 13),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            actions: [
+              if (_versetTexte != null)
+                TextButton(
+                  onPressed: () => Navigator.of(c).pop('retirer'),
+                  child: Text(tr('Retirer')),
+                ),
+              TextButton(
+                onPressed: () => Navigator.of(c).pop(),
+                child: Text(tr('Annuler')),
               ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: referenceControleur,
-              maxLength: 80,
-              decoration: InputDecoration(
-                labelText: tr('Référence'),
-                hintText: tr('Exemple : Psaume 23, 1'),
-                border: const OutlineInputBorder(),
+              FilledButton(
+                onPressed: () => Navigator.of(c).pop('ok'),
+                child: Text(tr('Enregistrer')),
               ),
-            ),
-          ],
-        ),
-        actions: [
-          if (_versetTexte != null)
-            TextButton(
-              onPressed: () => Navigator.of(c).pop('retirer'),
-              child: Text(tr('Retirer')),
-            ),
-          TextButton(
-            onPressed: () => Navigator.of(c).pop(),
-            child: Text(tr('Annuler')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(c).pop('ok'),
-            child: Text(tr('Enregistrer')),
-          ),
-        ],
+            ],
+          );
+        },
       ),
     );
+    dialogueOuvert = false;
+    delai?.cancel();
     Future.delayed(
       const Duration(milliseconds: 400),
       () {
@@ -630,8 +856,162 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
     final reference = referenceControleur.text.trim();
     setState(() {
       _versetTexte = texte.isEmpty ? null : texte;
-      _versetReference = reference.isEmpty ? null : reference;
+      _versetReference = reference.isEmpty
+          ? null
+          : (texteAuto && referenceCanonique != null
+              ? referenceCanonique
+              : reference);
     });
+  }
+
+  /// Fond choisi depuis une pastille CP, la bande de teintes,
+  /// la couleur exacte ou une harmonie.
+  void _choisirFond(Color couleur, int indexPastille) {
+    setState(() {
+      _couleurFond = couleur;
+      _fondIndex = indexPastille;
+    });
+  }
+
+  /// Harmonie : fond, police et couleur de texte d'un coup,
+  /// la couleur du texte s'adapte toute seule au fond.
+  void _appliquerHarmonie(HarmonieStory harmonie) {
+    setState(() {
+      _couleurFond = harmonie.fond;
+      _policeIndex = harmonie.policeIndex;
+      _fondIndex = fondsStoryTexte.indexWhere(
+        (f) => f.couleur == harmonie.fond,
+      );
+    });
+  }
+
+  /// Bascule un panneau, un seul ouvert à la fois.
+  void _basculerPanneau(String panneau) {
+    setState(() => _panneau = _panneau == panneau ? null : panneau);
+  }
+
+  /// Couleur exacte, sélecteur natif : trois curseurs rouge,
+  /// vert, bleu, avec aperçu et code hexadécimal.
+  Future<void> _choisirCouleurExacte() async {
+    var rouge = _couleurFond.r * 255;
+    var vert = _couleurFond.g * 255;
+    var bleu = _couleurFond.b * 255;
+    final appliquer = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, rafraichirDialogue) {
+          final couleur = Color.fromARGB(
+            255,
+            rouge.round().clamp(0, 255),
+            vert.round().clamp(0, 255),
+            bleu.round().clamp(0, 255),
+          );
+          final hexa =
+              '#${(couleur.r * 255).round().toRadixString(16).padLeft(2, '0')}'
+              '${(couleur.g * 255).round().toRadixString(16).padLeft(2, '0')}'
+              '${(couleur.b * 255).round().toRadixString(16).padLeft(2, '0')}'
+                  .toUpperCase();
+          return AlertDialog(
+            title: Text(tr('Couleur exacte')),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: couleur,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFE4E7EF)),
+                  ),
+                  child: Center(
+                    child: Text(
+                      hexa,
+                      style: TextStyle(
+                        color: texteLisibleSur(couleur),
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _curseurCouleur(
+                  tr('Rouge'),
+                  rouge,
+                  Colors.red,
+                  (v) => rafraichirDialogue(() => rouge = v),
+                ),
+                _curseurCouleur(
+                  tr('Vert'),
+                  vert,
+                  Colors.green,
+                  (v) => rafraichirDialogue(() => vert = v),
+                ),
+                _curseurCouleur(
+                  tr('Bleu'),
+                  bleu,
+                  Colors.blue,
+                  (v) => rafraichirDialogue(() => bleu = v),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(c).pop(false),
+                child: Text(tr('Annuler')),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(c).pop(true),
+                child: Text(tr('Appliquer')),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (appliquer != true || !mounted) return;
+    _choisirFond(
+      Color.fromARGB(
+        255,
+        rouge.round().clamp(0, 255),
+        vert.round().clamp(0, 255),
+        bleu.round().clamp(0, 255),
+      ),
+      -1,
+    );
+  }
+
+  Widget _curseurCouleur(
+    String libelle,
+    double valeur,
+    Color couleur,
+    ValueChanged<double> onChanged,
+  ) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 52,
+          child: Text(libelle, style: const TextStyle(fontSize: 13)),
+        ),
+        Expanded(
+          child: Slider(
+            value: valeur,
+            min: 0,
+            max: 255,
+            divisions: 255,
+            activeColor: couleur,
+            onChanged: onChanged,
+          ),
+        ),
+        SizedBox(
+          width: 32,
+          child: Text(
+            valeur.round().toString(),
+            textAlign: TextAlign.right,
+            style: const TextStyle(fontSize: 13),
+          ),
+        ),
+      ],
+    );
   }
 
   Future<void> _publier() async {
@@ -767,14 +1147,39 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
           onPressed: () => Navigator.of(context).pop(),
         ),
         actions: [
-          TextButton(
-            onPressed: _modifierVerset,
-            style: TextButton.styleFrom(foregroundColor: Colors.white),
-            child: Text(
-              _versetTexte == null ? tr('+ Référence') : tr('Référence'),
-              style: const TextStyle(fontWeight: FontWeight.w700),
+          Tooltip(
+            message: tr('Police'),
+            child: _BoutonRondStory(
+              onTap: () => _basculerPanneau('police'),
+              actif: _panneau == 'police',
+              child: const Text(
+                'Aa',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                ),
+              ),
             ),
           ),
+          const SizedBox(width: 8),
+          Tooltip(
+            message: tr('Couleur'),
+            child: _BoutonRondStory(
+              onTap: () => _basculerPanneau('couleur'),
+              actif: _panneau == 'couleur',
+              child: Container(
+                width: 20,
+                height: 20,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _couleurFond,
+                  border: Border.all(color: Colors.white, width: 2),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: FilledButton(
@@ -838,6 +1243,11 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
               ],
             ),
           ),
+          if (_panneau != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              child: _panneauEdition(),
+            ),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -858,6 +1268,148 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
     );
   }
 
+  /// Panneau discret, un seul ouvert à la fois, comme les
+  /// ronds Aa et palette de l'éditeur de statut WhatsApp.
+  Widget _panneauEdition() {
+    if (_panneau == 'police') {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _rangee([
+            for (var i = 0; i < policesStoryTexte.length; i++)
+              _Puce(
+                libelle: policesStoryTexte[i].nom,
+                actif: _policeIndex == i,
+                onTap: () => setState(() => _policeIndex = i),
+              ),
+          ]),
+          const SizedBox(height: 12),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _rangee([
+          for (var i = 0; i < fondsStoryTexte.length; i++)
+            _Puce(
+              libelle: fondsStoryTexte[i].nom,
+              point: fondsStoryTexte[i].couleur,
+              actif: _fondIndex == i,
+              onTap: () =>
+                  _choisirFond(fondsStoryTexte[i].couleur, i),
+            ),
+        ]),
+        const SizedBox(height: 8),
+        _bandeTeintes(),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            OutlinedButton.icon(
+              onPressed: _choisirCouleurExacte,
+              icon: const Icon(Icons.colorize_outlined, size: 18),
+              label: Text(tr('Couleur exacte')),
+            ),
+            const SizedBox(width: 8),
+            _pastilleLisibilite(),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          tr('Harmonies'),
+          style: const TextStyle(
+            color: _grisTexte,
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 4),
+        _rangee([
+          for (final harmonie in harmoniesStory)
+            _Puce(
+              libelle: harmonie.nom,
+              point: harmonie.fond,
+              actif: _couleurFond == harmonie.fond,
+              onTap: () => _appliquerHarmonie(harmonie),
+            ),
+        ]),
+        const SizedBox(height: 12),
+      ],
+    );
+  }
+
+  /// Bande dégradée de douze teintes, toucher pour choisir
+  /// la couleur du fond.
+  Widget _bandeTeintes() {
+    final teintes = List<Color>.generate(
+      12,
+      (i) => HSLColor.fromAHSL(1, i * 30, 0.65, 0.5).toColor(),
+    );
+    return LayoutBuilder(
+      builder: (context, contraintes) {
+        final largeur = contraintes.maxWidth;
+        return GestureDetector(
+          onTapDown: (details) =>
+              _choisirTeinteBande(details.localPosition.dx, largeur),
+          onHorizontalDragUpdate: (details) =>
+              _choisirTeinteBande(details.localPosition.dx, largeur),
+          child: Container(
+            height: 28,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              gradient: LinearGradient(colors: [...teintes, teintes.first]),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _choisirTeinteBande(double x, double largeur) {
+    if (largeur <= 0) return;
+    final teinte = (x / largeur).clamp(0.0, 1.0) * 360;
+    _choisirFond(
+      HSLColor.fromAHSL(1, teinte, 0.65, 0.5).toColor(),
+      -1,
+    );
+  }
+
+  /// Pastille de lisibilité, contraste WCAG en direct. Le
+  /// texte, blanc ou bleu nuit, s'adapte tout seul au fond
+  /// pour garder le meilleur contraste. Sous 4,5, le conseil
+  /// est de choisir une harmonie.
+  Widget _pastilleLisibilite() {
+    final couleurTexte = texteLisibleSur(_couleurFond);
+    final contraste = contrasteWCAG(couleurTexte, _couleurFond);
+    final valeur =
+        contraste.toStringAsFixed(1).replaceAll('.', ',');
+    final lisible = contraste >= 4.5;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: lisible
+            ? const Color(0xFFE6F4EA)
+            : const Color(0xFFFDECEA),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: lisible ? const Color(0xFF1E7D32) : Colors.red,
+        ),
+      ),
+      child: Text(
+        lisible
+            ? '${tr('Lisible')}, ${tr('Contraste')} $valeur'
+            : '${tr('Peu lisible')}, ${tr('Contraste')} $valeur, ${tr('choisis une harmonie')}',
+        style: TextStyle(
+          color: lisible ? const Color(0xFF1E7D32) : Colors.red,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+
   /// Aperçu plein écran vivant : le texte se tape dessus, la
   /// photo choisie le remplit, l'audio s'y enregistre et s'y
   /// écoute. Publier est dans la barre d'outils, en haut.
@@ -867,9 +1419,7 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
       child: Container(
         width: double.infinity,
         height: double.infinity,
-        color: _mode == 'texte' || _mode == 'verset'
-            ? fondsStoryTexte[_fondIndex].couleur
-            : _nuit,
+        color: _mode == 'texte' || _mode == 'verset' ? _couleurFond : _nuit,
         child: switch (_mode) {
           'texte' => _apercuTexte(),
           'audio' => _enregistrement
@@ -885,11 +1435,11 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
   }
 
   /// Segment Verset : le verset en grand sur le fond, avec sa
-  /// référence, comme dans la maquette.
+  /// référence, comme dans la maquette. L'aperçu est tactile :
+  /// toucher le verset joint ouvre la feuille pour le modifier,
+  /// c'est la seule entrée en mode Verset.
   Widget _apercuVerset() {
-    final fond = fondsStoryTexte[_fondIndex];
-    final couleurTexte =
-        fond.couleur.computeLuminance() > 0.5 ? _nuit : Colors.white;
+    final couleurTexte = texteLisibleSur(_couleurFond);
     if (_versetTexte == null) {
       return Center(
         child: OutlinedButton.icon(
@@ -905,34 +1455,38 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
         ),
       );
     }
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            '« ${_versetTexte!.trim()} »',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: couleurTexte,
-              fontSize: taillesStoryTexte[_tailleIndex],
-              fontWeight: FontWeight.w700,
-              fontFamily: policesStoryTexte[_policeIndex].famille,
-            ),
-          ),
-          if (_versetReference != null) ...[
-            const SizedBox(height: 12),
+    return GestureDetector(
+      onTap: _modifierVerset,
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
             Text(
-              _versetReference!.trim(),
+              '« ${_versetTexte!.trim()} »',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: _or,
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
+              style: TextStyle(
+                color: couleurTexte,
+                fontSize: taillesStoryTexte[_tailleIndex],
+                fontWeight: FontWeight.w700,
+                fontFamily: policesStoryTexte[_policeIndex].famille,
+                fontStyle: policesStoryTexte[_policeIndex].style,
               ),
             ),
+            if (_versetReference != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                _versetReference!.trim(),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: _or,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -957,8 +1511,7 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
   }
 
   Widget _apercuTexte() {
-    final fond = fondsStoryTexte[_fondIndex];
-    final couleurTexte = fond.couleur.computeLuminance() > 0.5 ? _nuit : Colors.white;
+    final couleurTexte = texteLisibleSur(_couleurFond);
     return Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -976,6 +1529,7 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
                 fontSize: taillesStoryTexte[_tailleIndex],
                 fontWeight: FontWeight.w700,
                 fontFamily: policesStoryTexte[_policeIndex].famille,
+                fontStyle: policesStoryTexte[_policeIndex].style,
               ),
               decoration: InputDecoration(
                 hintText: tr('Écris ta story'),
@@ -1243,10 +1797,14 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
     );
   }
 
-  /// Commandes sous l'aperçu, par segment : fonds, polices et
-  /// tailles pour Texte et Verset, micro pour Audio, choix du
-  /// média et aide au pincement pour Photo/Vidéo. Le verset se
-  /// joint par « + Référence », dans la barre d'outils.
+  /// Commandes sous l'aperçu, par segment : tailles pour
+  /// Texte et Verset, micro pour Audio, choix du média et aide
+  /// au pincement pour Photo/Vidéo. Le verset se joint par une
+  /// seule pastille « + Verset », dans les modes autres que
+  /// Verset, où l'aperçu tactile est la seule entrée. Les
+  /// pastilles de couleurs et de polices du bas sont remplacées
+  /// par les deux boutons discrets de la barre du haut, Aa et
+  /// pastille, révision 2.
   Widget _commandes() {
     if (_mode == 'texte' || _mode == 'verset') {
       return Column(
@@ -1254,22 +1812,6 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _rangee([
-            for (var i = 0; i < fondsStoryTexte.length; i++)
-              _Puce(
-                libelle: fondsStoryTexte[i].nom,
-                point: fondsStoryTexte[i].couleur,
-                actif: _fondIndex == i,
-                onTap: () => setState(() => _fondIndex = i),
-              ),
-          ]),
-          const SizedBox(height: 8),
-          _rangee([
-            for (var i = 0; i < policesStoryTexte.length; i++)
-              _Puce(
-                libelle: policesStoryTexte[i].nom,
-                actif: _policeIndex == i,
-                onTap: () => setState(() => _policeIndex = i),
-              ),
             _Puce(
               libelle: tr('Petit'),
               actif: _tailleIndex == 0,
@@ -1285,12 +1827,7 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
               actif: _tailleIndex == 2,
               onTap: () => setState(() => _tailleIndex = 2),
             ),
-            if (_mode == 'verset')
-              _Puce(
-                libelle: tr('Modifier le verset'),
-                actif: _versetTexte != null,
-                onTap: _modifierVerset,
-              ),
+            if (_mode == 'texte') _puceVerset(),
           ]),
         ],
       );
@@ -1322,6 +1859,7 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
                 icon: const Icon(Icons.delete_outlined),
                 label: Text(tr('Retirer l’audio')),
               ),
+            _puceVerset(),
           ]),
           const SizedBox(height: 8),
           Text(
@@ -1348,6 +1886,7 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
               icon: const Icon(Icons.refresh_outlined),
               label: Text(tr('Changer')),
             ),
+          _puceVerset(),
         ]),
         if (_photoChoisie) ...[
           const SizedBox(height: 8),
@@ -1363,6 +1902,18 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
           style: const TextStyle(color: _grisTexte, fontSize: 12),
         ),
       ],
+    );
+  }
+
+  /// Pastille unique vers le verset, hors mode Verset : « + Verset »
+  /// quand aucun verset n'est joint, « Verset : <référence> » sinon.
+  Widget _puceVerset() {
+    return _Puce(
+      libelle: _versetReference == null
+          ? tr('+ Verset')
+          : '${tr('Verset :')} ${_versetReference!}',
+      actif: _versetTexte != null,
+      onTap: _modifierVerset,
     );
   }
 
@@ -1384,6 +1935,39 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
     final minutes = duree.inMinutes;
     final secondes = duree.inSeconds % 60;
     return '$minutes:${secondes.toString().padLeft(2, '0')}';
+  }
+}
+
+class _BoutonRondStory extends StatelessWidget {
+  const _BoutonRondStory({
+    required this.onTap,
+    required this.actif,
+    required this.child,
+  });
+
+  final VoidCallback onTap;
+  final bool actif;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      customBorder: const CircleBorder(),
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: Colors.white.withValues(alpha: actif ? 0.3 : 0.15),
+          border: Border.all(
+            color: actif ? _or : Colors.white54,
+            width: actif ? 2 : 1,
+          ),
+        ),
+        child: Center(child: child),
+      ),
+    );
   }
 }
 
