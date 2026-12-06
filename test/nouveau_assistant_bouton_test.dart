@@ -1,9 +1,10 @@
 // Tests du bouton flottant Assistant CP, 28 nov. 2026.
 // Masquage au défilement, SVG exact de la maquette, pastille
-// de connexion verte ou rouge, rond compact 34 px comme le
-// bouton d'en-tête, lot A, 4 déc. 2026, bouton caché sur
-// Parole vivante. Données de test seulement, jamais les
-// vraies données d'Axel.
+// de connexion verte ou rouge, pilule 52 px avec libellé
+// CP assistant, maquette validée 5 déc. 2026, défaut 3,
+// 5 déc. 17 h 32, remplace le rond compact 34 px du lot A.
+// Bouton caché sur Parole vivante. Données de test
+// seulement, jamais les vraies données d'Axel.
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,7 +38,7 @@ double _opaciteBouton(WidgetTester tester) {
 }
 
 void main() {
-  testWidgets('bouton : 34 px, SVG exact, pastille verte en ligne',
+  testWidgets('bouton : pilule 52 px, libellé CP assistant, SVG exact, pastille verte en ligne',
       (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -52,11 +53,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester.getSize(find.byKey(const ValueKey('fabAssistant'))).height,
-      34,
+      52,
     );
     expect(find.byType(SvgPicture), findsOneWidget);
     expect(find.byTooltip('Assistant CP'), findsOneWidget);
-    expect(find.text('Assistant CP'), findsNothing);
+    expect(find.text('CP assistant'), findsOneWidget);
     expect(_couleurPastille(tester), Colors.green);
   });
 

@@ -24,9 +24,9 @@ void main() {
       expect(Grille.carte, 12);
       expect(Grille.basPage, 16);
       expect(Grille.largeurMax, 720);
-      // 104 depuis le 5 déc. 2026, Espace structure : la tuile
-      // Structure porte le sous-titre Bureau, Finances, Scolarité
-      // sur trois lignes, titre plus sous-titre font 73 px.
+      // 104 depuis le 5 déc. 2026, Espace structure. Sous-titre
+      // Bureau, Finances, Scolarité retiré le 5 déc. 2026,
+      // règle du 24 nov. : pas d'explication, juste l'essentiel.
       expect(Grille.hauteurTuileAcces, 104);
       // Hauteur libre des cartes En chiffres, 28 nov. 2026 :
       // une hauteur fixe de 64 coupait le libellé sur deux

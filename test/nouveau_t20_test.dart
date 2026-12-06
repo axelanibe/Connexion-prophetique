@@ -148,18 +148,18 @@ void main() {
       await _pomperAccueil(tester);
       expect(find.text('Accès rapides'), findsOneWidget);
       for (final tuile in [
+        'Structure',
         'Chaîne de prière',
         'Cotisations',
         'Parole vivante',
       ]) {
         expect(find.text(tuile), findsOneWidget);
       }
-      // La tuile Structure est un seul paragraphe, titre et
-      // sous-titre : textContaining, pas find.text.
-      expect(find.textContaining('Structure'), findsOneWidget);
+      // Sous-titre retiré le 5 déc. 2026, règle du 24 nov. :
+      // pas d'explication, juste l'essentiel.
       expect(
         find.textContaining('Bureau, Finances, Scolarité'),
-        findsOneWidget,
+        findsNothing,
       );
       expect(find.text('Librairie'), findsNothing);
       // Une seule grille, deux colonnes, comme la maquette.

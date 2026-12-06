@@ -112,15 +112,19 @@ void main() {
       // le nombre de questions, 5 ici, plus de numéro de quiz.
       expect(find.text('5 questions'), findsOneWidget);
       expect(find.text('Accès rapides'), findsOneWidget);
-      for (final tuile in ['Chaîne de prière', 'Cotisations', 'Parole vivante']) {
+      for (final tuile in [
+        'Structure',
+        'Chaîne de prière',
+        'Cotisations',
+        'Parole vivante',
+      ]) {
         expect(find.text(tuile), findsOneWidget);
       }
-      // La tuile Structure est un seul paragraphe, titre et
-      // sous-titre : textContaining, pas find.text.
-      expect(find.textContaining('Structure'), findsOneWidget);
+      // Sous-titre retiré le 5 déc. 2026, règle du 24 nov. :
+      // pas d'explication, juste l'essentiel.
       expect(
         find.textContaining('Bureau, Finances, Scolarité'),
-        findsOneWidget,
+        findsNothing,
       );
       // T20 : aucune tuile Librairie sur l'accueil, la Librairie
       // vit dans la barre du bas.
