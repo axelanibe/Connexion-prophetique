@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:connexion_prophetique/app_models.dart' show Member;
@@ -130,34 +131,20 @@ void main() {
       svgMarquePagePlein,
       contains('<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>'),
     );
-    // Main de prière, 6 déc. 2026 : trois doigts droits bien
-    // espacés, trait épais 2,5, coupe en U, courte couture
-    // basse. Non régression : ni l'arche en A du 5 déc.,
-    // ni la tige pleine hauteur du tracé d'avant.
-    expect(svgMainPriere, contains('stroke-width="2.5"'));
-    expect(svgMainPriere, contains('<path d="M7 12.5V6.5"/>'));
-    expect(svgMainPriere, contains('<path d="M12 12.5V4"/>'));
-    expect(svgMainPriere, contains('<path d="M17 12.5V6.5"/>'));
-    expect(
-      svgMainPriere,
-      contains(
-        '<path d="M7 12.5C6.5 16.5 7.5 21 12 21C16.5 21 17.5 16.5 17 12.5"/>',
-      ),
-    );
-    expect(svgMainPriere, contains('<path d="M12 15V21"/>'));
-    expect(svgMainPriere, isNot(contains('M7 21C6.5 17')));
-    expect(svgMainPriere, isNot(contains('M12 3.5V20')));
-    expect(svgMainPriere, isNot(contains('M7 21c-.6-3.8')));
-    expect(svgMainPriere, isNot(contains('M9.2 13.5')));
+    // Main de prière retirée le 6 déc. 2026 : elle ne
+    // convenait pas, retour à la chaîne par défaut,
+    // décision d'Axel. Aucune assertion sur son tracé.
   });
 
-  testWidgets('pastille Plus : la main et la loupe suivent l’or du thème',
+  testWidgets('pastille Plus : la loupe suit l’or du thème',
       (tester) async {
-    // Sans couleur, les deux icônes sur mesure prennent l'or
-    // d'icône du thème, comme les Lucide du menu Plus et du
-    // tiroir. La couleur bronze fixe ne suivait pas le thème
-    // sombre : elle restait sombre quand les autres passaient
-    // à l'or vif, pastille non conforme, 5 déc. 2026.
+    // Sans couleur, l'icône sur mesure prend l'or d'icône
+    // du thème, comme les Lucide du menu Plus et du tiroir.
+    // La couleur bronze fixe ne suivait pas le thème sombre :
+    // elle restait sombre quand les autres passaient à l'or
+    // vif, pastille non conforme, 5 déc. 2026. La main de
+    // prière est retirée le 6 déc. 2026, retour à la chaîne
+    // par défaut, décision d'Axel, plus d'assertion sur elle.
     Future<ColorFilter?> filtre(Widget icone, Brightness luminosite) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -188,14 +175,6 @@ void main() {
     const orVif = ColorFilter.mode(Color(0xFFD4A72C), BlendMode.srcIn);
     const bronze = ColorFilter.mode(Color(0xFFB47B17), BlendMode.srcIn);
     expect(
-      await filtre(const IconeMainPriere(taille: 18), Brightness.dark),
-      orVif,
-    );
-    expect(
-      await filtre(const IconeMainPriere(taille: 18), Brightness.light),
-      bronze,
-    );
-    expect(
       await filtre(const IconeLoupeHorloge(taille: 18), Brightness.dark),
       orVif,
     );
@@ -203,6 +182,28 @@ void main() {
       await filtre(const IconeLoupeHorloge(taille: 18), Brightness.light),
       bronze,
     );
+  });
+
+  testWidgets('chaîne de prière : le tiroir montre la chaîne par défaut',
+      (tester) async {
+    // 6 déc. 2026 : la main de prière ne convenait pas,
+    // retour à la chaîne par défaut, décision d'Axel. Le
+    // tiroir montre LucideIcons.link pour Chaîne de prière,
+    // en or d'icône du thème comme les autres entrées.
+    final membre = Member('Axel Test', 'CP-AA-2526', '', DateTime(2025, 3, 2),
+        anneeAdhesion: 2025);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          drawer: TiroirNouveau(membre: membre, onNaviguer: (_) {}),
+          body: const Text('corps'),
+        ),
+      ),
+    );
+    tester.state<ScaffoldState>(find.byType(Scaffold)).openDrawer();
+    await tester.pumpAndSettle();
+    expect(find.byIcon(LucideIcons.link), findsOneWidget);
+    expect(find.text('Chaîne de prière'), findsOneWidget);
   });
 
   testWidgets('pastille Plus : le tiroir a la pastille du menu Plus',
