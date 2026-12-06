@@ -87,6 +87,24 @@ jobs:
           ls assets/strong_hebrew.json assets/strong_greek.json assets/littre | head -35
       - name: Générer la Bible complète
         run: python3 tools/build_bible.py
+      - name: Restaurer google-services.json depuis le secret, sinon fichier suivi
+        # H-10, 22 nov. 2026 : la clé Firebase ne doit plus rester dans le
+        # dépôt public. Quand le secret GitHub GOOGLE_SERVICES_JSON existe,
+        # il écrase le fichier suivi par le contenu du secret, sinon le
+        # fichier suivi est gardé pour ne pas casser le build. Le secret
+        # contient le JSON brut du fichier, tel que téléchargé depuis la
+        # console Firebase, jamais en clair, jamais dans les journaux.
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+            python3 -m json.tool android/app/google-services.json > /dev/null
+            echo "google-services.json écrit depuis le secret GitHub."
+          else
+            echo "Secret GOOGLE_SERVICES_JSON absent, le fichier suivi est gardé."
+            test -s android/app/google-services.json
+          fi
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter build apk --debug
