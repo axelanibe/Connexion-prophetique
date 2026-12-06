@@ -2,14 +2,54 @@
 // 1er déc. 2026, consigne « mot pour mot » : onglets or,
 // cartes de thème et aperçu CP, segment Petit, Normal,
 // Grand, langue en lignes, 4 interrupteurs de notification,
-// sécurité en lignes fixes, zone sensible avec vider le
-// cache. Rien d'autre : ni sons, ni Drive, ni journal,
-// ni Autorisations, ni suppression de compte.
+// sécurité avec sauvegarde branchée, appareils et zone
+// sensible avec vider le cache. Rien d'autre : ni sons,
+// ni journal, ni Autorisations, ni suppression de compte.
 import 'package:connexion_prophetique/nouveau/page_parametres.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  // Coffre simulé, comme dans session_reinstallation_116 :
+  // sans lui, la lecture de la clé de sauvegarde ne répond
+  // jamais en test et la ligne Sauvegarde reste bloquée.
+  const canalCoffre = MethodChannel(
+    'plugins.it_nomads.com/flutter_secure_storage',
+  );
+  final coffre = <String, String>{};
+
+  setUp(() {
+    // Préférences simulées : sans elles, getInstance ne répond
+    // jamais en test et la lecture de la clé de sauvegarde, qui
+    // passe par les préférences en migration, reste bloquée.
+    SharedPreferences.setMockInitialValues({});
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(canalCoffre, (MethodCall appel) async {
+      final args = appel.arguments as Map?;
+      switch (appel.method) {
+        case 'read':
+          return coffre[args?['key'] as String?];
+        case 'write':
+          coffre[args?['key'] as String] = args?['value'] as String;
+          return null;
+        case 'delete':
+          coffre.remove(args?['key'] as String);
+          return null;
+        case 'containsKey':
+          return coffre.containsKey(args?['key'] as String?);
+        default:
+          return null;
+      }
+    });
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(canalCoffre, null);
+    coffre.clear();
+  });
   testWidgets('paramètres maquette : apparence, thème et aperçu CP',
       (tester) async {
     await tester.pumpWidget(
@@ -72,8 +112,10 @@ void main() {
     await tester.tap(find.text('Sécurité'));
     await tester.pumpAndSettle();
     expect(find.text('Sauvegarde des données'), findsOneWidget);
-    expect(find.text("Dernière sauvegarde aujourd'hui"), findsOneWidget);
-    expect(find.text('Active'), findsOneWidget);
+    // Sans sauvegarde sur cet appareil, l'état réel, pas le
+    // texte fixe de la maquette.
+    expect(find.text('Aucune sauvegarde'), findsOneWidget);
+    expect(find.text('À configurer'), findsOneWidget);
     expect(find.text('Appareils connectés'), findsOneWidget);
     expect(find.text('iPhone · Connexion active'), findsOneWidget);
     expect(find.text('1 actif'), findsOneWidget);
@@ -133,7 +175,7 @@ void main() {
     expect(tester.widget<Switch>(interrupteurs.at(3)).value, isFalse);
   });
 
-  testWidgets('paramètres maquette : les lignes de sécurité sont fixes',
+  testWidgets('paramètres maquette : la sauvegarde se déclenche depuis la ligne',
       (tester) async {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: PageParametres())),
@@ -141,10 +183,25 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sécurité'));
     await tester.pumpAndSettle();
+    // La ligne Sauvegarde déclenche une action, elle n'ouvre
+    // pas de page : sans mot de passe, elle demande d'en
+    // définir un. Annuler referme le dialogue, la ligne
+    // retrouve son état. runAsync : la lecture du coffre
+    // passe par un canal de plateforme, elle ne se termine
+    // pas dans la zone fausse horloge de testWidgets.
     await tester.tap(find.text('Sauvegarde des données'));
+    await tester.runAsync(() async {
+      await Future.delayed(const Duration(milliseconds: 500));
+    });
+    await tester.pump();
+    expect(find.text('Mot de passe de sauvegarde'), findsWidgets);
+    await tester.tap(find.text('Annuler'));
     await tester.pumpAndSettle();
+    expect(find.text('Mot de passe de sauvegarde'), findsNothing);
+    expect(find.text('Aucune sauvegarde'), findsOneWidget);
     expect(find.text('Sauvegarder maintenant'), findsNothing);
     expect(find.text('Exporter le journal'), findsNothing);
+    // La ligne Appareils reste fixe, sans action.
     await tester.tap(find.text('Appareils connectés'));
     await tester.pumpAndSettle();
     expect(find.text('Déconnecter tous les appareils'), findsNothing);
