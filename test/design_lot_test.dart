@@ -3,9 +3,11 @@
 // mode sombre, carte du verset. Aucune donnée réelle, le
 // membre de test est fictif, comme dans les autres tests.
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:connexion_prophetique/app_models.dart' show Member;
 import 'package:connexion_prophetique/design_config.dart';
 import 'package:connexion_prophetique/nouveau/anneau_priere.dart';
 import 'package:connexion_prophetique/nouveau/etat_vide.dart';
@@ -16,10 +18,12 @@ import 'package:connexion_prophetique/nouveau/page_accueil.dart';
 import 'package:connexion_prophetique/nouveau/page_chaine_priere.dart';
 import 'package:connexion_prophetique/nouveau/page_opportunite.dart';
 import 'package:connexion_prophetique/nouveau/page_parametres.dart';
+import 'package:connexion_prophetique/nouveau/page_plus.dart';
 import 'package:connexion_prophetique/nouveau/palette.dart';
 import 'package:connexion_prophetique/nouveau/reglage_theme.dart';
 import 'package:connexion_prophetique/nouveau/service_t9.dart';
 import 'package:connexion_prophetique/nouveau/theme_sombre.dart';
+import 'package:connexion_prophetique/nouveau/tiroir.dart';
 
 class _FauxServiceT9 implements ServiceT9 {
   var _creneaux = <CreneauPriere>[
@@ -125,6 +129,126 @@ void main() {
     expect(
       svgMarquePagePlein,
       contains('<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>'),
+    );
+    // Main de prière, 6 déc. 2026 : trois doigts droits bien
+    // espacés, trait épais 2,5, coupe en U, courte couture
+    // basse. Non régression : ni l'arche en A du 5 déc.,
+    // ni la tige pleine hauteur du tracé d'avant.
+    expect(svgMainPriere, contains('stroke-width="2.5"'));
+    expect(svgMainPriere, contains('<path d="M7 12.5V6.5"/>'));
+    expect(svgMainPriere, contains('<path d="M12 12.5V4"/>'));
+    expect(svgMainPriere, contains('<path d="M17 12.5V6.5"/>'));
+    expect(
+      svgMainPriere,
+      contains(
+        '<path d="M7 12.5C6.5 16.5 7.5 21 12 21C16.5 21 17.5 16.5 17 12.5"/>',
+      ),
+    );
+    expect(svgMainPriere, contains('<path d="M12 15V21"/>'));
+    expect(svgMainPriere, isNot(contains('M7 21C6.5 17')));
+    expect(svgMainPriere, isNot(contains('M12 3.5V20')));
+    expect(svgMainPriere, isNot(contains('M7 21c-.6-3.8')));
+    expect(svgMainPriere, isNot(contains('M9.2 13.5')));
+  });
+
+  testWidgets('pastille Plus : la main et la loupe suivent l’or du thème',
+      (tester) async {
+    // Sans couleur, les deux icônes sur mesure prennent l'or
+    // d'icône du thème, comme les Lucide du menu Plus et du
+    // tiroir. La couleur bronze fixe ne suivait pas le thème
+    // sombre : elle restait sombre quand les autres passaient
+    // à l'or vif, pastille non conforme, 5 déc. 2026.
+    Future<ColorFilter?> filtre(Widget icone, Brightness luminosite) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(brightness: luminosite),
+          home: Scaffold(
+            body: Center(
+              // Clé par luminosité : sans elle, la même
+              // instance const est réutilisée d'une pompe à
+              // l'autre et le build ne repart pas, la couleur
+              // de la première pompe reste affichée.
+              child: KeyedSubtree(
+                key: ValueKey(luminosite),
+                child: icone,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      // pumpAndSettle : le MaterialApp anime le changement
+      // de thème (AnimatedTheme), une seule pompe laisse
+      // l'ancien thème, la couleur lue serait celle de la
+      // pompe précédente.
+      await tester.pumpAndSettle();
+      return tester.widget<SvgPicture>(find.byType(SvgPicture)).colorFilter;
+    }
+
+    const orVif = ColorFilter.mode(Color(0xFFD4A72C), BlendMode.srcIn);
+    const bronze = ColorFilter.mode(Color(0xFFB47B17), BlendMode.srcIn);
+    expect(
+      await filtre(const IconeMainPriere(taille: 18), Brightness.dark),
+      orVif,
+    );
+    expect(
+      await filtre(const IconeMainPriere(taille: 18), Brightness.light),
+      bronze,
+    );
+    expect(
+      await filtre(const IconeLoupeHorloge(taille: 18), Brightness.dark),
+      orVif,
+    );
+    expect(
+      await filtre(const IconeLoupeHorloge(taille: 18), Brightness.light),
+      bronze,
+    );
+  });
+
+  testWidgets('pastille Plus : le tiroir a la pastille du menu Plus',
+      (tester) async {
+    // La pastille du tiroir est celle du menu Plus, pastille
+    // du thème, sombre en sombre. La pastille fixe claire
+    // restait claire en sombre quand celle du Plus passait
+    // au sombre, 5 déc. 2026. On compte les pastilles
+    // sombres : 12 entrées au tiroir, 10 au menu Plus.
+    Future<int> nombrePastillesSombres(Widget page) async {
+      final estTiroir = page is TiroirNouveau;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(brightness: Brightness.dark),
+          home: Scaffold(
+            drawer: estTiroir ? page : null,
+            body: estTiroir ? const Text('corps') : page,
+          ),
+        ),
+      );
+      await tester.pump();
+      if (estTiroir) {
+        tester.state<ScaffoldState>(find.byType(Scaffold)).openDrawer();
+        await tester.pumpAndSettle();
+      }
+      return tester
+          .widgetList<Container>(find.byType(Container))
+          .where((c) {
+            final d = c.decoration;
+            return d is BoxDecoration &&
+                d.color == const Color(0xFF24384E);
+          })
+          .length;
+    }
+
+    final membre = Member('Axel Test', 'CP-AA-2526', '', DateTime(2025, 3, 2),
+        anneeAdhesion: 2025);
+    expect(
+      await nombrePastillesSombres(
+        TiroirNouveau(membre: membre, onNaviguer: (_) {}),
+      ),
+      12,
+    );
+    expect(
+      await nombrePastillesSombres(PagePlus(onNaviguer: (_) {})),
+      10,
     );
   });
 

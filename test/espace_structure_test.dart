@@ -1071,7 +1071,7 @@ void main() {
           ),
         );
 
-    testWidgets('pastilles Voir, Ouvrir file, Gérer, or sur gris bleu',
+    testWidgets('pastilles Voir, Ouvrir file, Gérer, bleu nuit sur gris bleu',
         (tester) async {
       await chargerPolices(tester);
       await telephone(tester);
@@ -1096,25 +1096,26 @@ void main() {
       expect(find.text('Voir'), findsOneWidget);
       expect(find.text('Ouvrir file'), findsOneWidget);
       expect(find.text('Gérer'), findsOneWidget);
-      // Bouton Scanner en or #B47B17, même or que l'onglet actif.
-      // FilledButton.icon construit _FilledButtonWithIcon, le
-      // runtimeType exact n'est pas FilledButton, d'où le
-      // prédicat is ButtonStyleButton.
+      // Bouton Scanner en bleu nuit #0B1F3A, 6 déc. 2026, l'or
+      // devient bleu nuit sur cette page. FilledButton.icon
+      // construit _FilledButtonWithIcon, le runtimeType exact
+      // n'est pas FilledButton, d'où le prédicat is
+      // ButtonStyleButton.
       final boutonScanner = tester.widget<ButtonStyleButton>(
         find.ancestor(
-          of: find.text('Scanner un QR · Paiement espèces'),
+          of: find.text('Scanner un QR'),
           matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
         ),
       );
       expect(
         boutonScanner.style?.backgroundColor?.resolve({}),
-        const Color(0xFFB47B17),
+        const Color(0xFF0B1F3A),
       );
-      // Onglet actif Encaissements en or #B47B17, pas bleu nuit.
+      // Onglet actif Encaissements en bleu nuit #0B1F3A.
       final onglets = tester.widget<TabBar>(find.byType(TabBar).first);
       expect(
         (onglets.indicator as BoxDecoration?)?.color,
-        const Color(0xFFB47B17),
+        const Color(0xFF0B1F3A),
       );
       // Flux financier en une carte à 3 colonnes, montants en
       // « F », Entrées en vert #0f766e, Dépenses en rouge
@@ -1158,9 +1159,10 @@ void main() {
         findsOneWidget,
       );
       // Aucun objectif : le serveur ne répond pas en test,
-      // la carte propose de créer l'objectif.
-      expect(find.text('Aucun objectif de don.'), findsOneWidget);
-      expect(find.text('Créer'), findsOneWidget);
+      // la zone QR propose de créer l'objectif, plus de
+      // carte séparée « Aucun objectif de don. », 6 déc. 2026.
+      expect(find.text('Aucun objectif de don.'), findsNothing);
+      expect(find.text('Créer un objectif de don'), findsOneWidget);
       expect(find.byType(LinearProgressIndicator), findsNothing);
     });
 
@@ -1205,9 +1207,9 @@ void main() {
 
     testWidgets('libellés des 3 onglets, maquette', (tester) async {
       await pomperCompta(tester, serviceCompta());
-      expect(find.text('Encaissements & Dons'), findsOneWidget);
-      expect(find.text('Opérations & Trésorerie'), findsOneWidget);
-      expect(find.text('États & Journal'), findsOneWidget);
+      expect(find.text('Encaissements'), findsOneWidget);
+      expect(find.text('Trésorerie'), findsOneWidget);
+      expect(find.text('États'), findsOneWidget);
     });
 
     testWidgets('ligne Historique, compteur dynamique, ouvre l’historique',
@@ -1230,7 +1232,7 @@ void main() {
 
     testWidgets('onglet Opérations, 5 lignes maquette', (tester) async {
       await pomperCompta(tester, serviceCompta());
-      await tester.tap(find.text('Opérations & Trésorerie'));
+      await tester.tap(find.text('Trésorerie'));
       await tester.pumpAndSettle();
       expect(find.text('Nouvelle opération'), findsOneWidget);
       expect(find.text('Validations en attente'), findsOneWidget);
@@ -1243,7 +1245,7 @@ void main() {
 
     testWidgets('onglet États, 4 lignes maquette', (tester) async {
       await pomperCompta(tester, serviceCompta());
-      await tester.tap(find.text('États & Journal'));
+      await tester.tap(find.text('États'));
       await tester.pumpAndSettle();
       expect(find.text('Journal comptable'), findsOneWidget);
       expect(find.text('Bilan et résultats'), findsOneWidget);
@@ -1255,19 +1257,19 @@ void main() {
     testWidgets('bouton Scanner visible sur les 3 onglets', (tester) async {
       await pomperCompta(tester, serviceCompta());
       expect(
-        find.text('Scanner un QR · Paiement espèces'),
+        find.text('Scanner un QR'),
         findsOneWidget,
       );
-      await tester.tap(find.text('Opérations & Trésorerie'));
+      await tester.tap(find.text('Trésorerie'));
       await tester.pumpAndSettle();
       expect(
-        find.text('Scanner un QR · Paiement espèces'),
+        find.text('Scanner un QR'),
         findsOneWidget,
       );
-      await tester.tap(find.text('États & Journal'));
+      await tester.tap(find.text('États'));
       await tester.pumpAndSettle();
       expect(
-        find.text('Scanner un QR · Paiement espèces'),
+        find.text('Scanner un QR'),
         findsOneWidget,
       );
     });
@@ -1306,8 +1308,15 @@ void main() {
       await voir(tester, 'Demandes de prière à suivre');
       await voir(tester, 'Membres');
       await voir(tester, 'Gérer les membres');
-      await voir(tester, 'Toutes les cartes');
-      await voir(tester, 'Fiches imprimables');
+      // 6 déc. 2026 : Gérer les membres seul dans Membres,
+      // Toutes les cartes et Fiches imprimables vivent
+      // dedans, les tuiles séparées sont retirées.
+      expect(find.text('Toutes les cartes'), findsNothing);
+      expect(find.text('Fiches imprimables'), findsNothing);
+      // Gérer les membres se détache en bleu nuit à
+      // écriture blanche.
+      final gerer = tester.widget<Text>(find.text('Gérer les membres').first);
+      expect(gerer.style?.color, Colors.white);
       // Pas la nouvelle page : ni son Tableau de bord, ni ses
       // onglets, ni son Accès rapide.
       expect(find.text('Tableau de bord'), findsNothing);

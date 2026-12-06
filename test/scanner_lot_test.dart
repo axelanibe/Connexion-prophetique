@@ -389,7 +389,7 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
-    expect(find.text('Scanner un QR · Paiement espèces'), findsOneWidget);
+    expect(find.text('Scanner un QR'), findsOneWidget);
     // Maquette 1er déc. 2026 : « Tout valider », « Refuser » et
     // « Valider » vivent dans la file de validation, ouverte
     // par la carte « À valider ».
