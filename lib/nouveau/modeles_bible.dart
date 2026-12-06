@@ -161,6 +161,17 @@ class LivreEnoch {
   final List<ChapitreEnoch> chapitres;
 }
 
+/// Une partie d'Hénoch en français : titre et bornes en
+/// chapitres globaux 1 à 105, selon les 5 parties de Martin
+/// plus l'introduction. Le texte français garde sa structure,
+/// sans alignement sur les 5 livres anglais.
+class PartieEnochFr {
+  const PartieEnochFr(this.titre, this.debut, this.fin);
+  final String titre;
+  final int debut;
+  final int fin;
+}
+
 /// Un verset à mémoriser, Louis Segond 1910 en français,
 /// King James en anglais. Le thème est le nom FR du sujet.
 class VersetMemoriser {

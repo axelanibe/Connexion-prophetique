@@ -26,6 +26,7 @@ import '../i18n.dart';
 import '../littre.dart';
 import '../parcours_bible.dart';
 import 'donnees_enoch.dart';
+import 'donnees_enoch_fr.dart';
 import 'donnees_personnages.dart';
 import 'donnees_personnages_78.dart';
 import 'donnees_versets_sujets.dart';
@@ -88,6 +89,11 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   // anglais dans les deux langues, voix du téléphone seulement.
   bool _enoch = false;
   int? _livreEnoch;
+  // Hénoch en français, 6 déc. 2026 : vrai quand Hénoch
+  // s'affiche en français, 105 chapitres Martin 1906. Faux
+  // pour les 5 livres anglais. Initialisé depuis la langue
+  // de la Bible à chaque entrée dans la section.
+  bool _enochFr = false;
   // Audio professionnel du chapitre, 6 déc. 2026 : téléchargement
   // par chapitre pour le hors ligne, avec indicateur.
   bool _telechargeChapitre = false;
@@ -289,6 +295,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
       _versetSelectionne = null;
       _sujetVersetsOuvert = null;
       _enoch = false;
+      _enochFr = false;
       _livreEnoch = null;
     });
   }
@@ -299,6 +306,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
     _svc.enregistrerReprise(_lang, ref);
     setState(() {
       _enoch = false;
+      _enochFr = false;
       _livreEnoch = null;
       _livre = livre;
       _chapitre = chapitre;
@@ -315,12 +323,78 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   void _ouvrirLectureEnoch(int livreEnoch, int chapitre) {
     setState(() {
       _enoch = true;
+      _enochFr = false;
       _livreEnoch = livreEnoch;
       _livre = null;
       _chapitre = chapitre;
       _vue = _Vue.lecture;
       _versetSelectionne = null;
     });
+  }
+
+  /// Ouverture d'un chapitre français d'Hénoch, numéro global
+  /// 1 à 105. La partie sert pour le retour vers la grille.
+  void _ouvrirLectureEnochFr(int partie, int chapitreGlobal) {
+    setState(() {
+      _enoch = true;
+      _enochFr = true;
+      _livreEnoch = partie;
+      _livre = null;
+      _chapitre = chapitreGlobal;
+      _vue = _Vue.lecture;
+      _versetSelectionne = null;
+    });
+  }
+
+  /// Index global anglais d'Hénoch (0 à 24) depuis le livre
+  /// et le chapitre dans le livre.
+  int _indexGlobalEnochEn(int livre, int chapitre) {
+    var base = 0;
+    for (var i = 0; i < livre && i < livresEnoch.length; i++) {
+      base += livresEnoch[i].chapitres.length;
+    }
+    return base + chapitre - 1;
+  }
+
+  /// Bascule d'Hénoch vers l'autre langue, au chapitre
+  /// correspondant. Sans équivalent, un message l'indique.
+  void _basculerLangueEnoch() {
+    final chapitre = _chapitre;
+    if (chapitre == null) return;
+    if (_enochFr) {
+      final indexEn = enochFrVersEn[chapitre - 1];
+      if (indexEn < 0) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(tr('Sans équivalent en anglais.'))));
+        return;
+      }
+      var reste = indexEn;
+      var livre = 0;
+      while (livre < livresEnoch.length &&
+          reste >= livresEnoch[livre].chapitres.length) {
+        reste -= livresEnoch[livre].chapitres.length;
+        livre++;
+      }
+      _ouvrirLectureEnoch(livre, reste + 1);
+    } else {
+      final indexGlobal =
+          _indexGlobalEnochEn(_livreEnoch ?? 0, chapitre);
+      final chapitreFr = enochEnVersFr[indexGlobal];
+      if (chapitreFr == 0) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(tr('Sans équivalent en français.'))));
+        return;
+      }
+      var partie = 0;
+      for (var i = 0; i < partiesEnochFr.length; i++) {
+        if (chapitreFr >= partiesEnochFr[i].debut &&
+            chapitreFr <= partiesEnochFr[i].fin) {
+          partie = i;
+          break;
+        }
+      }
+      _ouvrirLectureEnochFr(partie, chapitreFr);
+    }
   }
 
   String _nomLivre(int livre) => _livres.isNotEmpty && livre < _livres.length
@@ -330,6 +404,12 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   List<String> _versets() {
     if (_enoch) {
       if (_livreEnoch == null || _chapitre == null) return const [];
+      if (_enochFr) {
+        if (_chapitre! < 1 || _chapitre! > chapitresEnochFr.length) {
+          return const [];
+        }
+        return chapitresEnochFr[_chapitre! - 1].versets;
+      }
       final livre = livresEnoch[_livreEnoch!];
       if (_chapitre! < 1 || _chapitre! > livre.chapitres.length) {
         return const [];
@@ -471,7 +551,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   }
 
   /// Lecture d'un chapitre d'Hénoch : voix du téléphone
-  /// seulement, texte anglais dans les deux langues.
+  /// seulement, dans la langue affichée, français ou anglais.
   Future<void> _basculerAudioEnoch() async {
     if (_enCoursAudio) {
       await _svc.arreterAudio();
@@ -479,7 +559,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
       return;
     }
     setState(() => _enCoursAudio = true);
-    await _svc.ecouterTextes('en', _versets());
+    await _svc.ecouterTextes(_enochFr ? 'fr' : 'en', _versets());
     if (mounted) setState(() => _enCoursAudio = false);
   }
 
@@ -793,7 +873,9 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('5 ${tr('livres')}, 25 ${tr('chapitres')}'),
+            Text(_lang == 'fr'
+                ? '105 ${tr('chapitres')}'
+                : '5 ${tr('livres')}, 25 ${tr('chapitres')}'),
             const SizedBox(height: 4),
             _pastille(tr('Hors des 66 livres')),
           ],
@@ -802,6 +884,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
             color: CouleursTheme.encre(context)),
         onTap: () => setState(() {
           _enoch = true;
+          _enochFr = _lang == 'fr';
           _livreEnoch = null;
           _vue = _Vue.enoch;
         }),
@@ -809,8 +892,13 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
     );
   }
 
-  /// Les 5 livres d'Hénoch, hors des 66 livres.
+  /// Les sections d'Hénoch : 6 parties Martin en français,
+  /// 5 livres anglais en anglais, plus les chapitres sans
+  /// traduction dans l'autre langue, affichés dans leur
+  /// langue et marqués.
   Widget _enochLivres() {
+    final enFrancais = _enochFr;
+    final nb = enFrancais ? partiesEnochFr.length + 2 : livresEnoch.length + 1;
     return Column(
       children: [
         _entete(titre: tr('Hénoch'), onRetour: _retourAccueil),
@@ -824,24 +912,83 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
         Expanded(
           child: ListView.builder(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            itemCount: livresEnoch.length,
+            itemCount: nb,
             itemBuilder: (context, i) {
-              final livre = livresEnoch[i];
+              if (enFrancais && i < partiesEnochFr.length) {
+                final partie = partiesEnochFr[i];
+                final nbChapitres = partie.fin - partie.debut + 1;
+                return Card(
+                  color: CouleursTheme.carte(context),
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    title: Text('${i + 1}, ${partie.titre}',
+                        style:
+                            const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text('$nbChapitres ${tr('chapitres')}'),
+                    trailing: Icon(LucideIcons.chevronRight,
+                        color: CouleursTheme.encre(context)),
+                    onTap: () => setState(() {
+                      _livreEnoch = i;
+                      _vue = _Vue.chapitres;
+                    }),
+                  ),
+                );
+              }
+              if (!enFrancais && i < livresEnoch.length) {
+                final livre = livresEnoch[i];
+                return Card(
+                  color: CouleursTheme.carte(context),
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    title: Text('${i + 1}, ${livre.titre}',
+                        style:
+                            const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text(
+                        '${livre.chapitres.length} ${tr('chapitres')}'),
+                    trailing: Icon(LucideIcons.chevronRight,
+                        color: CouleursTheme.encre(context)),
+                    onTap: () => setState(() {
+                      _livreEnoch = i;
+                      _vue = _Vue.chapitres;
+                    }),
+                  ),
+                );
+              }
+              if (enFrancais) {
+                // Chapitres anglais sans équivalent français :
+                // livre 3, chapitre 1, Naissance de Noé, puis
+                // livre 5, chapitre 5, ch. 108.
+                final livreEn = i == partiesEnochFr.length ? 2 : 4;
+                final chapitreEn = i == partiesEnochFr.length ? 1 : 5;
+                final chapitre =
+                    livresEnoch[livreEn].chapitres[chapitreEn - 1];
+                return Card(
+                  color: CouleursTheme.carte(context),
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    title: Text(chapitre.titre,
+                        style:
+                            const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle:
+                        Text(tr('Sans traduction française')),
+                    trailing: Icon(LucideIcons.chevronRight,
+                        color: CouleursTheme.encre(context)),
+                    onTap: () => _ouvrirLectureEnoch(livreEn, chapitreEn),
+                  ),
+                );
+              }
+              // Chapitre français sans équivalent anglais : 103.
+              final chapitre = chapitresEnochFr[102];
               return Card(
                 color: CouleursTheme.carte(context),
                 margin: const EdgeInsets.only(bottom: 8),
                 child: ListTile(
-                  title: Text('${i + 1}, ${livre.titre}',
-                      style:
-                          const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text(
-                      '${livre.chapitres.length} ${tr('chapitres')}'),
+                  title: Text(chapitre.titre,
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(tr('Sans traduction anglaise')),
                   trailing: Icon(LucideIcons.chevronRight,
                       color: CouleursTheme.encre(context)),
-                  onTap: () => setState(() {
-                    _livreEnoch = i;
-                    _vue = _Vue.chapitres;
-                  }),
+                  onTap: () => _ouvrirLectureEnochFr(5, 103),
                 ),
               );
             },
@@ -949,12 +1096,19 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
     final enoch = _enoch;
     final livre = enoch ? (_livreEnoch ?? 0) : (_livre ?? 0);
     final nb = enoch
-        ? livresEnoch[livre].chapitres.length
+        ? _enochFr
+            ? partiesEnochFr[livre].fin - partiesEnochFr[livre].debut + 1
+            : livresEnoch[livre].chapitres.length
         : livre < _livres.length
             ? _livres[livre].chapters.length
             : 0;
-    final titre =
-        enoch ? livresEnoch[livre].titre : _nomLivre(livre);
+    final titre = enoch
+        ? _enochFr
+            ? partiesEnochFr[livre].titre
+            : livresEnoch[livre].titre
+        : _nomLivre(livre);
+    // En français, la grille porte les numéros globaux 1 à 105.
+    final premier = enoch && _enochFr ? partiesEnochFr[livre].debut : 1;
     return Column(
       children: [
         _entete(
@@ -975,21 +1129,26 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
               crossAxisSpacing: 10,
             ),
             itemCount: nb,
-            itemBuilder: (context, i) => FilledButton(
-              onPressed: () => enoch
-                  ? _ouvrirLectureEnoch(livre, i + 1)
-                  : _ouvrirLecture(livre, i + 1),
-              style: FilledButton.styleFrom(
-                backgroundColor: CouleursTheme.carte(context),
-                foregroundColor: CouleursTheme.encre(context),
-                side: const BorderSide(color: PaletteNouvelle.bleuNuit),
-                padding: EdgeInsets.zero,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10)),
-              ),
-              child: Text('${i + 1}',
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
-            ),
+            itemBuilder: (context, i) {
+              final numero = premier + i;
+              return FilledButton(
+                onPressed: () => enoch
+                    ? _enochFr
+                        ? _ouvrirLectureEnochFr(livre, numero)
+                        : _ouvrirLectureEnoch(livre, numero)
+                    : _ouvrirLecture(livre, numero),
+                style: FilledButton.styleFrom(
+                  backgroundColor: CouleursTheme.carte(context),
+                  foregroundColor: CouleursTheme.encre(context),
+                  side: const BorderSide(color: PaletteNouvelle.bleuNuit),
+                  padding: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                ),
+                child: Text('$numero',
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+              );
+            },
           ),
         ),
       ],
@@ -1001,16 +1160,24 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
     final chapitre = _chapitre ?? 1;
     final versets = _versets();
     final ref = _refSelectionnee;
-    final titreChapitreEnoch = _enoch &&
-            chapitre >= 1 &&
-            chapitre <= livresEnoch[_livreEnoch ?? 0].chapitres.length
-        ? livresEnoch[_livreEnoch ?? 0].chapitres[chapitre - 1].titre
+    final titreChapitreEnoch = _enoch
+        ? _enochFr
+            ? (chapitre >= 1 && chapitre <= chapitresEnochFr.length
+                ? chapitresEnochFr[chapitre - 1].titre
+                : null)
+            : (chapitre >= 1 &&
+                    chapitre <=
+                        livresEnoch[_livreEnoch ?? 0].chapitres.length
+                ? livresEnoch[_livreEnoch ?? 0].chapitres[chapitre - 1].titre
+                : null)
         : null;
     return Column(
       children: [
         _entete(
           titre: _enoch
-              ? '${livresEnoch[_livreEnoch ?? 0].titre} $chapitre'
+              ? _enochFr
+                  ? '${tr('Hénoch')} $chapitre'
+                  : '${livresEnoch[_livreEnoch ?? 0].titre} $chapitre'
               : '${_nomLivre(livre)} $chapitre',
           onRetour: _retourAccueil,
         ),
@@ -1025,6 +1192,16 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                     Icon(_enCoursAudio ? LucideIcons.square : LucideIcons.play),
                 label: Text(_enCoursAudio ? tr('Arrêter') : tr('Écouter')),
               ),
+              if (_enoch) ...[
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: _basculerLangueEnoch,
+                  icon: const Icon(LucideIcons.languages),
+                  label: Text(_enochFr
+                      ? tr('Lire en anglais')
+                      : tr('Lire en français')),
+                ),
+              ],
               if (!_enoch) ...[
                 const SizedBox(width: 8),
                 OutlinedButton.icon(
