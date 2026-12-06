@@ -325,7 +325,7 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
               ),
               onPressed: widget.onRecommencer,
-              child: const Text('Recommencer', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+              child: Text(tr('Recommencer'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
             ),
           ),
         ],

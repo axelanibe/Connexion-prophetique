@@ -1010,7 +1010,7 @@ class _PageBureauState extends State<PageBureau> {
                           child: Text(
                             _initiales(m.nom),
                             style: const TextStyle(
-                              color: PaletteNouvelle.or,
+                              color: Colors.white,
                               fontWeight: FontWeight.w700,
                               fontSize: 16,
                             ),
@@ -1122,16 +1122,16 @@ class _PageGererMembresState extends State<PageGererMembres> {
   Future<void> _exporterFiches() async {
     await widget.serviceT14.chargerMembresAdmin();
     final csv = construireCsv(
-      const [
-        'Nom',
-        'Matricule',
-        'Téléphone',
-        'E-mail',
-        'Établissement',
-        'Fonction',
-        'Inscrit le',
-        'Valide jusqu’au',
-        'Cotisation',
+      [
+        tr('Nom'),
+        tr('Matricule'),
+        tr('Téléphone'),
+        tr('E-mail'),
+        tr('Établissement'),
+        tr('Fonction'),
+        tr('Inscrit le'),
+        tr('Valide jusqu’au'),
+        tr('Cotisation'),
       ],
       [
         for (final m in widget.serviceT14.membresAdmin)
@@ -1514,18 +1514,18 @@ class _PageFichesImprimablesState extends State<PageFichesImprimables> {
       'h1{font-size:18px}h2{font-size:15px;margin:24px 0 4px}'
       'p{margin:2px 0;font-size:13px}'
       '.fiche{page-break-inside:avoid}</style></head><body>'
-      '<h1>Fiches des membres, CONNEXION PROPHÉTIQUE</h1>',
+      '<h1>${tr('Fiches des membres')}, CONNEXION PROPHÉTIQUE</h1>',
     );
     for (final m in membres) {
       tampon.write('<div class="fiche"><h2>${_e(m.nomComplet)}</h2>'
-          '<p>Matricule : ${_e(m.matricule)}</p>'
-          '<p>Établissement : ${_e(m.etablissement)}</p>'
-          '<p>Fonction : ${_e(m.fonction)}</p>'
-          '<p>Téléphone : ${_e(m.telephone)}</p>'
-          '<p>E-mail : ${_e(m.email)}</p>'
-          '<p>Inscrit le : ${_e(m.inscritLe)}</p>'
-          '<p>Valide jusqu’au : ${_e(m.valideJusqua)}</p>'
-          '<p>Cotisation : ${_e(m.libelleCotisation)}</p></div>');
+          '<p>${tr('Matricule')} : ${_e(m.matricule)}</p>'
+          '<p>${tr('Établissement')} : ${_e(m.etablissement)}</p>'
+          '<p>${tr('Fonction')} : ${_e(m.fonction)}</p>'
+          '<p>${tr('Téléphone')} : ${_e(m.telephone)}</p>'
+          '<p>${tr('E-mail')} : ${_e(m.email)}</p>'
+          '<p>${tr('Inscrit le')} : ${_e(m.inscritLe)}</p>'
+          '<p>${tr('Valide jusqu’au')} : ${_e(m.valideJusqua)}</p>'
+          '<p>${tr('Cotisation')} : ${_e(m.libelleCotisation)}</p></div>');
     }
     tampon.write('</body></html>');
     await openPrintDocument('fiches-membres.html', tampon.toString());

@@ -19,6 +19,39 @@ const svgLoupeHorloge =
 const svgMarquePagePlein =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>';
 
+/// Main de prière, défaut 5, 5 déc. 2026, décision d'Axel.
+/// Remplace la chaîne de la tuile Chaîne de prière et du
+/// tiroir. Trait fin currentColor, stroke 2, bouts ronds,
+/// style Lucide comme svgLoupeHorloge. Deux mains jointes,
+/// paumes au centre, doigts vers le haut, pouces croisés.
+const svgMainPriere =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21c-.6-3.8-.3-7.6 1-11 1-2.6 2.2-5 4-7.5"/><path d="M17 21c.6-3.8.3-7.6-1-11-1-2.6-2.2-5-4-7.5"/><path d="M12 3.5V20"/><path d="M9.2 13.5c.8.7 1.8 1.1 2.8 1.2"/><path d="M14.8 13.5c-.8.7-1.8 1.1-2.8 1.2"/></svg>';
+
+/// Main de prière exacte. Sans couleur, elle suit le
+/// thème, comme IconeLoupeHorloge.
+class IconeMainPriere extends StatelessWidget {
+  const IconeMainPriere({
+    super.key,
+    this.taille = 24,
+    this.couleur,
+  });
+  final double taille;
+  final Color? couleur;
+
+  @override
+  Widget build(BuildContext context) {
+    return SvgPicture.string(
+      svgMainPriere,
+      width: taille,
+      height: taille,
+      colorFilter: ColorFilter.mode(
+        couleur ?? CouleursTheme.encre(context),
+        BlendMode.srcIn,
+      ),
+    );
+  }
+}
+
 /// Loupe-horloge exacte de la maquette. Sans couleur, elle
 /// suit le thème, encre en clair comme en sombre.
 class IconeLoupeHorloge extends StatelessWidget {

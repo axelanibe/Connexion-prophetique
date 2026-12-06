@@ -232,8 +232,8 @@ class CartePublicationConnexion extends StatelessWidget {
                   if (v == 'supprimer') onSupprimer?.call();
                 },
                 itemBuilder: (_) => [
-                  const PopupMenuItem(
-                      value: 'signaler', child: Text('Signaler')),
+                  PopupMenuItem(
+                      value: 'signaler', child: Text(tr('Signaler'))),
                   if (p.estAuteur) ...[
                     PopupMenuItem(
                         value: 'modifier', child: Text(tr('Modifier'))),

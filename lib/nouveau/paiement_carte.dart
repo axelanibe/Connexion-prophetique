@@ -176,8 +176,7 @@ class _FeuillePaiementCarteState extends State<_FeuillePaiementCarte> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Encaissement ${_moyen.label} bientôt disponible. '
-          'Pour activer votre carte maintenant, payez par Wave.',
+          '${tr('Encaissement')} ${_moyen.label} ${tr('bientôt disponible.')} ${tr('Pour activer votre carte maintenant, payez par Wave.')}',
         ),
       ),
     );
@@ -336,8 +335,7 @@ class _FeuillePaiementCarteState extends State<_FeuillePaiementCarte> {
             if (_messageBientot) ...[
               const SizedBox(height: 12),
               Text(
-                'Encaissement ${_moyen.label} bientôt disponible. '
-                'Pour activer votre carte maintenant, payez par Wave.',
+                '${tr('Encaissement')} ${_moyen.label} ${tr('bientôt disponible.')} ${tr('Pour activer votre carte maintenant, payez par Wave.')}',
                 style: const TextStyle(
                   color: PaletteNouvelle.orFonce,
                   fontSize: 12,

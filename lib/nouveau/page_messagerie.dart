@@ -1203,13 +1203,13 @@ class _FeuilleChoixAppel extends StatelessWidget {
           ListTile(
             leading: Icon(LucideIcons.phone,
                 color: CouleursTheme.encre(context)),
-            title: const Text('Appel vocal'),
+            title: Text(tr('Appel vocal')),
             onTap: () => Navigator.of(context).pop('audio'),
           ),
           ListTile(
             leading: Icon(LucideIcons.video,
                 color: CouleursTheme.encre(context)),
-            title: const Text('Appel vidéo'),
+            title: Text(tr('Appel vidéo')),
             onTap: () => Navigator.of(context).pop('video'),
           ),
         ],

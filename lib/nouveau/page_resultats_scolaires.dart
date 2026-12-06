@@ -267,7 +267,7 @@ class _PageBulletinState extends State<_PageBulletin> {
       appBar: AppBar(
         backgroundColor: Colors.white,
         foregroundColor: PaletteNouvelle.bleuNuit,
-        title: const Text('Bulletin',
+        title: Text(tr('Bulletin'),
             style: TextStyle(color: PaletteNouvelle.bleuNuit)),
       ),
       body: ListView(

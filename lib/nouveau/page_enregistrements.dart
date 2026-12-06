@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'carte_publication.dart';
 import 'modeles_connexion.dart';
 import 'palette.dart';
+import '../i18n.dart';
 
 class PageEnregistrementsConnexion extends StatefulWidget {
   const PageEnregistrementsConnexion({
@@ -96,8 +97,8 @@ class _PageEnregistrementsConnexionState
                       padding: const EdgeInsets.all(24),
                       child: Text(_erreur!, textAlign: TextAlign.center)))
               : _publications.isEmpty
-                  ? const Center(
-                      child: Text('Aucun enregistrement pour le moment.'))
+                  ? Center(
+                      child: Text(tr('Aucun enregistrement pour le moment.')))
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
                       children: [
@@ -116,7 +117,7 @@ class _PageEnregistrementsConnexionState
                           Center(
                             child: TextButton(
                               onPressed: _chargerPlus,
-                              child: const Text('Afficher plus'),
+                              child: Text(tr('Afficher plus')),
                             ),
                           ),
                       ],

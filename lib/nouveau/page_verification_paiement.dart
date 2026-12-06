@@ -83,7 +83,7 @@ class _PageVerificationPaiementState extends State<PageVerificationPaiement> {
                       style:
                           TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 8),
-                  Text('Référence : ${widget.reference}',
+                  Text('${tr('Référence :')} ${widget.reference}',
                       style: const TextStyle(
                           fontSize: 17, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 4),

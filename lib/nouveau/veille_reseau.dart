@@ -13,6 +13,8 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 
+import '../i18n.dart';
+
 class VeilleReseau {
   VeilleReseau({Stream<List<ConnectivityResult>>? flux})
       : _flux = flux ?? Connectivity().onConnectivityChanged;
@@ -70,9 +72,9 @@ class VeilleReseau {
   /// Rien sur 401 ou 429, jamais de bandeau persistant.
   static void toastHorsLigne(BuildContext context) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         content:
-            Text('Hors ligne, les contenus affichés sont ceux déjà chargés.'),
+            Text(tr('Hors ligne, les contenus affichés sont ceux déjà chargés.')),
         duration: Duration(seconds: 3),
       ),
     );

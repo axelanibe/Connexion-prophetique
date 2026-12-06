@@ -120,16 +120,12 @@ Future<void> ouvrirAssistant(
   );
 }
 
-/// Bouton flottant Assistant CP, rond compact 34 px comme le
-/// bouton d'en-tête, rond bleu nuit plein, étincelle or,
-/// point de connexion. La pilule large de 48 px avec
-/// libellé recouvrait le contenu sur chaque écran, lot A,
-/// 4 déc. 2026. La tête de robot SVG et le rond crème pâle
-/// sont remplacés par l'étincelle or sur bleu nuit, proposition
-/// 1 de la maquette pastille-assistant-cp, la plus nette et
-/// la plus lisible, sans le cliché du robot. Le fin liseré
-/// est gardé pour que le rond reste lisible sur le fond
-/// sombre, presque du même bleu nuit.
+/// Bouton flottant Assistant CP, pilule large bleu nuit,
+/// étincelle or, libellé CP assistant, maquette validée
+/// 5 déc. 2026, défaut 3, 5 déc. 17 h 32. Le rond compact
+/// 34 px du lot A ne se voyait pas, la pilule se lit.
+/// Hauteur 52, pastille de connexion gardée. La coquille
+/// ne le montre que sur l'accueil, sans destination ouverte.
 const _svgAssistant =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>';
 
@@ -157,28 +153,47 @@ class BoutonFlottantAssistant extends StatelessWidget {
                 color: Colors.transparent,
                 child: InkWell(
                   onTap: onPressed,
-                  customBorder: const CircleBorder(),
+                  customBorder: const StadiumBorder(),
                   child: Container(
                     key: const ValueKey('fabAssistant'),
-                    width: 34,
-                    height: 34,
+                    constraints: const BoxConstraints(minHeight: 52),
+                    padding: const EdgeInsets.fromLTRB(14, 10, 18, 10),
                     decoration: BoxDecoration(
                       color: PaletteNouvelle.bleuNuit,
-                      shape: BoxShape.circle,
+                      borderRadius: BorderRadius.circular(999),
                       border: Border.all(
                         color: CouleursTheme.ligne(context),
                       ),
-                    ),
-                    child: Center(
-                      child: SvgPicture.string(
-                        _svgAssistant,
-                        width: 17,
-                        height: 17,
-                        colorFilter: const ColorFilter.mode(
-                          PaletteNouvelle.or,
-                          BlendMode.srcIn,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.35),
+                          blurRadius: 24,
+                          offset: const Offset(0, 10),
                         ),
-                      ),
+                      ],
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SvgPicture.string(
+                          _svgAssistant,
+                          width: 22,
+                          height: 22,
+                          colorFilter: const ColorFilter.mode(
+                            PaletteNouvelle.or,
+                            BlendMode.srcIn,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          tr('CP assistant'),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

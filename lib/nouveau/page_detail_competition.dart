@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../i18n.dart';
 import 'palette.dart';
 
 class PageDetailCompetition extends StatefulWidget {
@@ -182,7 +183,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           if (_monEffectif.isEmpty)
-            const Text('Composition non renseignée.')
+            Text(tr('Composition non renseignée.'))
           else
             for (final joueur in _monEffectif)
               Padding(
@@ -198,7 +199,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
               child: TextButton.icon(
                 onPressed: _action ? null : () => _saisirScoreFootball(prochain.first),
                 icon: const Icon(Icons.edit_note),
-                label: const Text('Saisir le résultat'),
+                label: Text(tr('Saisir le résultat')),
               ),
             ),
           ],
@@ -221,7 +222,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
         _reponses.clear();
       });
       _demarrerChronometre(data['expire_le']);
-      _message('Votre tentative est commencée. Bonne chance !');
+      _message(tr('Votre tentative est commencée. Bonne chance !'));
     } catch (e) {
       _message(e is ApiException ? e.message : 'Impossible de démarrer le quiz.');
     } finally {
@@ -265,7 +266,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
       if (!mounted) return;
       _quizTimer?.cancel();
       setState(() { _tentative = null; _tempsRestant = null; });
-      _message('Réponses envoyées. Résultat : ${resultat['score'] ?? 'enregistré'}');
+      _message('${tr('Réponses envoyées. Résultat :')} ${resultat['score'] ?? tr('enregistré')}');
       await _charger();
     } catch (e) {
       _message(e is ApiException ? e.message : 'Envoi des réponses impossible.');
@@ -278,7 +279,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     setState(() => _action = true);
     try {
       await api.inscrireCompetition(_id);
-      _message('Inscription enregistrée.');
+      _message(tr('Inscription enregistrée.'));
       await _charger();
     } catch (e) {
       _message(e is ApiException ? e.message : 'Inscription impossible pour le moment.');
@@ -310,7 +311,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _sectionTitre('Inscriptions (${_inscriptions.length})'),
       if (_inscriptions.isEmpty)
-        const Text('Aucune inscription pour le moment.'),
+        Text(tr('Aucune inscription pour le moment.')),
       for (final inscription in _inscriptions)
         ListTile(
           contentPadding: EdgeInsets.zero,
@@ -348,15 +349,15 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
               )),
             if (_erreur != null) ...[
               Text(_erreur!, style: const TextStyle(color: Colors.red)),
-              TextButton(onPressed: _charger, child: const Text('Réessayer')),
+              TextButton(onPressed: _charger, child: Text(tr('Réessayer'))),
             ],
             if (!_chargement && _erreur == null) ...[
               SegmentedButton<int>(
                 segments: [
                   const ButtonSegment(value: 0, label: Text('Jouer')),
-                  const ButtonSegment(value: 1, label: Text('Résultats')),
+                  ButtonSegment(value: 1, label: Text(tr('Résultats'))),
                   if (gerer)
-                    const ButtonSegment(value: 2, label: Text('Gérer')),
+                    ButtonSegment(value: 2, label: Text(tr('Gérer'))),
                 ],
                 selected: {_ongletDetail},
                 onSelectionChanged: (v) =>
@@ -377,7 +378,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                   _footballJouer(),
                 ],
                 if (!_quiz && !_football)
-                  const Text('Cette compétition n’a pas de mode de jeu.'),
+                  Text(tr('Cette compétition n’a pas de mode de jeu.')),
               ],
               if (_ongletDetail == 1) ...[
                 if (_quiz) _quizResultats(),
@@ -491,17 +492,17 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
             ),
           if (peutSoumettre) ...[
             const SizedBox(height: 8),
-            const Text('La compétition est terminée. Vous pouvez transmettre le dossier à l’administration nationale.'),
+            Text(tr('La compétition est terminée. Vous pouvez transmettre le dossier à l’administration nationale.')),
             const SizedBox(height: 8),
             FilledButton.tonalIcon(
               onPressed: _action ? null : _soumettreHomologation,
               icon: const Icon(Icons.outbox_outlined),
-              label: const Text('Soumettre à homologation'),
+              label: Text(tr('Soumettre à homologation')),
             ),
           ],
           if (peutDecider) ...[
             const SizedBox(height: 8),
-            const Text('Vérifiez les résultats avant de décider de leur publication nationale.'),
+            Text(tr('Vérifiez les résultats avant de décider de leur publication nationale.')),
             const SizedBox(height: 8),
             Wrap(spacing: 8, children: [
               OutlinedButton.icon(
@@ -537,11 +538,11 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
           Row(children: [
             const Icon(Icons.delete_outline, color: Color(0xFFB3261E)),
             const SizedBox(width: 8),
-            const Expanded(child: Text('Supprimer la compétition',
+            Expanded(child: Text(tr('Supprimer la compétition'),
               style: TextStyle(fontWeight: FontWeight.w700))),
           ]),
           const SizedBox(height: 8),
-          const Text('Cette compétition est un brouillon. La suppression est définitive.'),
+          Text(tr('Cette compétition est un brouillon. La suppression est définitive.')),
           const SizedBox(height: 8),
           FilledButton.tonalIcon(
             onPressed: _action ? null : _supprimerCompetition,
@@ -590,7 +591,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     setState(() => _action = true);
     try {
       await api.soumettreHomologationCompetition(_id);
-      _message('Dossier transmis à l’administration nationale.');
+      _message(tr('Dossier transmis à l’administration nationale.'));
       await _charger();
     } catch (e) {
       _message(e is ApiException ? e.message : 'Soumission de l’homologation impossible.');
@@ -624,15 +625,15 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
       );
       if (confirme != true) return;
       if (motif.text.trim().length < 5) {
-        _message('Veuillez préciser un motif de refus (5 caractères minimum).');
+        _message(tr('Veuillez préciser un motif de refus (5 caractères minimum).'));
         return;
       }
     } else {
       final confirme = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Homologuer cette compétition ?'),
-          content: const Text('Les résultats seront publiés dans le palmarès national de leur discipline.'),
+          title: Text(tr('Homologuer cette compétition ?')),
+          content: Text(tr('Les résultats seront publiés dans le palmarès national de leur discipline.')),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false),
               child: const Text('Annuler')),
@@ -665,7 +666,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Demander une vérification du résultat'),
+        title: Text(tr('Demander une vérification du résultat')),
         content: TextField(
           controller: motif,
           maxLines: 4,
@@ -685,7 +686,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     );
     if (ok != true) return;
     if (motif.text.trim().length < 5) {
-      _message('Le motif doit contenir au moins 5 caractères.');
+      _message(tr('Le motif doit contenir au moins 5 caractères.'));
       return;
     }
     setState(() => _action = true);
@@ -693,7 +694,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
       await api.contesterTentativeQuiz(
         _id, tentativeId: tentative['id'].toString(), motif: motif.text.trim(),
       );
-      _message('Votre demande de vérification a été transmise.');
+      _message(tr('Votre demande de vérification a été transmise.'));
       await _charger();
     } catch (e) {
       _message(e is ApiException ? e.message : 'Envoi de la contestation impossible.');
@@ -744,7 +745,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     if (ok != true) return;
     if (motif.text.trim().length < 5 ||
         (decision == 'acceptee' && int.tryParse(score.text.trim()) == null)) {
-      _message('Vérifiez le motif et le score corrigé.');
+      _message(tr('Vérifiez le motif et le score corrigé.'));
       return;
     }
     setState(() => _action = true);
@@ -771,7 +772,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     if (_tentative != null) {
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _sectionTitre('Votre questionnaire'),
-      Text('Répondez à chaque question, puis envoyez vos réponses.'),
+      Text(tr('Répondez à chaque question, puis envoyez vos réponses.')),
       const SizedBox(height: 12),
       if (_tempsRestant != null) _carteChronometre(),
       for (var i = 0; i < _questions.length; i++)
@@ -780,21 +781,21 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
       FilledButton.icon(
         onPressed: _action ? null : _soumettreQuiz,
         icon: const Icon(Icons.send_rounded),
-        label: const Text('Soumettre mes réponses'),
+        label: Text(tr('Soumettre mes réponses')),
       ),
       ]);
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _sectionTitre('Questionnaire'),
-      Text('${_questions.length} question(s) publiée(s).'),
+      Text('${_questions.length} ${tr('question(s) publiée(s).')}'),
       const SizedBox(height: 12),
       if (_questions.isEmpty)
-        const Text('Le questionnaire n’est pas encore publié.')
+        Text(tr('Le questionnaire n’est pas encore publié.'))
       else
         FilledButton.icon(
           onPressed: _action ? null : _demarrerQuiz,
           icon: const Icon(Icons.play_arrow_rounded),
-          label: const Text('Commencer le quiz'),
+          label: Text(tr('Commencer le quiz')),
         ),
     ]);
   }
@@ -804,7 +805,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _sectionTitre('Résultats et contestations'),
       if (_tentativesQuiz.isEmpty)
-        const Text('Aucune tentative enregistrée.')
+        Text(tr('Aucune tentative enregistrée.'))
       else
         for (final tentative in _tentativesQuiz)
           Card(
@@ -819,7 +820,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                 if (tentative['motif_contestation'] != null)
                   Text('Motif : ${tentative['motif_contestation']}'),
                 if (tentative['statut_contestation'] == 'en_attente')
-                  const Text('Contestation en attente de décision.',
+                  Text(tr('Contestation en attente de décision.'),
                     style: TextStyle(color: Colors.deepOrange)),
                 if (tentative['statut_contestation'] == 'en_attente')
                   Wrap(alignment: WrapAlignment.end, children: [
@@ -829,7 +830,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                     ),
                     FilledButton.tonal(
                       onPressed: _action ? null : () => _traiterContestationQuiz(tentative, 'acceptee'),
-                      child: const Text('Accepter et corriger'),
+                      child: Text(tr('Accepter et corriger')),
                     ),
                   ]),
               ]),
@@ -838,7 +839,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
       ]);
     }
     if (_tentativesQuiz.isEmpty) {
-      return const Text('Aucun résultat enregistré.');
+      return Text(tr('Aucun résultat enregistré.'));
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _sectionTitre('Mes résultats'),
@@ -864,7 +865,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
           ),
         ),
       const SizedBox(height: 8),
-      const Text('Le chronomètre et la correction sont gérés par le serveur.',
+      Text(tr('Le chronomètre et la correction sont gérés par le serveur.'),
         style: TextStyle(color: Colors.black54, fontSize: 12)),
     ]);
   }
@@ -876,10 +877,10 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
       if (!_questionsVerrouillees)
         FilledButton.tonalIcon(
           onPressed: _action ? null : _ajouterQuestionQuiz,
-          icon: const Icon(Icons.add), label: const Text('Ajouter une question'),
+          icon: const Icon(Icons.add), label: Text(tr('Ajouter une question')),
         )
       else
-        const Text('Questionnaire verrouillé : une tentative a déjà commencé. Les questions ne peuvent plus être modifiées.'),
+        Text(tr('Questionnaire verrouillé : une tentative a déjà commencé. Les questions ne peuvent plus être modifiées.')),
       for (final q in _questionsAdmin)
         Card(
           elevation: 0,
@@ -1037,10 +1038,10 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
               DropdownButtonFormField<String>(
                 value: type,
                 decoration: const InputDecoration(labelText: 'Type de question'),
-                items: const [
-                  DropdownMenuItem(value: 'qcm', child: Text('Choix multiple (QCM)')),
-                  DropdownMenuItem(value: 'vrai_faux', child: Text('Vrai ou faux')),
-                  DropdownMenuItem(value: 'reponse_courte', child: Text('Réponse courte')),
+                items: [
+                  DropdownMenuItem(value: 'qcm', child: Text(tr('Choix multiple (QCM)'))),
+                  DropdownMenuItem(value: 'vrai_faux', child: Text(tr('Vrai ou faux'))),
+                  DropdownMenuItem(value: 'reponse_courte', child: Text(tr('Réponse courte'))),
                 ],
                 onChanged: (v) => actualiser(() { if (v != null) type = v; }),
               ),
@@ -1089,7 +1090,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
 
     final texte = enonce.text.trim();
     if (texte.length < 3) {
-      _message('L’énoncé doit contenir au moins 3 caractères.');
+      _message(tr('L’énoncé doit contenir au moins 3 caractères.'));
       return;
     }
     final donnees = <String, dynamic>{
@@ -1101,7 +1102,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     };
     if (type == 'qcm') {
       if (optionA.text.trim().isEmpty || optionB.text.trim().isEmpty) {
-        _message('Renseignez les deux options du QCM.');
+        _message(tr('Renseignez les deux options du QCM.'));
         return;
       }
       donnees['options'] = [
@@ -1119,7 +1120,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
           .toSet()
           .toList();
       if (acceptees.isEmpty) {
-        _message('Indiquez au moins une réponse acceptée.');
+        _message(tr('Indiquez au moins une réponse acceptée.'));
         return;
       }
       donnees['reponses_acceptees'] = acceptees;
@@ -1129,14 +1130,14 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     try {
       if (existante == null) {
         await api.creerQuestionQuiz(_id, donnees);
-        _message('Question créée. Publiez-la lorsqu’elle est prête.');
+        _message(tr('Question créée. Publiez-la lorsqu’elle est prête.'));
       } else {
         await api.modifierQuestionQuiz(
           _id,
           questionId: existante['id'].toString(),
           donnees: donnees,
         );
-        _message('Question modifiée.');
+        _message(tr('Question modifiée.'));
       }
       await _charger();
     } catch (e) {
@@ -1170,7 +1171,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     setState(() => _action = true);
     try {
       await api.supprimerQuestionQuiz(_id, question['id'].toString());
-      _message('Question supprimée.');
+      _message(tr('Question supprimée.'));
       await _charger();
     } catch (e) {
       _message(e is ApiException ? e.message : 'Suppression impossible.');
@@ -1183,8 +1184,8 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     final confirmer = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Supprimer cette compétition ?'),
-        content: const Text('Cette compétition est un brouillon. La suppression est définitive.'),
+        title: Text(tr('Supprimer cette compétition ?')),
+        content: Text(tr('Cette compétition est un brouillon. La suppression est définitive.')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -1201,7 +1202,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     setState(() => _action = true);
     try {
       await api.supprimerCompetition(_id);
-      _message('Compétition supprimée.');
+      _message(tr('Compétition supprimée.'));
       if (mounted) Navigator.pop(context);
     } catch (e) {
       _message(e is ApiException ? e.message : 'Suppression impossible.');
@@ -1231,19 +1232,19 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _sectionTitre('Classement'),
       if (_classement.isNotEmpty)
-        Text('${_classement.length} équipe(s) au classement.'),
+        Text('${_classement.length} ${tr('équipe(s) au classement.')}'),
       if (_classement.isEmpty)
-        const Text('Le classement sera disponible après validation des premiers résultats.')
+        Text(tr('Le classement sera disponible après validation des premiers résultats.'))
       else
         Card(
           elevation: 0,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14),
             side: const BorderSide(color: Color(0xFFE5E9F0))),
           child: Column(children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(12, 12, 12, 4),
               child: Row(children: [
-                Expanded(child: Text('Équipe', style: TextStyle(fontWeight: FontWeight.bold))),
+                Expanded(child: Text(tr('Équipe'), style: TextStyle(fontWeight: FontWeight.bold))),
                 Text('J  V  N  D', style: TextStyle(fontWeight: FontWeight.bold)),
                 SizedBox(width: 12),
                 Text('Pts', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -1286,7 +1287,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
           icon: const Icon(Icons.add_circle_outline),
         ),
       ]),
-      if (_equipes.isEmpty) const Text('Aucune équipe inscrite pour le moment.'),
+      if (_equipes.isEmpty) Text(tr('Aucune équipe inscrite pour le moment.')),
       for (final equipe in _equipes)
         ListTile(
           contentPadding: EdgeInsets.zero,
@@ -1319,7 +1320,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
         child: Column(children: [
           ListTile(
             title: Text('${match['equipe_domicile'] ?? 'Équipe A'}  -  ${match['equipe_exterieur'] ?? 'Équipe B'}'),
-            subtitle: Text('Journée ${match['journee'] ?? 1} · ${match['statut'] ?? ''}'),
+            subtitle: Text('${tr('Journée')} ${match['journee'] ?? 1} · ${match['statut'] ?? ''}'),
             trailing: Text(
               match['score_domicile'] == null
                   ? 'À jouer'
@@ -1331,29 +1332,29 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
             Align(alignment: Alignment.centerRight, child: TextButton.icon(
               onPressed: _action ? null : () => _modifierProgrammationMatchFootball(match),
               icon: const Icon(Icons.edit_calendar_outlined),
-              label: const Text('Modifier la programmation'),
+              label: Text(tr('Modifier la programmation')),
             )),
           Align(alignment: Alignment.centerRight, child: TextButton.icon(
             onPressed: _action ? null : () => _ouvrirFeuilleMatchFootball(match),
             icon: const Icon(Icons.assignment_outlined),
-            label: const Text('Feuille de match'),
+            label: Text(tr('Feuille de match')),
           )),
           Align(alignment: Alignment.centerRight, child: TextButton.icon(
             onPressed: _action ? null : () => _ouvrirEvenementsMatchFootball(match),
             icon: const Icon(Icons.sports_soccer_outlined),
-            label: const Text('Événements du match'),
+            label: Text(tr('Événements du match')),
           )),
           if (admin && ['planifie', 'conteste'].contains(match['statut']))
             Align(alignment: Alignment.centerRight, child: TextButton.icon(
               onPressed: _action ? null : () => _saisirScoreFootball(match),
               icon: const Icon(Icons.edit_note),
-              label: const Text('Saisir le score'),
+              label: Text(tr('Saisir le score')),
             )),
           if (admin && _competition['mode_football'] == 'recreatif' && match['statut'] == 'soumis')
             Align(alignment: Alignment.centerRight, child: TextButton.icon(
               onPressed: _action ? null : () => _confirmerScoreAmicalFootball(match),
               icon: const Icon(Icons.handshake_outlined),
-              label: const Text('Confirmer le match amical'),
+              label: Text(tr('Confirmer le match amical')),
             )),
           if (api.role == 'admin_general' && _competition['mode_football'] != 'recreatif' && match['statut'] == 'soumis')
             Wrap(alignment: WrapAlignment.end, children: [
@@ -1365,7 +1366,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
               TextButton.icon(
                 onPressed: _action ? null : () => _validerScoreFootball(match),
                 icon: const Icon(Icons.verified_outlined),
-                label: const Text('Valider le résultat'),
+                label: Text(tr('Valider le résultat')),
               ),
             ]),
           if ((match['motif_contestation'] ?? '').toString().isNotEmpty)
@@ -1390,7 +1391,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
           icon: const Icon(Icons.event_available_outlined),
         ),
       ]),
-      if (_matchs.isEmpty) const Text('Le calendrier n’a pas encore été publié.'),
+      if (_matchs.isEmpty) Text(tr('Le calendrier n’a pas encore été publié.')),
       for (final match in _matchs)
         _carteMatchFootball(match, admin: admin),
     ]);
@@ -1446,7 +1447,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     );
     if (ok != true) return;
     if (nom.text.trim().length < 2) {
-      _message('Le nom de l’équipe doit contenir au moins 2 caractères.');
+      _message(tr('Le nom de l’équipe doit contenir au moins 2 caractères.'));
       return;
     }
     setState(() => _action = true);
@@ -1455,10 +1456,10 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
         await api.modifierEquipeFootball(
           _id, equipeId, nom: nom.text.trim(), code: code.text.trim(),
         );
-        _message('Équipe mise à jour.');
+        _message(tr('Équipe mise à jour.'));
       } else {
         await api.creerEquipeFootball(_id, nom: nom.text.trim(), code: code.text.trim());
-        _message('Équipe ajoutée.');
+        _message(tr('Équipe ajoutée.'));
       }
       await _charger();
     } catch (e) {
@@ -1475,7 +1476,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
-        title: const Text('Programmer une rencontre'),
+        title: Text(tr('Programmer une rencontre')),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           DropdownButtonFormField<String>(
             value: domicile,
@@ -1503,14 +1504,14 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     if (ok != true) return;
     final numero = int.tryParse(journee.text);
     if (domicile == exterieur || numero == null || numero < 1) {
-      _message('Choisissez deux équipes différentes et une journée valide.');
+      _message(tr('Choisissez deux équipes différentes et une journée valide.'));
       return;
     }
     setState(() => _action = true);
     try {
       await api.creerMatchFootball(_id,
         equipeDomicileId: domicile, equipeExterieurId: exterieur, journee: numero);
-      _message('Rencontre programmée.');
+      _message(tr('Rencontre programmée.'));
       await _charger();
     } catch (e) {
       _message(e is ApiException ? e.message : 'Programmation impossible.');
@@ -1533,7 +1534,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Modifier la programmation'),
+        title: Text(tr('Modifier la programmation')),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(controller: journee, keyboardType: TextInputType.number,
             decoration: const InputDecoration(labelText: 'Journée')),
@@ -1561,7 +1562,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     }
     if (numero == null || numero < 1 || numero > 100 ||
         (date.text.trim().isNotEmpty && dateParsee == null)) {
-      _message('Vérifiez le numéro de journée et le format de date.');
+      _message(tr('Vérifiez le numéro de journée et le format de date.'));
       return;
     }
     setState(() => _action = true);
@@ -1572,7 +1573,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
         datePrevue: dateParsee?.toIso8601String(),
         lieu: lieu.text.trim(),
       );
-      _message('Programmation mise à jour.');
+      _message(tr('Programmation mise à jour.'));
       await _charger();
     } catch (e) {
       _message(e is ApiException ? e.message : 'Modification impossible.');
@@ -1586,7 +1587,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
   ) async {
     final joueurId = joueur['id']?.toString() ?? '';
     if (joueurId.isEmpty) {
-      _message('Identifiant du joueur indisponible.');
+      _message(tr('Identifiant du joueur indisponible.'));
       return;
     }
     try {
@@ -1607,18 +1608,17 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Équipe : ${resultat['equipe'] ?? '—'}'),
+                Text('${tr('Équipe :')} ${resultat['equipe'] ?? '—'}'),
                 const SizedBox(height: 8),
-                Text('Feuilles de match validées : ${stats['feuilles_validees'] ?? 0}'),
+                Text('${tr('Feuilles de match validées :')} ${stats['feuilles_validees'] ?? 0}'),
                 Text('Buts : ${stats['buts'] ?? 0}'),
                 Text('Cartons jaunes : ${stats['cartons_jaunes'] ?? 0}'),
                 Text('Cartons rouges : ${stats['cartons_rouges'] ?? 0}'),
-                Text('Entrées en jeu : ${stats['entrees'] ?? 0}'),
+                Text('${tr('Entrées en jeu :')} ${stats['entrees'] ?? 0}'),
                 Text('Sorties : ${stats['sorties'] ?? 0}'),
                 const SizedBox(height: 8),
-                const Text(
-                  'Les présences sont comptées à partir des feuilles validées; '
-                  'elles ne représentent pas le temps de jeu.',
+                Text(
+                  tr('Les présences sont comptées à partir des feuilles validées; elles ne représentent pas le temps de jeu.'),
                   style: TextStyle(fontSize: 12, color: Colors.black54),
                 ),
               ],
@@ -1661,7 +1661,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
           final confirme = await showDialog<bool>(
             context: ctx,
             builder: (dialogCtx) => AlertDialog(
-              title: const Text('Ajouter un joueur'),
+              title: Text(tr('Ajouter un joueur')),
               content: SingleChildScrollView(child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -1686,7 +1686,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
           if (confirme != true) return;
           final n = int.tryParse(numero.text.trim());
           if (membre.text.trim().isEmpty || n == null || n < 1 || n > 99) {
-            _message('Indiquez un UUID de membre et un numéro de 1 à 99.');
+            _message(tr('Indiquez un UUID de membre et un numéro de 1 à 99.'));
             return;
           }
           actualiser(() => chargement = true);
@@ -1698,7 +1698,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
               poste: poste.text.trim(),
             );
             joueurs = await api.fetchJoueursEquipeFootball(_id, equipeId);
-            _message('Joueur ajouté à l’effectif.');
+            _message(tr('Joueur ajouté à l’effectif.'));
             await _charger();
           } catch (e) {
             _message(e is ApiException ? e.message : 'Ajout du joueur impossible.');
@@ -1714,7 +1714,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
             child: chargement
                 ? const Center(child: CircularProgressIndicator())
                 : joueurs.isEmpty
-                    ? const Text('Aucun joueur inscrit pour le moment.')
+                    ? Text(tr('Aucun joueur inscrit pour le moment.'))
                     : ListView(
                         shrinkWrap: true,
                         children: joueurs.map((j) => ListTile(
@@ -1735,7 +1735,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                                       final confirme = await showDialog<bool>(
                                         context: ctx,
                                         builder: (editCtx) => AlertDialog(
-                                          title: const Text('Modifier le joueur'),
+                                          title: Text(tr('Modifier le joueur')),
                                           content: Column(mainAxisSize: MainAxisSize.min, children: [
                                             TextField(controller: numero, keyboardType: TextInputType.number,
                                               decoration: const InputDecoration(labelText: 'Numéro de maillot')),
@@ -1753,7 +1753,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                                       if (confirme != true) return;
                                       final n = int.tryParse(numero.text.trim());
                                       if (n == null || n < 1 || n > 99) {
-                                        _message('Le numéro doit être compris entre 1 et 99.');
+                                        _message(tr('Le numéro doit être compris entre 1 et 99.'));
                                         return;
                                       }
                                       actualiser(() => chargement = true);
@@ -1763,7 +1763,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                                           numero: n, poste: poste.text.trim(),
                                         );
                                         joueurs = await api.fetchJoueursEquipeFootball(_id, equipeId);
-                                        _message('Fiche du joueur mise à jour.');
+                                        _message(tr('Fiche du joueur mise à jour.'));
                                         await _charger();
                                       } catch (e) {
                                         _message(e is ApiException ? e.message : 'Modification impossible.');
@@ -1796,7 +1796,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                                           _id, equipeId, j['id'].toString(),
                                         );
                                         joueurs = await api.fetchJoueursEquipeFootball(_id, equipeId);
-                                        _message('Joueur retiré de l’effectif actif.');
+                                        _message(tr('Joueur retiré de l’effectif actif.'));
                                         await _charger();
                                       } catch (e) {
                                         _message(e is ApiException ? e.message : 'Retrait impossible.');
@@ -1816,7 +1816,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
               TextButton.icon(
                 onPressed: chargement ? null : ajouterJoueur,
                 icon: const Icon(Icons.person_add_alt_1),
-                label: const Text('Ajouter un joueur'),
+                label: Text(tr('Ajouter un joueur')),
               ),
             TextButton(onPressed: () => Navigator.pop(ctx),
               child: const Text('Fermer')),
@@ -1831,7 +1831,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     final domicileId = match['equipe_domicile_id']?.toString() ?? '';
     final exterieurId = match['equipe_exterieur_id']?.toString() ?? '';
     if (matchId.isEmpty || domicileId.isEmpty || exterieurId.isEmpty) {
-      _message('Les informations de cette rencontre sont incomplètes.');
+      _message(tr('Les informations de cette rencontre sont incomplètes.'));
       return;
     }
     try {
@@ -1875,7 +1875,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
             final selection = compositions[equipeSelectionnee]!;
             final effectif = effectifs[equipeSelectionnee]!;
             return AlertDialog(
-              title: const Text('Feuille de match'),
+              title: Text(tr('Feuille de match')),
               content: SizedBox(
                 width: 480,
                 child: Column(
@@ -1899,12 +1899,12 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                     ),
                     const SizedBox(height: 8),
                     Align(alignment: Alignment.centerLeft,
-                      child: Text('${selection.length} joueur(s) sélectionné(s)',
+                      child: Text('${selection.length} ${tr('joueur(s) sélectionné(s)')}',
                         style: const TextStyle(fontWeight: FontWeight.w600))),
                     SizedBox(
                       height: 320,
                       child: effectif.isEmpty
-                          ? const Center(child: Text('Aucun joueur actif dans cet effectif.'))
+                          ? Center(child: Text(tr('Aucun joueur actif dans cet effectif.')))
                           : ListView(
                               shrinkWrap: true,
                               children: effectif.map((joueur) {
@@ -1931,9 +1931,9 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                                       ? null
                                       : DropdownButton<String>(
                                           value: statut,
-                                          items: const [
-                                            DropdownMenuItem(value: 'titulaire', child: Text('Titulaire')),
-                                            DropdownMenuItem(value: 'remplacant', child: Text('Remplaçant')),
+                                          items: [
+                                            DropdownMenuItem(value: 'titulaire', child: Text(tr('Titulaire'))),
+                                            DropdownMenuItem(value: 'remplacant', child: Text(tr('Remplaçant'))),
                                           ],
                                           onChanged: !editable ? null : (value) {
                                             if (value != null) actualiser(() => selection[joueurId] = value);
@@ -1944,9 +1944,9 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                             ),
                     ),
                     if (!editable)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.only(top: 8),
-                        child: Text('Lecture seule : résultat déjà soumis ou droits de gestion absents.',
+                        child: Text(tr('Lecture seule : résultat déjà soumis ou droits de gestion absents.'),
                           style: TextStyle(color: Colors.black54, fontSize: 12)),
                       ),
                   ],
@@ -1973,7 +1973,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                         actualiser(() => sauvegarde = false);
                       }
                     },
-                    child: const Text('Enregistrer cette équipe'),
+                    child: Text(tr('Enregistrer cette équipe')),
                   ),
               ],
             );
@@ -1981,7 +1981,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
         ),
       );
       if (ok == true) {
-        _message('Composition enregistrée.');
+        _message(tr('Composition enregistrée.'));
         await _charger();
       }
     } catch (e) {
@@ -2039,14 +2039,14 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                   ? null : remplacants.first['joueur_id']?.toString();
             }
             String nomType(String value) => switch (value) {
-              'but' => 'But',
-              'carton_jaune' => 'Carton jaune',
-              'carton_rouge' => 'Carton rouge',
-              'remplacement' => 'Remplacement',
+              'but' => tr('But'),
+              'carton_jaune' => tr('Carton jaune'),
+              'carton_rouge' => tr('Carton rouge'),
+              'remplacement' => tr('Remplacement'),
               _ => value,
             };
             return AlertDialog(
-              title: const Text('Événements du match'),
+              title: Text(tr('Événements du match')),
               content: SizedBox(
                 width: 520,
                 child: Column(
@@ -2057,7 +2057,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                       style: const TextStyle(fontWeight: FontWeight.w700)),
                     const SizedBox(height: 8),
                     if (evenements.isEmpty)
-                      const Text('Aucun événement enregistré.')
+                      Text(tr('Aucun événement enregistré.'))
                     else
                       SizedBox(
                         height: 150,
@@ -2107,11 +2107,11 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                       DropdownButtonFormField<String>(
                         value: type,
                         decoration: const InputDecoration(labelText: 'Événement'),
-                        items: const [
-                          DropdownMenuItem(value: 'but', child: Text('But')),
-                          DropdownMenuItem(value: 'carton_jaune', child: Text('Carton jaune')),
-                          DropdownMenuItem(value: 'carton_rouge', child: Text('Carton rouge')),
-                          DropdownMenuItem(value: 'remplacement', child: Text('Remplacement')),
+                        items: [
+                          DropdownMenuItem(value: 'but', child: Text(tr('But'))),
+                          DropdownMenuItem(value: 'carton_jaune', child: Text(tr('Carton jaune'))),
+                          DropdownMenuItem(value: 'carton_rouge', child: Text(tr('Carton rouge'))),
+                          DropdownMenuItem(value: 'remplacement', child: Text(tr('Remplacement'))),
                         ],
                         onChanged: (value) => actualiser(() {
                           if (value != null) type = value;
@@ -2151,9 +2151,9 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                         TextField(controller: detail,
                           decoration: const InputDecoration(labelText: 'Précision (facultatif)')),
                     ] else
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.only(top: 8),
-                        child: Text('Historique en lecture seule : la rencontre a déjà reçu un résultat.',
+                        child: Text(tr('Historique en lecture seule : la rencontre a déjà reçu un résultat.'),
                           style: TextStyle(color: Colors.black54, fontSize: 12)),
                       ),
                   ],
@@ -2171,7 +2171,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                           ? null : int.tryParse(minute.text.trim());
                       if (minute.text.trim().isNotEmpty &&
                           (minuteValue == null || minuteValue < 0 || minuteValue > 180)) {
-                        _message('La minute doit être comprise entre 0 et 180.');
+                        _message(tr('La minute doit être comprise entre 0 et 180.'));
                         return;
                       }
                       actualiser(() => enregistrement = true);
@@ -2189,7 +2189,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
                         minute.clear();
                         detail.clear();
                         actualiser(() => enregistrement = false);
-                        _message('Événement ajouté à la feuille de match.');
+                        _message(tr('Événement ajouté à la feuille de match.'));
                       } catch (e) {
                         _message(e is ApiException ? e.message : 'Enregistrement de l’événement impossible.');
                         actualiser(() => enregistrement = false);
@@ -2213,7 +2213,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Saisir le résultat'),
+        title: Text(tr('Saisir le résultat')),
         content: Row(children: [
           Expanded(child: TextField(controller: domicile, keyboardType: TextInputType.number,
             decoration: const InputDecoration(labelText: 'Domicile'))),
@@ -2238,7 +2238,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     try {
       await api.soumettreScoreFootball(_id, matchId: match['id'].toString(),
         scoreDomicile: a, scoreExterieur: b);
-      _message('Score soumis à validation.');
+      _message(tr('Score soumis à validation.'));
       await _charger();
     } catch (e) {
       _message(e is ApiException ? e.message : 'Soumission du score impossible.');
@@ -2253,14 +2253,14 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
       builder: (ctx) => AlertDialog(
         title: const Text('Confirmer ce match amical ?'),
         content: Text(
-          'Confirmez le score ${match['score_domicile'] ?? 0} - ${match['score_exterieur'] ?? 0}. '
-          'Ce résultat restera dans le suivi récréatif et ne sera pas transmis au palmarès national.',
+          '${tr('Confirmez le score')} ${match['score_domicile'] ?? 0} - ${match['score_exterieur'] ?? 0}. '
+          '${tr('Ce résultat restera dans le suivi récréatif et ne sera pas transmis au palmarès national.')}',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Annuler')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Confirmer le score')),
+            child: Text(tr('Confirmer le score'))),
         ],
       ),
     );
@@ -2268,7 +2268,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     setState(() => _action = true);
     try {
       await api.confirmerScoreAmicalFootball(_id, match['id'].toString());
-      _message('Match amical confirmé.');
+      _message(tr('Match amical confirmé.'));
       await _charger();
     } catch (e) {
       _message(e is ApiException ? e.message : 'Confirmation du match impossible.');
@@ -2281,7 +2281,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     setState(() => _action = true);
     try {
       await api.validerScoreFootball(_id, match['id'].toString());
-      _message('Résultat validé et intégré au classement.');
+      _message(tr('Résultat validé et intégré au classement.'));
       await _charger();
     } catch (e) {
       _message(e is ApiException ? e.message : 'Validation du résultat impossible.');
@@ -2295,7 +2295,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Contester le résultat'),
+        title: Text(tr('Contester le résultat')),
         content: TextField(
           controller: motif,
           maxLines: 4,
@@ -2309,20 +2309,20 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
           TextButton(onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Annuler')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Confirmer la contestation')),
+            child: Text(tr('Confirmer la contestation'))),
         ],
       ),
     );
     if (ok != true) return;
     if (motif.text.trim().length < 5) {
-      _message('Le motif doit contenir au moins 5 caractères.');
+      _message(tr('Le motif doit contenir au moins 5 caractères.'));
       return;
     }
     setState(() => _action = true);
     try {
       await api.contesterScoreFootball(
         _id, matchId: match['id'].toString(), motif: motif.text.trim());
-      _message('Résultat contesté. Le classement reste inchangé.');
+      _message(tr('Résultat contesté. Le classement reste inchangé.'));
       await _charger();
     } catch (e) {
       _message(e is ApiException ? e.message : 'Contestation impossible.');

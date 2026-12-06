@@ -114,7 +114,7 @@ class _PageComptaRapportsState extends State<PageComptaRapports> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Date de génération : $generation',
+            '${tr('Date de génération :')} $generation',
             style: const TextStyle(fontSize: 13, color: Colors.black54),
           ),
           const SizedBox(height: 12),
@@ -129,7 +129,7 @@ class _PageComptaRapportsState extends State<PageComptaRapports> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Période $_periode · $_devise',
+                    '${tr('Période')} $_periode · $_devise',
                     style: const TextStyle(fontSize: 13, color: Colors.black54),
                   ),
                   const SizedBox(height: 10),

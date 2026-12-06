@@ -59,7 +59,7 @@ class _PageElectionMembreState extends State<PageElectionMembre> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Voter pour ${c.nom}'),
+        title: Text('${tr('Voter pour')} ${c.nom}'),
         content: Text(
           tr('Ton vote est enregistré par le serveur, un seul vote par membre, privé.'),
         ),

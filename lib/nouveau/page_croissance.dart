@@ -106,7 +106,7 @@ class _PageCroissanceState extends State<PageCroissance> {
                     .map((c) => '${c.$1} ${c.$2}')
                     .join(', '),
               ),
-              subtitle: Text('Jour $jour du plan'),
+              subtitle: Text('${tr('Jour')} $jour ${tr('du plan')}'),
               trailing: FilledButton(
                 style: FilledButton.styleFrom(
                   backgroundColor: luAujourdhui

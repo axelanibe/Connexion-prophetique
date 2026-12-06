@@ -229,7 +229,7 @@ Future<void> feuilleCreerPlaylistParole(
   );
   if (ok == true && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Playlist « $nom » créée.')),
+      SnackBar(content: Text('${tr('Playlist')} « $nom » ${tr('créée.')}')),
     );
   }
 }
@@ -911,7 +911,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                   style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w800,
-                      color: PaletteNouvelle.or)),
+                      color: Colors.white)),
             ),
             const SizedBox(height: 12),
             Text(nom,
@@ -1805,7 +1805,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(tr('Supprimer cette playlist ?')),
-        content: Text('« ${playlist.titre} » disparaîtra de vos playlists.'),
+        content: Text('« ${playlist.titre} » ${tr('disparaîtra de vos playlists.')}'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),

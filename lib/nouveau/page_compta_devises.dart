@@ -173,9 +173,9 @@ class _PageComptaDevisesState extends State<PageComptaDevises> {
                             if (v != null) setState(() => _origine = v);
                           },
                         ),
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 4),
-                          child: Text('vers'),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Text(tr('vers')),
                         ),
                         DropdownButton<String>(
                           value: _cible,

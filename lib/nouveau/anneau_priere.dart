@@ -55,7 +55,7 @@ class AnneauPriere extends StatelessWidget {
       children: [
         Semantics(
           label:
-              'Anneau des 24 heures de la chaîne de prière, $couverts heures couvertes sur 24. Toucher une heure libre pour la choisir.',
+              '${tr('Anneau des 24 heures de la chaîne de prière,')} $couverts ${tr('heures couvertes sur 24. Toucher une heure libre pour la choisir.')}',
           child: GestureDetector(
             onTapUp: (details) {
               final boite = _cleAnneau.currentContext?.findRenderObject()

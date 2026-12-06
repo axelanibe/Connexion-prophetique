@@ -24,11 +24,13 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../i18n.dart';
 
-/// Verset de la réponse prière, Philippiens 4, 6, Louis Segond 1910.
-const versetPriereAssistant =
-    '« Ne vous inquiétez de rien; mais en toute chose faites connaître '
-    'vos besoins à Dieu par des prières et des supplications, avec des '
-    'actions de grâces. » (Philippiens 4, 6)';
+/// Verset de la réponse prière, Philippiens 4, 6 : Louis Segond 1910
+/// en français, King James en anglais.
+String versetPriereAssistant() => isEn
+    ? '« Be careful for nothing; but in every thing by prayer and supplication with thanksgiving let your requests be made known unto God. » (Philippians 4:6)'
+    : '« Ne vous inquiétez de rien; mais en toute chose faites connaître '
+        'vos besoins à Dieu par des prières et des supplications, avec des '
+        'actions de grâces. » (Philippiens 4, 6)';
 
 /// Un sujet fréquent, sa réponse écrite et ses mots-clés pour
 /// la recherche dans une question libre.
@@ -97,10 +99,9 @@ final sujetsFrequentsAssistant = <SujetAssistant>[
     id: 'priere',
     titre: tr('Demande de prière privée'),
     icone: LucideIcons.hand,
-    reponse:
-        'Ton sujet de prière reste privé, il est transmis à la structure '
-        'par e-mail, sans affichage public. Écris-le ci-dessous.\n\n'
-        '$versetPriereAssistant',
+    reponse: tr('Ton sujet de prière reste privé, il est transmis à la structure '
+            'par e-mail, sans affichage public. Écris-le ci-dessous.') +
+        '\n\n${versetPriereAssistant()}',
     motsCles: ['priere', 'prier', 'intercession', 'prayer', 'pray'],
   ),
   SujetAssistant(

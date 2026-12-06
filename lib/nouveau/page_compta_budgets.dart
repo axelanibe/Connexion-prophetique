@@ -292,7 +292,7 @@ class _PageComptaBudgetsState extends State<PageComptaBudgets> {
                                   ComptaBarre(b.consommePct),
                                   const SizedBox(height: 4),
                                   Text(
-                                    '${b.consommePct} % consommé',
+                                    '${b.consommePct} % ${tr('consommé')}',
                                     style: const TextStyle(fontSize: 12),
                                   ),
                                 ],

@@ -335,8 +335,8 @@ class _CarteCommentaire extends StatelessWidget {
                   if (v == 'supprimer') onSupprimer?.call();
                 },
                 itemBuilder: (_) => [
-                  const PopupMenuItem(
-                      value: 'signaler', child: Text('Signaler')),
+                  PopupMenuItem(
+                      value: 'signaler', child: Text(tr('Signaler'))),
                   if (onSupprimer != null)
                     PopupMenuItem(
                         value: 'supprimer', child: Text(tr('Supprimer'))),
@@ -401,7 +401,7 @@ class _BarreCommentaire extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(
-                      child: Text('Réponse à $reponseNom',
+                      child: Text('${tr('Réponse à')} $reponseNom',
                           style: const TextStyle(
                               color: Colors.grey, fontSize: 13))),
                   IconButton(

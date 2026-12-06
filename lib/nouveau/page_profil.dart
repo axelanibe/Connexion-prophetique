@@ -184,7 +184,7 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
                       fontWeight: FontWeight.w800,
                       color: PaletteNouvelle.bleuNuit)),
               const SizedBox(height: 8),
-              Text('Un code à 6 chiffres a été envoyé à $nouvelEmail.',
+              Text('${tr('Un code à 6 chiffres a été envoyé à')} $nouvelEmail.',
                   style: const TextStyle(color: Colors.black87)),
               const SizedBox(height: 12),
               TextField(

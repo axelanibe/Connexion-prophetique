@@ -63,15 +63,15 @@ class AvatarMembre extends StatelessWidget {
     }
     return CircleAvatar(
       radius: radius,
-      backgroundColor: PaletteNouvelle.or,
+      backgroundColor: PaletteNouvelle.bleuNuit,
       child: m == null
-          ? Icon(Icons.person, size: radius, color: PaletteNouvelle.bleuNuit)
+          ? Icon(Icons.person, size: radius, color: Colors.white)
           : Text(
               initialesDe(m.name),
               style: TextStyle(
                 fontSize: radius * 0.8,
                 fontWeight: FontWeight.w800,
-                color: PaletteNouvelle.bleuNuit,
+                color: Colors.white,
               ),
             ),
     );

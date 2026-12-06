@@ -387,7 +387,7 @@ class _PageEspaceStructureNouveauState
                       style: const TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 17,
-                        color: PaletteEspaceStructure.or,
+                        color: Colors.white,
                       ),
                     ),
                   ),
@@ -741,11 +741,11 @@ class _PageEspaceStructureNouveauState
     );
     if (ok != true) return;
     if (source == null || destination == null || source == destination) {
-      _message('Choisissez une destination différente.');
+      _message(tr('Choisissez une destination différente.'));
       return;
     }
     if (!_groupeAdressable(source!) || !_groupeAdressable(destination!)) {
-      _message('Déplacement impossible pour ce bureau.');
+      _message(tr('Déplacement impossible pour ce bureau.'));
       return;
     }
     final deplace = await serviceT18.deplacerBureau(
@@ -834,7 +834,7 @@ class _PageEspaceStructureNouveauState
     );
     if (!mounted) return;
     if (!cree) {
-      _message('Création impossible.');
+      _message(tr('Création impossible.'));
       return;
     }
     await serviceT18.chargerEtablissements();
@@ -847,7 +847,7 @@ class _PageEspaceStructureNouveauState
     }
     if (mounted) setState(() {});
     if (nouvelId == null) {
-      _message('Établissement créé.');
+      _message(tr('Établissement créé.'));
       return;
     }
     await _ajouterResponsableNouvel(nouvelId);
@@ -922,7 +922,7 @@ class _PageEspaceStructureNouveauState
     );
     if (ok != true) return;
     if (fonction.text.trim().isEmpty) {
-      _message('Nom et fonction obligatoires.');
+      _message(tr('Nom et fonction obligatoires.'));
       return;
     }
     final ajoute = await serviceT18.ajouterResponsable(
@@ -1026,7 +1026,7 @@ class _PageEspaceStructureNouveauState
         _justificatifNom = f!.name;
       });
     } catch (_) {
-      _message('Choix du fichier impossible.');
+      _message(tr('Choix du fichier impossible.'));
     }
   }
 
@@ -1039,16 +1039,16 @@ class _PageEspaceStructureNouveauState
       return;
     }
     if (_libelle.text.trim().isEmpty) {
-      _message('Libellé obligatoire.');
+      _message(tr('Libellé obligatoire.'));
       return;
     }
     if (!_estEntree &&
         (_justificatifOctets == null || _justificatifOctets!.isEmpty)) {
-      _message('Justificatif obligatoire pour une dépense.');
+      _message(tr('Justificatif obligatoire pour une dépense.'));
       return;
     }
     if (_compteId == null || _compteId!.isEmpty) {
-      _message('Aucun compte. Créez un compte dans Comptabilité.');
+      _message(tr('Aucun compte. Créez un compte dans Comptabilité.'));
       return;
     }
     setState(() => _envoiOperation = true);
@@ -1139,7 +1139,7 @@ class _PageEspaceStructureNouveauState
   Future<void> _ajouterNote() async {
     final serviceT18 = widget.serviceT18;
     if (serviceT18 == null || serviceT18.suivisScolaires.isEmpty) {
-      _message('Aucun élève. Créez un suivi dans Scolarité.');
+      _message(tr('Aucun élève. Créez un suivi dans Scolarité.'));
       return;
     }
     final matiere = TextEditingController();
@@ -1193,11 +1193,11 @@ class _PageEspaceStructureNouveauState
                     labelText: tr('Type'),
                     border: const OutlineInputBorder(),
                   ),
-                  items: const [
-                    DropdownMenuItem(value: 'devoir', child: Text('Devoir')),
+                  items: [
+                    DropdownMenuItem(value: 'devoir', child: Text(tr('Devoir'))),
                     DropdownMenuItem(
                       value: 'interrogation',
-                      child: Text('Interrogation'),
+                      child: Text(tr('Interrogation')),
                     ),
                   ],
                   onChanged: (v) => setEtat(() => type = v ?? type),
@@ -1259,7 +1259,7 @@ class _PageEspaceStructureNouveauState
           ? lireMatriceXlsx(octets)
           : lireMatriceCsv(utf8.decode(octets));
       if (matrice.entetes.isEmpty) {
-        _message('Fichier vide ou sans ligne de données.');
+        _message(tr('Fichier vide ou sans ligne de données.'));
         return;
       }
       setState(() {
@@ -1268,18 +1268,18 @@ class _PageEspaceStructureNouveauState
         _preparerLibelles();
       });
     } catch (_) {
-      _message('Lecture du fichier impossible.');
+      _message(tr('Lecture du fichier impossible.'));
     }
   }
 
   void _lireMatriceCollee() {
     if (_matriceCollee.text.trim().isEmpty) {
-      _message('Collez la matrice ou choisissez un fichier.');
+      _message(tr('Collez la matrice ou choisissez un fichier.'));
       return;
     }
     final matrice = lireMatriceCsv(_matriceCollee.text);
     if (matrice.entetes.isEmpty) {
-      _message('Fichier vide ou sans ligne de données.');
+      _message(tr('Fichier vide ou sans ligne de données.'));
       return;
     }
     setState(() {
@@ -1986,11 +1986,11 @@ class _PageEspaceStructureNouveauState
             ),
             const SizedBox(height: 8),
             if (lignes.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
                 child: Center(
                   child: Text(
-                    'Aucune opération.',
+                    tr('Aucune opération.'),
                     style: TextStyle(color: PaletteEspaceStructure.doux),
                   ),
                 ),
@@ -2119,7 +2119,7 @@ class _PageEspaceStructureNouveauState
               children: [
                 for (var i = 0; i < 3; i++)
                   _Puce(
-                    libelle: tr('Trimestre ${i + 1}'),
+                    libelle: '${tr('Trimestre')} ${i + 1}',
                     choisie: _trimestre == i,
                     onTap: () => setState(() => _trimestre = i),
                   ),
@@ -2518,7 +2518,7 @@ class _PageEspaceStructureNouveauState
           children: [
             for (var i = 0; i < 3; i++)
               _Puce(
-                libelle: tr('Trimestre ${i + 1}'),
+                libelle: '${tr('Trimestre')} ${i + 1}',
                 choisie: _trimestreMatrice == i,
                 onTap: () => setState(() => _trimestreMatrice = i),
               ),
@@ -2578,7 +2578,7 @@ class _PageEspaceStructureNouveauState
         if (extraction != null && extraction.lignesIgnorees > 0) ...[
           const SizedBox(height: 6),
           Text(
-            tr('${extraction.lignesIgnorees} lignes ignorées, élèves hors structure.'),
+            '${extraction.lignesIgnorees} ${tr('lignes ignorées, élèves hors structure.')}',
             style: const TextStyle(
               color: PaletteEspaceStructure.doux,
               fontSize: 13,
@@ -2596,7 +2596,7 @@ class _PageEspaceStructureNouveauState
                   ? tr('0 élève coché')
                   : coches == 1
                       ? tr('1 élève coché')
-                      : tr('$coches élèves cochés'),
+                      : '$coches ${tr('élèves cochés')}',
               style: const TextStyle(
                 fontWeight: FontWeight.w700,
                 color: PaletteEspaceStructure.bleuNuit,
@@ -2626,9 +2626,9 @@ class _PageEspaceStructureNouveauState
         ),
         if (extraction == null || extraction.eleves.isEmpty) ...[
           const SizedBox(height: 12),
-          const Center(
+          Center(
             child: Text(
-              'Aucun élève de la structure dans cette matrice.',
+              tr('Aucun élève de la structure dans cette matrice.'),
               style: TextStyle(color: PaletteEspaceStructure.doux),
             ),
           ),
@@ -2647,8 +2647,8 @@ class _PageEspaceStructureNouveauState
               title: Text(eleve.nom),
               subtitle: Text(
                 eleve.ponderee
-                    ? tr('Moyenne pondérée ${formaterMoyenne(eleve.moyenne)}')
-                    : tr('Moyenne ${formaterMoyenne(eleve.moyenne)}'),
+                    ? '${tr('Moyenne pondérée')} ${formaterMoyenne(eleve.moyenne)}'
+                    : '${tr('Moyenne')} ${formaterMoyenne(eleve.moyenne)}',
               ),
             ),
         if (_enregistres > 0) ...[
@@ -2656,9 +2656,7 @@ class _PageEspaceStructureNouveauState
           Text(
             _enregistres == 1
                 ? tr('1 élève enregistré. Les autres ont été ignorés.')
-                : tr(
-                    '$_enregistres élèves enregistrés. Les autres ont été ignorés.',
-                  ),
+                : '$_enregistres ${tr('élèves enregistrés. Les autres ont été ignorés.')}',
             style: const TextStyle(
               fontWeight: FontWeight.w700,
               color: PaletteEspaceStructure.bronze,
@@ -3092,7 +3090,8 @@ class _CarteBureau extends StatelessWidget {
   }
 }
 
-/// Une ligne du Bureau. Cercle bleu nuit à initiales or,
+/// Une ligne du Bureau. Cercle bleu nuit à initiales
+/// blanches, défaut 4, 5 déc. 2026, décision d'Axel,
 /// nom cliquable vers la fiche. Le téléphone ne s'affiche
 /// que quand le serveur le renvoie, c'est-à-dire quand le
 /// membre a donné son accord, contact public.
@@ -3131,7 +3130,7 @@ class _LigneBureau extends StatelessWidget {
               style: const TextStyle(
                 fontWeight: FontWeight.w800,
                 fontSize: 16,
-                color: PaletteEspaceStructure.or,
+                color: Colors.white,
               ),
             ),
           ),

@@ -164,7 +164,7 @@ class _PageComptaEtatsState extends State<PageComptaEtats>
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       child: Text(
-                        'Présentation adaptée à un organisme sans but lucratif, actif net et fonds associatifs, pas un bilan de société commerciale. Montants en $_devise, devise choisie, CAD par défaut.',
+                        '${tr('Présentation adaptée à un organisme sans but lucratif, actif net et fonds associatifs, pas un bilan de société commerciale. Montants en')} $_devise, ${tr('devise choisie, CAD par défaut.')}',
                         style:
                             const TextStyle(fontSize: 13, color: Colors.black54),
                       ),

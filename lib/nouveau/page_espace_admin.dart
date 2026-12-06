@@ -4921,7 +4921,7 @@ Future<bool> formulaireCamp(
     if (context.mounted) {
       _message(
         context,
-        'Publication serveur refusée ($e). La route /admin/evenements est réservée au compte administrateur général.',
+        '${tr('Publication serveur refusée')} ($e). ${tr('La route /admin/evenements est réservée au compte administrateur général.')}',
       );
     }
     return false;
@@ -5357,7 +5357,7 @@ class _PageInscriptionsCampState extends State<PageInscriptionsCamp> {
     final ok = await _confirmer(
       context,
       tr('Retirer cette inscription'),
-      'Retirer ${i.nomComplet} de ce camp ? Les paiements déjà faits restent en base.',
+      '${tr('Retirer')} ${i.nomComplet} ${tr('de ce camp ? Les paiements déjà faits restent en base.')}',
     );
     if (!ok || !mounted) return;
     try {
@@ -5394,8 +5394,8 @@ class _PageInscriptionsCampState extends State<PageInscriptionsCamp> {
                 ),
                 if (i.badgeId.isNotEmpty) Text('Badge : ${i.badgeId}'),
                 const Divider(),
-                Text('Versements validés : ${i.versementsValides} sur 6'),
-                Text('Payé : ${formaterFcfa(i.montantPaye)}'),
+                Text('${tr('Versements validés :')} ${i.versementsValides} ${tr('sur')} 6'),
+                Text('${tr('Payé :')} ${formaterFcfa(i.montantPaye)}'),
                 Text('Restant : ${formaterFcfa(i.montantRestant)}'),
                 if (i.prochainVersementNumero != null)
                   Text(
@@ -5440,18 +5440,18 @@ class _PageInscriptionsCampState extends State<PageInscriptionsCamp> {
   Future<void> _exporterInscriptionsCsv() async {
     final lignes = widget.service.inscriptionsCamp;
     final csv = construireCsv(
-      const [
-        'Membre',
-        'Matricule',
-        'Badge',
-        'Participants',
-        'Hébergement',
-        'Repas',
-        'Transport',
-        'Versements validés',
-        'Payé',
-        'Restant',
-        'Pass visible',
+      [
+        tr('Membre'),
+        tr('Matricule'),
+        tr('Badge'),
+        tr('Participants'),
+        tr('Hébergement'),
+        tr('Repas'),
+        tr('Transport'),
+        tr('Versements validés'),
+        tr('Payé'),
+        tr('Restant'),
+        tr('Pass visible'),
       ],
       [
         for (final i in lignes)
@@ -6731,7 +6731,7 @@ class _PageAdministrateursState extends State<PageAdministrateurs> {
     final ok = await _confirmer(
       context,
       tr('Retirer ce rôle'),
-      '${p.nomComplet} ne gèrera plus l’application. Sa fiche reste.',
+      '${p.nomComplet} ${tr('ne gèrera plus l’application. Sa fiche reste.')}',
     );
     if (!ok) return;
     final retire = await widget.service.modifierPersonneExterne(
@@ -6775,7 +6775,7 @@ class _PageAdministrateursState extends State<PageAdministrateurs> {
         context: context,
         builder: (context) => StatefulBuilder(
           builder: (context, setEtat) => AlertDialog(
-            title: Text('Rôle de ${personne.nom}'),
+            title: Text('${tr('Rôle de')} ${personne.nom}'),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -6855,7 +6855,7 @@ class _PageAdministrateursState extends State<PageAdministrateurs> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setEtat) => AlertDialog(
-          title: Text('Rôle de ${membreChoisi.nomComplet}'),
+          title: Text('${tr('Rôle de')} ${membreChoisi.nomComplet}'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -7610,7 +7610,7 @@ class _PageLiensAdminState extends State<PageLiensAdmin> {
                             const SizedBox(width: 4),
                             TextButton(
                               onPressed: () => _rejeter(l),
-                              child: const Text('Rejeter'),
+                              child: Text(tr('Rejeter')),
                             ),
                           ],
                         ),
@@ -7688,21 +7688,21 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
   Future<void> _exporterCsv() async {
     final lignes = _visibles;
     final csv = construireCsv(
-      const [
-        'Membre',
-        'Matricule',
-        'Établissement',
-        'Classe',
-        'Année scolaire',
-        'Trimestre 1',
-        'Trimestre 2',
-        'Trimestre 3',
-        'Moyenne annuelle',
-        'Série',
-        'Rang',
-        'Examen',
-        'Type d’examen',
-        'Résultat',
+      [
+        tr('Membre'),
+        tr('Matricule'),
+        tr('Établissement'),
+        tr('Classe'),
+        tr('Année scolaire'),
+        tr('Trimestre 1'),
+        tr('Trimestre 2'),
+        tr('Trimestre 3'),
+        tr('Moyenne annuelle'),
+        tr('Série'),
+        tr('Rang'),
+        tr('Examen'),
+        tr('Type d’examen'),
+        tr('Résultat'),
       ],
       [
         for (final s in lignes)
@@ -7856,7 +7856,7 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setEtat) => AlertDialog(
-          title: Text('Suivi de $nom'),
+          title: Text('${tr('Suivi de')} $nom'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -8146,7 +8146,7 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
                 ),
                 if (aAccompagner > 0) ...[
                   Text(
-                    '$aAccompagner suivi(s) à accompagner, avec une moyenne en dessous de 10 sur 20.',
+                    '$aAccompagner ${tr('suivi(s) à accompagner, avec une moyenne en dessous de 10 sur 20.')}',
                     style: const TextStyle(
                       color: Color(0xFFB45309),
                       fontWeight: FontWeight.w700,
@@ -8363,7 +8363,7 @@ class _FeuilleMatieresState extends State<_FeuilleMatieres> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Matières, ${widget.suivi.membreNom}',
+            '${tr('Matières')}, ${widget.suivi.membreNom}',
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 4),
@@ -8372,8 +8372,8 @@ class _FeuilleMatieresState extends State<_FeuilleMatieres> {
               widget.suivi.classeAffichee,
               widget.suivi.anneeScolaire,
               if (generale != null)
-                'Moyenne générale : ${generale.toStringAsFixed(2)}',
-              if (widget.suivi.rang != null) 'Rang : ${widget.suivi.rang}',
+                '${tr('Moyenne générale :')} ${generale.toStringAsFixed(2)}',
+              if (widget.suivi.rang != null) '${tr('Rang :')} ${widget.suivi.rang}',
             ].join(' · '),
             style: const TextStyle(color: Colors.black54),
           ),
@@ -8806,10 +8806,10 @@ class _FeuilleNotesState extends State<_FeuilleNotes> {
                     labelText: tr('Type'),
                     border: OutlineInputBorder(),
                   ),
-                  items: const [
-                    DropdownMenuItem(value: 'devoir', child: Text('Devoir')),
+                  items: [
+                    DropdownMenuItem(value: 'devoir', child: Text(tr('Devoir'))),
                     DropdownMenuItem(
-                        value: 'interrogation', child: Text('Interrogation')),
+                        value: 'interrogation', child: Text(tr('Interrogation'))),
                   ],
                   onChanged: (v) => setState(() => _type = v ?? 'devoir'),
                 ),
@@ -8927,12 +8927,12 @@ class _PageTremplinBureauState extends State<PageTremplinBureau> {
               DropdownButtonFormField<String>(
                 value: type,
                 decoration: InputDecoration(labelText: tr('Type')),
-                items: const [
-                  DropdownMenuItem(value: 'emploi', child: Text('Emploi')),
-                  DropdownMenuItem(value: 'stage', child: Text('Stage')),
+                items: [
+                  DropdownMenuItem(value: 'emploi', child: Text(tr('Emploi'))),
+                  DropdownMenuItem(value: 'stage', child: Text(tr('Stage'))),
                   DropdownMenuItem(
                     value: 'formation',
-                    child: Text('Formation'),
+                    child: Text(tr('Formation')),
                   ),
                 ],
                 onChanged: (v) => setEtat(() => type = v ?? type),

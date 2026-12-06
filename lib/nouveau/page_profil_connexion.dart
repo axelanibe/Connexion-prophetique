@@ -123,7 +123,7 @@ class _PageProfilConnexionState extends State<PageProfilConnexion> {
             ),
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Bloquer'),
+              child: Text(tr('Bloquer')),
             ),
           ],
         ),

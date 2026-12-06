@@ -158,7 +158,7 @@ class _PageComptaValidationsState extends State<PageComptaValidations>
                     children: [
                       FilledButton(
                         onPressed: () => _valider(t, etape),
-                        child: Text('Valider, étape $etape'),
+                        child: Text('${tr('Valider, étape')} $etape'),
                       ),
                       const SizedBox(width: 8),
                       OutlinedButton(

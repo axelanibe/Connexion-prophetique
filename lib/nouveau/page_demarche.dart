@@ -46,9 +46,9 @@ const _demarches = [
 ];
 
 /// Pièces requises, les mêmes pour tous les types, maquette.
-const _piecesRequises = [
-  'Carte de membre à jour',
-  'Justificatif de cotisation',
+final _piecesRequises = [
+  tr('Carte de membre à jour'),
+  tr('Justificatif de cotisation'),
 ];
 
 /// Libellé d'affichage d'un statut brut du serveur.

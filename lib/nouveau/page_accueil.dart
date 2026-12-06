@@ -18,6 +18,7 @@ import '../stories.dart' show StoriesStrip;
 import 'activites_venir.dart';
 import 'carte_quiz.dart';
 import 'grille.dart';
+import 'icones_exactes.dart';
 import 'palette.dart';
 
 /// Verset de la Prière du jour, fourni par l'application.
@@ -585,13 +586,16 @@ class _AccesRapides extends StatelessWidget {
         tr('Structure'),
         Color(0xFFE0E9F4),
         PaletteNouvelle.bleuNuit,
-        tr('Bureau, Finances, Scolarité'),
       ),
       _TuileAcces(
-        LucideIcons.link,
+        null, // Icône exacte par iconeWidget, pas de repli maillon.
         tr('Chaîne de prière'),
         Color(0xFFFDF3D3),
         Color(0xFF8A6410),
+        iconeWidget: const IconeMainPriere(
+          taille: 22,
+          couleur: Color(0xFF8A6410),
+        ),
       ),
       _TuileAcces(
         LucideIcons.circleDollarSign,
@@ -658,35 +662,24 @@ class _AccesRapides extends StatelessWidget {
                       color: tuile.fond,
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: Icon(tuile.icone, color: tuile.couleurIcone, size: 22),
+                    child: tuile.iconeWidget ??
+                        (tuile.icone == null
+                            ? const SizedBox.shrink()
+                            : Icon(tuile.icone!,
+                                color: tuile.couleurIcone, size: 22)),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    // Un seul paragraphe, titre puis sous-titre :
-                    // un Text direct dans l'Expanded se cale sur la
+                    // Titre seul, sans sous-titre depuis le 5 déc.
+                    // 2026, règle du 24 nov. : pas d'explication.
+                    // Un Text direct dans l'Expanded se cale sur la
                     // hauteur de la tuile comme avant, sans débordement.
-                    // Une Column donnerait aux textes une hauteur libre
-                    // et ferait déborder la tuile.
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: tuile.libelle,
-                            style: TextStyle(
-                              color: CouleursTheme.encre(context),
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          if (tuile.sousTitre != null)
-                            TextSpan(
-                              text: '\n${tuile.sousTitre!}',
-                              style: TextStyle(
-                                color: CouleursTheme.doux(context),
-                                fontSize: 12,
-                              ),
-                            ),
-                        ],
+                    child: Text(
+                      tuile.libelle,
+                      style: TextStyle(
+                        color: CouleursTheme.encre(context),
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -705,12 +698,14 @@ class _TuileAcces {
     this.icone,
     this.libelle,
     this.fond,
-    this.couleurIcone, [
-    this.sousTitre,
-  ]);
-  final IconData icone;
+    this.couleurIcone, {
+    this.iconeWidget,
+  });
+  final IconData? icone;
   final String libelle;
   final Color fond;
   final Color couleurIcone;
-  final String? sousTitre;
+
+  /// Icône exacte, prioritaire sur [icone], comme le tiroir.
+  final Widget? iconeWidget;
 }

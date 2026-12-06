@@ -145,9 +145,9 @@ class _PageNotificationsConnexionState
               const SizedBox(height: 12),
               Text('${p.libelle} · ${formaterFcfa(p.montantFcfa)}'),
               Text('Statut : ${p.libelleStatut}'),
-              if (p.reference.isNotEmpty) Text('Référence : ${p.reference}'),
+              if (p.reference.isNotEmpty) Text('${tr('Référence :')} ${p.reference}'),
               if (p.creeLe != null)
-                Text('Le ${formaterDateConnexion(p.creeLe)}'),
+                Text('${tr('Le')} ${formaterDateConnexion(p.creeLe)}'),
             ],
           ),
         ),
@@ -451,7 +451,7 @@ class _LigneNotification extends StatelessWidget {
                 style: TextStyle(
                   color: n.estMention
                       ? PaletteNouvelle.bleuNuit
-                      : PaletteNouvelle.or,
+                      : Colors.white,
                   fontWeight: FontWeight.w800,
                   fontSize: 15,
                 ),

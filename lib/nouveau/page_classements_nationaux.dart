@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../i18n.dart';
 import 'palette.dart';
 
 /// Palmarès national séparé par discipline.
@@ -127,7 +128,7 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
     final afficherFootball = _discipline != 'quiz_biblique';
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Palmarès'),
+        title: Text(tr('Palmarès')),
         backgroundColor: Colors.white,
         foregroundColor: PaletteNouvelle.bleuNuit,
       ),
@@ -136,8 +137,8 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
           children: [
-            const Text(
-              'Palmarès officiel des compétitions terminées et homologuées.',
+            Text(
+              tr('Palmarès officiel des compétitions terminées et homologuées.'),
               style: TextStyle(color: Colors.black54),
             ),
             const SizedBox(height: 16),
@@ -162,9 +163,9 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
                   border: OutlineInputBorder(),
                 ),
                 items: [
-                  const DropdownMenuItem(
+                  DropdownMenuItem(
                     value: 'toutes',
-                    child: Text('Toutes les saisons'),
+                    child: Text(tr('Toutes les saisons')),
                   ),
                   for (final saison in _saisons)
                     DropdownMenuItem(
@@ -187,9 +188,9 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
                   border: OutlineInputBorder(),
                 ),
                 items: [
-                  const DropdownMenuItem(
+                  DropdownMenuItem(
                     value: 'tous',
-                    child: Text('Tous les événements'),
+                    child: Text(tr('Tous les événements')),
                   ),
                   for (final evenement in _evenementsKairos)
                     DropdownMenuItem(
@@ -213,9 +214,9 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
                   border: OutlineInputBorder(),
                 ),
                 items: [
-                  const DropdownMenuItem(
+                  DropdownMenuItem(
                     value: 'toutes',
-                    child: Text('Toutes les délégations'),
+                    child: Text(tr('Toutes les délégations')),
                   ),
                   for (final delegation in _delegations)
                     DropdownMenuItem(
@@ -237,8 +238,8 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
               ),
             if (_erreur)
               Center(child: Column(children: [
-                const Text('Impossible de charger les classements.'),
-                TextButton(onPressed: _charger, child: const Text('Réessayer')),
+                Text(tr('Impossible de charger les classements.')),
+                TextButton(onPressed: _charger, child: Text(tr('Réessayer'))),
               ])),
             if (!_chargement && !_erreur) ...[
               if (afficherQuiz) ...[
@@ -255,9 +256,8 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
               ],
             ],
             const SizedBox(height: 12),
-            const Text(
-              'Les résultats non homologués ne sont pas publiés. '
-              'Les disciplines possèdent des classements indépendants.',
+            Text(
+              tr('Les résultats non homologués ne sont pas publiés. Les disciplines possèdent des classements indépendants.'),
               style: TextStyle(fontSize: 12, color: Colors.black54),
             ),
           ],
@@ -313,7 +313,7 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
           _enteteEpreuve(epreuve, lignes.length),
           const Divider(height: 22),
           if (lignes.isEmpty)
-            const Text('Aucun résultat enregistré.')
+            Text(tr('Aucun résultat enregistré.'))
           else
             for (final ligne in lignes)
               ListTile(
@@ -350,7 +350,7 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
           _enteteEpreuve(epreuve, lignes.length),
           const Divider(height: 22),
           if (lignes.isEmpty)
-            const Text('Aucun résultat homologué enregistré.')
+            Text(tr('Aucun résultat homologué enregistré.'))
           else
             for (final ligne in lignes)
               Padding(

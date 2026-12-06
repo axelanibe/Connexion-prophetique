@@ -110,7 +110,7 @@ class _PageChainePriereState extends State<PageChainePriere> {
         if (_heureChoisie != null) ...[
           const SizedBox(height: 12),
           Text(
-            'Créneau choisi, ${libelleCreneau(_heureChoisie!)}. Il reste à le prendre.',
+            '${tr('Créneau choisi,')} ${libelleCreneau(_heureChoisie!)}. ${tr('Il reste à le prendre.')}',
             textAlign: TextAlign.center,
             style: TextStyle(color: CouleursTheme.doux(context), fontSize: 13),
           ),

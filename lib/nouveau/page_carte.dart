@@ -79,7 +79,7 @@ _DonneesEtatCarte _donneesPour(
         iconeBande: Icons.verified_user,
         titreBande: tr('Carte active & vérifiée'),
         sousTitreBande:
-            'ID complet $matricule • Accès membre débloqué',
+            '${tr('ID complet')} $matricule • ${tr('Accès membre débloqué')}',
         pastilleBande: tr('Validée'),
         pastilleEtat: tr('Validée'),
         pointEtat: const Color(0xFF10B981),
@@ -792,7 +792,7 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
       case EtatCarte.validee:
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Carte ${m.matricule} prête à être présentée'),
+            content: Text('${tr('Carte')} ${m.matricule} ${tr('prête à être présentée')}'),
           ),
         );
       case EtatCarte.enAttente:
@@ -803,7 +803,7 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
   void _partagerIdentifiant(String matricule) {
     _copierIdentifiant(matricule);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Identifiant $matricule copié')),
+      SnackBar(content: Text('${tr('Identifiant')} $matricule ${tr('copié')}')),
     );
   }
 

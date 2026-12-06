@@ -710,8 +710,8 @@ class _RacineNouvelleState extends State<RacineNouvelle>
             } catch (_) {
               if (!context.mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Cette publication ne peut pas être ouverte.'),
+                SnackBar(
+                  content: Text(tr('Cette publication ne peut pas être ouverte.')),
                 ),
               );
             }

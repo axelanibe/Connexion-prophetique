@@ -183,7 +183,7 @@ class _PageDecouvrirState extends State<PageDecouvrir> {
                     child: Text(
                       _initiales(m.nomComplet),
                       style: const TextStyle(
-                        color: PaletteNouvelle.or,
+                        color: Colors.white,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -195,8 +195,8 @@ class _PageDecouvrirState extends State<PageDecouvrir> {
                   subtitle: Text(
                     [
                       if (m.etablissementNom.isNotEmpty) m.etablissementNom,
-                      '${m.nbPublications} publications',
-                      '${m.nbAbonnes} abonnés',
+                      '${m.nbPublications} ${tr('publications')}',
+                      '${m.nbAbonnes} ${tr('abonnés')}',
                     ].join(' · '),
                   ),
                   trailing: FilledButton(

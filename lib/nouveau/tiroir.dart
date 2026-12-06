@@ -60,7 +60,7 @@ class _Entree {
   /// Clé française, traduite par tr() à l'affichage seulement,
   /// sinon la bascule de langue ne la retraduit pas.
   final String titre;
-  final IconData icone;
+  final IconData? icone;
   final DestinationNouvelle destination;
 
   /// Icône exacte de la maquette, prioritaire sur [icone].
@@ -84,7 +84,13 @@ final _entreesMonEspace = [
 
 final _entreesQuotidien = [
   _Entree('Méditation', LucideIcons.sun, DestinationNouvelle.meditation),
-  _Entree('Chaîne de prière', LucideIcons.link, DestinationNouvelle.chainePriere),
+  _Entree(
+    'Chaîne de prière',
+    null, // Icône exacte par iconeWidget, pas de repli maillon.
+    DestinationNouvelle.chainePriere,
+    iconeWidget:
+        const IconeMainPriere(taille: 18, couleur: Color(0xFFB47B17)),
+  ),
   _Entree('Élections', LucideIcons.vote, DestinationNouvelle.elections),
   _Entree('Don et entraide', LucideIcons.heartHandshake, DestinationNouvelle.donEntraide),
 ];
@@ -234,7 +240,10 @@ class _TuileEntree extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
         ),
         child: entree.iconeWidget ??
-            Icon(entree.icone, color: CouleursTheme.orIcone(context), size: 18),
+            (entree.icone == null
+                ? const SizedBox.shrink()
+                : Icon(entree.icone!,
+                    color: CouleursTheme.orIcone(context), size: 18)),
       ),
       title: Text(tr(entree.titre)),
       onTap: onTap,

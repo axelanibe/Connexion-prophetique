@@ -485,9 +485,9 @@ class _PageComptaDetailCompteState extends State<PageComptaDetailCompte> {
                 else ...[
                   ComptaLigne(
                     titre:
-                        '${_rapprochement!.pointes} pointés sur ${_rapprochement!.total}',
+                        '${_rapprochement!.pointes} ${tr('pointés sur')} ${_rapprochement!.total}',
                     sousTitre:
-                        '${_rapprochement!.aVerifier} à vérifier. Les écarts restent visibles jusqu’à régularisation, jamais par suppression.',
+                        '${_rapprochement!.aVerifier} ${tr('à vérifier. Les écarts restent visibles jusqu’à régularisation, jamais par suppression.')}',
                   ),
                   ComptaBarre(_rapprochement!.total == 0
                       ? 0

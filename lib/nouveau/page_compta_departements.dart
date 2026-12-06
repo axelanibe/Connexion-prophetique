@@ -79,7 +79,7 @@ class _PageComptaDepartementsState extends State<PageComptaDepartements> {
                             ComptaLigne(
                               titre: d.nom,
                               sousTitre:
-                                  'Budget ${formaterMontant(d.budgetMinor, d.devise)} · Dépensé ${formaterMontant(d.depensesMinor, d.devise)}',
+                                  '${tr('Budget')} ${formaterMontant(d.budgetMinor, d.devise)} · ${tr('Dépensé')} ${formaterMontant(d.depensesMinor, d.devise)}',
                               trailing: const Icon(
                                   LucideIcons.chevronRight,
                                   size: 18),
@@ -156,7 +156,7 @@ class _PageComptaFicheDepartementState
                   libelle: 'Solde analytique · ${d.devise}',
                   valeur: formaterMontant(d.soldeMinor, d.devise),
                   sousLigne:
-                      'Recettes ${formaterMontant(d.recettesMinor, d.devise)} · Dépenses ${formaterMontant(d.depensesMinor, d.devise)}',
+                      '${tr('Recettes')} ${formaterMontant(d.recettesMinor, d.devise)} · ${tr('Dépenses')} ${formaterMontant(d.depensesMinor, d.devise)}',
                   icone: LucideIcons.building2,
                 ),
                 const SizedBox(height: 8),

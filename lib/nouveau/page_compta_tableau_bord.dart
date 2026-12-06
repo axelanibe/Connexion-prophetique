@@ -133,7 +133,7 @@ class _PageComptaTableauBordState extends State<PageComptaTableauBord> {
                               valeur: formaterMontant(
                                   d.depensesPayeesMinor, d.devise),
                               sousLigne:
-                                  'Engagées non payées : ${formaterMontant(d.engageesMinor, d.devise)}',
+                                  '${tr('Engagées non payées :')} ${formaterMontant(d.engageesMinor, d.devise)}',
                               icone: LucideIcons.trendingDown,
                             ),
                             ComptaKpi(
