@@ -48,6 +48,59 @@ export function validerScoreMatch(input = {}) {
   return { ok: true, valeur: { score_domicile: domicile, score_exterieur: exterieur } };
 }
 
+/**
+ * Match entre membres : défi, 10 indices de la banque locale,
+ * mêmes questions pour les deux joueurs, dans les deux langues.
+ */
+export function validerMatch(input = {}) {
+  if (typeof input.defie_id !== 'string' || input.defie_id.length === 0) {
+    return { ok: false, erreur: 'Le membre défié est requis.' };
+  }
+  const langue = input.langue ?? 'fr';
+  if (!['fr', 'en'].includes(langue)) {
+    return { ok: false, erreur: 'Langue invalide.' };
+  }
+  const indices = input.indices;
+  if (!Array.isArray(indices) || indices.length !== 10) {
+    return { ok: false, erreur: 'Le match compte 10 questions.' };
+  }
+  const uniques = new Set(indices);
+  if (uniques.size !== 10) {
+    return { ok: false, erreur: 'Les 10 questions doivent être distinctes.' };
+  }
+  for (const index of indices) {
+    if (!Number.isInteger(index) || index < 0 || index > 79) {
+      return { ok: false, erreur: 'Les questions doivent être des indices de la banque, de 0 à 79.' };
+    }
+  }
+  return { ok: true, valeur: { defie_id: input.defie_id, langue, indices: [...indices] } };
+}
+
+/**
+ * Résultat d'un match : niveau atteint sur l'échelle de 10,
+ * puis nombre de bonnes réponses. Une seule soumission par joueur.
+ */
+export function validerResultatMatch(input = {}) {
+  const niveau = input.niveau;
+  const score = input.score;
+  if (!Number.isInteger(niveau) || niveau < 0 || niveau > 10) {
+    return { ok: false, erreur: 'Le niveau doit être un entier de 0 à 10.' };
+  }
+  if (!Number.isInteger(score) || score < 0 || score > 10) {
+    return { ok: false, erreur: 'Le score doit être un entier de 0 à 10.' };
+  }
+  return { ok: true, valeur: { niveau, score } };
+}
+
+/** Gagnant d'un match : niveau le plus haut, puis score, sinon égalité. */
+export function gagnantMatch({ niveauDefiant, scoreDefiant, niveauDefie, scoreDefie }) {
+  if (niveauDefiant > niveauDefie) return 'defiant';
+  if (niveauDefie > niveauDefiant) return 'defie';
+  if (scoreDefiant > scoreDefie) return 'defiant';
+  if (scoreDefie > scoreDefiant) return 'defie';
+  return null;
+}
+
 export function compteAuClassementNational(competition) {
   return competition?.statut === 'terminee'
     && competition?.statut_homologation === 'homologuee'

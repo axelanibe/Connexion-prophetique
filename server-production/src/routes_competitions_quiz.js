@@ -291,6 +291,28 @@ export function registerCompetitionQuizRoutes(app, context) {
     )).rows;
   });
 
+  // Classement en direct du quiz : les 5 meilleurs scores, un par
+  // membre, score corrigé quand une contestation a été acceptée.
+  // Lecture seule, visible par tout membre de la compétition.
+  app.get('/competitions/:id/quiz/classement', { preHandler: membreG }, async (req) => {
+    const { id } = idSchema.parse(req.params);
+    const competition = await contexteCompetition(id);
+    if (competition.discipline !== 'quiz_biblique') throw httpError(409, 'Cette compétition ne propose pas de quiz biblique.');
+    return (await q(
+      `SELECT nom_complet, score, total, soumise_le FROM (
+         SELECT DISTINCT ON (t.membre_id) m.nom_complet,
+           COALESCE(c.score_corrige, t.score) AS score, t.total, t.soumise_le
+         FROM competition_quiz_tentatives t
+         JOIN membres m ON m.id = t.membre_id
+         LEFT JOIN competition_quiz_contestations c ON c.tentative_id = t.id
+         WHERE t.competition_id = $1 AND t.statut = 'soumise' AND t.score IS NOT NULL
+         ORDER BY t.membre_id, COALESCE(c.score_corrige, t.score) DESC, t.soumise_le ASC
+       ) meilleurs
+       ORDER BY score DESC, soumise_le ASC LIMIT 5`,
+      [id],
+    )).rows;
+  });
+
   // Historique privé des résultats : les réponses soumises sont visibles
   // uniquement par les gestionnaires habilités de cette compétition.
   app.get('/competitions/:id/quiz/administration/tentatives', { preHandler: membreG }, async (req) => {

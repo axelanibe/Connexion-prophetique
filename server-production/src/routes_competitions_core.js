@@ -31,6 +31,8 @@ export function registerCompetitionCoreRoutes(app, context) {
       delegation_id: z.string().uuid().optional(),
       evenement_id: z.string().uuid().optional(),
     }).parse(req.query ?? {});
+    // Les filtres gardent leurs indices $1, $2… ; le membre appelant,
+    // pour « je suis inscrit », est le dernier paramètre.
     const params = [];
     const where = ["c.statut IN ('ouverte','en_cours','terminee')"];
     if (filtre.saison_id) { params.push(filtre.saison_id); where.push(`c.saison_id = $${params.length}`); }
@@ -38,8 +40,12 @@ export function registerCompetitionCoreRoutes(app, context) {
     if (filtre.statut) { params.push(filtre.statut); where.push(`c.statut = $${params.length}`); }
     if (filtre.delegation_id) { params.push(filtre.delegation_id); where.push(`c.delegation_id = $${params.length}`); }
     if (filtre.evenement_id) { params.push(filtre.evenement_id); where.push(`c.evenement_id = $${params.length}`); }
+    const membreParam = params.length + 1;
+    params.push(req.user.mid ?? null);
     return (await q(
-      `SELECT c.id, c.saison_id, s.nom AS saison, s.statut AS saison_statut, c.titre, c.description, c.discipline, c.mode_football, c.portee, c.etablissement_id, c.evenement_id, e.nom AS evenement_nom, c.delegation_id, d.nom AS delegation, c.statut, c.statut_homologation, c.compte_classement_national, c.date_debut, c.date_fin
+      `SELECT c.id, c.saison_id, s.nom AS saison, s.statut AS saison_statut, c.titre, c.description, c.discipline, c.mode_football, c.portee, c.etablissement_id, c.evenement_id, e.nom AS evenement_nom, c.delegation_id, d.nom AS delegation, c.statut, c.statut_homologation, c.compte_classement_national, c.date_debut, c.date_fin,
+         (SELECT count(*)::int FROM competition_inscriptions i WHERE i.competition_id = c.id AND i.statut = 'inscrit') AS participants,
+         EXISTS (SELECT 1 FROM competition_inscriptions i WHERE i.competition_id = c.id AND i.membre_id = $${membreParam} AND i.statut = 'inscrit') AS je_suis_inscrit
        FROM competitions c JOIN competition_saisons s ON s.id = c.saison_id
        LEFT JOIN competition_delegations d ON d.id = c.delegation_id
        LEFT JOIN evenements e ON e.id = c.evenement_id

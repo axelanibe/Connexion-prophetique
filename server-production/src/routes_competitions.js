@@ -2,6 +2,7 @@ import { creerAidesRoutesCompetition } from './competition_route_helpers.js';
 import { registerCompetitionCoreRoutes } from './routes_competitions_core.js';
 import { registerCompetitionQuizRoutes } from './routes_competitions_quiz.js';
 import { registerCompetitionFootballRoutes } from './routes_competitions_football.js';
+import { registerCompetitionMatchRoutes } from './routes_competitions_matchs.js';
 
 
 /**
@@ -45,8 +46,9 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     exigerPerimetre,
   };
 
-  // Enregistrement explicite du noyau, du quiz et du football.
+  // Enregistrement explicite du noyau, du quiz, du football et des matchs.
   registerCompetitionCoreRoutes(app, context);
   registerCompetitionQuizRoutes(app, context);
   registerCompetitionFootballRoutes(app, context);
+  registerCompetitionMatchRoutes(app, context);
 }
