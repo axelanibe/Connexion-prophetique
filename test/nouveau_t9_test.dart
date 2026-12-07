@@ -40,9 +40,14 @@ Member _membreTest() => Member(
 class _FauxServiceT9 implements ServiceT9 {
   var _creneaux = <CreneauPriere>[
     for (var h = 0; h < 24; h++)
-      CreneauPriere(heure: h, prenom: h == 8 ? 'Marie' : ''),
+      CreneauPriere(
+        heure: h,
+        veilleurs: h == 8
+            ? const [VeilleurChaine(nom: 'Marie')]
+            : const [],
+      ),
   ];
-  CreneauPriere? _monCreneau;
+  var _requetes = <RequeteChaine>[];
   var _demandes = <DemandeSuivi>[
     const DemandeSuivi(
       id: 'd1',
@@ -77,32 +82,93 @@ class _FauxServiceT9 implements ServiceT9 {
   List<CreneauPriere> get creneaux => _creneaux;
 
   @override
-  int get couverts => 1;
+  List<VeilleChaine> get veilles => veillesChaine;
+
+  @override
+  bool get veillesAConfirmer => true;
+
+  @override
+  int get couverts => heuresCouvertesChaine(_creneaux);
 
   @override
   int get totalCreneaux => 24;
 
   @override
-  CreneauPriere? get monCreneau => _monCreneau;
+  List<int> get mesHeures => mesHeuresChaine(_creneaux);
 
   @override
   bool get chainePasse => false;
 
   @override
-  Future<bool> engagerCreneau(int heure, {bool deplacer = false}) async {
-    _monCreneau = CreneauPriere(heure: heure, prenom: 'Axel', estMien: true);
+  bool get chaineEstAdmin => false;
+
+  @override
+  Future<bool> engagerCreneau(int heure) async {
     _creneaux = [
       for (final c in _creneaux)
         c.heure == heure
-            ? CreneauPriere(heure: heure, prenom: 'Axel', estMien: true)
+            ? CreneauPriere(
+                heure: heure,
+                veilleurs: [
+                  ...c.veilleurs,
+                  const VeilleurChaine(nom: 'Axel Test', mien: true),
+                ],
+              )
             : c,
     ];
     return true;
   }
 
   @override
-  Future<bool> libererCreneau() async {
-    _monCreneau = null;
+  Future<bool> libererCreneau(int heure) async {
+    _creneaux = [
+      for (final c in _creneaux)
+        c.heure == heure
+            ? CreneauPriere(
+                heure: heure,
+                veilleurs: [
+                  for (final v in c.veilleurs)
+                    if (!v.mien) v,
+                ],
+              )
+            : c,
+    ];
+    return true;
+  }
+
+  @override
+  Future<void> chargerRequetes() async {}
+
+  @override
+  List<RequeteChaine> get requetes => _requetes;
+
+  @override
+  Future<bool> publierRequete(String sujet, int heure) async {
+    _requetes = [
+      RequeteChaine(
+        id: 'r1',
+        nom: 'Axel Test',
+        sujet: sujet,
+        heure: heure,
+        mienne: true,
+      ),
+      ..._requetes,
+    ];
+    return true;
+  }
+
+  @override
+  Future<bool> supprimerRequete(String id) async {
+    _requetes = [for (final r in _requetes) if (r.id != id) r];
+    return true;
+  }
+
+  @override
+  Future<bool> reinitialiserChaine() async {
+    _creneaux = [
+      for (var h = 0; h < 24; h++) CreneauPriere(heure: h),
+    ];
+    _requetes = [];
     return true;
   }
 
@@ -319,21 +385,47 @@ void main() {
     expect(sansCode.qrData('CP-AA-2526'), 'PASS:CP-AA-2526:c2');
   });
 
-  testWidgets('chaîne de prière, 3 temps nommés et Rejoindre', (tester) async {
+  testWidgets('chaîne de prière 24 h, cadran, inscription et mur', (tester) async {
+    tester.view.physicalSize = const Size(390, 3000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
     final service = _FauxServiceT9();
     await tester.pumpWidget(
       MaterialApp(home: Scaffold(body: PageChainePriere(service: service))),
     );
-    await tester.pumpAndSettle();
-    expect(find.text('0 temps couverts sur 3'), findsOneWidget);
-    expect(find.text('Prière du matin, 05 h – 06 h'), findsOneWidget);
-    expect(find.text('Prière de midi, 12 h – 13 h'), findsOneWidget);
-    expect(find.text('Prière du soir, 21 h – 22 h'), findsOneWidget);
-    await tester.tap(find.text('Rejoindre').first);
-    await tester.pumpAndSettle();
-    expect(service.monCreneau, isNotNull);
-    expect(service.monCreneau!.heure, 5);
-    expect(find.text('Mon temps : Prière du matin'), findsOneWidget);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('1 / 24'), findsOneWidget);
+    expect(find.text('heures couvertes'), findsOneWidget);
+    expect(find.text('Les 8 veilles'), findsOneWidget);
+    expect(find.text('À confirmer'), findsOneWidget);
+    await tester.tap(find.text('08h'));
+    await tester.pump();
+    expect(find.text('8h à 9h'), findsOneWidget);
+    expect(find.text('Marie'), findsOneWidget);
+    await tester.tap(find.text("Je m'inscris à cette heure"));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(service.mesHeures, contains(8));
+    await tester.tap(find.text('Requêtes'));
+    await tester.pump();
+    expect(find.text('Aucune requête publiée pour le moment.'), findsOneWidget);
+    await tester.enterText(
+      find.byType(TextField),
+      'Prier pour ma famille',
+    );
+    await tester.tap(find.text('Publier sur le mur'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Prier pour ma famille'), findsOneWidget);
+    expect(find.text('Axel Test'), findsWidgets);
+    await tester.tap(find.text('Ma carte'));
+    await tester.pump();
+    expect(find.text('Axel Test'), findsWidgets);
+    expect(find.text('CP-AA-2526'), findsOneWidget);
+    expect(find.text('08 h – 09 h, Veille de Aube Prophétique'), findsOneWidget);
+    expect(find.text('Administration'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('suivi, demandes, parrain et envoi', (tester) async {

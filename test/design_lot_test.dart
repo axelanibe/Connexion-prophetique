@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:connexion_prophetique/app_models.dart' show Member;
 import 'package:connexion_prophetique/design_config.dart';
 import 'package:connexion_prophetique/nouveau/anneau_priere.dart';
+import 'package:connexion_prophetique/nouveau/cadran_priere.dart';
 import 'package:connexion_prophetique/nouveau/etat_vide.dart';
 import 'package:connexion_prophetique/nouveau/icones_exactes.dart';
 import 'package:connexion_prophetique/nouveau/modeles_t9.dart';
@@ -29,9 +30,15 @@ import 'package:connexion_prophetique/nouveau/tiroir.dart';
 class _FauxServiceT9 implements ServiceT9 {
   var _creneaux = <CreneauPriere>[
     for (var h = 0; h < 24; h++)
-      CreneauPriere(heure: h, prenom: h == 8 ? 'Marie' : ''),
+      CreneauPriere(
+        heure: h,
+        veilleurs: h == 8
+            ? const [VeilleurChaine(nom: 'Marie')]
+            : h == 5
+                ? const [VeilleurChaine(nom: 'Moi', mien: true)]
+                : const [],
+      ),
   ];
-  CreneauPriere? _monCreneau;
   var _offres = <OffreOpportunite>[];
   var _heuresEngagees = <int>[];
 
@@ -45,32 +52,61 @@ class _FauxServiceT9 implements ServiceT9 {
   List<CreneauPriere> get creneaux => _creneaux;
 
   @override
+  List<VeilleChaine> get veilles => veillesChaine;
+
+  @override
+  bool get veillesAConfirmer => true;
+
+  @override
   int get couverts => _creneaux.where((c) => !c.estLibre).length;
 
   @override
   int get totalCreneaux => 24;
 
   @override
-  CreneauPriere? get monCreneau => _monCreneau;
+  List<int> get mesHeures => mesHeuresChaine(_creneaux);
 
   @override
   bool get chainePasse => false;
 
   @override
-  Future<bool> engagerCreneau(int heure, {bool deplacer = false}) async {
+  bool get chaineEstAdmin => false;
+
+  @override
+  Future<bool> engagerCreneau(int heure) async {
     _heuresEngagees.add(heure);
     _creneaux = [
       for (final c in _creneaux)
         c.heure == heure
-            ? CreneauPriere(heure: heure, prenom: 'Moi', estMien: true)
+            ? CreneauPriere(
+                heure: heure,
+                veilleurs: [
+                  ...c.veilleurs,
+                  const VeilleurChaine(nom: 'Moi', mien: true),
+                ],
+              )
             : c,
     ];
-    _monCreneau = CreneauPriere(heure: heure, prenom: 'Moi', estMien: true);
     return true;
   }
 
   @override
-  Future<bool> libererCreneau() async => true;
+  Future<bool> libererCreneau(int heure) async => true;
+
+  @override
+  Future<void> chargerRequetes() async {}
+
+  @override
+  List<RequeteChaine> get requetes => const [];
+
+  @override
+  Future<bool> publierRequete(String sujet, int heure) async => true;
+
+  @override
+  Future<bool> supprimerRequete(String id) async => true;
+
+  @override
+  Future<bool> reinitialiserChaine() async => true;
 
   @override
   Future<void> chargerMembre() async {}
@@ -89,12 +125,11 @@ List<CreneauPriere> _creneauxTest() => [
       for (var h = 0; h < 24; h++)
         CreneauPriere(
           heure: h,
-          prenom: h == 8
-              ? 'Marie'
+          veilleurs: h == 8
+              ? const [VeilleurChaine(nom: 'Marie')]
               : h == 5
-                  ? 'Moi'
-                  : '',
-          estMien: h == 5,
+                  ? const [VeilleurChaine(nom: 'Moi', mien: true)]
+                  : const [],
         ),
     ];
 
@@ -287,22 +322,27 @@ void main() {
 
   testWidgets('chaîne : toucher une heure libre puis la prendre',
       (tester) async {
+    tester.view.physicalSize = const Size(390, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
     final service = _FauxServiceT9();
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(body: PageChainePriere(service: service)),
       ),
     );
-    await tester.pumpAndSettle();
-    expect(find.text('1 h'), findsOneWidget);
-    final centre = tester.getCenter(find.byType(AnneauPriere));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('2 / 24'), findsOneWidget);
+    final centre = tester.getCenter(find.byType(CadranPriere));
     await tester.tapAt(centre + const Offset(0, -111));
     await tester.pump();
-    expect(find.text('Prendre ce créneau'), findsOneWidget);
-    await tester.tap(find.text('Prendre ce créneau'));
-    await tester.pumpAndSettle();
-    expect(service.monCreneau?.heure, 0);
-    expect(find.textContaining('Mon temps'), findsOneWidget);
+    expect(find.text("Je m'inscris à cette heure"), findsOneWidget);
+    await tester.tap(find.text("Je m'inscris à cette heure"));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(service.mesHeures, contains(0));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('opportunité : aucune offre, état vide avec la loupe',

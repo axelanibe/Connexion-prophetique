@@ -27,6 +27,7 @@ class _ClientPublieFaux extends ApiClient {
   String? dernierContentType;
   String? dernierVersetTexte;
   String? dernierVersetReference;
+  bool? dernierVersetIntegre;
   int appels = 0;
 
   @override
@@ -41,6 +42,7 @@ class _ClientPublieFaux extends ApiClient {
     String? etablissementId,
     String? versetTexte,
     String? versetReference,
+    bool? versetIntegre,
   }) async {
     appels++;
     derniersOctets = bytes;
@@ -49,6 +51,7 @@ class _ClientPublieFaux extends ApiClient {
     dernierContentType = contentType;
     dernierVersetTexte = versetTexte;
     dernierVersetReference = versetReference;
+    dernierVersetIntegre = versetIntegre;
     return {'ok': true};
   }
 }
@@ -69,6 +72,7 @@ class _ClientErreurServeur extends ApiClient {
     String? etablissementId,
     String? versetTexte,
     String? versetReference,
+    bool? versetIntegre,
   }) async {
     throw ApiException(message);
   }
@@ -414,6 +418,7 @@ void main() {
       expect(client.appels, 1);
       expect(client.dernierType, 'photo');
       expect(client.dernierNom, 'story-texte.png');
+      expect(client.dernierVersetIntegre, isNot(true));
       expect(client.derniersOctets!.sublist(0, 4), [0x89, 0x50, 0x4E, 0x47]);
     });
 
@@ -585,6 +590,7 @@ void main() {
       expect(client.dernierNom, 'story-verset.png');
       expect(client.dernierVersetTexte, 'L’Éternel est mon berger: je ne manquerai de rien.');
       expect(client.dernierVersetReference, 'Psaumes 23:1');
+      expect(client.dernierVersetIntegre, true);
     });
 
     testWidgets('erreur serveur : le vrai message du serveur s’affiche', (tester) async {
@@ -676,6 +682,33 @@ void main() {
     test('Psaume 23, 1 remplit Psaume 23:1', () async {
       await _installerBibleTest();
       final res = await resoudreVersetStory('Psaume 23, 1');
+      expect(res.etat, EtatReferenceVerset.trouve);
+      expect(res.texte, 'L’Éternel est mon berger: je ne manquerai de rien.');
+      expect(res.reference, 'Psaumes 23:1');
+    });
+
+    test('Psaume 23v1 remplit Psaumes 23:1 comme avec deux-points', () async {
+      await _installerBibleTest();
+      final res = await resoudreVersetStory('Psaume 23v1');
+      expect(res.etat, EtatReferenceVerset.trouve);
+      expect(res.texte, 'L’Éternel est mon berger: je ne manquerai de rien.');
+      expect(res.reference, 'Psaumes 23:1');
+    });
+
+    test('Jean 3v16 remplit Jean 3:16 comme avec deux-points', () async {
+      await _installerBibleTest();
+      final res = await resoudreVersetStory('Jean 3v16');
+      expect(res.etat, EtatReferenceVerset.trouve);
+      expect(
+        res.texte,
+        'Car Dieu a tant aimé le monde qu’il a donné son Fils unique, afin que quiconque croit en lui ne périsse point, mais qu’il ait la vie éternelle.',
+      );
+      expect(res.reference, 'Jean 3:16');
+    });
+
+    test('Psaumes 23V1, V majuscule, remplit Psaumes 23:1', () async {
+      await _installerBibleTest();
+      final res = await resoudreVersetStory('Psaumes 23V1');
       expect(res.etat, EtatReferenceVerset.trouve);
       expect(res.texte, 'L’Éternel est mon berger: je ne manquerai de rien.');
       expect(res.reference, 'Psaumes 23:1');

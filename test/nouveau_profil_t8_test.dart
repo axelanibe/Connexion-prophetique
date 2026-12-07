@@ -1,7 +1,6 @@
 // Tests de la tranche T8, nouveau Mon profil et Ma carte,
 // 26 nov. 2026. Le membre ci-dessous est un membre de test,
-// jamais un vrai membre : matricule CP-AA-2526, Bureau
-// national, Membre depuis 2025.
+// jamais un vrai membre : matricule CP-AA-2526.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -32,6 +31,7 @@ class _FauxServiceProfil implements ServiceProfil {
   Member _membre;
   var _email = '';
   var _ville = '';
+  var _groupeSanguin = '';
   var _pays = 'Côte d’Ivoire';
   final enregistrements = <ModifsProfil>[];
   var photoChangee = false;
@@ -50,6 +50,9 @@ class _FauxServiceProfil implements ServiceProfil {
 
   @override
   String get ville => _ville;
+
+  @override
+  String get groupeSanguin => _groupeSanguin;
 
   @override
   String get pays => _pays;
@@ -88,6 +91,7 @@ class _FauxServiceProfil implements ServiceProfil {
     );
     _email = modifs.email.trim();
     _ville = modifs.ville.trim();
+    _groupeSanguin = modifs.groupeSanguin.trim();
     _pays = modifs.pays;
     return EnregistrementProfil(reussi: true, gardeLocalSeulement: local);
   }
@@ -165,6 +169,29 @@ void main() {
     expect(etablissementCarte(avecEtab), 'Abidjan');
   });
 
+  test('les 8 groupes sanguins, sans doublon', () {
+    expect(groupesSanguins, hasLength(8));
+    expect(groupesSanguins, contains('A+'));
+    expect(groupesSanguins, contains('AB+'));
+    expect(groupesSanguins, contains('O-'));
+  });
+
+  test('membre venu de /moi : groupe sanguin lu, vide sinon', () {
+    final avec = membreDepuisMoi({
+      'nom_complet': 'Axel Test',
+      'matricule': 'CP-AA-2526',
+      'inscrit_le': '2025-03-02',
+      'groupe_sanguin': 'B-',
+    });
+    expect(avec.groupeSanguin, 'B-');
+    final sans = membreDepuisMoi({
+      'nom_complet': 'Axel Test',
+      'matricule': 'CP-AA-2526',
+      'inscrit_le': '2025-03-02',
+    });
+    expect(sans.groupeSanguin, '');
+  });
+
   testWidgets('profil : bloc photo et tous les champs', (tester) async {
     final service = _FauxServiceProfil(cartePayee: true);
     await _pomperProfil(tester, service);
@@ -182,6 +209,8 @@ void main() {
     expect(find.text('E-mail'), findsOneWidget);
     expect(find.text('Ville de résidence'), findsOneWidget);
     expect(find.text('Pays de résidence'), findsOneWidget);
+    expect(find.text('Groupe sanguin'), findsOneWidget);
+    expect(find.text('Non renseigné'), findsOneWidget);
     expect(find.text('Enregistrer'), findsOneWidget);
     expect(find.text('Ma carte'), findsOneWidget);
   });
@@ -200,8 +229,14 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('retourCarte')));
     expect(retour, isTrue);
-    await tester.drag(find.byType(ListView), const Offset(0, -500));
-    await tester.pump();
+    // Défilement jusqu'au bouton, pas d'une distance fixe : la
+    // liste grandit avec les champs, 6 déc. 2026, groupe sanguin.
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('boutonCarte')),
+      500,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('boutonCarte')));
     expect(voirCarte, isTrue);
   });
@@ -231,6 +266,33 @@ void main() {
     expect(find.text('Axel Nouveau'), findsOneWidget);
   });
 
+  testWidgets('enregistrer un groupe sanguin, envoyé au service',
+      (tester) async {
+    final service = _FauxServiceProfil(cartePayee: true);
+    await _pomperProfil(tester, service);
+    await tester.scrollUntilVisible(
+      find.text('Groupe sanguin'),
+      500,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Non renseigné'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('O+').last);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Enregistrer'),
+      500,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+    await tester.pump();
+    expect(service.enregistrements.single.groupeSanguin, 'O+');
+    expect(service.groupeSanguin, 'O+');
+  });
+
   testWidgets('changer la photo passe par le service', (tester) async {
     final service = _FauxServiceProfil();
     await tester.pumpWidget(MaterialApp(
@@ -250,41 +312,46 @@ void main() {
     expect(find.text('Photo mise à jour.'), findsOneWidget);
   });
 
-  testWidgets('carte verrouillée : cadenas et bouton créer',
-      (tester) async {
+  testWidgets('carte verrouillée : bouton créer', (tester) async {
     final service = _FauxServiceProfil();
     var cree = false;
     await _pomperCarte(tester, service, onCreerCarte: () => cree = true);
-    expect(find.text('Carte verrouillée'), findsOneWidget);
+    expect(find.text('Non payée'), findsNWidgets(2));
     expect(find.text('Axel Test'), findsOneWidget);
+    expect(find.text('CP-AA-2526'), findsOneWidget);
     expect(find.text('Créer ma carte • 1 000 FCFA'), findsOneWidget);
     expect(find.text('Création en attente'), findsNothing);
+    await tester.ensureVisible(find.text('Créer ma carte • 1 000 FCFA'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Créer ma carte • 1 000 FCFA'));
     expect(cree, isTrue);
   });
 
-  testWidgets('carte en attente : verrouillée, bouton désactivé',
-      (tester) async {
+  testWidgets('carte en attente : bouton désactivé', (tester) async {
     final service = _FauxServiceProfil(carteEnAttente: true);
     await _pomperCarte(tester, service);
-    expect(find.text('Carte verrouillée'), findsOneWidget);
+    expect(find.text('Non payée'), findsNWidgets(2));
     expect(find.text('Axel Test'), findsOneWidget);
     expect(find.text('Création en attente'), findsOneWidget);
     expect(find.text('Créer ma carte • 1 000 FCFA'), findsNothing);
   });
 
-  testWidgets('carte visible : seul le visuel, sans toucher vers le profil',
+  testWidgets('carte visible : seul le visuel, retournement au toucher',
       (tester) async {
     final service = _FauxServiceProfil(cartePayee: true);
     await _pomperCarte(tester, service);
     expect(find.text('Axel Test'), findsOneWidget);
     expect(find.text('CP-AA-2526'), findsOneWidget);
-    expect(find.text('Bureau national'), findsOneWidget);
-    expect(find.text('Membre depuis 2025'), findsOneWidget);
+    expect(find.text('...'), findsOneWidget);
+    expect(find.text('Membre depuis 2025'), findsNothing);
     expect(find.text('Créer ma carte • 1 000 FCFA'), findsNothing);
     expect(find.text('Enregistrer'), findsNothing);
     await tester.tap(find.byType(CartePremium));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.text('Axel Test'), findsNothing);
+    expect(find.text('CONTACT'), findsOneWidget);
+    await tester.tap(find.byType(CartePremium));
+    await tester.pumpAndSettle();
     expect(find.text('Axel Test'), findsOneWidget);
   });
 

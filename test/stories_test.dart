@@ -130,6 +130,19 @@ void main() {
     test('fromJson sans verset, aVerset faux', () {
       final story = Story.fromJson({'id': 'x', 'url': 'https://exemple/x'});
       expect(story.aVerset, false);
+      expect(story.versetIntegre, false);
+    });
+
+    test('fromJson verset intégré, story Verset', () {
+      final story = Story.fromJson({
+        'id': 'x',
+        'url': 'https://exemple/x',
+        'verset_texte': 'L’Éternel est mon berger, je ne manque de rien.',
+        'verset_reference': 'Psaumes 23:1',
+        'verset_integre': true,
+      });
+      expect(story.aVerset, true);
+      expect(story.versetIntegre, true);
     });
   });
 
@@ -427,6 +440,39 @@ void main() {
       expect(find.text('Prier avec l’auteur · 24'), findsOneWidget);
       expect(find.text('Répondre en audio'), findsOneWidget);
       expect(find.text('ANIBE'), findsOneWidget);
+    });
+
+    testWidgets('story Verset : texte dans l’image, pas de doublon en dessous', (tester) async {
+      final client = _ClientVisionneuseFaux();
+      await tester.pumpWidget(MaterialApp(
+        home: StoryViewerPage(
+          stories: [
+            Story(
+              id: 'v',
+              type: 'photo',
+              url: 'https://exemple/v',
+              auteurNom: 'ANIBE AXEL',
+              versetTexte: 'L’Éternel est mon berger, je ne manque de rien.',
+              versetReference: 'Psaumes 23:1',
+              versetIntegre: true,
+            ),
+          ],
+          index: 0,
+          client: client,
+          enregistreurReponse: _EnregistreurReponseFaux(),
+        ),
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      // Le texte et la référence sont dans l'image, pas
+      // de deuxième affichage en dessous.
+      expect(find.text('« L’Éternel est mon berger, je ne manque de rien. »'), findsNothing);
+      expect(find.text('PSAUMES 23:1'), findsNothing);
+      // Les boutons restent, Écouter joue la référence
+      // stockée.
+      expect(find.text('Écouter le verset'), findsOneWidget);
+      expect(find.text('Prier avec l’auteur · 24'), findsOneWidget);
+      expect(find.text('Répondre en audio'), findsOneWidget);
     });
 
     testWidgets('prier une seule fois par membre et par story', (tester) async {

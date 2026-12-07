@@ -1,7 +1,7 @@
 // Tests de la tranche T15, carte verrouillée, 26 nov. 2026.
 // Le membre ci-dessous est un membre de test, jamais un vrai
-// membre : matricule CP-AA-2526, Bureau national, Membre
-// depuis 2025. Trois états : verrouillée sans paiement
+// membre : matricule CP-AA-2526, sans établissement.
+// Trois états : verrouillée sans paiement
 // confirmé, en attente de validation une fois payée, validée
 // quand l'adhésion est validée. Le paiement Wave de T11
 // n'est pas reconstruit, seul le bouton l'ouvre.
@@ -45,6 +45,9 @@ class _FauxServiceCarte implements ServiceProfil {
 
   @override
   String get ville => '';
+
+  @override
+  String get groupeSanguin => '';
 
   @override
   String get pays => 'Côte d’Ivoire';
@@ -148,7 +151,7 @@ void main() {
         EtatCarte.enAttente);
   });
 
-  testWidgets('page verrouillée : cadenas, matricule tronqué, aperçu',
+  testWidgets('page verrouillée : matricule entier, retournement',
       (tester) async {
     final service = _FauxServiceCarte();
     var cree = false;
@@ -156,54 +159,50 @@ void main() {
         onCreerCarte: () => cree = true);
     expect(find.text('Ma carte'), findsOneWidget);
     expect(find.text('Non payée'), findsNWidgets(2));
-    expect(find.text('VERROUILLÉE'), findsOneWidget);
-    expect(find.text('Carte verrouillée'), findsOneWidget);
-    expect(
-        find.text('Touchez pour prévisualiser • Activez à 1 000 FCFA'),
-        findsOneWidget);
-    expect(find.text('Prête à activer'), findsOneWidget);
     expect(find.text('Axel Test'), findsOneWidget);
-    expect(find.text('CP-AA-252...'), findsOneWidget);
-    expect(find.text('CP-AA-2526'), findsNothing);
+    expect(find.text('CP-AA-2526'), findsOneWidget);
+    expect(find.text('CP-AA-252...'), findsNothing);
+    expect(find.text('CARTE OFFICIELLE DE MEMBRE'), findsOneWidget);
+    expect(find.text('MATRICULE'), findsOneWidget);
     expect(find.text('Créer ma carte • 1 000 FCFA'), findsOneWidget);
     expect(find.text('En attente de validation'), findsNothing);
-    expect(
-        find.text(
-            'Visuel seul, la carte ne se modifie pas ici. Pour changer vos informations, ouvrez Mon profil depuis l’en-tête.'),
+    expect(find.text('Touchez la carte pour voir le verso'),
         findsOneWidget);
+    expect(find.text('Voir le verso'), findsOneWidget);
+    await tester.ensureVisible(find.text('Créer ma carte • 1 000 FCFA'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Créer ma carte • 1 000 FCFA'));
     expect(cree, isTrue);
     await tester.tap(find.byType(CartePremium));
-    await tester.pump();
-    expect(find.text('APERÇU'), findsOneWidget);
-    expect(find.text('Prête à activer'), findsOneWidget);
-    expect(find.text('Activer'), findsOneWidget);
-    expect(find.text('Masquer'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Axel Test'), findsNothing);
+    expect(find.text('CONTACT'), findsOneWidget);
+    expect(find.text('GROUPE SANGUIN'), findsOneWidget);
+    expect(find.text('Touchez la carte pour voir le recto'),
+        findsOneWidget);
+    expect(find.text('Voir le recto'), findsOneWidget);
     await tester.tap(find.byType(CartePremium));
-    await tester.pump();
-    expect(find.text('VERROUILLÉE'), findsOneWidget);
-    expect(find.text('Aperçu'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Axel Test'), findsOneWidget);
   });
 
   testWidgets('page verrouillée en cours : bouton création en attente',
       (tester) async {
     final service = _FauxServiceCarte(carteEnAttente: true);
     await _pomperCarte(tester, service);
-    expect(find.text('Carte verrouillée'), findsOneWidget);
+    expect(find.text('Non payée'), findsNWidgets(2));
     expect(find.text('Axel Test'), findsOneWidget);
     expect(find.text('Création en attente'), findsOneWidget);
     expect(find.text('Créer ma carte • 1 000 FCFA'), findsNothing);
   });
 
-  testWidgets('page payée : badge vérification, matricule complet',
+  testWidgets('page payée : matricule complet, bouton en attente',
       (tester) async {
     final service = _FauxServiceCarte(cartePayee: true);
     var paiements = false;
     await _pomperCarte(tester, service,
         onVoirPaiements: () => paiements = true);
-    expect(find.text('VÉRIFICATION'), findsOneWidget);
-    expect(find.text('Paiement en cours de vérification'), findsOneWidget);
-    expect(find.text('En attente'), findsNWidgets(3));
+    expect(find.text('En attente'), findsNWidgets(2));
     expect(find.text('Axel Test'), findsOneWidget);
     expect(find.text('CP-AA-2526'), findsOneWidget);
     expect(find.text('CP-AA-252...'), findsNothing);
@@ -212,30 +211,34 @@ void main() {
     expect(find.text('Dossier de carte en cours de validation'),
         findsOneWidget);
     expect(find.text('Mes paiements'), findsOneWidget);
+    await tester.ensureVisible(find.text('Mes paiements'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Mes paiements'));
     expect(paiements, isTrue);
     await tester.tap(find.byType(CartePremium));
-    await tester.pump();
-    expect(find.text('Axel Test'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Axel Test'), findsNothing);
+    expect(find.text('CONTACT'), findsOneWidget);
   });
 
-  testWidgets('page validée : badge active, toucher de la carte',
+  testWidgets('page validée : toucher de la carte retourne le verso',
       (tester) async {
     final service = _FauxServiceCarte(
         cartePayee: true, statutAdhesion: 'validee');
     await _pomperCarte(tester, service);
-    expect(find.text('ACTIVE'), findsOneWidget);
-    expect(find.text('Carte active & vérifiée'), findsOneWidget);
-    expect(find.text('Validée'), findsNWidgets(3));
+    expect(find.text('Validée'), findsNWidgets(2));
     expect(find.text('Axel Test'), findsOneWidget);
     expect(find.text('CP-AA-2526'), findsOneWidget);
     expect(find.text('Carte verrouillée'), findsNothing);
     expect(find.text('En attente de validation'), findsNothing);
     expect(find.text('Partager mon identifiant membre'), findsOneWidget);
     await tester.tap(find.byType(CartePremium));
-    await tester.pump();
-    expect(find.text('Carte CP-AA-2526 prête à être présentée'),
-        findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Axel Test'), findsNothing);
+    expect(find.text('GROUPE SANGUIN'), findsOneWidget);
+    await tester.tap(find.byType(CartePremium));
+    await tester.pumpAndSettle();
+    expect(find.text('Axel Test'), findsOneWidget);
   });
 
   testWidgets('page validée : partage de l’identifiant',
@@ -243,6 +246,8 @@ void main() {
     final service = _FauxServiceCarte(
         cartePayee: true, statutAdhesion: 'validee');
     await _pomperCarte(tester, service);
+    await tester.ensureVisible(find.text('Partager mon identifiant membre'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Partager mon identifiant membre'));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Identifiant CP-AA-2526 copié'), findsOneWidget);
