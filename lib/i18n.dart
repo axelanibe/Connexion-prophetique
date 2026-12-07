@@ -5021,7 +5021,7 @@ const Map<String, String> _en = {
   'Cadran': 'Dial',
   'Requêtes': 'Requests',
   'heures couvertes': 'hours covered',
-  'Partager le programme sur WhatsApp': 'Share the programme on WhatsApp',
+  'Partager le programme': 'Share the programme',
   'Choisissez une heure': 'Choose an hour',
   'Les 8 veilles': 'The 8 watches',
   'Toutes les heures': 'All hours',
