@@ -1106,7 +1106,7 @@ function initialesMatricule(nomComplet) {
 app.post('/auth/inscription', authLimit, async (req, reply) => {
   const b = z
     .object({
-      email: z.string().trim().toLowerCase().email().optional(),
+      email: z.string().trim().toLowerCase().email(),
       telephone: z.string().trim().min(6).max(20).optional(),
       mot_de_passe: z.string().min(8).max(128),
       nom_complet: z.string().trim().min(2).max(120).refine(nomCompletDeuxMots, { message: 'Nom complet incomplet : écris ton prénom et ton nom.' }).transform(nomCompletMajuscules),
@@ -1115,7 +1115,6 @@ app.post('/auth/inscription', authLimit, async (req, reply) => {
       date_naissance: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       pays_residence: z.string().trim().min(1).max(50).refine((v) => normaliserPaysResidence(v) != null, { message: 'Pays de résidence invalide.' }).transform(texteMajuscules).optional(),
     })
-    .refine((v) => v.email || v.telephone, { message: 'Un e-mail ou un téléphone est requis.' })
     .parse(req.body);
 
   // Date de naissance facultative, 29 oct. 2026 : le format seul ne
@@ -1136,7 +1135,7 @@ app.post('/auth/inscription', authLimit, async (req, reply) => {
     const u = (
       await c.query(
         "INSERT INTO utilisateurs (email, telephone, mot_de_passe_hash, role, email_verifie) VALUES ($1,$2,$3,'membre',$4) RETURNING id, role, etablissement_admin_id, fonction_admin",
-        [b.email ?? null, telephone ?? null, hash, b.email ? false : true],
+        [b.email, telephone ?? null, hash, false],
       )
     ).rows[0];
     // Nouveau format officiel, 31 oct. 2026 : le matricule est
@@ -1154,29 +1153,16 @@ app.post('/auth/inscription', authLimit, async (req, reply) => {
     await audit(c, { user: { sub: u.id }, ip: req.ip }, 'membre.inscrit', 'membres', m.id);
     return { membre: m, utilisateur: u };
   });
-  // MO-25 (b), 22 nov. 2026 : avec un e-mail, le compte est créé
-  // mais ne reçoit aucun jeton tant que l'e-mail n'est pas vérifié.
+  // E-mail obligatoire, 7 déc. 2026 : chaque inscription passe
+  // par le code de vérification, MO-25. Le compte est créé mais
+  // ne reçoit aucun jeton tant que l'e-mail n'est pas vérifié.
   // La vérification se fait par POST /auth/verifier-email, le
-  // renvoi par POST /auth/renvoyer-code-verification. Sans e-mail
-  // (inscription par téléphone seul), les jetons sont émis comme
-  // avant.
-  if (b.email) {
-    await envoyerCodeVerificationEmail({ id: out.utilisateur.id, email: b.email });
-    attacherDonsEnAttente(out.membre.id, b.email ?? null, telephone ?? null).catch((e) => app.log.error(e));
-    lierBureauAInscription(out.membre.id, {
-      nomComplet: b.nom_complet,
-      email: b.email ?? null,
-      telephone,
-      telephoneNormalise: normalizePhoneServer(telephone),
-      etablissementId: b.etablissement_id ?? null,
-    }).catch((e) => app.log.error(e));
-    return reply.code(202).send({ verification_requise: true, email: b.email });
-  }
-  const tokens = await tx((c) => issueTokens(c, out.utilisateur));
-  const sortie = { membre: out.membre, ...tokens };
+  // renvoi par POST /auth/renvoyer-code-verification. L'inscription
+  // par téléphone seul n'existe plus.
+  await envoyerCodeVerificationEmail({ id: out.utilisateur.id, email: b.email });
   // Don de camp, 31 oct. 2026 : les dons deja valides pour ce
   // contact s'attachent seuls a ce nouveau compte.
-  attacherDonsEnAttente(out.membre.id, b.email ?? null, telephone ?? null).catch((e) => app.log.error(e));
+  attacherDonsEnAttente(out.membre.id, b.email, telephone ?? null).catch((e) => app.log.error(e));
   // Lien Bureau, 3 nov. 2026 : comme les dons, en arrière-plan,
   // sans jamais faire échouer l'inscription si le lien échoue.
   // Carte 101, 8 nov. 2026 : la comparaison du Bureau utilise la
@@ -1184,12 +1170,12 @@ app.post('/auth/inscription', authLimit, async (req, reply) => {
   // bureau_membres garde la forme affichée, avec le 0.
   lierBureauAInscription(out.membre.id, {
     nomComplet: b.nom_complet,
-    email: b.email ?? null,
+    email: b.email,
     telephone,
     telephoneNormalise: normalizePhoneServer(telephone),
     etablissementId: b.etablissement_id ?? null,
   }).catch((e) => app.log.error(e));
-  return reply.code(201).send(sortie);
+  return reply.code(202).send({ verification_requise: true, email: b.email });
 });
 
 app.post('/auth/connexion', authLimit, async (req, reply) => {
