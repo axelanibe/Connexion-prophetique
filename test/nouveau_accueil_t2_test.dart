@@ -65,7 +65,7 @@ Future<void> _pomper(
   List<ActiviteAVenir>? activites,
   ValueChanged<int>? onRepondre,
   VoidCallback? onQuestionSuivante,
-  VoidCallback? onRecommencerQuiz,
+  bool quizJourFait = false,
   VoidCallback? onSearch,
   VoidCallback? onStructure,
 }) async {
@@ -84,7 +84,7 @@ Future<void> _pomper(
         activites: activites ?? _activitesTest(),
         onRepondre: onRepondre,
         onQuestionSuivante: onQuestionSuivante,
-        onRecommencerQuiz: onRecommencerQuiz,
+        quizJourFait: quizJourFait,
         onSearch: onSearch,
         onStructure: onStructure,
         bandeStories: const SizedBox.shrink(),
@@ -180,8 +180,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('quiz terminé : score et Recommencer', (tester) async {
-      var recommencements = 0;
+    testWidgets('quiz terminé : score et Rejouer demain, sans rejouer', (tester) async {
       await _pomper(
         tester,
         quiz: const QuizAccueil(
@@ -197,14 +196,14 @@ void main() {
           scoreFinal: 4,
           totalFinal: 5,
         ),
-        onRecommencerQuiz: () => recommencements++,
       );
       expect(find.text('Score : 4 / 5'), findsOneWidget);
-      expect(find.text('Recommencer'), findsOneWidget);
-      await tester.ensureVisible(find.text('Recommencer'));
-      await tester.tap(find.text('Recommencer'));
-      await tester.pump();
-      expect(recommencements, 1);
+      expect(find.text('Rejouer demain'), findsOneWidget);
+      expect(find.text('Recommencer'), findsNothing);
+      final bouton = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Rejouer demain'),
+      );
+      expect(bouton.onPressed, isNull);
       expect(tester.takeException(), isNull);
     });
 
