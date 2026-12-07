@@ -22,6 +22,19 @@ const fonctionsMembre = <String>[
   'Aucun',
 ];
 
+/// Les 8 groupes sanguins, dans l'ordre du formulaire.
+/// Chaîne vide veut dire non renseigné.
+const groupesSanguins = <String>[
+  'A+',
+  'A-',
+  'B+',
+  'B-',
+  'AB+',
+  'AB-',
+  'O+',
+  'O-',
+];
+
 /// Établissement affiché sur la carte quand le serveur n'en
 /// donne aucun : Bureau national, d'après le dossier, non
 /// confirmé par Axel. Rien d'autre n'est inventé.
@@ -49,6 +62,7 @@ class ModifsProfil {
     required this.email,
     required this.ville,
     required this.pays,
+    required this.groupeSanguin,
   });
   final String nom;
   final String etablissement;
@@ -58,6 +72,7 @@ class ModifsProfil {
   final String email;
   final String ville;
   final String pays;
+  final String groupeSanguin;
 }
 
 /// Ce qu'Enregistrer a fait : vrai quand chaque champ avec
@@ -105,5 +120,6 @@ Member membreDepuisMoi(Map<String, dynamic> moi, {String? nomLocal}) {
     statutAdhesion: (moi['statut_adhesion'] ?? '').toString(),
     ville: (moi['ville'] ?? '').toString(),
     email: (moi['email'] ?? '').toString(),
+    groupeSanguin: (moi['groupe_sanguin'] ?? '').toString(),
   );
 }

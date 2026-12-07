@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../i18n.dart';
+import '../ux_global.dart';
 import 'palette.dart';
 
 /// Palmarès national séparé par discipline.
@@ -129,6 +130,10 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
     return Scaffold(
       appBar: AppBar(
         title: Text(tr('Palmarès')),
+        // Titre blanc du thème global sur fond blanc : illisible.
+        // Style explicite, bleu nuit, lisible sur fond blanc.
+        titleTextStyle:
+            Ux.title(size: 18, color: PaletteNouvelle.bleuNuit),
         backgroundColor: Colors.white,
         foregroundColor: PaletteNouvelle.bleuNuit,
       ),

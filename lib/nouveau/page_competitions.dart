@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../i18n.dart';
 import '../models.dart';
+import '../ux_global.dart';
 import 'lecteur_quiz.dart';
 import 'page_accueil.dart' show ActiviteAVenir;
 import 'page_classements_nationaux.dart';
@@ -1166,6 +1167,10 @@ class _PageCompetitionsState extends State<PageCompetitions> {
         backgroundColor: CouleursTheme.fond(context),
         appBar: AppBar(
           title: Text(tr('Jeux et Compétitions')),
+          // Titre blanc du thème global sur fond blanc : illisible.
+          // Style explicite, encre du thème, bleu nuit en clair.
+          titleTextStyle:
+              Ux.title(size: 18, color: CouleursTheme.encre(context)),
           backgroundColor: CouleursTheme.fond(context),
           foregroundColor: CouleursTheme.encre(context),
           elevation: 0,
@@ -1744,6 +1749,10 @@ class _PageListeCompetitionsState extends State<PageListeCompetitions> {
       backgroundColor: CouleursTheme.fond(context),
       appBar: AppBar(
         title: Text(tr('Compétitions')),
+        // Titre blanc du thème global sur fond blanc : illisible.
+        // Style explicite, encre du thème, bleu nuit en clair.
+        titleTextStyle:
+            Ux.title(size: 18, color: CouleursTheme.encre(context)),
         backgroundColor: CouleursTheme.fond(context),
         foregroundColor: CouleursTheme.encre(context),
         elevation: 0,

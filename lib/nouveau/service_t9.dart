@@ -27,12 +27,21 @@ abstract class ServiceT9 {
   String get jourChaine;
   String get aujourdHui;
   List<CreneauPriere> get creneaux;
+  List<VeilleChaine> get veilles;
+  bool get veillesAConfirmer;
   int get couverts;
   int get totalCreneaux;
-  CreneauPriere? get monCreneau;
+  List<int> get mesHeures;
   bool get chainePasse;
-  Future<bool> engagerCreneau(int heure, {bool deplacer});
-  Future<bool> libererCreneau();
+  bool get chaineEstAdmin;
+  Future<bool> engagerCreneau(int heure);
+  Future<bool> libererCreneau(int heure);
+
+  Future<void> chargerRequetes();
+  List<RequeteChaine> get requetes;
+  Future<bool> publierRequete(String sujet, int heure);
+  Future<bool> supprimerRequete(String id);
+  Future<bool> reinitialiserChaine();
 
   Future<void> chargerSuivi();
   List<DemandeSuivi> get demandes;
@@ -95,12 +104,12 @@ class ServiceT9Reel implements ServiceT9 {
   var _jourChaine = '';
   var _aujourdHui = '';
   var _creneaux = <CreneauPriere>[];
+  var _veilles = veillesChaine;
+  var _veillesAConfirmer = veillesChaineAConfirmer;
   var _couverts = 0;
   var _totalCreneaux = 24;
-  CreneauPriere? _monCreneau;
-
-  static const _cleChaineJour = 't9_chaine_jour';
-  static const _cleChaineHeure = 't9_chaine_heure';
+  var _chaineAdmin = false;
+  var _requetes = <RequeteChaine>[];
 
   var _demandes = <DemandeSuivi>[];
   ParrainageSuivi? _monParrain;
@@ -142,13 +151,25 @@ class ServiceT9Reel implements ServiceT9 {
   List<CreneauPriere> get creneaux => List.unmodifiable(_creneaux);
 
   @override
+  List<VeilleChaine> get veilles => List.unmodifiable(_veilles);
+
+  @override
+  bool get veillesAConfirmer => _veillesAConfirmer;
+
+  @override
   int get couverts => _couverts;
 
   @override
   int get totalCreneaux => _totalCreneaux;
 
   @override
-  CreneauPriere? get monCreneau => _monCreneau;
+  List<int> get mesHeures => mesHeuresChaine(_creneaux);
+
+  @override
+  bool get chaineEstAdmin => _chaineAdmin;
+
+  @override
+  List<RequeteChaine> get requetes => List.unmodifiable(_requetes);
 
   @override
   bool get chainePasse =>
@@ -230,40 +251,34 @@ class ServiceT9Reel implements ServiceT9 {
       final data = await _api.fetchChainePriere(jour: jour);
       _jourChaine = (data['jour'] ?? '').toString();
       _aujourdHui = (data['aujourd_hui'] ?? '').toString();
-      _couverts = (data['couverts'] as num?)?.toInt() ?? 0;
-      _totalCreneaux = (data['total'] as num?)?.toInt() ?? 24;
       final lignes = (data['creneaux'] as List?) ?? const [];
-      final prefs = await SharedPreferences.getInstance();
-      final jourSouvenu = prefs.getString(_cleChaineJour) ?? '';
-      final heureSouvenue = prefs.getInt(_cleChaineHeure);
-      _monCreneau = null;
       _creneaux = [
         for (final l in lignes)
-          if (l is Map<String, dynamic>)
-            CreneauPriere(
-              heure: (l['heure'] as num?)?.toInt() ?? 0,
-              prenom: (l['prenom'] ?? '').toString(),
-              estMien: jourSouvenu == _jourChaine &&
-                  heureSouvenue != null &&
-                  (l['heure'] as num?)?.toInt() == heureSouvenue,
-            ),
+          if (l is Map<String, dynamic>) CreneauPriere.depuisJson(l),
       ];
-      for (final c in _creneaux) {
-        if (c.estMien) _monCreneau = c;
-      }
+      _couverts = (data['couverts'] as num?)?.toInt() ??
+          heuresCouvertesChaine(_creneaux);
+      _totalCreneaux = (data['total'] as num?)?.toInt() ?? 24;
+      final veilles = (data['veilles'] as List?) ?? const [];
+      _veilles = veilles.isEmpty
+          ? veillesChaine
+          : [
+              for (final v in veilles)
+                if (v is Map<String, dynamic>) VeilleChaine.depuisJson(v),
+            ];
+      _veillesAConfirmer =
+          data['veilles_a_confirmer'] == true || veilles.isEmpty;
+      _chaineAdmin = data['admin'] == true;
     } catch (_) {
       // Hors ligne : la dernière chaîne connue est gardée.
     }
   }
 
   @override
-  Future<bool> engagerCreneau(int heure, {bool deplacer = false}) async {
+  Future<bool> engagerCreneau(int heure) async {
     try {
       await _api.engagerCreneauPriere(heure,
-          jour: _jourChaine.isEmpty ? null : _jourChaine, deplacer: deplacer);
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_cleChaineJour, _jourChaine);
-      await prefs.setInt(_cleChaineHeure, heure);
+          jour: _jourChaine.isEmpty ? null : _jourChaine);
       await chargerChaine(jour: _jourChaine.isEmpty ? null : _jourChaine);
       return true;
     } catch (_) {
@@ -272,14 +287,59 @@ class ServiceT9Reel implements ServiceT9 {
   }
 
   @override
-  Future<bool> libererCreneau() async {
+  Future<bool> libererCreneau(int heure) async {
     try {
-      await _api.libererCreneauPriere(
+      await _api.libererCreneauPriere(heure,
           jour: _jourChaine.isEmpty ? null : _jourChaine);
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_cleChaineJour);
-      await prefs.remove(_cleChaineHeure);
       await chargerChaine(jour: _jourChaine.isEmpty ? null : _jourChaine);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<void> chargerRequetes() async {
+    try {
+      final data = await _api.fetchRequetesChaine();
+      final lignes = (data['requetes'] as List?) ?? const [];
+      _requetes = [
+        for (final l in lignes)
+          if (l is Map<String, dynamic>) RequeteChaine.depuisJson(l),
+      ];
+    } catch (_) {
+      // Hors ligne : les requêtes connues sont gardées.
+    }
+  }
+
+  @override
+  Future<bool> publierRequete(String sujet, int heure) async {
+    try {
+      await _api.publierRequeteChaine(sujet, heure);
+      await chargerRequetes();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> supprimerRequete(String id) async {
+    try {
+      await _api.supprimerRequeteChaine(id);
+      await chargerRequetes();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> reinitialiserChaine() async {
+    try {
+      await _api.reinitialiserChaine();
+      await chargerChaine(jour: _jourChaine.isEmpty ? null : _jourChaine);
+      await chargerRequetes();
       return true;
     } catch (_) {
       return false;

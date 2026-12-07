@@ -5,11 +5,11 @@
 // n'appelle que les routes existantes, seulement pour les
 // champs modifiés : /moi/fonction, /moi/etablissement,
 // /moi/date-naissance, /moi/telephone, /moi/pays-residence,
-// /moi/photo, et T11 /moi/nom et /moi/ville. L'e-mail passe
-// par /moi/email, avec un code envoyé à la nouvelle adresse
-// avant le changement, jamais par Enregistrer. En cas d'échec
-// réseau, les dernières valeurs connues sont gardées, jamais
-// remplacées par du vide.
+// /moi/photo, et T11 /moi/nom et /moi/ville, et 6 déc. 2026
+// /moi/groupe-sanguin. L'e-mail passe par /moi/email, avec un
+// code envoyé à la nouvelle adresse avant le changement,
+// jamais par Enregistrer. En cas d'échec réseau, les dernières
+// valeurs connues sont gardées, jamais remplacées par du vide.
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -30,6 +30,7 @@ abstract class ServiceProfil {
   Member? get membre;
   String get email;
   String get ville;
+  String get groupeSanguin;
   String get pays;
   List<String> get etablissements;
   bool get cartePayee;
@@ -53,6 +54,7 @@ class ServiceProfilReel implements ServiceProfil {
   Member? _membre;
   var _email = '';
   var _ville = '';
+  var _groupeSanguin = '';
   var _pays = '';
   var _etablissements = <String>[];
   var _cartePayee = false;
@@ -85,6 +87,9 @@ class ServiceProfilReel implements ServiceProfil {
   String get ville => _ville;
 
   @override
+  String get groupeSanguin => _groupeSanguin;
+
+  @override
   String get pays => _pays;
 
   @override
@@ -115,6 +120,7 @@ class ServiceProfilReel implements ServiceProfil {
       if (_email.isEmpty) _email = emailLocal;
       _ville = (moi['ville'] ?? '').toString();
       if (_ville.isEmpty) _ville = villeLocale;
+      _groupeSanguin = (moi['groupe_sanguin'] ?? '').toString();
       _pays = paysResidenceCanonique((moi['pays_residence'] ?? '').toString());
       _aEchoue = false;
     } catch (_) {
@@ -155,6 +161,7 @@ class ServiceProfilReel implements ServiceProfil {
     String? telephone,
     String? photoData,
     String? ville,
+    String? groupeSanguin,
     String? email,
   }) {
     final m = _membre;
@@ -177,6 +184,7 @@ class ServiceProfilReel implements ServiceProfil {
       anneeAdhesion: m.anneeAdhesion,
       statutAdhesion: m.statutAdhesion,
       ville: ville ?? m.ville,
+      groupeSanguin: groupeSanguin ?? m.groupeSanguin,
       email: email ?? m.email,
     );
   }
@@ -242,6 +250,17 @@ class ServiceProfilReel implements ServiceProfil {
         _ville = modifs.ville.trim();
         _membre = _avec(ville: modifs.ville.trim());
         gardeLocal = true;
+      }
+    }
+    // Groupe sanguin, 6 déc. 2026 : serveur seulement, comme la
+    // fonction, jamais gardé sur l'appareil quand le serveur le
+    // refuse. Donnée de santé, la page dit que l'envoi a échoué.
+    if (modifs.groupeSanguin.trim() != _groupeSanguin) {
+      if (await _api.updateGroupeSanguin(modifs.groupeSanguin.trim())) {
+        _groupeSanguin = modifs.groupeSanguin.trim();
+        _membre = _avec(groupeSanguin: modifs.groupeSanguin.trim());
+      } else {
+        reussi = false;
       }
     }
     if (etabChoisi != m.etab) _membre = _avec(etab: etabChoisi);

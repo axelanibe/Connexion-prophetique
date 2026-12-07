@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../i18n.dart';
+import '../ux_global.dart';
 import 'palette.dart';
 
 class PageDetailCompetition extends StatefulWidget {
@@ -342,6 +343,10 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     return Scaffold(
       appBar: AppBar(
         title: Text(titre, maxLines: 1, overflow: TextOverflow.ellipsis),
+        // Titre blanc du thème global sur fond blanc : illisible.
+        // Style explicite, bleu nuit, lisible sur fond blanc.
+        titleTextStyle:
+            Ux.title(size: 18, color: PaletteNouvelle.bleuNuit),
         backgroundColor: Colors.white,
         foregroundColor: PaletteNouvelle.bleuNuit,
         elevation: 0,

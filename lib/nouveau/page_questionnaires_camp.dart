@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../i18n.dart';
 import '../services.dart';
+import '../ux_global.dart';
 import 'palette.dart';
 
 /// Écran admin, ouvert depuis Organiser dans l'Espace structure.
@@ -206,6 +207,10 @@ class _PageQuestionnairesCampState extends State<PageQuestionnairesCamp> {
       backgroundColor: CouleursTheme.fond(context),
       appBar: AppBar(
         title: Text(tr('Questionnaires du camp')),
+        // Titre blanc du thème global sur fond blanc : illisible.
+        // Style explicite, encre du thème, bleu nuit en clair.
+        titleTextStyle:
+            Ux.title(size: 18, color: CouleursTheme.encre(context)),
         backgroundColor: CouleursTheme.fond(context),
         foregroundColor: CouleursTheme.encre(context),
         elevation: 0,

@@ -14,7 +14,6 @@ import '../i18n.dart';
 import 'grille.dart';
 import 'icones_exactes.dart';
 import 'modeles_t14.dart';
-import 'modeles_t15.dart';
 import 'modeles_t18.dart';
 import 'modeles_t9.dart';
 import 'page_carte.dart';
@@ -2027,12 +2026,6 @@ class _PageToutesLesCartesState extends State<PageToutesLesCartes> {
         statutAdhesion: m.statutAdhesion,
       );
 
-  EtatCarte _etatDe(MembreAdmin m) => switch (m.statutAdhesion) {
-        'validee' => EtatCarte.validee,
-        'en_attente' => EtatCarte.enAttente,
-        _ => EtatCarte.verrouillee,
-      };
-
   @override
   Widget build(BuildContext context) {
     final membres = widget.service.membresAdmin;
@@ -2067,8 +2060,6 @@ class _PageToutesLesCartesState extends State<PageToutesLesCartes> {
                             ),
                             child: CartePremium(
                               membre: _membreDe(m),
-                              etat: _etatDe(m),
-                              apercuDebloque: false,
                             ),
                           ),
                         ),

@@ -9,6 +9,7 @@ import '../api.dart';
 import '../i18n.dart';
 import '../models.dart';
 import '../services.dart';
+import '../ux_global.dart';
 import 'lecteur_quiz.dart';
 import 'palette.dart';
 import 'regles_match.dart';
@@ -88,6 +89,10 @@ class _PageMatchsState extends State<PageMatchs> {
       backgroundColor: CouleursTheme.fond(context),
       appBar: AppBar(
         title: Text(tr('Matchs')),
+        // Titre blanc du thème global sur fond blanc : illisible.
+        // Style explicite, encre du thème, bleu nuit en clair.
+        titleTextStyle:
+            Ux.title(size: 18, color: CouleursTheme.encre(context)),
         backgroundColor: CouleursTheme.fond(context),
         foregroundColor: CouleursTheme.encre(context),
         elevation: 0,
@@ -310,6 +315,10 @@ class _PageNouveauMatchState extends State<PageNouveauMatch> {
       backgroundColor: CouleursTheme.fond(context),
       appBar: AppBar(
         title: Text(tr('Nouveau match')),
+        // Titre blanc du thème global sur fond blanc : illisible.
+        // Style explicite, encre du thème, bleu nuit en clair.
+        titleTextStyle:
+            Ux.title(size: 18, color: CouleursTheme.encre(context)),
         backgroundColor: CouleursTheme.fond(context),
         foregroundColor: CouleursTheme.encre(context),
         elevation: 0,
@@ -528,6 +537,10 @@ class _PageDetailMatchState extends State<PageDetailMatch> {
       backgroundColor: CouleursTheme.fond(context),
       appBar: AppBar(
         title: Text(tr('Match')),
+        // Titre blanc du thème global sur fond blanc : illisible.
+        // Style explicite, encre du thème, bleu nuit en clair.
+        titleTextStyle:
+            Ux.title(size: 18, color: CouleursTheme.encre(context)),
         backgroundColor: CouleursTheme.fond(context),
         foregroundColor: CouleursTheme.encre(context),
         elevation: 0,

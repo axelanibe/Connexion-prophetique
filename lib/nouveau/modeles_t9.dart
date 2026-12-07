@@ -2,8 +2,9 @@
 // Aucune donnée inventée : chaque champ vient d'une route
 // existante, d'un stockage local déjà en place, ou reste vide.
 // Chaîne de prière : la route existe déjà (GET, POST, DELETE
-// /chaine-priere, 24 créneaux, un par membre et par jour),
-// l'analyse des écarts se trompait en la disant absente.
+// /chaine-priere, 24 créneaux), refonte 24 h du 6 déc. 2026 :
+// plusieurs veilleurs par heure sous leur vrai nom, un membre
+// peut prendre plusieurs heures, mur public des requêtes.
 // Suivi : mes demandes de prière et mes parrainages, routes
 // existantes, le Suivi complet avec affectation de responsable
 // reste la carte 175, séparée. Opportunité : les offres vivent
@@ -12,22 +13,205 @@
 import '../app_models.dart' show Member;
 import '../i18n.dart';
 
-/// Un créneau d'une heure de la chaîne, 0 à 23.
+/// Un veilleur inscrit à une heure de la chaîne : son nom
+/// complet en base, et le drapeau mien pour l'appelant. Les
+/// identifiants des autres membres ne sortent pas du serveur.
+class VeilleurChaine {
+  const VeilleurChaine({required this.nom, this.mien = false});
+  final String nom;
+  final bool mien;
+
+  factory VeilleurChaine.depuisJson(Map<String, dynamic> j) =>
+      VeilleurChaine(
+        nom: (j['nom'] ?? '').toString(),
+        mien: j['mien'] == true,
+      );
+}
+
+/// Un créneau d'une heure de la chaîne, 0 à 23, avec ses
+/// veilleurs, plusieurs par heure, comme la maquette.
 class CreneauPriere {
   const CreneauPriere({
     required this.heure,
-    required this.prenom,
-    this.estMien = false,
+    this.veilleurs = const [],
   });
   final int heure;
-  final String prenom;
-  final bool estMien;
-  bool get estLibre => prenom.isEmpty;
+  final List<VeilleurChaine> veilleurs;
+  bool get estLibre => veilleurs.isEmpty;
+  bool get estMien => veilleurs.any((v) => v.mien);
+  int get nombreVeilleurs => veilleurs.length;
+
+  factory CreneauPriere.depuisJson(Map<String, dynamic> j) {
+    final lignes = (j['veilleurs'] as List?) ?? const [];
+    return CreneauPriere(
+      heure: (j['heure'] as num?)?.toInt() ?? 0,
+      veilleurs: [
+        for (final l in lignes)
+          if (l is Map<String, dynamic>) VeilleurChaine.depuisJson(l),
+      ],
+    );
+  }
 }
+
+/// Heures couvertes sur 24, pour l'en-tête de la chaîne.
+int heuresCouvertesChaine(List<CreneauPriere> creneaux) =>
+    creneaux.where((c) => !c.estLibre).length;
+
+/// Heures où le membre est inscrit, pour « Mes heures de
+/// veille ».
+List<int> mesHeuresChaine(List<CreneauPriere> creneaux) => [
+      for (final c in creneaux)
+        if (c.estMien) c.heure,
+    ];
 
 /// « 08 h – 09 h ».
 String libelleCreneau(int heure) =>
     '${heure.toString().padLeft(2, '0')} h – ${((heure + 1) % 24).toString().padLeft(2, '0')} h';
+
+/// « 8h à 9h », comme la maquette, pour le mur et l'export.
+String libelleCreneauCourt(int heure) =>
+    '${heure}h à ${(heure + 1) % 24}h';
+
+/// Une veille de 3 heures : son nom, son heure de début et
+/// son thème du prototype de la maquette.
+class VeilleChaine {
+  const VeilleChaine({
+    required this.nom,
+    required this.debut,
+    required this.theme,
+  });
+  final String nom;
+  final int debut;
+  final String theme;
+
+  factory VeilleChaine.depuisJson(Map<String, dynamic> j) => VeilleChaine(
+        nom: (j['nom'] ?? '').toString(),
+        debut: (j['debut'] as num?)?.toInt() ?? 0,
+        theme: (j['theme'] ?? '').toString(),
+      );
+}
+
+/// Les 8 veilles de la maquette, noms et thèmes du prototype,
+/// à confirmer par la structure. Le serveur renvoie la même
+/// liste, celle-ci sert de repli hors ligne.
+const veillesChaine = <VeilleChaine>[
+  VeilleChaine(
+    nom: 'Minuit',
+    debut: 0,
+    theme: 'Autorité spirituelle, délivrance et protection nocturne des familles',
+  ),
+  VeilleChaine(
+    nom: 'Matin Profond',
+    debut: 3,
+    theme: 'Consécration, révélation prophétique et alignement des cœurs',
+  ),
+  VeilleChaine(
+    nom: 'Aube Prophétique',
+    debut: 6,
+    theme: 'Louange, proclamation sur la journée et sagesse divine',
+  ),
+  VeilleChaine(
+    nom: 'Matinée',
+    debut: 9,
+    theme: 'Soutien aux travailleurs, malades, soignants et percées professionnelles',
+  ),
+  VeilleChaine(
+    nom: 'Midi',
+    debut: 12,
+    theme: 'Compassion, unité du corps et réconciliation',
+  ),
+  VeilleChaine(
+    nom: 'Après-midi',
+    debut: 15,
+    theme: 'Persévérance, espérance et affermissement dans les épreuves',
+  ),
+  VeilleChaine(
+    nom: 'Soir',
+    debut: 18,
+    theme: 'Action de grâce, apaisement et témoignages de fidélité',
+  ),
+  VeilleChaine(
+    nom: 'Nuit',
+    debut: 21,
+    theme: 'Remise des fardeaux, paix profonde et couverture de la communauté',
+  ),
+];
+
+/// Vrai tant que les noms et les thèmes des veilles ne sont
+/// pas validés par la structure.
+const veillesChaineAConfirmer = true;
+
+/// Veille d'une heure, 0 à 23.
+VeilleChaine veilleChaineDeHeure(int heure) =>
+    veillesChaine[(heure ~/ 3) % veillesChaine.length];
+
+/// Une requête d'intercession du mur public : son
+/// identifiant, le nom complet de son auteur, son sujet,
+/// son heure de prière souhaitée et sa date. Le nom vient
+/// du serveur, jamais d'une saisie.
+class RequeteChaine {
+  const RequeteChaine({
+    required this.id,
+    required this.nom,
+    required this.sujet,
+    required this.heure,
+    this.creeLe,
+    this.mienne = false,
+  });
+  final String id;
+  final String nom;
+  final String sujet;
+  final int heure;
+  final DateTime? creeLe;
+  final bool mienne;
+
+  factory RequeteChaine.depuisJson(Map<String, dynamic> j) =>
+      RequeteChaine(
+        id: (j['id'] ?? '').toString(),
+        nom: (j['nom'] ?? '').toString(),
+        sujet: (j['sujet'] ?? '').toString(),
+        heure: (j['heure'] as num?)?.toInt() ?? 0,
+        creeLe: DateTime.tryParse((j['cree_le'] ?? '').toString()),
+        mienne: j['mienne'] == true,
+      );
+}
+
+/// Texte de l'export WhatsApp, même forme que la maquette
+/// et que le serveur : titre, couverture, puis chaque veille
+/// avec ses heures couvertes et leurs veilleurs.
+String texteExportWhatsAppChaine(List<CreneauPriere> creneaux) {
+  final couverts = heuresCouvertesChaine(creneaux);
+  final lignes = <String>[
+    'CHAÎNE DE PRIÈRE 24H, CONNEXION PROPHÉTIQUE',
+    'Couverture, $couverts heures sur 24, soit ${(couverts * 100 / 24).round()} pour cent.',
+    '',
+  ];
+  var aucune = true;
+  for (final veille in veillesChaine) {
+    final rangees = <String>[];
+    for (var h = veille.debut; h < veille.debut + 3; h++) {
+      final creneau = creneaux.where((c) => c.heure == h).firstOrNull;
+      if (creneau != null && !creneau.estLibre) {
+        rangees.add(
+          '${h.toString().padLeft(2, '0')}h à ${((h + 1) % 24).toString().padLeft(2, '0')}h, ${creneau.veilleurs.map((v) => v.nom).join(', ')}',
+        );
+        aucune = false;
+      }
+    }
+    if (rangees.isNotEmpty) {
+      lignes.add(
+        'Veille de ${veille.nom} (${veille.debut.toString().padLeft(2, '0')}h à ${((veille.debut + 3) % 24).toString().padLeft(2, '0')}h)',
+      );
+      lignes.addAll(rangees.map((r) => '  $r'));
+    }
+  }
+  if (aucune) {
+    lignes.add(
+      'Aucune inscription pour le moment. Choisissez votre heure et rejoignez la chaîne.',
+    );
+  }
+  return lignes.join('\n');
+}
 
 /// Une demande de prière suivie, GET /demandes-priere.
 class DemandeSuivi {

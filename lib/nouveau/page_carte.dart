@@ -1,19 +1,20 @@
-// Nouvelle page Ma carte, tranche T8, 26 nov. 2026.
-// Carte premium bleu nuit et or, d'après le fichier d'Axel
-// du 26 nov. 12 h 52 : effet 3D au toucher, brillance dorée,
-// anneau doré, badge d'état sur la carte, matricule tronqué
-// tant qu'elle n'est pas payée, surcouche de verrouillage
-// dans la carte. Visuel seul, correction d'Axel du 26 nov.
-// 12 h 46 : aucun toucher ne mène à une modification ni à
-// Mon profil, qui reste atteint par la photo de l'en-tête
-// ou l'entrée Mon profil du tiroir. Trois états, lus dans
-// GET /moi/paiements et statut_adhesion : verrouillée,
-// en attente de validation, validée. Les onglets segmentés
-// montrent l'état réel venu du serveur, ils ne le changent
-// pas. Le toucher sur la carte non payée bascule l'aperçu
-// déverrouillé, jamais une modification. Les données du
-// fichier d'Axel, nom, matricule, téléphone, sont une démo,
-// les vraies données viennent du serveur.
+// Nouvelle page Ma carte, tranche T8, 26 nov. 2026, visuel
+// refait 6 déc. 2026 d'après la maquette officielle validée
+// par Axel : carte blanche horizontale, ratio 1,586, bleu
+// nuit et or, monogramme CP, carré des initiales, champs
+// NOM, DATE DE NAISSANCE, FONCTION, STRUCTURE, bandeau
+// MATRICULE, verso avec le QR de vérification, Contact et
+// Groupe sanguin, retournement au toucher, au clic et au
+// clavier. Nom entier et matricule entier, jamais tronqués,
+// champ absent en points, jamais inventé. Visuel seul, le
+// toucher ne mène à aucune modification, Mon profil reste
+// atteint par la photo de l'en-tête ou l'entrée Mon profil
+// du tiroir. Trois états, lus dans GET /moi/paiements et
+// statut_adhesion : verrouillée, en attente de validation,
+// validée. Les onglets segmentés montrent l'état réel venu
+// du serveur, ils ne le changent pas.
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -26,73 +27,48 @@ import 'palette.dart';
 import 'service_profil.dart';
 import '../i18n.dart';
 
-/// Données d'affichage d'un état de carte, pastille, badge
-/// et surcouche, d'après le fichier d'Axel.
+/// Adresse de vérification encodée par le QR du verso :
+/// aucune route /verify n'existe encore côté serveur, la
+/// page de vérification reste un point ouvert.
+String adresseVerificationCarte(String matricule) =>
+    'https://connexionprophetique.com/verify/$matricule';
+
+/// Valeur d'un champ, ou des points quand le profil ne
+/// le renseigne pas : rien n'est jamais inventé.
+String _valeurOuPoints(String valeur) =>
+    valeur.trim().isEmpty ? '...' : valeur;
+
+/// Fonction affichée : 'Aucun' veut dire sans fonction
+/// précise, la carte montre alors Membre.
+String fonctionCarte(Member m) {
+  final fonction = m.fonction.trim();
+  if (fonction.isEmpty) return '...';
+  if (fonction == 'Aucun') return 'Membre';
+  return fonction;
+}
+
+/// Données d'affichage d'un état de carte : pastille et
+/// point coloré, lus dans la page, jamais dans la carte.
 typedef _DonneesEtatCarte = ({
-  IconData iconeBadge,
-  String badge,
-  IconData iconeBande,
-  String titreBande,
-  String sousTitreBande,
-  String pastilleBande,
   String pastilleEtat,
   Color pointEtat,
 });
 
-_DonneesEtatCarte _donneesPour(
-    EtatCarte etat, bool apercu, String matricule) {
+_DonneesEtatCarte _donneesPour(EtatCarte etat) {
   return switch (etat) {
-    EtatCarte.verrouillee when apercu => (
-        iconeBadge: Icons.lock_open,
-        badge: tr('Aperçu'),
-        iconeBande: Icons.lock_open,
-        titreBande: tr('Prête à activer'),
-        sousTitreBande: tr('Aperçu déverrouillé • Validez à 1 000 FCFA'),
-        pastilleBande: tr('Activer'),
-        pastilleEtat: tr('Non payée'),
-        pointEtat: PaletteNouvelle.or,
-      ),
     EtatCarte.verrouillee => (
-        iconeBadge: Icons.lock,
-        badge: tr('Verrouillée'),
-        iconeBande: Icons.lock,
-        titreBande: tr('Carte verrouillée'),
-        sousTitreBande:
-            tr('Touchez pour prévisualiser • Activez à 1 000 FCFA'),
-        pastilleBande: tr('Prête à activer'),
         pastilleEtat: tr('Non payée'),
         pointEtat: PaletteNouvelle.or,
       ),
     EtatCarte.enAttente => (
-        iconeBadge: Icons.schedule,
-        badge: tr('Vérification'),
-        iconeBande: Icons.schedule,
-        titreBande: tr('Paiement en cours de vérification'),
-        sousTitreBande: tr('Réception confirmée • Finalisation imminente'),
-        pastilleBande: tr('En attente'),
         pastilleEtat: tr('En attente'),
         pointEtat: const Color(0xFFF59E0B),
       ),
     EtatCarte.validee => (
-        iconeBadge: Icons.check_circle,
-        badge: tr('Active'),
-        iconeBande: Icons.verified_user,
-        titreBande: tr('Carte active & vérifiée'),
-        sousTitreBande:
-            '${tr('ID complet')} $matricule • ${tr('Accès membre débloqué')}',
-        pastilleBande: tr('Validée'),
         pastilleEtat: tr('Validée'),
         pointEtat: const Color(0xFF10B981),
       ),
   };
-}
-
-/// Matricule affiché : tronqué tant que la carte n'est pas
-/// payée, complet ensuite, comme dans le fichier d'Axel.
-String matriculeAffiche(String matricule, EtatCarte etat) {
-  if (etat != EtatCarte.verrouillee) return matricule;
-  if (matricule.length <= 9) return matricule;
-  return '${matricule.substring(0, 9)}...';
 }
 
 /// Données du bloc contextuel sous la carte, par état.
@@ -103,13 +79,13 @@ typedef _DonneesContexte = ({
   String? secondaire,
 });
 
-_DonneesContexte _donneesContexte(EtatCarte etat, bool apercu) {
+_DonneesContexte _donneesContexte(EtatCarte etat, bool verso) {
   return switch (etat) {
     EtatCarte.verrouillee => (
         icone: Icons.auto_awesome,
         titre: tr('Accès membre officiel Connexion Prophétique'),
         description: tr('Activation unique à 1 000 FCFA • Badge numérique & QR'),
-        secondaire: apercu ? tr('Masquer') : tr('Aperçu'),
+        secondaire: verso ? tr('Voir le recto') : tr('Voir le verso'),
       ),
     EtatCarte.enAttente => (
         icone: Icons.badge,
@@ -135,7 +111,7 @@ class PastilleEtatCarte extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final donnees = _donneesPour(etat, false, '');
+    final donnees = _donneesPour(etat);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
@@ -225,365 +201,576 @@ class ControleSegmenteEtat extends StatelessWidget {
   }
 }
 
-/// Carte premium, d'après le fichier d'Axel : dégradé bleu
-/// nuit, anneau doré décoratif, brillance dorée qui suit le
-/// doigt, effet 3D au toucher, badge d'état, surcouche de
-/// verrouillage dans la carte, QR en bas à droite, Membre
-/// depuis en bas à gauche. Visuel seul, le toucher est géré
-/// par la page, jamais une modification.
+/// Motif discret de la carte : micro trame de fines
+/// lignes diagonales croisées, or et bleu nuit à très
+/// faible opacité, et circuits fins dans les coins avec
+/// de petits nœuds.
+class _PeintreMotifCarte extends CustomPainter {
+  const _PeintreMotifCarte();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final traitOr = Paint()
+      ..color = PaletteNouvelle.or.withValues(alpha: 0.05)
+      ..strokeWidth = 0.7;
+    final traitNuit = Paint()
+      ..color = PaletteNouvelle.bleuNuit.withValues(alpha: 0.04)
+      ..strokeWidth = 0.7;
+    const pas = 26.0;
+    for (var x = -size.height; x < size.width + size.height; x += pas) {
+      canvas.drawLine(
+          Offset(x, 0), Offset(x + size.height, size.height), traitOr);
+      canvas.drawLine(
+          Offset(x + size.height, 0), Offset(x, size.height), traitNuit);
+    }
+    final circuit = Paint()
+      ..color = PaletteNouvelle.or.withValues(alpha: 0.30)
+      ..strokeWidth = 1.0
+      ..style = PaintingStyle.stroke;
+    final noeud = Paint()
+      ..color = PaletteNouvelle.or.withValues(alpha: 0.45)
+      ..style = PaintingStyle.fill;
+    void coin(Offset c, double sx, double sy) {
+      final chemin = Path()
+        ..moveTo(c.dx, c.dy + 26 * sy)
+        ..lineTo(c.dx, c.dy + 10 * sy)
+        ..lineTo(c.dx + 10 * sx, c.dy)
+        ..lineTo(c.dx + 26 * sx, c.dy);
+      canvas.drawPath(chemin, circuit);
+      canvas.drawCircle(Offset(c.dx + 10 * sx, c.dy + 10 * sy), 2.2, noeud);
+      canvas.drawCircle(Offset(c.dx, c.dy + 26 * sy), 1.6, noeud);
+      canvas.drawCircle(Offset(c.dx + 26 * sx, c.dy), 1.6, noeud);
+    }
+
+    coin(const Offset(8, 8), 1, 1);
+    coin(Offset(size.width - 8, 8), -1, 1);
+    coin(Offset(8, size.height - 8), 1, -1);
+    coin(Offset(size.width - 8, size.height - 8), -1, -1);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Une ligne de champ de la carte : libellé à gauche,
+/// valeur à droite, valeur entière, jamais tronquée, le
+/// texte se réduit au besoin au lieu d'être coupé.
+class _ChampCarte extends StatelessWidget {
+  const _ChampCarte({
+    required this.libelle,
+    required this.valeur,
+    required this.echelle,
+  });
+  final String libelle;
+  final String valeur;
+  final double echelle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        SizedBox(
+          width: 128 * echelle,
+          child: Text(
+            libelle,
+            maxLines: 1,
+            style: TextStyle(
+              color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.55),
+              fontSize: 14.5 * echelle,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        SizedBox(width: 6 * echelle),
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              valeur,
+              maxLines: 1,
+              style: TextStyle(
+                color: PaletteNouvelle.bleuNuit,
+                fontSize: 18 * echelle,
+                fontWeight: FontWeight.w700,
+                height: 1.35,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Carte officielle de membre, d'après la maquette
+/// validée par Axel : fond blanc, bleu nuit et or, ratio
+/// 1,586, recto et verso, retournement au toucher, au
+/// clic et au clavier, une seule face à la fois. Visuel
+/// seul, le toucher est géré par la page, jamais une
+/// modification.
 class CartePremium extends StatefulWidget {
   const CartePremium({
     super.key,
     required this.membre,
-    required this.etat,
-    required this.apercuDebloque,
+    this.verso = false,
     this.onTap,
   });
   final Member membre;
-  final EtatCarte etat;
-  final bool apercuDebloque;
+  final bool verso;
   final VoidCallback? onTap;
 
   @override
   State<CartePremium> createState() => _CartePremiumState();
 }
 
-class _CartePremiumState extends State<CartePremium> {
-  var _rotateX = 0.0;
-  var _rotateY = 0.0;
-  var _brillance = const Offset(0.75, 0.20);
-  var _touche = false;
+class _CartePremiumState extends State<CartePremium>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _rotation = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 380),
+  );
+  final _noeud = FocusNode();
 
-  void _surMouvement(PointerMoveEvent e) {
-    final box = context.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize) return;
-    final local = box.globalToLocal(e.position);
-    final px = (local.dx / box.size.width).clamp(0.0, 1.0);
-    final py = (local.dy / box.size.height).clamp(0.0, 1.0);
-    setState(() {
-      _rotateY = (px - 0.5) * 0.24;
-      _rotateX = (0.5 - py) * 0.24;
-      _brillance = Offset(px, py);
-      _touche = true;
-    });
+  @override
+  void initState() {
+    super.initState();
+    if (widget.verso) _rotation.value = 1;
   }
 
-  void _reinitialiser() {
-    setState(() {
-      _rotateX = 0;
-      _rotateY = 0;
-      _brillance = const Offset(0.75, 0.20);
-      _touche = false;
-    });
+  @override
+  void didUpdateWidget(CartePremium oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.verso != oldWidget.verso) {
+      if (widget.verso) {
+        _rotation.forward();
+      } else {
+        _rotation.reverse();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _rotation.dispose();
+    _noeud.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final m = widget.membre;
-    final donnees =
-        _donneesPour(widget.etat, widget.apercuDebloque, m.matricule);
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOut,
-      transform: Matrix4.identity()
-        ..setEntry(3, 2, 0.001)
-        ..rotateX(_rotateX)
-        ..rotateY(_rotateY)
-        ..scale(_touche ? 1.012 : 1.0),
-      child: Listener(
-        onPointerMove: _surMouvement,
-        onPointerUp: (_) => _reinitialiser(),
-        onPointerCancel: (_) => _reinitialiser(),
-        child: MouseRegion(
-          onExit: (_) => _reinitialiser(),
-          child: GestureDetector(
-            onTap: widget.onTap,
-            behavior: HitTestBehavior.opaque,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 212),
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(26),
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xFF0B1F3A),
-                    Color(0xFF162844),
-                    Color(0xFF0A1424),
-                  ],
-                ),
-                border: Border.all(
-                  color: PaletteNouvelle.or.withValues(alpha: 0.25),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.34),
-                    blurRadius: 42,
-                    offset: const Offset(0, 22),
-                  ),
-                ],
+    return Semantics(
+      button: true,
+      label: widget.verso
+          ? 'Verso de la carte de membre, toucher pour voir le recto'
+          : 'Recto de la carte de membre, toucher pour voir le verso',
+      child: Focus(
+        focusNode: _noeud,
+        onKeyEvent: (noeud, evenement) {
+          if (evenement is KeyDownEvent &&
+              (evenement.logicalKey == LogicalKeyboardKey.enter ||
+                  evenement.logicalKey == LogicalKeyboardKey.space)) {
+            widget.onTap?.call();
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: GestureDetector(
+          onTap: () {
+            _noeud.requestFocus();
+            widget.onTap?.call();
+          },
+          behavior: HitTestBehavior.opaque,
+          child: AspectRatio(
+            aspectRatio: 1.586,
+            child: AnimatedBuilder(
+              animation: _rotation,
+              builder: (context, _) {
+                final angle = _rotation.value * math.pi;
+                final montreVerso = angle >= math.pi / 2;
+                return Transform(
+                  transform: Matrix4.identity()
+                    ..setEntry(3, 2, 0.001)
+                    ..rotateY(angle),
+                  alignment: Alignment.center,
+                  child: montreVerso
+                      ? Transform(
+                          transform: Matrix4.identity()..rotateY(math.pi),
+                          alignment: Alignment.center,
+                          child: _VersoCarte(membre: widget.membre),
+                        )
+                      : _RectoCarte(membre: widget.membre),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Recto : monogramme CP, nom de la structure, titre
+/// centré, carré des initiales et champs à droite, puis
+/// le bandeau MATRICULE en bas. Tailles de la maquette,
+/// adaptées à la largeur réelle par l'échelle.
+class _RectoCarte extends StatelessWidget {
+  const _RectoCarte({required this.membre});
+  final Member membre;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, contraintes) {
+        final largeur =
+            contraintes.maxWidth.isFinite ? contraintes.maxWidth : 380;
+        final e = (largeur / 420).clamp(0.72, 1.0);
+        final m = membre;
+        final initiales = initialesDe(m.name);
+        return Container(
+          key: const ValueKey('rectoCarte'),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: PaletteNouvelle.or.withValues(alpha: 0.55),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.18),
+                blurRadius: 24,
+                offset: const Offset(0, 10),
               ),
-              child: Stack(
-                children: [
-                  Positioned(
-                    right: -48,
-                    top: -48,
-                    child: Container(
-                      width: 176,
-                      height: 176,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color:
-                              PaletteNouvelle.or.withValues(alpha: 0.12),
-                          width: 14,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(26),
-                          gradient: RadialGradient(
-                            center: Alignment(
-                              _brillance.dx * 2 - 1,
-                              _brillance.dy * 2 - 1,
-                            ),
-                            radius: 0.9,
-                            colors: [
-                              PaletteNouvelle.or.withValues(alpha: 0.24),
-                              Colors.white.withValues(alpha: 0.07),
-                              Colors.transparent,
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Stack(
+              children: [
+                const Positioned.fill(
+                  child: CustomPaint(painter: _PeintreMotifCarte()),
+                ),
+                Positioned.fill(
+                  child: Column(
                     children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: PaletteNouvelle.or
-                                  .withValues(alpha: 0.18),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: PaletteNouvelle.or
-                                    .withValues(alpha: 0.45),
-                              ),
-                            ),
-                            child: Center(
-                              child: Text(
-                                initialesDe(m.name),
-                                style: const TextStyle(
-                                  color: PaletteNouvelle.or,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(14 * e, 12 * e, 14 * e, 0),
+                        child: Column(
+                          children: [
+                            Row(
                               children: [
-                                Text(
-                                  m.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w800,
+                                Container(
+                                  width: 34 * e,
+                                  height: 34 * e,
+                                  decoration: const BoxDecoration(
+                                    color: PaletteNouvelle.bleuNuit,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      'CP',
+                                      style: TextStyle(
+                                        color: PaletteNouvelle.or,
+                                        fontSize: 13 * e,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.5,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  matriculeAffiche(
-                                      m.matricule, widget.etat),
-                                  style: const TextStyle(
-                                    color: PaletteNouvelle.or,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    letterSpacing: 0.5,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  etablissementCarte(m),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: 11,
+                                SizedBox(width: 10 * e),
+                                Expanded(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      'CONNEXION PROPHÉTIQUE',
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        fontFamily: 'Cinzel',
+                                        color: PaletteNouvelle.bleuNuit,
+                                        fontSize: 15 * e,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 1.0,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: PaletteNouvelle.or
-                                    .withValues(alpha: 0.25),
+                            SizedBox(height: 6 * e),
+                            Text(
+                              'CARTE OFFICIELLE DE MEMBRE',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: PaletteNouvelle.or,
+                                fontSize: 11.5 * e,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 2.4,
                               ),
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
+                            SizedBox(height: 8 * e),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                Icon(donnees.iconeBadge,
-                                    color: PaletteNouvelle.or, size: 12),
-                                const SizedBox(width: 4),
-                                Text(
-                                  donnees.badge.toUpperCase(),
-                                  style: const TextStyle(
-                                    color: PaletteNouvelle.or,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 1,
+                                Container(
+                                  width: 56 * e,
+                                  height: 56 * e,
+                                  decoration: BoxDecoration(
+                                    color: PaletteNouvelle.bleuNuit,
+                                    border: Border.all(
+                                      color: PaletteNouvelle.or,
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      initiales.isEmpty ? '...' : initiales,
+                                      style: TextStyle(
+                                        color: PaletteNouvelle.or,
+                                        fontSize: 17 * e,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                SizedBox(width: 12 * e),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'MEMBRE',
+                                        style: TextStyle(
+                                          color: PaletteNouvelle.bleuNuit
+                                              .withValues(alpha: 0.55),
+                                          fontSize: 13.5 * e,
+                                          fontWeight: FontWeight.w600,
+                                          letterSpacing: 1.2,
+                                        ),
+                                      ),
+                                      SizedBox(height: 3 * e),
+                                      _ChampCarte(
+                                        libelle: 'NOM',
+                                        valeur: _valeurOuPoints(m.name),
+                                        echelle: e,
+                                      ),
+                                      SizedBox(height: 7 * e),
+                                      _ChampCarte(
+                                        libelle: 'DATE DE NAISSANCE',
+                                        valeur: m.dateNaissance == null
+                                            ? '...'
+                                            : afficherDate(m.dateNaissance!),
+                                        echelle: e,
+                                      ),
+                                      SizedBox(height: 7 * e),
+                                      _ChampCarte(
+                                        libelle: 'FONCTION',
+                                        valeur: fonctionCarte(m),
+                                        echelle: e,
+                                      ),
+                                      SizedBox(height: 7 * e),
+                                      _ChampCarte(
+                                        libelle: 'STRUCTURE',
+                                        valeur: _valeurOuPoints(m.etab),
+                                        echelle: e,
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
                             ),
-                          ),
-                        ],
+                            SizedBox(height: 10 * e),
+                          ],
+                        ),
                       ),
+                      const Spacer(),
                       Container(
-                        margin: const EdgeInsets.symmetric(vertical: 12),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 8),
+                        width: double.infinity,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 14 * e,
+                          vertical: 8 * e,
+                        ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF0B1F3A)
-                              .withValues(alpha: 0.75),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color:
-                                PaletteNouvelle.or.withValues(alpha: 0.30),
+                          color:
+                              PaletteNouvelle.or.withValues(alpha: 0.08),
+                          border: Border(
+                            top: BorderSide(
+                              color: PaletteNouvelle.or
+                                  .withValues(alpha: 0.35),
+                            ),
                           ),
                         ),
                         child: Row(
                           children: [
-                            Container(
-                              width: 32,
-                              height: 32,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFFD4A72C),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                donnees.iconeBande,
-                                color: PaletteNouvelle.bleuNuit,
-                                size: 16,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    donnees.titreBande,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                  Text(
-                                    donnees.sousTitreBande,
-                                    style: const TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 11,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
+                            Text(
+                              'MATRICULE',
+                              style: TextStyle(
                                 color: PaletteNouvelle.or,
-                                borderRadius: BorderRadius.circular(20),
+                                fontSize: 11.5 * e,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 2.0,
                               ),
-                              child: Text(
-                                donnees.pastilleBande,
-                                style: const TextStyle(
-                                  color: PaletteNouvelle.bleuNuit,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
+                            ),
+                            const Spacer(),
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  _valeurOuPoints(m.matricule),
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    color: PaletteNouvelle.bleuNuit,
+                                    fontSize: 14.5 * e,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 1.0,
+                                  ),
                                 ),
                               ),
                             ),
                           ],
                         ),
                       ),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Verso : nom de la structure centré sur une seule
+/// ligne, QR de vérification, Contact et Groupe sanguin.
+/// Le groupe sanguin vient du membre, servi par GET /moi,
+/// il s'affiche en points quand il n'est pas renseigné.
+class _VersoCarte extends StatelessWidget {
+  const _VersoCarte({required this.membre});
+  final Member membre;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, contraintes) {
+        final largeur =
+            contraintes.maxWidth.isFinite ? contraintes.maxWidth : 380;
+        final e = (largeur / 420).clamp(0.72, 1.0);
+        final m = membre;
+        final adresse = m.matricule.trim().isEmpty
+            ? ''
+            : adresseVerificationCarte(m.matricule);
+        return Container(
+          key: const ValueKey('versoCarte'),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: PaletteNouvelle.or.withValues(alpha: 0.55),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.18),
+                blurRadius: 24,
+                offset: const Offset(0, 10),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Stack(
+              children: [
+                const Positioned.fill(
+                  child: CustomPaint(painter: _PeintreMotifCarte()),
+                ),
+                Positioned.fill(
+                  child: Padding(
+                    padding: EdgeInsets.all(14 * e),
+                    child: Column(
+                      children: [
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            _valeurOuPoints(m.etab),
+                            maxLines: 1,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontFamily: 'Cinzel',
+                              color: PaletteNouvelle.bleuNuit,
+                              fontSize: 15 * e,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.0,
+                            ),
+                          ),
+                        ),
+                        SizedBox(height: 10 * e),
+                        Expanded(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              Text(
-                                'Membre depuis ${m.anneeAffichee}',
-                                style: const TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
+                              Container(
+                                padding: EdgeInsets.all(4 * e),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  border: Border.all(
+                                    color: PaletteNouvelle.or
+                                        .withValues(alpha: 0.55),
+                                  ),
                                 ),
+                                child: adresse.isEmpty
+                                    ? SizedBox(
+                                        width: 72 * e,
+                                        height: 72 * e,
+                                        child: const Center(
+                                          child: Text('...'),
+                                        ),
+                                      )
+                                    : QrImageView(
+                                        data: adresse,
+                                        size: 72 * e,
+                                        semanticsLabel: adresse,
+                                      ),
                               ),
-                              const SizedBox(height: 2),
-                              const Text(
-                                'CONNEXION PROPHÉTIQUE',
-                                style: TextStyle(
-                                  fontFamily: 'Cinzel',
-                                  color: PaletteNouvelle.or,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 2,
+                              SizedBox(width: 14 * e),
+                              Expanded(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.start,
+                                  children: [
+                                    _ChampCarte(
+                                      libelle: 'CONTACT',
+                                      valeur: _valeurOuPoints(m.telephone),
+                                      echelle: e,
+                                    ),
+                                    SizedBox(height: 10 * e),
+                                    _ChampCarte(
+                                      libelle: 'GROUPE SANGUIN',
+                                      valeur: m.groupeSanguin.isEmpty
+                                          ? '...'
+                                          : m.groupeSanguin,
+                                      echelle: e,
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
                           ),
-                          Container(
-                            width: 56,
-                            height: 56,
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: QrImageView(data: m.matricule, size: 44),
-                          ),
-                        ],
-                      ),
-                    ],
+                        ),
+                      ],
+                    ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -594,16 +781,16 @@ class BlocContexteCarte extends StatelessWidget {
   const BlocContexteCarte({
     super.key,
     required this.etat,
-    required this.apercuDebloque,
+    required this.verso,
     this.onSecondaire,
   });
   final EtatCarte etat;
-  final bool apercuDebloque;
+  final bool verso;
   final VoidCallback? onSecondaire;
 
   @override
   Widget build(BuildContext context) {
-    final donnees = _donneesContexte(etat, apercuDebloque);
+    final donnees = _donneesContexte(etat, verso);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -766,7 +953,7 @@ class PageCarteNouvelle extends StatefulWidget {
 class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
   late final ServiceProfil _service;
   var _charge = false;
-  var _apercuDebloque = false;
+  var _verso = false;
 
   @override
   void initState() {
@@ -780,25 +967,7 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
     if (mounted) setState(() => _charge = true);
   }
 
-  void _basculerApercu() =>
-      setState(() => _apercuDebloque = !_apercuDebloque);
-
-  void _surToucherCarte() {
-    final m = _service.membre;
-    if (m == null) return;
-    switch (_service.etatCarte) {
-      case EtatCarte.verrouillee:
-        _basculerApercu();
-      case EtatCarte.validee:
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('${tr('Carte')} ${m.matricule} ${tr('prête à être présentée')}'),
-          ),
-        );
-      case EtatCarte.enAttente:
-        break;
-    }
-  }
+  void _basculerVerso() => setState(() => _verso = !_verso);
 
   void _partagerIdentifiant(String matricule) {
     _copierIdentifiant(matricule);
@@ -878,16 +1047,23 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
           const SizedBox(height: 20),
           CartePremium(
             membre: m,
-            etat: etat,
-            apercuDebloque: _apercuDebloque,
-            onTap: _surToucherCarte,
+            verso: _verso,
+            onTap: _basculerVerso,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            _verso
+                ? tr('Touchez la carte pour voir le recto')
+                : tr('Touchez la carte pour voir le verso'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.grey, fontSize: 12),
           ),
           const SizedBox(height: 16),
           BlocContexteCarte(
             etat: etat,
-            apercuDebloque: _apercuDebloque,
+            verso: _verso,
             onSecondaire: switch (etat) {
-              EtatCarte.verrouillee => _basculerApercu,
+              EtatCarte.verrouillee => _basculerVerso,
               EtatCarte.enAttente => widget.onVoirPaiements,
               EtatCarte.validee => null,
             },

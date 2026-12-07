@@ -402,13 +402,20 @@ class ReferenceVersetDemandee {
 /// l'ordre canonique. Le livre le plus long gagne : « 1 Jean »
 /// avant « Jean ». Nul si la question ne cite pas un livre
 /// suivi d'un chapitre. Jamais de devinette : sans numéro de
-/// chapitre, pas de référence.
+/// chapitre, pas de référence. Le v sépare le chapitre du
+/// verset comme les deux-points : « Psaume 23v1 », « Jean
+/// 3V16 », il est normalisé avant l'analyse, la référence
+/// affichée garde les deux-points.
 ReferenceVersetDemandee? analyserReferenceVerset(
   String question,
   List<String> nomsLivres, {
   String langue = 'fr',
 }) {
-  final mots = _motsQuestion(question);
+  final normalisee = question.replaceAllMapped(
+    RegExp(r'(\d)[vV](\d)'),
+    (m) => '${m[1]}:${m[2]}',
+  );
+  final mots = _motsQuestion(normalisee);
   if (mots.isEmpty) return null;
   var meilleurIndex = -1;
   var meilleureLongueur = 0;

@@ -12,7 +12,6 @@ import '../api.dart';
 import '../app_models.dart';
 import 'modeles_profil.dart' show afficherDate;
 import 'modeles_t14.dart';
-import 'modeles_t15.dart';
 import 'page_carte.dart';
 import 'palette.dart';
 import 'service_t14.dart';
@@ -232,14 +231,9 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
       email: detail.email,
       statutAdhesion: detail.statutAdhesion,
     );
-    final etat = switch (detail.statutAdhesion) {
-      'validee' => EtatCarte.validee,
-      'en_attente' => EtatCarte.enAttente,
-      _ => EtatCarte.verrouillee,
-    };
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => _PageCarteMembre(membre: membre, etat: etat),
+        builder: (_) => _PageCarteMembre(membre: membre),
       ),
     );
   }
@@ -649,9 +643,8 @@ class _SuspendreDialogState extends State<_SuspendreDialog> {
 /// Carte d'un membre, vue par le Bureau, correction de
 /// suivi 27 nov. 2026. Visuel seul, sans modification.
 class _PageCarteMembre extends StatelessWidget {
-  const _PageCarteMembre({required this.membre, required this.etat});
+  const _PageCarteMembre({required this.membre});
   final Member membre;
-  final EtatCarte etat;
 
   @override
   Widget build(BuildContext context) {
@@ -670,8 +663,6 @@ class _PageCarteMembre extends StatelessWidget {
           padding: const EdgeInsets.all(20),
           child: CartePremium(
             membre: membre,
-            etat: etat,
-            apercuDebloque: false,
           ),
         ),
       ),

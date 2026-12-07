@@ -2,12 +2,12 @@
 // Bloc photo en haut, grand avatar et Changer la photo,
 // champs modifiables avant Enregistrer : Nom, Établissement,
 // Fonction, Date de naissance, Téléphone, E-mail, Ville de
-// résidence, Pays de résidence. Toucher sur la carte ouvre
-// cette page avec Retour vers la carte. Le nom modifié se
-// répercute sur la carte, initiales comprises, comme
-// l'établissement. Données par l'API existante ; nom, e-mail
-// et ville n'ont aucune route serveur, ils restent sur
-// l'appareil, la page le dit.
+// résidence, Pays de résidence, Groupe sanguin. Toucher sur la
+// carte ouvre cette page avec Retour vers la carte. Le nom
+// modifié se répercute sur la carte, initiales comprises, comme
+// l'établissement. Données par l'API existante ; le groupe
+// sanguin passe par /moi/groupe-sanguin, comme le nom et la
+// ville par leurs routes.
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -60,6 +60,7 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
   String? _fonction;
   String? _etab;
   String? _pays;
+  String _groupeSanguin = '';
   DateTime? _naissance;
 
   @override
@@ -85,6 +86,7 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
     _fonction = m.fonction.isEmpty ? null : m.fonction;
     _naissance = m.dateNaissance;
     _pays = _service.pays.isEmpty ? null : _service.pays;
+    _groupeSanguin = _service.groupeSanguin;
     if (_service.etablissements.isEmpty) {
       _etabTexte.text = m.etab;
       _etab = null;
@@ -256,6 +258,7 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
         email: _email.text.trim(),
         ville: _ville.text.trim(),
         pays: _pays ?? '',
+        groupeSanguin: _groupeSanguin,
       ));
       if (!mounted) return;
       setState(() {});
@@ -434,6 +437,20 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
                 DropdownMenuItem(value: p, child: Text(p)),
             ],
             onChanged: (v) => setState(() => _pays = v),
+            decoration: _dec(),
+          ),
+        ),
+        _champ(
+          tr('Groupe sanguin'),
+          DropdownButtonFormField<String>(
+            value: _groupeSanguin,
+            items: [
+              DropdownMenuItem(
+                  value: '', child: Text(tr('Non renseigné'))),
+              for (final g in groupesSanguins)
+                DropdownMenuItem(value: g, child: Text(g)),
+            ],
+            onChanged: (v) => setState(() => _groupeSanguin = v ?? ''),
             decoration: _dec(),
           ),
         ),
