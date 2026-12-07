@@ -56,6 +56,7 @@ import { tauxChangePlausible } from './src/taux_paypal.js';
 import { validerMessageContact } from './src/contact.js';
 import { anniversaireReference, estAnniversaireAujourdhui, formaterDateIntegration } from './src/anniversaires.js';
 import { genererAttestationPdf, urlVerificationAttestation, etatAttestation, pageVerificationAttestationHtml } from './src/generer_attestation_pdf.js';
+import { normaliserMatricule, etatCarte, pageVerificationCarteHtml } from './src/verify_carte.js';
 import { genererXlsx, genererPdfExport } from './src/exports.js';
 import { DEFAULT_DESIGN_CONFIG, mergeDesignConfig, migPaletteDesign, validateDesignPatch } from './src/design.js';
 import { VERSION_CONFIG } from './src/config_version.js';
@@ -70,6 +71,7 @@ import { validerSuppressionPropreCompte, validerAnnulationSuppression, dateEffac
 import { purgerComptesEchus, effacerCompteDefinitivement } from './src/effacement_compte.js';
 import { validerSignatureAdmin, normaliserMatriculeSignature, decoderSignaturePng, LIMITE_SIGNATURE_OCTETS } from './src/signature_admin.js';
 import { nomCompletDeuxMots, nomCompletMajuscules, texteMajuscules, restaurerZeroIvoirien, normaliserPaysResidence } from './src/telephone_nom.js';
+import { normaliserGroupeSanguin } from './src/groupe_sanguin.js';
 import { correctionMembreSchema, correctionMembreAutorisee, correctionMembreDetails } from './src/correction_membre.js';
 import { lieuPays } from './src/pays_evenement.js';
 import { genererCertificatPdf } from './src/generer_certificat_pdf.js';
@@ -151,15 +153,20 @@ import {
   formaterMembreSuivi,
 } from './src/mur.js';
 
-// Chaîne de prière en direct, 21 nov. 2026, tranche 1 : aides
-// pures, sans accès base, testées sans serveur, comme les
-// stories et les témoignages.
+// Chaîne de prière 24 h, d'après la maquette validée par
+// Axel, 6 déc. 2026 : aides pures, sans accès base,
+// testées sans serveur, comme les stories et les
+// témoignages.
 import {
   NB_CRENEAUX,
+  VEILLES,
+  VEILLES_A_CONFIRMER,
   normaliserHeure,
   normaliserJour,
   jourPasse,
   validerEngagement,
+  validerRequete,
+  formaterRequetePublique,
   chaineComplete,
   compterCouverts,
 } from './src/chaine_priere.js';
@@ -3212,6 +3219,36 @@ app.get('/attestations/verification/:reference', async (req, reply) => {
     .send(pageVerificationAttestationHtml({ etat, attestation: row ?? null }));
 });
 
+// Vérification publique d'une carte de membre par QR, 6 déc. 2026 :
+// GET /verify/<matricule>, page blanche aux couleurs CP, lecture seule,
+// sans connexion. Le QR de la carte de membre et du badge de camp encode
+// cette adresse. La page ne montre que le nom, le matricule,
+// l'établissement et la photo du membre, jamais de donnée sensible.
+// L'état réel de la carte s'affiche : active, en attente ou non créée.
+// Un matricule inconnu ou mal formé donne « Carte non trouvée », 404.
+// Limite globale 120 par minute et par client, comme les autres routes.
+app.get('/verify/:matricule', async (req, reply) => {
+  const matricule = normaliserMatricule(req.params.matricule);
+  const membre = matricule ? (await q(
+    `SELECT m.id, m.nom_complet, m.matricule, m.photo_donnees, e.nom AS etablissement
+       FROM membres m LEFT JOIN etablissements e ON e.id = m.etablissement_id WHERE m.matricule = $1`,
+    [matricule],
+  )).rows[0] : null;
+  const confirme = membre ? (await q(
+    `SELECT id FROM paiements WHERE membre_id = $1 AND type = 'carte' AND statut = 'confirme' LIMIT 1`,
+    [membre.id],
+  )).rows[0] : null;
+  const enAttente = membre && !confirme ? (await q(
+    `SELECT id FROM paiements WHERE membre_id = $1 AND type = 'carte' AND statut = 'en_attente' LIMIT 1`,
+    [membre.id],
+  )).rows[0] : null;
+  const etat = etatCarte(membre ?? null, Boolean(confirme), Boolean(enAttente));
+  return reply
+    .status(etat === 'introuvable' ? 404 : 200)
+    .type('text/html; charset=utf-8')
+    .send(pageVerificationCarteHtml({ etat, membre: membre ?? null }));
+});
+
 
 // ───────────────────────── Planning des responsables, 2 nov. 2026,
 // tranche 4 des 7 propositions validées ─────────────────────────
@@ -4383,7 +4420,7 @@ async function entretenirRappelsCamp(membreId) {
 app.get('/moi', { preHandler: membreG }, async (req) => {
   const r = (
     await q(
-      `SELECT m.id, m.matricule, m.nom_complet, m.valide_jusqua, m.inscrit_le, m.annee_adhesion, m.statut_adhesion, m.pays_residence, m.ville, e.nom AS etablissement, m.photo_donnees AS photo, m.fonction AS fonction,
+      `SELECT m.id, m.matricule, m.nom_complet, m.valide_jusqua, m.inscrit_le, m.annee_adhesion, m.statut_adhesion, m.pays_residence, m.ville, m.groupe_sanguin, e.nom AS etablissement, m.photo_donnees AS photo, m.fonction AS fonction,
               to_char(m.date_naissance, 'YYYY-MM-DD') AS date_naissance, u.telephone AS telephone, u.email AS email, m.fuseau AS fuseau, m.fuseau_decalage_min AS fuseau_decalage_min, u.supprime_le AS supprime_le,
               (SELECT max(mois) FROM cotisations c WHERE c.membre_id = m.id) AS derniere_cotisation
        FROM membres m LEFT JOIN etablissements e ON e.id = m.etablissement_id LEFT JOIN utilisateurs u ON u.id = m.utilisateur_id WHERE m.id = $1`,
@@ -4555,6 +4592,18 @@ app.post('/moi/ville', { preHandler: membreG }, async (req) => {
   const b = z.object({ ville: z.string().trim().min(1).max(100) }).parse(req.body);
   await q('UPDATE membres SET ville = $2 WHERE id = $1', [req.user.mid, b.ville]);
   return { ok: true, ville: b.ville };
+});
+
+// Groupe sanguin du membre, 6 déc. 2026 : liste fermée des 8
+// groupes, ou vide pour effacer. Donnée de santé, gardée côté
+// serveur comme la ville, jamais exposée sur une page publique,
+// jamais dans les logs, jamais dans un QR.
+app.post('/moi/groupe-sanguin', { preHandler: membreG }, async (req) => {
+  const b = z.object({ groupe_sanguin: z.string().trim().max(3) }).parse(req.body);
+  const valeur = normaliserGroupeSanguin(b.groupe_sanguin);
+  if (valeur === null) throw httpError(400, 'Groupe sanguin invalide : choisissez un groupe dans la liste.');
+  await q('UPDATE membres SET groupe_sanguin = $2 WHERE id = $1', [req.user.mid, valeur === '' ? null : valeur]);
+  return { ok: true, groupe_sanguin: valeur };
 });
 
 // Changement d'e-mail avec vérification, T11, 26 nov. 2026 :
@@ -10297,7 +10346,7 @@ app.get('/stories', { preHandler: membreG }, async (req) => {
   const config = configR2();
   if (!config) return { stories: [], r2: false };
   const lignes = (await q(
-    `SELECT s.id, s.type, s.cle_r2, s.cree_le, s.expire_le, s.verset_texte, s.verset_reference,
+    `SELECT s.id, s.type, s.cle_r2, s.cree_le, s.expire_le, s.verset_texte, s.verset_reference, s.verset_integre,
             m.nom_complet AS auteur_nom, e.nom AS etablissement_nom
      FROM stories s
      LEFT JOIN membres m ON m.id = s.auteur_id
@@ -10375,12 +10424,17 @@ app.post('/stories', { preHandler: membreG }, async (req, reply) => {
   // jamais un gros fichier. Le flux est coupé dès le dépassement.
   let versetTexte = typeof req.query.verset_texte === 'string' ? req.query.verset_texte.trim() : null;
   let versetReference = typeof req.query.verset_reference === 'string' ? req.query.verset_reference.trim() : null;
+  // Verset déjà dans l'image, stories Verset seulement : le
+  // client l'envoie en '1', toute autre valeur vaut faux,
+  // jamais d'erreur pour un marqueur absent ou mal formé.
+  let versetIntegre = req.query.verset_integre === '1' || req.query.verset_integre === 'true';
   const max = type === 'photo' ? TAILLE_MAX_PHOTO_OCTETS : type === 'audio' ? TAILLE_MAX_AUDIO_OCTETS : TAILLE_MAX_VIDEO_OCTETS;
   let octets = null;
   for await (const partie of req.parts()) {
     if (partie.type === 'field') {
       if (partie.fieldname === 'verset_texte' && typeof partie.value === 'string') versetTexte = partie.value.trim();
       if (partie.fieldname === 'verset_reference' && typeof partie.value === 'string') versetReference = partie.value.trim();
+      if (partie.fieldname === 'verset_integre' && typeof partie.value === 'string') versetIntegre = partie.value === '1' || partie.value === 'true';
       continue;
     }
     if (partie.type !== 'file') continue;
@@ -10429,6 +10483,7 @@ app.post('/stories', { preHandler: membreG }, async (req, reply) => {
     expireLe,
     versetTexte,
     versetReference,
+    versetIntegre,
     octets,
   });
   if (refusEnregistrement) throw httpError(refusEnregistrement.statut, refusEnregistrement.message);
@@ -10446,7 +10501,7 @@ app.post('/stories', { preHandler: membreG }, async (req, reply) => {
   // deux lignes. Rien n'est envoyé vers R2 quand c'est un doublon.
   if (req.user.mid != null) {
     const recents = (await q(
-      `SELECT id, type, cle_r2, cree_le, expire_le, auteur_id, type_mime, taille_octets, verset_texte, verset_reference
+      `SELECT id, type, cle_r2, cree_le, expire_le, auteur_id, type_mime, taille_octets, verset_texte, verset_reference, verset_integre
        FROM stories WHERE auteur_id = $1 AND cree_le > now() - interval '60 seconds'
        ORDER BY cree_le DESC`,
       [req.user.mid],
@@ -10464,9 +10519,9 @@ app.post('/stories', { preHandler: membreG }, async (req, reply) => {
   }
   await envoyerObjetR2(config, cle, octets, mimeReel);
   const cree = (await q(
-    `INSERT INTO stories (auteur_id, etablissement_id, type, cle_r2, type_mime, taille_octets, expire_le, verset_texte, verset_reference)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id, type, cree_le, expire_le, verset_texte, verset_reference`,
-    [req.user.mid ?? null, etablissementId, type, cle, mimeReel, octets.length, expireLe, versetTexte, versetReference],
+    `INSERT INTO stories (auteur_id, etablissement_id, type, cle_r2, type_mime, taille_octets, expire_le, verset_texte, verset_reference, verset_integre)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id, type, cree_le, expire_le, verset_texte, verset_reference, verset_integre`,
+    [req.user.mid ?? null, etablissementId, type, cle, mimeReel, octets.length, expireLe, versetTexte, versetReference, versetIntegre],
   )).rows[0];
   return reply.code(201).send(formaterStoryPublique(
     { ...cree, auteur_nom: noms?.auteur_nom ?? '', etablissement_nom: noms?.etablissement_nom ?? '' },
@@ -11472,18 +11527,20 @@ app.delete('/mur/:id', { preHandler: membreG }, async (req) => {
 // créneau est pris ou quand le membre a déjà un créneau ce
 // jour-là. L'unicité en base protège aussi deux demandes en
 // même temps, le refus reste un 409.
-// ───────────────────────── Chaîne de prière en direct ─────────────────────────
-// Refonte d'après la maquette, 21 nov. 2026 : la page navigue
-// d'un jour à l'autre, la réservation est ouverte aujourd'hui
-// et les jours à venir, les jours passés sont en lecture
-// seule. Le jour demandé arrive en ?jour=AAAA-MM-JJ sur la
-// lecture, en corps sur l'engagement et la libération, il vaut
-// le jour courant quand il est absent. La réponse donne aussi
-// aujourd_hui, le jour courant côté serveur, pour que
-// l'application sache quel jour est passé. Le déplacement d'un
-// créneau vers un autre le même jour se fait en une seule
-// opération, deplacer vrai, pour ne jamais perdre son créneau
-// entre la libération et la reprise.
+// ───────────────────────── Chaîne de prière 24 h ─────────────────────────
+// Refonte d'après la maquette validée par Axel, 6 déc. 2026 :
+// cadran de 24 heures, 8 veilles de 3 heures, plusieurs
+// veilleurs par heure sous leur vrai nom, un membre peut
+// prendre plusieurs heures. Le jour demandé arrive en
+// ?jour=AAAA-MM-JJ sur la lecture, en corps sur l'engagement
+// et la libération, il vaut le jour courant quand il est
+// absent. La réponse donne aussi aujourd_hui, le jour
+// courant côté serveur, pour que l'application sache quel
+// jour est passé, les veilles et si l'appelant est
+// administrateur. Les requêtes d'intercession vivent sous
+// /chaine-priere/requetes, la réinitialisation sous
+// /chaine-priere/reinitialiser, réservée à l'administrateur.
+// Aucune lecture n'écrit en base.
 app.get('/chaine-priere', { preHandler: membreG }, async (req) => {
   const demande = typeof req.query.jour === 'string' ? req.query.jour : null;
   if (demande != null && normaliserJour(demande) == null) {
@@ -11495,15 +11552,15 @@ app.get('/chaine-priere', { preHandler: membreG }, async (req) => {
      FROM chaine_priere c
      LEFT JOIN membres m ON m.id = c.membre_id
      WHERE c.jour = $1::date
-     ORDER BY c.heure ASC`,
+     ORDER BY c.heure ASC, c.cree_le ASC`,
     [jour],
   )).rows;
   const aujourdHui = (await q(`SELECT CURRENT_DATE::text AS jour`)).rows[0]?.jour ?? null;
-  // Sécurité, 22 nov. 2026 : les identifiants des autres
-  // membres ne sortent plus, prénom seul pour leurs créneaux,
-  // nom complet seulement pour le créneau de l'appelant.
+  // Sécurité : les identifiants des autres membres ne
+  // sortent pas, nom complet seul pour leurs créneaux, le
+  // drapeau mien signale ceux de l'appelant.
   const creneaux = chaineComplete(lignes, req.user.mid ?? null);
-  return { jour, aujourd_hui: aujourdHui, creneaux, couverts: compterCouverts(creneaux), total: NB_CRENEAUX };
+  return { jour, aujourd_hui: aujourdHui, creneaux, couverts: compterCouverts(creneaux), total: NB_CRENEAUX, veilles: VEILLES, veilles_a_confirmer: VEILLES_A_CONFIRMER, admin: req.user.role === 'admin_general' };
 });
 
 app.post('/chaine-priere', { preHandler: membreG }, async (req, reply) => {
@@ -11515,25 +11572,16 @@ app.post('/chaine-priere', { preHandler: membreG }, async (req, reply) => {
   const jour = demande ?? (await q(`SELECT CURRENT_DATE::text AS jour`)).rows[0]?.jour;
   const aujourdHui = (await q(`SELECT CURRENT_DATE::text AS jour`)).rows[0]?.jour ?? null;
   if (jourPasse(jour, aujourdHui)) throw httpError(400, 'On ne peut pas réserver un jour passé.');
-  const deplacer = req.body.deplacer === true;
+  // Plusieurs veilleurs par heure, un membre peut prendre
+  // plusieurs heures : seul le doublon, même membre à la
+  // même heure, est refusé, en 409. L'unicité en base
+  // protège aussi deux demandes en même temps.
   const cree = await tx(async (c) => {
-    const pris = (await c.query(
-      `SELECT membre_id FROM chaine_priere WHERE jour = $1::date AND heure = $2`,
-      [jour, heure],
+    const deja = (await c.query(
+      `SELECT id FROM chaine_priere WHERE jour = $1::date AND heure = $2 AND membre_id = $3`,
+      [jour, heure, req.user.mid],
     )).rows[0];
-    if (pris) throw httpError(409, 'Ce créneau est déjà pris.');
-    if (deplacer) {
-      await c.query(
-        `DELETE FROM chaine_priere WHERE jour = $1::date AND membre_id = $2`,
-        [jour, req.user.mid],
-      );
-    } else {
-      const mien = (await c.query(
-        `SELECT heure FROM chaine_priere WHERE jour = $1::date AND membre_id = $2`,
-        [jour, req.user.mid],
-      )).rows[0];
-      if (mien) throw httpError(409, 'Tu as déjà un créneau ce jour-là.');
-    }
+    if (deja) throw httpError(409, 'Tu es déjà inscrit à cette heure.');
     try {
       return (await c.query(
         `INSERT INTO chaine_priere (membre_id, jour, heure) VALUES ($1, $2::date, $3)
@@ -11541,14 +11589,14 @@ app.post('/chaine-priere', { preHandler: membreG }, async (req, reply) => {
         [req.user.mid, jour, heure],
       )).rows[0];
     } catch (e) {
-      if (e?.code === '23505') throw httpError(409, 'Ce créneau est déjà pris.');
+      if (e?.code === '23505') throw httpError(409, 'Tu es déjà inscrit à cette heure.');
       throw e;
     }
   });
   const nom = (await q(`SELECT nom_complet FROM membres WHERE id = $1`, [req.user.mid])).rows[0];
   return reply.code(201).send({
     jour: cree.jour instanceof Date ? cree.jour.toISOString().slice(0, 10) : String(cree.jour).slice(0, 10),
-    creneau: { heure: cree.heure, membre_id: cree.membre_id, prenom: nom?.nom_complet?.split(/\s+/)[0] ?? '', nom_complet: nom?.nom_complet ?? '' },
+    creneau: { heure: cree.heure, nom: nom?.nom_complet ?? '', mien: true },
   });
 });
 
@@ -11558,15 +11606,69 @@ app.delete('/chaine-priere', { preHandler: membreG }, async (req) => {
   if (demande != null && normaliserJour(demande) == null) {
     throw httpError(400, 'Jour invalide : un jour AAAA-MM-JJ.');
   }
+  const heure = normaliserHeure(req.body?.heure);
+  if (heure == null) throw httpError(400, 'Créneau invalide : une heure de 0 à 23.');
   const jour = demande ?? (await q(`SELECT CURRENT_DATE::text AS jour`)).rows[0]?.jour;
   const aujourdHui = (await q(`SELECT CURRENT_DATE::text AS jour`)).rows[0]?.jour ?? null;
   if (jourPasse(jour, aujourdHui)) throw httpError(400, 'On ne peut pas libérer un jour passé.');
   const supprime = (await q(
-    `DELETE FROM chaine_priere WHERE jour = $1::date AND membre_id = $2 RETURNING heure`,
-    [jour, req.user.mid],
+    `DELETE FROM chaine_priere WHERE jour = $1::date AND heure = $2 AND membre_id = $3 RETURNING heure`,
+    [jour, heure, req.user.mid],
   )).rows[0];
-  if (!supprime) throw httpError(404, 'Tu n’as pas de créneau ce jour-là.');
+  if (!supprime) throw httpError(404, 'Tu n’es pas inscrit à cette heure.');
   return { ok: true, heure: supprime.heure, jour };
+});
+
+// Mur public des requêtes d'intercession, 6 déc. 2026 :
+// la chaîne est publique, chaque membre y dépose un sujet
+// pour être assisté en prière par la communauté. Distinct
+// des sujets de prière privés, e-mail seulement, jamais
+// listés ni stockés ici. Le nom affiché vient de la fiche
+// du membre connecté, jamais du corps de la demande.
+app.get('/chaine-priere/requetes', { preHandler: membreG }, async (req) => {
+  const lignes = (await q(
+    `SELECT r.id, r.membre_id, r.sujet, r.heure, r.cree_le, m.nom_complet
+     FROM chaine_priere_requetes r
+     LEFT JOIN membres m ON m.id = r.membre_id
+     ORDER BY r.cree_le DESC`,
+  )).rows;
+  return { requetes: lignes.map((l) => formaterRequetePublique(l, req.user.mid ?? null)) };
+});
+
+app.post('/chaine-priere/requetes', { preHandler: membreG }, async (req, reply) => {
+  if (!req.user.mid) throw httpError(403, 'Il faut une fiche membre pour déposer une requête.');
+  const refus = validerRequete(req.body ?? {});
+  if (refus) throw httpError(refus.statut, refus.message);
+  const heure = normaliserHeure(req.body.heure);
+  const sujet = req.body.sujet.trim();
+  const cree = (await q(
+    `INSERT INTO chaine_priere_requetes (membre_id, sujet, heure) VALUES ($1, $2, $3)
+     RETURNING id, membre_id, sujet, heure, cree_le`,
+    [req.user.mid, sujet, heure],
+  )).rows[0];
+  const nom = (await q(`SELECT nom_complet FROM membres WHERE id = $1`, [req.user.mid])).rows[0];
+  return reply.code(201).send({ requete: formaterRequetePublique({ ...cree, nom_complet: nom?.nom_complet ?? '' }, req.user.mid) });
+});
+
+app.delete('/chaine-priere/requetes/:id', { preHandler: membreG }, async (req) => {
+  const supprime = (await q(
+    `DELETE FROM chaine_priere_requetes
+     WHERE id = $1 AND (membre_id = $2 OR $3 = true)
+     RETURNING id`,
+    [req.params.id, req.user.mid ?? null, req.user.role === 'admin_general'],
+  )).rows[0];
+  if (!supprime) throw httpError(404, 'Requête introuvable.');
+  return { ok: true, id: supprime.id };
+});
+
+// Réinitialisation de la chaîne, 6 déc. 2026 : efface
+// toutes les inscriptions et toutes les requêtes publiées.
+// Réservée à l'administrateur général, garde adminG, sans
+// exception.
+app.post('/chaine-priere/reinitialiser', { preHandler: adminG }, async () => {
+  const inscriptions = (await q(`DELETE FROM chaine_priere RETURNING id`)).rows.length;
+  const requetes = (await q(`DELETE FROM chaine_priere_requetes RETURNING id`)).rows.length;
+  return { ok: true, inscriptions_supprimees: inscriptions, requetes_supprimees: requetes };
 });
 
 // ───────────────────────── Programme du camp et cellules ─────────────────────────
@@ -14969,6 +15071,12 @@ try {
 try {
   await q(`ALTER TABLE membres ADD COLUMN IF NOT EXISTS ville text`);
 } catch (e) { app.log.warn({ err: e, migration: 'ALTER TABLE membres ADD COLUMN IF NOT EXISTS ville' }, 'Échec de migration — poursuite du démarrage'); }
+// Groupe sanguin du membre, 6 déc. 2026 : colonne créée au
+// démarrage, sans toucher à schema.sql. Donnée de santé,
+// jamais exposée sur une page publique, jamais dans les logs.
+try {
+  await q(`ALTER TABLE membres ADD COLUMN IF NOT EXISTS groupe_sanguin text`);
+} catch (e) { app.log.warn({ err: e, migration: 'ALTER TABLE membres ADD COLUMN IF NOT EXISTS groupe_sanguin' }, 'Échec de migration — poursuite du démarrage'); }
 // Catégorie des livres, T11, 26 nov. 2026 : colonne créée au
 // démarrage, sans toucher à schema.sql, les livres existants
 // passent en « À classer ».
@@ -15410,6 +15518,7 @@ try {
   await q(`ALTER TABLE stories ADD CONSTRAINT stories_type_check CHECK (type IN ('photo', 'video', 'audio'))`);
   await q(`ALTER TABLE stories ADD COLUMN IF NOT EXISTS verset_texte text`);
   await q(`ALTER TABLE stories ADD COLUMN IF NOT EXISTS verset_reference text`);
+  await q(`ALTER TABLE stories ADD COLUMN IF NOT EXISTS verset_integre boolean NOT NULL DEFAULT false`);
   await q(`CREATE TABLE IF NOT EXISTS prieres_story (
     story_id uuid NOT NULL,
     membre_id uuid NOT NULL,
@@ -15492,13 +15601,14 @@ try {
   await q(`CREATE INDEX IF NOT EXISTS ix_mur_publication_photos_pub ON mur_publication_photos (publication_id, ordre)`);
 } catch (e) { app.log.warn({ err: e, migration: 'CREATE TABLE IF NOT EXISTS mur_publication_photos' }, 'Échec de migration — poursuite du démarrage'); }
 
-// Chaîne de prière en direct, 21 nov. 2026, tranche 1 : un
-// créneau par heure du jour courant, un membre par créneau,
-// un créneau par membre et par jour. Le jour est CURRENT_DATE
-// côté serveur, même convention que les rapports et les
-// cotisations. Deux unicités en base, pour que deux demandes
-// en même temps ne prennent jamais le même créneau : une par
-// (jour, heure), une par (jour, membre).
+// Chaîne de prière 24 h, 6 déc. 2026, d'après la maquette
+// validée par Axel : plusieurs veilleurs par heure sous
+// leur vrai nom, un membre peut prendre plusieurs heures.
+// Le jour est CURRENT_DATE côté serveur, même convention
+// que les rapports et les cotisations. Une seule unicité
+// en base, par (jour, heure, membre), pour que deux
+// demandes en même temps n'inscrivent jamais deux fois le
+// même membre à la même heure.
 try {
   await q(`CREATE TABLE IF NOT EXISTS chaine_priere (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -15506,11 +15616,45 @@ try {
     jour date NOT NULL DEFAULT CURRENT_DATE,
     heure integer NOT NULL CHECK (heure >= 0 AND heure <= 23),
     cree_le timestamptz NOT NULL DEFAULT now(),
-    CONSTRAINT uq_chaine_priere_jour_heure UNIQUE (jour, heure),
-    CONSTRAINT uq_chaine_priere_jour_membre UNIQUE (jour, membre_id)
+    CONSTRAINT uq_chaine_priere_jour_heure_membre UNIQUE (jour, heure, membre_id)
   )`);
   await q(`CREATE INDEX IF NOT EXISTS ix_chaine_priere_jour ON chaine_priere (jour, heure)`);
 } catch (e) { app.log.warn({ err: e, migration: 'CREATE TABLE IF NOT EXISTS chaine_priere' }, 'Échec de migration — poursuite du démarrage'); }
+
+// Migration du modèle, 6 déc. 2026 : les anciennes
+// unicités (jour, heure) et (jour, membre) interdisaient
+// plusieurs veilleurs par heure et plusieurs heures par
+// membre. Elles sont retirées, l'unicité (jour, heure,
+// membre) les remplace. Aucune vue ne dépend de ces
+// contraintes, seules les colonnes restent, inchangées.
+try {
+  await q(`DO $$ BEGIN
+    IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_chaine_priere_jour_heure') THEN
+      ALTER TABLE chaine_priere DROP CONSTRAINT uq_chaine_priere_jour_heure;
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_chaine_priere_jour_membre') THEN
+      ALTER TABLE chaine_priere DROP CONSTRAINT uq_chaine_priere_jour_membre;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_chaine_priere_jour_heure_membre') THEN
+      ALTER TABLE chaine_priere ADD CONSTRAINT uq_chaine_priere_jour_heure_membre UNIQUE (jour, heure, membre_id);
+    END IF;
+  END $$`);
+} catch (e) { app.log.warn({ err: e, migration: 'chaine_priere uq_chaine_priere_jour_heure_membre' }, 'Échec de migration — poursuite du démarrage'); }
+
+// Requêtes d'intercession de la chaîne, 6 déc. 2026 : mur
+// public, un sujet par requête, une heure de prière
+// souhaitée, l'auteur est le membre connecté. Effacées
+// avec le membre, et par la réinitialisation de la chaîne.
+try {
+  await q(`CREATE TABLE IF NOT EXISTS chaine_priere_requetes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    membre_id uuid NOT NULL REFERENCES membres(id) ON DELETE CASCADE,
+    sujet text NOT NULL CHECK (char_length(sujet) <= 500),
+    heure integer NOT NULL CHECK (heure >= 0 AND heure <= 23),
+    cree_le timestamptz NOT NULL DEFAULT now()
+  )`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_chaine_priere_requetes_cree ON chaine_priere_requetes (cree_le DESC)`);
+} catch (e) { app.log.warn({ err: e, migration: 'CREATE TABLE IF NOT EXISTS chaine_priere_requetes' }, 'Échec de migration — poursuite du démarrage'); }
 
 // Programme du camp et cellules, 21 nov. 2026 : le
 // chronogramme est lié à l'événement, jour par jour, une
