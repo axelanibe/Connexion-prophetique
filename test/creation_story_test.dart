@@ -1073,17 +1073,21 @@ class _FauxServiceBibleMeditation implements ServiceBible {
   Future<void> ecouterVerset(String lang, BibleVerseRef ref) async {}
 
   @override
-  Future<void> ecouterChapitre(String lang, int livre, int chapitre) async {}
+  Future<void> ecouterChapitre(String lang, int livre, int chapitre,
+      {void Function(int verset)? onVersetLu}) async {}
 
   // Audio Hénoch, ajoutés par le lot audio, 6 déc. 2026 :
   // faux sans audio, le faux ne lit rien.
   @override
   Future<bool> ecouterChapitreAudio(String lang, int livre, int chapitre,
-          {void Function()? onTermine}) async =>
+          {void Function()? onTermine,
+          void Function(Duration position, Duration duree)?
+              onProgression}) async =>
       false;
 
   @override
-  Future<void> ecouterTextes(String lang, List<String> textes) async {}
+  Future<void> ecouterTextes(String lang, List<String> textes,
+      {void Function(int verset)? onVersetLu}) async {}
 
   @override
   Future<bool> chapitreTelecharge(String lang, int livre, int chapitre) async =>

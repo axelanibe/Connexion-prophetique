@@ -21,6 +21,11 @@ class _FauxServiceBible implements ServiceBible {
   bool favoriBascule = false;
   bool surlignageBascule = false;
   String? noteEnregistree;
+  // Lecture audio, 6 déc. 2026 : suivi de l'enchaînement.
+  bool audioProOk = true;
+  bool terminerAudioPro = false;
+  int appelsAudioPro = 0;
+  bool ecouteVoixAppelee = false;
 
   List<BibleBook> get _livres => [
         for (var i = 0; i < 66; i++)
@@ -119,15 +124,24 @@ class _FauxServiceBible implements ServiceBible {
   Future<void> ecouterVerset(String lang, BibleVerseRef ref) async {}
 
   @override
-  Future<void> ecouterChapitre(String lang, int livre, int chapitre) async {}
+  Future<void> ecouterChapitre(String lang, int livre, int chapitre,
+      {void Function(int verset)? onVersetLu}) async {
+    ecouteVoixAppelee = true;
+  }
 
   @override
   Future<bool> ecouterChapitreAudio(String lang, int livre, int chapitre,
-          {void Function()? onTermine}) async =>
-      false;
+      {void Function()? onTermine,
+      void Function(Duration position, Duration duree)?
+          onProgression}) async {
+    appelsAudioPro++;
+    if (terminerAudioPro && appelsAudioPro == 1) onTermine?.call();
+    return audioProOk;
+  }
 
   @override
-  Future<void> ecouterTextes(String lang, List<String> textes) async {}
+  Future<void> ecouterTextes(String lang, List<String> textes,
+      {void Function(int verset)? onVersetLu}) async {}
 
   @override
   Future<bool> chapitreTelecharge(
@@ -315,7 +329,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Livre test 1 2'), findsOneWidget);
     expect(find.byKey(const ValueKey('verset_1')), findsOneWidget);
-    await tester.tap(find.byIcon(LucideIcons.chevronLeft));
+    // Retour en-tête (IconButton), pas le Précédent de navigation, 6 déc. 2026.
+    await tester.tap(find.ancestor(
+        of: find.byIcon(LucideIcons.chevronLeft),
+        matching: find.byType(IconButton)));
     await tester.pumpAndSettle();
     await tester.drag(find.byType(ListView), const Offset(0, -400));
     await tester.pumpAndSettle();
@@ -339,5 +356,80 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Livre test 1'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
+  });
+
+  testWidgets('Lecture : Précédent et Suivant avec bornes', (tester) async {
+    await _ouvrirBible(tester);
+    await tester.tap(find.text('Ancien Testament'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Livre test 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Livre test 1 1'), findsOneWidget);
+    expect(find.text('Chapitre 1 sur 2'), findsOneWidget);
+    // Précédent désactivé au premier chapitre : rien ne change.
+    await tester.tap(find.text('Précédent'));
+    await tester.pumpAndSettle();
+    expect(find.text('Livre test 1 1'), findsOneWidget);
+    await tester.tap(find.text('Suivant'));
+    await tester.pumpAndSettle();
+    expect(find.text('Livre test 1 2'), findsOneWidget);
+    expect(find.text('Chapitre 2 sur 2'), findsOneWidget);
+    // Suivant désactivé au dernier chapitre : rien ne change.
+    await tester.tap(find.text('Suivant'));
+    await tester.pumpAndSettle();
+    expect(find.text('Livre test 1 2'), findsOneWidget);
+    await tester.tap(find.text('Précédent'));
+    await tester.pumpAndSettle();
+    expect(find.text('Livre test 1 1'), findsOneWidget);
+  });
+
+  testWidgets('Lecture : sélecteur Audio pro et Voix du téléphone',
+      (tester) async {
+    final service = _FauxServiceBible();
+    await _ouvrirBible(tester, service: service);
+    await tester.tap(find.text('Ancien Testament'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Livre test 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Audio pro'), findsOneWidget);
+    expect(find.text('Voix du téléphone'), findsOneWidget);
+    // Défaut Audio pro : Écouter passe par l'audio pro.
+    await tester.tap(find.text('Écouter'));
+    await tester.pumpAndSettle();
+    expect(service.appelsAudioPro, 1);
+    expect(service.ecouteVoixAppelee, isFalse);
+    expect(find.text('Arrêter'), findsOneWidget);
+    // Changement de mode désactivé pendant la lecture.
+    await tester.tap(find.text('Arrêter'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Voix du téléphone'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Écouter'));
+    await tester.pumpAndSettle();
+    expect(service.ecouteVoixAppelee, isTrue);
+  });
+
+  testWidgets('Lecture : enchaînement avance et garde Arrêter',
+      (tester) async {
+    final service = _FauxServiceBible()..terminerAudioPro = true;
+    await _ouvrirBible(tester, service: service);
+    await tester.tap(find.text('Ancien Testament'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Livre test 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Écouter'));
+    await tester.pumpAndSettle();
+    // Chaîne : chapitre 2 ouvert, lecture toujours en cours.
+    expect(find.text('Livre test 1 2'), findsOneWidget);
+    expect(find.text('Chapitre 2 sur 2'), findsOneWidget);
+    expect(find.text('Arrêter'), findsOneWidget);
+    expect(find.text('Écouter'), findsNothing);
+    expect(service.appelsAudioPro, 2);
   });
 }

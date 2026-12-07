@@ -89,15 +89,19 @@ class _FauxServiceBible implements ServiceBible {
 
   @override
   Future<void> ecouterChapitre(
-          String lang, int livre, int chapitre) async {}
+          String lang, int livre, int chapitre,
+          {void Function(int verset)? onVersetLu}) async {}
 
   @override
   Future<bool> ecouterChapitreAudio(String lang, int livre, int chapitre,
-          {void Function()? onTermine}) async =>
+          {void Function()? onTermine,
+          void Function(Duration position, Duration duree)?
+              onProgression}) async =>
       false;
 
   @override
-  Future<void> ecouterTextes(String lang, List<String> textes) async {}
+  Future<void> ecouterTextes(String lang, List<String> textes,
+      {void Function(int verset)? onVersetLu}) async {}
 
   @override
   Future<bool> chapitreTelecharge(

@@ -93,15 +93,19 @@ class _FauxServiceBible implements ServiceBible {
   Future<void> ecouterVerset(String lang, BibleVerseRef ref) async {}
 
   @override
-  Future<void> ecouterChapitre(String lang, int livre, int chapitre) async {}
+  Future<void> ecouterChapitre(String lang, int livre, int chapitre,
+      {void Function(int verset)? onVersetLu}) async {}
 
   @override
   Future<bool> ecouterChapitreAudio(String lang, int livre, int chapitre,
-          {void Function()? onTermine}) async =>
+          {void Function()? onTermine,
+          void Function(Duration position, Duration duree)?
+              onProgression}) async =>
       false;
 
   @override
-  Future<void> ecouterTextes(String lang, List<String> textes) async {}
+  Future<void> ecouterTextes(String lang, List<String> textes,
+      {void Function(int verset)? onVersetLu}) async {}
 
   @override
   Future<bool> chapitreTelecharge(
@@ -163,6 +167,35 @@ void main() {
   test('Audio : identifiant de chapitre téléchargé', () {
     expect(idChapitreAudio('fr', 0, 1), 'bible_fr_0_1');
     expect(idChapitreAudio('en', 65, 22), 'bible_en_65_22');
+  });
+
+  test('Audio : verset estimé depuis la progression', () {
+    expect(versetEstimeAudio(Duration.zero, const Duration(seconds: 60), 10),
+        1);
+    expect(
+        versetEstimeAudio(
+            const Duration(seconds: 30), const Duration(seconds: 60), 10),
+        6);
+    expect(
+        versetEstimeAudio(
+            const Duration(seconds: 59), const Duration(seconds: 60), 10),
+        10);
+    expect(
+        versetEstimeAudio(
+            const Duration(seconds: 60), const Duration(seconds: 60), 10),
+        10);
+    expect(
+        versetEstimeAudio(
+            const Duration(seconds: 120), const Duration(seconds: 60), 10),
+        10);
+    expect(
+        versetEstimeAudio(
+            const Duration(seconds: 10), Duration.zero, 10),
+        0);
+    expect(
+        versetEstimeAudio(
+            const Duration(seconds: 10), const Duration(seconds: 60), 0),
+        0);
   });
 
   test('Hénoch : 5 livres, 25 chapitres, 995 versets', () {
