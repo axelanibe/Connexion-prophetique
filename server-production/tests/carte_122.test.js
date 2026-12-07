@@ -170,6 +170,9 @@ test('carte 122 : l’envoi est accroché à notifierPaiementValide, un seul poi
 });
 
 test('carte 122 : la carte est visible sur la nouvelle page Carte', () => {
-  assert.ok(pageCarte.includes('QrImageView(data: m.matricule'), 'QR de la carte sur le matricule seul');
-  assert.ok(pageCarte.includes('Membre depuis'), 'Membre depuis sur la carte');
+  // Maquette validée par Axel le 6 déc. 2026 : le QR du verso
+  // encode l'adresse de vérification, pas le matricule seul.
+  assert.ok(pageCarte.includes('adresseVerificationCarte(m.matricule)'), 'QR de la carte sur l’adresse de vérification');
+  assert.ok(pageCarte.includes('QrImageView('), 'QR affiché au verso de la carte');
+  assert.ok(pageCarte.includes('GROUPE SANGUIN'), 'Groupe sanguin au verso de la carte');
 });

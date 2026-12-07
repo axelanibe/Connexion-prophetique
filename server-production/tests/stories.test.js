@@ -193,6 +193,11 @@ test('validerEnregistrementStory : dossier bon, refus clairs sinon', () => {
   assert.equal(validerEnregistrementStory({ ...bon, etablissementId: 123 }).statut, 400);
   assert.equal(validerEnregistrementStory({ ...bon, expireLe: new Date(Date.now() - 1000) }).statut, 400);
   assert.equal(validerEnregistrementStory({ ...bon, expireLe: 'demain' }).statut, 400);
+  // Marqueur verset intégré, 6 déc. 2026 : vrai pour les
+  // stories Verset, faux ou absent sinon, jamais autre chose.
+  assert.equal(validerEnregistrementStory({ ...bon, versetIntegre: true }), null);
+  assert.equal(validerEnregistrementStory({ ...bon, versetIntegre: false }), null);
+  assert.equal(validerEnregistrementStory({ ...bon, versetIntegre: 'oui' }).statut, 400);
 });
 
 // ── Dédoublonnage, réécriture 22 nov. 2026 ───────────────
@@ -277,6 +282,7 @@ test('formaterStoryPublique : seulement l’adresse signée, jamais la clé R2',
     etablissement_nom: 'Céleste',
     verset_texte: null,
     verset_reference: null,
+    verset_integre: false,
     cree_le: '2026-11-17T12:00:00.000Z',
     expire_le: '2026-11-18T12:00:00.000Z',
   });
@@ -491,10 +497,14 @@ test('formaterStoryPublique : verset présent ou null, jamais la clé R2', () =>
   const forme = formaterStoryPublique(ligne, 'https://exemple/abc?sig=1');
   assert.equal(forme.verset_texte, 'Parole.');
   assert.equal(forme.verset_reference, 'Jean 3, 16');
+  assert.equal(forme.verset_integre, false);
   assert.equal('cle_r2' in forme, false);
   const sansVerset = formaterStoryPublique({ ...ligne, verset_texte: undefined, verset_reference: undefined }, 'https://exemple/abc?sig=1');
   assert.equal(sansVerset.verset_texte, null);
   assert.equal(sansVerset.verset_reference, null);
+  // Story Verset : le verset est dans l'image.
+  const integree = formaterStoryPublique({ ...ligne, verset_integre: true }, 'https://exemple/abc?sig=1');
+  assert.equal(integree.verset_integre, true);
 });
 
 // ── Réponse audio de prière, 28 nov. 2026 ────────────────────

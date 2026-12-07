@@ -1,6 +1,8 @@
-// Tests de la chaîne de prière en direct, 21 nov. 2026,
-// tranche 1 : 24 créneaux d'une heure, un membre par créneau,
-// un créneau par membre et par jour.
+// Tests de la chaîne de prière 24 h, d'après la maquette
+// validée par Axel, 6 déc. 2026 : 24 créneaux d'une heure,
+// 8 veilles de 3 heures, plusieurs veilleurs par heure
+// sous leur vrai nom, mur public de requêtes, export
+// WhatsApp.
 //
 // Partie pure seulement : elle teste les aides de
 // src/chaine_priere.js sans serveur ni base, et tourne ici. La
@@ -18,16 +20,24 @@ import {
   NB_CRENEAUX,
   HEURE_MIN,
   HEURE_MAX,
+  SUJET_REQUETE_MAX,
+  VEILLES,
+  VEILLES_A_CONFIRMER,
+  veilleDeHeure,
+  libelleCreneau,
   heureValide,
   normaliserHeure,
   jourValide,
   normaliserJour,
   jourPasse,
   validerEngagement,
-  prenomDepuisNomComplet,
-  formaterCreneauPublic,
+  validerRequete,
+  formaterVeilleurPublic,
   chaineComplete,
   compterCouverts,
+  mesHeuresChaine,
+  formaterRequetePublique,
+  texteExportWhatsApp,
 } from '../src/chaine_priere.js';
 
 // ── Constantes ───────────────────────────────────────────────
@@ -35,6 +45,41 @@ test('constantes : 24 créneaux, heures 0 à 23', () => {
   assert.equal(NB_CRENEAUX, 24);
   assert.equal(HEURE_MIN, 0);
   assert.equal(HEURE_MAX, 23);
+  assert.equal(SUJET_REQUETE_MAX, 500);
+});
+
+// ── Veilles ──────────────────────────────────────────────────
+test('veilles : 8 veilles de 3 heures, à confirmer', () => {
+  assert.equal(VEILLES.length, 8);
+  assert.equal(VEILLES_A_CONFIRMER, true);
+  assert.deepEqual(VEILLES.map((v) => v.debut), [0, 3, 6, 9, 12, 15, 18, 21]);
+  assert.deepEqual(VEILLES.map((v) => v.nom), [
+    'Minuit',
+    'Matin Profond',
+    'Aube Prophétique',
+    'Matinée',
+    'Midi',
+    'Après-midi',
+    'Soir',
+    'Nuit',
+  ]);
+  for (const v of VEILLES) assert.equal(typeof v.theme, 'string');
+});
+
+test('veilleDeHeure : chaque heure dans sa veille', () => {
+  assert.equal(veilleDeHeure(0).nom, 'Minuit');
+  assert.equal(veilleDeHeure(2).nom, 'Minuit');
+  assert.equal(veilleDeHeure(3).nom, 'Matin Profond');
+  assert.equal(veilleDeHeure(8).nom, 'Aube Prophétique');
+  assert.equal(veilleDeHeure(12).nom, 'Midi');
+  assert.equal(veilleDeHeure(21).nom, 'Nuit');
+  assert.equal(veilleDeHeure(23).nom, 'Nuit');
+});
+
+test('libelleCreneau : 8h à 9h, 23h à 0h', () => {
+  assert.equal(libelleCreneau(8), '8h à 9h');
+  assert.equal(libelleCreneau(0), '0h à 1h');
+  assert.equal(libelleCreneau(23), '23h à 0h');
 });
 
 // ── Heure valide ─────────────────────────────────────────────
@@ -105,6 +150,33 @@ test('validerEngagement : null quand l heure est bonne, 400 sinon', () => {
   );
 });
 
+// ── Validation de requête ────────────────────────────────────
+test('validerRequete : sujet et heure, 400 sinon', () => {
+  assert.equal(validerRequete({ sujet: 'Prier pour ma famille', heure: 8 }), null);
+  assert.equal(validerRequete({ sujet: '  Prier  ', heure: '8' }), null);
+  assert.deepEqual(
+    validerRequete({ sujet: '', heure: 8 }),
+    { statut: 400, message: 'Écrivez votre sujet de prière.' },
+  );
+  assert.deepEqual(
+    validerRequete({ sujet: '   ', heure: 8 }),
+    { statut: 400, message: 'Écrivez votre sujet de prière.' },
+  );
+  assert.deepEqual(
+    validerRequete({ sujet: 'x'.repeat(501), heure: 8 }),
+    { statut: 400, message: 'Sujet trop long : 500 caractères au plus.' },
+  );
+  assert.equal(validerRequete({ sujet: 'x'.repeat(500), heure: 8 }), null);
+  assert.deepEqual(
+    validerRequete({ sujet: 'Prier', heure: 24 }),
+    { statut: 400, message: 'Créneau invalide : une heure de 0 à 23.' },
+  );
+  assert.deepEqual(
+    validerRequete({ heure: 8 }),
+    { statut: 400, message: 'Écrivez votre sujet de prière.' },
+  );
+});
+
 // ── Jour ─────────────────────────────────────────────────────
 test('jourValide : AAAA-MM-JJ réel seulement', () => {
   assert.equal(jourValide('2026-11-21'), true);
@@ -138,79 +210,69 @@ test('jourPasse : avant aujourd hui seulement', () => {
   assert.equal(jourPasse('2025-12-31', '2026-01-01'), true);
 });
 
-// ── Prénom ───────────────────────────────────────────────────
-test('prenomDepuisNomComplet : premier mot, vide quand le nom est vide', () => {
-  assert.equal(prenomDepuisNomComplet('ANIBE Axel'), 'ANIBE');
-  assert.equal(prenomDepuisNomComplet('Marie'), 'Marie');
-  assert.equal(prenomDepuisNomComplet('  Marie Koffi  '), 'Marie');
-  assert.equal(prenomDepuisNomComplet(''), '');
-  assert.equal(prenomDepuisNomComplet('   '), '');
-  assert.equal(prenomDepuisNomComplet(null), '');
-  assert.equal(prenomDepuisNomComplet(undefined), '');
-});
-
-// ── Forme publique ───────────────────────────────────────────
-test('formaterCreneauPublic : prénom seul pour les autres, nom complet pour le mien', () => {
+// ── Forme publique d'un veilleur ─────────────────────────────
+test('formaterVeilleurPublic : nom complet, mien seulement pour l appelant', () => {
   assert.deepEqual(
-    formaterCreneauPublic({ heure: 8, membre_id: 'm1', nom_complet: 'KOFFI Marie' }),
-    { heure: 8, membre_id: null, prenom: 'KOFFI' },
+    formaterVeilleurPublic({ heure: 8, membre_id: 'm1', nom_complet: 'KOFFI Marie' }),
+    { nom: 'KOFFI Marie', mien: false },
   );
   assert.deepEqual(
-    formaterCreneauPublic({ heure: 3, membre_id: 'm2', nom_complet: '' }),
-    { heure: 3, membre_id: null, prenom: '' },
+    formaterVeilleurPublic({ heure: 8, membre_id: 'm1', nom_complet: 'KOFFI Marie' }, 'm1'),
+    { nom: 'KOFFI Marie', mien: true },
   );
   assert.deepEqual(
-    formaterCreneauPublic({ heure: 5, membre_id: 'm3' }),
-    { heure: 5, membre_id: null, prenom: '' },
+    formaterVeilleurPublic({ heure: 8, membre_id: 'm1', nom_complet: 'KOFFI Marie' }, 'm2'),
+    { nom: 'KOFFI Marie', mien: false },
   );
-  const public_ = formaterCreneauPublic({ heure: 8, membre_id: 'm1', nom_complet: 'KOFFI Marie' });
-  assert.equal('nom_complet' in public_, false);
-  assert.deepEqual(
-    formaterCreneauPublic({ heure: 8, membre_id: 'm1', nom_complet: 'KOFFI Marie' }, 'm1'),
-    { heure: 8, membre_id: 'm1', prenom: 'KOFFI', nom_complet: 'KOFFI Marie' },
-  );
+  const public_ = formaterVeilleurPublic({ heure: 8, membre_id: 'm1', nom_complet: 'KOFFI Marie' });
+  assert.equal('membre_id' in public_, false);
 });
 
 // ── Chaîne complète ──────────────────────────────────────────
 test('chaineComplete : 24 créneaux dans l ordre, libres par défaut', () => {
   const chaine = chaineComplete([]);
   assert.equal(chaine.length, 24);
-  assert.deepEqual(chaine[0], { heure: 0, membre_id: null, prenom: '' });
-  assert.deepEqual(chaine[23], { heure: 23, membre_id: null, prenom: '' });
+  assert.deepEqual(chaine[0], { heure: 0, veilleurs: [] });
+  assert.deepEqual(chaine[23], { heure: 23, veilleurs: [] });
   for (let h = 0; h < 24; h += 1) assert.equal(chaine[h].heure, h);
 });
 
-test('chaineComplete : créneaux pris à leur place, le reste libre', () => {
+test('chaineComplete : plusieurs veilleurs par heure, noms complets', () => {
   const chaine = chaineComplete([
     { heure: 8, membre_id: 'm1', nom_complet: 'KOFFI Marie' },
-    { heure: 20, membre_id: 'm2', nom_complet: 'ANIBE Axel' },
+    { heure: 8, membre_id: 'm2', nom_complet: 'ANIBE Axel' },
+    { heure: 20, membre_id: 'm3', nom_complet: 'DIALLO Awa' },
   ]);
   assert.equal(chaine.length, 24);
-  assert.deepEqual(chaine[8], { heure: 8, membre_id: null, prenom: 'KOFFI' });
-  assert.deepEqual(chaine[20], { heure: 20, membre_id: null, prenom: 'ANIBE' });
-  assert.deepEqual(chaine[9], { heure: 9, membre_id: null, prenom: '' });
-  assert.deepEqual(chaine[0], { heure: 0, membre_id: null, prenom: '' });
+  assert.deepEqual(chaine[8], {
+    heure: 8,
+    veilleurs: [
+      { nom: 'KOFFI Marie', mien: false },
+      { nom: 'ANIBE Axel', mien: false },
+    ],
+  });
+  assert.deepEqual(chaine[20].veilleurs, [{ nom: 'DIALLO Awa', mien: false }]);
+  assert.deepEqual(chaine[9], { heure: 9, veilleurs: [] });
 });
 
-test('chaineComplete : mon créneau garde mon identifiant et mon nom complet', () => {
+test('chaineComplete : mon inscription porte le drapeau mien', () => {
   const chaine = chaineComplete([
     { heure: 8, membre_id: 'm1', nom_complet: 'KOFFI Marie' },
     { heure: 20, membre_id: 'm2', nom_complet: 'ANIBE Axel' },
   ], 'm2');
-  assert.deepEqual(chaine[8], { heure: 8, membre_id: null, prenom: 'KOFFI' });
-  assert.deepEqual(chaine[20], { heure: 20, membre_id: 'm2', prenom: 'ANIBE', nom_complet: 'ANIBE Axel' });
+  assert.deepEqual(chaine[8].veilleurs, [{ nom: 'KOFFI Marie', mien: false }]);
+  assert.deepEqual(chaine[20].veilleurs, [{ nom: 'ANIBE Axel', mien: true }]);
 });
 
-test('chaineComplete : heures hors limites ignorées, doublon gardé une fois', () => {
+test('chaineComplete : heures hors limites ignorées', () => {
   const chaine = chaineComplete([
     { heure: 24, membre_id: 'mx', nom_complet: 'Hors Limites' },
     { heure: -1, membre_id: 'my', nom_complet: 'Hors Limites' },
     { heure: 8, membre_id: 'm1', nom_complet: 'Premier' },
-    { heure: 8, membre_id: 'm2', nom_complet: 'Second' },
   ]);
   assert.equal(chaine.length, 24);
-  assert.deepEqual(chaine[8], { heure: 8, membre_id: null, prenom: 'Premier' });
-  assert.deepEqual(chaine[23], { heure: 23, membre_id: null, prenom: '' });
+  assert.deepEqual(chaine[8].veilleurs, [{ nom: 'Premier', mien: false }]);
+  assert.deepEqual(chaine[23], { heure: 23, veilleurs: [] });
 });
 
 test('chaineComplete : liste nulle ou absente, chaîne vide', () => {
@@ -218,13 +280,64 @@ test('chaineComplete : liste nulle ou absente, chaîne vide', () => {
   assert.equal(chaineComplete(undefined).length, 24);
 });
 
-// ── Heures couvertes ─────────────────────────────────────────
-test('compterCouverts : 0 vide, 2 avec deux prises', () => {
+// ── Heures couvertes et mes heures ───────────────────────────
+test('compterCouverts : 0 vide, 1 avec deux veilleurs à la même heure', () => {
   assert.equal(compterCouverts([]), 0);
   assert.equal(compterCouverts(chaineComplete([])), 0);
   assert.equal(compterCouverts(chaineComplete([
     { heure: 8, membre_id: 'm1', nom_complet: 'KOFFI Marie' },
-    { heure: 20, membre_id: 'm2', nom_complet: 'ANIBE Axel' },
+    { heure: 8, membre_id: 'm2', nom_complet: 'ANIBE Axel' },
+    { heure: 20, membre_id: 'm3', nom_complet: 'DIALLO Awa' },
   ])), 2);
   assert.equal(compterCouverts(null), 0);
+});
+
+test('mesHeuresChaine : mes heures seulement, plusieurs possibles', () => {
+  const chaine = chaineComplete([
+    { heure: 8, membre_id: 'm1', nom_complet: 'KOFFI Marie' },
+    { heure: 8, membre_id: 'm2', nom_complet: 'ANIBE Axel' },
+    { heure: 20, membre_id: 'm2', nom_complet: 'ANIBE Axel' },
+  ], 'm2');
+  assert.deepEqual(mesHeuresChaine(chaine), [8, 20]);
+  assert.deepEqual(mesHeuresChaine(chaineComplete([])), []);
+});
+
+// ── Forme publique d'une requête ─────────────────────────────
+test('formaterRequetePublique : nom, sujet, heure, mienne pour l auteur', () => {
+  assert.deepEqual(
+    formaterRequetePublique({ id: 'r1', membre_id: 'm1', nom_complet: 'KOFFI Marie', sujet: 'Prier pour ma famille', heure: 8, cree_le: '2026-12-06T10:00:00Z' }),
+    { id: 'r1', nom: 'KOFFI Marie', sujet: 'Prier pour ma famille', heure: 8, cree_le: '2026-12-06T10:00:00Z', mienne: false },
+  );
+  assert.equal(
+    formaterRequetePublique({ id: 'r1', membre_id: 'm1', nom_complet: 'KOFFI Marie', sujet: 'Prier', heure: 8 }, 'm1').mienne,
+    true,
+  );
+});
+
+// ── Export WhatsApp ──────────────────────────────────────────
+test('texteExportWhatsApp : vide, invitation seulement', () => {
+  assert.equal(
+    texteExportWhatsApp(chaineComplete([])),
+    'CHAÎNE DE PRIÈRE 24H, CONNEXION PROPHÉTIQUE\n'
+    + 'Couverture, 0 heures sur 24, soit 0 pour cent.\n'
+    + '\n'
+    + 'Aucune inscription pour le moment. Choisissez votre heure et rejoignez la chaîne.',
+  );
+});
+
+test('texteExportWhatsApp : veilles, heures et veilleurs', () => {
+  assert.equal(
+    texteExportWhatsApp(chaineComplete([
+      { heure: 8, membre_id: 'm1', nom_complet: 'KOFFI Marie' },
+      { heure: 8, membre_id: 'm2', nom_complet: 'ANIBE Axel' },
+      { heure: 21, membre_id: 'm3', nom_complet: 'DIALLO Awa' },
+    ])),
+    'CHAÎNE DE PRIÈRE 24H, CONNEXION PROPHÉTIQUE\n'
+    + 'Couverture, 2 heures sur 24, soit 8 pour cent.\n'
+    + '\n'
+    + 'Veille de Aube Prophétique (06h à 09h)\n'
+    + '  08h à 09h, KOFFI Marie, ANIBE Axel\n'
+    + 'Veille de Nuit (21h à 00h)\n'
+    + '  21h à 22h, DIALLO Awa',
+  );
 });
