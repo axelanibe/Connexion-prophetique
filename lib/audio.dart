@@ -389,7 +389,9 @@ class VerseTts {
     return true;
   }
 
-  Future<bool> speakVerses(List<String> texts, String lang, {double rate = kBibleSpeechRate}) async {
+  Future<bool> speakVerses(List<String> texts, String lang,
+      {double rate = kBibleSpeechRate,
+      void Function(int verset)? onVersetLu}) async {
     _stopped = false;
     _speaking = true;
     lastErrorKey = '';
@@ -431,6 +433,9 @@ class VerseTts {
       for (var vi = 0; vi < texts.length; vi++) {
         final text = texts[vi];
         if (_stopped || text.trim().isEmpty) continue;
+        // Verset lu par la voix du téléphone, pour le suivi
+        // visuel : surlignage et défilement dans la lecture.
+        onVersetLu?.call(vi + 1);
         var ok = await _speakWithPauses(text);
         if (_stopped) return false;
         if (!ok && vi == 0 && !retriedWithoutVoice) {
