@@ -14,6 +14,8 @@ const migrations = [
   path.join(dossier, '..', 'migrations', '20261204_competitions_football.sql'),
   path.join(dossier, '..', 'migrations', '20261205_competitions_phases_saison.sql'),
   path.join(dossier, '..', 'migrations', '20261206_competitions_football_modes.sql'),
+  path.join(dossier, '..', 'migrations', '20261206_jeux_matchs.sql'),
+  path.join(dossier, '..', 'migrations', '20261206_jeux_camp_questionnaires.sql'),
   path.join(dossier, '..', 'migrations', '20261207_competitions_quiz_review.sql'),
   path.join(dossier, '..', 'migrations', '20261208_competitions_football_recreatif_classement.sql'),
   path.join(dossier, '..', 'migrations', '20261208_competitions_qualifications.sql'),
@@ -186,6 +188,93 @@ test('Migrations Jeux & Compétitions : application, rejeu et intégrité Postgr
     assert.equal(qualifications.decision_fields, 4, 'les décisions sont motivées et horodatées');
     assert.equal(qualifications.reference_constraints, 2,
      'les références empêchent de lier une décision à une autre saison ou compétition');
+
+    const matchs = (await client.query(
+      `SELECT
+         (SELECT count(*) FROM information_schema.tables
+          WHERE table_schema = $1 AND table_name = 'competition_matchs')::int AS table_exists,
+         (SELECT count(*) FROM pg_constraint
+          WHERE conrelid = format('%I.%I', $1, 'competition_matchs')::regclass
+            AND conname IN (
+              'ck_competition_match_joueurs_distincts',
+              'ck_competition_match_questions',
+              'ck_competition_match_gagnant'
+            ))::int AS regles,
+         (SELECT count(*) FROM pg_indexes
+          WHERE schemaname = $1 AND tablename = 'competition_matchs'
+            AND indexname = 'ux_competition_match_actif')::int AS index_actif`,
+      [schema],
+    )).rows[0];
+    assert.equal(matchs.table_exists, 1, 'la table des matchs est créée');
+    assert.equal(matchs.regles, 3, 'les règles du match sont en place');
+    assert.equal(matchs.index_actif, 1, 'une seule rencontre active entre deux membres');
+    const joueurA2 = randomUUID();
+    const joueurB2 = randomUUID();
+    await client.query('INSERT INTO membres (id) VALUES ($1), ($2)', [joueurA2, joueurB2]);
+    await assert.rejects(
+      client.query(
+        "INSERT INTO competition_matchs (defiant_id, defie_id, questions) VALUES ($1, $1, '[0,1,2,3,4,5,6,7,8,9]')",
+        [joueurA2],
+      ),
+      /ck_competition_match_joueurs_distincts/,
+      'on ne se défie pas soi-même',
+    );
+    await assert.rejects(
+      client.query(
+        "INSERT INTO competition_matchs (defiant_id, defie_id, questions) VALUES ($1, $2, '[0,1,2]')",
+        [joueurA2, joueurB2],
+      ),
+      /ck_competition_match_questions/,
+      'un match compte 10 questions',
+    );
+    const defi = (await client.query(
+      "INSERT INTO competition_matchs (defiant_id, defie_id, questions) VALUES ($1, $2, '[0,1,2,3,4,5,6,7,8,9]') RETURNING id",
+      [joueurA2, joueurB2],
+    )).rows[0].id;
+    await assert.rejects(
+      client.query(
+        "INSERT INTO competition_matchs (defiant_id, defie_id, questions) VALUES ($1, $2, '[0,1,2,3,4,5,6,7,8,9]')",
+        [joueurB2, joueurA2],
+      ),
+      /ux_competition_match_actif/,
+      'une seule rencontre active entre deux membres, dans les deux sens',
+    );
+    await client.query(
+      "UPDATE competition_matchs SET statut = 'termine', gagnant_id = $2 WHERE id = $1",
+      [defi, joueurA2],
+    );
+    const apres = (await client.query(
+      "INSERT INTO competition_matchs (defiant_id, defie_id, questions) VALUES ($1, $2, '[0,1,2,3,4,5,6,7,8,9]') RETURNING id",
+      [joueurB2, joueurA2],
+    )).rows[0].id;
+    assert.ok(apres, 'un nouveau défi est possible une fois le match terminé');
+
+    const campQuestionnaires = (await client.query(
+      `SELECT
+         (SELECT count(*) FROM information_schema.tables
+          WHERE table_schema = $1 AND table_name = 'camp_questionnaires')::int AS table_exists,
+         (SELECT count(*) FROM pg_constraint
+          WHERE conrelid = format('%I.%I', $1, 'camp_questionnaires')::regclass
+            AND conname = 'camp_questionnaires_evenement_id_type_reference_key')::int AS unicite`,
+      [schema],
+    )).rows[0];
+    assert.equal(campQuestionnaires.table_exists, 1, 'la table des questionnaires du camp est créée');
+    assert.equal(campQuestionnaires.unicite, 1, 'un questionnaire n’est ajouté qu’une fois par camp');
+    const evenement = (await client.query(
+      "INSERT INTO evenements (id) VALUES (gen_random_uuid()) RETURNING id",
+    )).rows[0].id;
+    await client.query(
+      "INSERT INTO camp_questionnaires (evenement_id, type, reference) VALUES ($1, 'personnage', 'Moïse')",
+      [evenement],
+    );
+    await assert.rejects(
+      client.query(
+        "INSERT INTO camp_questionnaires (evenement_id, type, reference) VALUES ($1, 'personnage', 'Moïse')",
+        [evenement],
+      ),
+      /camp_questionnaires_evenement_id_type_reference_key/,
+      'le même questionnaire ne se répète pas pour un camp',
+    );
 
   } finally {
     await client.query('RESET search_path').catch(() => {});
