@@ -46,9 +46,11 @@ test.before(async () => {
   await attendreSante();
   // Compte administrateur général pour le test de connexion,
   // 22 nov. 2026 : rien ne le créait avant, la connexion
-  // admin@test.ci échouait en 401 sur une base neuve.
+  // admin@test.ci échouait en 401 sur une base neuve. Le client
+  // reste ouvert pour la vérification des codes d'inscription.
   const client = new pg.Client({ connectionString: DATABASE_URL });
   await client.connect();
+  db = client;
   const hashAdmin = await argon2.hash(MDP, { type: argon2.argon2id });
   const admin = (
     await client.query(
@@ -57,10 +59,10 @@ test.before(async () => {
     )
   ).rows[0];
   await client.query("INSERT INTO membres (utilisateur_id, nom_complet) VALUES ($1,'Admin Test')", [admin.id]);
-  await client.end();
 });
 
-test.after(() => {
+test.after(async () => {
+  if (db) await db.end().catch(() => {});
   if (server) server.kill('SIGTERM');
 });
 
@@ -103,15 +105,28 @@ let enfant;
 let etranger;
 let jetonsAdmin;
 let lienId;
+let db;
 
 async function inscrire(email, nom) {
-  // Inscription par téléphone seul, 22 nov. 2026 : l'inscription
-  // par e-mail exige désormais une vérification avant les jetons,
-  // ce fichier teste l'espace parent, pas la vérification.
-  const telephone = `+22507${String(Date.now()).slice(-5)}${Math.floor(Math.random() * 1000)}`;
-  const { statut, data } = await post('/auth/inscription', { telephone, mot_de_passe: MDP, nom_complet: nom });
-  assert.equal(statut, 201, `inscription de ${nom}`);
-  return data;
+  // E-mail obligatoire, 7 déc. 2026 : l'inscription renvoie 202
+  // sans jeton, le code est vérifié ici comme dans les autres
+  // fichiers, puis les jetons et le membre arrivent par
+  // /auth/verifier-email et /moi. Ce fichier teste l'espace
+  // parent, pas la vérification.
+  const { statut, data } = await post('/auth/inscription', { email, mot_de_passe: MDP, nom_complet: nom });
+  assert.equal(statut, 202, `inscription de ${nom}`);
+  assert.equal(data.verification_requise, true);
+  const u = (await db.query('SELECT id FROM utilisateurs WHERE lower(email) = lower($1)', [email])).rows[0];
+  const codeHash = await argon2.hash('123456', { type: argon2.argon2id });
+  await db.query(
+    "INSERT INTO codes_verification_email (utilisateur_id, email, code_hash, expire_le) VALUES ($1,$2,$3, now() + interval '30 minutes')",
+    [u.id, email, codeHash],
+  );
+  const verif = await post('/auth/verifier-email', { email, code: '123456' });
+  assert.equal(verif.statut, 200, `vérification de ${nom}`);
+  const moi = await get('/moi', verif.data.access);
+  assert.equal(moi.statut, 200, `profil de ${nom}`);
+  return { ...verif.data, membre: moi.data };
 }
 
 // ── Comptes ──────────────────────────────────────────────────

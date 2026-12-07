@@ -129,6 +129,21 @@ test('inscription : e-mail invalide refusé', async () => {
   assert.equal(statut, 400);
 });
 
+// E-mail obligatoire, 7 déc. 2026 : sans e-mail, même avec un
+// téléphone, l'inscription est refusée, plus de compte créé
+// sans code de vérification.
+test('inscription : sans e-mail refusée', async () => {
+  const telephone = `+22507${String(Date.now()).slice(-5)}123`;
+  const { statut } = await post('/auth/inscription', {
+    telephone,
+    mot_de_passe: MDP_MEMBRE,
+    nom_complet: 'Testeur Sans Email',
+  });
+  assert.equal(statut, 400);
+  const u = (await client.query('SELECT id FROM utilisateurs WHERE telephone = $1', [telephone])).rows[0];
+  assert.equal(u, undefined, 'aucun compte créé sans e-mail');
+});
+
 test('inscription : mot de passe trop court refusé', async () => {
   const { statut } = await post('/auth/inscription', {
     email: `court${Date.now()}@test.ci`,

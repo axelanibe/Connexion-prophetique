@@ -14,6 +14,8 @@ import assert from 'node:assert/strict';
 import { fork } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import pg from 'pg';
+import argon2 from 'argon2';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const PORT = 3457;
@@ -27,6 +29,7 @@ if (!DATABASE_URL) {
 }
 
 let server;
+let db;
 async function attendreSante(delaiMaxMs = 60000) {
   const debut = Date.now();
   for (;;) {
@@ -45,9 +48,12 @@ test.before(async () => {
     silent: true,
   });
   await attendreSante();
+  db = new pg.Client({ connectionString: DATABASE_URL });
+  await db.connect();
 });
 
-test.after(() => {
+test.after(async () => {
+  if (db) await db.end().catch(() => {});
   if (server) server.kill('SIGTERM');
 });
 
@@ -66,17 +72,26 @@ async function post(chemin, corps, jeton) {
 }
 
 async function inscrire(suffixe) {
-  // Inscription par téléphone seul, 22 nov. 2026 : l'inscription
-  // par e-mail exige désormais une vérification avant les jetons,
-  // ce fichier teste le renouvellement, pas la vérification.
-  const telephone = `+22507${String(Date.now()).slice(-5)}${Math.floor(Math.random() * 1000)}`;
-  const { statut, data } = await post('/auth/inscription', {
-    telephone,
+  // E-mail obligatoire, 7 déc. 2026 : l'inscription renvoie 202
+  // sans jeton, le code est vérifié ici, puis les jetons arrivent
+  // par /auth/verifier-email. Ce fichier teste le renouvellement,
+  // pas la vérification.
+  const email = `rafraichissement-${suffixe}-${Date.now()}@test.ci`;
+  const { statut } = await post('/auth/inscription', {
+    email,
     mot_de_passe: 'MotDePasseTest123',
     nom_complet: 'Testeur Rafraichissement',
   });
-  assert.equal(statut, 201);
-  return data;
+  assert.equal(statut, 202);
+  const u = (await db.query('SELECT id FROM utilisateurs WHERE lower(email) = lower($1)', [email])).rows[0];
+  const codeHash = await argon2.hash('123456', { type: argon2.argon2id });
+  await db.query(
+    "INSERT INTO codes_verification_email (utilisateur_id, email, code_hash, expire_le) VALUES ($1,$2,$3, now() + interval '30 minutes')",
+    [u.id, email, codeHash],
+  );
+  const verif = await post('/auth/verifier-email', { email, code: '123456' });
+  assert.equal(verif.statut, 200);
+  return verif.data;
 }
 
 test('rafraichir : deux appels simultanés, même paire', async () => {
