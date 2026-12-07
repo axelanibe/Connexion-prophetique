@@ -276,7 +276,7 @@ export function validerVersetStory({ versetTexte, versetReference }) {
 /// présents, types corrects, valeurs cohérentes. Une story
 /// invalide est refusée à la publication avec un message clair,
 /// jamais acceptée puis subie par tous les clients.
-export function validerEnregistrementStory({ type, cle, mime, tailleOctets, etablissementId, expireLe, versetTexte, versetReference, octets }) {
+export function validerEnregistrementStory({ type, cle, mime, tailleOctets, etablissementId, expireLe, versetTexte, versetReference, versetIntegre, octets }) {
   if (!TYPES_STORY.includes(type)) return { statut: 400, message: 'Type de story invalide.' };
   if (!cleR2Valide(cle)) return { statut: 400, message: 'Clé de média invalide.' };
   const { max } = mimesEtPlafond(type);
@@ -286,6 +286,7 @@ export function validerEnregistrementStory({ type, cle, mime, tailleOctets, etab
   }
   const refusVerset = validerVersetStory({ versetTexte, versetReference });
   if (refusVerset) return refusVerset;
+  if (versetIntegre != null && typeof versetIntegre !== 'boolean') return { statut: 400, message: 'Marqueur verset intégré invalide.' };
   if (etablissementId != null && typeof etablissementId !== 'string') {
     return { statut: 400, message: 'Établissement invalide.' };
   }
@@ -475,7 +476,11 @@ export function urlMediaStory(baseUrl, id) {
 /// Forme publique d'une story : l'application ne reçoit que
 /// l'adresse de lecture par l'API, jamais la clé R2 ni
 /// l'auteur sous forme d'identifiant. Le verset, quand il est
-/// présent, part avec la story, 28 nov. 2026.
+/// présent, part avec la story, 28 nov. 2026. Le marqueur
+/// verset_integre dit si le verset est déjà dans l'image :
+/// vrai pour les stories Verset, dont l'image porte le texte
+/// et la référence, 6 déc. 2026, le visualiseur n'affiche
+/// alors pas le texte une deuxième fois en dessous.
 export function formaterStoryPublique(ligne, url) {
   return {
     id: ligne.id,
@@ -485,6 +490,7 @@ export function formaterStoryPublique(ligne, url) {
     etablissement_nom: ligne.etablissement_nom ?? '',
     verset_texte: ligne.verset_texte ?? null,
     verset_reference: ligne.verset_reference ?? null,
+    verset_integre: ligne.verset_integre == true,
     cree_le: ligne.cree_le instanceof Date ? ligne.cree_le.toISOString() : ligne.cree_le,
     expire_le: ligne.expire_le instanceof Date ? ligne.expire_le.toISOString() : ligne.expire_le,
   };
