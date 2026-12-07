@@ -5,6 +5,7 @@
 // jamais un vrai membre.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:connexion_prophetique/app_models.dart';
@@ -150,6 +151,18 @@ class _FauxServiceChaine implements ServiceT9 {
   }
 }
 
+/// Partage simulé qui enregistre le texte reçu, pour vérifier
+/// que le bouton passe par la feuille de partage du téléphone.
+class _PartageEnregistre extends SharePlatform {
+  String? texte;
+
+  @override
+  Future<ShareResult> share(ShareParams params) async {
+    texte = params.text;
+    return const ShareResult('', ShareResultStatus.success);
+  }
+}
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -211,7 +224,9 @@ void main() {
       'CHAÎNE DE PRIÈRE 24H, CONNEXION PROPHÉTIQUE\n'
       'Couverture, 0 heures sur 24, soit 0 pour cent.\n'
       '\n'
-      'Aucune inscription pour le moment. Choisissez votre heure et rejoignez la chaîne.',
+      'Aucune inscription pour le moment. Choisissez votre heure et rejoignez la chaîne.\n'
+      '\n'
+      'Rejoindre la chaîne : https://connexionprophetique.com',
     );
     expect(
       texteExportWhatsAppChaine(_chaineExemple()),
@@ -221,7 +236,13 @@ void main() {
       'Veille de Aube Prophétique (06h à 09h)\n'
       '  08h à 09h, KOFFI Marie, ANIBE Axel\n'
       'Veille de Nuit (21h à 00h)\n'
-      '  21h à 22h, DIALLO Awa',
+      '  21h à 22h, DIALLO Awa\n'
+      '\n'
+      'Rejoindre la chaîne : https://connexionprophetique.com',
+    );
+    expect(
+      texteExportWhatsAppChaine(_chaineExemple()),
+      contains('https://connexionprophetique.com'),
     );
   });
 
@@ -284,6 +305,33 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(service.mesHeures, contains(heureRequete));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('page : partage, feuille système et lien', (tester) async {
+    final service = _FauxServiceChaine();
+    final partagePrecedent = SharePlatform.instance;
+    final fauxPartage = _PartageEnregistre();
+    SharePlatform.instance = fauxPartage;
+    try {
+      await tester.pumpWidget(
+        MaterialApp(home: Scaffold(body: PageChainePriere(service: service))),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Partager le programme'), findsOneWidget);
+      expect(find.text('Partager le programme sur WhatsApp'), findsNothing);
+      await tester.ensureVisible(find.text('Partager le programme'));
+      await tester.pump();
+      await tester.tap(find.text('Partager le programme'));
+      await tester.pump();
+      expect(
+        fauxPartage.texte,
+        contains('https://connexionprophetique.com'),
+      );
+      expect(tester.takeException(), isNull);
+    } finally {
+      SharePlatform.instance = partagePrecedent;
+    }
   });
 
   testWidgets('page : carte du membre, mes heures, pas de vue admin',
