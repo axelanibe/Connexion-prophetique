@@ -3192,7 +3192,11 @@ class _ProfilePageState extends State<ProfilePage> {
         // Carte 101, 8 nov. 2026 : un seul mot ne suffit pas pour
         // identifier la personne, la demande n'est pas envoyée.
         if (!nomCompletDeuxMots(name)) throw ApiException(tr('Écris ton prénom et ton nom.'));
-        if (tel.isEmpty && mail.isEmpty) throw ApiException(tr('Renseignez un téléphone ou un e-mail.'));
+        // E-mail obligatoire, 7 déc. 2026 : chaque inscription
+        // passe par le code de vérification, le téléphone seul
+        // ne suffit plus. Le téléphone reste facultatif.
+        if (mail.isEmpty) throw ApiException(tr('Renseignez votre e-mail.'));
+        if (!mail.contains('@')) throw ApiException(tr('Saisis un e-mail valide.'));
         // Carte 83 : la fonction Plateforme est déterminante,
         // aucun établissement n'est proposé dans ce cas, ni
         // exigé. Toute autre fonction garde l'établissement
@@ -3208,7 +3212,7 @@ class _ProfilePageState extends State<ProfilePage> {
         final created = await api.register(
           nomComplet: name,
           motDePasse: password,
-          email: mail.isEmpty ? null : mail,
+          email: mail,
           telephone: tel.isEmpty ? null : tel,
           etablissementId: etabId,
           fonction: _fonctionChoisie,
@@ -3427,7 +3431,9 @@ class _ProfilePageState extends State<ProfilePage> {
         // e-mail, terminé. Ni fonction, ni ministère, ni
         // établissement obligatoire à l'inscription : la fonction
         // et le ministère se règlent après, depuis le Profil, avec
-        // « Modifier mes infos ».
+        // « Modifier mes infos ». E-mail obligatoire, 7 déc. 2026 :
+        // le numéro seul ne suffit plus, le code de vérification
+        // part à l'e-mail.
         TextField(
           controller: _name,
           // Carte 125, 10 nov. 2026 : le clavier tape en
@@ -3471,7 +3477,7 @@ class _ProfilePageState extends State<ProfilePage> {
         TextField(
           controller: _email,
           keyboardType: TextInputType.emailAddress,
-          decoration: _dec(tr('E-mail')),
+          decoration: _dec(tr('E-mail (obligatoire)')),
         ),
         const SizedBox(height: Cp.s2),
         // Carte 83 : fonction Plateforme choisie, aucun

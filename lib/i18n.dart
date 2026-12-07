@@ -975,6 +975,9 @@ const Map<String, String> _en = {
   'Renseignez un téléphone ou un e-mail.': 'Enter a phone number or an email.',
   'Renseignez votre téléphone ou votre e-mail.': 'Enter your phone number or email.',
   'Renseignez votre nom complet.': 'Enter your full name.',
+  // E-mail obligatoire à l'inscription, 7 déc. 2026.
+  'Renseignez votre e-mail.': 'Enter your email.',
+  'E-mail (obligatoire)': 'Email (required)',
   // Carte 101, 8 nov. 2026 : nom complet en deux mots minimum.
   'Écris ton prénom et ton nom.': 'Write your first name and last name.',
   'Créez votre profil de membre pour continuer.': 'Create your member profile to continue.',

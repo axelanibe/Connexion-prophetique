@@ -793,7 +793,7 @@ class ApiClient {
   Future<Map<String, dynamic>> register({
     required String nomComplet,
     required String motDePasse,
-    String? email,
+    required String email,
     String? telephone,
     String? etablissementId,
     String? fonction,
@@ -806,7 +806,9 @@ class ApiClient {
     final data = await _postAuth('/auth/inscription', {
       'nom_complet': nomComplet,
       'mot_de_passe': motDePasse,
-      if (email != null && email.isNotEmpty) 'email': email,
+      // E-mail obligatoire, 7 déc. 2026 : toujours envoyé, le
+      // serveur refuse l'inscription sans e-mail.
+      'email': email,
       if (telephone != null && telephone.isNotEmpty) 'telephone': telephone,
       if (etablissementId != null && etablissementId.isNotEmpty)
         'etablissement_id': etablissementId,
