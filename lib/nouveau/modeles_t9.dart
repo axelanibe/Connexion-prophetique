@@ -210,6 +210,8 @@ String texteExportWhatsAppChaine(List<CreneauPriere> creneaux) {
       'Aucune inscription pour le moment. Choisissez votre heure et rejoignez la chaîne.',
     );
   }
+  lignes.add('');
+  lignes.add('Rejoindre la chaîne : https://connexionprophetique.com');
   return lignes.join('\n');
 }
 

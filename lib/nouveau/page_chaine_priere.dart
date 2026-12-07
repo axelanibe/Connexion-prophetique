@@ -13,7 +13,6 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../i18n.dart';
 import 'avatar_membre.dart';
@@ -105,16 +104,10 @@ class _PageChainePriereState extends State<PageChainePriere> {
 
   Future<void> _partagerWhatsApp() async {
     final texte = texteExportWhatsAppChaine(widget.service.creneaux);
-    final url = Uri.parse(
-      'https://wa.me/?text=${Uri.encodeComponent(texte)}',
-    );
-    final ouvert = await launchUrl(url, mode: LaunchMode.externalApplication);
-    if (!ouvert) {
-      try {
-        await SharePlus.instance.share(ShareParams(text: texte));
-      } catch (_) {
-        if (mounted) _message(tr('Partage impossible pour le moment.'));
-      }
+    try {
+      await SharePlus.instance.share(ShareParams(text: texte));
+    } catch (_) {
+      if (mounted) _message(tr('Partage impossible pour le moment.'));
     }
   }
 
@@ -481,7 +474,7 @@ class _PageChainePriereState extends State<PageChainePriere> {
                   width: double.infinity,
                   child: FilledButton(
                     onPressed: _partagerWhatsApp,
-                    child: Text(tr('Partager le programme sur WhatsApp')),
+                    child: Text(tr('Partager le programme')),
                   ),
                 ),
               ],
