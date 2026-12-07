@@ -116,6 +116,19 @@ class TelechargementsAudioBible {
   }
 }
 
+/// Verset estimé dans le chapitre depuis la progression de
+/// l'audio professionnel : 0 sans durée ni total, sinon le
+/// verset proportionnel, borné entre 1 et total. Estimé
+/// seulement, jamais exact, le mp3 n'a pas d'horodatage
+/// par verset.
+int versetEstimeAudio(Duration position, Duration duree, int total) {
+  if (total <= 0) return 0;
+  if (duree.inMicroseconds <= 0) return 0;
+  final estime =
+      (position.inMicroseconds / duree.inMicroseconds * total).floor() + 1;
+  return estime.clamp(1, total);
+}
+
 /// Lecteur du chapitre en audio professionnel : fichier
 /// téléchargé d'abord, sinon lecture en direct quand le réseau
 /// est là. Renvoie false quand rien ne peut jouer, pour que
@@ -131,12 +144,20 @@ class LecteurChapitreBible {
   final AudioPlayer _lecteur;
   final TelechargementsAudioBible _telechargements;
   StreamSubscription<PlayerState>? _finSub;
+  StreamSubscription<Duration>? _progressionSub;
+  // Garde anti double tir, 6 déc. 2026 : le flux d'état peut
+  // émettre completed deux fois pour un même chapitre, sans
+  // elle onTermine repartirait le chapitre suivant depuis
+  // le début, boucle du verset 1.
+  bool _termineTire = false;
   bool _enCours = false;
   bool get enCours => _enCours;
 
   Future<bool> jouer(String lang, int livre, int chapitre,
-      {void Function()? onTermine}) async {
+      {void Function()? onTermine,
+      void Function(Duration position, Duration duree)? onProgression}) async {
     await arreter();
+    _termineTire = false;
     try {
       final chemin = await _telechargements.cheminLocal(
           lang, livre, chapitre);
@@ -160,11 +181,21 @@ class LecteurChapitreBible {
       }
       await _lecteur.play();
       _enCours = true;
+      if (onProgression != null) {
+        _progressionSub = _lecteur.positionStream.listen((position) {
+          final duree = _lecteur.duration;
+          if (_enCours && duree != null) {
+            onProgression(position, duree);
+          }
+        });
+      }
       if (onTermine != null) {
         await _finSub?.cancel();
         _finSub = _lecteur.playerStateStream.listen((etat) {
           if (etat.processingState == ProcessingState.completed &&
-              _enCours) {
+              _enCours &&
+              !_termineTire) {
+            _termineTire = true;
             _enCours = false;
             onTermine();
           }
@@ -195,6 +226,8 @@ class LecteurChapitreBible {
     _enCours = false;
     await _finSub?.cancel();
     _finSub = null;
+    await _progressionSub?.cancel();
+    _progressionSub = null;
     try {
       await _lecteur.stop();
     } catch (_) {}
@@ -204,6 +237,8 @@ class LecteurChapitreBible {
     _enCours = false;
     await _finSub?.cancel();
     _finSub = null;
+    await _progressionSub?.cancel();
+    _progressionSub = null;
     try {
       await _lecteur.dispose();
     } catch (_) {}

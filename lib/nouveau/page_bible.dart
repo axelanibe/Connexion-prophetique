@@ -25,6 +25,7 @@ import '../bible.dart';
 import '../i18n.dart';
 import '../littre.dart';
 import '../parcours_bible.dart';
+import 'audio_bible.dart';
 import 'donnees_enoch.dart';
 import 'donnees_enoch_fr.dart';
 import 'donnees_personnages.dart';
@@ -85,6 +86,13 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   Set<int> _surlignes = {};
   bool _favoriSelectionne = false;
   bool _enCoursAudio = false;
+  // Lecture du chapitre, 6 déc. 2026 : mode audio, suivi du
+  // verset lu et navigation entre chapitres.
+  bool _modeAudioPro = true;
+  int _versetLu = 0;
+  bool _suiviEstime = false;
+  final _lectureScrollCtrl = ScrollController();
+  final Map<int, GlobalKey> _clesVersets = {};
   // Hénoch, 6 déc. 2026 : lecture hors des 66 livres, texte
   // anglais dans les deux langues, voix du téléphone seulement.
   bool _enoch = false;
@@ -282,6 +290,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
     _recherchePersoCtrl.dispose();
     _rechercheVersetCtrl.dispose();
     _sujetScrollCtrl.dispose();
+    _lectureScrollCtrl.dispose();
     _svc.arreterAudio();
     super.dispose();
   }
@@ -300,7 +309,14 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
     });
   }
 
-  void _ouvrirLecture(int livre, int chapitre) {
+  /// Changement de chapitre manuel : l'audio en cours
+  /// s'arrête, sauf garderAudio vrai pour l'enchaînement
+  /// automatique. Le suivi du verset repart à zéro.
+  void _ouvrirLecture(int livre, int chapitre,
+      {bool garderAudio = false}) {
+    if (!garderAudio && _enCoursAudio) {
+      unawaited(_svc.arreterAudio());
+    }
     final ref = BibleVerseRef(
         livre, chapitre, 1, _svc.texteVerset(_lang, livre, chapitre, 1) ?? '');
     _svc.enregistrerReprise(_lang, ref);
@@ -313,6 +329,10 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
       _vue = _Vue.lecture;
       _versetSelectionne = null;
       _reprise = ref;
+      _enCoursAudio = garderAudio ? _enCoursAudio : false;
+      _versetLu = 0;
+      _suiviEstime = false;
+      _clesVersets.clear();
     });
     _chargerSurlignes();
     _chargerTelecharge();
@@ -320,7 +340,11 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
 
   /// Ouverture d'un chapitre d'Hénoch : pas de reprise dans les
   /// 66 livres, pas de surlignage, lecture hors des 66 livres.
-  void _ouvrirLectureEnoch(int livreEnoch, int chapitre) {
+  void _ouvrirLectureEnoch(int livreEnoch, int chapitre,
+      {bool garderAudio = false}) {
+    if (!garderAudio && _enCoursAudio) {
+      unawaited(_svc.arreterAudio());
+    }
     setState(() {
       _enoch = true;
       _enochFr = false;
@@ -329,12 +353,20 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
       _chapitre = chapitre;
       _vue = _Vue.lecture;
       _versetSelectionne = null;
+      _enCoursAudio = garderAudio ? _enCoursAudio : false;
+      _versetLu = 0;
+      _suiviEstime = false;
+      _clesVersets.clear();
     });
   }
 
   /// Ouverture d'un chapitre français d'Hénoch, numéro global
   /// 1 à 105. La partie sert pour le retour vers la grille.
-  void _ouvrirLectureEnochFr(int partie, int chapitreGlobal) {
+  void _ouvrirLectureEnochFr(int partie, int chapitreGlobal,
+      {bool garderAudio = false}) {
+    if (!garderAudio && _enCoursAudio) {
+      unawaited(_svc.arreterAudio());
+    }
     setState(() {
       _enoch = true;
       _enochFr = true;
@@ -343,6 +375,103 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
       _chapitre = chapitreGlobal;
       _vue = _Vue.lecture;
       _versetSelectionne = null;
+      _enCoursAudio = garderAudio ? _enCoursAudio : false;
+      _versetLu = 0;
+      _suiviEstime = false;
+      _clesVersets.clear();
+    });
+  }
+
+  /// Nombre de chapitres du livre ou de la partie en cours de
+  /// lecture, pour la navigation et l'affichage Chapitre X sur Y.
+  int get _totalChapitresLecture {
+    if (_enoch) {
+      if (_enochFr) return chapitresEnochFr.length;
+      final livre = _livreEnoch ?? 0;
+      if (livre < 0 || livre >= livresEnoch.length) return 0;
+      return livresEnoch[livre].chapitres.length;
+    }
+    final livre = _livre ?? 0;
+    return livre < _livres.length ? _livres[livre].chapters.length : 0;
+  }
+
+  bool get _peutPrecedent => (_chapitre ?? 1) > 1;
+
+  bool get _peutSuivant {
+    final total = _totalChapitresLecture;
+    return total > 0 && (_chapitre ?? 1) < total;
+  }
+
+  /// Changement de chapitre depuis la lecture, par les
+  /// boutons Précédent et Suivant. Manuel, donc l'audio
+  /// en cours s'arrête. Hénoch français navigue de 1 à 105,
+  /// la partie se retrouve depuis le chapitre. Hénoch
+  /// anglais et les 66 livres restent dans le livre.
+  void _allerChapitre(int chapitre) {
+    if (_enoch) {
+      if (_enochFr) {
+        var partie = 0;
+        for (var i = 0; i < partiesEnochFr.length; i++) {
+          if (chapitre >= partiesEnochFr[i].debut &&
+              chapitre <= partiesEnochFr[i].fin) {
+            partie = i;
+            break;
+          }
+        }
+        _ouvrirLectureEnochFr(partie, chapitre);
+      } else {
+        _ouvrirLectureEnoch(_livreEnoch ?? 0, chapitre);
+      }
+    } else {
+      _ouvrirLecture(_livre ?? 0, chapitre);
+    }
+  }
+
+  void _allerPrecedent() {
+    final chapitre = _chapitre;
+    if (chapitre == null || chapitre <= 1) return;
+    _allerChapitre(chapitre - 1);
+  }
+
+  void _allerSuivant() {
+    final chapitre = _chapitre;
+    if (chapitre == null) return;
+    final total = _totalChapitresLecture;
+    if (total <= 0 || chapitre >= total) return;
+    _allerChapitre(chapitre + 1);
+  }
+
+  /// Verset en cours de lecture : surlignage et défilement.
+  /// Estimé pour l'audio professionnel, exact pour la voix
+  /// du téléphone.
+  void _surVersetLu(int numero, {bool estime = false}) {
+    if (!mounted) return;
+    if (_versetLu == numero && _suiviEstime == estime) return;
+    setState(() {
+      _versetLu = numero;
+      _suiviEstime = estime;
+    });
+    _defilerVersetLu();
+  }
+
+  /// Progression de l'audio professionnel : verset estimé
+  /// depuis la position et la durée du lecteur.
+  void _surProgressionAudio(Duration position, Duration duree) {
+    final estime = versetEstimeAudio(position, duree, _versets().length);
+    if (estime > 0) _surVersetLu(estime, estime: true);
+  }
+
+  /// Défilement vers le verset lu, après le rendu.
+  void _defilerVersetLu() {
+    final numero = _versetLu;
+    if (numero <= 0) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final context = _clesVersets[numero]?.currentContext;
+      if (context == null) return;
+      Scrollable.ensureVisible(context,
+          alignment: 0.15,
+          duration: const Duration(milliseconds: 400));
     });
   }
 
@@ -500,53 +629,100 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   }
 
   /// Lecture du chapitre : audio professionnel d'abord, voix du
-  /// téléphone quand l'audio ne peut pas jouer. L'enchaînement
-  /// du chapitre suivant ne vaut que pour l'audio professionnel.
+  /// téléphone quand l'audio ne peut pas jouer ou quand le mode
+  /// voix est choisi. L'enchaînement du chapitre suivant ne
+  /// vaut que pour l'audio professionnel.
   Future<void> _basculerAudioChapitre() async {
     final livre = _livre;
     final chapitre = _chapitre;
     if (livre == null || chapitre == null) return;
     if (_enCoursAudio) {
       await _svc.arreterAudio();
-      if (mounted) setState(() => _enCoursAudio = false);
+      if (mounted) {
+        setState(() {
+          _enCoursAudio = false;
+          _versetLu = 0;
+          _suiviEstime = false;
+        });
+      }
       return;
     }
     setState(() => _enCoursAudio = true);
-    final ok = await _svc.ecouterChapitreAudio(_lang, livre, chapitre,
-        onTermine: () => _apresChapitreAudio(livre, chapitre));
-    if (!ok) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(tr(
-                'Audio indisponible, lecture par la voix du téléphone.'))));
+    if (_modeAudioPro) {
+      final ok = await _svc.ecouterChapitreAudio(_lang, livre, chapitre,
+          onTermine: () => _apresChapitreAudio(livre, chapitre),
+          onProgression: (position, duree) =>
+              _surProgressionAudio(position, duree));
+      if (!ok) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text(tr(
+                  'Audio indisponible, lecture par la voix du téléphone.'))));
+        }
+        await _svc.ecouterChapitre(_lang, livre, chapitre,
+            onVersetLu: (v) => _surVersetLu(v));
+        if (mounted) {
+          setState(() {
+            _enCoursAudio = false;
+            _versetLu = 0;
+            _suiviEstime = false;
+          });
+        }
       }
-      await _svc.ecouterChapitre(_lang, livre, chapitre);
-      if (mounted) setState(() => _enCoursAudio = false);
+    } else {
+      await _svc.ecouterChapitre(_lang, livre, chapitre,
+          onVersetLu: (v) => _surVersetLu(v));
+      if (mounted) {
+        setState(() {
+          _enCoursAudio = false;
+          _versetLu = 0;
+          _suiviEstime = false;
+        });
+      }
     }
   }
 
   /// Lecture du chapitre en audio professionnel, sans bascule :
   /// appelée par l'enchaînement automatique du chapitre suivant.
+  /// _enCoursAudio reste vrai tant que la chaîne joue, il ne
+  /// revient à faux qu'à l'arrêt, en fin de livre ou après le
+  /// repli voix terminé.
   Future<void> _jouerAudioChapitre(int livre, int chapitre) async {
     final ok = await _svc.ecouterChapitreAudio(_lang, livre, chapitre,
-        onTermine: () => _apresChapitreAudio(livre, chapitre));
+        onTermine: () => _apresChapitreAudio(livre, chapitre),
+        onProgression: (position, duree) =>
+            _surProgressionAudio(position, duree));
     if (!ok) {
-      await _svc.ecouterChapitre(_lang, livre, chapitre);
+      await _svc.ecouterChapitre(_lang, livre, chapitre,
+          onVersetLu: (v) => _surVersetLu(v));
+      if (mounted) {
+        setState(() {
+          _enCoursAudio = false;
+          _versetLu = 0;
+          _suiviEstime = false;
+        });
+      }
     }
-    if (mounted) setState(() => _enCoursAudio = false);
   }
 
   /// Fin d'un chapitre en audio professionnel : on enchaîne le
-  /// chapitre suivant du même livre, comme sur le site.
+  /// chapitre suivant du même livre, comme sur le site. En fin
+  /// de livre, la lecture s'arrête et un message l'indique.
   void _apresChapitreAudio(int livre, int chapitre) {
     if (!mounted || !_enCoursAudio) return;
     final total =
         livre < _livres.length ? _livres[livre].chapters.length : 0;
     if (chapitre < total) {
-      _ouvrirLecture(livre, chapitre + 1);
+      _ouvrirLecture(livre, chapitre + 1, garderAudio: true);
       unawaited(_jouerAudioChapitre(livre, chapitre + 1));
     } else {
-      setState(() => _enCoursAudio = false);
+      setState(() {
+        _enCoursAudio = false;
+        _versetLu = 0;
+        _suiviEstime = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('Fin du livre'))));
     }
   }
 
@@ -555,12 +731,23 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   Future<void> _basculerAudioEnoch() async {
     if (_enCoursAudio) {
       await _svc.arreterAudio();
-      if (mounted) setState(() => _enCoursAudio = false);
+      if (mounted) {
+        setState(() {
+          _enCoursAudio = false;
+          _versetLu = 0;
+        });
+      }
       return;
     }
     setState(() => _enCoursAudio = true);
-    await _svc.ecouterTextes(_enochFr ? 'fr' : 'en', _versets());
-    if (mounted) setState(() => _enCoursAudio = false);
+    await _svc.ecouterTextes(_enochFr ? 'fr' : 'en', _versets(),
+        onVersetLu: (v) => _surVersetLu(v));
+    if (mounted) {
+      setState(() {
+        _enCoursAudio = false;
+        _versetLu = 0;
+      });
+    }
   }
 
   Future<void> _demanderTexte({
@@ -1235,8 +1422,75 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
             ),
           ),
         ],
+        if (!_enoch) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: SegmentedButton<bool>(
+                segments: [
+                  ButtonSegment(
+                      value: true, label: Text(tr('Audio pro'))),
+                  ButtonSegment(
+                      value: false,
+                      label: Text(tr('Voix du téléphone'))),
+                ],
+                selected: {_modeAudioPro},
+                onSelectionChanged: _enCoursAudio
+                    ? null
+                    : (s) => setState(() => _modeAudioPro = s.first),
+              ),
+            ),
+          ),
+        ],
+        if (_enCoursAudio && _versetLu > 0) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '${tr('Verset')} $_versetLu ${tr('sur')} ${versets.length}'
+                '${_suiviEstime ? ' (${tr('estimé')})' : ''}',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: CouleursTheme.doux(context),
+                ),
+              ),
+            ),
+          ),
+        ],
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Row(
+            children: [
+              OutlinedButton.icon(
+                onPressed: _peutPrecedent ? _allerPrecedent : null,
+                icon: const Icon(LucideIcons.chevronLeft),
+                label: Text(tr('Précédent')),
+              ),
+              Expanded(
+                child: Center(
+                  child: Text(
+                    '${tr('Chapitre')} $chapitre ${tr('sur')} $_totalChapitresLecture',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: CouleursTheme.encre(context),
+                    ),
+                  ),
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: _peutSuivant ? _allerSuivant : null,
+                icon: const Icon(LucideIcons.chevronRight),
+                label: Text(tr('Suivant')),
+              ),
+            ],
+          ),
+        ),
         Expanded(
           child: ListView.builder(
+            controller: _lectureScrollCtrl,
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             itemCount: versets.length,
             itemBuilder: (context, i) {
@@ -1247,12 +1501,15 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                 key: ValueKey('verset_$numero'),
                 onTap: _enoch ? null : () => _selectionnerVerset(numero),
                 child: Container(
+                  key: _clesVersets.putIfAbsent(numero, () => GlobalKey()),
                   padding: const EdgeInsets.symmetric(vertical: 6),
-                  color: selectionne
-                      ? PaletteNouvelle.or.withValues(alpha: 0.25)
-                      : surligne
-                          ? PaletteNouvelle.or.withValues(alpha: 0.15)
-                          : Colors.transparent,
+                  color: _versetLu == numero
+                      ? PaletteNouvelle.or.withValues(alpha: 0.35)
+                      : selectionne
+                          ? PaletteNouvelle.or.withValues(alpha: 0.25)
+                          : surligne
+                              ? PaletteNouvelle.or.withValues(alpha: 0.15)
+                              : Colors.transparent,
                   child: RichText(
                     text: TextSpan(
                       style: TextStyle(
