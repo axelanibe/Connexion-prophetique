@@ -43,6 +43,7 @@ class Story {
     this.expireLe,
     this.versetTexte = '',
     this.versetReference = '',
+    this.versetIntegre = false,
   });
 
   factory Story.fromJson(Map<String, dynamic> j) => Story(
@@ -54,6 +55,7 @@ class Story {
         expireLe: j['expire_le'] == null ? null : DateTime.tryParse(j['expire_le'].toString()),
         versetTexte: (j['verset_texte'] ?? '').toString(),
         versetReference: (j['verset_reference'] ?? '').toString(),
+        versetIntegre: j['verset_integre'] == true,
       );
 
   final String id;
@@ -67,6 +69,13 @@ class Story {
   /// lecture à voix haute. Vides quand la story n'en a pas.
   final String versetTexte;
   final String versetReference;
+
+  /// Vrai quand le verset est déjà dans l'image, stories
+  /// Verset seulement : le visualiseur n'affiche alors pas
+  /// le texte une deuxième fois en dessous. Faux pour les
+  /// stories Texte, Photo et Audio, et pour les anciennes
+  /// stories publiées avant le marqueur.
+  final bool versetIntegre;
 
   /// Vrai quand un verset est joint à la story.
   bool get aVerset => versetTexte.trim().isNotEmpty;
@@ -714,30 +723,36 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (story.aVerset) ...[
-                    Text(
-                      '« ${story.versetTexte.trim()} »',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                        shadows: [Shadow(blurRadius: 6, color: Colors.black54)],
-                      ),
-                    ),
-                    if (story.versetReference.trim().isNotEmpty) ...[
-                      const SizedBox(height: 4),
+                    // Verset déjà dans l'image, story Verset :
+                    // pas de deuxième affichage du texte ni de
+                    // la référence, l'image les porte déjà.
+                    // Écouter garde la référence stockée.
+                    if (!story.versetIntegre) ...[
                       Text(
-                        story.versetReference.trim().toUpperCase(),
+                        '« ${story.versetTexte.trim()} »',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
-                          color: _or,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1,
+                          color: Colors.white,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          shadows: [Shadow(blurRadius: 6, color: Colors.black54)],
                         ),
                       ),
+                      if (story.versetReference.trim().isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          story.versetReference.trim().toUpperCase(),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: _or,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 12),
                     ],
-                    const SizedBox(height: 12),
                     FilledButton.icon(
                       onPressed: _ecouterVerset,
                       icon: Icon(_lectureVerset ? Icons.stop : Icons.volume_up),

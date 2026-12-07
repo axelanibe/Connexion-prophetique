@@ -1040,12 +1040,16 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
       } else if (_mode == 'verset') {
         final octets = await _capturerApercu();
         if (octets == null) throw Exception('capture');
+        // Le verset est dans l'image : le marqueur dit au
+        // visualiseur de ne pas le réafficher en dessous,
+        // sinon le texte sort deux fois.
         await widget.client.publierStory(
           bytes: octets,
           filename: 'story-verset.png',
           type: 'photo',
           versetTexte: versetTexte,
           versetReference: versetReference,
+          versetIntegre: true,
         );
       } else if (_audio != null) {
         final audio = _audio!;

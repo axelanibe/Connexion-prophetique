@@ -1074,6 +1074,19 @@ class ApiClient {
     }
   }
 
+  /// Groupe sanguin du membre, 6 déc. 2026 : POST
+  /// /moi/groupe-sanguin, même patron que la ville. Chaîne
+  /// vide pour effacer. Renvoie faux si le serveur le refuse,
+  /// sans jamais lever d'exception pour l'interface.
+  Future<bool> updateGroupeSanguin(String groupeSanguin) async {
+    try {
+      await _post('/moi/groupe-sanguin', {'groupe_sanguin': groupeSanguin});
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Changement d'e-mail, T11, 26 nov. 2026 : le code est envoyé
   /// à la nouvelle adresse avant le changement, puis confirmé.
   /// La demande répond faux sans SMTP (503) ou sur un e-mail déjà
@@ -1143,7 +1156,11 @@ class ApiClient {
       String? contentType,
       String? etablissementId,
       String? versetTexte,
-      String? versetReference}) async {
+      String? versetReference,
+      // Vrai quand le verset est déjà dans l'image, stories
+      // Verset seulement : le visualiseur n'affiche alors pas
+      // le texte une deuxième fois en dessous.
+      bool? versetIntegre}) async {
     Future<http.StreamedResponse> send(String? token) async {
       final req = http.MultipartRequest(
         'POST',
@@ -1157,6 +1174,7 @@ class ApiClient {
       if (versetReference != null && versetReference.trim().isNotEmpty) {
         req.fields['verset_reference'] = versetReference.trim();
       }
+      if (versetIntegre == true) req.fields['verset_integre'] = '1';
       req.files.add(http.MultipartFile.fromBytes(
         'fichier',
         bytes,
@@ -1544,15 +1562,17 @@ class ApiClient {
   Future<Map<String, dynamic>> supprimerPublicationMur(String id) =>
       _delete('/mur/$id');
 
-  /// Chaîne de prière en direct, 21 nov. 2026, tranche 1,
-  /// refonte d'après la maquette : la chaîne d'un jour, 24
-  /// créneaux d'une heure, le jour en AAAA-MM-JJ quand il est
-  /// donné, le jour courant sinon. La lecture renvoie le jour,
+  /// Chaîne de prière 24 h, d'après la maquette validée par
+  /// Axel, 6 déc. 2026 : la chaîne d'un jour, 24 créneaux
+  /// d'une heure, le jour en AAAA-MM-JJ quand il est donné,
+  /// le jour courant sinon. La lecture renvoie le jour,
   /// aujourd_hui (le jour courant côté serveur, pour savoir
-  /// quel jour est passé), les créneaux et le nombre d'heures
-  /// couvertes. Un membre par créneau, un créneau par membre et
-  /// par jour, le serveur refuse en 409 quand le créneau est
-  /// pris ou quand le membre a déjà un créneau ce jour-là.
+  /// quel jour est passé), les créneaux avec leurs veilleurs,
+  /// plusieurs par heure sous leur vrai nom, le nombre
+  /// d'heures couvertes, les veilles et si l'appelant est
+  /// administrateur. Un membre peut prendre plusieurs heures,
+  /// le serveur refuse en 409 la double inscription à la
+  /// même heure.
   Future<Map<String, dynamic>> fetchChainePriere({String? jour}) async {
     final data = await _get(
       jour == null
@@ -1563,27 +1583,58 @@ class ApiClient {
     return const {};
   }
 
-  /// S'engager sur un créneau libre, POST /chaine-priere, le
-  /// jour en AAAA-MM-JJ quand il est donné, le jour courant
-  /// sinon. Avec deplacer vrai, le membre déplace son créneau
-  /// du jour vers un autre, en une seule opération côté
-  /// serveur, sans jamais perdre son créneau.
+  /// S'inscrire à une heure, POST /chaine-priere, le jour en
+  /// AAAA-MM-JJ quand il est donné, le jour courant sinon.
   Future<Map<String, dynamic>> engagerCreneauPriere(
     int heure, {
     String? jour,
-    bool deplacer = false,
   }) =>
       _post('/chaine-priere', {
         'heure': heure,
         if (jour != null) 'jour': jour,
-        if (deplacer) 'deplacer': true,
       });
 
-  /// Libérer son propre créneau, DELETE /chaine-priere, le
-  /// jour en AAAA-MM-JJ quand il est donné, le jour courant
-  /// sinon.
-  Future<Map<String, dynamic>> libererCreneauPriere({String? jour}) =>
-      _delete('/chaine-priere', jour == null ? null : {'jour': jour});
+  /// Se retirer d'une heure, DELETE /chaine-priere, le jour
+  /// en AAAA-MM-JJ quand il est donné, le jour courant sinon.
+  Future<Map<String, dynamic>> libererCreneauPriere(
+    int heure, {
+    String? jour,
+  }) =>
+      _delete('/chaine-priere', {
+        'heure': heure,
+        if (jour != null) 'jour': jour,
+      });
+
+  /// Mur public des requêtes d'intercession, GET
+  /// /chaine-priere/requetes : les requêtes, la plus récente
+  /// d'abord, avec le nom complet de leur auteur.
+  Future<Map<String, dynamic>> fetchRequetesChaine() async {
+    final data = await _get('/chaine-priere/requetes');
+    if (data is Map<String, dynamic>) return data;
+    return const {};
+  }
+
+  /// Déposer une requête sur le mur, POST
+  /// /chaine-priere/requetes. Le nom vient du serveur, de la
+  /// fiche du membre connecté, jamais du corps.
+  Future<Map<String, dynamic>> publierRequeteChaine(
+    String sujet,
+    int heure,
+  ) =>
+      _post('/chaine-priere/requetes', {'sujet': sujet, 'heure': heure});
+
+  /// Retirer une requête du mur, DELETE
+  /// /chaine-priere/requetes/:id : son auteur, ou
+  /// l'administrateur, le serveur vérifie.
+  Future<Map<String, dynamic>> supprimerRequeteChaine(String id) =>
+      _delete('/chaine-priere/requetes/$id');
+
+  /// Réinitialiser la chaîne, POST
+  /// /chaine-priere/reinitialiser : toutes les inscriptions
+  /// et toutes les requêtes. Administrateur seulement, le
+  /// serveur vérifie.
+  Future<Map<String, dynamic>> reinitialiserChaine() =>
+      _post('/chaine-priere/reinitialiser', {});
 
   /// Programme du camp et cellules, 21 nov. 2026.
   /// Le programme est visible par le campeur inscrit et par

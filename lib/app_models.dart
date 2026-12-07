@@ -12,13 +12,18 @@ import 'i18n.dart';
 
 class Member {
   Member(this.name, this.matricule, this.etab, this.since,
-      {this.fonction = '', this.ministere = '', this.photoPath = '', this.photoData = '', this.validUntilOverride, this.dateNaissance, this.telephone = '', this.anneeAdhesion, this.statutAdhesion = '', this.ville = '', this.email = ''});
+      {this.fonction = '', this.ministere = '', this.photoPath = '', this.photoData = '', this.validUntilOverride, this.dateNaissance, this.telephone = '', this.anneeAdhesion, this.statutAdhesion = '', this.ville = '', this.email = '', this.groupeSanguin = ''});
   final String name, matricule, etab, fonction, ministere, photoPath, telephone;
   // Ville et e-mail du membre, T11, 26 nov. 2026 : désormais
   // persistés côté serveur et renvoyés par /moi, comme la
   // fonction ou le pays de résidence. Vides pour un ancien
   // compte non encore synchronisé.
   final String ville, email;
+  // Groupe sanguin, 6 déc. 2026 : persisté côté serveur et
+  // renvoyé par /moi, comme la ville. Donnée de santé, vide
+  // quand le membre ne l'a pas renseigné, jamais exposée sur
+  // une page publique, jamais dans un QR, jamais dans les logs.
+  final String groupeSanguin;
   // Date de naissance facultative, 29 oct. 2026 : elle ne sert qu'à
   // la carte d'anniversaire du membre lui-même et à la notification
   // locale Android. Seuls le mois et le jour sont comparés, jamais
@@ -46,9 +51,9 @@ class Member {
   // donne droit au certificat d'adhésion en PDF.
   final String statutAdhesion;
   Member withPhoto(String path) => Member(name, matricule, etab, since,
-      fonction: fonction, ministere: ministere, photoPath: path, photoData: photoData, validUntilOverride: validUntilOverride, dateNaissance: dateNaissance, telephone: telephone, anneeAdhesion: anneeAdhesion, statutAdhesion: statutAdhesion, ville: ville, email: email);
+      fonction: fonction, ministere: ministere, photoPath: path, photoData: photoData, validUntilOverride: validUntilOverride, dateNaissance: dateNaissance, telephone: telephone, anneeAdhesion: anneeAdhesion, statutAdhesion: statutAdhesion, ville: ville, email: email, groupeSanguin: groupeSanguin);
   Member withServerPhoto(String dataUrl) => Member(name, matricule, etab, since,
-      fonction: fonction, ministere: ministere, photoPath: photoPath, photoData: dataUrl, validUntilOverride: validUntilOverride, dateNaissance: dateNaissance, telephone: telephone, anneeAdhesion: anneeAdhesion, statutAdhesion: statutAdhesion, ville: ville, email: email);
+      fonction: fonction, ministere: ministere, photoPath: photoPath, photoData: dataUrl, validUntilOverride: validUntilOverride, dateNaissance: dateNaissance, telephone: telephone, anneeAdhesion: anneeAdhesion, statutAdhesion: statutAdhesion, ville: ville, email: email, groupeSanguin: groupeSanguin);
   bool get hasPhoto => photoData.isNotEmpty || photoPath.isNotEmpty;
 }
 

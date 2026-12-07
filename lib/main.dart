@@ -682,6 +682,7 @@ class AppState extends ChangeNotifier {
             : (old?.statutAdhesion ?? ''),
         ville: (moi['ville'] ?? '').toString(),
         email: (moi['email'] ?? '').toString(),
+        groupeSanguin: (moi['groupe_sanguin'] ?? '').toString(),
       );
       final role = api.role;
       isAdmin = role == 'admin_general' || role == 'admin_etablissement';
