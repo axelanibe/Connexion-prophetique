@@ -16,6 +16,7 @@ import 'modeles_t9.dart';
 import 'page_accueil.dart' show ActiviteAVenir;
 import 'page_chronogramme.dart';
 import 'page_inscription_camp.dart';
+import 'page_reglement_camp.dart';
 import 'page_verification_paiement.dart';
 import 'paiement_carte.dart'
     show choisirMoyenPaiementFeuille, fcfa, ouvrirUrlPaiement;
@@ -398,6 +399,25 @@ class _PageCampsState extends State<PageCamps> {
             fontSize: 20,
             fontWeight: FontWeight.w800,
             color: CouleursTheme.encre(context),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          color: Colors.white,
+          margin: EdgeInsets.zero,
+          child: ListTile(
+            leading: const Icon(
+              LucideIcons.bookOpen,
+              color: PaletteNouvelle.bleuNuit,
+            ),
+            title: Text(tr('Règlement intérieur du camp')),
+            subtitle: Text(tr('À lire avant le camp.')),
+            trailing: const Icon(LucideIcons.chevronRight, size: 18),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const PageReglementCamp(),
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 12),
