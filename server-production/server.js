@@ -80,6 +80,7 @@ import { TYPES_NOTE_DEVOIR, validerAbsenceScolaire, validerNoteDevoir } from './
 import { registerCertificatRoutes } from './src/routes_certificats.js';
 import { registerComptaRoutes } from './src/compta.js';
 import { registerCompetitionRoutes } from './src/routes_competitions.js';
+import { registerCampQuestionnaireRoutes } from './src/routes_camp_questionnaires.js';
 // Appels audio et vidéo, 16 nov. 2026 : constantes et aides pures,
 // registre des sockets de signalisation.
 import {
@@ -969,6 +970,7 @@ registerComptaRoutes(app, {
 // Jeux & Compétitions : routes API isolées, permissions via nominations
 // et homologation nationale réservée à l'administrateur général.
 registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, httpError, audit, exigerNomination });
+registerCampQuestionnaireRoutes(app, { z, q, tx, membreG, adminG, httpError, audit, exigerNomination });
 
 // ───────────────────────── Authentification ─────────────────────────
 const DUMMY_HASH = await argon2.hash('mot-de-passe-factice', { type: argon2.argon2id });
@@ -16977,6 +16979,60 @@ try {
   )`);
   await q(`CREATE INDEX IF NOT EXISTS ix_competitions_delegation ON competitions(delegation_id, saison_id, cree_le DESC) WHERE delegation_id IS NOT NULL`);
 } catch (e) { app.log.error({ err: e, migration: 'Jeux & Compétitions délégations' }, 'Échec de création du référentiel des délégations'); }
+
+// Matchs entre membres, 6 déc. 2026 : défi, acceptation, mêmes
+// 10 questions de la banque locale, échelle de 10 niveaux.
+// Migration de démarrage additive et rejouable, comme les autres
+// tables Jeux & Compétitions. Un match n'est jamais supprimé.
+try {
+  await q(`CREATE TABLE IF NOT EXISTS competition_matchs (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    defiant_id uuid NOT NULL REFERENCES membres(id) ON DELETE RESTRICT,
+    defie_id uuid NOT NULL REFERENCES membres(id) ON DELETE RESTRICT,
+    statut text NOT NULL DEFAULT 'en_attente' CHECK (statut IN ('en_attente','accepte','en_cours','termine','refuse')),
+    langue text NOT NULL DEFAULT 'fr' CHECK (langue IN ('fr','en')),
+    questions jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(questions) = 'array'),
+    niveau_defiant integer, score_defiant integer, joue_defiant_le timestamptz,
+    niveau_defie integer, score_defie integer, joue_defie_le timestamptz,
+    gagnant_id uuid REFERENCES membres(id) ON DELETE SET NULL,
+    cree_le timestamptz NOT NULL DEFAULT now(), accepte_le timestamptz, termine_le timestamptz,
+    CONSTRAINT ck_competition_match_joueurs_distincts CHECK (defiant_id <> defie_id),
+    CONSTRAINT ck_competition_match_questions CHECK (jsonb_array_length(questions) = 10),
+    CONSTRAINT ck_competition_match_gagnant CHECK (gagnant_id IS NULL OR gagnant_id IN (defiant_id, defie_id)),
+    CONSTRAINT ck_competition_match_resultat_defiant CHECK (
+      (niveau_defiant IS NULL AND score_defiant IS NULL AND joue_defiant_le IS NULL)
+      OR (niveau_defiant IS NOT NULL AND score_defiant IS NOT NULL AND joue_defiant_le IS NOT NULL
+          AND niveau_defiant BETWEEN 0 AND 10 AND score_defiant BETWEEN 0 AND 10)
+    ),
+    CONSTRAINT ck_competition_match_resultat_defie CHECK (
+      (niveau_defie IS NULL AND score_defie IS NULL AND joue_defie_le IS NULL)
+      OR (niveau_defie IS NOT NULL AND score_defie IS NOT NULL AND joue_defie_le IS NOT NULL
+          AND niveau_defie BETWEEN 0 AND 10 AND score_defie BETWEEN 0 AND 10)
+    )
+  )`);
+  await q(`CREATE UNIQUE INDEX IF NOT EXISTS ux_competition_match_actif
+    ON competition_matchs (LEAST(defiant_id, defie_id), GREATEST(defiant_id, defie_id))
+    WHERE statut IN ('en_attente','accepte','en_cours')`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_competition_matchs_defiant ON competition_matchs (defiant_id, cree_le DESC)`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_competition_matchs_defie ON competition_matchs (defie_id, cree_le DESC)`);
+} catch (e) { app.log.error({ err: e, migration: 'Jeux & Compétitions matchs' }, 'Échec de création du schéma matchs'); }
+
+// Questionnaires du camp et de la retraite, 6 déc. 2026 : choix de
+// la structure parmi les questionnaires réels, proposés dans
+// Suggéré pendant le camp ou la retraite. Migration additive et
+// rejouable, comme les autres tables Jeux & Compétitions.
+try {
+  await q(`CREATE TABLE IF NOT EXISTS camp_questionnaires (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    evenement_id uuid NOT NULL REFERENCES evenements(id) ON DELETE CASCADE,
+    type text NOT NULL CHECK (type IN ('personnage','competition')),
+    reference text NOT NULL CHECK (length(trim(reference)) BETWEEN 1 AND 120),
+    cree_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (evenement_id, type, reference)
+  )`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_camp_questionnaires_evenement ON camp_questionnaires (evenement_id, cree_le)`);
+} catch (e) { app.log.error({ err: e, migration: 'Jeux & Compétitions camp questionnaires' }, 'Échec de création du schéma questionnaires du camp'); }
 
 // Suppression douce de son propre compte, carte 92, 7 nov. 2026 :
 // date d'effacement a +30 jours, sur utilisateurs, jamais
