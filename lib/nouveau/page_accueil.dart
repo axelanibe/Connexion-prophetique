@@ -147,7 +147,7 @@ class PageAccueil extends StatelessWidget {
     this.quiz,
     this.onRepondre,
     this.onQuestionSuivante,
-    this.onRecommencerQuiz,
+    this.quizJourFait = false,
     this.onStructure,
     this.onChainePriere,
     this.onCotisations,
@@ -184,7 +184,9 @@ class PageAccueil extends StatelessWidget {
   final QuizAccueil? quiz;
   final ValueChanged<int>? onRepondre;
   final VoidCallback? onQuestionSuivante;
-  final VoidCallback? onRecommencerQuiz;
+
+  /// Quiz du jour déjà joué aujourd'hui, une seule session par jour.
+  final bool quizJourFait;
 
   /// Accès rapides.
   final VoidCallback? onStructure;
@@ -250,7 +252,7 @@ class PageAccueil extends StatelessWidget {
               quiz: quizActuel,
               onRepondre: onRepondre,
               onQuestionSuivante: onQuestionSuivante,
-              onRecommencer: onRecommencerQuiz,
+              dejaJoue: quizJourFait,
               estAdmin: quizEstAdmin,
               onAjouterQuestion: onAjouterQuestionQuiz,
               onGererQuestions: onGererQuestionsQuiz,

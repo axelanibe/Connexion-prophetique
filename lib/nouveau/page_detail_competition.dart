@@ -30,6 +30,9 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
   List<Map<String, dynamic>> _equipes = [];
   List<Map<String, dynamic>> _matchs = [];
   List<Map<String, dynamic>> _classement = [];
+
+  /// Classement du quiz, 5 premiers, meilleure tentative par membre.
+  List<Map<String, dynamic>> _classementQuiz = [];
   bool _peutGerer = false;
   Map<String, dynamic> _competition = {};
 
@@ -106,6 +109,12 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
           _questionsAdmin = adminRows;
           _tentativesQuiz = tentativesRows;
         });
+        try {
+          final classementQuiz = await api.fetchClassementQuiz(_id);
+          if (mounted) setState(() => _classementQuiz = classementQuiz);
+        } catch (_) {
+          // Le classement est facultatif pour le détail.
+        }
       }
       if (_football) {
         final resultats = await Future.wait([
@@ -288,19 +297,23 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     }
   }
 
-  /// Bouton d'inscription, héros de l'onglet Jouer.
+  /// Bouton Participer, héros de l'onglet Jouer. Devient
+  /// « Vous participez » quand je suis déjà inscrit.
   Widget _inscrireBouton() {
     final ouverte = _competition['statut']?.toString() == 'ouverte';
     if (!ouverte) return const SizedBox.shrink();
+    final inscrit = _inscriptions.any(
+      (i) => i['membre_id']?.toString() == api.membreId,
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: SizedBox(
         width: double.infinity,
         height: 52,
         child: FilledButton.tonalIcon(
-          onPressed: _action ? null : _inscrire,
+          onPressed: _action || inscrit ? null : _inscrire,
           icon: const Icon(Icons.how_to_reg_outlined),
-          label: const Text('S’inscrire'),
+          label: Text(inscrit ? tr('Vous participez ✓') : tr('Participer')),
         ),
       ),
     );
@@ -788,6 +801,13 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _sectionTitre('Questionnaire'),
       Text('${_questions.length} ${tr('question(s) publiée(s).')}'),
+      if (_questions.isNotEmpty) ...[
+        const SizedBox(height: 4),
+        Text(
+          '${tr('Règle')} : ${_questions.length} ${tr('questions, le meilleur score finit en tête du classement.')}',
+          style: TextStyle(color: CouleursTheme.doux(context)),
+        ),
+      ],
       const SizedBox(height: 12),
       if (_questions.isEmpty)
         Text(tr('Le questionnaire n’est pas encore publié.'))
@@ -800,9 +820,39 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
     ]);
   }
 
+  /// Classement en direct, 5 premiers, meilleure tentative par membre.
+  /// Score corrigé si une contestation a été acceptée.
+  Widget _classementQuizSection() {
+    if (_classementQuiz.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _sectionTitre(tr('Classement')),
+      for (var i = 0; i < _classementQuiz.length; i++)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: CircleAvatar(
+            backgroundColor: PaletteNouvelle.bleuNuit,
+            child: Text(
+              '${i + 1}',
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          title: Text(_classementQuiz[i]['nom_complet']?.toString() ?? ''),
+          trailing: Text(
+            '${_classementQuiz[i]['score'] ?? '—'} / ${_classementQuiz[i]['total'] ?? '—'}',
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
+      const SizedBox(height: 12),
+    ]);
+  }
+
   Widget _quizResultats() {
     if (_peutGerer) {
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _classementQuizSection(),
       _sectionTitre('Résultats et contestations'),
       if (_tentativesQuiz.isEmpty)
         Text(tr('Aucune tentative enregistrée.'))
@@ -842,6 +892,7 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
       return Text(tr('Aucun résultat enregistré.'));
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _classementQuizSection(),
       _sectionTitre('Mes résultats'),
       for (final tentative in _tentativesQuiz)
         Card(

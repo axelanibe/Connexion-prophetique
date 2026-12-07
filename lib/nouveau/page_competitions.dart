@@ -1,62 +1,70 @@
-// Jeux & Compétitions : consultation et inscription aux épreuves.
-// Les résultats et le classement ne sont jamais calculés sur l'appareil.
-// Les droits d'organisation et l'homologation sont contrôlés par l'API.
+// Jeux : Quiz du jour, Compétitions, Matchs et Suggéré pour toi.
+// Maquette reconstruite, 6 déc. 2026. Deux cartes de jeu
+// seulement, plus les matchs entre membres. L'ancien nom de la
+// compétition a disparu. La création et la gestion vivent dans
+// l'Espace structure, admin seulement, mode organisateur.
 import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../i18n.dart';
-import 'carte_quiz.dart';
-import 'palette.dart';
-import 'page_detail_competition.dart';
+import '../models.dart';
+import 'lecteur_quiz.dart';
+import 'page_accueil.dart' show ActiviteAVenir;
 import 'page_classements_nationaux.dart';
+import 'page_detail_competition.dart';
+import 'page_matchs.dart';
+import 'page_questionnaires_camp.dart';
+import 'palette.dart';
+import 'themes_jeux.dart';
 
 class PageCompetitions extends StatefulWidget {
   const PageCompetitions({
     super.key,
-    this.quiz,
-    this.onRepondre,
-    this.onQuestionSuivante,
-    this.onRecommencerQuiz,
-    this.quizEstAdmin = false,
+    this.quizJour,
+    this.quizJourFait = false,
+    this.onQuizJourTermine,
+    this.activites = const [],
+    this.organiserSeul = false,
     this.onAjouterQuestionQuiz,
     this.onGererQuestionsQuiz,
   });
 
-  /// Quiz du jour de l'accueil, affiché dans l'onglet Jouer,
-  /// mêmes données et mêmes rappels que la page d'accueil.
-  final QuizAccueil? quiz;
-  final ValueChanged<int>? onRepondre;
-  final VoidCallback? onQuestionSuivante;
-  final VoidCallback? onRecommencerQuiz;
-  final bool quizEstAdmin;
+  /// Session mélangée du jour, 10 questions, la même pour tous.
+  final Quiz? quizJour;
+
+  /// Quiz du jour déjà joué aujourd'hui, une seule session par jour.
+  final bool quizJourFait;
+
+  /// Appelé une fois, à la fin du Quiz du jour joué depuis Jeux.
+  final void Function(int score, int total)? onQuizJourTermine;
+
+  /// Camps et retraites, pour le contexte Suggéré.
+  final List<ActiviteAVenir> activites;
+
+  /// Mode organisateur, ouvert depuis l'Espace structure : seule
+  /// la section Organiser, admin seulement, sans le jeu.
+  final bool organiserSeul;
+
+  /// Gestion des questions ajoutées au quiz du jour, admin seulement.
   final VoidCallback? onAjouterQuestionQuiz;
   final VoidCallback? onGererQuestionsQuiz;
 
   @override
   State<PageCompetitions> createState() => _PageCompetitionsState();
 }
-
 class _PageCompetitionsState extends State<PageCompetitions> {
   var _chargement = true;
   var _erreur = false;
   var _action = false;
   var _saisons = <Map<String, dynamic>>[];
-  var _competitions = <Map<String, dynamic>>[];
   var _delegations = <Map<String, dynamic>>[];
-  var _evenementsLies = <Map<String, String>>[];
   var _campsNationaux = <Map<String, dynamic>>[];
   String? _saisonId;
-  String? _discipline;
   String? _evenementId;
 
-  /// Onglet affiché : 0 Jouer, 1 Compétitions, 2 Classements.
-  var _onglet = 0;
-
-  /// Mes compétitions : épreuves où je suis inscrit, chargées
-  /// à la première ouverture de l'onglet Jouer, depuis les
-  /// inscriptions de chaque épreuve ouverte ou en cours.
-  var _mesCompetitions = <Map<String, dynamic>>[];
-  var _mesCompetitionsChargees = false;
+  /// Suggestions et service de thèmes, vue membre.
+  final _themes = ServiceThemesJeux();
+  var _suggestions = <SuggestionJeux>[];
 
   bool get _peutOrganiser =>
       api.role == 'admin_general' ||
@@ -66,9 +74,79 @@ class _PageCompetitionsState extends State<PageCompetitions> {
   @override
   void initState() {
     super.initState();
-    _charger();
+    if (widget.organiserSeul) {
+      _charger();
+    } else {
+      _chargerJeux();
+    }
   }
 
+  /// Contextes camp et retraite, depuis les activités de l'accueil.
+  List<ContexteCamp> get _contextesCamp => [
+        for (final a in widget.activites)
+          if (a.type == 'camp' || a.type == 'retraite')
+            ContexteCamp(
+              evenementId: a.evenementId,
+              titre: a.titre,
+              description: a.description,
+              type: a.type,
+              dateDebut: a.dateDebut,
+              dateFin: a.dateFin,
+            ),
+      ];
+
+  /// Vue membre : suggestions locales, camp en cours en premier.
+  /// Aucune donnée personnelle ne part vers le serveur ici.
+  Future<void> _chargerJeux() async {
+    final camp = campEnCours(_contextesCamp, DateTime.now());
+    var questionnairesCamp = <SuggestionJeux>[];
+    if (camp != null) {
+      try {
+        final lignes = await api.fetchQuestionnairesCamp(camp.evenementId);
+        for (final ligne in lignes) {
+          final type = ligne['type']?.toString() ?? '';
+          final reference = ligne['reference']?.toString() ?? '';
+          if (type == 'personnage') {
+            final quiz = _themes.quizPersonnage(reference, currentLang);
+            if (quiz != null) {
+              questionnairesCamp.add(SuggestionJeux(
+                titre: quiz.character,
+                raison: '',
+                quiz: quiz,
+              ));
+            }
+          } else if (type == 'competition') {
+            try {
+              final competition = await api.fetchCompetition(reference);
+              final titre = competition['titre']?.toString() ?? '';
+              if (titre.isNotEmpty) {
+                questionnairesCamp.add(SuggestionJeux(
+                  titre: titre,
+                  raison: '',
+                  competitionId: reference,
+                ));
+              }
+            } catch (_) {}
+          }
+        }
+      } catch (_) {
+        // Les questionnaires du camp sont facultatifs pour Suggéré.
+      }
+    }
+    final suggestions = await _themes.suggestions(
+      camp: camp,
+      questionnairesCamp: questionnairesCamp,
+      quizJour: widget.quizJour,
+    );
+    if (mounted) {
+      setState(() {
+        _suggestions = suggestions;
+      });
+    }
+  }
+  /// Mode organisateur : saisons, camps Kairos et délégations,
+  /// pour les formulaires de création. Les compétitions ne sont
+  /// plus listées ici, elles vivent dans PageListeCompetitions.
   Future<void> _charger() async {
     if (mounted) setState(() { _chargement = true; _erreur = false; });
     try {
@@ -79,57 +157,13 @@ class _PageCompetitionsState extends State<PageCompetitions> {
             .where((evenement) => evenement['est_kairos'] == true)
             .toList();
       } catch (_) {
-        // La liste des camps est facultative pour consulter les compétitions.
+        // La liste des camps est facultative pour organiser.
       }
-      final toutesCompetitions = await api.fetchCompetitions(
-        saisonId: _saisonId,
-        discipline: _discipline,
-      );
-      final evenementsParId = <String, String>{};
-      // Les camps Kairos doivent rester sélectionnables même avant
-      // la création de leur première épreuve rattachée.
-      for (final camp in campsNationaux) {
-        final id = camp['id']?.toString() ?? '';
-        if (id.isEmpty) continue;
-        final nom = camp['nom']?.toString().trim() ?? '';
-        evenementsParId[id] = nom.isNotEmpty
-            ? nom
-            : '${tr('Camp National')} · ${id.substring(0, id.length > 8 ? 8 : id.length)}';
-      }
-      for (final competition in toutesCompetitions) {
-        if (competition['portee'] != 'activite') continue;
-        final id = competition['evenement_id']?.toString() ?? '';
-        if (id.isEmpty) continue;
-        final nom = competition['evenement_nom']?.toString().trim() ?? '';
-        evenementsParId[id] = nom.isNotEmpty
-            ? nom
-            : '${tr('Événement')} · ${id.substring(0, id.length > 8 ? 8 : id.length)}';
-      }
-      final evenements = evenementsParId.entries
-          .map((entry) => {'id': entry.key, 'nom': entry.value})
-          .toList()
-        ..sort((a, b) => a['nom']!.compareTo(b['nom']!));
-      final identifiantsEvenements =
-          evenements.map((e) => e['id']!).toSet();
-      final evenementSelectionne =
-          _evenementId != null && identifiantsEvenements.contains(_evenementId)
-              ? _evenementId
-              : null;
-      final competitions = evenementSelectionne == null
-          ? toutesCompetitions
-          : await api.fetchCompetitions(
-              saisonId: _saisonId,
-              discipline: _discipline,
-              evenementId: evenementSelectionne,
-            );
       final delegations = await api.fetchCompetitionDelegations();
       if (!mounted) return;
       setState(() {
         _saisons = saisons;
-        _competitions = competitions;
-        _evenementsLies = evenements;
         _campsNationaux = campsNationaux;
-        _evenementId = evenementSelectionne;
         _delegations = delegations;
         _chargement = false;
       });
@@ -138,41 +172,24 @@ class _PageCompetitionsState extends State<PageCompetitions> {
       setState(() { _chargement = false; _erreur = true; });
     }
   }
-
-  /// Mes compétitions : pour chaque épreuve ouverte ou en
-  /// cours déjà chargée, je regarde si mon matricule figure
-  /// dans ses inscriptions. Une épreuve illisible est
-  /// simplement ignorée, elle ne bloque pas les autres.
-  Future<void> _chargerMesCompetitions() async {
-    if (_mesCompetitionsChargees) return;
-    final moi = api.membreId;
-    if (moi == null) {
-      if (mounted) setState(() => _mesCompetitionsChargees = true);
-      return;
-    }
-    final miennes = <Map<String, dynamic>>[];
-    for (final c in _competitions) {
-      if (c['statut'] != 'ouverte' && c['statut'] != 'en_cours') continue;
-      final id = c['id']?.toString() ?? '';
-      if (id.isEmpty) continue;
-      try {
-        final inscrits = await api.fetchInscriptionsCompetition(id);
-        if (inscrits.any((i) => i['membre_id']?.toString() == moi)) {
-          miennes.add(c);
-        }
-      } catch (_) {
-        // Épreuve illisible : ignorée, pas bloquante.
-      }
-    }
-    if (!mounted) return;
-    setState(() {
-      _mesCompetitions = miennes;
-      _mesCompetitionsChargees = true;
-    });
-  }
-
   void _message(String texte) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texte)));
+  }
+
+  /// Suivi des finales : le camp Kairos en cours, sinon le premier,
+  /// puis la synthèse des finales pour ce camp.
+  void _suiviFinalesCamp() {
+    if (_campsNationaux.isEmpty) return;
+    final maintenant = DateTime.now();
+    final enCours = _campsNationaux.where((camp) {
+      final debut = DateTime.tryParse(camp['date_debut']?.toString() ?? '');
+      final fin = DateTime.tryParse(camp['date_fin']?.toString() ?? '');
+      if (debut == null || fin == null) return false;
+      return !maintenant.isBefore(debut) && !maintenant.isAfter(fin);
+    }).toList();
+    final camp = enCours.isNotEmpty ? enCours.first : _campsNationaux.first;
+    setState(() => _evenementId = camp['id']?.toString());
+    _afficherSyntheseCampNational();
   }
 
   Future<void> _afficherSyntheseCampNational() async {
@@ -273,21 +290,6 @@ class _PageCompetitionsState extends State<PageCompetitions> {
       label: Text('$titre : ${valeur ?? 0}'),
       visualDensity: VisualDensity.compact,
     );
-  }
-
-  Future<void> _inscrire(Map<String, dynamic> competition) async {
-    final id = competition['id']?.toString() ?? '';
-    if (id.isEmpty) return;
-    setState(() => _action = true);
-    try {
-      await api.inscrireCompetition(id);
-      _message(tr('Inscription enregistrée.'));
-      await _charger();
-    } catch (e) {
-      _message(e is ApiException ? e.message : tr('Inscription impossible pour le moment.'));
-    } finally {
-      if (mounted) setState(() => _action = false);
-    }
   }
 
   Future<void> _creerCompetition() async {
@@ -735,20 +737,6 @@ class _PageCompetitionsState extends State<PageCompetitions> {
     nom.dispose(); debut.dispose(); fin.dispose();
   }
 
-  String _libellePhaseSaison(String? phase) {
-    switch (phase) {
-      case 'competitions_delegations':
-        return tr('Compétitions des délégations');
-      case 'qualifications_nationales':
-        return tr('Qualifications nationales');
-      case 'finales_camp_national':
-        return tr('Finales du Camp National');
-      case 'preparation':
-      default:
-        return tr('Préparation');
-    }
-  }
-
   Future<void> _consulterQualifications() async {
     if (api.role != 'admin_general' || _saisons.isEmpty) return;
     var saisonId = _saisonId ?? _saisons.first['id'].toString();
@@ -1169,36 +1157,94 @@ class _PageCompetitionsState extends State<PageCompetitions> {
   /// L'administration ne vit plus dans ces onglets : elle est
   /// dans la section Organiser, en bas de page, pour les
   /// organisateurs et l'administration générale seulement.
+  /// Accueil Jeux, maquette reconstruite : deux cartes de jeu,
+  /// une carte Matchs, la note admin, puis Suggéré pour toi.
+  /// En mode organisateur, seule la section Organiser.
   Widget build(BuildContext context) {
+    if (widget.organiserSeul) {
+      return Scaffold(
+        backgroundColor: CouleursTheme.fond(context),
+        appBar: AppBar(
+          title: Text(tr('Jeux et Compétitions')),
+          backgroundColor: CouleursTheme.fond(context),
+          foregroundColor: CouleursTheme.encre(context),
+          elevation: 0,
+        ),
+        body: RefreshIndicator(
+          onRefresh: _charger,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            children: [
+              if (_chargement)
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(28),
+                    child: CircularProgressIndicator(),
+                  ),
+                )
+              else if (_erreur)
+                Center(
+                  child: Column(children: [
+                    Text(tr('Impossible de charger.')),
+                    TextButton(
+                      onPressed: _charger,
+                      child: Text(tr('Réessayer')),
+                    ),
+                  ]),
+                )
+              else if (_organisateurVisible) ..._sectionOrganiser(),
+            ],
+          ),
+        ),
+      );
+    }
     return RefreshIndicator(
-      onRefresh: _charger,
+      onRefresh: _chargerJeux,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
         children: [
-          Text(tr('Jeux & Compétitions'),
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800,
-              color: CouleursTheme.encre(context))),
-          const SizedBox(height: 4),
-          Text(tr('Participe aux défis bibliques et aux compétitions de Connexion Prophétique.')),
-          const SizedBox(height: 16),
-          SegmentedButton<int>(
-            segments: [
-              ButtonSegment(value: 0, label: Text(tr('Jouer'))),
-              ButtonSegment(value: 1, label: Text(tr('Compétitions'))),
-              ButtonSegment(value: 2, label: Text(tr('Classements'))),
-            ],
-            selected: {_onglet},
-            onSelectionChanged: (v) {
-              setState(() => _onglet = v.first);
-              if (_onglet == 0) _chargerMesCompetitions();
-              if (_onglet == 2) _chargerMesResultats();
-            },
+          Text(
+            tr('Jeux'),
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              color: CouleursTheme.encre(context),
+            ),
           ),
           const SizedBox(height: 16),
-          if (_onglet == 0) ..._contenuJouer(),
-          if (_onglet == 1) ..._contenuCompetitions(),
-          if (_onglet == 2) ..._contenuClassements(),
-          if (_organisateurVisible) ..._sectionOrganiser(),
+          _carteQuizJour(),
+          const SizedBox(height: 12),
+          _carteCompetitions(),
+          const SizedBox(height: 12),
+          _carteMatchs(),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.lock_outline,
+                size: 17,
+                color: CouleursTheme.doux(context),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  tr('Créer une compétition se fait dans l’Espace structure.'),
+                  style: TextStyle(color: CouleursTheme.doux(context)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          _titreSection(tr('Suggéré pour toi')),
+          const SizedBox(height: 8),
+          if (_suggestions.isEmpty)
+            Text(
+              tr('Joue pour recevoir des suggestions.'),
+              style: TextStyle(color: CouleursTheme.doux(context)),
+            ),
+          for (final suggestion in _suggestions)
+            _carteSuggestion(suggestion),
         ],
       ),
     );
@@ -1207,125 +1253,263 @@ class _PageCompetitionsState extends State<PageCompetitions> {
   bool get _organisateurVisible =>
       _peutOrganiser || api.role == 'admin_general';
 
-  /// Onglet Jouer : le thème biblique du jour en héros, puis
-  /// les cartes d'activité Solo et En équipe, puis mes
-  /// compétitions avec leur état. Le Grand Quiz n'existe pas
-  /// encore dans l'application (PR 28, non fusionnée) : il
-  /// n'apparaît pas ici, aucune entrée fictive.
-  List<Widget> _contenuJouer() {
-    final quiz = widget.quiz;
-    final miennes = _mesCompetitions;
-    final enEquipe =
-        miennes.where((c) => c['discipline'] == 'football').toList();
-    return [
-      if (quiz != null) ...[
-        _herosThemeDuJour(quiz.personnage),
-        const SizedBox(height: 12),
-        _titreSection(tr('Solo')),
-        const SizedBox(height: 8),
-        CarteQuizAccueil(
-          quiz: quiz,
-          onRepondre: widget.onRepondre,
-          onQuestionSuivante: widget.onQuestionSuivante,
-          onRecommencer: widget.onRecommencerQuiz,
-          estAdmin: widget.quizEstAdmin,
-          onAjouterQuestion: widget.onAjouterQuestionQuiz,
-          onGererQuestions: widget.onGererQuestionsQuiz,
-        ),
-        const SizedBox(height: 16),
-      ],
-      _titreSection(tr('En équipe')),
-      const SizedBox(height: 8),
-      if (_chargement)
-        const Center(child: Padding(
-          padding: EdgeInsets.all(28), child: CircularProgressIndicator()))
-      else if (_erreur)
-        Center(child: Column(children: [
-          Text(tr('Impossible de charger les compétitions.')),
-          TextButton(onPressed: _charger, child: Text(tr('Réessayer'))),
-        ]))
-      else if (enEquipe.isEmpty)
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(tr('Aucune compétition en équipe pour le moment.')),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: () {
-                  setState(() {
-                    _onglet = 1;
-                    _discipline = 'football';
-                  });
-                  _charger();
-                },
-                icon: const Icon(Icons.sports_soccer_outlined),
-                label: Text(tr('Voir les compétitions de football')),
-              ),
-            ],
+  /// Quiz du jour : carte bleu nuit, un toucher pour commencer.
+  /// Une seule session par jour, puis « Reviens demain ».
+  Widget _carteQuizJour() {
+    final quiz = widget.quizJour;
+    final fait = widget.quizJourFait || quiz == null;
+    return _grandeCarte(
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFF12315E), PaletteNouvelle.bleuNuit],
+      ),
+      icone: Icons.schedule_outlined,
+      couleurIcone: PaletteNouvelle.or,
+      titre: tr('Quiz du jour'),
+      titreCouleur: Colors.white,
+      texte: tr('10 questions, une fois par jour.'),
+      texteCouleur: Colors.white.withValues(alpha: 0.85),
+      action: fait ? tr('Reviens demain') : tr('Commencer'),
+      actif: !fait,
+      onTap: () async {
+        if (quiz == null) return;
+        await Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => LecteurQuiz(
+            quiz: quiz,
+            titre: tr('Quiz du jour'),
+            boutonFin: tr('Rejouer demain'),
+            onFin: () => Navigator.of(context).pop(),
+            onTermine: (score, total, niveau) async {
+              widget.onQuizJourTermine?.call(score, total);
+              for (final nom in {
+                for (final q in quiz.questions) q.character,
+              }) {
+                await _themes.enregistrerQuizJoue(nom);
+              }
+            },
           ),
-        )
-      else
-        for (final c in enEquipe) _carteCompetition(c),
-      const SizedBox(height: 16),
-      _titreSection(tr('Mes compétitions')),
-      const SizedBox(height: 8),
-      if (_chargement)
-        const Center(child: Padding(
-          padding: EdgeInsets.all(28), child: CircularProgressIndicator()))
-      else if (_erreur)
-        Center(child: Column(children: [
-          Text(tr('Impossible de charger les compétitions.')),
-          TextButton(onPressed: _charger, child: Text(tr('Réessayer'))),
-        ]))
-      else if (miennes.isEmpty)
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Text(tr('Vous n’êtes inscrit à aucune compétition pour le moment.')),
-        )
-      else
-        for (final c in miennes) _carteCompetition(c),
-    ];
+        ));
+        _chargerJeux();
+      },
+    );
   }
 
-  /// Héros du thème du jour : le personnage du quiz du jour,
-  /// fil conducteur de l'onglet Jouer. Aucun thème inventé :
-  /// il vient du quiz, rien d'autre.
-  Widget _herosThemeDuJour(String personnage) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: PaletteNouvelle.bleuNuit,
-        borderRadius: BorderRadius.circular(22),
+  /// Compétitions : carte or, Quiz biblique contre les autres membres.
+  Widget _carteCompetitions() {
+    return _grandeCarte(
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFFE3B93E), PaletteNouvelle.or],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            tr('Thème du jour'),
-            style: TextStyle(
-              color: PaletteNouvelle.or,
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 3,
+      icone: Icons.emoji_events_outlined,
+      couleurIcone: PaletteNouvelle.bleuNuit,
+      titre: tr('Compétitions'),
+      titreCouleur: PaletteNouvelle.bleuNuit,
+      texte: tr('Quiz biblique contre les autres membres.'),
+      texteCouleur: PaletteNouvelle.bleuNuit.withValues(alpha: 0.85),
+      action: tr('Voir la liste'),
+      actif: true,
+      onTap: () {
+        Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => const PageListeCompetitions(),
+        ));
+      },
+    );
+  }
+
+  /// Matchs entre membres : défi, acceptation, mêmes questions,
+  /// 10 niveaux. Écart à la maquette, ajout d'Axel du 6 déc.
+  Widget _carteMatchs() {
+    return _grandeCarte(
+      fond: CouleursTheme.carte(context),
+      bordure: CouleursTheme.ligne(context),
+      icone: Icons.people_outline,
+      couleurIcone: PaletteNouvelle.bleuNuit,
+      titre: tr('Matchs'),
+      titreCouleur: CouleursTheme.encre(context),
+      texte: tr('Défie un membre, 10 niveaux.'),
+      texteCouleur: CouleursTheme.doux(context),
+      action: tr('Voir les matchs'),
+      actif: true,
+      onTap: () {
+        Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => const PageMatchs(),
+        ));
+      },
+    );
+  }
+
+  /// Grande carte tactile de la maquette : dégradé ou fond uni,
+  /// icône en pastille, titre, texte, action en bas à droite.
+  Widget _grandeCarte({
+    Color? fond,
+    Gradient? gradient,
+    Color? bordure,
+    required IconData icone,
+    required Color couleurIcone,
+    required String titre,
+    required Color titreCouleur,
+    required String texte,
+    required Color texteCouleur,
+    required String action,
+    required bool actif,
+    required VoidCallback onTap,
+  }) {
+    return Opacity(
+      opacity: actif ? 1 : 0.6,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: actif ? onTap : null,
+          borderRadius: BorderRadius.circular(20),
+          child: Ink(
+            decoration: BoxDecoration(
+              color: gradient == null ? fond : null,
+              gradient: gradient,
+              borderRadius: BorderRadius.circular(20),
+              border: bordure == null ? null : Border.all(color: bordure),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        color: titreCouleur.withValues(alpha: 0.14),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(icone, size: 21, color: couleurIcone),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        titre,
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: titreCouleur,
+                        ),
+                      ),
+                    ),
+                  ]),
+                  const SizedBox(height: 6),
+                  Text(
+                    texte,
+                    style: TextStyle(fontSize: 14, color: texteCouleur),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Text(
+                        action,
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                          color: titreCouleur,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.arrow_forward,
+                        size: 16,
+                        color: titreCouleur,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            personnage,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 
+  /// Une suggestion : titre, nombre de questions, raison en une ligne.
+  /// Un toucher ouvre le questionnaire ou la compétition.
+  Widget _carteSuggestion(SuggestionJeux suggestion) {
+    final quiz = suggestion.quiz;
+    final sousTitre = quiz == null
+        ? tr('Compétition')
+        : '${quiz.questions.length} ${tr('questions')}';
+    return Card(
+      elevation: 0,
+      color: CouleursTheme.carte(context),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: CouleursTheme.ligne(context)),
+      ),
+      child: ListTile(
+        leading: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: PaletteNouvelle.or.withValues(alpha: 0.18),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            quiz == null
+                ? Icons.emoji_events_outlined
+                : Icons.quiz_outlined,
+            color: PaletteNouvelle.bleuNuit,
+          ),
+        ),
+        title: Text(
+          suggestion.titre,
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            color: CouleursTheme.encre(context),
+          ),
+        ),
+        subtitle: Text('$sousTitre · ${suggestion.raison}'),
+        trailing: Icon(
+          Icons.chevron_right,
+          color: CouleursTheme.doux(context),
+        ),
+        onTap: () => _ouvrirSuggestion(suggestion),
+      ),
+    );
+  }
+
+  /// Ouvre une suggestion : le questionnaire, ou la compétition.
+  Future<void> _ouvrirSuggestion(SuggestionJeux suggestion) async {
+    final quiz = suggestion.quiz;
+    if (quiz != null) {
+      await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => LecteurQuiz(
+          quiz: quiz,
+          titre: suggestion.titre,
+          boutonFin: tr('Retour aux Jeux'),
+          onFin: () => Navigator.of(context).pop(),
+          onTermine: (score, total, niveau) async {
+            for (final nom in {
+              for (final q in quiz.questions) q.character,
+            }) {
+              await _themes.enregistrerQuizJoue(nom);
+            }
+          },
+        ),
+      ));
+      _chargerJeux();
+      return;
+    }
+    final competitionId = suggestion.competitionId;
+    if (competitionId == null) return;
+    try {
+      final competition = await api.fetchCompetition(competitionId);
+      if (!mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => PageDetailCompetition(competition: competition),
+      ));
+    } catch (_) {
+      _message(tr('Impossible d’ouvrir la compétition.'));
+    }
+  }
   Widget _titreSection(String titre) => Text(
         titre,
         style: TextStyle(
@@ -1334,227 +1518,6 @@ class _PageCompetitionsState extends State<PageCompetitions> {
           color: CouleursTheme.encre(context),
         ),
       );
-
-  /// Onglet Compétitions : les 3 filtres sur une seule
-  /// rangée, puis la liste des épreuves avec inscription et
-  /// Participer, comme avant.
-  List<Widget> _contenuCompetitions() {
-    final filtres = <Widget>[];
-    if (_saisons.isNotEmpty) {
-      filtres.add(Expanded(
-        child: DropdownButtonFormField<String?>(
-          value: _saisonId,
-          isExpanded: true,
-          decoration: InputDecoration(labelText: tr('Toutes les saisons'),
-            border: const OutlineInputBorder()),
-          items: [
-            DropdownMenuItem<String?>(value: null, child: Text(tr('Toutes les saisons'))),
-            ..._saisons.map((s) => DropdownMenuItem<String?>(
-              value: s['id'].toString(), child: Text('${s['nom'] ?? ''} · ${_libellePhaseSaison(s['phase']?.toString())}'),
-            )),
-          ],
-          onChanged: (v) { setState(() => _saisonId = v); _charger(); },
-        ),
-      ));
-    }
-    if (_evenementsLies.isNotEmpty || _evenementId != null) {
-      filtres.add(Expanded(
-        child: DropdownButtonFormField<String?>(
-          value: _evenementId,
-          isExpanded: true,
-          decoration: InputDecoration(
-            labelText: tr('Événement'),
-            border: const OutlineInputBorder(),
-          ),
-          items: [
-            DropdownMenuItem<String?>(
-              value: null,
-              child: Text(tr('Tous les événements')),
-            ),
-            ..._evenementsLies.map((evenement) => DropdownMenuItem<String?>(
-              value: evenement['id'],
-              child: Text(evenement['nom'] ?? ''),
-            )),
-          ],
-          onChanged: (v) {
-            setState(() => _evenementId = v);
-            _charger();
-          },
-        ),
-      ));
-    }
-    filtres.add(Expanded(
-      child: DropdownButtonFormField<String?>(
-        value: _discipline,
-        isExpanded: true,
-        decoration: InputDecoration(labelText: tr('Toutes les disciplines'),
-          border: const OutlineInputBorder()),
-        items: [
-          DropdownMenuItem<String?>(value: null, child: Text(tr('Toutes les disciplines'))),
-          DropdownMenuItem<String?>(value: 'quiz_biblique', child: Text(tr('Quiz biblique'))),
-          DropdownMenuItem<String?>(value: 'football', child: Text(tr('Football'))),
-          DropdownMenuItem<String?>(value: 'autre', child: Text(tr('Autre'))),
-        ],
-        onChanged: (v) { setState(() => _discipline = v); _charger(); },
-      ),
-    ));
-    return [
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (var i = 0; i < filtres.length; i++) ...[
-            if (i > 0) const SizedBox(width: 8),
-            filtres[i],
-          ],
-        ],
-      ),
-      if (_evenementId != null &&
-          _peutOrganiser &&
-          _campsNationaux.any(
-            (camp) => camp['id']?.toString() == _evenementId,
-          )) ...[
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
-            onPressed: _action ? null : _afficherSyntheseCampNational,
-            icon: const Icon(Icons.assessment_outlined),
-            label: Text(tr('Voir la synthèse du Camp National')),
-          ),
-        ),
-      ],
-      const SizedBox(height: 16),
-      if (_chargement) const Center(child: Padding(
-        padding: EdgeInsets.all(28), child: CircularProgressIndicator())),
-      if (_erreur) Center(child: Column(children: [
-        Text(tr('Impossible de charger les compétitions.')),
-        TextButton(onPressed: _charger, child: Text(tr('Réessayer'))),
-      ])),
-      if (!_chargement && !_erreur && _competitions.isEmpty)
-        Padding(padding: const EdgeInsets.all(24),
-          child: Text(tr('Aucune compétition publiée pour le moment.'),
-            textAlign: TextAlign.center)),
-      if (!_chargement && !_erreur)
-        for (final c in _competitions) _carteCompetition(c),
-    ];
-  }
-
-  /// Onglet Classements : le Palmarès national, mes
-  /// résultats, et un seul point d'entrée Qualifications.
-  List<Widget> _contenuClassements() {
-    return [
-      _titreSection(tr('Palmarès')),
-      const SizedBox(height: 8),
-      Card(
-        margin: EdgeInsets.zero,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Color(0xFFE5E9F0)),
-        ),
-        child: ListTile(
-          leading: const Icon(Icons.leaderboard_outlined, color: Color(0xFFB47B17)),
-          title: Text(tr('Palmarès')),
-          subtitle: Text(tr('Palmarès officiel des compétitions terminées et homologuées.')),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => const PageClassementsNationaux(),
-          )),
-        ),
-      ),
-      const SizedBox(height: 16),
-      _titreSection(tr('Mes résultats')),
-      const SizedBox(height: 8),
-      if (_mesResultats.isEmpty)
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Text(tr('Aucun résultat enregistré pour le moment.')),
-        )
-      else
-        for (final r in _mesResultats)
-          Card(
-            margin: const EdgeInsets.only(bottom: 8),
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: const BorderSide(color: Color(0xFFE5E9F0)),
-            ),
-            child: ListTile(
-              title: Text(r['titre']?.toString() ?? ''),
-              subtitle: Text(r['statut']?.toString() ?? ''),
-              trailing: Text(
-                '${r['score'] ?? '—'} / ${r['total'] ?? '—'}',
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
-              onTap: () {
-                final competition = _competitions.firstWhere(
-                  (c) => c['id']?.toString() == r['competition_id']?.toString(),
-                  orElse: () => <String, dynamic>{},
-                );
-                if (competition.isEmpty) return;
-                Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => PageDetailCompetition(competition: competition),
-                ));
-              },
-            ),
-          ),
-      if (api.role == 'admin_general') ...[
-        const SizedBox(height: 16),
-        _titreSection(tr('Qualifications')),
-        const SizedBox(height: 8),
-        Card(
-          margin: EdgeInsets.zero,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: Color(0xFFE5E9F0)),
-          ),
-          child: ListTile(
-            leading: const Icon(Icons.fact_check_outlined, color: Color(0xFFB47B17)),
-            title: Text(tr('Qualifications')),
-            subtitle: Text(tr('Voir les décisions ou en enregistrer une.')),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: _choisirQualification,
-          ),
-        ),
-      ],
-    ];
-  }
-
-  /// Mes résultats : mes tentatives de quiz dans mes
-  /// compétitions, score et total, avec le statut.
-  var _mesResultats = <Map<String, dynamic>>[];
-  var _mesResultatsCharges = false;
-
-  Future<void> _chargerMesResultats() async {
-    if (_mesResultatsCharges) return;
-    await _chargerMesCompetitions();
-    final resultats = <Map<String, dynamic>>[];
-    for (final c in _mesCompetitions) {
-      if (c['discipline'] != 'quiz_biblique') continue;
-      final id = c['id']?.toString() ?? '';
-      if (id.isEmpty) continue;
-      try {
-        final tentatives = await api.fetchMesTentativesQuiz(id);
-        for (final t in tentatives) {
-          resultats.add({
-            'competition_id': id,
-            'titre': c['titre']?.toString() ?? '',
-            'score': t['score'],
-            'total': t['total'],
-            'statut': t['statut']?.toString() ?? '',
-          });
-        }
-      } catch (_) {
-        // Compétition illisible : ignorée, pas bloquante.
-      }
-    }
-    if (!mounted) return;
-    setState(() {
-      _mesResultats = resultats;
-      _mesResultatsCharges = true;
-    });
-  }
 
   /// Un seul point d'entrée Qualifications : voir les
   /// décisions, ou en enregistrer une. Remplace les deux
@@ -1631,6 +1594,36 @@ class _PageCompetitionsState extends State<PageCompetitions> {
           libelle: tr('Créer une compétition'),
           action: _action ? null : _creerCompetition,
         ),
+      if (_peutOrganiser)
+        entree(
+          icone: Icons.quiz_outlined,
+          libelle: tr('Questionnaires du camp'),
+          action: _action
+              ? null
+              : () {
+                  Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => const PageQuestionnairesCamp(),
+                  ));
+                },
+        ),
+      if (_peutOrganiser && widget.onAjouterQuestionQuiz != null)
+        entree(
+          icone: Icons.add_comment_outlined,
+          libelle: tr('Ajouter une question au quiz'),
+          action: widget.onAjouterQuestionQuiz,
+        ),
+      if (_peutOrganiser && widget.onGererQuestionsQuiz != null)
+        entree(
+          icone: Icons.edit_note_outlined,
+          libelle: tr('Gérer les questions ajoutées'),
+          action: widget.onGererQuestionsQuiz,
+        ),
+      if (_peutOrganiser && _campsNationaux.isNotEmpty)
+        entree(
+          icone: Icons.emoji_events_outlined,
+          libelle: tr('Suivi des finales du Camp National'),
+          action: _action ? null : _suiviFinalesCamp,
+        ),
       if (admin)
         entree(
           icone: Icons.calendar_month_outlined,
@@ -1663,86 +1656,319 @@ class _PageCompetitionsState extends State<PageCompetitions> {
         ),
     ];
   }
+}
 
-  Widget _carteCompetition(Map<String, dynamic> c) {
-    final discipline = switch (c['discipline']) {
-      'quiz_biblique' => tr('Quiz biblique'),
-      'football' => tr('Football'),
-      _ => tr('Autre'),
-    };
-    final statut = switch (c['statut']) {
-      'ouverte' => tr('Inscriptions ouvertes'),
-      'en_cours' => tr('En cours'),
-      'terminee' => tr('Terminée'),
-      _ => c['statut']?.toString() ?? '',
-    };
-    final ouverte = c['statut'] == 'ouverte';
-    final saison = c['saison']?.toString() ?? '';
-    final saisonArchivee = c['saison_statut'] == 'archivee';
+/// Date courte jj/mm/aaaa depuis un ISO, null si absente ou illisible.
+String? _formaterDateCourte(String? iso) {
+  if (iso == null || iso.isEmpty) return null;
+  final date = DateTime.tryParse(iso);
+  if (date == null) return null;
+  final jour = date.day.toString().padLeft(2, '0');
+  final mois = date.month.toString().padLeft(2, '0');
+  return '$jour/$mois/${date.year}';
+}
+
+/// Liste des compétitions, maquette reconstruite : nom, statut,
+/// dates, participants, Participer. Le serveur ne renvoie que les
+/// statuts visibles, jamais de brouillon. Matchs acceptés ou en
+/// cours en tête de liste, avec le Palmarès national.
+class PageListeCompetitions extends StatefulWidget {
+  const PageListeCompetitions({super.key});
+
+  @override
+  State<PageListeCompetitions> createState() => _PageListeCompetitionsState();
+}
+
+class _PageListeCompetitionsState extends State<PageListeCompetitions> {
+  var _chargement = true;
+  var _competitions = <Map<String, dynamic>>[];
+  var _matchs = <Map<String, dynamic>>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _charger();
+  }
+
+  Future<void> _charger() async {
+    if (_competitions.isEmpty && _matchs.isEmpty) {
+      setState(() => _chargement = true);
+    }
+    try {
+      final competitions = await api.fetchCompetitions();
+      var matchs = <Map<String, dynamic>>[];
+      try {
+        matchs = await api.fetchMatchs();
+      } catch (_) {
+        // Les matchs sont facultatifs pour la liste.
+      }
+      if (!mounted) return;
+      setState(() {
+        _competitions = competitions;
+        _matchs = matchs
+            .where((m) =>
+                m['statut'] == 'accepte' || m['statut'] == 'en_cours')
+            .toList();
+        _chargement = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _chargement = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Impossible de charger.'))),
+      );
+    }
+  }
+
+  Future<void> _inscrire(Map<String, dynamic> competition) async {
+    final id = competition['id']?.toString() ?? '';
+    if (id.isEmpty) return;
+    try {
+      await api.inscrireCompetition(id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Vous participez.'))),
+      );
+      _charger();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Inscription impossible.'))),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: CouleursTheme.fond(context),
+      appBar: AppBar(
+        title: Text(tr('Compétitions')),
+        backgroundColor: CouleursTheme.fond(context),
+        foregroundColor: CouleursTheme.encre(context),
+        elevation: 0,
+        actions: [
+          TextButton.icon(
+            onPressed: () {
+              Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => const PageClassementsNationaux(),
+              ));
+            },
+            icon: const Icon(Icons.emoji_events_outlined, size: 18),
+            label: Text(tr('Palmarès')),
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _charger,
+        child: _chargement
+            ? const Center(child: CircularProgressIndicator())
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                children: [
+                  if (_matchs.isNotEmpty) ...[
+                    _titreListe(tr('Mes matchs')),
+                    const SizedBox(height: 8),
+                    for (final match in _matchs) _carteMatch(match),
+                    const SizedBox(height: 16),
+                  ],
+                  if (_competitions.isEmpty)
+                    Center(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 32),
+                        child: Text(
+                          tr('Aucune compétition pour le moment.'),
+                          style: TextStyle(
+                            color: CouleursTheme.doux(context),
+                          ),
+                        ),
+                      ),
+                    ),
+                  for (final competition in _competitions)
+                    _carteCompetition(competition),
+                ],
+              ),
+      ),
+    );
+  }
+
+  Widget _titreListe(String titre) => Text(
+        titre,
+        style: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w800,
+          color: CouleursTheme.encre(context),
+        ),
+      );
+
+  /// Un match accepté ou en cours, vers son écran de jeu.
+  Widget _carteMatch(Map<String, dynamic> match) {
+    final adversaire = match['adversaire_nom']?.toString() ?? '';
+    final statut = match['statut']?.toString() ?? '';
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
       elevation: 0,
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0xFFE5E9F0)),
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: CouleursTheme.ligne(context)),
+      ),
+      child: ListTile(
+        leading: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: PaletteNouvelle.or.withValues(alpha: 0.18),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            Icons.people_outline,
+            color: PaletteNouvelle.bleuNuit,
+          ),
+        ),
+        title: Text(
+          '${tr('Match contre')} $adversaire',
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            color: CouleursTheme.encre(context),
+          ),
+        ),
+        subtitle: Text(
+          statut == 'en_cours' ? tr('En cours') : tr('Accepté'),
+        ),
+        trailing: Icon(
+          Icons.chevron_right,
+          color: CouleursTheme.doux(context),
+        ),
+        onTap: () async {
+          await Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => PageDetailMatch(
+              matchId: match['id']?.toString() ?? '',
+            ),
+          ));
+          _charger();
+        },
+      ),
+    );
+  }
+
+  /// Carte maquette : nom, pastille de statut, dates, participants,
+  /// discipline, Participer qui devient « Vous participez ».
+  Widget _carteCompetition(Map<String, dynamic> c) {
+    final titre = c['titre']?.toString() ?? '';
+    final statut = c['statut']?.toString() ?? '';
+    final discipline = c['discipline']?.toString() ?? '';
+    final inscrit = c['je_suis_inscrit'] == true;
+    final participants = c['participants'];
+    final debut = _formaterDateCourte(c['date_debut']?.toString());
+    final fin = _formaterDateCourte(c['date_fin']?.toString());
+    final dates = debut == null && fin == null
+        ? tr('À confirmer')
+        : debut != null && fin != null
+            ? '$debut – $fin'
+            : debut ?? fin ?? '';
+    return Card(
+      elevation: 0,
+      color: CouleursTheme.carte(context),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: CouleursTheme.ligne(context)),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => PageDetailCompetition(competition: c),
-        )),
+        borderRadius: BorderRadius.circular(14),
+        onTap: () async {
+          await Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => PageDetailCompetition(competition: c),
+          ));
+          _charger();
+        },
         child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            const Icon(Icons.emoji_events_outlined, color: Color(0xFFB47B17)),
-            const SizedBox(width: 8),
-            Expanded(child: Text(discipline, style: const TextStyle(
-              color: Color(0xFFB47B17), fontWeight: FontWeight.w700))),
-            Text(statut, style: const TextStyle(fontSize: 12, color: Colors.black54)),
-          ]),
-          if (c['discipline'] == 'football') ...[
-            const SizedBox(height: 4),
-            Text(
-              c['mode_football'] == 'recreatif'
-                  ? tr('Football récréatif · hors classement national')
-                  : tr('Football compétitif'),
-              style: const TextStyle(fontSize: 12, color: Colors.black54),
-            ),
-          ],
-          const SizedBox(height: 8),
-          Text(c['titre']?.toString() ?? '',
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700,
-              color: PaletteNouvelle.bleuNuit)),
-          if ((c['description'] ?? '').toString().isNotEmpty) ...[
-            const SizedBox(height: 5),
-            Text(c['description'].toString()),
-          ],
-          if ((c['delegation'] ?? '').toString().isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(c['delegation'].toString(), style: const TextStyle(color: Colors.black54)),
-          ],
-          if (saison.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(
-              saisonArchivee ? '$saison · ${tr('Archivée')}' : saison,
-              style: TextStyle(
-                color: saisonArchivee ? const Color(0xFF8A5A13) : Colors.black54,
-                fontWeight: saisonArchivee ? FontWeight.w600 : FontWeight.normal,
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                Expanded(
+                  child: Text(
+                    titre,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: CouleursTheme.encre(context),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _pastilleStatut(statut),
+              ]),
+              const SizedBox(height: 8),
+              Text(
+                discipline == 'football'
+                    ? tr('Football')
+                    : tr('Quiz biblique'),
+                style: TextStyle(color: CouleursTheme.doux(context)),
               ),
-            ),
-          ],
-          if (ouverte) ...[
-            const SizedBox(height: 12),
-            Align(alignment: Alignment.centerRight,
-              child: FilledButton.icon(
-                onPressed: _action ? null : () => _inscrire(c),
-                icon: const Icon(Icons.how_to_reg_outlined),
-                label: Text(tr('Participer')),
-              )),
-          ],
-        ]),
+              const SizedBox(height: 4),
+              Text(
+                '${tr('Dates')} : $dates',
+                style: TextStyle(color: CouleursTheme.doux(context)),
+              ),
+              Text(
+                '${tr('Participants')} : ${participants ?? 0}',
+                style: TextStyle(color: CouleursTheme.doux(context)),
+              ),
+              if (statut == 'ouverte') ...[
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton(
+                    onPressed: inscrit ? null : () => _inscrire(c),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: PaletteNouvelle.bleuNuit,
+                      foregroundColor: Colors.white,
+                    ),
+                    child: Text(
+                      inscrit ? tr('Vous participez ✓') : tr('Participer'),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Pastille de statut : Ouverte verte, En cours or, Terminée grise.
+  Widget _pastilleStatut(String statut) {
+    final (couleurFond, couleurTexte, libelle) = switch (statut) {
+      'ouverte' => (
+          const Color(0xFFE7F6EC),
+          const Color(0xFF1E7A3C),
+          tr('Ouverte'),
+        ),
+      'en_cours' => (
+          PaletteNouvelle.or.withValues(alpha: 0.25),
+          const Color(0xFF8A6410),
+          tr('En cours'),
+        ),
+      _ => (
+          const Color(0xFFEEF2F9),
+          CouleursTheme.doux(context),
+          tr('Terminée'),
+        ),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: couleurFond,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        libelle,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: couleurTexte,
         ),
       ),
     );

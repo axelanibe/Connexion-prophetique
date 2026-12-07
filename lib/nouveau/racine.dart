@@ -9,6 +9,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api.dart';
 import '../appel_en_cours.dart';
@@ -131,6 +132,10 @@ class _RacineNouvelleState extends State<RacineNouvelle>
   int? _reponseChoisie;
   var _termine = false;
 
+  /// Quiz du jour déjà joué aujourd'hui, une seule session par jour.
+  /// La date du dernier jour joué, en local, jamais en base.
+  var _quizJourFait = false;
+
   /// Camp ouvert depuis une carte d'Activités à venir, T20.
   String? _campOuvertId;
 
@@ -165,6 +170,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     _serviceT18 = ServiceT18Reel();
     _cache = CacheContenus(api);
     _quizCourant = _sessionDuJour();
+    _chargerQuizJourFait();
     _chargerVersetPriere();
     _chargerActivites();
     _chargerEtatCarte();
@@ -327,6 +333,30 @@ class _RacineNouvelleState extends State<RacineNouvelle>
         _quizsRotation,
         DateTime.now(),
       );
+
+  /// Quiz du jour joué aujourd'hui : la date du dernier jour joué,
+  /// en local. Un nouveau jour remet le drapeau à faux.
+  Future<void> _chargerQuizJourFait() async {
+    final prefs = await SharedPreferences.getInstance();
+    final joueLe = prefs.getString('jeux_quiz_jour_joue_le') ?? '';
+    final aujourdHui = DateTime.now().toIso8601String().substring(0, 10);
+    if (!mounted) return;
+    setState(() => _quizJourFait = joueLe == aujourdHui);
+  }
+
+  /// Marque le quiz du jour comme joué aujourd'hui, en local.
+  Future<void> _marquerQuizJourFait() async {
+    final prefs = await SharedPreferences.getInstance();
+    final aujourdHui = DateTime.now().toIso8601String().substring(0, 10);
+    await prefs.setString('jeux_quiz_jour_joue_le', aujourdHui);
+    if (!mounted) return;
+    setState(() => _quizJourFait = true);
+  }
+
+  /// Fin du Quiz du jour joué depuis Jeux : une seule session par jour.
+  void _quizJourTermine(int score, int total) {
+    _marquerQuizJourFait();
+  }
 
   /// État de la cotisation du mois en cours, T20 : payée si
   /// une cotisation confirmée vise le mois, en attente si
@@ -556,20 +586,8 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       });
     } else {
       setState(() => _termine = true);
+      _marquerQuizJourFait();
     }
-  }
-
-  void _recommencerQuiz() {
-    if (_quizCourant == null) return;
-    setState(() {
-      // Même jour, même graine, mêmes 10 questions.
-      // Recommencer rejoue la session du jour.
-      _quizCourant = _sessionDuJour();
-      _indexQuestion = 0;
-      _score = 0;
-      _reponseChoisie = null;
-      _termine = false;
-    });
   }
 
   void _ouvrirRecherche() {
@@ -649,7 +667,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
         quiz: _quizAccueil,
         onRepondre: _repondreQuiz,
         onQuestionSuivante: _questionSuivanteQuiz,
-        onRecommencerQuiz: _recommencerQuiz,
+        quizJourFait: _quizJourFait,
         quizEstAdmin: api.role == 'admin_general',
         onAjouterQuestionQuiz: () =>
             ajouterQuestionQuiz(context, onChange: _chargerQuizAjoutes),
@@ -820,7 +838,11 @@ class _RacineNouvelleState extends State<RacineNouvelle>
           service: _serviceT9,
           serviceT14: _serviceT14,
           serviceT18: _serviceT18,
-          onOuvrirCamps: () => _ouvrirDestination(DestinationNouvelle.camps)),
+          onOuvrirCamps: () => _ouvrirDestination(DestinationNouvelle.camps),
+          onAjouterQuestionQuiz: () =>
+              ajouterQuestionQuiz(context, onChange: _chargerQuizAjoutes),
+          onGererQuestionsQuiz: () =>
+              gererQuestionsQuiz(context, onChange: _chargerQuizAjoutes)),
       structure: PageStructure(
         service: _serviceT9,
         serviceT14: _serviceT14,
@@ -837,15 +859,10 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       cotisations: PageCotisations(service: _serviceT14),
       elections: PageElectionMembre(service: _serviceT18),
       competitions: PageCompetitions(
-        quiz: _quizAccueil,
-        onRepondre: _repondreQuiz,
-        onQuestionSuivante: _questionSuivanteQuiz,
-        onRecommencerQuiz: _recommencerQuiz,
-        quizEstAdmin: api.role == 'admin_general',
-        onAjouterQuestionQuiz: () =>
-            ajouterQuestionQuiz(context, onChange: _chargerQuizAjoutes),
-        onGererQuestionsQuiz: () =>
-            gererQuestionsQuiz(context, onChange: _chargerQuizAjoutes),
+        quizJour: _quizCourant,
+        quizJourFait: _quizJourFait,
+        onQuizJourTermine: _quizJourTermine,
+        activites: _activites,
       ),
       paroleVivante: PageParoleVivante(
         service: _serviceParole,

@@ -18,6 +18,7 @@ import 'modeles_t15.dart';
 import 'modeles_t18.dart';
 import 'modeles_t9.dart';
 import 'page_carte.dart';
+import 'page_competitions.dart';
 import 'page_espace_admin.dart';
 import 'page_assistant.dart';
 import 'page_etablissements.dart';
@@ -1041,6 +1042,8 @@ class PageEspaceStructure extends StatefulWidget {
     this.serviceT18,
     this.onOuvrirCamps,
     this.poussee = false,
+    this.onAjouterQuestionQuiz,
+    this.onGererQuestionsQuiz,
   });
   final ServiceT9 service;
 
@@ -1060,6 +1063,11 @@ class PageEspaceStructure extends StatefulWidget {
   /// destination (Plus, tiroir), le chevron de la coquille
   /// suffit, pas de double barre.
   final bool poussee;
+
+  /// Gestion des questions ajoutées au quiz du jour, admin
+  /// seulement, transmise à l'écran Organiser de Jeux.
+  final VoidCallback? onAjouterQuestionQuiz;
+  final VoidCallback? onGererQuestionsQuiz;
 
   @override
   State<PageEspaceStructure> createState() => _PageEspaceStructureState();
@@ -1403,6 +1411,17 @@ class _PageEspaceStructureState extends State<PageEspaceStructure> {
           'Planning des responsables',
           Icons.calendar_month_outlined,
           PagePlanningResponsables(service: service),
+          null,
+        ),
+        (
+          'Jeux et Compétitions',
+          'Organiser les jeux et les compétitions',
+          Icons.emoji_events_outlined,
+          PageCompetitions(
+            organiserSeul: true,
+            onAjouterQuestionQuiz: widget.onAjouterQuestionQuiz,
+            onGererQuestionsQuiz: widget.onGererQuestionsQuiz,
+          ),
           null,
         ),
       ];

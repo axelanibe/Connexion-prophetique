@@ -45,7 +45,7 @@ class CarteQuizAccueil extends StatefulWidget {
     required this.quiz,
     this.onRepondre,
     this.onQuestionSuivante,
-    this.onRecommencer,
+    this.dejaJoue = false,
     this.estAdmin = false,
     this.onAjouterQuestion,
     this.onGererQuestions,
@@ -53,7 +53,9 @@ class CarteQuizAccueil extends StatefulWidget {
   final QuizAccueil quiz;
   final ValueChanged<int>? onRepondre;
   final VoidCallback? onQuestionSuivante;
-  final VoidCallback? onRecommencer;
+
+  /// Quiz du jour déjà joué aujourd'hui, une seule session par jour.
+  final bool dejaJoue;
 
   /// Gestion des questions par l'administrateur général, T20 :
   /// ajouter et gérer, jamais la banque de départ.
@@ -82,6 +84,7 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
   Widget build(BuildContext context) {
     final quiz = widget.quiz;
     if (quiz.termine) return _score();
+    if (widget.dejaJoue) return _appel(dejaJoue: true);
     if (!_commence && quiz.indexQuestion == 1 && quiz.reponseChoisie == null) {
       return _appel();
     }
@@ -89,8 +92,9 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
   }
 
   /// Carte d'appel, maquette : icône dorée et bouton
-  /// Commencer en pilule bleu nuit.
-  Widget _appel() {
+  /// Commencer en pilule bleu nuit. Déjà joué : le bouton
+  /// devient « Reviens demain », sans rejouer aujourd'hui.
+  Widget _appel({bool dejaJoue = false}) {
     final quiz = widget.quiz;
     return Container(
       padding: const EdgeInsets.all(18),
@@ -143,6 +147,16 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
             ],
           ),
           const SizedBox(height: 16),
+          if (dejaJoue) ...[
+            Text(
+              tr('Déjà joué aujourd’hui.'),
+              style: TextStyle(
+                color: CouleursTheme.doux(context),
+                fontSize: 14,
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
           SizedBox(
             width: double.infinity,
             height: 48,
@@ -151,15 +165,17 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
                 backgroundColor: PaletteNouvelle.bleuNuit,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
               ),
-              onPressed: () => setState(() => _commence = true),
+              onPressed: dejaJoue ? null : () => setState(() => _commence = true),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(tr('Commencer'),
+                  Text(dejaJoue ? tr('Reviens demain') : tr('Commencer'),
                       style:
                           TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                  SizedBox(width: 8),
-                  Icon(LucideIcons.arrowRight, size: 16),
+                  if (!dejaJoue) ...[
+                    SizedBox(width: 8),
+                    Icon(LucideIcons.arrowRight, size: 16),
+                  ],
                 ],
               ),
             ),
@@ -293,7 +309,8 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
     );
   }
 
-  /// Score final, avec Recommencer.
+  /// Score final, une seule session par jour : « Rejouer demain »,
+  /// sans rejouer la session du jour.
   Widget _score() {
     final quiz = widget.quiz;
     return Container(
@@ -324,8 +341,8 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
                 backgroundColor: PaletteNouvelle.bleuNuit,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
               ),
-              onPressed: widget.onRecommencer,
-              child: Text(tr('Recommencer'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+              onPressed: null,
+              child: Text(tr('Rejouer demain'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
             ),
           ),
         ],
