@@ -3756,6 +3756,72 @@ class ApiClient {
     };
   }
 
+  /// Matchs entre membres, 6 déc. 2026 : défi, acceptation et
+  /// résultat, mêmes 10 questions pour les deux joueurs.
+  Future<Map<String, dynamic>> creerMatch({
+    required String defieId,
+    required String langue,
+    required List<int> indices,
+  }) =>
+      _post('/matchs', {
+        'defie_id': defieId,
+        'langue': langue,
+        'indices': indices,
+      });
+
+  Future<List<Map<String, dynamic>>> fetchMatchs() => _list('/matchs');
+
+  Future<Map<String, dynamic>> fetchMatch(String matchId) async {
+    final data = await _get('/matchs/$matchId');
+    return data is Map<String, dynamic> ? data : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> accepterMatch(String matchId) =>
+      _post('/matchs/$matchId/accepter', {});
+
+  Future<Map<String, dynamic>> refuserMatch(String matchId) =>
+      _post('/matchs/$matchId/refuser', {});
+
+  Future<Map<String, dynamic>> soumettreResultatMatch(
+    String matchId, {
+    required int niveau,
+    required int score,
+  }) =>
+      _post('/matchs/$matchId/resultat', {
+        'niveau': niveau,
+        'score': score,
+      });
+
+  /// Classement en direct du quiz d'une compétition, 5 premiers.
+  Future<List<Map<String, dynamic>>> fetchClassementQuiz(
+    String competitionId,
+  ) =>
+      _list('/competitions/$competitionId/quiz/classement');
+
+  /// Questionnaires du camp ou de la retraite, ajoutés par la
+  /// structure. Lecture pour les membres, écriture pour
+  /// l'administration seulement, côté serveur.
+  Future<List<Map<String, dynamic>>> fetchQuestionnairesCamp(
+    String evenementId,
+  ) =>
+      _list('/evenements/$evenementId/questionnaires');
+
+  Future<Map<String, dynamic>> ajouterQuestionnaireCamp(
+    String evenementId, {
+    required String type,
+    required String reference,
+  }) =>
+      _post('/evenements/$evenementId/questionnaires', {
+        'type': type,
+        'reference': reference,
+      });
+
+  Future<void> retirerQuestionnaireCamp(
+    String evenementId,
+    String questionnaireId,
+  ) =>
+      _delete('/evenements/$evenementId/questionnaires/$questionnaireId');
+
   // Élections, carte 76, 7 nov. 2026 : visible seulement pendant
   // la période décidée par la structure. Hors période, le serveur
   // renvoie { election: null } : aucune tuile, aucun menu, aucune
