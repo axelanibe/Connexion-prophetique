@@ -190,7 +190,7 @@ class _PageComptaValidationsState extends State<PageComptaValidations>
           ),
           TabBar(
             controller: _onglets,
-            labelColor: const Color(0xFF0B1F3A),
+            labelColor: const Color(0xFF0B152B),
             tabs: [
               Tab(text: tr('En attente du comptable')),
               Tab(text: tr('En attente de l’administrateur général')),

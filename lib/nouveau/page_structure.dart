@@ -1074,7 +1074,6 @@ class PageEspaceStructure extends StatefulWidget {
 
 class _PageEspaceStructureState extends State<PageEspaceStructure> {
   var _charge = false;
-  var _bandeauExports = false;
   final _defilement = ScrollController();
 
   @override
@@ -1103,7 +1102,7 @@ class _PageEspaceStructureState extends State<PageEspaceStructure> {
 
   /// Message de la maquette quand une ligne n'ouvre pas
   /// d'écran : « écran à confirmer », ou le message propre
-  /// à la ligne, Exports complets.
+  /// à la ligne.
   void _aConfirmer(String texte) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(texte)),
@@ -1127,11 +1126,7 @@ class _PageEspaceStructureState extends State<PageEspaceStructure> {
         if (page != null) {
           _ouvrir(page);
         } else if (message != null) {
-          if (titre == 'Exports complets') {
-            setState(() => _bandeauExports = !_bandeauExports);
-          } else {
-            _aConfirmer(tr(message));
-          }
+          _aConfirmer(tr(message));
         } else {
           _aConfirmer('${tr(titre)}, ${tr('écran à confirmer')}.');
         }
@@ -1216,11 +1211,6 @@ class _PageEspaceStructureState extends State<PageEspaceStructure> {
                   _ligneEntree(entree),
               ],
             ),
-            if (_bandeauExports)
-              const Padding(
-                padding: EdgeInsets.only(top: 12),
-                child: _BandeauExports(),
-              ),
             const SizedBox(height: 12),
             _TitreSectionEspace(tr('Gouvernance et réglages')),
             _CarteGroupe(
@@ -1282,10 +1272,10 @@ class _PageEspaceStructureState extends State<PageEspaceStructure> {
   /// Entrées du lot 1, sauf « Camp » qui regroupe Prochain
   /// camp, Inscriptions et Badges, salve 28 nov. 2026 : trois
   /// tuiles pour une seule activité, une seule entrée reste.
-  /// Maquette 1er déc. 2026 : Présences et Attestations
-  /// n'ont pas d'écran dédié, la page est null, le toucher
-  /// dit « écran à confirmer » ; Exports complets montre
-  /// le bandeau de la maquette, pas une page.
+  /// Décision d'Axel 8 déc. 2026 : Présences, Attestations
+  /// et Exports complets deviennent une seule entrée,
+  /// « Présences et attestations », un seul écran à trois
+  /// onglets.
   List<(String, String, IconData, Widget?, String?)> _entreesLot1(
     ServiceT18 service,
   ) =>
@@ -1315,10 +1305,10 @@ class _PageEspaceStructureState extends State<PageEspaceStructure> {
           null,
         ),
         (
-          'Présences',
-          'Présences des membres',
+          'Présences et attestations',
+          'Membres, présences et inscriptions',
           Icons.check_circle_outlined,
-          null,
+          PagePresencesAttestationsAdmin(service: service),
           null,
         ),
         (
@@ -1329,25 +1319,11 @@ class _PageEspaceStructureState extends State<PageEspaceStructure> {
           null,
         ),
         (
-          'Attestations',
-          'Attestations et certificats',
-          Icons.workspace_premium_outlined,
-          null,
-          null,
-        ),
-        (
           'Journal d’audit',
           'Traçabilité des actions, à confirmer',
           Icons.history_outlined,
           PageAuditAdmin(service: service),
           null,
-        ),
-        (
-          'Exports complets',
-          'Membres, présences et inscriptions',
-          Icons.download_outlined,
-          null,
-          'Exports complets : export demandé, à confirmer.',
         ),
       ];
 
@@ -1449,41 +1425,6 @@ class _PageEspaceStructureState extends State<PageEspaceStructure> {
         serviceT14 == null ? indisponible : null,
       ),
     ];
-  }
-}
-
-/// Bandeau vert des Exports complets, maquette 1er déc. 2026 :
-/// fond #ecfdf5, texte #059669, affiché quand on touche la
-/// ligne, pas une SnackBar.
-class _BandeauExports extends StatelessWidget {
-  const _BandeauExports();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFFECFDF5),
-        borderRadius: BorderRadius.circular(13),
-      ),
-      padding: const EdgeInsets.fromLTRB(13, 11, 13, 11),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.check, size: 18, color: Color(0xFF059669)),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Text(
-              tr('Exports complets : export demandé, à confirmer.'),
-              style: const TextStyle(
-                fontSize: 14.7,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF059669),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 

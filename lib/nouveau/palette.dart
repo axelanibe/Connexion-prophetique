@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 
 /// Couleurs de la maquette, reprise de l'ancienne palette.
 abstract final class PaletteNouvelle {
-  static const bleuNuit = Color(0xFF0B1F3A);
+  static const bleuNuit = Color(0xFF0B152B);
   static const or = Color(0xFFD4A72C);
   static const orFonce = Color(0xFF8A6A12);
   static const papier = Color(0xFFF5F6FA);

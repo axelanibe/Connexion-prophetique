@@ -311,6 +311,128 @@ class _ChampCarte extends StatelessWidget {
   }
 }
 
+/// Champ de carte en colonne, libellé au-dessus de la
+/// valeur, pour deux champs côte à côte sur le recto,
+/// Naissance et Fonction, maquette du 8 déc. 2026.
+/// Même style que [_ChampCarte], libellé or et valeur
+/// bleu nuit, la valeur se réduit pour ne pas déborder.
+class _ChampCarteColonne extends StatelessWidget {
+  const _ChampCarteColonne({
+    required this.libelle,
+    required this.valeur,
+    required this.echelle,
+  });
+  final String libelle;
+  final String valeur;
+  final double echelle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          libelle,
+          maxLines: 1,
+          style: TextStyle(
+            fontFamily: 'Plus Jakarta Sans',
+            color: const Color(0xFFB47B17),
+            fontSize: 13.5 * echelle,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        SizedBox(height: 2 * echelle),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            valeur,
+            maxLines: 1,
+            style: TextStyle(
+              fontFamily: 'Plus Jakarta Sans',
+              color: PaletteNouvelle.bleuNuit,
+              fontSize: 18 * echelle,
+              fontWeight: FontWeight.w800,
+              height: 1.35,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Pastille Groupe sanguin non renseigné, verso de la
+/// carte, maquette du 8 déc. 2026 : libellé or comme un
+/// champ, puis une pastille ambre cliquable, Non renseigné
+/// avec un crayon, qui ouvre Mon profil pour compléter.
+/// Le toucher de la pastille ne retourne pas la carte,
+/// le détecteur interne gagne le geste.
+class _PastilleGroupeSanguin extends StatelessWidget {
+  const _PastilleGroupeSanguin({
+    required this.onTap,
+    required this.echelle,
+  });
+  final VoidCallback onTap;
+  final double echelle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        SizedBox(
+          width: 150 * echelle,
+          child: Text(
+            'GROUPE SANGUIN',
+            maxLines: 1,
+            style: TextStyle(
+              fontFamily: 'Plus Jakarta Sans',
+              color: const Color(0xFFB47B17),
+              fontSize: 13.5 * echelle,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        SizedBox(width: 6 * echelle),
+        GestureDetector(
+          onTap: onTap,
+          child: Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: 8 * echelle,
+              vertical: 3 * echelle,
+            ),
+            decoration: BoxDecoration(
+              color: PaletteNouvelle.or.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(8 * echelle),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  tr('Non renseigné'),
+                  style: TextStyle(
+                    fontFamily: 'Plus Jakarta Sans',
+                    color: PaletteNouvelle.orFonce,
+                    fontSize: 13.5 * echelle,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(width: 4 * echelle),
+                Icon(
+                  Icons.edit,
+                  size: 13 * echelle,
+                  color: PaletteNouvelle.orFonce,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Carte officielle de membre, d'après la maquette
 /// validée par Axel : fond blanc, bleu nuit et or, ratio
 /// 1,586, recto et verso, retournement au toucher, au
@@ -323,10 +445,17 @@ class CartePremium extends StatefulWidget {
     required this.membre,
     this.verso = false,
     this.onTap,
+    this.onOuvrirProfil,
   });
   final Member membre;
   final bool verso;
   final VoidCallback? onTap;
+
+  /// Ouvre Mon profil, pour compléter le groupe sanguin
+  /// depuis le verso quand il n'est pas renseigné,
+  /// maquette du 8 déc. 2026. Null : la pastille
+  /// Non renseigné ne s'affiche pas comme cliquable.
+  final VoidCallback? onOuvrirProfil;
 
   @override
   State<CartePremium> createState() => _CartePremiumState();
@@ -405,7 +534,10 @@ class _CartePremiumState extends State<CartePremium>
                       ? Transform(
                           transform: Matrix4.identity()..rotateY(math.pi),
                           alignment: Alignment.center,
-                          child: _VersoCarte(membre: widget.membre),
+                          child: _VersoCarte(
+                            membre: widget.membre,
+                            onOuvrirProfil: widget.onOuvrirProfil,
+                          ),
                         )
                       : _RectoCarte(membre: widget.membre),
                 );
@@ -581,35 +713,36 @@ class _RectoCarte extends StatelessWidget {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        'MEMBRE',
-                                        style: TextStyle(
-                                          fontFamily: 'Plus Jakarta Sans',
-                                          color: const Color(0xFFB47B17),
-                                          fontSize: 13.5 * e,
-                                          fontWeight: FontWeight.w700,
-                                          letterSpacing: 1.2,
-                                        ),
-                                      ),
-                                      SizedBox(height: 3 * e),
                                       _ChampCarte(
-                                        libelle: 'NOM',
+                                        libelle: 'NOM & PRÉNOMS',
                                         valeur: _valeurOuPoints(m.name),
                                         echelle: e,
                                       ),
                                       SizedBox(height: 7 * e),
-                                      _ChampCarte(
-                                        libelle: 'DATE DE NAISSANCE',
-                                        valeur: m.dateNaissance == null
-                                            ? '...'
-                                            : afficherDate(m.dateNaissance!),
-                                        echelle: e,
-                                      ),
-                                      SizedBox(height: 7 * e),
-                                      _ChampCarte(
-                                        libelle: 'FONCTION',
-                                        valeur: fonctionCarte(m),
-                                        echelle: e,
+                                      Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Expanded(
+                                            child: _ChampCarteColonne(
+                                              libelle: 'NAISSANCE',
+                                              valeur:
+                                                  m.dateNaissance == null
+                                                      ? '...'
+                                                      : afficherDate(
+                                                          m.dateNaissance!),
+                                              echelle: e,
+                                            ),
+                                          ),
+                                          SizedBox(width: 12 * e),
+                                          Expanded(
+                                            child: _ChampCarteColonne(
+                                              libelle: 'FONCTION',
+                                              valeur: fonctionCarte(m),
+                                              echelle: e,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                       SizedBox(height: 7 * e),
                                       _ChampCarte(
@@ -695,8 +828,13 @@ class _RectoCarte extends StatelessWidget {
 /// sanguin vient du membre, servi par GET /moi, il s'affiche
 /// en points quand il n'est pas renseigné.
 class _VersoCarte extends StatelessWidget {
-  const _VersoCarte({required this.membre});
+  const _VersoCarte({required this.membre, this.onOuvrirProfil});
   final Member membre;
+
+  /// Ouvre Mon profil, pour compléter le groupe sanguin
+  /// depuis la pastille Non renseigné, maquette du
+  /// 8 déc. 2026. Null : la pastille n'est pas cliquable.
+  final VoidCallback? onOuvrirProfil;
 
   @override
   Widget build(BuildContext context) {
@@ -808,13 +946,20 @@ class _VersoCarte extends StatelessWidget {
                                         echelle: e,
                                       ),
                                       SizedBox(height: 7 * e),
-                                      _ChampCarte(
-                                        libelle: 'GROUPE SANGUIN',
-                                        valeur: m.groupeSanguin.isEmpty
-                                            ? '...'
-                                            : m.groupeSanguin,
-                                        echelle: e,
-                                      ),
+                                      if (m.groupeSanguin.isEmpty &&
+                                          onOuvrirProfil != null)
+                                        _PastilleGroupeSanguin(
+                                          onTap: onOuvrirProfil!,
+                                          echelle: e,
+                                        )
+                                      else
+                                        _ChampCarte(
+                                          libelle: 'GROUPE SANGUIN',
+                                          valeur: m.groupeSanguin.isEmpty
+                                              ? '...'
+                                              : m.groupeSanguin,
+                                          echelle: e,
+                                        ),
                                     ],
                                   ),
                                 ),
@@ -1050,6 +1195,7 @@ class PageCarteNouvelle extends StatefulWidget {
     this.service,
     this.onCreerCarte,
     this.onVoirPaiements,
+    this.onOuvrirProfil,
   });
   final ServiceProfil? service;
 
@@ -1059,6 +1205,11 @@ class PageCarteNouvelle extends StatefulWidget {
 
   /// Mes paiements, depuis le bloc contextuel en attente.
   final VoidCallback? onVoirPaiements;
+
+  /// Mon profil, pour compléter le groupe sanguin depuis
+  /// la pastille Non renseigné du verso, maquette du
+  /// 8 déc. 2026. Null : la pastille n'est pas cliquable.
+  final VoidCallback? onOuvrirProfil;
 
   @override
   State<PageCarteNouvelle> createState() => _PageCarteNouvelleState();
@@ -1163,6 +1314,7 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
             membre: m,
             verso: _verso,
             onTap: _basculerVerso,
+            onOuvrirProfil: widget.onOuvrirProfil,
           ),
           const SizedBox(height: 10),
           Text(

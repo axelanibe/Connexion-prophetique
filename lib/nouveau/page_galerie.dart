@@ -178,7 +178,7 @@ class BadgeCampVisuel extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(color: PaletteNouvelle.or, width: 1.5),
-                  color: const Color(0xFF0B1F3A),
+                  color: const Color(0xFF0B152B),
                 ),
                 alignment: Alignment.center,
                 child: const Text(

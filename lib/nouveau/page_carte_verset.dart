@@ -57,9 +57,9 @@ class _PageCarteVersetState extends State<PageCarteVerset> {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Color(0xFF0B1F3A),
+                Color(0xFF0B152B),
                 Color(0xFF16283F),
-                Color(0xFF0B1F3A),
+                Color(0xFF0B152B),
               ],
             ),
           ),
@@ -96,9 +96,9 @@ class _PageCarteVersetState extends State<PageCarteVerset> {
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
                           colors: [
-                            Color(0xFF0B1F3A),
+                            Color(0xFF0B152B),
                             Color(0xFF16283F),
-                            Color(0xFF0B1F3A),
+                            Color(0xFF0B152B),
                           ],
                         ),
                       ),
