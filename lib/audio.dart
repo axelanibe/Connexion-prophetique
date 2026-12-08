@@ -86,9 +86,16 @@ String bibleHqVerseUrl(int index) =>
 // cache fichier : lecture directe comme avant. Parole Vivante,
 // 8 déc. 2026 : l'en-tête cross-origin de l'API bloque le
 // fichier sans mode anonyme, setWebCrossOrigin avant setUrl.
-Future<void> playStreamingUrl(AudioPlayer player, String url) async {
+// Mode anonyme seulement pour les fichiers de l'API, 8 déc.
+// 2026 : wordproaudio.net ne renvoie aucun en-tête CORS, le
+// mode anonyme bloque la lecture pro de la Bible, le
+// chargement simple sans CORS lit sans en-tête.
+Future<void> playStreamingUrl(AudioPlayer player, String url,
+    {bool anonyme = false}) async {
   if (kIsWeb) {
-    await player.setWebCrossOrigin(WebCrossOrigin.anonymous);
+    if (anonyme) {
+      await player.setWebCrossOrigin(WebCrossOrigin.anonymous);
+    }
     await player.setUrl(url);
     return;
   }

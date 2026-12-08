@@ -25,7 +25,7 @@ import 'magnetophone.dart';
 import 'temoignages.dart';
 
 // Palette de l'application, mêmes valeurs que HomeWeb.
-const _nuit = Color(0xFF0B1F3A);
+const _nuit = Color(0xFF0B152B);
 const _or = Color(0xFFD4A72C);
 const _grisTexte = Color(0xFF5E687C);
 
@@ -296,8 +296,12 @@ class _StoriesStripState extends State<StoriesStrip> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // Bande de 100, maquette du 8 déc. 2026 : le cercle
+        // Publier porte deux libellés, Publier et
+        // Story / Témoignage, il faut 8 px de plus que les
+        // 92 d'avant, les cercles de story gardent 64 px.
         SizedBox(
-          height: 92,
+          height: 100,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: groupes.length + (_peutPublier ? 1 : 0),
@@ -321,6 +325,10 @@ class _StoriesStripState extends State<StoriesStrip> {
   }
 }
 
+/// Publier des stories, maquette du 8 déc. 2026 : cercle
+/// bleu nuit à anneau or, caméra or et étincelle, libellés
+/// Publier et Story / Témoignage. Il ouvre la création de
+/// story ou de témoignage, réservé aux admins.
 class _CerclePublier extends StatelessWidget {
   const _CerclePublier({required this.onTap});
   final VoidCallback onTap;
@@ -333,22 +341,59 @@ class _CerclePublier extends StatelessWidget {
         width: 64,
         child: Column(
           children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: _or, width: 2),
-                color: _nuit,
-              ),
-              child: const Icon(LucideIcons.plus, color: _or, size: 30),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: _or, width: 2),
+                    color: _nuit,
+                  ),
+                  child: const Icon(
+                    LucideIcons.camera,
+                    color: _or,
+                    size: 26,
+                  ),
+                ),
+                Positioned(
+                  right: -2,
+                  bottom: -2,
+                  child: Container(
+                    width: 20,
+                    height: 20,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: _or,
+                      border: Border.all(color: _nuit, width: 1.5),
+                    ),
+                    child: const Icon(
+                      LucideIcons.sparkles,
+                      color: _nuit,
+                      size: 11,
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 6),
             Text(
               tr('Publier'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, color: _grisTexte),
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: _grisTexte,
+              ),
+            ),
+            Text(
+              tr('Story / Témoignage'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 10, color: _grisTexte),
             ),
           ],
         ),

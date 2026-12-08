@@ -128,7 +128,7 @@ class BoutonConnexionGoogle extends StatelessWidget {
       child: OutlinedButton(
         key: const ValueKey('boutonGoogle'),
         style: OutlinedButton.styleFrom(
-          side: const BorderSide(color: Color(0xFF0B1F3A), width: 1.5),
+          side: const BorderSide(color: Color(0xFF0B152B), width: 1.5),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         ),
         onPressed: enCours ? null : onPressed,
@@ -140,7 +140,7 @@ class BoutonConnexionGoogle extends StatelessWidget {
               height: 28,
               decoration: const BoxDecoration(
                 shape: BoxShape.circle,
-                color: Color(0xFF0B1F3A),
+                color: Color(0xFF0B152B),
               ),
               alignment: Alignment.center,
               child: const Text(

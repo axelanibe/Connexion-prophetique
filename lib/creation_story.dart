@@ -217,7 +217,7 @@ Color texteLisibleSur(Color fond) {
 
 /// Harmonie, 5 déc. 2026, révision 2 : un accord prêt, fond,
 /// police et couleur de texte d'un coup, contraste vérifié.
-/// Nuit 16,5, Aube 9,5, Forêt 9,7, Océan 16,5, tous au-dessus
+/// Nuit 18,2, Aube 10,3, Forêt 9,7, Océan 16,5, tous au-dessus
 /// de 4,5. La couleur du texte vient de texteLisibleSur.
 class HarmonieStory {
   const HarmonieStory(this.nom, this.fond, this.policeIndex);
@@ -227,7 +227,7 @@ class HarmonieStory {
 }
 
 const harmoniesStory = <HarmonieStory>[
-  HarmonieStory('Nuit', Color(0xFF0B1F3A), 0),
+  HarmonieStory('Nuit', Color(0xFF0B152B), 0),
   HarmonieStory('Aube', Color(0xFFE5BE72), 1),
   HarmonieStory('Forêt', Color(0xFF104E2C), 2),
   HarmonieStory('Océan', Color(0xFF062230), 3),

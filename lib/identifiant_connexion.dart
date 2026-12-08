@@ -174,7 +174,7 @@ Future<int?> choisirIndicatif(
             Text(tr('Indicatif'),
                 style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
-                    color: const Color(0xFF0B1F3A))),
+                    color: const Color(0xFF0B152B))),
             const SizedBox(height: 8),
             TextField(
               decoration: InputDecoration(
@@ -198,7 +198,7 @@ Future<int?> choisirIndicatif(
                               style: const TextStyle(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFF0B1F3A),
+                                  color: Color(0xFF0B152B),
                                   letterSpacing: 0.2)),
                           trailing: i == actuel
                               ? const Icon(Icons.check,

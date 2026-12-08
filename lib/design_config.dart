@@ -85,7 +85,7 @@ class DesignConfig {
   });
 
   factory DesignConfig.defaults() => DesignConfig(
-        bleuNuit: const Color(0xFF0B1F3A),
+        bleuNuit: const Color(0xFF0B152B),
         or: const Color(0xFFD4A72C),
         orFonce: const Color(0xFF8A6A12),
         fond: const Color(0xFFF5F6FA),
