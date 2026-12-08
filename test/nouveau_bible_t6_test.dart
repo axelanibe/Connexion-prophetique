@@ -121,12 +121,13 @@ class _FauxServiceBible implements ServiceBible {
       ];
 
   @override
-  Future<void> ecouterVerset(String lang, BibleVerseRef ref) async {}
+  Future<bool> ecouterVerset(String lang, BibleVerseRef ref) async => true;
 
   @override
-  Future<void> ecouterChapitre(String lang, int livre, int chapitre,
+  Future<bool> ecouterChapitre(String lang, int livre, int chapitre,
       {void Function(int verset)? onVersetLu, int depuisVerset = 1}) async {
     ecouteVoixAppelee = true;
+    return true;
   }
 
   @override
@@ -144,8 +145,8 @@ class _FauxServiceBible implements ServiceBible {
   }
 
   @override
-  Future<void> ecouterTextes(String lang, List<String> textes,
-      {void Function(int verset)? onVersetLu}) async {}
+  Future<bool> ecouterTextes(String lang, List<String> textes,
+      {void Function(int verset)? onVersetLu}) async => true;
 
   @override
   Future<bool> chapitreTelecharge(

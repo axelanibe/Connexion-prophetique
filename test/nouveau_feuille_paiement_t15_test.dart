@@ -26,7 +26,12 @@ class _HarnaisFeuilleState extends State<_HarnaisFeuille> {
         child: FilledButton(
           onPressed: () async {
             final r = await choisirMoyenPaiementFeuille(context,
-                nomMembre: 'Axel Test');
+                nomMembre: 'Axel Test',
+                titreProduit: 'Créer ma carte membre',
+                sousTitre:
+                    'Émission officielle avec identifiant unique et QR code.',
+                montantFcfa: 1000,
+                etiquette: 'Activation membre');
             widget.onResult(r);
           },
           child: const Text('Payer'),
@@ -70,8 +75,10 @@ void main() {
   testWidgets('feuille : récapitulatif et quatre moyens', (tester) async {
     await _ouvrirFeuille(tester, (_) {});
     expect(find.text('Axel Test'), findsOneWidget);
-    expect(find.text('Frais de création de carte • Sans abonnement'),
-        findsOneWidget);
+    // Sous-titre deux fois : en-tête de la feuille et
+    // ligne de récapitulatif.
+    expect(find.text('Émission officielle avec identifiant unique et QR code.'),
+        findsNWidgets(2));
     expect(find.text('1\u202F000 FCFA'), findsOneWidget);
     expect(find.text('Wave'), findsOneWidget);
     expect(find.text('MTN MoMo'), findsOneWidget);

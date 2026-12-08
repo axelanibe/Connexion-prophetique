@@ -108,7 +108,13 @@ class _HarnaisFeuilleT16 extends StatelessWidget {
         child: FilledButton(
           onPressed: () async {
             final r = await choisirMoyenPaiementFeuille(context,
-                nomMembre: 'Axel Test', moyens: moyens);
+                nomMembre: 'Axel Test',
+                titreProduit: 'Créer ma carte membre',
+                sousTitre:
+                    'Émission officielle avec identifiant unique et QR code.',
+                montantFcfa: 1000,
+                etiquette: 'Activation membre',
+                moyens: moyens);
             onResult(r);
           },
           child: const Text('Payer'),
