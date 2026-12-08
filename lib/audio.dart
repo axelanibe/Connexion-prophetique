@@ -83,9 +83,12 @@ String bibleHqVerseUrl(int index) =>
 
 // Lecture en ligne avec mise en cache progressive, 8 nov. 2026 :
 // une réécoute ne retélécharge pas l'audio. Sur le web, pas de
-// cache fichier : lecture directe comme avant.
+// cache fichier : lecture directe comme avant. Parole Vivante,
+// 8 déc. 2026 : l'en-tête cross-origin de l'API bloque le
+// fichier sans mode anonyme, setWebCrossOrigin avant setUrl.
 Future<void> playStreamingUrl(AudioPlayer player, String url) async {
   if (kIsWeb) {
+    await player.setWebCrossOrigin(WebCrossOrigin.anonymous);
     await player.setUrl(url);
     return;
   }
@@ -224,6 +227,59 @@ class PrayerStartSound {
 
 const double kBiblePitch = 1.0;
 
+/// Phrases à parler : une très courte phrase, citation
+/// « Verset N. » ou « Psaume 23. », est fusionnée avec sa
+/// voisine, jamais parlée seule. Sur Safari iOS, la fin
+/// d'une courte énonciation arrive en retard ou pas du tout,
+/// l'état interne reste « en cours » et la phrase suivante
+/// est ignorée : le texte est sauté et seule la citation se
+/// fait entendre. Une phrase plus longue déclenche sa fin
+/// normalement. La prosodie marque déjà la ponctuation, la
+/// pause gardée est celle de la dernière partie fusionnée.
+List<(String, double)> phrasesAParler(String text) {
+  final decoupees = _splitPhrasesTop(text);
+  final out = <(String, double)>[];
+  for (var i = 0; i < decoupees.length; i++) {
+    final phrase = decoupees[i];
+    final courte = phrase.$1.trim().length < 20;
+    if (courte && out.isNotEmpty) {
+      final precedente = out.removeLast();
+      out.add(('${precedente.$1}${phrase.$1}', phrase.$2));
+    } else if (courte && i + 1 < decoupees.length) {
+      final suivante = decoupees[i + 1];
+      out.add(('${phrase.$1}${suivante.$1}', suivante.$2));
+      i++;
+    } else {
+      out.add(phrase);
+    }
+  }
+  return out;
+}
+
+/// Découpe un texte en phrases, avec la pause recommandée après
+/// chacune : 0,25 s après une virgule, un point-virgule ou deux
+/// points, 0,6 s après un point, un point d'interrogation, un
+/// point d'exclamation ou un saut de paragraphe. La synthèse de
+/// l'appareil marque déjà ses propres pauses à la ponctuation,
+/// ces délais s'ajoutent, ils ne remplacent pas sa prosodie.
+List<(String, double)> _splitPhrasesTop(String text) {
+  final out = <(String, double)>[];
+  final buf = StringBuffer();
+  for (var i = 0; i < text.length; i++) {
+    final ch = text[i];
+    buf.write(ch);
+    if (ch == ',' || ch == ';' || ch == ':') {
+      out.add((buf.toString(), 0.25));
+      buf.clear();
+    } else if (ch == '.' || ch == '?' || ch == '!' || ch == '\n') {
+      out.add((buf.toString(), 0.6));
+      buf.clear();
+    }
+  }
+  if (buf.isNotEmpty) out.add((buf.toString(), 0.0));
+  return out;
+}
+
 class VerseTts {
   VerseTts() : _tts = FlutterTts();
   final FlutterTts _tts;
@@ -285,6 +341,38 @@ class VerseTts {
     }
   }
 
+  /// Précharge la liste des voix, au démarrage : sur le web,
+  /// la liste est vide tant que le navigateur ne l'a pas
+  /// chargée, et une lecture immédiate échouerait avec
+  /// no_voice. Sans effet sur téléphone, la liste y est
+  /// déjà disponible. Ne joue aucun son.
+  Future<void> prechargerVoix() async {
+    try {
+      await _tts.getVoices;
+    } catch (_) {}
+  }
+
+  /// Locale disponible et voix choisie pour la langue. Sur le
+  /// web, les deux sont vides tant que le navigateur n'a pas
+  /// chargé les voix : l'appelant retente une fois après un
+  /// délai avant d'abandonner.
+  Future<({String? locale, Map<String, String>? voix})> _resoudreVoix(
+      String lang) async {
+    final locales =
+        lang == 'en' ? const ['en-US', 'en-GB', 'en'] : const ['fr-FR', 'fr'];
+    String? effectiveLocale;
+    for (final loc in locales) {
+      if (await _languageAvailable(loc)) {
+        effectiveLocale = loc;
+        break;
+      }
+    }
+    final voice = effectiveLocale == null
+        ? null
+        : await _pickVoice(lang, effectiveLocale);
+    return (locale: effectiveLocale, voix: voice);
+  }
+
   bool _failed = false;
 
   /// Lit une phrase, avec une retentative. Sur le web, la
@@ -302,7 +390,12 @@ class VerseTts {
       try {
         await _tts.stop();
       } catch (_) {}
-      await Future.delayed(const Duration(milliseconds: 250));
+      // Sur le web, la fin d'une courte phrase arrive en retard
+      // sur Safari : on laisse le temps à l'annulation de
+      // libérer l'état interne avant de retenter, sinon la
+      // retentative est ignorée comme la première tentative.
+      await Future.delayed(
+          Duration(milliseconds: kIsWeb ? 800 : 250));
       if (_stopped) return false;
       ok = await _speakOnce(text);
     }
@@ -375,52 +468,29 @@ class VerseTts {
     return speakVerses(<String>[text], lang, rate: rate);
   }
 
-  /// Lit les textes dans l'ordre, un par un. Renvoie true si la
-  /// lecture est allée au bout, false si elle a été arrêtée, si
-  /// aucune voix de la langue n'est disponible, ou si la synthèse
-  /// a échoué. Dans ce dernier cas, lastErrorKey dit pourquoi.
-  /// Découpe un texte en phrases, avec la pause recommandée après
-  /// chacune : 0,25 s après une virgule, un point-virgule ou deux
-  /// points, 0,6 s après un point, un point d'interrogation, un
-  /// point d'exclamation ou un saut de paragraphe. La synthèse de
-  /// l'appareil marque déjà ses propres pauses à la ponctuation,
-  /// ces délais s'ajoutent, ils ne remplacent pas sa prosodie.
-  List<(String, double)> _splitPhrases(String text) {
-    final out = <(String, double)>[];
-    final buf = StringBuffer();
-    for (var i = 0; i < text.length; i++) {
-      final ch = text[i];
-      buf.write(ch);
-      if (ch == ',' || ch == ';' || ch == ':') {
-        out.add((buf.toString(), 0.25));
-        buf.clear();
-      } else if (ch == '.' || ch == '?' || ch == '!' || ch == '\n') {
-        out.add((buf.toString(), 0.6));
-        buf.clear();
-      }
-    }
-    if (buf.isNotEmpty) out.add((buf.toString(), 0.0));
-    return out;
-  }
-
   /// Lit un texte phrase par phrase, avec les pauses recommandées
-  /// entre les phrases. Renvoie false si la première phrase échoue,
-  /// pour que l'appelant puisse retenter sans voix imposée.
+  /// entre les phrases. Renvoie false si une phrase échoue, même
+  /// pas la première : une phrase en échec n'est jamais ignorée
+  /// en silence, sinon tout le texte du verset est sauté et
+  /// seule la citation « Verset N » se fait entendre.
   Future<bool> _speakWithPauses(String text) async {
-    final phrases = _splitPhrases(text);
-    var first = true;
+    final phrases = phrasesAParler(text);
     for (final phrase in phrases) {
       if (_stopped || phrase.$1.trim().isEmpty) continue;
       final ok = await _speakOne(phrase.$1);
       if (_stopped) return false;
-      if (!ok && first) return false;
-      first = false;
+      if (!ok) return false;
       if (phrase.$2 > 0 && !_stopped) {
         await Future.delayed(Duration(milliseconds: (phrase.$2 * 1000).round()));
       }
     }
     return true;
   }
+
+  /// Lit les textes dans l'ordre, un par un. Renvoie true si la
+  /// lecture est allée au bout, false si elle a été arrêtée, si
+  /// aucune voix de la langue n'est disponible, ou si la synthèse
+  /// a échoué. Dans ce dernier cas, lastErrorKey dit pourquoi.
 
   Future<bool> speakVerses(List<String> texts, String lang,
       {double rate = kBibleSpeechRate,
@@ -431,18 +501,19 @@ class VerseTts {
     lastErrorKey = '';
     try {
       await _tts.stop();
-      // Locales essayées dans l'ordre pour la langue demandée.
-      final locales = lang == 'en' ? const ['en-US', 'en-GB', 'en'] : const ['fr-FR', 'fr'];
-      String? effectiveLocale;
-      for (final loc in locales) {
-        if (await _languageAvailable(loc)) {
-          effectiveLocale = loc;
-          break;
-        }
+      // Résolution de la voix : locale disponible puis voix
+      // choisie. Sur le web, les deux sont vides tant que le
+      // navigateur n'a pas chargé les voix : on attend une
+      // seconde et on retente une fois avant d'abandonner,
+      // au lieu de déclarer no_voice aussitôt.
+      var resolution = await _resoudreVoix(lang);
+      if (resolution.locale == null && resolution.voix == null) {
+        await Future.delayed(const Duration(seconds: 1));
+        if (_stopped) return false;
+        resolution = await _resoudreVoix(lang);
       }
-      final voice = effectiveLocale == null
-          ? null
-          : await _pickVoice(lang, effectiveLocale);
+      final effectiveLocale = resolution.locale;
+      final voice = resolution.voix;
       if (effectiveLocale == null && voice == null) {
         // Aucune locale disponible et aucune voix de la langue :
         // on ne lance pas une lecture silencieuse.

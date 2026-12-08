@@ -19,6 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
 import 'app_models.dart';
+import 'audio.dart';
 import 'connexion_google.dart';
 import 'appel_en_cours.dart';
 import 'bible_sync.dart';
@@ -34,6 +35,7 @@ import 'messagerie.dart';
 import 'notif_settings.dart';
 import 'notifications.dart';
 import 'nouveau/cache_contenus.dart';
+import 'nouveau/modeles_profil.dart';
 import 'nouveau/page_abonnement.dart';
 import 'nouveau/racine.dart';
 import 'nouveau/reglages_appareil.dart';
@@ -92,6 +94,10 @@ Future<void> effacerSessionRestaureeSiPremierLancement() async {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Voix de la synthèse vocale, 8 déc. 2026 : préchargées au
+  // démarrage, sinon la liste est vide sur le web et la
+  // première lecture échoue avec no_voice. Ne joue aucun son.
+  unawaited(verseTts.prechargerVoix());
   // Sélecteur système des photos, correctif Play Console,
   // 3 déc. 2026 : sur Android, image_picker passe par le
   // sélecteur système, sans accès large aux photos et vidéos.
@@ -2782,6 +2788,11 @@ class _ProfilePageState extends State<ProfilePage> {
   // membre dans la liste fermée du modèle Bureau, jamais
   // deviné, jamais prérempli. Null veut dire non renseigné.
   String? _paysResidence;
+  // Groupe sanguin, 8 déc. 2026 : liste fermée, facultatif.
+  // L'inscription n'accepte pas le champ, il est enregistré
+  // juste après par POST /moi/groupe-sanguin. Null veut dire
+  // non renseigné.
+  String? _groupeSanguin;
   String _dialCode = '+225';
   // Carte 87 : pays détecté, code ISO ou null, et liste des
   // indicatifs avec le pays détecté en tête, figée à
@@ -3238,6 +3249,18 @@ class _ProfilePageState extends State<ProfilePage> {
         } else {
           moi = await api.fetchMoi();
         }
+        // Groupe sanguin, 8 déc. 2026 : POST /auth/inscription
+        // n'accepte pas le champ, il est enregistré juste après
+        // par POST /moi/groupe-sanguin, facultatif. Le jeton est
+        // déjà posé ici, vérification e-mail comprise. Un échec
+        // ne bloque pas l'inscription, le Profil le propose.
+        if (_groupeSanguin != null && _groupeSanguin!.isNotEmpty) {
+          try {
+            await api.updateGroupeSanguin(_groupeSanguin!);
+          } catch (_) {
+            // Le groupe sanguin se renseigne aussi dans Mon profil.
+          }
+        }
       } else {
         // Connexion à champ unique, 17 nov. 2026 : le mode est
         // déduit de la saisie, une lettre c'est un e-mail, un
@@ -3535,6 +3558,21 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
         const SizedBox(height: Cp.s1),
         Text(tr('Les offres d’emploi et de formation s’afficheront selon ce pays, avec un filtre Tous les pays pour voir les autres.'), style: Theme.of(context).textTheme.bodyMedium),
+        const SizedBox(height: Cp.s2),
+        // Groupe sanguin, 8 déc. 2026 : liste fermée, facultatif,
+        // même liste que Mon profil. Il s'affiche sur le verso de
+        // la carte de membre quand il est renseigné.
+        DropdownButtonFormField<String>(
+          value: _groupeSanguin,
+          isExpanded: true,
+          items: [
+            DropdownMenuItem(value: null, child: Text(tr('Non renseigné'))),
+            for (final g in groupesSanguins)
+              DropdownMenuItem(value: g, child: Text(g)),
+          ],
+          onChanged: (v) => setState(() => _groupeSanguin = v),
+          decoration: _dec(tr('Groupe sanguin')),
+        ),
         const SizedBox(height: Cp.s2),
         // Date de naissance facultative, 29 oct. 2026 : elle ne sert
         // qu'à recevoir un message le jour de l'anniversaire. Elle
