@@ -138,6 +138,7 @@ class PageAccueil extends StatelessWidget {
   const PageAccueil({
     super.key,
     this.onSearch,
+    this.onPublier,
     this.versetPriere,
     this.enEcoute = false,
     this.onEcouter,
@@ -165,6 +166,11 @@ class PageAccueil extends StatelessWidget {
 
   /// Ouvre la recherche globale existante.
   final VoidCallback? onSearch;
+
+  /// Ouvre l'écran Publier existant, Espace structure,
+  /// Publier une actualité. Null : le bouton rond est
+  /// masqué, la racine ne le passe qu'aux administrateurs.
+  final VoidCallback? onPublier;
 
   /// Verset fixe de la Prière du jour, null sans données.
   final VersetPriere? versetPriere;
@@ -233,7 +239,15 @@ class PageAccueil extends StatelessWidget {
           Grille.basPage + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
-          _BarreRecherche(onSearch: onSearch),
+          Row(
+            children: [
+              Expanded(child: _BarreRecherche(onSearch: onSearch)),
+              if (onPublier != null) ...[
+                const SizedBox(width: 8),
+                _BoutonPublier(onPublier: onPublier),
+              ],
+            ],
+          ),
           const SizedBox(height: Grille.tuile),
           bandeStories ?? const StoriesStrip(),
           if (verset != null) ...[
@@ -376,10 +390,44 @@ class _BarreRecherche extends StatelessWidget {
             Icon(LucideIcons.search,
                 color: CouleursTheme.orTexte(context), size: 20),
             const SizedBox(width: 8),
-            Text(tr('Rechercher…'),
-                style: TextStyle(
-                    color: CouleursTheme.doux(context), fontSize: 14)),
+            Expanded(
+              child: Text(
+                  tr('Rechercher un verset, un membre, un événement...'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      color: CouleursTheme.doux(context), fontSize: 14)),
+            ),
           ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bouton rond Publier, à côté de la barre de recherche.
+/// Bleu nuit à bordure or, plus blanc. Il ouvre l'écran
+/// Publier existant par le rappel de la racine, sans
+/// nouvel écran, même voie que l'Espace structure.
+class _BoutonPublier extends StatelessWidget {
+  const _BoutonPublier({required this.onPublier});
+  final VoidCallback? onPublier;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: PaletteNouvelle.bleuNuit,
+      shape: CircleBorder(
+        side: BorderSide(color: PaletteNouvelle.or, width: 1.5),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onPublier,
+        customBorder: const CircleBorder(),
+        child: const SizedBox(
+          width: 48,
+          height: 48,
+          child: Icon(LucideIcons.plus, color: Colors.white, size: 24),
         ),
       ),
     );

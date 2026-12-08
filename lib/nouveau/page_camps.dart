@@ -180,6 +180,11 @@ class _PageCampsState extends State<PageCamps> {
       final method = await choisirMoyenPaiementFeuille(
         context,
         nomMembre: widget.service.membre?.name ?? '',
+        titreProduit: activite.titre,
+        sousTitre: inscription.versementEnAttenteNumero > 0
+            ? 'Versement n°${inscription.versementEnAttenteNumero}'
+            : tr('Versement suivant'),
+        montantFcfa: montant,
         moyens: null,
       );
       if (method == null) {
@@ -203,6 +208,79 @@ class _PageCampsState extends State<PageCamps> {
         MaterialPageRoute(
           builder: (_) => PageVerificationPaiement(
             reference: reference!,
+            montant: montant,
+            moyen: method,
+          ),
+        ),
+      );
+      await widget.service.chargerGalerie();
+      if (mounted) setState(() {});
+    } catch (_) {
+      if (mounted) {
+        setState(() => _occupe = false);
+        _dire(tr('Paiement impossible pour le moment. Réessaie plus tard.'));
+      }
+    }
+  }
+
+  /// Paiement du camp en une fois, 8 déc. 2026 : le solde
+  /// complet, tarif moins montant déjà payé, par
+  /// POST /paiements/camp/total. Même circuit que le
+  /// versement : moyens du serveur, prestataire, puis page
+  /// de vérification. Une demande en attente pour le solde
+  /// est renvoyée telle quelle par le serveur, sans doublon.
+  Future<void> _payerTotalCamp(
+    ActiviteAVenir activite,
+    InscriptionBadge inscription,
+  ) async {
+    if (_occupe) return;
+    if (!api.isConnected) {
+      _dire(tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez.'));
+      return;
+    }
+    setState(() => _occupe = true);
+    var montant = inscription.tarifFcfa - inscription.montantPaye;
+    try {
+      final cree = await api.createPaiementTotalCamp(activite.evenementId);
+      final reference = (cree['reference'] ?? '').toString();
+      final m = cree['montant_fcfa'];
+      if (m is num) montant = m.toInt();
+      if (reference.isEmpty || montant <= 0) {
+        if (mounted) {
+          setState(() => _occupe = false);
+          _dire(tr('Paiement impossible pour le moment. Réessaie plus tard.'));
+        }
+        return;
+      }
+      final method = await choisirMoyenPaiementFeuille(
+        context,
+        nomMembre: widget.service.membre?.name ?? '',
+        titreProduit: activite.titre,
+        sousTitre: tr('Payer la totalité en une fois'),
+        montantFcfa: montant,
+        moyens: null,
+      );
+      if (method == null) {
+        if (mounted) setState(() => _occupe = false);
+        return;
+      }
+      final paye = await api.payerPaiement(reference, method);
+      final url = (paye['url'] ?? '').toString();
+      if (url.isNotEmpty) {
+        final ok = await ouvrirUrlPaiement(url);
+        if (!ok && mounted) {
+          _dire(
+              tr('Impossible d’ouvrir la page de paiement. Vérifiez votre connexion.'));
+        }
+      } else if (method == 'mtn' && mounted) {
+        _dire(tr('Validez le paiement sur votre téléphone MTN MoMo.'));
+      }
+      if (!mounted) return;
+      setState(() => _occupe = false);
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => PageVerificationPaiement(
+            reference: reference,
             montant: montant,
             moyen: method,
           ),
@@ -319,6 +397,9 @@ class _PageCampsState extends State<PageCamps> {
       final method = await choisirMoyenPaiementFeuille(
         context,
         nomMembre: widget.service.membre?.name ?? '',
+        titreProduit: activite.titre,
+        sousTitre: tr('Offrir ce camp'),
+        montantFcfa: montant,
         moyens: null,
       );
       if (method == null) {
@@ -376,6 +457,8 @@ class _PageCampsState extends State<PageCamps> {
         onSinscrire: () => _sinscrire(selection),
         onPayerVersement: (inscription) =>
             _payerVersement(selection, inscription),
+        onPayerTotal: (inscription) =>
+            _payerTotalCamp(selection, inscription),
         onOffrir: () => _offrirCamp(selection),
         onVoirBadge: widget.onVoirBadge,
         onVoirProgramme: () => Navigator.of(context).push(
@@ -666,6 +749,7 @@ class _DetailCamp extends StatelessWidget {
     this.onRetour,
     this.onSinscrire,
     this.onPayerVersement,
+    this.onPayerTotal,
     this.onOffrir,
     this.onVoirBadge,
     this.onVoirProgramme,
@@ -677,6 +761,7 @@ class _DetailCamp extends StatelessWidget {
   final VoidCallback? onRetour;
   final VoidCallback? onSinscrire;
   final ValueChanged<InscriptionBadge>? onPayerVersement;
+  final ValueChanged<InscriptionBadge>? onPayerTotal;
   final VoidCallback? onOffrir;
   final VoidCallback? onVoirBadge;
   final VoidCallback? onVoirProgramme;
@@ -688,6 +773,8 @@ class _DetailCamp extends StatelessWidget {
     final dejaInscrit = inscrite != null;
     final badgeVisible = inscrite?.passVisible ?? false;
     final versementEnAttente = (inscrite?.versementEnAttenteMontant ?? 0) > 0;
+    final reste =
+        (inscrite?.tarifFcfa ?? 0) - (inscrite?.montantPaye ?? 0);
     return ListView(
       padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
       children: [
@@ -804,6 +891,27 @@ class _DetailCamp extends StatelessWidget {
               ),
             ),
           ),
+          if (reste > 0) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: OutlinedButton.icon(
+                onPressed:
+                    occupe ? null : () => onPayerTotal?.call(inscrite),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: CouleursTheme.encre(context),
+                  side: const BorderSide(
+                    color: PaletteNouvelle.bleuNuit,
+                  ),
+                ),
+                icon: const Icon(LucideIcons.badgeCheck, size: 18),
+                label: Text(
+                  '${tr('Payer la totalité en une fois')} · ${fcfa(reste)}',
+                ),
+              ),
+            ),
+          ],
         ],
         if (a.evenementId.isNotEmpty && a.tarifFcfa > 0) ...[
           const SizedBox(height: 12),

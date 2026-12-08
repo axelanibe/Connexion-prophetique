@@ -122,11 +122,20 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
 
   /// Paiement d'une demande créée (don ou cotisation), même
   /// circuit que le versement de camp : moyens du serveur,
-  /// prestataire, puis page de vérification.
-  Future<void> _payerDemande(String reference, int montant) async {
+  /// prestataire, puis page de vérification. La feuille
+  /// montre le vrai produit et le vrai montant.
+  Future<void> _payerDemande(
+    String reference,
+    int montant, {
+    required String titreProduit,
+    required String sousTitre,
+  }) async {
     final method = await choisirMoyenPaiementFeuille(
       context,
       nomMembre: '',
+      titreProduit: titreProduit,
+      sousTitre: sousTitre,
+      montantFcfa: montant,
       moyens: null,
     );
     if (method == null) return;
@@ -180,7 +189,14 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
         return;
       }
       if (mounted) setState(() => _occupe = false);
-      await _payerDemande(reference, montant);
+      await _payerDemande(
+        reference,
+        montant,
+        titreProduit: tr('Don'),
+        sousTitre: _objet.text.trim().isEmpty
+            ? tr('Don')
+            : _objet.text.trim(),
+      );
     } catch (_) {
       if (mounted) {
         setState(() => _occupe = false);
@@ -207,7 +223,12 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
         return;
       }
       if (mounted) setState(() => _occupe = false);
-      await _payerDemande(reference, 1000);
+      await _payerDemande(
+        reference,
+        1000,
+        titreProduit: tr('Cotisation'),
+        sousTitre: tr('Cotisation mensuelle'),
+      );
     } catch (_) {
       if (mounted) {
         setState(() => _occupe = false);

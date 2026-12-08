@@ -555,6 +555,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                     : Builder(
                         builder: (ctx) => IconButton(
                           icon: Icon(LucideIcons.menu,
+                              size: 20,
                               color: sombre
                                   ? PaletteNouvelle.encreSombre
                                   : PaletteNouvelle.bleuNuit),
@@ -593,7 +594,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                             maxLines: 1,
                             style: TextStyle(
                               fontFamily: 'Cinzel',
-                              fontSize: 16,
+                              fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: sombre
                                   ? PaletteNouvelle.encreSombre
@@ -630,7 +631,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                         color: sombre
                             ? PaletteNouvelle.encreSombre
                             : PaletteNouvelle.bleuNuit,
-                        size: 22),
+                        size: 18),
                     onPressed: () => _ouvrir(DestinationNouvelle.notifications),
                   ),
                   Padding(
@@ -711,7 +712,25 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                 items: [
                   for (var i = 0; i < _onglets.length; i++)
                     BottomNavigationBarItem(
-                      icon: Icon(_iconesOnglets[i]),
+                      icon: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(_iconesOnglets[i]),
+                          const SizedBox(height: 2),
+                          Container(
+                            width: 4,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: i == _onglet
+                                  ? (sombre
+                                      ? PaletteNouvelle.or
+                                      : PaletteNouvelle.bleuNuit)
+                                  : Colors.transparent,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ],
+                      ),
                       label: tr(_onglets[i].titre),
                     ),
                 ],
@@ -756,11 +775,11 @@ class _BoutonMessagerie extends StatelessWidget {
       constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
       style:
           IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-      iconSize: 22,
+      iconSize: 18,
       icon: SvgPicture.string(
         _svgMessagerie,
-        width: 22,
-        height: 22,
+        width: 18,
+        height: 18,
         colorFilter: ColorFilter.mode(
           couleur,
           BlendMode.srcIn,

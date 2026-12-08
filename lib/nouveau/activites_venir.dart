@@ -1,13 +1,14 @@
 // Activités à venir, tranche T2, 26 nov. 2026.
 // Camps et retraites en cours ou à venir, données serveur.
-// Carte bleu nuit plus profonde, le compte à rebours
-// « Prochaine activité dans » dans un encadré doré
-// translucide, animé chaque seconde, sur la prochaine
-// activité à commencer. Une activité en cours porte
-// « En cours », sans date elle porte « À confirmer ».
+// Carte blanche, le compte à rebours « Prochaine activité
+// dans » dans un encart crème, animé chaque seconde, sur
+// la prochaine activité à commencer. Une activité en cours
+// porte « En cours », sans date elle porte « À confirmer ».
+// Le bouton S'inscrire reprend le toucher de la carte.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../api.dart';
 import 'page_accueil.dart' show ActiviteAVenir;
@@ -196,9 +197,6 @@ class _CarteActivite extends StatelessWidget {
   final bool estAdmin;
   final ValueChanged<ActiviteAVenir>? onModifierCamp;
 
-  /// Bleu nuit plus profond que la palette, carte de l'activité.
-  static const _bleuProfond = Color(0xFF081627);
-
   @override
   Widget build(BuildContext context) {
     final a = activite;
@@ -208,8 +206,9 @@ class _CarteActivite extends StatelessWidget {
       child: Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: _bleuProfond,
+          color: CouleursTheme.carte(context),
           borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: CouleursTheme.ligne(context)),
           boxShadow: [
             BoxShadow(
               color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.15),
@@ -234,7 +233,10 @@ class _CarteActivite extends StatelessWidget {
                       Expanded(
                         child: Text(
                           a.titre,
-                          style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800),
+                          style: TextStyle(
+                              color: CouleursTheme.encre(context),
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800),
                         ),
                       ),
                       if (estAdmin && onModifierCamp != null)
@@ -242,7 +244,7 @@ class _CarteActivite extends StatelessWidget {
                           onPressed: () => onModifierCamp!(a),
                           icon: const Icon(Icons.edit_outlined, size: 20),
                           tooltip: tr('Modifier le camp'),
-                          color: Colors.white70,
+                          color: CouleursTheme.doux(context),
                           padding: const EdgeInsets.all(4),
                           constraints: const BoxConstraints(
                             minWidth: 40,
@@ -254,12 +256,15 @@ class _CarteActivite extends StatelessWidget {
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      const Icon(Icons.event_outlined, size: 16, color: Colors.white70),
+                      Icon(Icons.event_outlined,
+                          size: 16, color: CouleursTheme.orIcone(context)),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
                           _ligneDates(a),
-                          style: const TextStyle(color: Colors.white70, fontSize: 14),
+                          style: TextStyle(
+                              color: CouleursTheme.doux(context),
+                              fontSize: 14),
                         ),
                       ),
                     ],
@@ -268,12 +273,15 @@ class _CarteActivite extends StatelessWidget {
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        const Icon(Icons.location_on_outlined, size: 16, color: Colors.white70),
+                        Icon(Icons.location_on_outlined,
+                            size: 16, color: CouleursTheme.orIcone(context)),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
                             a.lieu,
-                            style: const TextStyle(color: Colors.white70, fontSize: 14),
+                            style: TextStyle(
+                                color: CouleursTheme.doux(context),
+                                fontSize: 14),
                           ),
                         ),
                       ],
@@ -286,6 +294,41 @@ class _CarteActivite extends StatelessWidget {
                   if (avecCompteARebours && a.dateDebut != null) ...[
                     const SizedBox(height: 10),
                     _CompteARebours(cible: a.dateDebut!),
+                  ],
+                  if (a.onTap != null) ...[
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: a.onTap,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: PaletteNouvelle.bleuNuit,
+                          foregroundColor: Colors.white,
+                          padding:
+                              const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                tr("S'inscrire à l'événement"),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            const Icon(LucideIcons.arrowUpRight, size: 16),
+                          ],
+                        ),
+                      ),
+                    ),
                   ],
                 ],
               ),
@@ -395,22 +438,22 @@ class _CompteAReboursState extends State<_CompteARebours> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: PaletteNouvelle.or.withValues(alpha: 0.15),
+        color: CouleursTheme.fondDoux(context),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: PaletteNouvelle.or.withValues(alpha: 0.4)),
+        border: Border.all(color: PaletteNouvelle.or.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             tr('Prochaine activité dans'),
-            style: TextStyle(color: PaletteNouvelle.or, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1),
+            style: TextStyle(color: CouleursTheme.orTexte(context), fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1),
           ),
           const SizedBox(height: 4),
           Text(
             restant.isNegative ? tr('En cours') : _formatDuree(restant),
             key: const ValueKey('compteAReboursValeur'),
-            style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800),
+            style: TextStyle(color: CouleursTheme.encre(context), fontSize: 18, fontWeight: FontWeight.w800),
           ),
         ],
       ),

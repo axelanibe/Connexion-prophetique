@@ -6,10 +6,11 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../i18n.dart';
+import '../ux_global.dart';
 import 'modeles_t18.dart';
 import 'palette.dart';
 import 'service_t18.dart';
-import '../i18n.dart';
 
 List<String> get _joursSemaine => [
   tr('lundi'),
@@ -186,7 +187,10 @@ class _PageChronogrammeLectureState extends State<PageChronogrammeLecture> {
     return Scaffold(
       appBar: AppBar(
         title: Text('Programme · ${widget.titre}'),
-        foregroundColor: PaletteNouvelle.bleuNuit,
+        backgroundColor: CouleursTheme.fond(context),
+        foregroundColor: CouleursTheme.encre(context),
+        titleTextStyle:
+            Ux.title(size: 18, color: CouleursTheme.encre(context)),
       ),
       body: !_charge
           ? const Center(child: CircularProgressIndicator())
@@ -561,7 +565,10 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
     return Scaffold(
       appBar: AppBar(
         title: Text('Programme · ${widget.nomCamp}'),
-        foregroundColor: PaletteNouvelle.bleuNuit,
+        backgroundColor: CouleursTheme.fond(context),
+        foregroundColor: CouleursTheme.encre(context),
+        titleTextStyle:
+            Ux.title(size: 18, color: CouleursTheme.encre(context)),
       ),
       body: !_charge
           ? const Center(child: CircularProgressIndicator())

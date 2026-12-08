@@ -15,6 +15,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../i18n.dart';
+import '../ux_global.dart';
 import 'palette.dart';
 
 /// Mois en français, pour la date du jour.
@@ -318,7 +319,10 @@ class _PageReglementCampState extends State<PageReglementCamp> {
     return Scaffold(
       appBar: AppBar(
         title: Text(tr('Règlement intérieur')),
-        foregroundColor: PaletteNouvelle.bleuNuit,
+        backgroundColor: CouleursTheme.fond(context),
+        foregroundColor: CouleursTheme.encre(context),
+        titleTextStyle:
+            Ux.title(size: 18, color: CouleursTheme.encre(context)),
       ),
       // SingleChildScrollView et non ListView : le document
       // entier est construit, les sections sous la ligne de
