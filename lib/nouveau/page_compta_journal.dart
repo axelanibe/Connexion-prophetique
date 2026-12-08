@@ -502,7 +502,7 @@ class _PageComptaJournalState extends State<PageComptaJournal>
                     ),
                     TabBar(
                       controller: _onglets,
-                      labelColor: const Color(0xFF0B1F3A),
+                      labelColor: const Color(0xFF0B152B),
                       tabs: [
                         Tab(text: tr('Journal')),
                         Tab(text: tr('Plan')),

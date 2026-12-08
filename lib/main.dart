@@ -215,12 +215,12 @@ Future<void> main() async {
 // ═══════════════════════════════════════════════════════════════════
 class Cp {
   Cp._();
-  static const navy = Color(0xFF0B1F3A);
+  static const navy = Color(0xFF0B152B);
   static const gold = Color(0xFFD4A72C); // or, palette maquette, sur fond bleu nuit uniquement
   static const goldDeep = Color(0xFF8A6A12); // or foncé, palette maquette, textes or sur fond blanc
   static const paper = Color(0xFFF5F6FA);
   static const card = Color(0xFFFFFFFF);
-  static const ink = Color(0xFF0B1F3A);
+  static const ink = Color(0xFF0B152B);
   static const inkMuted = Color(0xFF5E687C);
   static const line = Color(0xFFE4E7EF);
   static const verseTint = Color(0xFFFDF4D8);
@@ -1632,7 +1632,7 @@ class OuverturePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const bleu = Color(0xFF0B1F3A);
+    const bleu = Color(0xFF0B152B);
     final size = MediaQuery.of(context).size;
     final photoHeight = size.height * 0.55;
     // Pastille CP responsive, 1er nov. 2026 : 21 % de la largeur,
@@ -1725,7 +1725,7 @@ class OuverturePage extends StatelessWidget {
                           gradient: const LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: [Color(0xFF0B1F3A), Color(0xFF0B1F3A)],
+                            colors: [Color(0xFF0B152B), Color(0xFF0B152B)],
                           ),
                           borderRadius: BorderRadius.circular(hauteurBouton / 2),
                         ),
@@ -1822,7 +1822,7 @@ class _VagueOuverturePainter extends CustomPainter {
       ..close();
     final bluePaint = Paint()
       ..shader = const LinearGradient(
-        colors: [Color(0xFF0B1F3A), Color(0xFF0B1F3A)],
+        colors: [Color(0xFF0B152B), Color(0xFF0B152B)],
       ).createShader(Rect.fromLTWH(0, 0, w, h));
     canvas.drawPath(bluePath, bluePaint);
     // Bande or du bord supérieur, ondulée comme la maquette.
@@ -1862,7 +1862,7 @@ class _SwooshHautPainter extends CustomPainter {
       ..lineTo(w * 0.80, 0)
       ..quadraticBezierTo(w * 0.66, h * 0.55, 0, h)
       ..close();
-    canvas.drawPath(bluePath, Paint()..color = const Color(0xFF0B1F3A));
+    canvas.drawPath(bluePath, Paint()..color = const Color(0xFF0B152B));
   }
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
@@ -1908,7 +1908,7 @@ class _DecorBasPainter extends CustomPainter {
       ).createShader(Rect.fromLTWH(0, h - 30, w, 30));
     canvas.drawRect(Rect.fromLTWH(0, h - 30, w, 30), veilPaint);
     final bluePaint = Paint()
-      ..color = const Color(0xFF0B1F3A)
+      ..color = const Color(0xFF0B152B)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 12
       ..strokeCap = StrokeCap.round;

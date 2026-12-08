@@ -555,7 +555,6 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                     : Builder(
                         builder: (ctx) => IconButton(
                           icon: Icon(LucideIcons.menu,
-                              size: 20,
                               color: sombre
                                   ? PaletteNouvelle.encreSombre
                                   : PaletteNouvelle.bleuNuit),
@@ -594,7 +593,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                             maxLines: 1,
                             style: TextStyle(
                               fontFamily: 'Cinzel',
-                              fontSize: 12,
+                              fontSize: 16,
                               fontWeight: FontWeight.w700,
                               color: sombre
                                   ? PaletteNouvelle.encreSombre
@@ -631,7 +630,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                         color: sombre
                             ? PaletteNouvelle.encreSombre
                             : PaletteNouvelle.bleuNuit,
-                        size: 18),
+                        size: 22),
                     onPressed: () => _ouvrir(DestinationNouvelle.notifications),
                   ),
                   Padding(
@@ -775,11 +774,11 @@ class _BoutonMessagerie extends StatelessWidget {
       constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
       style:
           IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-      iconSize: 18,
+      iconSize: 22,
       icon: SvgPicture.string(
         _svgMessagerie,
-        width: 18,
-        height: 18,
+        width: 22,
+        height: 22,
         colorFilter: ColorFilter.mode(
           couleur,
           BlendMode.srcIn,

@@ -327,7 +327,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
       expect(find.text('Publier'), findsOneWidget);
-      expect(find.byIcon(LucideIcons.plus), findsOneWidget);
+      expect(find.byIcon(LucideIcons.camera), findsOneWidget);
     });
 
     testWidgets('membre sans story, bande cachée', (tester) async {

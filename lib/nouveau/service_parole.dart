@@ -376,7 +376,7 @@ class ServiceParoleVivanteReel implements ServiceParoleVivante {
     }
     final url = audio.urlLecture;
     if (url == null) throw StateError(tr('Aucun fichier audio.'));
-    await playStreamingUrl(_lecteur, url);
+    await playStreamingUrl(_lecteur, url, anonyme: true);
   }
 
   String? _extensionTelechargement(String id) {

@@ -18,7 +18,7 @@ import 'palette.dart';
 
 const _orDoux = Color(0xFFFDF8EA);
 const _papier = Color(0xFFF5F6FA);
-const _bleuNuit = Color(0xFF0B1F3A);
+const _bleuNuit = Color(0xFF0B152B);
 const _orVif = Color(0xFFD4A72C);
 
 class ReglageTheme {

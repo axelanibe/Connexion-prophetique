@@ -26,12 +26,12 @@ import 'package:shimmer/shimmer.dart';
 /// n'est pas retouchée par cette tranche.
 class Ux {
   Ux._();
-  static const navy = Color(0xFF0B1F3A);
+  static const navy = Color(0xFF0B152B);
   static const gold = Color(0xFFD4A72C);
   static const goldDeep = Color(0xFF8A6A12);
   static const paper = Color(0xFFF5F6FA);
   static const card = Color(0xFFFFFFFF);
-  static const ink = Color(0xFF0B1F3A);
+  static const ink = Color(0xFF0B152B);
   static const inkMuted = Color(0xFF5E687C);
   static const line = Color(0xFFE4E7EF);
 

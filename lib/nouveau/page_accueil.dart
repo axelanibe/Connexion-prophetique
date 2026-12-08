@@ -405,9 +405,10 @@ class _BarreRecherche extends StatelessWidget {
   }
 }
 
-/// Bouton rond Publier, à côté de la barre de recherche.
-/// Bleu nuit à bordure or, plus blanc. Il ouvre l'écran
-/// Publier existant par le rappel de la racine, sans
+/// Bouton carré Publier, à côté de la barre de recherche.
+/// Maquette du 8 déc. 2026 : carré blanc à bordure or,
+/// icône stylo bleu nuit. Il remplace le + rond. Il ouvre
+/// l'écran Publier existant par le rappel de la racine, sans
 /// nouvel écran, même voie que l'Espace structure.
 class _BoutonPublier extends StatelessWidget {
   const _BoutonPublier({required this.onPublier});
@@ -416,18 +417,25 @@ class _BoutonPublier extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: PaletteNouvelle.bleuNuit,
-      shape: CircleBorder(
+      color: CouleursTheme.carte(context),
+      shape: RoundedRectangleBorder(
         side: BorderSide(color: PaletteNouvelle.or, width: 1.5),
+        borderRadius: BorderRadius.circular(12),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onPublier,
-        customBorder: const CircleBorder(),
-        child: const SizedBox(
+        customBorder: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: SizedBox(
           width: 48,
           height: 48,
-          child: Icon(LucideIcons.plus, color: Colors.white, size: 24),
+          child: Icon(
+            LucideIcons.penLine,
+            color: PaletteNouvelle.bleuNuit,
+            size: 22,
+          ),
         ),
       ),
     );
@@ -613,7 +621,7 @@ class _CartePriere extends StatelessWidget {
 /// Accès rapides, T20, design exact de la maquette : grille
 /// 2 colonnes, chaque tuile est une carte blanche individuelle,
 /// bordure #e3e8f0, rayon 18 px, icône 44 px à gauche sur fond
-/// pastel, libellé 14,5 px gras à droite. Point 1, 28 nov.
+/// pastel, libellé 12,5 px gras à droite. Point 1, 28 nov.
 /// 2026 : écart 8 px, hauteur fixe 76 px, jamais un ratio.
 class _AccesRapides extends StatelessWidget {
   const _AccesRapides({
@@ -724,7 +732,7 @@ class _AccesRapides extends StatelessWidget {
                       tuile.libelle,
                       style: TextStyle(
                         color: CouleursTheme.encre(context),
-                        fontSize: 14.5,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                       ),
                     ),

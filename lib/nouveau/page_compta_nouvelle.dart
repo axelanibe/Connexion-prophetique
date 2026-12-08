@@ -45,7 +45,7 @@ class _PageComptaNouvelleState extends State<PageComptaNouvelle>
         children: [
           TabBar(
             controller: _onglets,
-            labelColor: const Color(0xFF0B1F3A),
+            labelColor: const Color(0xFF0B152B),
             tabs: [
               Tab(text: tr('Recette')),
               Tab(text: tr('Dépense')),

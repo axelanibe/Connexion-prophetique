@@ -155,7 +155,7 @@ class UpdateRequiredScreen extends StatelessWidget {
 
   // Mêmes valeurs que Cp.navy et Cp.gold, lib/main.dart : ce
   // fichier ne peut pas importer main.dart, qui l'importe.
-  static const _navy = Color(0xFF0B1F3A);
+  static const _navy = Color(0xFF0B152B);
   static const _gold = Color(0xFFD4A72C);
 
   Future<void> _ouvrir() async {

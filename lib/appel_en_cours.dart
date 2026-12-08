@@ -380,7 +380,7 @@ class BarreAppelEnCours extends StatelessWidget {
         final etat = etatAppelGlobal;
         if (!etat.actif || !etat.reduit) return const SizedBox.shrink();
         return Material(
-          color: const Color(0xFF0B1F3A),
+          color: const Color(0xFF0B152B),
           child: InkWell(
             onTap: () {
               if (fermerAvant) Navigator.of(context).pop();

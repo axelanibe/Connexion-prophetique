@@ -134,9 +134,8 @@ void main() {
         find.textContaining('CONNEXION PROPHÉTIQUE', findRichText: true),
         findsOneWidget);
     expect(find.text('CARTE OFFICIELLE DE MEMBRE'), findsOneWidget);
-    expect(find.text('MEMBRE'), findsOneWidget);
-    expect(find.text('NOM'), findsOneWidget);
-    expect(find.text('DATE DE NAISSANCE'), findsOneWidget);
+    expect(find.text('NOM & PRÉNOMS'), findsOneWidget);
+    expect(find.text('NAISSANCE'), findsOneWidget);
     expect(find.text('FONCTION'), findsOneWidget);
     expect(find.text('STRUCTURE'), findsOneWidget);
     expect(find.text('MATRICULE'), findsOneWidget);

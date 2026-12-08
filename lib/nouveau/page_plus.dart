@@ -1,6 +1,9 @@
 // Page Plus de la nouvelle coquille, tranche T1, 26 nov. 2026.
-// Entrées dans l'ordre de la maquette. Les pages elles-mêmes
-// arrivent en T9, elles s'ouvrent en état neutre pour l'instant.
+// 3 sections thématiques, maquette carte du 8 déc. 2026 :
+// Vie spirituelle & communauté, Mon parcours & ma structure,
+// Compte & démarches. Chaque entrée porte un sous-titre.
+// La carte de membre n'est pas dans Plus, elle vit dans
+// le tiroir, c'est une erreur de la maquette corrigée ici.
 import '../i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -9,30 +12,59 @@ import 'destinations.dart';
 import 'palette.dart';
 
 class _EntreePlus {
-  const _EntreePlus(this.titre, this.icone, this.destination, {this.sousTitre});
+  const _EntreePlus(this.titre, this.icone, this.destination,
+      {required this.sousTitre});
   /// Clé française, traduite par tr() à l'affichage seulement,
   /// sinon la bascule de langue ne la retraduit pas.
   final String titre;
   final IconData icone;
   final DestinationNouvelle destination;
   /// Clé française du sous-titre, même règle que [titre].
-  final String? sousTitre;
+  final String sousTitre;
 }
 
-final _entreesPlus = [
-  _EntreePlus('Croissance spirituelle', LucideIcons.sprout, DestinationNouvelle.croissance),
-  _EntreePlus('Galerie', LucideIcons.image, DestinationNouvelle.galerie),
-  _EntreePlus('Mes fonctions', LucideIcons.briefcase, DestinationNouvelle.fonctions),
-  _EntreePlus('Abonnement', LucideIcons.creditCard, DestinationNouvelle.abonnement),
-  _EntreePlus('Espace structure', LucideIcons.shield, DestinationNouvelle.espaceStructure,
-      sousTitre: 'Administrateurs'),
-  _EntreePlus('Mes présences', LucideIcons.circleCheck, DestinationNouvelle.presences),
-  _EntreePlus('Démarche administrative', LucideIcons.fileText, DestinationNouvelle.demarche,
-      sousTitre: 'Absences, autorisations et requêtes'),
-  _EntreePlus('Aide et contact', LucideIcons.helpCircle, DestinationNouvelle.aide),
-  _EntreePlus('Mes documents', LucideIcons.fileDown, DestinationNouvelle.documents),
-  _EntreePlus('Jeux & Compétitions', LucideIcons.trophy, DestinationNouvelle.competitions,
-      sousTitre: 'Quiz bibliques et compétitions sportives'),
+class _SectionPlus {
+  const _SectionPlus(this.titre, this.entrees);
+  final String titre;
+  final List<_EntreePlus> entrees;
+}
+
+final _sectionsPlus = [
+  _SectionPlus('Vie spirituelle & communauté', [
+    _EntreePlus('Croissance spirituelle', LucideIcons.sprout,
+        DestinationNouvelle.croissance,
+        sousTitre: 'Méditations, enseignements et suivi'),
+    _EntreePlus('Galerie', LucideIcons.image, DestinationNouvelle.galerie,
+        sousTitre: 'Photos et moments forts des événements'),
+    _EntreePlus('Jeux & Compétitions', LucideIcons.trophy,
+        DestinationNouvelle.competitions,
+        sousTitre: 'Quiz bibliques et compétitions sportives'),
+  ]),
+  _SectionPlus('Mon parcours & ma structure', [
+    _EntreePlus('Mes fonctions', LucideIcons.briefcase,
+        DestinationNouvelle.fonctions,
+        sousTitre: 'Responsabilités et affectations actives'),
+    _EntreePlus('Mes présences', LucideIcons.calendarCheck,
+        DestinationNouvelle.presences,
+        sousTitre: 'Historique de participation aux réunions'),
+    _EntreePlus('Mes documents', LucideIcons.folderDown,
+        DestinationNouvelle.documents,
+        sousTitre: 'Attestations, reçus et fichiers officiels'),
+    _EntreePlus('Espace structure', LucideIcons.shieldCheck,
+        DestinationNouvelle.espaceStructure,
+        sousTitre: 'Administration et gestion des membres'),
+  ]),
+  _SectionPlus('Compte & démarches', [
+    _EntreePlus('Abonnement', LucideIcons.creditCard,
+        DestinationNouvelle.abonnement,
+        sousTitre: 'Cotisations et renouvellement annuel'),
+    _EntreePlus('Démarche administrative', LucideIcons.fileText,
+        DestinationNouvelle.demarche,
+        sousTitre: 'Absences, autorisations et requêtes'),
+    _EntreePlus('Aide et contact', LucideIcons.helpCircle,
+        DestinationNouvelle.aide,
+        sousTitre: 'FAQ et support technique'),
+  ]),
 ];
 
 class PagePlus extends StatelessWidget {
@@ -42,10 +74,11 @@ class PagePlus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: EdgeInsets.only(top: 8, bottom: 8 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.only(
+          top: 8, bottom: 8 + MediaQuery.paddingOf(context).bottom),
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
           child: Text(
             tr('Plus'),
             style: TextStyle(
@@ -55,12 +88,74 @@ class PagePlus extends StatelessWidget {
             ),
           ),
         ),
-        for (final e in _entreesPlus)
-          ListTile(
-            // Icône comme les lignes de l'Espace structure :
-            // trait fin or sur pastille du thème, 36 px,
-            // bordure du thème.
-            leading: Container(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: Text(
+            tr('Services, vie communautaire et paramètres'),
+            style: const TextStyle(fontSize: 12, color: Colors.grey),
+          ),
+        ),
+        for (final section in _sectionsPlus) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(17, 12, 16, 6),
+            child: Text(
+              tr(section.titre).toUpperCase(),
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.0,
+                color: Colors.grey,
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Container(
+              decoration: BoxDecoration(
+                color: CouleursTheme.carte(context),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: CouleursTheme.ligne(context)),
+              ),
+              child: Column(
+                children: [
+                  for (var i = 0; i < section.entrees.length; i++) ...[
+                    if (i > 0)
+                      Divider(
+                        height: 1,
+                        indent: 56,
+                        color: CouleursTheme.ligne(context),
+                      ),
+                    _LignePlus(
+                      entree: section.entrees[i],
+                      onTap: () =>
+                          onNaviguer(section.entrees[i].destination),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _LignePlus extends StatelessWidget {
+  const _LignePlus({required this.entree, required this.onTap});
+  final _EntreePlus entree;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            Container(
               width: 36,
               height: 36,
               alignment: Alignment.center,
@@ -69,14 +164,35 @@ class PagePlus extends StatelessWidget {
                 border: Border.all(color: CouleursTheme.ligne(context)),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(e.icone, color: CouleursTheme.orIcone(context), size: 18),
+              child: Icon(entree.icone,
+                  color: CouleursTheme.orIcone(context), size: 18),
             ),
-            title: Text(tr(e.titre)),
-            subtitle: e.sousTitre == null ? null : Text(tr(e.sousTitre!)),
-            trailing: const Icon(LucideIcons.chevronRight, color: Colors.grey),
-            onTap: () => onNaviguer(e.destination),
-          ),
-      ],
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr(entree.titre),
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: CouleursTheme.encre(context),
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    tr(entree.sousTitre),
+                    style:
+                        const TextStyle(fontSize: 11, color: Colors.grey),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(LucideIcons.chevronRight, color: Colors.grey),
+          ],
+        ),
+      ),
     );
   }
 }

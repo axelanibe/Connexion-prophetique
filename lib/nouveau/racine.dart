@@ -40,6 +40,7 @@ import 'page_camps.dart';
 import 'page_carte.dart';
 import 'page_carte_verset.dart';
 import 'page_chaine_priere.dart';
+import 'page_chronogramme.dart';
 import 'page_connexion.dart';
 import 'page_detail_connexion.dart';
 import 'page_notifications_connexion.dart';
@@ -443,6 +444,24 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     if (ok && mounted) await _chargerActivites();
   }
 
+  /// Gestion du programme du camp, 8 déc. 2026 : ouvre
+  /// l'écran « Appliquer le modèle », administrateurs
+  /// seulement, l'écran existait sans aucun appelant.
+  void _gererProgrammeCamp(
+    BuildContext context,
+    ActiviteAVenir activite,
+  ) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PageChronogrammeAdmin(
+          service: _serviceT18,
+          evenementId: activite.evenementId,
+          nomCamp: activite.titre,
+        ),
+      ),
+    );
+  }
+
   /// Activité de l'accueil vers le camp du formulaire.
   EvenementAdmin _evenementAdminDe(ActiviteAVenir a) => EvenementAdmin(
         id: a.evenementId,
@@ -784,6 +803,8 @@ class _RacineNouvelleState extends State<RacineNouvelle>
             payerCarte(context, nomMembre: widget.membre?.name ?? ''),
         onVoirPaiements: () =>
             _ouvrirDestination(DestinationNouvelle.cotisations),
+        onOuvrirProfil: () =>
+            _ouvrirDestination(DestinationNouvelle.profil),
       ),
       chainePriere: PageChainePriere(service: _serviceT9),
       suivi: PageParrainagePrieres(service: _serviceT9),
@@ -886,6 +907,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
         campsEstAdmin:
             api.role == 'admin_general' || api.role == 'admin_etablissement',
         onModifierCamp: (a) => _modifierCamp(context, a),
+        onGererProgramme: (a) => _gererProgrammeCamp(context, a),
       ),
       donEntraide: const PageDonEntraide(),
       demarche: const PageDemarches(),

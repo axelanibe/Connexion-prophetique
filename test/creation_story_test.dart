@@ -744,15 +744,15 @@ void main() {
   });
 
   group('contrasteWCAG et harmonies, révision 2', () {
-    test('blanc sur bleu nuit : 16,5', () {
+    test('blanc sur bleu nuit : 18,2', () {
       expect(
-        contrasteWCAG(Colors.white, const Color(0xFF0B1F3A)),
-        closeTo(16.5, 0.2),
+        contrasteWCAG(Colors.white, const Color(0xFF0B152B)),
+        closeTo(18.2, 0.3),
       );
     });
 
     test('même couleur : 1, symétrique', () {
-      const nuit = Color(0xFF0B1F3A);
+      const nuit = Color(0xFF0B152B);
       expect(contrasteWCAG(nuit, nuit), 1);
       expect(
         contrasteWCAG(Colors.white, nuit),
@@ -762,14 +762,14 @@ void main() {
 
     test('texte lisible : blanc sur fond sombre, bleu nuit sur fond clair', () {
       expect(
-        texteLisibleSur(const Color(0xFF0B1F3A)),
+        texteLisibleSur(const Color(0xFF0B152B)),
         Colors.white,
       );
       expect(
         texteLisibleSur(const Color(0xFFD4A72C)),
-        const Color(0xFF0B1F3A),
+        const Color(0xFF0B152B),
       );
-      expect(texteLisibleSur(Colors.white), const Color(0xFF0B1F3A));
+      expect(texteLisibleSur(Colors.white), const Color(0xFF0B152B));
     });
 
     test('six pastilles CP, quatre polices dont Manuscrit', () {
@@ -795,8 +795,8 @@ void main() {
         for (final h in harmoniesStory)
           h.nom: contrasteWCAG(texteLisibleSur(h.fond), h.fond),
       };
-      expect(contrastes['Nuit'], closeTo(16.5, 0.3));
-      expect(contrastes['Aube'], closeTo(9.5, 0.5));
+      expect(contrastes['Nuit'], closeTo(18.2, 0.3));
+      expect(contrastes['Aube'], closeTo(10.3, 0.5));
       expect(contrastes['Forêt'], closeTo(9.7, 0.5));
       expect(contrastes['Océan'], closeTo(16.5, 0.3));
     });
@@ -911,10 +911,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Harmonies'), findsOneWidget);
       expect(find.text('Couleur exacte'), findsOneWidget);
-      expect(find.textContaining('Contraste 16,5'), findsOneWidget);
+      expect(find.textContaining('Contraste 18,2'), findsOneWidget);
       await tester.tap(find.text('Aube'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Contraste 9,4'), findsOneWidget);
+      expect(find.textContaining('Contraste 10,3'), findsOneWidget);
       await tester.tap(find.text('Océan').last);
       await tester.pumpAndSettle();
       expect(find.textContaining('Contraste 16,4'), findsOneWidget);

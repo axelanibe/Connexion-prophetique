@@ -219,6 +219,10 @@ abstract class ServiceT18 {
 
   List<DocumentStructure> get documents;
   Future<void> chargerDocuments();
+
+  /// Vrai quand la dernière lecture des documents a échoué,
+  /// comme erreurActualitesAdmin pour les actualités.
+  bool get erreurDocuments;
   Future<bool> publierDocument({
     required String titre,
     String? lien,
@@ -1088,10 +1092,16 @@ class ServiceT18Reel implements ServiceT18 {
       documents = [
         for (final l in lignes) DocumentStructure.depuisJson(l),
       ];
+      erreurDocuments = false;
     } catch (_) {
       documents = [];
+      erreurDocuments = true;
     }
   }
+
+  /// Vrai quand la dernière lecture des documents a échoué.
+  @override
+  bool erreurDocuments = false;
 
   @override
   Future<bool> publierDocument({

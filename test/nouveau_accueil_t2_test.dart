@@ -225,11 +225,11 @@ void main() {
     testWidgets('bouton Publier : masqué sans rappel, ouvre Publier avec rappel',
         (tester) async {
       await _pomper(tester);
-      expect(find.byIcon(LucideIcons.plus), findsNothing);
+      expect(find.byIcon(LucideIcons.penLine), findsNothing);
       var publies = 0;
       await _pomper(tester, onPublier: () => publies++);
-      expect(find.byIcon(LucideIcons.plus), findsOneWidget);
-      await tester.tap(find.byIcon(LucideIcons.plus));
+      expect(find.byIcon(LucideIcons.penLine), findsOneWidget);
+      await tester.tap(find.byIcon(LucideIcons.penLine));
       await tester.pump();
       expect(publies, 1);
       expect(tester.takeException(), isNull);

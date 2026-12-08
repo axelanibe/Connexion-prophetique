@@ -145,11 +145,11 @@ void main() {
 
   test('palette : les défauts sont la palette de la maquette', () {
     final defauts = DesignConfig.defaults();
-    expect(defauts.bleuNuit, const Color(0xFF0B1F3A));
+    expect(defauts.bleuNuit, const Color(0xFF0B152B));
     expect(defauts.or, const Color(0xFFD4A72C));
     expect(defauts.orFonce, const Color(0xFF8A6A12));
     expect(defauts.fond, const Color(0xFFF5F6FA));
-    expect(PaletteNouvelle.bleuNuit, const Color(0xFF0B1F3A));
+    expect(PaletteNouvelle.bleuNuit, const Color(0xFF0B152B));
     expect(PaletteNouvelle.or, const Color(0xFFD4A72C));
     expect(PaletteNouvelle.orFonce, const Color(0xFF8A6A12));
     expect(PaletteNouvelle.papier, const Color(0xFFF5F6FA));
@@ -248,8 +248,16 @@ void main() {
     // restait claire en sombre quand celle du Plus passait
     // au sombre, 5 déc. 2026. On compte les pastilles
     // sombres : 12 entrées au tiroir, 10 au menu Plus.
+    // Plus est plus haut que la fenêtre de test depuis les
+    // 3 sections du 8 déc. 2026, on grandit la fenêtre
+    // pour que les 10 pastilles soient construites.
     Future<int> nombrePastillesSombres(Widget page) async {
       final estTiroir = page is TiroirNouveau;
+      if (!estTiroir) {
+        tester.view.physicalSize = const Size(800, 1400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+      }
       await tester.pumpWidget(
         MaterialApp(
           theme: ThemeData(brightness: Brightness.dark),

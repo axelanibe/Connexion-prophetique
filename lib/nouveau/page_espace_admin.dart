@@ -252,52 +252,13 @@ String _libelleAudience(String code) {
   return tr('Tous les membres');
 }
 
-/// Pilule de rôle de l'en-tête, maquette : Admin, Membre,
-/// l'actif en bleu nuit à texte blanc. Même modèle que
-/// Paramètres, classe locale car celle de Paramètres est
-/// privée à son fichier.
-class _PiluleRoleAdmin extends StatelessWidget {
-  const _PiluleRoleAdmin({required this.admin});
-  final bool admin;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget segment(String texte, bool actif) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color:
-                actif ? PaletteNouvelle.bleuNuit : Colors.transparent,
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Text(
-            texte,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: actif ? Colors.white : CouleursTheme.doux(context),
-            ),
-          ),
-        );
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: const Color(0xFFEEF1F6),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          segment('Admin', admin),
-          segment(tr('Membre'), !admin),
-        ],
-      ),
-    );
-  }
-}
-
 /// Page admin dans la coquille : barre de titre, fond papier.
-/// En-tête maquette : badge CP, titre, pilule Admin/Membre,
-/// bouton Assistant, retour en cercle borduré.
+/// En-tête maquette : badge CP, titre, bouton Assistant,
+/// retour en cercle borduré. La pilule Admin/Membre a été
+/// retirée le 8 déc. 2026, décision d'Axel : elle encombrait
+/// l'en-tête de presque tous les écrans de l'Espace
+/// structure, le rôle reste lu par api.role quand un écran
+/// en a besoin.
 class PageAdmin extends StatelessWidget {
   const PageAdmin({required this.titre, required this.enfant, this.bas});
   final String titre;
@@ -308,8 +269,6 @@ class PageAdmin extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final admin =
-        api.role == 'admin_general' || api.role == 'admin_etablissement';
     return Scaffold(
       backgroundColor: PaletteNouvelle.papier,
       // Correction de suivi, 27 nov. 2026 : le thème met le
@@ -368,8 +327,6 @@ class PageAdmin extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(width: 10),
-            _PiluleRoleAdmin(admin: admin),
           ],
         ),
         backgroundColor: Colors.white,
@@ -2329,6 +2286,73 @@ class _CarteChiffre extends StatelessWidget {
 /// suivi 27 nov. 2026 : texte, audio ou vidéo selon le choix,
 /// établissement, programmation. L'audio revient, il existait
 /// dans la version précédente.
+/// Pastille de format, maquette du 8 déc. 2026 : icône et
+/// libellé court, active en bleu nuit avec texte blanc,
+/// inactive en fond clair avec texte bleu nuit et bordure
+/// du thème.
+class _PastilleFormat extends StatelessWidget {
+  const _PastilleFormat({
+    required this.actif,
+    required this.icone,
+    required this.libelle,
+    required this.onTap,
+  });
+  final bool actif;
+  final IconData icone;
+  final String libelle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: actif
+          ? PaletteNouvelle.bleuNuit
+          : CouleursTheme.carte(context),
+      shape: RoundedRectangleBorder(
+        side: BorderSide(
+          color: actif
+              ? PaletteNouvelle.or
+              : CouleursTheme.ligne(context),
+          width: 1,
+        ),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Column(
+            children: [
+              Icon(
+                icone,
+                size: 20,
+                color: actif
+                    ? Colors.white
+                    : PaletteNouvelle.bleuNuit,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                tr(libelle),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight:
+                      actif ? FontWeight.w700 : FontWeight.w600,
+                  color: actif
+                      ? Colors.white
+                      : PaletteNouvelle.bleuNuit,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class PagePublierActualite extends StatefulWidget {
   const PagePublierActualite({super.key, required this.service, this.aModifier});
   final ServiceT18 service;
@@ -2630,66 +2654,35 @@ class _PagePublierActualiteState extends State<PagePublierActualite>
     'evenement': Icons.event_outlined,
   };
 
-  String get _libelleFormat {
-    for (final f in _formats) {
-      if (f.$1 == _mode) return f.$2;
+  /// Libellé court du format, pour les quatre pastilles
+  /// de la maquette du 8 déc. 2026 : Texte, Audio, Vidéo,
+  /// Événement.
+  static String _libelleCourtFormat(String mode) {
+    switch (mode) {
+      case 'audio':
+        return 'Audio';
+      case 'video':
+        return 'Vidéo';
+      case 'evenement':
+        return 'Événement';
+      default:
+        return 'Texte';
     }
-    return 'Actualité texte';
   }
 
-  Future<void> _choisirFormat() async {
-    final choix = await showModalBottomSheet<String>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 8),
-            Text(
-              tr('Choisir un format'),
-              style: const TextStyle(fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 8),
-            for (final f in _formats)
-              ListTile(
-                leading: Icon(
-                  _iconesFormats[f.$1],
-                  color: PaletteNouvelle.bleuNuit,
-                ),
-                title: Text(tr(f.$2)),
-                trailing: f.$1 == _mode
-                    ? const Icon(Icons.check, color: PaletteNouvelle.orFonce)
-                    : null,
-                onTap: () => Navigator.of(context).pop(f.$1),
-              ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                8,
-                16,
-                8 + MediaQuery.paddingOf(context).bottom,
-              ),
-              child: SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text(tr('Fermer')),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (choix != null && choix != _mode && mounted) {
-      setState(() {
-        _mode = choix;
-        final options = _optionsDestination(choix);
-        if (!options.contains(_destination)) {
-          _destination = options.first;
-        }
-      });
-    }
+  /// Choix du format par pastille, maquette du 8 déc. 2026 :
+  /// même effet que le tiroir, le mode change et la
+  /// destination revient sur celle du format si la
+  /// destination actuelle ne convient plus.
+  void _choisirMode(String mode) {
+    if (mode == _mode) return;
+    setState(() {
+      _mode = mode;
+      final options = _optionsDestination(mode);
+      if (!options.contains(_destination)) {
+        _destination = options.first;
+      }
+    });
   }
 
   /// Affiche du camp, maquette 1er déc. 2026 : même limite que
@@ -3400,19 +3393,28 @@ class _PagePublierActualiteState extends State<PagePublierActualite>
                 ],
               ),
               const SizedBox(height: 10),
-              // Format de publication, maquette 29 nov. 2026 : un
-              // tiroir, pas des onglets segmentés.
-              OutlinedButton(
-                onPressed: _choisirFormat,
-                child: Row(
-                  children: [
-                    Icon(_iconesFormats[_mode]),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(tr(_libelleFormat))),
-                    Text(tr('Choisir')),
-                    const Icon(Icons.keyboard_arrow_down),
-                  ],
-                ),
+              // Format de publication, maquette du 8 déc. 2026 :
+              // quatre pastilles, Texte, Audio, Vidéo, Événement,
+              // la pastille active est bleu nuit, les autres
+              // sont claires. Le choix change le mode et remet
+              // la destination sur celle du format, comme avant.
+              Row(
+                children: [
+                  for (final f in _formats)
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          right: f.$1 == 'evenement' ? 0 : 8,
+                        ),
+                        child: _PastilleFormat(
+                          actif: _mode == f.$1,
+                          icone: _iconesFormats[f.$1]!,
+                          libelle: _libelleCourtFormat(f.$1),
+                          onTap: () => _choisirMode(f.$1),
+                        ),
+                      ),
+                    ),
+                ],
               ),
               const SizedBox(height: 16),
               if (_estActualite)
@@ -6071,6 +6073,29 @@ class PagePresencesAdmin extends StatefulWidget {
 }
 
 class _PagePresencesAdminState extends State<PagePresencesAdmin> {
+  @override
+  Widget build(BuildContext context) {
+    return PageAdmin(
+      titre: tr('Présences'),
+      enfant: _ContenuPresencesAdmin(service: widget.service),
+    );
+  }
+}
+
+/// Contenu de la liste des présences, partagé par
+/// PagePresencesAdmin et par l'écran regroupé
+/// PagePresencesAttestationsAdmin : chargement, erreur avec
+/// réessai, vide explicite, liste groupée par activité.
+class _ContenuPresencesAdmin extends StatefulWidget {
+  const _ContenuPresencesAdmin({required this.service});
+  final ServiceT18 service;
+
+  @override
+  State<_ContenuPresencesAdmin> createState() =>
+      _ContenuPresencesAdminState();
+}
+
+class _ContenuPresencesAdminState extends State<_ContenuPresencesAdmin> {
   var _charge = false;
 
   @override
@@ -6095,53 +6120,53 @@ class _PagePresencesAdminState extends State<PagePresencesAdmin> {
     for (final p in service.presences) {
       parActivite.putIfAbsent(p.activiteId, () => []).add(p);
     }
-    return PageAdmin(
-      titre: tr('Présences'),
-      enfant: !_charge
-          ? const Center(child: CircularProgressIndicator())
-          : service.erreurPresences
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          tr('Les présences ne peuvent pas être chargées pour le moment.'),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 12),
-                        FilledButton(
-                          onPressed: _charger,
-                          child: Text(tr('Réessayer')),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              : parActivite.isEmpty
-                  ? Center(child: _Vide(tr('Aucune présence scannée.')))
-                  : ListView(
-                      padding: EdgeInsets.fromLTRB(20, 16, 20,
-                          32 + MediaQuery.paddingOf(context).bottom),
-                      children: [
-                        for (final entree in parActivite.entries)
-                          _Ligne(
-                            titre: noms[entree.key] ?? tr('Activité'),
-                            sousTitre: '${entree.value.length} présence(s)',
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => PagePresencesActiviteDetail(
-                                  service: service,
-                                  activiteId: entree.key,
-                                  nom: noms[entree.key] ?? tr('Activité'),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
+    if (!_charge) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (service.erreurPresences) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                tr('Les présences ne peuvent pas être chargées pour le moment.'),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: _charger,
+                child: Text(tr('Réessayer')),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (parActivite.isEmpty) {
+      return Center(child: _Vide(tr('Aucune présence scannée.')));
+    }
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+          20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
+      children: [
+        for (final entree in parActivite.entries)
+          _Ligne(
+            titre: noms[entree.key] ?? tr('Activité'),
+            sousTitre: '${entree.value.length} présence(s)',
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => PagePresencesActiviteDetail(
+                  service: service,
+                  activiteId: entree.key,
+                  nom: noms[entree.key] ?? tr('Activité'),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -6278,11 +6303,34 @@ class _PageDocumentsAdminState extends State<PageDocumentsAdmin> {
   @override
   Widget build(BuildContext context) {
     final documents = widget.service.documents;
+    final enEchec = widget.service.erreurDocuments;
     return PageAdmin(
       titre: tr('Documents'),
       enfant: !_charge
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
+          : enEchec
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          tr(
+                            'Les documents ne peuvent pas être chargés pour le moment.',
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton(
+                          onPressed: _charger,
+                          child: Text(tr('Réessayer')),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : ListView(
               padding: EdgeInsets.fromLTRB(
                   20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
               children: [
@@ -6318,6 +6366,30 @@ class PageAttestationsAdmin extends StatefulWidget {
 }
 
 class _PageAttestationsAdminState extends State<PageAttestationsAdmin> {
+  @override
+  Widget build(BuildContext context) {
+    return PageAdmin(
+      titre: tr('Attestations'),
+      enfant: _ContenuAttestationsAdmin(service: widget.service),
+    );
+  }
+}
+
+/// Contenu des attestations, partagé par
+/// PageAttestationsAdmin et par l'écran regroupé
+/// PagePresencesAttestationsAdmin : délivrance, liste,
+/// annulation, PDF.
+class _ContenuAttestationsAdmin extends StatefulWidget {
+  const _ContenuAttestationsAdmin({required this.service});
+  final ServiceT18 service;
+
+  @override
+  State<_ContenuAttestationsAdmin> createState() =>
+      _ContenuAttestationsAdminState();
+}
+
+class _ContenuAttestationsAdminState
+    extends State<_ContenuAttestationsAdmin> {
   var _charge = false;
   String _type = 'participation';
   final _activite = TextEditingController();
@@ -6395,76 +6467,216 @@ class _PageAttestationsAdminState extends State<PageAttestationsAdmin> {
   @override
   Widget build(BuildContext context) {
     final attestations = widget.service.attestations;
-    return PageAdmin(
-      titre: tr('Attestations'),
-      enfant: !_charge
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: EdgeInsets.fromLTRB(
-                  20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
-              children: [
-                _TitreBloc(tr('Délivrer une attestation')),
-                DropdownButtonFormField<String>(
-                  value: _type,
-                  decoration: InputDecoration(
-                    labelText: tr('Type'),
-                    border: OutlineInputBorder(),
+    if (!_charge) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+          20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
+      children: [
+        _TitreBloc(tr('Délivrer une attestation')),
+        DropdownButtonFormField<String>(
+          value: _type,
+          decoration: InputDecoration(
+            labelText: tr('Type'),
+            border: OutlineInputBorder(),
+          ),
+          items: [
+            DropdownMenuItem(
+              value: 'participation',
+              child: Text(tr('Participation')),
+            ),
+            DropdownMenuItem(
+              value: 'benevolat',
+              child: Text(tr('Bénévolat')),
+            ),
+          ],
+          onChanged: (v) => setState(() => _type = v ?? 'participation'),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _activite,
+          decoration: InputDecoration(
+            labelText: tr('Activité'),
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 8),
+        FilledButton(
+          onPressed: _delivrer,
+          child: Text(tr('Choisir le membre et délivrer')),
+        ),
+        _TitreBloc(tr('Attestations délivrées')),
+        if (attestations.isEmpty)
+          _Vide(tr('Aucune attestation.'))
+        else
+          for (final a in attestations)
+            _Ligne(
+              titre: '${a.type} · ${a.reference}',
+              sousTitre: [
+                if (a.membreNom.isNotEmpty) a.membreNom,
+                if (a.delivreLe != null) afficherDate(a.delivreLe!),
+                if (a.annulee) tr('Annulée'),
+              ].join(' · '),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.download_outlined),
+                    onPressed: () => _telechargerPdf(a),
                   ),
-                  items: [
-                    DropdownMenuItem(
-                      value: 'participation',
-                      child: Text(tr('Participation')),
+                  if (!a.annulee)
+                    IconButton(
+                      icon: const Icon(Icons.cancel_outlined),
+                      onPressed: () => _annuler(a),
                     ),
-                    DropdownMenuItem(
-                      value: 'benevolat',
-                      child: Text(tr('Bénévolat')),
-                    ),
-                  ],
-                  onChanged: (v) =>
-                      setState(() => _type = v ?? 'participation'),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _activite,
-                  decoration: InputDecoration(
-                    labelText: tr('Activité'),
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                FilledButton(
-                  onPressed: _delivrer,
-                  child: Text(tr('Choisir le membre et délivrer')),
-                ),
-                _TitreBloc(tr('Attestations délivrées')),
-                if (attestations.isEmpty)
-                  _Vide(tr('Aucune attestation.'))
-                else
-                  for (final a in attestations)
-                    _Ligne(
-                      titre: '${a.type} · ${a.reference}',
-                      sousTitre: [
-                        if (a.membreNom.isNotEmpty) a.membreNom,
-                        if (a.delivreLe != null) afficherDate(a.delivreLe!),
-                        if (a.annulee) tr('Annulée'),
-                      ].join(' · '),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.download_outlined),
-                            onPressed: () => _telechargerPdf(a),
-                          ),
-                          if (!a.annulee)
-                            IconButton(
-                              icon: const Icon(Icons.cancel_outlined),
-                              onPressed: () => _annuler(a),
-                            ),
-                        ],
-                      ),
-                    ),
+                ],
+              ),
+            ),
+      ],
+    );
+  }
+}
+
+/// Écran regroupé, décision d'Axel 8 déc. 2026 : Présences,
+/// Attestations et Exports complets deviennent une seule
+/// entrée, « Présences et attestations ». Les trois
+/// partagent les mêmes données, membres, présences et
+/// inscriptions. Trois onglets, même contenu que les écrans
+/// séparés, l'export garde son comportement, la demande
+/// avec confirmation, sans téléchargement direct ici.
+class PagePresencesAttestationsAdmin extends StatefulWidget {
+  const PagePresencesAttestationsAdmin({super.key, required this.service});
+  final ServiceT18 service;
+
+  @override
+  State<PagePresencesAttestationsAdmin> createState() =>
+      _PagePresencesAttestationsAdminState();
+}
+
+class _PagePresencesAttestationsAdminState
+    extends State<PagePresencesAttestationsAdmin>
+    with SingleTickerProviderStateMixin {
+  late final _controleurOnglets = TabController(length: 3, vsync: this);
+
+  @override
+  void dispose() {
+    _controleurOnglets.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _themeBoutonsLot(
+      context,
+      PageAdmin(
+        titre: tr('Présences et attestations'),
+        bas: PreferredSize(
+          preferredSize: const Size.fromHeight(62),
+          child: Container(
+            height: 62,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: _ongletsPilule(
+              context: context,
+              controleur: _controleurOnglets,
+              onglets: [
+                Tab(text: tr('Présences')),
+                Tab(text: tr('Attestations')),
+                Tab(text: tr('Exports')),
               ],
             ),
+          ),
+        ),
+        enfant: TabBarView(
+          controller: _controleurOnglets,
+          children: [
+            _ContenuPresencesAdmin(service: widget.service),
+            _ContenuAttestationsAdmin(service: widget.service),
+            const _ContenuExportsAdmin(),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Contenu de l'onglet Exports de l'écran regroupé :
+/// trois demandes, Membres, Présences, Inscriptions. Une
+/// demande affiche le bandeau de confirmation, même texte
+/// et même style que l'ancienne entrée Exports complets.
+class _ContenuExportsAdmin extends StatefulWidget {
+  const _ContenuExportsAdmin();
+
+  @override
+  State<_ContenuExportsAdmin> createState() => _ContenuExportsAdminState();
+}
+
+class _ContenuExportsAdminState extends State<_ContenuExportsAdmin> {
+  var _demandeFaite = false;
+
+  void _demander() {
+    setState(() => _demandeFaite = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+          20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
+      children: [
+        if (_demandeFaite)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Container(
+              decoration: BoxDecoration(
+                color: const Color(0xFFECFDF5),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              padding: const EdgeInsets.fromLTRB(13, 11, 13, 11),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.check, size: 18, color: Color(0xFF059669)),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      tr('Exports complets : export demandé, à confirmer.'),
+                      style: const TextStyle(
+                        fontSize: 14.7,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF059669),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        _Ligne(
+          titre: tr('Membres'),
+          sousTitre: tr('Nom, matricule, fonction, rôle, établissement.'),
+          trailing: FilledButton(
+            onPressed: _demander,
+            child: Text(tr('Demander')),
+          ),
+        ),
+        _Ligne(
+          titre: tr('Présences'),
+          sousTitre: tr('Toutes les présences scannées.'),
+          trailing: FilledButton(
+            onPressed: _demander,
+            child: Text(tr('Demander')),
+          ),
+        ),
+        _Ligne(
+          titre: tr('Inscriptions'),
+          sousTitre: tr('Inscriptions au camp.'),
+          trailing: FilledButton(
+            onPressed: _demander,
+            child: Text(tr('Demander')),
+          ),
+        ),
+      ],
     );
   }
 }

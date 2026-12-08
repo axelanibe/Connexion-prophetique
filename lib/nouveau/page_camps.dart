@@ -34,6 +34,7 @@ class PageCamps extends StatefulWidget {
     this.onVoirBadge,
     this.campsEstAdmin = false,
     this.onModifierCamp,
+    this.onGererProgramme,
   });
 
   /// Camps et retraites de l'accueil, avec leurs identifiants
@@ -59,6 +60,12 @@ class PageCamps extends StatefulWidget {
   /// l'Espace structure.
   final bool campsEstAdmin;
   final ValueChanged<ActiviteAVenir>? onModifierCamp;
+
+  /// Gestion du programme du camp, administrateurs
+  /// seulement, écran « Appliquer le modèle », 8 déc.
+  /// 2026 : l'écran existait mais n'était ouvert de
+  /// nulle part, le bouton manquait dans le détail.
+  final ValueChanged<ActiviteAVenir>? onGererProgramme;
 
   @override
   State<PageCamps> createState() => _PageCampsState();
@@ -469,6 +476,8 @@ class _PageCampsState extends State<PageCamps> {
             ),
           ),
         ),
+        estAdmin: widget.campsEstAdmin,
+        onGererProgramme: widget.onGererProgramme,
       );
     final camps = widget.activites.where((a) => a.type != 'retraite').toList();
     final retraites =
@@ -753,6 +762,8 @@ class _DetailCamp extends StatelessWidget {
     this.onOffrir,
     this.onVoirBadge,
     this.onVoirProgramme,
+    this.estAdmin = false,
+    this.onGererProgramme,
   });
   final ActiviteAVenir activite;
   final InscriptionBadge? inscription;
@@ -765,6 +776,8 @@ class _DetailCamp extends StatelessWidget {
   final VoidCallback? onOffrir;
   final VoidCallback? onVoirBadge;
   final VoidCallback? onVoirProgramme;
+  final bool estAdmin;
+  final ValueChanged<ActiviteAVenir>? onGererProgramme;
 
   @override
   Widget build(BuildContext context) {
@@ -946,6 +959,24 @@ class _DetailCamp extends StatelessWidget {
               ),
               icon: const Icon(LucideIcons.calendarDays, size: 18),
               label: Text(tr('Voir le programme')),
+            ),
+          ),
+        ],
+        if (estAdmin && onGererProgramme != null) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            height: 52,
+            child: OutlinedButton.icon(
+              onPressed: () => onGererProgramme!(a),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: CouleursTheme.encre(context),
+                side: const BorderSide(
+                  color: PaletteNouvelle.bleuNuit,
+                ),
+              ),
+              icon: const Icon(LucideIcons.calendarCog, size: 18),
+              label: Text(tr('Gérer le programme')),
             ),
           ),
         ],

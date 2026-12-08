@@ -1109,13 +1109,13 @@ void main() {
       );
       expect(
         boutonScanner.style?.backgroundColor?.resolve({}),
-        const Color(0xFF0B1F3A),
+        const Color(0xFF0B152B),
       );
       // Onglet actif Encaissements en bleu nuit #0B1F3A.
       final onglets = tester.widget<TabBar>(find.byType(TabBar).first);
       expect(
         (onglets.indicator as BoxDecoration?)?.color,
-        const Color(0xFF0B1F3A),
+        const Color(0xFF0B152B),
       );
       // Flux financier en une carte à 3 colonnes, montants en
       // « F », Entrées en vert #0f766e, Dépenses en rouge
@@ -1137,7 +1137,7 @@ void main() {
         // Calibrage des thèmes, 2 déc. 2026 : le montant suit
         // CouleursTheme.encre, #0B1F3A en clair, et non plus
         // le littéral #0F172A de la maquette.
-        {const Color(0xFFB91C1C), const Color(0xFF0B1F3A)},
+        {const Color(0xFFB91C1C), const Color(0xFF0B152B)},
       );
       const mois = [
         'janvier',
@@ -1316,7 +1316,7 @@ void main() {
       // 6 déc. 2026 : Gérer les membres revient blanche
       // comme les autres tuiles, titre bleu nuit.
       final gerer = tester.widget<Text>(find.text('Gérer les membres').first);
-      expect(gerer.style?.color, const Color(0xFF0B1F3A));
+      expect(gerer.style?.color, const Color(0xFF0B152B));
       // Pas la nouvelle page : ni son Tableau de bord, ni ses
       // onglets, ni son Accès rapide.
       expect(find.text('Tableau de bord'), findsNothing);
@@ -1335,6 +1335,38 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.text('Gérer les membres n’est pas disponible.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Présences et attestations, entrée unique à 3 onglets',
+        (tester) async {
+      await pomperAncien(tester);
+      // Décision d'Axel 8 déc. 2026 : une seule entrée, plus
+      // de Présences, Attestations ni Exports complets séparés.
+      expect(find.text('Présences'), findsNothing);
+      expect(find.text('Attestations'), findsNothing);
+      expect(find.text('Exports complets'), findsNothing);
+      await voir(tester, 'Présences et attestations');
+      await tester.tap(find.text('Présences et attestations').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Présences'), findsOneWidget);
+      expect(find.text('Attestations'), findsOneWidget);
+      expect(find.text('Exports'), findsOneWidget);
+      expect(find.text('Aucune présence scannée.'), findsOneWidget);
+      await tester.tap(find.text('Attestations'));
+      await tester.pumpAndSettle();
+      expect(find.text('Délivrer une attestation'), findsOneWidget);
+      expect(find.text('Aucune attestation.'), findsOneWidget);
+      await tester.tap(find.text('Exports'));
+      await tester.pumpAndSettle();
+      expect(find.text('Membres'), findsWidgets);
+      expect(find.text('Inscriptions'), findsWidgets);
+      expect(find.text('Demander'), findsNWidgets(3));
+      await tester.tap(find.text('Demander').first);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Exports complets : export demandé, à confirmer.'),
         findsOneWidget,
       );
     });
