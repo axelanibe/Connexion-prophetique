@@ -21,6 +21,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../audio.dart';
 import '../bible.dart';
 import '../i18n.dart';
 import '../littre.dart';
@@ -745,9 +746,13 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   Future<void> _lireVoixChapitre(int livre, int chapitre,
       {int depuisVerset = 1}) async {
     if (mounted) setState(() => _sourceAudioPro = false);
-    await _svc.ecouterChapitre(_lang, livre, chapitre,
+    final ok = await _svc.ecouterChapitre(_lang, livre, chapitre,
         depuisVerset: depuisVerset,
         onVersetLu: (v) => _surVersetLu(v));
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(audioFailureMessage())));
+    }
     if (mounted) {
       setState(() {
         _enCoursAudio = false;
@@ -833,8 +838,12 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
       return;
     }
     setState(() => _enCoursAudio = true);
-    await _svc.ecouterTextes(_enochFr ? 'fr' : 'en', _versets(),
+    final ok = await _svc.ecouterTextes(_enochFr ? 'fr' : 'en', _versets(),
         onVersetLu: (v) => _surVersetLu(v));
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(audioFailureMessage())));
+    }
     if (mounted) {
       setState(() {
         _enCoursAudio = false;
@@ -1725,7 +1734,11 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                   }
                 }),
                 _actionVerset(Icons.play_arrow_outlined, tr('Écouter'), () async {
-                  await _svc.ecouterVerset(_lang, ref);
+                  final ok = await _svc.ecouterVerset(_lang, ref);
+                  if (!ok && mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        content: Text(audioFailureMessage())));
+                  }
                 }),
               ],
             ),

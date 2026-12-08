@@ -67,6 +67,7 @@ Future<void> _pomper(
   VoidCallback? onQuestionSuivante,
   bool quizJourFait = false,
   VoidCallback? onSearch,
+  VoidCallback? onPublier,
   VoidCallback? onStructure,
 }) async {
   // Fenêtre haute, 2400 px : la ListView ne construit que les
@@ -86,6 +87,7 @@ Future<void> _pomper(
         onQuestionSuivante: onQuestionSuivante,
         quizJourFait: quizJourFait,
         onSearch: onSearch,
+        onPublier: onPublier,
         onStructure: onStructure,
         bandeStories: const SizedBox.shrink(),
       ),
@@ -99,7 +101,7 @@ void main() {
   group('T2, nouvel Accueil', () {
     testWidgets('toutes les sections présentes, à 390 px, sans débordement', (tester) async {
       await _pomper(tester);
-      expect(find.text('Rechercher…'), findsOneWidget);
+      expect(find.text('Rechercher un verset, un membre, un événement...'), findsOneWidget);
       expect(find.text('PRIÈRE DU JOUR'), findsOneWidget);
       expect(find.text('Texte de test du verset.'), findsOneWidget);
       expect(find.text('Philippiens 4, 6'), findsOneWidget);
@@ -209,7 +211,7 @@ void main() {
 
     testWidgets('sections masquées sans données', (tester) async {
       await _pomper(tester, verset: null, quiz: null, activites: const []);
-      expect(find.text('Rechercher…'), findsOneWidget);
+      expect(find.text('Rechercher un verset, un membre, un événement...'), findsOneWidget);
       expect(find.text('PRIÈRE DU JOUR'), findsNothing);
       expect(find.text('Quiz Bible'), findsNothing);
       expect(find.text('Activités à venir'), findsNothing);
@@ -217,6 +219,19 @@ void main() {
       // sous-titre : textContaining, pas find.text.
       expect(find.textContaining('Structure'), findsOneWidget);
       expect(find.text('Librairie'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('bouton Publier : masqué sans rappel, ouvre Publier avec rappel',
+        (tester) async {
+      await _pomper(tester);
+      expect(find.byIcon(LucideIcons.plus), findsNothing);
+      var publies = 0;
+      await _pomper(tester, onPublier: () => publies++);
+      expect(find.byIcon(LucideIcons.plus), findsOneWidget);
+      await tester.tap(find.byIcon(LucideIcons.plus));
+      await tester.pump();
+      expect(publies, 1);
       expect(tester.takeException(), isNull);
     });
 
@@ -238,7 +253,7 @@ void main() {
         onSearch: () => recherches++,
         onStructure: () => structures++,
       );
-      await tester.tap(find.text('Rechercher…'));
+      await tester.tap(find.text('Rechercher un verset, un membre, un événement...'));
       await tester.pump();
       await tester.ensureVisible(find.textContaining('Structure'));
       await tester.tap(find.textContaining('Structure'));

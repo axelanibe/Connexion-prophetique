@@ -652,6 +652,15 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       etatCarte: _serviceProfil.etatCarte,
       accueil: PageAccueil(
         onSearch: _ouvrirRecherche,
+        onPublier: api.role == 'admin_general' ||
+                api.role == 'admin_etablissement'
+            ? () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        PagePublierActualite(service: _serviceT18),
+                  ),
+                )
+            : null,
         versetPriere: _versetPriere,
         enEcoute: _enEcoute,
         onEcouter: _ecouterPriere,

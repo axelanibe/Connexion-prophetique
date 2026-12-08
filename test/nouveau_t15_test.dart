@@ -175,7 +175,10 @@ void main() {
     expect(cree, isTrue);
     await tester.tap(find.byType(CartePremium));
     await tester.pumpAndSettle();
-    expect(find.text('Axel Test'), findsNothing);
+    // Verso, maquette : le nom s'y affiche aussi, dans le
+    // panneau Matricule, Nom, Contact, Groupe sanguin.
+    expect(find.byKey(const ValueKey('versoCarte')), findsOneWidget);
+    expect(find.text('Axel Test'), findsOneWidget);
     expect(find.text('CONTACT'), findsOneWidget);
     expect(find.text('GROUPE SANGUIN'), findsOneWidget);
     expect(find.text('Touchez la carte pour voir le recto'),
@@ -217,7 +220,10 @@ void main() {
     expect(paiements, isTrue);
     await tester.tap(find.byType(CartePremium));
     await tester.pumpAndSettle();
-    expect(find.text('Axel Test'), findsNothing);
+    // Verso, maquette : le nom s'y affiche aussi, dans le
+    // panneau Matricule, Nom, Contact, Groupe sanguin.
+    expect(find.byKey(const ValueKey('versoCarte')), findsOneWidget);
+    expect(find.text('Axel Test'), findsOneWidget);
     expect(find.text('CONTACT'), findsOneWidget);
   });
 
@@ -234,7 +240,10 @@ void main() {
     expect(find.text('Partager mon identifiant membre'), findsOneWidget);
     await tester.tap(find.byType(CartePremium));
     await tester.pumpAndSettle();
-    expect(find.text('Axel Test'), findsNothing);
+    // Verso, maquette : le nom s'y affiche aussi, dans le
+    // panneau Matricule, Nom, Contact, Groupe sanguin.
+    expect(find.byKey(const ValueKey('versoCarte')), findsOneWidget);
+    expect(find.text('Axel Test'), findsOneWidget);
     expect(find.text('GROUPE SANGUIN'), findsOneWidget);
     await tester.tap(find.byType(CartePremium));
     await tester.pumpAndSettle();

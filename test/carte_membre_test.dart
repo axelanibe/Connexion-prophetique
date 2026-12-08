@@ -128,7 +128,11 @@ void main() {
     );
     expect(find.text('Jean Emmanuel Koffi Test'), findsOneWidget);
     expect(find.text('CP-JT-0001'), findsOneWidget);
-    expect(find.text('CONNEXION PROPHÉTIQUE'), findsOneWidget);
+    // Titre deux tons, RichText : CONNEXION bleu nuit,
+    // PROPHÉTIQUE or, une seule ligne.
+    expect(
+        find.textContaining('CONNEXION PROPHÉTIQUE', findRichText: true),
+        findsOneWidget);
     expect(find.text('CARTE OFFICIELLE DE MEMBRE'), findsOneWidget);
     expect(find.text('MEMBRE'), findsOneWidget);
     expect(find.text('NOM'), findsOneWidget);
@@ -164,11 +168,19 @@ void main() {
       CartePremium(membre: _membreTest(), verso: true),
     );
     expect(find.byKey(const ValueKey('versoCarte')), findsOneWidget);
-    expect(find.text('Abidjan'), findsOneWidget);
+    expect(find.text('Vérification'), findsOneWidget);
+    expect(find.text('MATRICULE'), findsOneWidget);
+    expect(find.text('CP-JT-0001'), findsOneWidget);
+    expect(find.text('NOM'), findsOneWidget);
+    expect(find.text('Jean Test'), findsOneWidget);
     expect(find.text('CONTACT'), findsOneWidget);
     expect(find.text('+225 07 11 22 33'), findsOneWidget);
     expect(find.text('GROUPE SANGUIN'), findsOneWidget);
     expect(find.text('...'), findsNWidgets(1));
+    expect(find.text('MEMBRE DEPUIS'), findsOneWidget);
+    expect(find.text('2024'), findsOneWidget);
+    expect(find.text('Scannez le code pour vérifier la carte.'),
+        findsOneWidget);
     expect(find.byType(QrImageView), findsOneWidget);
     expect(
       tester.getSemantics(find.byType(QrImageView)).label,
@@ -202,13 +214,17 @@ void main() {
     expect(find.text('Jean Test'), findsOneWidget);
     await tester.tap(find.byType(CartePremium));
     await tester.pumpAndSettle();
-    expect(find.text('Jean Test'), findsNothing);
+    // Verso, maquette : le nom s'y affiche aussi, dans le
+    // panneau Matricule, Nom, Contact, Groupe sanguin.
+    expect(find.byKey(const ValueKey('versoCarte')), findsOneWidget);
+    expect(find.text('Jean Test'), findsOneWidget);
     expect(find.text('GROUPE SANGUIN'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('rectoCarte')), findsOneWidget);
     expect(find.text('Jean Test'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await tester.pumpAndSettle();
-    expect(find.text('Jean Test'), findsNothing);
+    expect(find.byKey(const ValueKey('versoCarte')), findsOneWidget);
   });
 }

@@ -157,9 +157,18 @@ class LecteurChapitreBible {
   final AudioPlayer _lecteur;
   final TelechargementsAudioBible _telechargements;
   StreamSubscription<PlayerState>? _finSub;
-  StreamSubscription<Duration>? _progressionSub;
   StreamSubscription<Duration?>? _dureeSub;
   StreamSubscription<Duration>? _tamponSub;
+  // Minuteur local du suivi du verset estimé, 8 déc. 2026 :
+  // positionStream ne démarre jamais sans durée connue, le
+  // flux MP3 en direct n'a pas d'en-tête Xing, donc le verset
+  // estimé restait à 0 et l'indicateur absent. Le minuteur
+  // avance le verset depuis la position du lecteur, ou depuis
+  // le temps écoulé quand la position ne bouge pas, avec la
+  // durée effective, réelle ou estimée, 8 s par verset.
+  Timer? _minuteurProgression;
+  DateTime? _debutLecture;
+  Duration _positionDepart = Duration.zero;
   // Garde anti double tir, 6 déc. 2026 : le flux d'état peut
   // émettre completed deux fois pour un même chapitre, sans
   // elle onTermine repartirait le chapitre suivant depuis
@@ -198,6 +207,30 @@ class LecteurChapitreBible {
     if (onTampon == null) return;
     onTampon(
         _lecteur.position, _tampon, _dureeEffective(totalVersets));
+  }
+
+  /// Minuteur du verset estimé : toutes les secondes, la
+  /// position du lecteur ou le temps écoulé depuis le
+  /// démarrage, avec la durée effective, réelle ou estimée.
+  /// Remplace positionStream, muet sans durée connue.
+  void _demarrerMinuteurProgression(
+      void Function(Duration position, Duration duree)? onProgression,
+      int? totalVersets) {
+    _minuteurProgression?.cancel();
+    if (onProgression == null) return;
+    _debutLecture = DateTime.now();
+    _positionDepart = _lecteur.position;
+    _minuteurProgression = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!_enCours || !_lecteur.playing) return;
+      final duree = _dureeEffective(totalVersets);
+      if (duree <= Duration.zero) return;
+      final lue = _lecteur.position;
+      final ecoulee =
+          DateTime.now().difference(_debutLecture ?? DateTime.now());
+      final position =
+          lue > _positionDepart ? lue : _positionDepart + ecoulee;
+      onProgression(position, duree);
+    });
   }
 
   /// Vigilance du tampon : la position ne bouge plus alors que
@@ -264,16 +297,7 @@ class LecteurChapitreBible {
       }
       await _lecteur.play();
       _enCours = true;
-      if (onProgression != null || onTampon != null) {
-        _progressionSub = _lecteur.positionStream.listen((position) {
-          if (!_enCours) return;
-          final duree = _dureeEffective(totalVersets);
-          if (onProgression != null && duree > Duration.zero) {
-            onProgression(position, duree);
-          }
-          _emettreTampon(onTampon, totalVersets);
-        });
-      }
+      _demarrerMinuteurProgression(onProgression, totalVersets);
       if (onTampon != null) {
         _dureeSub = _lecteur.durationStream.listen((duree) {
           if (duree != null && duree.inMicroseconds > 0) {
@@ -324,10 +348,11 @@ class LecteurChapitreBible {
     _enCours = false;
     _vigilanceTampon?.cancel();
     _vigilanceTampon = null;
+    _minuteurProgression?.cancel();
+    _minuteurProgression = null;
+    _debutLecture = null;
     await _finSub?.cancel();
     _finSub = null;
-    await _progressionSub?.cancel();
-    _progressionSub = null;
     await _dureeSub?.cancel();
     _dureeSub = null;
     await _tamponSub?.cancel();
@@ -341,10 +366,11 @@ class LecteurChapitreBible {
     _enCours = false;
     _vigilanceTampon?.cancel();
     _vigilanceTampon = null;
+    _minuteurProgression?.cancel();
+    _minuteurProgression = null;
+    _debutLecture = null;
     await _finSub?.cancel();
     _finSub = null;
-    await _progressionSub?.cancel();
-    _progressionSub = null;
     await _dureeSub?.cancel();
     _dureeSub = null;
     await _tamponSub?.cancel();

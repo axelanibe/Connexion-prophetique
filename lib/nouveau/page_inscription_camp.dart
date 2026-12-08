@@ -46,7 +46,6 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
   var _etape = 0;
   var _occupe = false;
   var _inscrit = false;
-  String _codePass = '';
   final _cleEtape0 = GlobalKey<FormState>();
   final _cleEtape1 = GlobalKey<FormState>();
 
@@ -237,7 +236,7 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
     }
     setState(() => _occupe = true);
     try {
-      final reponse = await api.registerForEvent(
+      await api.registerForEvent(
         widget.activite.evenementId,
         _corps,
       );
@@ -247,7 +246,6 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
       setState(() {
         _occupe = false;
         _inscrit = true;
-        _codePass = (reponse['code_pass'] ?? '').toString();
       });
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -498,21 +496,10 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
                 leading: Icon(Icons.check_circle, color: Colors.green),
                 title: Text(tr('Inscription enregistrée.')),
                 subtitle: Text(
-                  tr('Votre badge est visible dans la Galerie.'),
+                  tr('Votre badge sera disponible après le paiement complet.'),
                 ),
               ),
             ),
-            if (_codePass.isNotEmpty) ...[
-              const SizedBox(height: Grille.section),
-              Card(
-                color: Colors.white,
-                margin: EdgeInsets.zero,
-                child: ListTile(
-                  title: Text(tr('Code pass')),
-                  subtitle: Text(_codePass),
-                ),
-              ),
-            ],
             const SizedBox(height: Grille.section),
             SizedBox(
               width: double.infinity,

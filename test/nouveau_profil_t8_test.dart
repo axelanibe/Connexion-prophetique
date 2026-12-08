@@ -348,7 +348,10 @@ void main() {
     expect(find.text('Enregistrer'), findsNothing);
     await tester.tap(find.byType(CartePremium));
     await tester.pumpAndSettle();
-    expect(find.text('Axel Test'), findsNothing);
+    // Verso, maquette : le nom s'y affiche aussi, dans le
+    // panneau Matricule, Nom, Contact, Groupe sanguin.
+    expect(find.byKey(const ValueKey('versoCarte')), findsOneWidget);
+    expect(find.text('Axel Test'), findsOneWidget);
     expect(find.text('CONTACT'), findsOneWidget);
     await tester.tap(find.byType(CartePremium));
     await tester.pumpAndSettle();

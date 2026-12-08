@@ -106,7 +106,7 @@ class _PageCarteVersetState extends State<PageCarteVerset> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Spacer(),
+                          const SizedBox(height: 12),
                           Text(
                             tr('PRIÈRE DU JOUR'),
                             style: TextStyle(

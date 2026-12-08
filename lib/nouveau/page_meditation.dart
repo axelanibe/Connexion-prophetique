@@ -9,6 +9,7 @@
 // stockage local seulement.
 import 'package:flutter/material.dart';
 
+import '../audio.dart';
 import '../bible.dart';
 import '../meditation_journal.dart';
 import 'palette.dart';
@@ -74,7 +75,11 @@ class _PageMeditationState extends State<PageMeditation> {
       return;
     }
     setState(() => _ecoute = true);
-    await widget.serviceBible.ecouterVerset('fr', ref);
+    final ok = await widget.serviceBible.ecouterVerset('fr', ref);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(audioFailureMessage())));
+    }
     if (mounted) setState(() => _ecoute = false);
   }
 

@@ -119,8 +119,11 @@ final moyensPaiementCarte = <MoyenPaiementCarte>[
       disponible: false),
 ];
 
-/// Feuille de paiement de la carte, en bas : récapitulatif
-/// 1 000 FCFA et quatre moyens. Retourne l'identifiant du
+/// Feuille de paiement générique, 8 déc. 2026 : elle sert
+/// tous les paiements, carte, cotisation, versement de camp,
+/// don de camp et don d'entraide. Le titre du produit, le
+/// sous-titre et le montant réel sont passés par l'appelant,
+/// jamais figés sur la carte. Retourne l'identifiant du
 /// moyen choisi quand il encaisse vraiment, null sinon.
 /// Un moyen non disponible ne ferme jamais la feuille avec
 /// un succès : il dit seulement qu'il arrive bientôt.
@@ -129,6 +132,10 @@ final moyensPaiementCarte = <MoyenPaiementCarte>[
 Future<String?> choisirMoyenPaiementFeuille(
   BuildContext c, {
   required String nomMembre,
+  required String titreProduit,
+  required String sousTitre,
+  required int montantFcfa,
+  String etiquette = '',
   List<MoyenPaiementCarte>? moyens,
 }) {
   return showModalBottomSheet<String>(
@@ -138,14 +145,31 @@ Future<String?> choisirMoyenPaiementFeuille(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
     ),
-    builder: (_) =>
-        _FeuillePaiementCarte(nomMembre: nomMembre, moyens: moyens),
+    builder: (_) => _FeuillePaiementCarte(
+      nomMembre: nomMembre,
+      titreProduit: titreProduit,
+      sousTitre: sousTitre,
+      montantFcfa: montantFcfa,
+      etiquette: etiquette,
+      moyens: moyens,
+    ),
   );
 }
 
 class _FeuillePaiementCarte extends StatefulWidget {
-  const _FeuillePaiementCarte({required this.nomMembre, this.moyens});
+  const _FeuillePaiementCarte({
+    required this.nomMembre,
+    required this.titreProduit,
+    required this.sousTitre,
+    required this.montantFcfa,
+    this.etiquette = '',
+    this.moyens,
+  });
   final String nomMembre;
+  final String titreProduit;
+  final String sousTitre;
+  final int montantFcfa;
+  final String etiquette;
   final List<MoyenPaiementCarte>? moyens;
 
   @override
@@ -176,7 +200,7 @@ class _FeuillePaiementCarteState extends State<_FeuillePaiementCarte> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          '${tr('Encaissement')} ${_moyen.label} ${tr('bientôt disponible.')} ${tr('Pour activer votre carte maintenant, payez par Wave.')}',
+          '${tr('Encaissement')} ${_moyen.label} ${tr('bientôt disponible.')} ${tr('Pour payer maintenant, payez par Wave.')}',
         ),
       ),
     );
@@ -210,27 +234,29 @@ class _FeuillePaiementCarteState extends State<_FeuillePaiementCarte> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 3),
-                        decoration: BoxDecoration(
-                          color:
-                              PaletteNouvelle.or.withValues(alpha: 0.20),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          tr('Activation membre'),
-                          style: TextStyle(
-                            color: PaletteNouvelle.bleuNuit,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1,
+                      if (widget.etiquette.isNotEmpty) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 3),
+                          decoration: BoxDecoration(
+                            color:
+                                PaletteNouvelle.or.withValues(alpha: 0.20),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            widget.etiquette,
+                            style: TextStyle(
+                              color: PaletteNouvelle.bleuNuit,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 6),
+                        const SizedBox(height: 6),
+                      ],
                       Text(
-                        tr('Créer ma carte membre'),
+                        widget.titreProduit,
                         style: TextStyle(
                           color: PaletteNouvelle.bleuNuit,
                           fontSize: 20,
@@ -238,7 +264,7 @@ class _FeuillePaiementCarteState extends State<_FeuillePaiementCarte> {
                         ),
                       ),
                       Text(
-                        tr('Émission officielle avec identifiant unique et QR code.'),
+                        widget.sousTitre,
                         style: TextStyle(color: Colors.grey, fontSize: 12),
                       ),
                     ],
@@ -265,7 +291,7 @@ class _FeuillePaiementCarteState extends State<_FeuillePaiementCarte> {
                       children: [
                         Text(
                           widget.nomMembre.isEmpty
-                              ? tr('Carte de membre')
+                              ? widget.titreProduit
                               : widget.nomMembre,
                           style: const TextStyle(
                             color: PaletteNouvelle.bleuNuit,
@@ -274,7 +300,7 @@ class _FeuillePaiementCarteState extends State<_FeuillePaiementCarte> {
                           ),
                         ),
                         Text(
-                          tr('Frais de création de carte • Sans abonnement'),
+                          widget.sousTitre,
                           style: TextStyle(color: Colors.grey, fontSize: 11),
                         ),
                       ],
@@ -288,7 +314,7 @@ class _FeuillePaiementCarteState extends State<_FeuillePaiementCarte> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      fcfa(kMontantCarteFcfa),
+                      fcfa(widget.montantFcfa),
                       style: const TextStyle(
                         color: PaletteNouvelle.bleuNuit,
                         fontSize: 16,
@@ -335,7 +361,7 @@ class _FeuillePaiementCarteState extends State<_FeuillePaiementCarte> {
             if (_messageBientot) ...[
               const SizedBox(height: 12),
               Text(
-                '${tr('Encaissement')} ${_moyen.label} ${tr('bientôt disponible.')} ${tr('Pour activer votre carte maintenant, payez par Wave.')}',
+                '${tr('Encaissement')} ${_moyen.label} ${tr('bientôt disponible.')} ${tr('Pour payer maintenant, payez par Wave.')}',
                 style: const TextStyle(
                   color: PaletteNouvelle.orFonce,
                   fontSize: 12,
@@ -354,7 +380,7 @@ class _FeuillePaiementCarteState extends State<_FeuillePaiementCarte> {
                 icon: const Icon(LucideIcons.shieldCheck,
                     color: PaletteNouvelle.or, size: 18),
                 label: Text(
-                    'Confirmer le paiement • ${fcfa(kMontantCarteFcfa)}'),
+                    'Confirmer le paiement • ${fcfa(widget.montantFcfa)}'),
               ),
             ),
           ],
@@ -462,7 +488,12 @@ Future<String?> payerCarte(BuildContext c, {String nomMembre = ''}) async {
     // Sans serveur, la liste locale : Wave seul disponible.
   }
   final method = await choisirMoyenPaiementFeuille(c,
-      nomMembre: nomMembre, moyens: moyens);
+      nomMembre: nomMembre,
+      titreProduit: tr('Créer ma carte membre'),
+      sousTitre: tr('Émission officielle avec identifiant unique et QR code.'),
+      montantFcfa: kMontantCarteFcfa,
+      etiquette: tr('Activation membre'),
+      moyens: moyens);
   if (method == null) return null;
   String? reference;
   try {
@@ -536,7 +567,11 @@ Future<String?> payerCotisation(BuildContext c, {String nomMembre = ''}) async {
     // Sans serveur, la liste locale : Wave seul disponible.
   }
   final method = await choisirMoyenPaiementFeuille(c,
-      nomMembre: nomMembre, moyens: moyens);
+      nomMembre: nomMembre,
+      titreProduit: tr('Cotisation'),
+      sousTitre: tr('Cotisation mensuelle'),
+      montantFcfa: kMontantCotisationFcfa,
+      moyens: moyens);
   if (method == null) return null;
   String? reference;
   try {

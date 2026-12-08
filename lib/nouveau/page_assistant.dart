@@ -120,12 +120,16 @@ Future<void> ouvrirAssistant(
   );
 }
 
-/// Bouton flottant Assistant CP, pilule large bleu nuit,
-/// étincelle or, libellé CP assistant, maquette validée
-/// 5 déc. 2026, défaut 3, 5 déc. 17 h 32. Le rond compact
-/// 34 px du lot A ne se voyait pas, la pilule se lit.
-/// Hauteur 52, pastille de connexion gardée. La coquille
-/// ne le montre que sur l'accueil, sans destination ouverte.
+/// Bouton flottant Assistant CP, pilule large à fond
+/// transparent, étincelle or, libellé CP assistant en bleu
+/// nuit, maquette validée 5 déc. 2026, défaut 3, 5 déc.
+/// 17 h 32. Le rond compact 34 px du lot A ne se voyait
+/// pas, la pilule se lit. Hauteur 52, pastille de
+/// connexion gardée. Fond transparent, 8 déc. 2026 : le
+/// bleu nuit est retiré, le texte passe en bleu nuit pour
+/// rester lisible sur le fond clair. La coquille le montre
+/// que sur l'accueil, sans destination ouverte, et le
+/// masque au défilement, fondu 300 ms, comportement gardé.
 const _svgAssistant =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>';
 
@@ -159,18 +163,11 @@ class BoutonFlottantAssistant extends StatelessWidget {
                     constraints: const BoxConstraints(minHeight: 52),
                     padding: const EdgeInsets.fromLTRB(14, 10, 18, 10),
                     decoration: BoxDecoration(
-                      color: PaletteNouvelle.bleuNuit,
+                      color: Colors.transparent,
                       borderRadius: BorderRadius.circular(999),
                       border: Border.all(
                         color: CouleursTheme.ligne(context),
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.35),
-                          blurRadius: 24,
-                          offset: const Offset(0, 10),
-                        ),
-                      ],
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -187,8 +184,8 @@ class BoutonFlottantAssistant extends StatelessWidget {
                         const SizedBox(width: 10),
                         Text(
                           tr('CP assistant'),
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: CouleursTheme.encre(context),
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
                           ),

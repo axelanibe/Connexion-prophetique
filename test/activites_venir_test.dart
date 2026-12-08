@@ -13,6 +13,7 @@ import 'package:connexion_prophetique/nouveau/activites_venir.dart';
 import 'package:connexion_prophetique/nouveau/modeles_t9.dart';
 import 'package:connexion_prophetique/nouveau/page_accueil.dart';
 import 'package:connexion_prophetique/nouveau/page_camps.dart';
+import 'package:connexion_prophetique/nouveau/palette.dart';
 import 'package:connexion_prophetique/nouveau/service_t9.dart';
 
 /// PNG 1x1, pour que Image.network charge sans réseau.
@@ -228,6 +229,32 @@ void main() {
       expect(find.text('Prochaine activité dans'), findsOneWidget);
       expect(find.text('dim. 22 août – sam. 28 août'), findsOneWidget);
       expect(find.text('À confirmer'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('carte blanche, bouton S\'inscrire reprend le toucher',
+        (tester) async {
+      var touches = 0;
+      final activites = activitesDepuisEvenements([_ligneKairos()])
+          .map((a) => a.avecTap(() => touches++))
+          .toList();
+      tester.view.physicalSize = const Size(390, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ActivitesAVenir(activites: activites),
+          ),
+        ),
+      ));
+      await tester.pump();
+      final titre = tester.widget<Text>(find.text('KAIROS 2027'));
+      expect(titre.style?.color, PaletteNouvelle.bleuNuit);
+      expect(find.text("S'inscrire à l'événement"), findsOneWidget);
+      await tester.tap(find.text("S'inscrire à l'événement"));
+      await tester.pump();
+      expect(touches, 1);
       expect(tester.takeException(), isNull);
     });
 
