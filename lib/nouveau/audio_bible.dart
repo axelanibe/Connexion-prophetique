@@ -129,6 +129,19 @@ int versetEstimeAudio(Duration position, Duration duree, int total) {
   return estime.clamp(1, total);
 }
 
+/// Durée estimée d'un verset en audio professionnel, 8 secondes,
+/// calibrée le 7 déc. 2026 sur trois chapitres français mesurés
+/// (Genèse 1 : 11,25 s par verset, Psaume 23 : 6,93 s,
+/// Jean 3 : 7,51 s). Sert quand la durée du flux est inconnue
+/// en direct, le suivi reste étiqueté estimé.
+const int kSecondesParVersetAudioPro = 8;
+
+/// Durée estimée d'un chapitre en audio professionnel depuis son
+/// nombre de versets, quand le lecteur ne connaît pas la durée
+/// du flux en direct.
+Duration dureeEstimeeAudio(int totalVersets) =>
+    Duration(seconds: totalVersets * kSecondesParVersetAudioPro);
+
 /// Lecteur du chapitre en audio professionnel : fichier
 /// téléchargé d'abord, sinon lecture en direct quand le réseau
 /// est là. Renvoie false quand rien ne peut jouer, pour que
@@ -145,6 +158,8 @@ class LecteurChapitreBible {
   final TelechargementsAudioBible _telechargements;
   StreamSubscription<PlayerState>? _finSub;
   StreamSubscription<Duration>? _progressionSub;
+  StreamSubscription<Duration?>? _dureeSub;
+  StreamSubscription<Duration>? _tamponSub;
   // Garde anti double tir, 6 déc. 2026 : le flux d'état peut
   // émettre completed deux fois pour un même chapitre, sans
   // elle onTermine repartirait le chapitre suivant depuis
@@ -152,12 +167,80 @@ class LecteurChapitreBible {
   bool _termineTire = false;
   bool _enCours = false;
   bool get enCours => _enCours;
+  // Suivi du tampon, 7 déc. 2026 : durée connue dès qu'elle
+  // arrive, sinon durée estimée depuis le nombre de versets.
+  // Le tampon épuisé, position figée alors que la lecture
+  // tourne, tire onTamponEpuise une seule fois pour que
+  // l'appelant bascule en voix du téléphone.
+  Duration? _dureeConnue;
+  Duration _tampon = Duration.zero;
+  Timer? _vigilanceTampon;
+  Duration _dernierePosition = Duration.zero;
+  DateTime? _dernierAvancement;
+  bool _tamponEpuiseTire = false;
+
+  /// Durée effective du chapitre en cours : durée réelle dès
+  /// qu'elle est connue, sinon durée estimée depuis le nombre
+  /// de versets, sinon zéro.
+  Duration _dureeEffective(int? totalVersets) {
+    final connue = _dureeConnue ?? _lecteur.duration;
+    if (connue != null && connue.inMicroseconds > 0) return connue;
+    if (totalVersets != null && totalVersets > 0) {
+      return dureeEstimeeAudio(totalVersets);
+    }
+    return Duration.zero;
+  }
+
+  void _emettreTampon(
+      void Function(Duration position, Duration tampon, Duration duree)?
+          onTampon,
+      int? totalVersets) {
+    if (onTampon == null) return;
+    onTampon(
+        _lecteur.position, _tampon, _dureeEffective(totalVersets));
+  }
+
+  /// Vigilance du tampon : la position ne bouge plus alors que
+  /// la lecture tourne, le tampon est épuisé, connexion perdue.
+  /// Seuil 10 secondes au démarrage, 6 secondes ensuite.
+  void _demarrerVigilanceTampon(void Function()? onTamponEpuise) {
+    _vigilanceTampon?.cancel();
+    if (onTamponEpuise == null) return;
+    _vigilanceTampon =
+        Timer.periodic(const Duration(seconds: 2), (_) {
+      if (!_enCours || _tamponEpuiseTire) return;
+      if (!_lecteur.playing) return;
+      final maintenant = DateTime.now();
+      final position = _lecteur.position;
+      if (position != _dernierePosition) {
+        _dernierePosition = position;
+        _dernierAvancement = maintenant;
+        return;
+      }
+      final dernier = _dernierAvancement;
+      if (dernier == null) return;
+      final seuil = position == Duration.zero ? 10 : 6;
+      if (maintenant.difference(dernier).inSeconds >= seuil) {
+        _tamponEpuiseTire = true;
+        onTamponEpuise();
+      }
+    });
+  }
 
   Future<bool> jouer(String lang, int livre, int chapitre,
       {void Function()? onTermine,
-      void Function(Duration position, Duration duree)? onProgression}) async {
+      void Function(Duration position, Duration duree)? onProgression,
+      void Function(Duration position, Duration tampon, Duration duree)?
+          onTampon,
+      void Function()? onTamponEpuise,
+      int? totalVersets}) async {
     await arreter();
     _termineTire = false;
+    _dureeConnue = null;
+    _tampon = Duration.zero;
+    _dernierePosition = Duration.zero;
+    _dernierAvancement = DateTime.now();
+    _tamponEpuiseTire = false;
     try {
       final chemin = await _telechargements.cheminLocal(
           lang, livre, chapitre);
@@ -181,14 +264,29 @@ class LecteurChapitreBible {
       }
       await _lecteur.play();
       _enCours = true;
-      if (onProgression != null) {
+      if (onProgression != null || onTampon != null) {
         _progressionSub = _lecteur.positionStream.listen((position) {
-          final duree = _lecteur.duration;
-          if (_enCours && duree != null) {
+          if (!_enCours) return;
+          final duree = _dureeEffective(totalVersets);
+          if (onProgression != null && duree > Duration.zero) {
             onProgression(position, duree);
           }
+          _emettreTampon(onTampon, totalVersets);
         });
       }
+      if (onTampon != null) {
+        _dureeSub = _lecteur.durationStream.listen((duree) {
+          if (duree != null && duree.inMicroseconds > 0) {
+            _dureeConnue = duree;
+          }
+          _emettreTampon(onTampon, totalVersets);
+        });
+        _tamponSub = _lecteur.bufferedPositionStream.listen((tampon) {
+          _tampon = tampon;
+          _emettreTampon(onTampon, totalVersets);
+        });
+      }
+      _demarrerVigilanceTampon(onTamponEpuise);
       if (onTermine != null) {
         await _finSub?.cancel();
         _finSub = _lecteur.playerStateStream.listen((etat) {
@@ -224,10 +322,16 @@ class LecteurChapitreBible {
 
   Future<void> arreter() async {
     _enCours = false;
+    _vigilanceTampon?.cancel();
+    _vigilanceTampon = null;
     await _finSub?.cancel();
     _finSub = null;
     await _progressionSub?.cancel();
     _progressionSub = null;
+    await _dureeSub?.cancel();
+    _dureeSub = null;
+    await _tamponSub?.cancel();
+    _tamponSub = null;
     try {
       await _lecteur.stop();
     } catch (_) {}
@@ -235,10 +339,16 @@ class LecteurChapitreBible {
 
   Future<void> liberer() async {
     _enCours = false;
+    _vigilanceTampon?.cancel();
+    _vigilanceTampon = null;
     await _finSub?.cancel();
     _finSub = null;
     await _progressionSub?.cancel();
     _progressionSub = null;
+    await _dureeSub?.cancel();
+    _dureeSub = null;
+    await _tamponSub?.cancel();
+    _tamponSub = null;
     try {
       await _lecteur.dispose();
     } catch (_) {}
