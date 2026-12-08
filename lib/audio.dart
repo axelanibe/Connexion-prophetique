@@ -286,7 +286,32 @@ class VerseTts {
   }
 
   bool _failed = false;
+
+  /// Lit une phrase, avec une retentative. Sur le web, la
+  /// synthèse partage une seule énonciation et ignore en silence
+  /// l'appel quand son état interne est encore « en cours », par
+  /// exemple quand la fin d'une courte phrase arrive en retard
+  /// sur Safari iOS. Sans retentative, la phrase est sautée et
+  /// la lecture ne dit plus que « Verset 1, Verset 2 », sans
+  /// texte. On réinitialise donc la synthèse puis on retente
+  /// une fois avant de déclarer la phrase en échec.
   Future<bool> _speakOne(String text) async {
+    if (_stopped) return false;
+    var ok = await _speakOnce(text);
+    if (!ok && !_stopped) {
+      try {
+        await _tts.stop();
+      } catch (_) {}
+      await Future.delayed(const Duration(milliseconds: 250));
+      if (_stopped) return false;
+      ok = await _speakOnce(text);
+    }
+    return ok;
+  }
+
+  /// Une tentative de lecture d'une phrase, avec détection du
+  /// démarrage réel et de la fin réelle.
+  Future<bool> _speakOnce(String text) async {
     if (_stopped) return false;
     _failed = false;
     final started = Completer<bool>();
@@ -335,6 +360,14 @@ class VerseTts {
     try {
       await done.future.timeout(Duration(seconds: 30 + (text.length ~/ 4)));
     } catch (_) {}
+    if (!_stopped && !_failed && kIsWeb) {
+      // Sur le web, réinitialiser la synthèse après chaque
+      // phrase, pour que la suivante ne soit pas ignorée
+      // parce que l'état interne est encore « en cours ».
+      try {
+        await _tts.stop();
+      } catch (_) {}
+    }
     return !_stopped && !_failed;
   }
 
@@ -391,6 +424,7 @@ class VerseTts {
 
   Future<bool> speakVerses(List<String> texts, String lang,
       {double rate = kBibleSpeechRate,
+      int debut = 1,
       void Function(int verset)? onVersetLu}) async {
     _stopped = false;
     _speaking = true;
@@ -435,7 +469,9 @@ class VerseTts {
         if (_stopped || text.trim().isEmpty) continue;
         // Verset lu par la voix du téléphone, pour le suivi
         // visuel : surlignage et défilement dans la lecture.
-        onVersetLu?.call(vi + 1);
+        // debut décale le numéro quand la lecture reprend en
+        // cours de chapitre, après un tampon épuisé.
+        onVersetLu?.call(debut + vi);
         var ok = await _speakWithPauses(text);
         if (_stopped) return false;
         if (!ok && vi == 0 && !retriedWithoutVoice) {
