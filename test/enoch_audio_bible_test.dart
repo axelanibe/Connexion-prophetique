@@ -94,13 +94,17 @@ class _FauxServiceBible implements ServiceBible {
 
   @override
   Future<void> ecouterChapitre(String lang, int livre, int chapitre,
-      {void Function(int verset)? onVersetLu}) async {}
+      {void Function(int verset)? onVersetLu, int depuisVerset = 1}) async {}
 
   @override
   Future<bool> ecouterChapitreAudio(String lang, int livre, int chapitre,
           {void Function()? onTermine,
           void Function(Duration position, Duration duree)?
-              onProgression}) async =>
+              onProgression,
+          void Function(Duration position, Duration tampon, Duration duree)?
+              onTampon,
+          void Function()? onTamponEpuise,
+          int? totalVersets}) async =>
       false;
 
   @override
@@ -196,6 +200,13 @@ void main() {
         versetEstimeAudio(
             const Duration(seconds: 10), const Duration(seconds: 60), 0),
         0);
+  });
+
+  test('Audio : durée estimée depuis le nombre de versets', () {
+    expect(dureeEstimeeAudio(0), Duration.zero);
+    expect(dureeEstimeeAudio(6), const Duration(seconds: 48));
+    expect(dureeEstimeeAudio(31), const Duration(seconds: 248));
+    expect(kSecondesParVersetAudioPro, 8);
   });
 
   test('Hénoch : 5 livres, 25 chapitres, 995 versets', () {
