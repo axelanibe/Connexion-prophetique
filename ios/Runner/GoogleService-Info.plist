@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CLIENT_ID</key>
+	<string>699524469293-02kqjct7vebkr0qki6oe94jkv1jm6ua6.apps.googleusercontent.com</string>
+	<key>REVERSED_CLIENT_ID</key>
+	<string>com.googleusercontent.apps.699524469293-02kqjct7vebkr0qki6oe94jkv1jm6ua6</string>
+	<key>ANDROID_CLIENT_ID</key>
+	<string>699524469293-sjr8cr65f2dcn4h49t7mc0n2clblqb6h.apps.googleusercontent.com</string>
+	<key>API_KEY</key>
+	<string>AIzaSyCsyesyU8rWCcWDo3966wO-Gdu4hj8hf3I</string>
+	<key>GCM_SENDER_ID</key>
+	<string>699524469293</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>ci.connexionprophetique.app</string>
+	<key>PROJECT_ID</key>
+	<string>connexion-prophetique</string>
+	<key>STORAGE_BUCKET</key>
+	<string>connexion-prophetique.firebasestorage.app</string>
+	<key>IS_ADS_ENABLED</key>
+	<false></false>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false></false>
+	<key>IS_APPINVITE_ENABLED</key>
+	<true></true>
+	<key>IS_GCM_ENABLED</key>
+	<true></true>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true></true>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:699524469293:ios:9359d9d5bbb246056b5ea4</string>
+</dict>
+</plist>
