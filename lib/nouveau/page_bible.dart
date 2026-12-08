@@ -86,11 +86,17 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   Set<int> _surlignes = {};
   bool _favoriSelectionne = false;
   bool _enCoursAudio = false;
-  // Lecture du chapitre, 6 déc. 2026 : mode audio, suivi du
-  // verset lu et navigation entre chapitres.
-  bool _modeAudioPro = true;
+  // Lecture du chapitre, 6 déc. 2026 : suivi du verset lu et
+  // navigation entre chapitres. 7 déc. 2026 : un seul bouton
+  // Écouter, le système choisit la source, voix pro en
+  // streaming ou voix du téléphone, sans sélecteur.
   int _versetLu = 0;
   bool _suiviEstime = false;
+  bool _sourceAudioPro = false;
+  Duration _positionAudio = Duration.zero;
+  Duration _tamponAudio = Duration.zero;
+  Duration _dureeAudio = Duration.zero;
+  DateTime? _dernierTamponAffiche;
   final _lectureScrollCtrl = ScrollController();
   final Map<int, GlobalKey> _clesVersets = {};
   // Hénoch, 6 déc. 2026 : lecture hors des 66 livres, texte
@@ -332,6 +338,10 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
       _enCoursAudio = garderAudio ? _enCoursAudio : false;
       _versetLu = 0;
       _suiviEstime = false;
+      _sourceAudioPro = garderAudio ? _sourceAudioPro : false;
+      _positionAudio = Duration.zero;
+      _tamponAudio = Duration.zero;
+      _dureeAudio = Duration.zero;
       _clesVersets.clear();
     });
     _chargerSurlignes();
@@ -356,6 +366,10 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
       _enCoursAudio = garderAudio ? _enCoursAudio : false;
       _versetLu = 0;
       _suiviEstime = false;
+      _sourceAudioPro = garderAudio ? _sourceAudioPro : false;
+      _positionAudio = Duration.zero;
+      _tamponAudio = Duration.zero;
+      _dureeAudio = Duration.zero;
       _clesVersets.clear();
     });
   }
@@ -378,6 +392,10 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
       _enCoursAudio = garderAudio ? _enCoursAudio : false;
       _versetLu = 0;
       _suiviEstime = false;
+      _sourceAudioPro = garderAudio ? _sourceAudioPro : false;
+      _positionAudio = Duration.zero;
+      _tamponAudio = Duration.zero;
+      _dureeAudio = Duration.zero;
       _clesVersets.clear();
     });
   }
@@ -459,6 +477,42 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   void _surProgressionAudio(Duration position, Duration duree) {
     final estime = versetEstimeAudio(position, duree, _versets().length);
     if (estime > 0) _surVersetLu(estime, estime: true);
+  }
+
+  /// Fractions de la double barre de tampon, bornées entre 0
+  /// et 1, zéro sans durée connue.
+  double get _fractionPosition {
+    if (_dureeAudio.inMicroseconds <= 0) return 0;
+    return (_positionAudio.inMicroseconds / _dureeAudio.inMicroseconds)
+        .clamp(0.0, 1.0);
+  }
+
+  double get _fractionTampon {
+    if (_dureeAudio.inMicroseconds <= 0) return 0;
+    return (_tamponAudio.inMicroseconds / _dureeAudio.inMicroseconds)
+        .clamp(0.0, 1.0);
+  }
+
+  /// Portion tamponnée de l'audio professionnel : position
+  /// écoutée, portion tamponnée et durée, pour la double
+  /// barre. Mise à jour limitée pour ne pas reconstruire
+  /// la lecture à chaque événement du lecteur.
+  void _surTamponAudio(
+      Duration position, Duration tampon, Duration duree) {
+    if (!mounted) return;
+    final maintenant = DateTime.now();
+    if (_dernierTamponAffiche != null &&
+        maintenant.difference(_dernierTamponAffiche!).inMilliseconds <
+            400 &&
+        _dureeAudio == duree) {
+      return;
+    }
+    _dernierTamponAffiche = maintenant;
+    setState(() {
+      _positionAudio = position;
+      _tamponAudio = tampon;
+      _dureeAudio = duree;
+    });
   }
 
   /// Défilement vers le verset lu, après le rendu.
@@ -628,10 +682,12 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
     }
   }
 
-  /// Lecture du chapitre : audio professionnel d'abord, voix du
-  /// téléphone quand l'audio ne peut pas jouer ou quand le mode
-  /// voix est choisi. L'enchaînement du chapitre suivant ne
-  /// vaut que pour l'audio professionnel.
+  /// Lecture du chapitre : un seul bouton, le système choisit
+  /// la source. Audio professionnel en streaming d'abord, voix
+  /// du téléphone quand l'audio ne peut pas jouer. Si le tampon
+  /// s'épuise en cours de lecture, connexion perdue, la voix
+  /// reprend depuis le verset en cours. L'enchaînement du
+  /// chapitre suivant ne vaut que pour l'audio professionnel.
   Future<void> _basculerAudioChapitre() async {
     final livre = _livre;
     final chapitre = _chapitre;
@@ -642,44 +698,76 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
         setState(() {
           _enCoursAudio = false;
           _versetLu = 0;
+          _sourceAudioPro = false;
+          _positionAudio = Duration.zero;
+          _tamponAudio = Duration.zero;
+          _dureeAudio = Duration.zero;
           _suiviEstime = false;
+          _sourceAudioPro = false;
+          _positionAudio = Duration.zero;
+          _tamponAudio = Duration.zero;
+          _dureeAudio = Duration.zero;
         });
       }
       return;
     }
-    setState(() => _enCoursAudio = true);
-    if (_modeAudioPro) {
-      final ok = await _svc.ecouterChapitreAudio(_lang, livre, chapitre,
-          onTermine: () => _apresChapitreAudio(livre, chapitre),
-          onProgression: (position, duree) =>
-              _surProgressionAudio(position, duree));
-      if (!ok) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text(tr(
-                  'Audio indisponible, lecture par la voix du téléphone.'))));
-        }
-        await _svc.ecouterChapitre(_lang, livre, chapitre,
-            onVersetLu: (v) => _surVersetLu(v));
-        if (mounted) {
-          setState(() {
-            _enCoursAudio = false;
-            _versetLu = 0;
-            _suiviEstime = false;
-          });
-        }
-      }
-    } else {
-      await _svc.ecouterChapitre(_lang, livre, chapitre,
-          onVersetLu: (v) => _surVersetLu(v));
+    setState(() {
+      _enCoursAudio = true;
+      _sourceAudioPro = true;
+      _versetLu = 0;
+      _suiviEstime = false;
+      _positionAudio = Duration.zero;
+      _tamponAudio = Duration.zero;
+      _dureeAudio = Duration.zero;
+    });
+    final total = _versets().length;
+    final ok = await _svc.ecouterChapitreAudio(_lang, livre, chapitre,
+        totalVersets: total,
+        onTermine: () => _apresChapitreAudio(livre, chapitre),
+        onProgression: (position, duree) =>
+            _surProgressionAudio(position, duree),
+        onTampon: (position, tampon, duree) =>
+            _surTamponAudio(position, tampon, duree),
+        onTamponEpuise: () => _reprendreVoixDepuisVerset(livre, chapitre));
+    if (!ok) {
       if (mounted) {
-        setState(() {
-          _enCoursAudio = false;
-          _versetLu = 0;
-          _suiviEstime = false;
-        });
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(tr(
+                'Audio indisponible, lecture par la voix du téléphone.'))));
       }
+      await _lireVoixChapitre(livre, chapitre);
     }
+  }
+
+  /// Lecture du chapitre par la voix du téléphone, depuis le
+  /// verset donné. La voix cite le livre et le chapitre, puis
+  /// lit le texte complet verset par verset.
+  Future<void> _lireVoixChapitre(int livre, int chapitre,
+      {int depuisVerset = 1}) async {
+    if (mounted) setState(() => _sourceAudioPro = false);
+    await _svc.ecouterChapitre(_lang, livre, chapitre,
+        depuisVerset: depuisVerset,
+        onVersetLu: (v) => _surVersetLu(v));
+    if (mounted) {
+      setState(() {
+        _enCoursAudio = false;
+        _versetLu = 0;
+        _suiviEstime = false;
+        _sourceAudioPro = false;
+        _positionAudio = Duration.zero;
+        _tamponAudio = Duration.zero;
+        _dureeAudio = Duration.zero;
+      });
+    }
+  }
+
+  /// Tampon épuisé en cours de lecture pro : la voix du
+  /// téléphone reprend depuis le verset en cours, sans
+  /// recommencer le chapitre.
+  Future<void> _reprendreVoixDepuisVerset(int livre, int chapitre) async {
+    if (!mounted || !_enCoursAudio) return;
+    final depuis = _versetLu > 0 ? _versetLu : 1;
+    await _lireVoixChapitre(livre, chapitre, depuisVerset: depuis);
   }
 
   /// Lecture du chapitre en audio professionnel, sans bascule :
@@ -688,20 +776,17 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   /// revient à faux qu'à l'arrêt, en fin de livre ou après le
   /// repli voix terminé.
   Future<void> _jouerAudioChapitre(int livre, int chapitre) async {
+    final total = _versets().length;
     final ok = await _svc.ecouterChapitreAudio(_lang, livre, chapitre,
+        totalVersets: total,
         onTermine: () => _apresChapitreAudio(livre, chapitre),
         onProgression: (position, duree) =>
-            _surProgressionAudio(position, duree));
+            _surProgressionAudio(position, duree),
+        onTampon: (position, tampon, duree) =>
+            _surTamponAudio(position, tampon, duree),
+        onTamponEpuise: () => _reprendreVoixDepuisVerset(livre, chapitre));
     if (!ok) {
-      await _svc.ecouterChapitre(_lang, livre, chapitre,
-          onVersetLu: (v) => _surVersetLu(v));
-      if (mounted) {
-        setState(() {
-          _enCoursAudio = false;
-          _versetLu = 0;
-          _suiviEstime = false;
-        });
-      }
+      await _lireVoixChapitre(livre, chapitre);
     }
   }
 
@@ -720,6 +805,10 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
         _enCoursAudio = false;
         _versetLu = 0;
         _suiviEstime = false;
+        _sourceAudioPro = false;
+        _positionAudio = Duration.zero;
+        _tamponAudio = Duration.zero;
+        _dureeAudio = Duration.zero;
       });
       ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(tr('Fin du livre'))));
@@ -735,6 +824,10 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
         setState(() {
           _enCoursAudio = false;
           _versetLu = 0;
+          _sourceAudioPro = false;
+          _positionAudio = Duration.zero;
+          _tamponAudio = Duration.zero;
+          _dureeAudio = Duration.zero;
         });
       }
       return;
@@ -1422,24 +1515,44 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
             ),
           ),
         ],
-        if (!_enoch) ...[
+        if (_enCoursAudio && _sourceAudioPro &&
+            _dureeAudio > Duration.zero) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: SegmentedButton<bool>(
-                segments: [
-                  ButtonSegment(
-                      value: true, label: Text(tr('Audio pro'))),
-                  ButtonSegment(
-                      value: false,
-                      label: Text(tr('Voix du téléphone'))),
-                ],
-                selected: {_modeAudioPro},
-                onSelectionChanged: _enCoursAudio
-                    ? null
-                    : (s) => setState(() => _modeAudioPro = s.first),
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr('Tampon'),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: CouleursTheme.doux(context),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Stack(
+                  children: [
+                    LinearProgressIndicator(
+                      value: _fractionTampon,
+                      backgroundColor:
+                          PaletteNouvelle.or.withValues(alpha: 0.15),
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        PaletteNouvelle.or.withValues(alpha: 0.4),
+                      ),
+                      minHeight: 6,
+                    ),
+                    LinearProgressIndicator(
+                      value: _fractionPosition,
+                      backgroundColor: Colors.transparent,
+                      valueColor: const AlwaysStoppedAnimation<Color>(
+                        PaletteNouvelle.or,
+                      ),
+                      minHeight: 6,
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
         ],
@@ -1449,7 +1562,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                '${tr('Verset')} $_versetLu ${tr('sur')} ${versets.length}'
+                '${_sourceAudioPro ? tr('Audio pro') : tr('Voix du téléphone')} · ${tr('Verset')} $_versetLu ${tr('sur')} ${versets.length}'
                 '${_suiviEstime ? ' (${tr('estimé')})' : ''}',
                 style: TextStyle(
                   fontSize: 13,

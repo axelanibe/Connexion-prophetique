@@ -125,7 +125,7 @@ class _FauxServiceBible implements ServiceBible {
 
   @override
   Future<void> ecouterChapitre(String lang, int livre, int chapitre,
-      {void Function(int verset)? onVersetLu}) async {
+      {void Function(int verset)? onVersetLu, int depuisVerset = 1}) async {
     ecouteVoixAppelee = true;
   }
 
@@ -133,7 +133,11 @@ class _FauxServiceBible implements ServiceBible {
   Future<bool> ecouterChapitreAudio(String lang, int livre, int chapitre,
       {void Function()? onTermine,
       void Function(Duration position, Duration duree)?
-          onProgression}) async {
+          onProgression,
+          void Function(Duration position, Duration tampon, Duration duree)?
+              onTampon,
+          void Function()? onTamponEpuise,
+          int? totalVersets}) async {
     appelsAudioPro++;
     if (terminerAudioPro && appelsAudioPro == 1) onTermine?.call();
     return audioProOk;
@@ -385,7 +389,7 @@ void main() {
     expect(find.text('Livre test 1 1'), findsOneWidget);
   });
 
-  testWidgets('Lecture : sélecteur Audio pro et Voix du téléphone',
+  testWidgets('Lecture : un seul bouton Écouter, choix automatique de la source',
       (tester) async {
     final service = _FauxServiceBible();
     await _ouvrirBible(tester, service: service);
@@ -395,21 +399,22 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('1'));
     await tester.pumpAndSettle();
-    expect(find.text('Audio pro'), findsOneWidget);
-    expect(find.text('Voix du téléphone'), findsOneWidget);
-    // Défaut Audio pro : Écouter passe par l'audio pro.
+    // Plus de sélecteur Audio pro et Voix du téléphone.
+    expect(find.text('Audio pro'), findsNothing);
+    expect(find.text('Voix du téléphone'), findsNothing);
+    // Par défaut, Écouter passe par l'audio pro.
     await tester.tap(find.text('Écouter'));
     await tester.pumpAndSettle();
     expect(service.appelsAudioPro, 1);
     expect(service.ecouteVoixAppelee, isFalse);
     expect(find.text('Arrêter'), findsOneWidget);
-    // Changement de mode désactivé pendant la lecture.
     await tester.tap(find.text('Arrêter'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Voix du téléphone'));
-    await tester.pumpAndSettle();
+    // Audio pro indisponible : la voix prend le relais seule.
+    service.audioProOk = false;
     await tester.tap(find.text('Écouter'));
     await tester.pumpAndSettle();
+    expect(service.appelsAudioPro, 2);
     expect(service.ecouteVoixAppelee, isTrue);
   });
 

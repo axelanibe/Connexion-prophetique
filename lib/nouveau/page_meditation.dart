@@ -61,7 +61,13 @@ class _PageMeditationState extends State<PageMeditation> {
 
   Future<void> _ecouter() async {
     final med = _meditation;
-    final ref = BibleVerseRef(med.book, med.chapter, med.verse, '');
+    // Le texte du verset est transmis au lecteur, sinon il ne
+    // dit que « Verset N », sans lire le texte, ni la réflexion,
+    // ni la prière.
+    final texte = widget.serviceBible
+            .texteVerset('fr', med.book, med.chapter, med.verse) ??
+        '';
+    final ref = BibleVerseRef(med.book, med.chapter, med.verse, texte);
     if (_ecoute) {
       await widget.serviceBible.arreterAudio();
       if (mounted) setState(() => _ecoute = false);

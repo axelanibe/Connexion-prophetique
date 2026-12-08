@@ -622,6 +622,9 @@ const Map<String, String> _en = {
   'Audio haute qualité': 'High quality audio',
   'Audio pro': 'Pro audio',
   'Voix du téléphone': 'Phone voice',
+  // Lecteur audio, 7 déc. 2026 : indicateur de la portion
+  // tamponnée de l'audio professionnel.
+  'Tampon': 'Buffer',
   'Fin du livre': 'End of the book',
   'estimé': 'estimated',
   'Voix de l’appareil': 'Device voice',

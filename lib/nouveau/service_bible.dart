@@ -38,15 +38,23 @@ abstract class ServiceBible {
   Future<List<LittreEntry>> definir(String mot);
   Future<void> ecouterVerset(String lang, BibleVerseRef ref);
   Future<void> ecouterChapitre(String lang, int livre, int chapitre,
-      {void Function(int verset)? onVersetLu});
+      {void Function(int verset)? onVersetLu, int depuisVerset = 1});
   /// Lit le chapitre en audio professionnel quand c'est possible,
   /// sinon renvoie false pour que l'appelant passe à la voix du
   /// téléphone. onTermine est appelé à la fin du chapitre, pour
   /// enchaîner le chapitre suivant. onProgression suit la
-  /// position dans le chapitre, pour le verset estimé.
+  /// position dans le chapitre, pour le verset estimé, avec la
+  /// durée réelle dès qu'elle est connue, sinon estimée. onTampon
+  /// suit la portion tamponnée, pour l'indicateur. onTamponEpuise
+  /// est appelé quand la lecture se fige, tampon épuisé, pour
+  /// que l'appelant reprenne en voix du téléphone.
   Future<bool> ecouterChapitreAudio(String lang, int livre, int chapitre,
       {void Function()? onTermine,
-      void Function(Duration position, Duration duree)? onProgression});
+      void Function(Duration position, Duration duree)? onProgression,
+      void Function(Duration position, Duration tampon, Duration duree)?
+          onTampon,
+      void Function()? onTamponEpuise,
+      int? totalVersets});
   /// Lit des textes par la voix du téléphone, Hénoch, dont le
   /// texte est anglais dans les deux langues de l'application.
   Future<void> ecouterTextes(String lang, List<String> textes,
@@ -151,21 +159,33 @@ class ServiceBibleReel implements ServiceBible {
   @override
   Future<void> ecouterVerset(String lang, BibleVerseRef ref) async {
     await _lecteurChapitre.arreter();
+    // La voix cite le livre et le chapitre avant le texte, sinon
+    // elle ne dit que « Verset N », sans dire d'où il vient.
+    final nom = nomLivre(lang, ref.book);
     await _tts.speakVerses(
-        ['Verset ${ref.verse}. ${ref.text}'], lang);
+        ['$nom ${ref.chapter}. Verset ${ref.verse}. ${ref.text}'], lang);
   }
 
   @override
   Future<void> ecouterChapitre(String lang, int livre, int chapitre,
-      {void Function(int verset)? onVersetLu}) async {
+      {void Function(int verset)? onVersetLu, int depuisVerset = 1}) async {
     await _lecteurChapitre.arreter();
     final versets = versetsChapitre(lang, livre, chapitre);
+    if (versets.isEmpty) return;
+    final debut = depuisVerset.clamp(1, versets.length);
+    // La voix cite le livre et le chapitre avant de lire, sur le
+    // premier verset lu, puis lit le texte complet verset par
+    // verset, sans répéter.
+    final nom = nomLivre(lang, livre);
     await _tts.speakVerses(
       [
-        for (var i = 0; i < versets.length; i++)
-          'Verset ${i + 1}. ${versets[i]}'
+        for (var i = debut - 1; i < versets.length; i++)
+          i == debut - 1
+              ? '$nom $chapitre. Verset ${i + 1}. ${versets[i]}'
+              : 'Verset ${i + 1}. ${versets[i]}'
       ],
       lang,
+      debut: debut,
       onVersetLu: onVersetLu,
     );
   }
@@ -173,10 +193,18 @@ class ServiceBibleReel implements ServiceBible {
   @override
   Future<bool> ecouterChapitreAudio(String lang, int livre, int chapitre,
       {void Function()? onTermine,
-      void Function(Duration position, Duration duree)? onProgression}) async {
+      void Function(Duration position, Duration duree)? onProgression,
+      void Function(Duration position, Duration tampon, Duration duree)?
+          onTampon,
+      void Function()? onTamponEpuise,
+      int? totalVersets}) async {
     await _tts.stop();
     return _lecteurChapitre.jouer(lang, livre, chapitre,
-        onTermine: onTermine, onProgression: onProgression);
+        onTermine: onTermine,
+        onProgression: onProgression,
+        onTampon: onTampon,
+        onTamponEpuise: onTamponEpuise,
+        totalVersets: totalVersets);
   }
 
   @override
