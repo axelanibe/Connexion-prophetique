@@ -1,0 +1,108 @@
+# Construction iOS non signée CONNEXION PROPHÉTIQUE, pour App Store.
+# Préparé le 7 décembre 2026, à partir de l'AAB 1.0.2+4010, main e5a0398.
+# Déclenchement manuel seulement, aucune publication App Store, aucune soumission.
+# Ne pas pousser ce fichier sans validation d'Axel : il va dans
+# .github/workflows/flutter-ios.yml, par l'interface web GitHub,
+# comme les autres fichiers de workflow, jamais par l'outil de poussée (403 prouvé).
+# Reprend le workflow Flutter AAB Signee, mêmes étapes de restauration
+# des actifs, sauf la signature Android : ici, construction iOS sans
+# signature, --no-codesign, car la signature de distribution exige
+# l'inscription Apple Developer active, en attente le 7 décembre 2026
+# (exemption des frais cas 103036256899 sans réponse, inscription J5FCX5484T).
+# L'artefact est Runner.app non signé, pas un IPA, il ne s'installe pas
+# sur un téléphone : il sert à vérifier que le projet iOS compile.
+# Version : --build-name 1.0.2 --build-number 4010, comme l'AAB Android
+# 1.0.2+4010. Le pubspec.yaml porte 1.0.2+2005, donc sans ces deux
+# drapeaux le numéro de build serait 2005, pas 4010 : ils sont obligatoires.
+# Package : ci.connexionprophetique.app, cible iOS 15.5, iPhone et iPad.
+# Cible 15.5, pas 13.0 : mobile_scanner exige 15.5 et Firebase 15.0,
+# une construction en 13.0 échoue, même correction que pour e-System
+# Church le 7 décembre 2026, base 11d667c5, commit 9f454ca.
+# GoogleService-Info.plist est absent du dépôt le 7 décembre 2026 :
+# la construction réussit sans lui, mais la connexion Google et
+# Firebase Messaging ne marcheront pas sur iOS tant qu'Axel n'aura
+# pas créé le client OAuth iOS dans Google Cloud et téléchargé ce
+# fichier dans ios/Runner. L'étape de vérification le signale sans
+# faire échouer la construction.
+name: Flutter iOS
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-ios-no-codesign:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.27.x"
+          channel: stable
+      - name: Restaurer le logo et les binaires manquants
+        run: |
+          if [ -f assets/logo.png.b64.partaa ] && [ -f assets/logo.png.b64.partab ]; then
+            cat assets/logo.png.b64.partaa assets/logo.png.b64.partab | base64 -d > assets/logo.png
+          fi
+          python3 - << 'PY'
+          import os, struct, zlib
+          def png(path, w, h, rgba):
+              def chunk(t, data):
+                  c = struct.pack('>I', len(data)) + t + data
+                  return c + struct.pack('>I', zlib.crc32(t + data) & 0xffffffff)
+              ihdr = struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0)
+              raw = b''.join(b'\x00' + bytes(rgba) * w for _ in range(h))
+              data = b'\x89PNG\r\n\x1a\n'
+              data += chunk(b'IHDR', ihdr)
+              data += chunk(b'IDAT', zlib.compress(raw))
+              data += chunk(b'IEND', b'')
+              os.makedirs(os.path.dirname(path), exist_ok=True)
+              open(path, 'wb').write(data)
+          def missing(path):
+              return (not os.path.exists(path)) or os.path.getsize(path) < 1000
+          navy = (11, 31, 58, 255)
+          if missing('assets/logo.png'):
+              png('assets/logo.png', 512, 160, navy)
+          PY
+          # Lexiques Strong et Littré, cartes 58 et 60, 6 nov. 2026 : déclarés
+          # dans pubspec.yaml sous assets/, présents dans le dépôt sous
+          # website/assets/assets/, jamais déposés à la racine assets/.
+          # On les copie ici avant la construction, sans doublon dans le dépôt.
+          mkdir -p assets/littre
+          cp website/assets/assets/strong_hebrew.json website/assets/assets/strong_greek.json assets/
+          cp website/assets/assets/littre/*.json assets/littre/
+          ls assets/strong_hebrew.json assets/strong_greek.json assets/littre | head -35
+          # Cloche du minuteur de prière, carte 85 : déclarée dans pubspec.yaml,
+          # présente dans le dépôt sous website/assets/assets/audio/, comme
+          # les lexiques. Sans cette copie, le build n'embarquerait pas le son.
+          mkdir -p assets/audio
+          cp website/assets/assets/audio/cloche-priere.wav assets/audio/
+          ls -lh assets/audio/cloche-priere.wav
+      - name: Générer la Bible complète
+        run: python3 tools/build_bible.py
+      - name: Signaler GoogleService-Info.plist, sans faire échouer le build
+        run: |
+          if [ -f ios/Runner/GoogleService-Info.plist ]; then
+            echo "GoogleService-Info.plist présent."
+          else
+            echo "GoogleService-Info.plist absent : la construction réussit, mais la connexion Google et Firebase Messaging ne marcheront pas sur iOS tant que le fichier n'est pas dans ios/Runner."
+          fi
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter build ios --release --no-codesign --build-name 1.0.2 --build-number 4010
+      - name: Vérifier Runner.app, sans signature
+        run: |
+          set -e
+          APP=build/ios/iphoneos/Runner.app
+          test -d "$APP"
+          ls -lh "$APP"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")" = "ci.connexionprophetique.app"
+          test "$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist")" = "1.0.2"
+          test "$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist")" = "4010"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-ios-no-codesign
+          path: build/ios/iphoneos/Runner.app
+          if-no-files-found: error
