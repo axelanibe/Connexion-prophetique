@@ -332,6 +332,9 @@ class FauxServiceT18 implements ServiceT18 {
   Future<void> chargerDocuments() async {}
 
   @override
+  bool erreurDocuments = false;
+
+  @override
   Future<bool> publierDocument({
     required String titre,
     String? lien,
@@ -1103,6 +1106,7 @@ void main() {
         'Nominations',
         'Présences',
         'Attestations',
+        'Présences et attestations',
       ]) {
         expect(find.text(entree), findsNothing);
       }
@@ -1690,26 +1694,30 @@ void main() {
     }
 
     Future<void> choisirFormat(WidgetTester tester, String format) async {
-      await tester.tap(find.text('Choisir'));
-      await tester.pumpAndSettle();
-      expect(find.text('Choisir un format'), findsOneWidget);
-      // Le bouton derrière montre déjà le format courant quand
-      // on choisit une deuxième fois : plusieurs occurrences.
-      expect(find.text('Actualité texte'), findsWidgets);
-      expect(find.text('Message audio'), findsWidgets);
-      expect(find.text('Capsule vidéo'), findsWidgets);
-      expect(find.text('Événement'), findsWidgets);
-      await tester.tap(find.text(format).last);
+      // Pastilles, maquette 8 déc. 2026 : le format se
+      // choisit par pastille, plus de tiroir. Le libellé
+      // long du test se traduit en libellé court de la
+      // pastille.
+      final court = switch (format) {
+        'Message audio' => 'Audio',
+        'Capsule vidéo' => 'Vidéo',
+        'Événement' => 'Événement',
+        _ => 'Texte',
+      };
+      await tester.tap(find.text(court));
       await tester.pumpAndSettle();
     }
 
-    testWidgets('format par tiroir, pas d’onglets segmentés', (tester) async {
+    testWidgets('format par pastilles, maquette 8 déc. 2026', (tester) async {
       await ouvrirStudio(tester);
       expect(find.byType(SegmentedButton<String>), findsNothing);
-      expect(find.text('Actualité texte'), findsOneWidget);
-      expect(find.text('Choisir'), findsOneWidget);
+      expect(find.text('Texte'), findsOneWidget);
+      expect(find.text('Audio'), findsOneWidget);
+      expect(find.text('Vidéo'), findsOneWidget);
+      expect(find.text('Événement'), findsOneWidget);
+      expect(find.text('Choisir'), findsNothing);
       await choisirFormat(tester, 'Message audio');
-      expect(find.text('Message audio'), findsOneWidget);
+      await voir(tester, 'Importer audio');
     });
 
     testWidgets('audio : enregistrer, durée, orateur, champs communs, voir',
