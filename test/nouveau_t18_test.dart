@@ -885,6 +885,33 @@ class FauxServiceT18 implements ServiceT18 {
   @override
   Future<bool> retirerNoteSuivi(String suiviId, String noteId) async => true;
 
+  /// Notes par trimestre, maquette Scolarité, 9 déc. 2026.
+  List<NoteTrimestre> notesTrimestre = const [];
+  List<Map<String, dynamic>> lotsPublies = [];
+
+  @override
+  Future<List<NoteTrimestre>> chargerNotesTrimestre(
+    String suiviId, {
+    int? trimestre,
+  }) async =>
+      trimestre == null
+          ? notesTrimestre
+          : notesTrimestre.where((n) => n.trimestre == trimestre).toList();
+
+  @override
+  Future<Map<String, dynamic>?> publierNotesTrimestre(
+    String suiviId,
+    int trimestre,
+    List<Map<String, dynamic>> notes,
+  ) async {
+    lotsPublies.add({
+      'suiviId': suiviId,
+      'trimestre': trimestre,
+      'notes': notes,
+    });
+    return {'publiees': notes.length, 'moyenne_trimestre': 12.5};
+  }
+
   @override
   List<PlanningResponsable> plannings = const [];
 
