@@ -6,6 +6,7 @@
 // de la maquette, puis les entrées des lots 1 et 2 et la section
 // Membres.
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -1636,8 +1637,82 @@ class PageGererMembres extends StatefulWidget {
   State<PageGererMembres> createState() => _PageGererMembresState();
 }
 
+/// Sous-vue d'aperçu ouverte depuis la roue radiale.
+enum _ApercuMembres { cartes, csv, fiches, liste }
+
 class _PageGererMembresState extends State<PageGererMembres> {
   var _occupe = false;
+  var _charge = false;
+  final _recherche = TextEditingController();
+  var _filtre = '';
+  String? _etablissementId;
+  String? _fonction;
+  var _roueOuverte = false;
+  var _rotation = 0;
+  _ApercuMembres? _apercu;
+
+  /// Angles de l'arc, prototype : 84, 120, 156 et 192 degrés,
+  /// rayon 126, 0 degré à droite, 90 degrés en haut.
+  static const _anglesRoue = [84.0, 120.0, 156.0, 192.0];
+  static const _rayonRoue = 126.0;
+
+  /// Les 4 actions de la roue, dans l'ordre du prototype.
+  static const _actionsRoue = <(_ApercuMembres, IconData)>[
+    (_ApercuMembres.cartes, Icons.badge_outlined),
+    (_ApercuMembres.csv, Icons.file_download_outlined),
+    (_ApercuMembres.fiches, Icons.description_outlined),
+    (_ApercuMembres.liste, Icons.table_chart_outlined),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _charger();
+  }
+
+  @override
+  void dispose() {
+    _recherche.dispose();
+    super.dispose();
+  }
+
+  Future<void> _charger() async {
+    await widget.serviceT14.chargerMembresAdmin();
+    await widget.serviceT14.chargerEtablissements();
+    if (mounted) setState(() => _charge = true);
+  }
+
+  /// Membres visibles après recherche et filtres.
+  List<MembreAdmin> get _visibles {
+    final saisie = _filtre.trim().toLowerCase();
+    var tous = widget.serviceT14.membresAdmin;
+    if (_etablissementId != null) {
+      tous = tous.where((m) => m.etablissementId == _etablissementId).toList();
+    }
+    if (_fonction != null) {
+      tous = tous.where((m) => m.fonction == _fonction).toList();
+    }
+    if (saisie.isEmpty) return tous;
+    return tous
+        .where((m) =>
+            m.nomComplet.toLowerCase().contains(saisie) ||
+            m.matricule.toLowerCase().contains(saisie))
+        .toList();
+  }
+
+  bool get _filtreActif =>
+      _filtre.trim().isNotEmpty ||
+      _etablissementId != null ||
+      _fonction != null;
+
+  void _effacerFiltres() {
+    _recherche.clear();
+    setState(() {
+      _filtre = '';
+      _etablissementId = null;
+      _fonction = null;
+    });
+  }
 
   Future<void> _imprimer() async {
     setState(() => _occupe = true);
@@ -1656,13 +1731,10 @@ class _PageGererMembresState extends State<PageGererMembres> {
     await downloadBytesFile('membres.pdf', octets, 'application/pdf');
   }
 
-  /// Exporter les fiches, 9 points, point 7 : 9 colonnes,
-  /// Nom, Matricule, Téléphone, E-mail, Établissement,
-  /// Fonction, Inscrit le, Valide jusqu'au, Cotisation.
-  Future<void> _exporterFiches() async {
-    await widget.serviceT14.chargerMembresAdmin();
-    final csv = construireCsv(
-      [
+  /// En-têtes CSV, 9 colonnes, point 7 : Nom, Matricule,
+  /// Téléphone, E-mail, Établissement, Fonction, Inscrit le,
+  /// Valide jusqu'au, Cotisation.
+  List<String> get _entetesCsv => [
         tr('Nom'),
         tr('Matricule'),
         tr('Téléphone'),
@@ -1672,21 +1744,28 @@ class _PageGererMembresState extends State<PageGererMembres> {
         tr('Inscrit le'),
         tr('Valide jusqu’au'),
         tr('Cotisation'),
-      ],
-      [
-        for (final m in widget.serviceT14.membresAdmin)
-          [
-            m.nomComplet,
-            m.matricule,
-            m.telephone,
-            m.email,
-            m.etablissement,
-            m.fonction,
-            m.inscritLe,
-            m.valideJusqua,
-            m.cotisationStatut,
-          ],
-      ],
+      ];
+
+  /// Ligne CSV d'un membre, mêmes 9 colonnes que l'export.
+  List<String> _ligneCsv(MembreAdmin m) => [
+        m.nomComplet,
+        m.matricule,
+        m.telephone,
+        m.email,
+        m.etablissement,
+        m.fonction,
+        m.inscritLe,
+        m.valideJusqua,
+        m.cotisationStatut,
+      ];
+
+  /// Exporter les fiches, 9 colonnes. Le prototype exporte
+  /// les membres ciblés par la recherche et les filtres.
+  Future<void> _exporterFiches() async {
+    await widget.serviceT14.chargerMembresAdmin();
+    final csv = construireCsv(
+      _entetesCsv,
+      [for (final m in _visibles) _ligneCsv(m)],
     );
     await downloadBytesFile(
       'fiches-membres.csv',
@@ -1700,61 +1779,719 @@ class _PageGererMembresState extends State<PageGererMembres> {
     }
   }
 
+  void _basculerRoue() => setState(() => _roueOuverte = !_roueOuverte);
+
+  /// Rotation de la roue, un cran de 90 degrés à chaque toucher.
+  void _tournerRoue() => setState(() => _rotation = (_rotation + 1) % 4);
+
+  Future<void> _ouvrirApercu(_ApercuMembres apercu) async {
+    if (!_charge) await _charger();
+    if (!mounted) return;
+    setState(() {
+      _roueOuverte = false;
+      _apercu = apercu;
+    });
+  }
+
+  void _allerCartes() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PageToutesLesCartes(
+          service: widget.serviceT14,
+        ),
+      ),
+    );
+  }
+
+  void _allerFiches() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PageFichesImprimables(
+          service: widget.serviceT14,
+        ),
+      ),
+    );
+  }
+
+  void _ouvrirFiche(MembreAdmin m) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PageFicheMembreAdmin(
+          service: widget.serviceT14,
+          membreId: m.id,
+          nomInitial: m.nomComplet,
+        ),
+      ),
+    );
+  }
+
+  Member _membreDe(MembreAdmin m) => Member(
+        m.nomComplet,
+        m.matricule,
+        m.etablissement,
+        DateTime.tryParse(m.inscritLe) ?? DateTime.now(),
+        fonction: m.fonction,
+        photoData: m.photo ?? '',
+        validUntilOverride: DateTime.tryParse(m.valideJusqua),
+        telephone: m.telephone,
+        email: m.email,
+        statutAdhesion: m.statutAdhesion,
+      );
+
+  String _titreApercu(_ApercuMembres apercu) {
+    if (apercu == _ApercuMembres.csv) return 'fiches-membres.csv';
+    return _libelleAction(apercu);
+  }
+
+  String _libelleAction(_ApercuMembres apercu) {
+    switch (apercu) {
+      case _ApercuMembres.cartes:
+        return tr('Toutes les cartes');
+      case _ApercuMembres.csv:
+        return tr('Exporter les fiches');
+      case _ApercuMembres.fiches:
+        return tr('Fiches imprimables');
+      case _ApercuMembres.liste:
+        return tr('Imprimer la liste');
+    }
+  }
+
+  String _sousLibelleAction(_ApercuMembres apercu) {
+    switch (apercu) {
+      case _ApercuMembres.cartes:
+        return tr('Aperçu visuel');
+      case _ApercuMembres.csv:
+        return tr('Fichier CSV');
+      case _ApercuMembres.fiches:
+        return tr('Détails complets');
+      case _ApercuMembres.liste:
+        return tr('Tableau PDF');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final apercu = _apercu;
     return _themeBoutonsLot(
       context,
-      PageAdmin(
-        titre: tr('Gérer les membres'),
-        enfant: ListView(
-          padding: EdgeInsets.fromLTRB(
-              16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
+      LayoutBuilder(
+        builder: (context, contraintes) {
+          final largeur = contraintes.maxWidth;
+          final hauteur = contraintes.maxHeight;
+          // Centre du bouton flottant, 50 par 50,
+          // à 22 du bas et 16 de la droite, prototype.
+          final ancrageX = largeur - 16 - 25;
+          final ancrageY = hauteur - 22 - 25;
+          return Stack(
+            children: [
+              PageAdmin(
+                titre: apercu == null
+                    ? tr('Gérer les membres')
+                    : _titreApercu(apercu),
+                enfant: apercu == null
+                    ? _corpsPrincipal()
+                    : _corpsApercu(apercu),
+              ),
+              if (apercu == null) ...[
+                _voileRoue(),
+                _arcRoue(ancrageX, ancrageY),
+                _boutonRotation(ancrageX, ancrageY),
+                for (var i = 0; i < _actionsRoue.length; i++)
+                  _noeudRoue(i, ancrageX, ancrageY, largeur),
+                _boutonFlottant(),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _corpsPrincipal() {
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        12,
+        16,
+        96 + MediaQuery.paddingOf(context).bottom,
+      ),
+      children: [
+        SectionMembresAdmin(
+          service: widget.serviceT14,
+          charge: _charge,
+          recherche: _recherche,
+          etablissementId: _etablissementId,
+          fonction: _fonction,
+          visibles: _visibles,
+          filtreActif: _filtreActif,
+          onFiltreChange: (v) => setState(() => _filtre = v),
+          onEtablissementChange: (v) => setState(() => _etablissementId = v),
+          onFonctionChange: (v) => setState(() => _fonction = v),
+          onEffacerFiltres: _effacerFiltres,
+        ),
+      ],
+    );
+  }
+
+  /// Voile sombre, toucher hors de la roue la referme.
+  Widget _voileRoue() {
+    return Positioned.fill(
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 210),
+        opacity: _roueOuverte ? 1 : 0,
+        child: IgnorePointer(
+          ignoring: !_roueOuverte,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _roueOuverte = false),
+            child: Container(
+              color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.55),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Arc pointillé or de la roue, rayon 126 du prototype.
+  Widget _arcRoue(double ancrageX, double ancrageY) {
+    return Positioned(
+      left: ancrageX - _rayonRoue,
+      top: ancrageY - _rayonRoue,
+      width: _rayonRoue * 2,
+      height: _rayonRoue * 2,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 190),
+        opacity: _roueOuverte ? 1 : 0,
+        child: IgnorePointer(
+          child: CustomPaint(painter: _PeintreArcRoue()),
+        ),
+      ),
+    );
+  }
+
+  /// Bouton central de rotation, au milieu du rayon.
+  Widget _boutonRotation(double ancrageX, double ancrageY) {
+    final angle = 138 * math.pi / 180;
+    final centreX = ancrageX + 60 * math.cos(angle);
+    final centreY = ancrageY - 60 * math.sin(angle);
+    return AnimatedPositioned(
+      duration: const Duration(milliseconds: 240),
+      left: centreX - 18,
+      top: centreY - 18,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 180),
+        opacity: _roueOuverte ? 1 : 0,
+        child: IgnorePointer(
+          ignoring: !_roueOuverte,
+          child: Material(
+            color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.95),
+            shape: CircleBorder(
+              side: BorderSide(
+                color: PaletteNouvelle.or.withValues(alpha: 0.8),
+              ),
+            ),
+            elevation: 6,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: _tournerRoue,
+              child: SizedBox(
+                width: 36,
+                height: 36,
+                child: AnimatedRotation(
+                  turns: _rotation * 0.25,
+                  duration: const Duration(milliseconds: 300),
+                  child: const Icon(
+                    Icons.refresh,
+                    size: 16,
+                    color: PaletteNouvelle.or,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Un nœud de la roue, pastille à gauche et cercle à droite.
+  /// Le cercle touche l'arc par son bord droit, la pastille
+  /// s'étend vers la gauche, comme dans le prototype.
+  Widget _noeudRoue(int index, double ancrageX, double ancrageY,
+      double largeur) {
+    final (apercu, icone) = _actionsRoue[index];
+    final emplacement = (index + _rotation) % 4;
+    final angle = _anglesRoue[emplacement] * math.pi / 180;
+    final centreX =
+        _roueOuverte ? ancrageX + _rayonRoue * math.cos(angle) : ancrageX;
+    final centreY =
+        _roueOuverte ? ancrageY - _rayonRoue * math.sin(angle) : ancrageY;
+    return AnimatedPositioned(
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOutCubic,
+      right: largeur - centreX - 20,
+      top: centreY - 20,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 180),
+        opacity: _roueOuverte ? 1 : 0,
+        child: IgnorePointer(
+          ignoring: !_roueOuverte,
+          child: AnimatedScale(
+            duration: const Duration(milliseconds: 250),
+            scale: _roueOuverte ? 1 : 0.25,
+            child: GestureDetector(
+              onTap: () => _ouvrirApercu(apercu),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.95),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: PaletteNouvelle.or.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _libelleAction(apercu),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          _sousLibelleAction(apercu),
+                          style: const TextStyle(
+                            color: PaletteNouvelle.or,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: PaletteNouvelle.bleuNuit,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: PaletteNouvelle.or,
+                        width: 1.5,
+                      ),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Colors.black26,
+                          blurRadius: 10,
+                          offset: Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Icon(
+                      icone,
+                      size: 18,
+                      color: PaletteNouvelle.or,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Bouton flottant bleu nuit à bordure or, en bas à droite.
+  /// Point vert au repos, compteur or quand un filtre est actif.
+  Widget _boutonFlottant() {
+    final filtreActif = _filtreActif;
+    final compteur = _visibles.length;
+    return Positioned(
+      right: 16,
+      bottom: 22,
+      child: SizedBox(
+        width: 50,
+        height: 50,
+        child: Stack(
+          clipBehavior: Clip.none,
           children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.end,
-              children: [
-                // 6 déc. 2026 : les quatre boutons vivent ici,
-                // tous en bleu nuit à écriture blanche.
-                // FilledButton prend le bleu nuit du thème.
-                FilledButton.icon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => PageToutesLesCartes(
-                        service: widget.serviceT14,
+            Material(
+              color: PaletteNouvelle.bleuNuit,
+              shape: CircleBorder(
+                side: BorderSide(
+                  color: PaletteNouvelle.or.withValues(alpha: 0.8),
+                  width: 2,
+                ),
+              ),
+              elevation: 8,
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: _basculerRoue,
+                child: Center(
+                  child: AnimatedRotation(
+                    turns: _roueOuverte ? 0.125 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: _iconeRoue(),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: -1,
+              right: -1,
+              child: filtreActif
+                  ? Container(
+                      constraints: const BoxConstraints(
+                        minWidth: 16,
+                        minHeight: 16,
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      decoration: BoxDecoration(
+                        color: PaletteNouvelle.or,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.white, width: 2),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        '$compteur',
+                        style: const TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w800,
+                          color: PaletteNouvelle.bleuNuit,
+                        ),
+                      ),
+                    )
+                  : Container(
+                      width: 13,
+                      height: 13,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF10B981),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2),
                       ),
                     ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Icône de la roue, 4 points autour d'un anneau central.
+  Widget _iconeRoue() {
+    const point = PaletteNouvelle.or;
+    return SizedBox(
+      width: 22,
+      height: 22,
+      child: Stack(
+        children: [
+          Positioned(
+            left: 6.5,
+            top: 6.5,
+            child: Container(
+              width: 9,
+              height: 9,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: point, width: 2),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 9.25,
+            top: 0,
+            child: Container(
+              width: 3.5,
+              height: 3.5,
+              decoration: const BoxDecoration(
+                color: point,
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+          Positioned(
+            left: 18.5,
+            top: 9.25,
+            child: Container(
+              width: 3.5,
+              height: 3.5,
+              decoration: const BoxDecoration(
+                color: point,
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+          Positioned(
+            left: 9.25,
+            top: 18.5,
+            child: Container(
+              width: 3.5,
+              height: 3.5,
+              decoration: const BoxDecoration(
+                color: point,
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            top: 9.25,
+            child: Container(
+              width: 3.5,
+              height: 3.5,
+              decoration: const BoxDecoration(
+                color: point,
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Sous-vue d'aperçu, retour et action principale en haut.
+  Widget _corpsApercu(_ApercuMembres apercu) {
+    final visibles = _visibles;
+    final String sousTitre;
+    final IconData actionIcone;
+    final VoidCallback? action;
+    switch (apercu) {
+      case _ApercuMembres.cartes:
+        sousTitre = '${visibles.length} ${tr('carte(s) officielle(s)')}';
+        actionIcone = Icons.badge_outlined;
+        action = _allerCartes;
+      case _ApercuMembres.csv:
+        sousTitre = '${visibles.length} ${tr('ligne(s) exportée(s)')}';
+        actionIcone = Icons.file_download_outlined;
+        action = _exporterFiches;
+      case _ApercuMembres.fiches:
+        sousTitre = '${visibles.length} ${tr('fiche(s) détaillée(s)')}';
+        actionIcone = Icons.print_outlined;
+        action = _allerFiches;
+      case _ApercuMembres.liste:
+        sousTitre =
+            '${tr('Tableau PDF')} • ${visibles.length} ${tr('ligne(s)')}';
+        actionIcone = Icons.print_outlined;
+        action = _occupe ? null : _imprimer;
+    }
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        12,
+        16,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
+      children: [
+        Row(
+          children: [
+            IconButton(
+              onPressed: () => setState(() => _apercu = null),
+              icon: Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: CouleursTheme.ligne(context),
                   ),
-                  icon: const Icon(Icons.badge_outlined),
-                  label: Text(tr('Toutes les cartes')),
                 ),
-                FilledButton.icon(
-                  onPressed: _exporterFiches,
-                  icon: const Icon(Icons.file_download_outlined),
-                  label: Text(tr('Exporter les fiches')),
+                child: const Icon(Icons.chevron_left, size: 22),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                sousTitre,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: CouleursTheme.doux(context),
                 ),
-                FilledButton.icon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => PageFichesImprimables(
-                        service: widget.serviceT14,
-                      ),
-                    ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.icon(
+              onPressed: action,
+              icon: Icon(actionIcone),
+              label: Text(_libelleAction(apercu)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (visibles.isEmpty)
+          _Vide(tr('Aucun membre trouvé.'))
+        else if (apercu == _ApercuMembres.cartes)
+          for (final m in visibles)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: InkWell(
+                onTap: () => _ouvrirFiche(m),
+                child: CartePremium(membre: _membreDe(m)),
+              ),
+            )
+        else if (apercu == _ApercuMembres.csv)
+          _tableauCsv(visibles)
+        else if (apercu == _ApercuMembres.fiches)
+          for (final m in visibles) _blocFiche(m)
+        else
+          _tableauListe(visibles),
+      ],
+    );
+  }
+
+  /// Aperçu CSV, mêmes 9 colonnes et mêmes lignes que l'export.
+  /// Le vrai fichier utilise la virgule, pas le point-virgule.
+  Widget _tableauCsv(List<MembreAdmin> visibles) {
+    return Card(
+      color: CouleursTheme.carte(context),
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            child: Text(
+              tr('Aperçu tableur CSV'),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: CouleursTheme.doux(context),
+              ),
+            ),
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              headingRowColor:
+                  WidgetStateProperty.all(PaletteNouvelle.bleuNuit),
+              headingTextStyle: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+                fontSize: 12,
+              ),
+              dataTextStyle: const TextStyle(fontSize: 12),
+              columns: [
+                for (final h in _entetesCsv) DataColumn(label: Text(h)),
+              ],
+              rows: [
+                for (final m in visibles)
+                  DataRow(
+                    cells: [
+                      for (final v in _ligneCsv(m)) DataCell(Text(v)),
+                    ],
                   ),
-                  icon: const Icon(Icons.print_outlined),
-                  label: Text(tr('Fiches imprimables')),
-                ),
-                FilledButton.icon(
-                  onPressed: _occupe ? null : _imprimer,
-                  icon: const Icon(Icons.print_outlined),
-                  label:
-                      Text(_occupe ? 'Impression…' : tr('Imprimer la liste')),
-                ),
               ],
             ),
-            const SizedBox(height: 12),
-            SectionMembresAdmin(service: widget.serviceT14),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Aperçu du tableau PDF, Nom, Matricule, Fonction, Rôle,
+  /// Établissement, comme dans le prototype, avec le rôle
+  /// réel du compte, jamais inventé.
+  Widget _tableauListe(List<MembreAdmin> visibles) {
+    return Card(
+      color: CouleursTheme.carte(context),
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: DataTable(
+          headingRowColor:
+              WidgetStateProperty.all(PaletteNouvelle.bleuNuit),
+          headingTextStyle: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w700,
+            fontSize: 12,
+          ),
+          dataTextStyle: const TextStyle(fontSize: 12),
+          columns: [
+            DataColumn(label: Text(tr('Nom'))),
+            DataColumn(label: Text(tr('Matricule'))),
+            DataColumn(label: Text(tr('Fonction'))),
+            DataColumn(label: Text(tr('Rôle'))),
+            DataColumn(label: Text(tr('Établissement'))),
+          ],
+          rows: [
+            for (final m in visibles)
+              DataRow(
+                cells: [
+                  DataCell(Text(m.nomComplet)),
+                  DataCell(Text(m.matricule)),
+                  DataCell(Text(m.fonction)),
+                  DataCell(Text(m.roleCompte)),
+                  DataCell(Text(m.etablissement)),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Une fiche imprimable, mêmes champs que le document HTML.
+  Widget _blocFiche(MembreAdmin m) {
+    return Card(
+      color: CouleursTheme.carte(context),
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              m.nomComplet,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: CouleursTheme.encre(context),
+              ),
+            ),
+            const SizedBox(height: 6),
+            for (final (libelle, valeur) in [
+              (tr('Matricule'), m.matricule),
+              (tr('Établissement'), m.etablissement),
+              (tr('Fonction'), m.fonction),
+              (tr('Téléphone'), m.telephone),
+              (tr('E-mail'), m.email),
+              (tr('Inscrit le'), m.inscritLe),
+              (tr('Valide jusqu’au'), m.valideJusqua),
+              (tr('Cotisation'), m.libelleCotisation),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: '$libelle : ',
+                        style: TextStyle(
+                          color: CouleursTheme.doux(context),
+                        ),
+                      ),
+                      TextSpan(text: valeur),
+                    ],
+                  ),
+                  style: const TextStyle(fontSize: 13),
+                ),
+              ),
           ],
         ),
       ),
@@ -1762,73 +2499,81 @@ class _PageGererMembresState extends State<PageGererMembres> {
   }
 }
 
-/// Liste des membres pour le Bureau, avec recherche, fiche
-/// et l'adhésion.
-class SectionMembresAdmin extends StatefulWidget {
-  const SectionMembresAdmin({super.key, required this.service});
-  final ServiceT14 service;
+/// Cercle pointillé or de la roue, rayon 126 du prototype.
+class _PeintreArcRoue extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centre = Offset(size.width / 2, size.height / 2);
+    final rayon = size.width / 2;
+    canvas.drawCircle(
+      centre,
+      rayon,
+      Paint()..color = PaletteNouvelle.bleuNuit.withValues(alpha: 0.08),
+    );
+    final trait = Paint()
+      ..color = PaletteNouvelle.or.withValues(alpha: 0.55)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    for (var angle = 0.0; angle < 360; angle += 12) {
+      canvas.drawArc(
+        Rect.fromCircle(center: centre, radius: rayon),
+        angle * math.pi / 180,
+        6 * math.pi / 180,
+        false,
+        trait,
+      );
+    }
+  }
 
   @override
-  State<SectionMembresAdmin> createState() => _SectionMembresAdminState();
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-class _SectionMembresAdminState extends State<SectionMembresAdmin> {
-  var _charge = false;
-  final _recherche = TextEditingController();
-  var _filtre = '';
-  String? _etablissementId;
-  String? _fonction;
-
-  @override
-  void initState() {
-    super.initState();
-    _charger();
-  }
-
-  @override
-  void dispose() {
-    _recherche.dispose();
-    super.dispose();
-  }
-
-  Future<void> _charger() async {
-    await widget.service.chargerMembresAdmin();
-    await widget.service.chargerEtablissements();
-    if (mounted) setState(() => _charge = true);
-  }
-
-  List<MembreAdmin> get _visibles {
-    final saisie = _filtre.trim().toLowerCase();
-    var tous = widget.service.membresAdmin;
-    if (_etablissementId != null) {
-      tous = tous.where((m) => m.etablissementId == _etablissementId).toList();
-    }
-    if (_fonction != null) {
-      tous = tous.where((m) => m.fonction == _fonction).toList();
-    }
-    if (saisie.isEmpty) return tous;
-    return tous
-        .where((m) =>
-            m.nomComplet.toLowerCase().contains(saisie) ||
-            m.matricule.toLowerCase().contains(saisie))
-        .toList();
-  }
+/// Liste des membres pour le Bureau, avec recherche, fiche
+/// et l'adhésion. La recherche et les filtres vivent dans
+/// PageGererMembres, pour la barre de filtre actif, le
+/// compteur du bouton radial et les aperçus.
+class SectionMembresAdmin extends StatelessWidget {
+  const SectionMembresAdmin({
+    super.key,
+    required this.service,
+    required this.charge,
+    required this.recherche,
+    required this.etablissementId,
+    required this.fonction,
+    required this.visibles,
+    required this.filtreActif,
+    required this.onFiltreChange,
+    required this.onEtablissementChange,
+    required this.onFonctionChange,
+    required this.onEffacerFiltres,
+  });
+  final ServiceT14 service;
+  final bool charge;
+  final TextEditingController recherche;
+  final String? etablissementId;
+  final String? fonction;
+  final List<MembreAdmin> visibles;
+  final bool filtreActif;
+  final ValueChanged<String> onFiltreChange;
+  final ValueChanged<String?> onEtablissementChange;
+  final ValueChanged<String?> onFonctionChange;
+  final VoidCallback onEffacerFiltres;
 
   @override
   Widget build(BuildContext context) {
-    if (!_charge) {
+    if (!charge) {
       return Card(
         color: Colors.white,
         margin: EdgeInsets.zero,
         child: ListTile(title: Text(tr('Chargement des membres…'))),
       );
     }
-    if (!widget.service.accesAdminMembres) {
+    if (!service.accesAdminMembres) {
       return _Vide(tr('La liste des membres n’est pas accessible.'));
     }
-    final visibles = _visibles;
     final fonctions = <String>{
-      for (final m in widget.service.membresAdmin)
+      for (final m in service.membresAdmin)
         if (m.fonction.isNotEmpty) m.fonction,
     }.toList()
       ..sort();
@@ -1836,7 +2581,7 @@ class _SectionMembresAdminState extends State<SectionMembresAdmin> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         TextField(
-          controller: _recherche,
+          controller: recherche,
           decoration: InputDecoration(
             hintText: tr('Nom ou matricule du membre…'),
             filled: true,
@@ -1847,14 +2592,14 @@ class _SectionMembresAdminState extends State<SectionMembresAdmin> {
             ),
             suffixIcon: const Icon(Icons.search),
           ),
-          onChanged: (v) => setState(() => _filtre = v),
+          onChanged: onFiltreChange,
         ),
         const SizedBox(height: 8),
         Row(
           children: [
             Expanded(
               child: DropdownButtonFormField<String>(
-                value: _etablissementId,
+                value: etablissementId,
                 decoration: InputDecoration(
                   labelText: tr('Établissement'),
                   border: OutlineInputBorder(),
@@ -1866,16 +2611,16 @@ class _SectionMembresAdminState extends State<SectionMembresAdmin> {
                     value: null,
                     child: Text(tr('Tous')),
                   ),
-                  for (final e in widget.service.etablissements)
+                  for (final e in service.etablissements)
                     DropdownMenuItem(value: e.id, child: Text(e.nom)),
                 ],
-                onChanged: (v) => setState(() => _etablissementId = v),
+                onChanged: onEtablissementChange,
               ),
             ),
             const SizedBox(width: 8),
             Expanded(
               child: DropdownButtonFormField<String>(
-                value: _fonction,
+                value: fonction,
                 decoration: InputDecoration(
                   labelText: tr('Fonction'),
                   border: OutlineInputBorder(),
@@ -1890,12 +2635,57 @@ class _SectionMembresAdminState extends State<SectionMembresAdmin> {
                   for (final f in fonctions)
                     DropdownMenuItem(value: f, child: Text(tr(f))),
                 ],
-                onChanged: (v) => setState(() => _fonction = v),
+                onChanged: onFonctionChange,
               ),
             ),
           ],
         ),
         const SizedBox(height: 8),
+        if (filtreActif)
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 6,
+            ),
+            decoration: BoxDecoration(
+              color: CouleursTheme.fondDoux(context),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: PaletteNouvelle.or.withValues(alpha: 0.4),
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${tr('Filtre actif :')} ${visibles.length} '
+                    '${tr('membre(s) ciblé(s)')}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: CouleursTheme.encre(context),
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: onEffacerFiltres,
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: Text(
+                    tr('Effacer'),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (filtreActif) const SizedBox(height: 8),
         if (visibles.isEmpty)
           _Vide(tr('Aucun membre trouvé.'))
         else
@@ -1916,7 +2706,7 @@ class _SectionMembresAdminState extends State<SectionMembresAdmin> {
                   Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => PageFicheMembreAdmin(
-                        service: widget.service,
+                        service: service,
                         membreId: m.id,
                         nomInitial: m.nomComplet,
                       ),

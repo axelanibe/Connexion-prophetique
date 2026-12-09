@@ -85,16 +85,47 @@ class _PageDocumentsState extends State<PageDocuments> {
 
   @override
   Widget build(BuildContext context) {
-    final s = widget.service;
     if (!_charge) {
       return const Center(child: CircularProgressIndicator());
     }
+    return DefaultTabController(
+      length: 3,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: _ongletsPilule(
+              context: context,
+              onglets: [
+                Tab(text: tr('Carte')),
+                Tab(text: tr('Attestations')),
+                Tab(text: tr('Documents')),
+              ],
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              children: [
+                _ongletCarte(),
+                _ongletAttestations(),
+                _ongletDocuments(),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  ListView _ongletCarte() {
     return ListView(
-      padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(
+          16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
       children: [
         _TitreSection(tr('Ma carte de membre')),
         Card(
-          color: Colors.white,
+          color: CouleursTheme.carte(context),
           margin: EdgeInsets.zero,
           child: ListTile(
             leading: const Icon(Icons.badge_outlined,
@@ -104,14 +135,23 @@ class _PageDocumentsState extends State<PageDocuments> {
             onTap: widget.onVoirCarte,
           ),
         ),
-        const SizedBox(height: 16),
+      ],
+    );
+  }
+
+  ListView _ongletAttestations() {
+    final s = widget.service;
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+          16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
+      children: [
         _TitreSection(tr('Mes certificats et attestations')),
         if (s.attestations.isEmpty)
           _Vide(tr('Aucun certificat pour le moment.'))
         else
           for (final a in s.attestations)
             Card(
-              color: Colors.white,
+              color: CouleursTheme.carte(context),
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
                 leading: const Icon(Icons.description_outlined,
@@ -133,14 +173,23 @@ class _PageDocumentsState extends State<PageDocuments> {
                       ),
               ),
             ),
-        const SizedBox(height: 16),
+      ],
+    );
+  }
+
+  ListView _ongletDocuments() {
+    final s = widget.service;
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+          16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
+      children: [
         _TitreSection(tr('Documents de la structure')),
         if (s.documents.isEmpty)
           _Vide(tr('Aucun document pour le moment.'))
         else
           for (final d in s.documents)
             Card(
-              color: Colors.white,
+              color: CouleursTheme.carte(context),
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
                 leading: const Icon(Icons.folder_outlined,
@@ -186,9 +235,50 @@ class _Vide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       margin: EdgeInsets.zero,
       child: ListTile(title: Text(texte)),
     );
   }
+}
+
+/// Onglets en pilules, même modèle que PageCampAdmin.
+/// Conteneur en couleur carte du thème, actif fond or à
+/// texte blanc, libellé non sélectionné en couleur douce.
+Widget _ongletsPilule({
+  required BuildContext context,
+  required List<Tab> onglets,
+  TabController? controleur,
+  Color? couleurActive,
+  double rayonIndicateur = 999,
+}) {
+  return Container(
+    decoration: BoxDecoration(
+      color: CouleursTheme.carte(context),
+      border: Border.all(color: CouleursTheme.ligne(context)),
+      borderRadius: BorderRadius.circular(16),
+    ),
+    padding: const EdgeInsets.all(5),
+    child: TabBar(
+      controller: controleur,
+      dividerColor: Colors.transparent,
+      indicator: BoxDecoration(
+        color: couleurActive ?? CouleursTheme.orIcone(context),
+        borderRadius: BorderRadius.circular(rayonIndicateur),
+      ),
+      indicatorSize: TabBarIndicatorSize.tab,
+      labelColor: Colors.white,
+      unselectedLabelColor: CouleursTheme.doux(context),
+      labelStyle: const TextStyle(
+        fontSize: 12.5,
+        fontWeight: FontWeight.w600,
+      ),
+      unselectedLabelStyle: const TextStyle(
+        fontSize: 12.5,
+        fontWeight: FontWeight.w600,
+      ),
+      labelPadding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+      tabs: onglets,
+    ),
+  );
 }

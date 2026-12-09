@@ -3,6 +3,14 @@
 // structure. Les routes existent déjà côté serveur, la page ne
 // fait que les brancher. Le serveur refuse la lecture à qui
 // n'est ni inscrit, ni parent validé, ni administrateur.
+//
+// Maquette du camp, 8 déc. 2026 : tableau 7 jours dimanche à
+// samedi, 14 plages, 8 catégories aux couleurs de la maquette,
+// panneau des orateurs, modale de cellule et modale de gestion
+// des intervenants. Les intervenants n'existent pas côté
+// serveur : ni table, ni route, ni champ sur le créneau. Ils
+// vivent dans l'état local de cette page, le temps de la
+// visite, et leurs assignations avec eux.
 import 'package:flutter/material.dart';
 
 import '../api.dart';
@@ -48,6 +56,17 @@ void _dire(BuildContext context, String texte) {
   );
 }
 
+/// Libération différée d'un contrôleur de modale : la
+/// fermeture anime encore la modale, et le champ écoute son
+/// contrôleur pendant l'animation. Le libérer tout de suite
+/// déclenche une erreur de contrôleur libéré.
+void _libererControleur(TextEditingController controleur) {
+  Future<void>.delayed(
+    const Duration(milliseconds: 350),
+    controleur.dispose,
+  );
+}
+
 Future<bool> _confirmer(
   BuildContext context,
   String titre,
@@ -78,58 +97,2489 @@ bool _heureValide(String s) => RegExp(r'^([01]\d|2[0-3]):[0-5]\d$').hasMatch(s);
 bool _jourValide(String s) =>
     RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(s) && DateTime.tryParse(s) != null;
 
-/// Entrées groupées par jour, jour en titre, créneaux triés par
-/// heure. La même liste sert à la lecture et à la gestion.
-class ListeChronogramme extends StatelessWidget {
-  const ListeChronogramme({
+/// Palette de la maquette du camp fournie par Axel.
+abstract final class CouleursCamp {
+  static const royal = Color(0xFF2A0059);
+  static const aubergine = Color(0xFF190036);
+  static const prune = Color(0xFF3C096C);
+  static const or = Color(0xFFE8B820);
+  static const ambre = Color(0xFFF5D042);
+  static const fondClair = Color(0xFFFAF8FC);
+  static const fondSombre = Color(0xFF14002B);
+  static const carteSombre = Color(0xFF1E063B);
+}
+
+/// Une catégorie de la maquette, avec ses couleurs en clair et
+/// en sombre : bordure gauche, pastille et fond de cellule.
+class CategorieCamp {
+  const CategorieCamp({
+    required this.cle,
+    required this.libelle,
+    required this.bordureClair,
+    required this.bordureSombre,
+    required this.pastilleFondClair,
+    required this.pastilleTexteClair,
+    required this.pastilleFondSombre,
+    required this.pastilleTexteSombre,
+    required this.fondClair,
+    required this.fondSombre,
+  });
+  final String cle;
+  final String libelle;
+  final Color bordureClair;
+  final Color bordureSombre;
+  final Color pastilleFondClair;
+  final Color pastilleTexteClair;
+  final Color pastilleFondSombre;
+  final Color pastilleTexteSombre;
+  final Color fondClair;
+  final Color fondSombre;
+
+  Color bordure(BuildContext context) =>
+      CouleursTheme.estSombre(context) ? bordureSombre : bordureClair;
+  Color pastilleFond(BuildContext context) => CouleursTheme.estSombre(context)
+      ? pastilleFondSombre
+      : pastilleFondClair;
+  Color pastilleTexte(BuildContext context) =>
+      CouleursTheme.estSombre(context)
+          ? pastilleTexteSombre
+          : pastilleTexteClair;
+  Color fond(BuildContext context) =>
+      CouleursTheme.estSombre(context) ? fondSombre : fondClair;
+}
+
+/// Les 8 catégories de la maquette, dans son ordre. Les hex
+/// Tailwind sont convertis en hex standard.
+const List<CategorieCamp> categoriesCamp = [
+  CategorieCamp(
+    cle: 'teaching',
+    libelle: 'Enseignement',
+    bordureClair: Color(0xFF2A0059),
+    bordureSombre: Color(0xFFE8B820),
+    pastilleFondClair: Color(0xFF2A0059),
+    pastilleTexteClair: Colors.white,
+    pastilleFondSombre: Color(0xFFE8B820),
+    pastilleTexteSombre: Color(0xFF190036),
+    fondClair: Color(0xFFFAF5FF),
+    fondSombre: Color(0xFF3B0764),
+  ),
+  CategorieCamp(
+    cle: 'workshop',
+    libelle: 'Atelier',
+    bordureClair: Color(0xFFE8B820),
+    bordureSombre: Color(0xFFE8B820),
+    pastilleFondClair: Color(0xFFE8B820),
+    pastilleTexteClair: Color(0xFF190036),
+    pastilleFondSombre: Color(0xFFE8B820),
+    pastilleTexteSombre: Color(0xFF190036),
+    fondClair: Color(0xFFFFFBEB),
+    fondSombre: Color(0xFF451A03),
+  ),
+  CategorieCamp(
+    cle: 'prayer',
+    libelle: 'Prière',
+    bordureClair: Color(0xFF4F46E5),
+    bordureSombre: Color(0xFF818CF8),
+    pastilleFondClair: Color(0xFF4338CA),
+    pastilleTexteClair: Colors.white,
+    pastilleFondSombre: Color(0xFF818CF8),
+    pastilleTexteSombre: Color(0xFF1E1B4B),
+    fondClair: Color(0xFFEEF2FF),
+    fondSombre: Color(0xFF1E1B4B),
+  ),
+  CategorieCamp(
+    cle: 'worship',
+    libelle: 'Culte / Soirée',
+    bordureClair: Color(0xFF3C096C),
+    bordureSombre: Color(0xFFF5D042),
+    pastilleFondClair: Color(0xFF3C096C),
+    pastilleTexteClair: Color(0xFFF5D042),
+    pastilleFondSombre: Color(0xFF3C096C),
+    pastilleTexteSombre: Color(0xFFF5D042),
+    fondClair: Color(0xFFFDF4FF),
+    fondSombre: Color(0xFF4A044E),
+  ),
+  CategorieCamp(
+    cle: 'outreach',
+    libelle: 'Évangélisation',
+    bordureClair: Color(0xFF059669),
+    bordureSombre: Color(0xFF34D399),
+    pastilleFondClair: Color(0xFF047857),
+    pastilleTexteClair: Colors.white,
+    pastilleFondSombre: Color(0xFF34D399),
+    pastilleTexteSombre: Color(0xFF022C22),
+    fondClair: Color(0xFFECFDF5),
+    fondSombre: Color(0xFF022C22),
+  ),
+  CategorieCamp(
+    cle: 'activity',
+    libelle: 'Activité',
+    bordureClair: Color(0xFF0284C7),
+    bordureSombre: Color(0xFF38BDF8),
+    pastilleFondClair: Color(0xFF0369A1),
+    pastilleTexteClair: Colors.white,
+    pastilleFondSombre: Color(0xFF38BDF8),
+    pastilleTexteSombre: Color(0xFF082F49),
+    fondClair: Color(0xFFF0F9FF),
+    fondSombre: Color(0xFF082F49),
+  ),
+  CategorieCamp(
+    cle: 'meal_rest',
+    libelle: 'Repas / Repos',
+    bordureClair: Color(0xFFFB923C),
+    bordureSombre: Color(0xFFFB923C),
+    pastilleFondClair: Color(0xFFFED7AA),
+    pastilleTexteClair: Color(0xFF431407),
+    pastilleFondSombre: Color(0xCC7C2D12),
+    pastilleTexteSombre: Color(0xFFFFEDD5),
+    fondClair: Color(0xFFFFF7ED),
+    fondSombre: Color(0xFF431407),
+  ),
+  CategorieCamp(
+    cle: 'daily',
+    libelle: 'Quotidien',
+    bordureClair: Color(0xFF94A3B8),
+    bordureSombre: Color(0xFF94A3B8),
+    pastilleFondClair: Color(0xFFE2E8F0),
+    pastilleTexteClair: Color(0xFF1E293B),
+    pastilleFondSombre: Color(0xFF334155),
+    pastilleTexteSombre: Color(0xFFF1F5F9),
+    fondClair: Color(0xFFF8FAFC),
+    fondSombre: Color(0xFF0F172A),
+  ),
+];
+
+String _sansAccents(String s) {
+  const accents = {
+    'à': 'a',
+    'â': 'a',
+    'ä': 'a',
+    'é': 'e',
+    'è': 'e',
+    'ê': 'e',
+    'ë': 'e',
+    'î': 'i',
+    'ï': 'i',
+    'ô': 'o',
+    'ö': 'o',
+    'ù': 'u',
+    'û': 'u',
+    'ü': 'u',
+    'ç': 'c',
+  };
+  final tampon = StringBuffer();
+  for (final c in s.split('')) {
+    tampon.write(accents[c] ?? c);
+  }
+  return tampon.toString();
+}
+
+/// Catégorie de la maquette pour un type servi. Le serveur
+/// sert des types en texte libre, la maquette range chaque
+/// type dans l'une de ses 8 catégories. Partage va vers
+/// Prière, comme À cœur ouvert dans la maquette. Un type
+/// inconnu va vers Quotidien, jamais vers une couleur au
+/// hasard.
+CategorieCamp categorieDeType(String type) {
+  const parNom = {
+    'enseignement': 'teaching',
+    'atelier': 'workshop',
+    'priere': 'prayer',
+    'partage': 'prayer',
+    'culte': 'worship',
+    'soiree': 'worship',
+    'culte / soiree': 'worship',
+    'evangelisation': 'outreach',
+    'activite': 'activity',
+    'repas': 'meal_rest',
+    'repos': 'meal_rest',
+    'repas / repos': 'meal_rest',
+    'vie quotidienne': 'daily',
+    'quotidien': 'daily',
+  };
+  final cle = parNom[_sansAccents(type.trim().toLowerCase())] ?? 'daily';
+  return categoriesCamp.firstWhere((c) => c.cle == cle);
+}
+
+/// Intervenants, état local seulement : le serveur ne peut
+/// pas les persister aujourd'hui, voir l'en-tête du fichier.
+const List<String> rolesIntervenant = [
+  'Pasteur',
+  'Prophète',
+  'Orateur invité',
+  'Responsable',
+  'PCO',
+  'Intervenant',
+];
+
+class CouleurBadgeIntervenant {
+  const CouleurBadgeIntervenant({
+    required this.cle,
+    required this.libelle,
+    required this.couleur,
+    required this.avatarFond,
+    required this.avatarTexte,
+  });
+  final String cle;
+  final String libelle;
+  final Color couleur;
+  final Color avatarFond;
+  final Color avatarTexte;
+}
+
+/// Les 6 couleurs de badge de la maquette, dans son ordre.
+const List<CouleurBadgeIntervenant> couleursBadgeIntervenant = [
+  CouleurBadgeIntervenant(
+    cle: 'royal',
+    libelle: 'Violet Royal',
+    couleur: Color(0xFF2A0059),
+    avatarFond: Color(0xFF2A0059),
+    avatarTexte: Color(0xFFF5D042),
+  ),
+  CouleurBadgeIntervenant(
+    cle: 'or',
+    libelle: 'Or Prophétique',
+    couleur: Color(0xFFE8B820),
+    avatarFond: Color(0xFFE8B820),
+    avatarTexte: Color(0xFF190036),
+  ),
+  CouleurBadgeIntervenant(
+    cle: 'emeraude',
+    libelle: 'Émeraude',
+    couleur: Color(0xFF059669),
+    avatarFond: Color(0xFF059669),
+    avatarTexte: Colors.white,
+  ),
+  CouleurBadgeIntervenant(
+    cle: 'indigo',
+    libelle: 'Indigo Profond',
+    couleur: Color(0xFF4F46E5),
+    avatarFond: Color(0xFF4F46E5),
+    avatarTexte: Colors.white,
+  ),
+  CouleurBadgeIntervenant(
+    cle: 'rubis',
+    libelle: 'Rubis',
+    couleur: Color(0xFFE11D48),
+    avatarFond: Color(0xFFE11D48),
+    avatarTexte: Colors.white,
+  ),
+  CouleurBadgeIntervenant(
+    cle: 'azur',
+    libelle: 'Azur',
+    couleur: Color(0xFF0284C7),
+    avatarFond: Color(0xFF0284C7),
+    avatarTexte: Colors.white,
+  ),
+];
+
+CouleurBadgeIntervenant couleurBadgeDe(String cle) =>
+    couleursBadgeIntervenant.firstWhere(
+      (c) => c.cle == cle,
+      orElse: () => couleursBadgeIntervenant.first,
+    );
+
+class IntervenantCamp {
+  const IntervenantCamp({
+    required this.id,
+    required this.nom,
+    required this.role,
+    required this.couleur,
+  });
+  final String id;
+  final String nom;
+  final String role;
+  final String couleur;
+}
+
+/// Couleurs de la pastille d'un intervenant, selon sa couleur
+/// de badge et le thème, maquette.
+({Color fond, Color texte}) couleursPastilleBadge(
+  BuildContext context,
+  String cle,
+) {
+  final sombre = CouleursTheme.estSombre(context);
+  switch (cle) {
+    case 'or':
+      return sombre
+          ? (fond: const Color(0xFF78350F), texte: const Color(0xFFFDE68A))
+          : (fond: const Color(0xFFFEF3C7), texte: const Color(0xFF451A03));
+    case 'emeraude':
+      return sombre
+          ? (fond: const Color(0xFF064E3B), texte: const Color(0xFFA7F3D0))
+          : (fond: const Color(0xFFD1FAE5), texte: const Color(0xFF022C22));
+    case 'indigo':
+      return sombre
+          ? (fond: const Color(0xFF312E81), texte: const Color(0xFFC7D2FE))
+          : (fond: const Color(0xFFE0E7FF), texte: const Color(0xFF1E1B4B));
+    case 'rubis':
+      return sombre
+          ? (fond: const Color(0xFF4C0519), texte: const Color(0xFFFECDD3))
+          : (fond: const Color(0xFFFFE4E6), texte: const Color(0xFF4C0519));
+    case 'azur':
+      return sombre
+          ? (fond: const Color(0xFF0C4A6E), texte: const Color(0xFFBAE6FD))
+          : (fond: const Color(0xFFE0F2FE), texte: const Color(0xFF082F49));
+    case 'royal':
+    default:
+      return sombre
+          ? (fond: const Color(0xFF581C87), texte: const Color(0xFFF5D042))
+          : (fond: const Color(0xFFF3E8FF), texte: const Color(0xFF2A0059));
+  }
+}
+
+/// Initiales d'un intervenant, maquette : les préfixes sont
+/// retirés avant le calcul, puis deux premières lettres des
+/// deux premiers mots restants.
+String initialesIntervenant(String nom) {
+  const prefixes = {'pn', 'resp', 'pco', 'pasteur', 'prophete'};
+  final mots = nom
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((m) => m.isNotEmpty)
+      .toList();
+  var debut = 0;
+  while (debut < mots.length) {
+    final propre =
+        _sansAccents(mots[debut].toLowerCase()).replaceAll('.', '');
+    if (prefixes.contains(propre)) {
+      debut++;
+    } else {
+      break;
+    }
+  }
+  final restants = mots.sublist(debut);
+  if (restants.isEmpty) return 'CP';
+  if (restants.length == 1) {
+    final m = restants.first;
+    return m.length >= 2 ? m.substring(0, 2).toUpperCase() : m.toUpperCase();
+  }
+  return (restants[0][0] + restants[1][0]).toUpperCase();
+}
+
+/// Jours de la maquette, dimanche en premier.
+const List<String> codesJourCamp = [
+  'DIM',
+  'LUN',
+  'MAR',
+  'MER',
+  'JEU',
+  'VEN',
+  'SAM',
+];
+const List<String> nomsJourCamp = [
+  'DIMANCHE',
+  'LUNDI',
+  'MARDI',
+  'MERCREDI',
+  'JEUDI',
+  'VENDREDI',
+  'SAMEDI',
+];
+
+/// Les 14 plages exactes de la maquette.
+const List<(String, String)> plagesCamp = [
+  ('05:00', '05:30'),
+  ('05:30', '06:30'),
+  ('06:30', '07:30'),
+  ('07:30', '08:00'),
+  ('08:00', '10:30'),
+  ('10:30', '12:15'),
+  ('12:15', '12:30'),
+  ('12:30', '14:00'),
+  ('14:00', '16:00'),
+  ('16:00', '17:00'),
+  ('17:00', '18:00'),
+  ('18:00', '19:30'),
+  ('19:45', '22:45'),
+  ('22:50', '23:00'),
+];
+
+String etiquettePlage(String debut, String fin) =>
+    '${debut.replaceFirst(':', 'H')}-${fin.replaceFirst(':', 'H')}';
+
+String _isoJour(DateTime d) =>
+    '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+String _dimancheSemaine(String iso) {
+  final d = DateTime.tryParse(iso);
+  if (d == null) return iso;
+  return _isoJour(d.subtract(Duration(days: d.weekday % 7)));
+}
+
+String _jourDecale(String iso, int jours) {
+  final d = DateTime.tryParse(iso);
+  if (d == null) return iso;
+  return _isoJour(d.add(Duration(days: jours)));
+}
+
+/// Indice du jour de semaine, dimanche 0, samedi 6.
+int _indiceJourSemaine(String iso) {
+  final d = DateTime.tryParse(iso);
+  if (d == null) return -1;
+  return d.weekday % 7;
+}
+
+/// Vrai quand le créneau est en cours, horloge du téléphone.
+bool _estEnCours(EntreeChronogramme e) {
+  final debut = DateTime.tryParse('${e.jour} ${e.heureDebut}');
+  final fin = DateTime.tryParse('${e.jour} ${e.heureFin}');
+  if (debut == null || fin == null) return false;
+  final maintenant = DateTime.now();
+  return !maintenant.isBefore(debut) && maintenant.isBefore(fin);
+}
+
+bool _estAujourdhui(String iso) {
+  final d = DateTime.tryParse(iso);
+  if (d == null) return false;
+  final maintenant = DateTime.now();
+  return d.year == maintenant.year &&
+      d.month == maintenant.month &&
+      d.day == maintenant.day;
+}
+
+/// Cellule en attente de retour depuis la modale des
+/// intervenants, ouverte par le lien Nouvel intervenant de la
+/// modale de cellule. Le titre, la catégorie et les cases
+/// cochées sont gardés pour rouvrir la cellule ensuite.
+class _CelluleEnAttente {
+  const _CelluleEnAttente({
+    required this.jour,
+    required this.debut,
+    required this.fin,
+    this.entree,
+    required this.titre,
+    required this.categorie,
+    required this.coches,
+  });
+  final String jour;
+  final String debut;
+  final String fin;
+  final EntreeChronogramme? entree;
+  final String titre;
+  final String categorie;
+  final Set<String> coches;
+}
+
+/// Tableau du programme, maquette du camp 8 déc. 2026. Le
+/// tableau remplace la liste, jamais deux en doublon. Lignes,
+/// les 14 plages de la maquette plus toute plage servie hors
+/// modèle, pour ne jamais cacher un créneau. Colonnes, les 7
+/// jours de la semaine servie, dimanche en premier. Filtres
+/// par catégorie et par intervenant, panneau des intervenants,
+/// bascule Tableau et Jour pour le téléphone. En lecture, les
+/// cellules ne font rien. En gestion, une cellule remplie
+/// ouvre sa modification, une cellule vide ouvre une création
+/// à ce jour et à cette plage.
+class TableauChronogramme extends StatefulWidget {
+  const TableauChronogramme({
     super.key,
     required this.entrees,
-    this.trailing,
+    this.surEnregistrerCellule,
+    this.surRetrait,
   });
   final List<EntreeChronogramme> entrees;
-  final Widget Function(EntreeChronogramme)? trailing;
+
+  /// Enregistrement d'une cellule depuis sa modale : titre en
+  /// majuscules, catégorie parmi les 8 libellés. Le lieu de
+  /// l'entrée existante est gardé, le serveur l'effacerait
+  /// sinon. Vrai quand le serveur a enregistré.
+  final Future<bool> Function({
+    EntreeChronogramme? existante,
+    required String jour,
+    required String heureDebut,
+    required String heureFin,
+    required String titre,
+    String? lieu,
+    String? type,
+  })? surEnregistrerCellule;
+  final Future<void> Function(EntreeChronogramme)? surRetrait;
+
+  @override
+  State<TableauChronogramme> createState() => _TableauChronogrammeState();
+}
+
+class _TableauChronogrammeState extends State<TableauChronogramme> {
+  var _vueTableau = true;
+  String? _categorie;
+  String? _intervenantId;
+  String? _jourChoisi;
+
+  /// Intervenants du camp, état local seulement, la liste
+  /// part vide : aucun nom de démonstration de la maquette
+  /// n'est recopié, les intervenants viennent des données
+  /// réelles saisies ici.
+  var _intervenants = <IntervenantCamp>[];
+
+  /// Assignations locales, par id d'entrée : id d'entrée vers
+  /// ids des intervenants assignés à ce créneau.
+  final _assignations = <String, List<String>>{};
+  _CelluleEnAttente? _retourCellule;
+  String? _intervenantCreeId;
+
+  bool get _gestion => widget.surEnregistrerCellule != null;
+
+  /// Les 7 jours de la semaine servie, dimanche en premier,
+  /// puis toute date servie hors de cette semaine, triée,
+  /// pour ne jamais cacher un créneau.
+  List<String> get _colonnes {
+    if (widget.entrees.isEmpty) return const [];
+    final dates = {for (final e in widget.entrees) e.jour};
+    final premier = dates.reduce((a, b) => a.compareTo(b) < 0 ? a : b);
+    final dimanche = _dimancheSemaine(premier);
+    final semaine = [
+      for (var i = 0; i < 7; i++) _jourDecale(dimanche, i),
+    ];
+    final hors = dates.where((d) => !semaine.contains(d)).toList()..sort();
+    return [...semaine, ...hors];
+  }
+
+  /// Les 14 plages de la maquette, plus toute plage servie
+  /// hors modèle, triée, pour ne jamais cacher un créneau.
+  List<(String, String)> get _plages {
+    final plages = {...plagesCamp};
+    for (final e in widget.entrees) {
+      plages.add((e.heureDebut, e.heureFin));
+    }
+    final tries = plages.toList()
+      ..sort((a, b) {
+        final debut = a.$1.compareTo(b.$1);
+        return debut != 0 ? debut : a.$2.compareTo(b.$2);
+      });
+    return tries;
+  }
+
+  Map<String, List<EntreeChronogramme>> get _parCellule {
+    final cellules = <String, List<EntreeChronogramme>>{};
+    for (final e in widget.entrees) {
+      (cellules['${e.jour}|${e.heureDebut}|${e.heureFin}'] ??= []).add(e);
+    }
+    return cellules;
+  }
+
+  List<EntreeChronogramme> _entreesCellule(String jour, (String, String) plage) =>
+      _parCellule['$jour|${plage.$1}|${plage.$2}'] ?? const [];
+
+  bool _estRepas(List<EntreeChronogramme> entrees) =>
+      entrees.length == 1 &&
+      entrees.first.titre.trim().toUpperCase() == 'REPAS';
+
+  /// Fusion de lignes, maquette : seulement REPAS mercredi
+  /// et vendredi 12H15-12H30, quand le créneau 12H30-14H00
+  /// du même jour est aussi REPAS. Jamais généralisée.
+  bool _estFusionRepas(String jour, (String, String) plage) {
+    if (plage != ('12:15', '12:30')) return false;
+    final indice = _indiceJourSemaine(jour);
+    if (indice != 3 && indice != 5) return false;
+    return _estRepas(_entreesCellule(jour, ('12:15', '12:30'))) &&
+        _estRepas(_entreesCellule(jour, ('12:30', '14:00')));
+  }
+
+  /// Suite d'un REPAS fusionné : le créneau 12H30-14H00 ne
+  /// s'affiche pas seul, il prolonge la cellule 12H15.
+  bool _estSuiteFusion(String jour, (String, String) plage) =>
+      plage == ('12:30', '14:00') &&
+      _estFusionRepas(jour, ('12:15', '12:30'));
+
+  /// Intervenants assignés à une entrée, dans l'ordre de la
+  /// liste des intervenants.
+  List<IntervenantCamp> _intervenantsAssignes(EntreeChronogramme e) {
+    final ids = _assignations[e.id] ?? const <String>[];
+    return [
+      for (final sp in _intervenants)
+        if (ids.contains(sp.id)) sp,
+    ];
+  }
+
+  /// Nombre de créneaux assignés à un intervenant. La suite
+  /// d'un REPAS fusionné compte pour un seul créneau.
+  int _compterCreneaux(String intervenantId) {
+    var n = 0;
+    for (final e in widget.entrees) {
+      if (!(_assignations[e.id] ?? const []).contains(intervenantId)) {
+        continue;
+      }
+      if (_estSuiteFusion(e.jour, (e.heureDebut, e.heureFin))) continue;
+      n++;
+    }
+    return n;
+  }
+
+  /// Catégorie et intervenant se combinent avec un ET.
+  bool _correspondFiltre(EntreeChronogramme e) {
+    if (_categorie != null && categorieDeType(e.type).cle != _categorie) {
+      return false;
+    }
+    if (_intervenantId != null &&
+        !(_assignations[e.id] ?? const []).contains(_intervenantId)) {
+      return false;
+    }
+    return true;
+  }
+
+  bool _celluleCorrespond(List<EntreeChronogramme> entrees) =>
+      entrees.any(_correspondFiltre);
+
+  String get _jourActif {
+    final colonnes = _colonnes;
+    if (colonnes.isEmpty) return '';
+    if (_jourChoisi != null && colonnes.contains(_jourChoisi)) {
+      return _jourChoisi!;
+    }
+    final aujourdhui = DateTime.now().toIso8601String().substring(0, 10);
+    if (colonnes.contains(aujourdhui)) return aujourdhui;
+    return colonnes.first;
+  }
+
+  List<({EntreeChronogramme entree, (String, String) plage, bool fusion})>
+  _entreesDuJour(String jour) {
+    final lignes = <({EntreeChronogramme entree, (String, String) plage, bool fusion})>[];
+    for (final plage in _plages) {
+      if (_estSuiteFusion(jour, plage)) continue;
+      for (final e in _entreesCellule(jour, plage)) {
+        if (!_correspondFiltre(e)) continue;
+        lignes.add((
+          entree: e,
+          plage: plage,
+          fusion: _estFusionRepas(jour, plage),
+        ));
+      }
+    }
+    return lignes;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final jours = <String, List<EntreeChronogramme>>{};
-    for (final e in entrees) {
-      (jours[e.jour] ??= []).add(e);
+    if (widget.entrees.isEmpty) {
+      return Center(
+        child: Text(tr('Aucun créneau pour ce camp.')),
+      );
     }
-    final tries = jours.keys.toList()..sort();
-    return ListView(
+    final colonnes = _colonnes;
+    final jourActif = _jourActif;
+    return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-      children: [
-        for (final jour in tries) ...[
-          Text(
-            jourLong(jour),
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: PaletteNouvelle.bleuNuit,
-            ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _filtres(context),
+          const SizedBox(height: 12),
+          SegmentedButton<bool>(
+            segments: [
+              ButtonSegment<bool>(
+                value: true,
+                icon: const Icon(Icons.table_chart_outlined, size: 18),
+                label: Text(tr('Tableau')),
+              ),
+              ButtonSegment<bool>(
+                value: false,
+                icon: const Icon(Icons.calendar_view_day_outlined, size: 18),
+                label: Text(tr('Jour')),
+              ),
+            ],
+            selected: {_vueTableau},
+            onSelectionChanged: (choix) =>
+                setState(() => _vueTableau = choix.first),
           ),
-          const SizedBox(height: 8),
-          for (final e in [
-            ...jours[jour]!
-          ]..sort((a, b) => a.heureDebut.compareTo(b.heureDebut)))
-            Card(
-              color: Colors.white,
-              margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                title: Text(e.titre),
-                subtitle: Text(
-                  [
-                    e.plage,
-                    if (e.lieu.isNotEmpty) e.lieu,
-                    if (e.type.isNotEmpty) e.type,
-                  ].join(' · '),
+          const SizedBox(height: 12),
+          if (_vueTableau)
+            _tableau(context, colonnes)
+          else
+            _vueJour(context, colonnes, jourActif),
+          const SizedBox(height: 16),
+          _panneauIntervenants(context),
+        ],
+      ),
+    );
+  }
+
+  Widget _filtres(BuildContext context) {
+    final filtreActif = _categorie != null || _intervenantId != null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              _puceCategorie(context, tr('Toutes les catégories'), null),
+              for (final c in categoriesCamp) ...[
+                const SizedBox(width: 6),
+                _puceCategorie(context, c.libelle, c.cle),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: DropdownButtonFormField<String?>(
+                value: _intervenantId,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: tr('Orateur / Intervenant :'),
+                  border: const OutlineInputBorder(),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                 ),
-                trailing: trailing?.call(e),
+                items: [
+                  DropdownMenuItem<String?>(
+                    value: null,
+                    child: Text(tr('Tous les intervenants')),
+                  ),
+                  for (final sp in _intervenants)
+                    DropdownMenuItem<String?>(
+                      value: sp.id,
+                      child: Text('${sp.nom} (${sp.role})'),
+                    ),
+                ],
+                onChanged: (v) => setState(() => _intervenantId = v),
               ),
             ),
-          const SizedBox(height: 8),
-        ],
+            if (filtreActif) ...[
+              const SizedBox(width: 8),
+              TextButton(
+                onPressed: () => setState(() {
+                  _categorie = null;
+                  _intervenantId = null;
+                }),
+                child: Text(tr('Effacer')),
+              ),
+            ],
+          ],
+        ),
       ],
+    );
+  }
+
+  Widget _puceCategorie(
+    BuildContext context,
+    String libelle,
+    String? valeur,
+  ) {
+    final choisi = _categorie == valeur;
+    final sombre = CouleursTheme.estSombre(context);
+    return ChoiceChip(
+      label: Text(libelle),
+      selected: choisi,
+      onSelected: (_) => setState(() => _categorie = valeur),
+      selectedColor: sombre ? CouleursCamp.or : CouleursCamp.royal,
+      labelStyle: TextStyle(
+        fontWeight: FontWeight.w700,
+        color: choisi
+            ? (sombre ? CouleursCamp.aubergine : CouleursCamp.ambre)
+            : CouleursTheme.encre(context),
+      ),
+      backgroundColor: CouleursTheme.carte(context),
+      side: BorderSide(
+        color: choisi
+            ? CouleursCamp.or
+            : CouleursTheme.ligne(context),
+      ),
+    );
+  }
+
+  Widget _tableau(BuildContext context, List<String> colonnes) {
+    const largeurHeure = 88.0;
+    const largeurJour = 148.0;
+    final largeur = largeurHeure + largeurJour * colonnes.length;
+    final plages = _plages;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: SizedBox(
+        // La bordure extérieure prend 2 px, le contenu garde
+        // la largeur exacte des colonnes.
+        width: largeur + 2,
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border.all(color: CouleursTheme.ligne(context)),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              IntrinsicHeight(
+                child: _ligneEntete(context, colonnes, largeurHeure, largeurJour),
+              ),
+              for (var i = 0; i < plages.length; i++)
+                IntrinsicHeight(
+                  child: _lignePlage(
+                    context,
+                    colonnes,
+                    plages[i],
+                    largeurHeure,
+                    largeurJour,
+                    derniere: i == plages.length - 1,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _ligneEntete(
+    BuildContext context,
+    List<String> colonnes,
+    double largeurHeure,
+    double largeurJour,
+  ) {
+    final ligne = CouleursTheme.ligne(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          width: largeurHeure,
+          color: CouleursCamp.royal,
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+          child: Text(
+            tr('HORAIRES'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              color: CouleursCamp.or,
+            ),
+          ),
+        ),
+        for (final jour in colonnes)
+          _enteteJour(context, jour, largeurJour, ligne),
+      ],
+    );
+  }
+
+  Widget _enteteJour(
+    BuildContext context,
+    String jour,
+    double largeur,
+    Color ligne,
+  ) {
+    final d = DateTime.tryParse(jour);
+    final indice = _indiceJourSemaine(jour);
+    final nom = indice >= 0 ? nomsJourCamp[indice] : jour;
+    final date = d == null ? '' : '${d.day} ${_mois[d.month - 1]}';
+    final aujourdhui = _estAujourdhui(jour);
+    return Container(
+      width: largeur,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+      decoration: BoxDecoration(
+        color: aujourdhui ? CouleursCamp.or : CouleursCamp.royal,
+        border: Border(
+          left: BorderSide(color: ligne.withValues(alpha: 0.35)),
+          bottom: BorderSide(color: ligne),
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            nom,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              color: aujourdhui ? CouleursCamp.aubergine : Colors.white,
+            ),
+          ),
+          if (date.isNotEmpty)
+            Text(
+              date,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 10,
+                color: aujourdhui
+                    ? CouleursCamp.aubergine
+                    : Colors.white.withValues(alpha: 0.75),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _lignePlage(
+    BuildContext context,
+    List<String> colonnes,
+    (String, String) plage,
+    double largeurHeure,
+    double largeurJour, {
+    required bool derniere,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          width: largeurHeure,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+          decoration: BoxDecoration(
+            color: CouleursTheme.carte(context),
+            border: Border(
+              right: BorderSide(color: CouleursTheme.ligne(context)),
+              bottom: derniere
+                  ? BorderSide.none
+                  : BorderSide(color: CouleursTheme.ligne(context)),
+            ),
+          ),
+          child: Center(
+            child: Text(
+              etiquettePlage(plage.$1, plage.$2),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: CouleursTheme.estSombre(context)
+                    ? CouleursCamp.ambre
+                    : CouleursCamp.royal,
+              ),
+            ),
+          ),
+        ),
+        for (var i = 0; i < colonnes.length; i++)
+          _cellule(
+            context,
+            colonnes[i],
+            plage,
+            largeurJour,
+            droite: i < colonnes.length - 1,
+            bas: !derniere,
+          ),
+      ],
+    );
+  }
+
+  Widget _cellule(
+    BuildContext context,
+    String jour,
+    (String, String) plage,
+    double largeur, {
+    required bool droite,
+    required bool bas,
+  }) {
+    final entrees = _entreesCellule(jour, plage);
+    final fusion = _estFusionRepas(jour, plage);
+    final suite = _estSuiteFusion(jour, plage);
+    final affichees = suite ? _entreesCellule(jour, ('12:15', '12:30')) : entrees;
+    final visible = affichees.isEmpty || _celluleCorrespond(affichees);
+    final ligne = CouleursTheme.ligne(context);
+    final bordureBas = bas && !fusion;
+    return SizedBox(
+      width: largeur,
+      child: Container(
+        decoration: BoxDecoration(
+          color: CouleursTheme.carte(context),
+          border: Border(
+            right: droite ? BorderSide(color: ligne) : BorderSide.none,
+            bottom: bordureBas ? BorderSide(color: ligne) : BorderSide.none,
+          ),
+        ),
+        child: Opacity(
+          opacity: visible ? 1 : 0.25,
+          child: suite
+              ? _celluleSuite(context, affichees)
+              : _contenuCellule(context, jour, plage, entrees, fusion),
+        ),
+      ),
+    );
+  }
+
+  /// Suite d'un REPAS fusionné : même fond et même bordure
+  /// que la cellule 12H15, sans titre, sans couture. Un clic
+  /// ouvre la modification du REPAS 12H15.
+  Widget _celluleSuite(
+    BuildContext context,
+    List<EntreeChronogramme> entrees,
+  ) {
+    final cat = entrees.isEmpty
+        ? categorieDeType('')
+        : categorieDeType(entrees.first.type);
+    return InkWell(
+      onTap: _gestion && entrees.isNotEmpty
+          ? () => _ouvrirCellule(
+                entree: entrees.first,
+                jour: entrees.first.jour,
+                debut: '12:15',
+                fin: '12:30',
+              )
+          : null,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 64),
+        decoration: BoxDecoration(
+          color: cat.fond(context),
+          border: Border(
+            left: BorderSide(color: cat.bordure(context), width: 4),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _contenuCellule(
+    BuildContext context,
+    String jour,
+    (String, String) plage,
+    List<EntreeChronogramme> entrees,
+    bool fusion,
+  ) {
+    final modifiable = _gestion;
+    return InkWell(
+      onTap: modifiable
+          ? () => _surClicCellule(context, jour, plage, entrees)
+          : null,
+      child: entrees.isEmpty
+          ? Container(
+              constraints: const BoxConstraints(minHeight: 64),
+              alignment: Alignment.center,
+              child: Text(
+                '—',
+                style: TextStyle(color: CouleursTheme.doux(context)),
+              ),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.max,
+              children: [
+                if (entrees.length == 1)
+                  Expanded(
+                    child: _blocEntree(
+                      context,
+                      entrees.first,
+                      fusion: fusion,
+                    ),
+                  )
+                else
+                  for (var i = 0; i < entrees.length; i++) ...[
+                    if (i > 0)
+                      Container(
+                        height: 1,
+                        color: CouleursTheme.ligne(context),
+                      ),
+                    _blocEntree(context, entrees[i]),
+                  ],
+              ],
+            ),
+    );
+  }
+
+  /// Un clic sur une cellule remplie ouvre sa modification,
+  /// sur une cellule vide ouvre une création à ce jour et à
+  /// cette plage. Plusieurs créneaux à la même heure : le
+  /// choix du créneau à modifier est demandé, aucun n'est
+  /// caché.
+  Future<void> _surClicCellule(
+    BuildContext context,
+    String jour,
+    (String, String) plage,
+    List<EntreeChronogramme> entrees,
+  ) async {
+    if (entrees.isEmpty) {
+      await _ouvrirCellule(jour: jour, debut: plage.$1, fin: plage.$2);
+      return;
+    }
+    if (entrees.length == 1) {
+      await _ouvrirCellule(
+        entree: entrees.first,
+        jour: jour,
+        debut: plage.$1,
+        fin: plage.$2,
+      );
+      return;
+    }
+    final choix = await showDialog<EntreeChronogramme>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(tr('Plusieurs créneaux à cette heure')),
+        children: [
+          for (final e in entrees)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(context).pop(e),
+              child: Text('${e.titre.toUpperCase()} · ${e.plage}'),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(tr('Annuler')),
+          ),
+        ],
+      ),
+    );
+    if (choix == null || !mounted) return;
+    await _ouvrirCellule(
+      entree: choix,
+      jour: jour,
+      debut: plage.$1,
+      fin: plage.$2,
+    );
+  }
+
+  /// Un créneau dans sa cellule : titre en majuscules,
+  /// bordure gauche d'accent 4 px couleur catégorie, pastilles
+  /// des intervenants en bas, chaque pastille affiche
+  /// seulement le nom.
+  Widget _blocEntree(
+    BuildContext context,
+    EntreeChronogramme e, {
+    bool fusion = false,
+  }) {
+    final cat = categorieDeType(e.type);
+    final enCours = _estEnCours(e);
+    final intervenants = _intervenantsAssignes(e);
+    final or = enCours
+        ? const BorderSide(color: CouleursCamp.or, width: 2)
+        : BorderSide.none;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: cat.fond(context),
+        border: Border(
+          left: BorderSide(color: cat.bordure(context), width: 4),
+          right: or,
+          top: or,
+          bottom: or,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  e.titre.toUpperCase(),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: CouleursTheme.estSombre(context)
+                        ? Colors.white
+                        : CouleursCamp.aubergine,
+                  ),
+                ),
+              ),
+              if (enCours) ...[
+                const SizedBox(width: 4),
+                _pastilleEnCours(),
+              ],
+            ],
+          ),
+          if (fusion) ...[
+            const SizedBox(height: 2),
+            Text(
+              '12H15-14H00',
+              style: TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: CouleursTheme.doux(context),
+              ),
+            ),
+          ],
+          if (intervenants.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              children: [
+                for (final sp in intervenants)
+                  _pastilleNomIntervenant(context, sp),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _pastilleNomIntervenant(BuildContext context, IntervenantCamp sp) {
+    final couleurs = couleursPastilleBadge(context, sp.couleur);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: couleurs.fond,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: couleurBadgeDe(sp.couleur).couleur.withValues(alpha: 0.4),
+        ),
+      ),
+      child: Text(
+        sp.nom,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          color: couleurs.texte,
+        ),
+      ),
+    );
+  }
+
+  Widget _pastilleEnCours() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: CouleursCamp.royal,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        tr('En cours'),
+        style: const TextStyle(
+          fontSize: 9,
+          fontWeight: FontWeight.w800,
+          color: CouleursCamp.ambre,
+        ),
+      ),
+    );
+  }
+
+  Widget _pastilleCategorie(BuildContext context, CategorieCamp cat) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: cat.pastilleFond(context),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        cat.libelle,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          color: cat.pastilleTexte(context),
+        ),
+      ),
+    );
+  }
+
+  Widget _vueJour(
+    BuildContext context,
+    List<String> colonnes,
+    String jourActif,
+  ) {
+    final indice = _indiceJourSemaine(jourActif);
+    final nomJour = indice >= 0 ? nomsJourCamp[indice] : '';
+    final lignes =
+        jourActif.isEmpty ? const <({EntreeChronogramme entree, (String, String) plage, bool fusion})>[] : _entreesDuJour(jourActif);
+    final nombre = lignes.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final jour in colonnes) ...[
+                _puceJour(context, jour, jour == jourActif),
+                const SizedBox(width: 6),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                nomJour,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: CouleursTheme.encre(context),
+                ),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 4,
+              ),
+              decoration: BoxDecoration(
+                color: CouleursTheme.pastille(context),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                '$nombre ${nombre <= 1 ? tr('séance') : tr('séances')}',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: CouleursTheme.encre(context),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (lignes.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            child: Center(
+              child: Text(
+                'Aucune séance affichée pour $nomJour avec les filtres actuels.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: CouleursTheme.doux(context)),
+              ),
+            ),
+          )
+        else
+          for (final ligne in lignes) _carteJour(context, ligne),
+      ],
+    );
+  }
+
+  Widget _puceJour(BuildContext context, String jour, bool choisi) {
+    final indice = _indiceJourSemaine(jour);
+    final code = indice >= 0 ? codesJourCamp[indice] : jour;
+    final sombre = CouleursTheme.estSombre(context);
+    return ChoiceChip(
+      label: Text(code),
+      selected: choisi,
+      onSelected: (_) => setState(() => _jourChoisi = jour),
+      selectedColor: sombre ? CouleursCamp.or : CouleursCamp.royal,
+      labelStyle: TextStyle(
+        fontWeight: FontWeight.w700,
+        color: choisi
+            ? (sombre ? CouleursCamp.aubergine : CouleursCamp.ambre)
+            : CouleursTheme.encre(context),
+      ),
+      backgroundColor: CouleursTheme.carte(context),
+      side: BorderSide(
+        color: choisi ? CouleursCamp.or : CouleursTheme.ligne(context),
+      ),
+    );
+  }
+
+  Widget _carteJour(
+    BuildContext context,
+    ({EntreeChronogramme entree, (String, String) plage, bool fusion}) ligne,
+  ) {
+    final e = ligne.entree;
+    final cat = categorieDeType(e.type);
+    final enCours = _estEnCours(e);
+    final intervenants = _intervenantsAssignes(e);
+    final etiquette =
+        ligne.fusion ? '12H15-14H00' : etiquettePlage(ligne.plage.$1, ligne.plage.$2);
+    final sombre = CouleursTheme.estSombre(context);
+    return Card(
+      color: cat.fond(context),
+      margin: const EdgeInsets.only(bottom: 8),
+      child: InkWell(
+        onTap: _gestion
+            ? () => _ouvrirCellule(
+                  entree: e,
+                  jour: e.jour,
+                  debut: e.heureDebut,
+                  fin: e.heureFin,
+                )
+            : null,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border(
+              left: BorderSide(color: cat.bordure(context), width: 4),
+            ),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          etiquette,
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: sombre
+                                ? CouleursCamp.ambre
+                                : CouleursCamp.royal,
+                          ),
+                        ),
+                        _pastilleCategorie(context, cat),
+                        if (enCours) _pastilleEnCours(),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      e.titre.toUpperCase(),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: sombre ? Colors.white : CouleursCamp.aubergine,
+                      ),
+                    ),
+                    if (intervenants.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          for (final sp in intervenants)
+                            _pastilleNomRoleIntervenant(context, sp),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (_gestion) ...[
+                const SizedBox(width: 8),
+                Text(
+                  tr('Éditer'),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: sombre ? CouleursCamp.ambre : CouleursCamp.royal,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _pastilleNomRoleIntervenant(BuildContext context, IntervenantCamp sp) {
+    final couleurs = couleursPastilleBadge(context, sp.couleur);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: couleurs.fond,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: couleurBadgeDe(sp.couleur).couleur.withValues(alpha: 0.4),
+        ),
+      ),
+      child: Text(
+        '${sp.nom} • ${sp.role}',
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: couleurs.texte,
+        ),
+      ),
+    );
+  }
+
+  Widget _panneauIntervenants(BuildContext context) {
+    final sombre = CouleursTheme.estSombre(context);
+    return Card(
+      color: CouleursTheme.carte(context),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              tr('Orateurs, Intervenants & Responsables'),
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.5,
+                color: sombre ? CouleursCamp.ambre : CouleursCamp.prune,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              tr('Cliquez sur un intervenant pour filtrer ses créneaux dans le tableau, ou cliquez sur « Gérer / Ajouter » pour créer, modifier ou supprimer un orateur.'),
+              style: TextStyle(
+                fontSize: 13,
+                color: CouleursTheme.doux(context),
+              ),
+            ),
+            if (_gestion) ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton(
+                    onPressed: () =>
+                        _ouvrirGestionIntervenants(focusNom: true),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: CouleursCamp.royal,
+                      foregroundColor: CouleursCamp.ambre,
+                    ),
+                    child: Text(tr('+ Ajouter un intervenant')),
+                  ),
+                  OutlinedButton(
+                    onPressed: () => _ouvrirGestionIntervenants(),
+                    child: Text(tr('Gérer la liste')),
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 12),
+            if (_intervenants.isEmpty)
+              Text(
+                tr('Aucun intervenant enregistré. Cliquez sur « + Ajouter un intervenant » pour en créer un.'),
+                style: TextStyle(
+                  fontSize: 13,
+                  color: CouleursTheme.doux(context),
+                ),
+              )
+            else
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final sp in _intervenants)
+                    _pastilleIntervenant(context, sp),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _pastilleIntervenant(BuildContext context, IntervenantCamp sp) {
+    final choisi = _intervenantId == sp.id;
+    final couleur = couleurBadgeDe(sp.couleur);
+    final compte = _compterCreneaux(sp.id);
+    final sombre = CouleursTheme.estSombre(context);
+    return InkWell(
+      onTap: () => setState(
+        () => _intervenantId = choisi ? null : sp.id,
+      ),
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: choisi
+              ? CouleursCamp.royal
+              : CouleursTheme.pastille(context),
+          border: Border.all(
+            color: choisi ? CouleursCamp.or : CouleursTheme.ligne(context),
+          ),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircleAvatar(
+              radius: 11,
+              backgroundColor:
+                  choisi ? CouleursCamp.or : couleur.avatarFond,
+              foregroundColor: choisi
+                  ? CouleursCamp.aubergine
+                  : couleur.avatarTexte,
+              child: Text(
+                initialesIntervenant(sp.nom),
+                style: const TextStyle(
+                  fontSize: 9,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                sp.nom,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: choisi
+                      ? CouleursCamp.ambre
+                      : CouleursTheme.encre(context),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: choisi
+                    ? Colors.white.withValues(alpha: 0.15)
+                    : CouleursTheme.carte(context),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                sp.role,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: choisi
+                      ? CouleursCamp.ambre
+                      : CouleursTheme.doux(context),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              '$compte',
+              style: TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: choisi
+                    ? CouleursCamp.ambre
+                    : (sombre ? CouleursCamp.ambre : CouleursCamp.royal),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Modale d'édition d'une cellule, maquette : intitulé,
+  /// catégorie parmi les 8 libellés, intervenants assignés
+  /// par cases à cocher. Un titre vide libère le créneau.
+  Future<void> _ouvrirCellule({
+    EntreeChronogramme? entree,
+    required String jour,
+    required String debut,
+    required String fin,
+    String? titreInitial,
+    String? categorieInitiale,
+    Set<String>? cochesInitiales,
+  }) async {
+    if (!_gestion) return;
+    final indice = _indiceJourSemaine(jour);
+    final nomJour = indice >= 0 ? nomsJourCamp[indice] : jour;
+    final titreControleur = TextEditingController(
+      text: titreInitial ?? entree?.titre ?? '',
+    );
+    var categorie =
+        categorieInitiale ??
+        (entree == null ? 'teaching' : categorieDeType(entree.type).cle);
+    final coches = {
+      ...(cochesInitiales ??
+          (entree == null
+              ? const <String>{}
+              : (_assignations[entree.id] ?? const <String>[]))),
+    };
+    final issue = await showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setEtat) => Dialog(
+          insetPadding: const EdgeInsets.all(16),
+          backgroundColor: CouleursTheme.estSombre(context)
+              ? CouleursCamp.carteSombre
+              : Colors.white,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _enteteModale(
+                    context,
+                    surTitre:
+                        '$nomJour • ${etiquettePlage(debut, fin)}',
+                    titre: entree == null
+                        ? tr('Ajouter une activité')
+                        : tr('Modifier la cellule'),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextField(
+                          controller: titreControleur,
+                          decoration: InputDecoration(
+                            labelText: tr('Intitulé de l’activité (laisser vide pour libérer le créneau)'),
+                            hintText: tr('Ex. ENSEIGNEMENT 1'),
+                            border: const OutlineInputBorder(),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        DropdownButtonFormField<String>(
+                          value: categorie,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: tr('Catégorie'),
+                            border: const OutlineInputBorder(),
+                          ),
+                          items: [
+                            for (final c in categoriesCamp)
+                              DropdownMenuItem(
+                                value: c.cle,
+                                child: Text(c.libelle),
+                              ),
+                          ],
+                          onChanged: (v) =>
+                              setEtat(() => categorie = v ?? 'teaching'),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                tr('Intervenants & Responsables assignés'),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: CouleursTheme.encre(context),
+                                ),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () =>
+                                  Navigator.of(context).pop('nouveau'),
+                              child: Text(
+                                tr('+ Nouvel intervenant'),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: CouleursTheme.estSombre(context)
+                                      ? CouleursCamp.ambre
+                                      : CouleursCamp.royal,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        _listeCochesIntervenants(context, coches, setEtat),
+                        const SizedBox(height: 16),
+                        Wrap(
+                          alignment: WrapAlignment.end,
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            TextButton(
+                              onPressed: () =>
+                                  Navigator.of(context).pop(),
+                              child: Text(tr('Annuler')),
+                            ),
+                            FilledButton(
+                              onPressed: () => Navigator.of(context).pop(
+                                'enregistrer',
+                              ),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: CouleursCamp.or,
+                                foregroundColor: CouleursCamp.aubergine,
+                              ),
+                              child: Text(tr('Enregistrer')),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (!mounted) {
+      _libererControleur(titreControleur);
+      return;
+    }
+    if (issue == 'nouveau') {
+      _retourCellule = _CelluleEnAttente(
+        jour: jour,
+        debut: debut,
+        fin: fin,
+        entree: entree,
+        titre: titreControleur.text,
+        categorie: categorie,
+        coches: {...coches},
+      );
+      _libererControleur(titreControleur);
+      await _ouvrirGestionIntervenants(focusNom: true);
+      if (!mounted) return;
+      final retour = _retourCellule;
+      _retourCellule = null;
+      if (retour != null) {
+        final coches2 = {...retour.coches};
+        if (_intervenantCreeId != null) coches2.add(_intervenantCreeId!);
+        _intervenantCreeId = null;
+        await _ouvrirCellule(
+          entree: retour.entree,
+          jour: retour.jour,
+          debut: retour.debut,
+          fin: retour.fin,
+          titreInitial: retour.titre,
+          categorieInitiale: retour.categorie,
+          cochesInitiales: coches2,
+        );
+      }
+      return;
+    }
+    final titre = titreControleur.text.trim().toUpperCase();
+    _libererControleur(titreControleur);
+    if (issue != 'enregistrer') return;
+    if (titre.isEmpty) {
+      if (entree != null && widget.surRetrait != null) {
+        await widget.surRetrait!(entree);
+        if (!mounted) return;
+        if (!widget.entrees.any((e) => e.id == entree.id)) {
+          setState(() => _assignations.remove(entree.id));
+        }
+      }
+      return;
+    }
+    final libelleCategorie = categoriesCamp
+        .firstWhere((c) => c.cle == categorie)
+        .libelle;
+    final ok = await widget.surEnregistrerCellule!(
+      existante: entree,
+      jour: jour,
+      heureDebut: debut,
+      heureFin: fin,
+      titre: titre,
+      lieu: entree?.lieu,
+      type: libelleCategorie,
+    );
+    if (!mounted) return;
+    if (!ok) {
+      _dire(context, tr('Enregistrement impossible.'));
+      return;
+    }
+    var cibleId = entree?.id;
+    if (cibleId == null) {
+      for (final e in widget.entrees) {
+        if (e.jour == jour &&
+            e.heureDebut == debut &&
+            e.heureFin == fin &&
+            e.titre == titre) {
+          cibleId = e.id;
+          break;
+        }
+      }
+    }
+    if (cibleId != null) {
+      final id = cibleId;
+      setState(() {
+        if (coches.isEmpty) {
+          _assignations.remove(id);
+        } else {
+          _assignations[id] = coches.toList();
+        }
+      });
+    }
+  }
+
+  Widget _listeCochesIntervenants(
+    BuildContext context,
+    Set<String> coches,
+    void Function(void Function()) setEtat,
+  ) {
+    if (_intervenants.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: CouleursTheme.estSombre(context)
+              ? CouleursCamp.fondSombre
+              : CouleursCamp.fondClair,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: CouleursTheme.ligne(context)),
+        ),
+        child: Text(
+          tr('Aucun intervenant disponible. Cliquez sur « + Nouvel intervenant » ci-dessus.'),
+          style: TextStyle(
+            fontSize: 12,
+            color: CouleursTheme.doux(context),
+          ),
+        ),
+      );
+    }
+    return Container(
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: CouleursTheme.estSombre(context)
+            ? CouleursCamp.fondSombre
+            : CouleursCamp.fondClair,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: CouleursTheme.ligne(context)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final sp in _intervenants)
+            CheckboxListTile(
+              value: coches.contains(sp.id),
+              onChanged: (v) => setEtat(() {
+                if (v == true) {
+                  coches.add(sp.id);
+                } else {
+                  coches.remove(sp.id);
+                }
+              }),
+              dense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+              controlAffinity: ListTileControlAffinity.leading,
+              secondary: CircleAvatar(
+                radius: 11,
+                backgroundColor: couleurBadgeDe(sp.couleur).avatarFond,
+                foregroundColor: couleurBadgeDe(sp.couleur).avatarTexte,
+                child: Text(
+                  initialesIntervenant(sp.nom),
+                  style: const TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              title: Text(
+                sp.nom,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              subtitle: Text(
+                sp.role,
+                style: const TextStyle(fontSize: 11),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// En-tête de modale, maquette : fond royal, sur-titre or,
+  /// titre blanc, fermeture en croix.
+  Widget _enteteModale(
+    BuildContext context, {
+    required String surTitre,
+    required String titre,
+  }) {
+    return Container(
+      color: CouleursCamp.royal,
+      padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  surTitre,
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
+                    color: CouleursCamp.ambre,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  titre,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.close, color: Colors.white),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Modale de gestion des intervenants, maquette : formulaire
+  /// de création et de modification, puis liste des
+  /// intervenants enregistrés. État local seulement, le
+  /// serveur ne peut pas persister les intervenants.
+  Future<void> _ouvrirGestionIntervenants({bool focusNom = false}) async {
+    final nomControleur = TextEditingController();
+    var role = rolesIntervenant.first;
+    var couleur = couleursBadgeIntervenant.first.cle;
+    String? enModification;
+    String? erreur;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setEtat) {
+          void reinitialiserFormulaire() {
+            nomControleur.clear();
+            role = rolesIntervenant.first;
+            couleur = couleursBadgeIntervenant.first.cle;
+            enModification = null;
+            erreur = null;
+          }
+
+          void soumettre() {
+            final nom = nomControleur.text.trim().toUpperCase();
+            if (nom.isEmpty) {
+              setEtat(
+                () => erreur = tr('Veuillez saisir le nom de l’orateur ou intervenant.'),
+              );
+              return;
+            }
+            final modifie = enModification;
+            setState(() {
+              if (modifie != null) {
+                final i = _intervenants.indexWhere((s) => s.id == modifie);
+                if (i >= 0) {
+                  _intervenants[i] = IntervenantCamp(
+                    id: modifie,
+                    nom: nom,
+                    role: role,
+                    couleur: couleur,
+                  );
+                }
+              } else {
+                final id =
+                    'local-${DateTime.now().millisecondsSinceEpoch}-${_intervenants.length}';
+                _intervenants = [
+                  ..._intervenants,
+                  IntervenantCamp(
+                    id: id,
+                    nom: nom,
+                    role: role,
+                    couleur: couleur,
+                  ),
+                ];
+                if (_retourCellule != null) _intervenantCreeId = id;
+              }
+            });
+            final fermer = modifie == null && _retourCellule != null;
+            setEtat(reinitialiserFormulaire);
+            if (fermer) Navigator.of(context).pop();
+          }
+
+          void supprimer(IntervenantCamp sp) {
+            setState(() {
+              _intervenants = [
+                for (final s in _intervenants)
+                  if (s.id != sp.id) s,
+              ];
+              for (final key in _assignations.keys.toList()) {
+                final liste = _assignations[key]!
+                    .where((id) => id != sp.id)
+                    .toList();
+                if (liste.isEmpty) {
+                  _assignations.remove(key);
+                } else {
+                  _assignations[key] = liste;
+                }
+              }
+              if (_intervenantId == sp.id) _intervenantId = null;
+            });
+            setEtat(() {
+              if (enModification == sp.id) reinitialiserFormulaire();
+            });
+          }
+
+          void modifier(IntervenantCamp sp) {
+            setEtat(() {
+              enModification = sp.id;
+              nomControleur.text = sp.nom;
+              role = rolesIntervenant.contains(sp.role)
+                  ? sp.role
+                  : rolesIntervenant.first;
+              couleur = couleursBadgeIntervenant.any(
+                    (c) => c.cle == sp.couleur,
+                  )
+                  ? sp.couleur
+                  : couleursBadgeIntervenant.first.cle;
+              erreur = null;
+            });
+          }
+
+          final sombre = CouleursTheme.estSombre(context);
+          return Dialog(
+            insetPadding: const EdgeInsets.all(16),
+            backgroundColor:
+                sombre ? CouleursCamp.carteSombre : Colors.white,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _enteteModale(
+                      context,
+                      surTitre: tr('Équipe du Camp Connexion Prophétique'),
+                      titre: tr('Ajouter ou gérer les orateurs & intervenants'),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: sombre
+                                  ? CouleursCamp.fondSombre
+                                  : CouleursCamp.fondClair,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: CouleursTheme.ligne(context),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        enModification == null
+                                            ? tr('Nouvel orateur / intervenant')
+                                            : '${tr('Modifier :')} ${_intervenants.firstWhere((s) => s.id == enModification, orElse: () => IntervenantCamp(id: '', nom: '', role: '', couleur: '')).nom}',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 0.5,
+                                          color: sombre
+                                              ? CouleursCamp.ambre
+                                              : CouleursCamp.royal,
+                                        ),
+                                      ),
+                                    ),
+                                    if (enModification != null)
+                                      TextButton(
+                                        onPressed: () => setEtat(
+                                          reinitialiserFormulaire,
+                                        ),
+                                        child: Text(
+                                          tr('Annuler la modification'),
+                                          style: const TextStyle(fontSize: 11),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                TextField(
+                                  controller: nomControleur,
+                                  autofocus: focusNom,
+                                  textCapitalization:
+                                      TextCapitalization.characters,
+                                  decoration: InputDecoration(
+                                    labelText: tr('Nom complet *'),
+                                    hintText: tr('Ex. PASTEUR JEAN-MARC KOUADIO'),
+                                    border: const OutlineInputBorder(),
+                                    contentPadding:
+                                        const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 10,
+                                        ),
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                DropdownButtonFormField<String>(
+                                  value: role,
+                                  isExpanded: true,
+                                  decoration: InputDecoration(
+                                    labelText: tr('Titre / Rôle'),
+                                    border: const OutlineInputBorder(),
+                                    contentPadding:
+                                        const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 10,
+                                        ),
+                                  ),
+                                  items: [
+                                    for (final r in rolesIntervenant)
+                                      DropdownMenuItem(
+                                        value: r,
+                                        child: Text(r),
+                                      ),
+                                  ],
+                                  onChanged: (v) => setEtat(
+                                    () => role = v ?? rolesIntervenant.first,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Text(
+                                  tr('Couleur du badge'),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: CouleursTheme.encre(context),
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Row(
+                                  children: [
+                                    for (final c
+                                        in couleursBadgeIntervenant)
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          right: 8,
+                                        ),
+                                        child: Tooltip(
+                                          message: c.libelle,
+                                          child: InkWell(
+                                            onTap: () => setEtat(
+                                              () => couleur = c.cle,
+                                            ),
+                                            customBorder:
+                                                const CircleBorder(),
+                                            child: Container(
+                                              width: 28,
+                                              height: 28,
+                                              decoration: BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                color: c.couleur,
+                                                border: couleur == c.cle
+                                                    ? Border.all(
+                                                        color: sombre
+                                                            ? CouleursCamp.or
+                                                            : CouleursCamp
+                                                                  .royal,
+                                                        width: 2,
+                                                      )
+                                                    : null,
+                                              ),
+                                              child: couleur == c.cle
+                                                  ? const Icon(
+                                                      Icons.check,
+                                                      size: 16,
+                                                      color: Colors.white,
+                                                    )
+                                                  : null,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                if (erreur != null) ...[
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    erreur!,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFFE11D48),
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(height: 12),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: FilledButton(
+                                    onPressed: soumettre,
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: CouleursCamp.or,
+                                      foregroundColor:
+                                          CouleursCamp.aubergine,
+                                    ),
+                                    child: Text(
+                                      enModification == null
+                                          ? tr('+ Ajouter au programme')
+                                          : tr('Enregistrer les modifications'),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            '${tr('Intervenants enregistrés')} (${_intervenants.length})',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.5,
+                              color: CouleursTheme.doux(context),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          if (_intervenants.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 16,
+                              ),
+                              child: Center(
+                                child: Text(
+                                  tr('Aucun intervenant enregistré pour le moment.'),
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: CouleursTheme.doux(context),
+                                  ),
+                                ),
+                              ),
+                            )
+                          else
+                            for (final sp in _intervenants)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: _ligneIntervenant(
+                                  context,
+                                  sp,
+                                  onModifier: () => modifier(sp),
+                                  onSupprimer: () => supprimer(sp),
+                                ),
+                              ),
+                          const SizedBox(height: 4),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: () =>
+                                  Navigator.of(context).pop(),
+                              child: Text(tr('Fermer')),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    _libererControleur(nomControleur);
+  }
+
+  Widget _ligneIntervenant(
+    BuildContext context,
+    IntervenantCamp sp, {
+    required void Function() onModifier,
+    required void Function() onSupprimer,
+  }) {
+    final couleur = couleurBadgeDe(sp.couleur);
+    final couleurs = couleursPastilleBadge(context, sp.couleur);
+    final compte = _compterCreneaux(sp.id);
+    final sombre = CouleursTheme.estSombre(context);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: sombre ? CouleursCamp.fondSombre : CouleursCamp.fondClair,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: CouleursTheme.ligne(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 18,
+                backgroundColor: couleur.avatarFond,
+                foregroundColor: couleur.avatarTexte,
+                child: Text(
+                  initialesIntervenant(sp.nom),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  sp.nom,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: CouleursTheme.encre(context),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 2,
+                ),
+                decoration: BoxDecoration(
+                  color: couleurs.fond,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: couleur.couleur.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: Text(
+                  sp.role,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: couleurs.texte,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  '$compte ${compte <= 1 ? tr('séance') : tr('séances')}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: CouleursTheme.doux(context),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: onModifier,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text(tr('Modifier')),
+              ),
+              TextButton(
+                onPressed: onSupprimer,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text(
+                  tr('Supprimer'),
+                  style: const TextStyle(color: Color(0xFFE11D48)),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -200,7 +2650,7 @@ class _PageChronogrammeLectureState extends State<PageChronogrammeLecture> {
                   ? Center(
                       child: Text(tr('Aucun programme pour ce camp.')),
                     )
-                  : ListeChronogramme(entrees: _entrees),
+                  : TableauChronogramme(entrees: _entrees),
     );
   }
 }
@@ -275,19 +2725,10 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
     if (mounted) setState(() => _charge = true);
   }
 
-  String _dimancheDe(String iso) {
-    final d = DateTime.tryParse(iso);
-    if (d == null) return iso;
-    return d
-        .subtract(Duration(days: d.weekday % 7))
-        .toIso8601String()
-        .substring(0, 10);
-  }
-
   Future<void> _appliquerModele() async {
     final debut = widget.service.chronogrammeDebut ?? '';
     final dimanche = TextEditingController(
-      text: debut.isNotEmpty ? _dimancheDe(debut) : '',
+      text: debut.isNotEmpty ? _dimancheSemaine(debut) : '',
     );
     final ok = await showDialog<bool>(
       context: context,
@@ -305,7 +2746,7 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
                 ),
                 const SizedBox(height: 4),
                 Text(tr('76 créneaux, 5 h à 23 h.'),
-                  style: TextStyle(color: Colors.grey, fontSize: 13),
+                  style: TextStyle(color: CouleursTheme.doux(context), fontSize: 13),
                 ),
                 const SizedBox(height: 12),
                 SizedBox(
@@ -385,17 +2826,71 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
     if (applique) setState(() {});
   }
 
-  Future<void> _formulaire({EntreeChronogramme? existante}) async {
-    final jour = TextEditingController(
+  /// Enregistrement d'une cellule depuis sa modale. Le lieu
+  /// de l'entrée existante est gardé : le serveur met le lieu
+  /// à null quand il est absent du PUT.
+  Future<bool> _enregistrerCellule({
+    EntreeChronogramme? existante,
+    required String jour,
+    required String heureDebut,
+    required String heureFin,
+    required String titre,
+    String? lieu,
+    String? type,
+  }) async {
+    final fait = existante == null
+        ? await widget.service.creerEntreeChronogramme(
+            widget.evenementId,
+            jour: jour,
+            heureDebut: heureDebut,
+            heureFin: heureFin,
+            titre: titre,
+            lieu: lieu,
+            type: type,
+          )
+        : await widget.service.modifierEntreeChronogramme(
+            widget.evenementId,
+            existante.id,
+            jour: jour,
+            heureDebut: heureDebut,
+            heureFin: heureFin,
+            titre: titre,
+            lieu: lieu,
+            type: type,
+          );
+    if (!mounted) return fait;
+    if (fait) {
+      _dire(
+        context,
+        existante == null ? tr('Créneau ajouté.') : tr('Créneau modifié.'),
+      );
+      setState(() {});
+    }
+    return fait;
+  }
+
+  Future<void> _formulaire({
+    EntreeChronogramme? existante,
+    String? jour,
+    String? heureDebut,
+    String? heureFin,
+  }) async {
+    final jourControleur = TextEditingController(
       text: existante?.jour ??
+          jour ??
           widget.service.chronogrammeDebut ??
           DateTime.now().toIso8601String().substring(0, 10),
     );
-    final debut = TextEditingController(text: existante?.heureDebut ?? '05:00');
-    final fin = TextEditingController(text: existante?.heureFin ?? '06:00');
+    final debut = TextEditingController(
+      text: existante?.heureDebut ?? heureDebut ?? '05:00',
+    );
+    final fin = TextEditingController(
+      text: existante?.heureFin ?? heureFin ?? '06:00',
+    );
     final titre = TextEditingController(text: existante?.titre ?? '');
     final lieu = TextEditingController(text: existante?.lieu ?? '');
     String? type = existante?.type.isNotEmpty == true ? existante!.type : null;
+    var retirer = false;
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -408,7 +2903,7 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
-                  controller: jour,
+                  controller: jourControleur,
                   decoration: InputDecoration(
                     labelText: tr('Jour (AAAA-MM-JJ)'),
                     border: OutlineInputBorder(),
@@ -476,6 +2971,14 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
             ),
           ),
           actions: [
+            if (existante != null)
+              TextButton(
+                onPressed: () {
+                  retirer = true;
+                  Navigator.of(context).pop(false);
+                },
+                child: Text(tr('Retirer')),
+              ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
               child: Text(tr('Annuler')),
@@ -488,8 +2991,12 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
         ),
       ),
     );
+    if (retirer) {
+      if (existante != null) await _supprimer(existante);
+      return;
+    }
     if (ok != true) return;
-    final jourValeur = jour.text.trim();
+    final jourValeur = jourControleur.text.trim();
     final debutValeur = debut.text.trim();
     final finValeur = fin.text.trim();
     if (!_jourValide(jourValeur)) {
@@ -599,21 +3106,10 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
                       ? Center(
                           child: Text(tr('Aucun créneau pour ce camp.')),
                         )
-                      : ListeChronogramme(
+                      : TableauChronogramme(
                           entrees: service.chronogramme,
-                          trailing: (e) => Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                icon: const Icon(Icons.edit_outlined),
-                                onPressed: () => _formulaire(existante: e),
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.delete_outlined),
-                                onPressed: () => _supprimer(e),
-                              ),
-                            ],
-                          ),
+                          surEnregistrerCellule: _enregistrerCellule,
+                          surRetrait: _supprimer,
                         ),
                 ),
               ],

@@ -71,12 +71,12 @@ class _PageMesResultatsScolairesState
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w700,
-            color: PaletteNouvelle.bleuNuit,
+            color: CouleursTheme.encre(context),
           ),
         ),
         const SizedBox(height: 4),
         Text(tr('Mes moyennes par trimestre, pour moi seulement.'),
-          style: TextStyle(color: Colors.black54),
+          style: TextStyle(color: CouleursTheme.doux(context)),
         ),
         const SizedBox(height: Grille.section),
         if (!_charge)
@@ -88,7 +88,7 @@ class _PageMesResultatsScolairesState
         else
           for (final s in _suivis)
             Card(
-              color: Colors.white,
+              color: CouleursTheme.carte(context),
               margin: const EdgeInsets.only(bottom: Grille.tuile),
               child: ListTile(
                 title: Text(
@@ -127,7 +127,7 @@ class _Vide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       margin: EdgeInsets.zero,
       child: ListTile(title: Text(texte)),
     );
@@ -141,7 +141,7 @@ class _Erreur extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       margin: EdgeInsets.zero,
       child: ListTile(
         title: Text(tr('Chargement impossible.')),
@@ -263,12 +263,12 @@ class _PageBulletinState extends State<_PageBulletin> {
     final s = widget.suivi;
     final generale = _moyenneGenerale;
     return Scaffold(
-      backgroundColor: PaletteNouvelle.papier,
+      backgroundColor: CouleursTheme.fond(context),
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: PaletteNouvelle.bleuNuit,
+        backgroundColor: CouleursTheme.carte(context),
+        foregroundColor: CouleursTheme.encre(context),
         title: Text(tr('Bulletin'),
-            style: TextStyle(color: PaletteNouvelle.bleuNuit)),
+            style: TextStyle(color: CouleursTheme.encre(context))),
       ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(
@@ -280,10 +280,10 @@ class _PageBulletinState extends State<_PageBulletin> {
         children: [
           Text(
             s.membreNom,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w700,
-              color: PaletteNouvelle.bleuNuit,
+              color: CouleursTheme.encre(context),
             ),
           ),
           const SizedBox(height: 4),
@@ -293,11 +293,11 @@ class _PageBulletinState extends State<_PageBulletin> {
               if (s.serie.isNotEmpty) 'Série ${s.serie}',
               s.anneeScolaire,
             ].join(' · '),
-            style: const TextStyle(color: Colors.black54),
+            style: TextStyle(color: CouleursTheme.doux(context)),
           ),
           const SizedBox(height: Grille.section),
           Card(
-            color: Colors.white,
+            color: CouleursTheme.carte(context),
             margin: EdgeInsets.zero,
             child: Padding(
               padding: const EdgeInsets.all(Grille.carte),
@@ -343,7 +343,7 @@ class _PageBulletinState extends State<_PageBulletin> {
             style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w800,
-              color: PaletteNouvelle.bleuNuit,
+              color: CouleursTheme.encre(context),
             ),
           ),
           const SizedBox(height: Grille.titreContenu),
@@ -354,7 +354,7 @@ class _PageBulletinState extends State<_PageBulletin> {
           else
             for (final m in _matieres)
               Card(
-                color: Colors.white,
+                color: CouleursTheme.carte(context),
                 margin: const EdgeInsets.only(bottom: Grille.tuile),
                 child: ListTile(
                   title: Text(m.matiere),
@@ -371,12 +371,12 @@ class _PageBulletinState extends State<_PageBulletin> {
                 ),
               ),
           const SizedBox(height: Grille.section),
-          const Text(
+          Text(
             'Absences',
             style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w800,
-              color: PaletteNouvelle.bleuNuit,
+              color: CouleursTheme.encre(context),
             ),
           ),
           const SizedBox(height: Grille.titreContenu),
@@ -387,7 +387,7 @@ class _PageBulletinState extends State<_PageBulletin> {
           else
             for (final a in _absences)
               Card(
-                color: Colors.white,
+                color: CouleursTheme.carte(context),
                 margin: const EdgeInsets.only(bottom: Grille.tuile),
                 child: ListTile(
                   title: Text(afficherDate(a.dateAbsence)),
@@ -399,12 +399,12 @@ class _PageBulletinState extends State<_PageBulletin> {
                 ),
               ),
           const SizedBox(height: Grille.section),
-          const Text(
+          Text(
             'Notes',
             style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w800,
-              color: PaletteNouvelle.bleuNuit,
+              color: CouleursTheme.encre(context),
             ),
           ),
           const SizedBox(height: Grille.titreContenu),
@@ -415,7 +415,7 @@ class _PageBulletinState extends State<_PageBulletin> {
           else
             for (final n in _notes)
               Card(
-                color: Colors.white,
+                color: CouleursTheme.carte(context),
                 margin: const EdgeInsets.only(bottom: Grille.tuile),
                 child: ListTile(
                   title: Text('${n.matiere} · ${n.libelleType}'),

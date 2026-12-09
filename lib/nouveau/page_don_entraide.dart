@@ -21,7 +21,9 @@ import 'paiement_carte.dart'
 import 'palette.dart';
 
 /// Montant en « F », maquette : « 95 000 F », « 5 000 F ».
-String _montantF(int montant) => '${_milliers(montant)} F';
+/// Espace insécable avant le F, point 9, 8 déc. 2026 : le F
+/// seul ne passe plus à la ligne dans les boutons.
+String _montantF(int montant) => '${_milliers(montant)}\u00A0F';
 
 /// Milliers séparés par des espaces, « 95 000 ».
 String _milliers(int montant) {
@@ -438,8 +440,25 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
                         height: 52,
                         child: OutlinedButton.icon(
                           onPressed: _occupe ? null : _payerCotisation,
-                          icon: const Icon(LucideIcons.wallet, size: 18),
-                          label: Text(tr('Cotisation : 1 000 F')),
+                          icon: const Icon(LucideIcons.wallet, size: 16),
+                          // Point 9, 8 déc. 2026 : le libellé
+                          // tient sur une seule ligne, sans
+                          // couper le mot. Ajustement vers le
+                          // bas et marge horizontale réduite.
+                          // Le F seul passait à la ligne.
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                            ),
+                          ),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              tr('Cotisation : 1 000 F'),
+                              maxLines: 1,
+                              softWrap: false,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -792,7 +811,7 @@ class _JaugeObjectif extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              '${_milliers(total)} / ${_milliers(cible)} F',
+              '${_milliers(total)} / ${_milliers(cible)}\u00A0F',
               style: const TextStyle(color: Colors.black54),
             ),
             const SizedBox(height: Grille.tuile),
