@@ -86,7 +86,11 @@ void main() {
       expect(find.text('Test Membre'), findsOneWidget);
       expect(find.text('CP-TEST-0000'), findsOneWidget);
       expect(find.text('Membre depuis 2025'), findsOneWidget);
-      expect(find.text('Ma carte'), findsOneWidget);
+      // 9 déc. 2026, décision d'Axel : « Ma carte » est deux
+      // fois dans le tiroir, la carte en haut et l'entrée à
+      // la place de « Mon profil », qui n'y est plus.
+      expect(find.text('Ma carte'), findsNWidgets(2));
+      expect(find.text('Mon profil'), findsNothing);
       expect(find.text('Mon espace'), findsOneWidget);
       expect(find.text('Au quotidien'), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'journal');
@@ -173,6 +177,18 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('avatarEntete')));
       await tester.pumpAndSettle();
       expect(find.text('Mon profil'), findsOneWidget);
+    });
+
+    // 9 déc. 2026, décision d'Axel : l'entrée « Ma carte »
+    // du tiroir ouvre la carte de membre. Ici la coquille
+    // n'a pas de page carte, la page neutre porte son titre.
+    testWidgets('tiroir : entrée Ma carte ouvre la carte', (tester) async {
+      await _pomper(tester);
+      await _ouvrirTiroir(tester);
+      await tester.tap(find.byIcon(LucideIcons.idCard));
+      await tester.pumpAndSettle();
+      expect(find.text('Ma carte'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('barre du bas, 9 déc. 2026 : inactives #64748B en clair',
