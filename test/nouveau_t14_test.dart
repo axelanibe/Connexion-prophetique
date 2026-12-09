@@ -3,6 +3,7 @@
 // données de test, jamais de vrais paiements ni de vrais membres.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'package:connexion_prophetique/nouveau/modeles_t14.dart';
 import 'package:connexion_prophetique/nouveau/page_cotisations.dart';
@@ -318,6 +319,134 @@ void main() {
       expect(opaciteNoeud('Exporter les fiches'), 1);
       expect(opaciteNoeud('Fiches imprimables'), 1);
       expect(opaciteNoeud('Imprimer la liste'), 1);
+    });
+
+    testWidgets('roue ouverte : libellés entiers, sans chevauchement, '
+        'icônes présentes', (tester) async {
+      // 8 déc. 2026 au soir, capture d'Axel 22 h 12 : les libellés
+      // se chevauchaient, deux cercles étaient vides, le voile
+      // grisait tout l'écran.
+      Finder boutonFlottant() => find.byWidgetPredicate(
+            (w) => w is InkWell && w.child is Center,
+          );
+      await _pomper(
+        tester,
+        PageGererMembres(
+          serviceT14: _FauxServiceT14(),
+          serviceT18: FauxServiceT18(),
+        ),
+      );
+      await tester.tap(boutonFlottant());
+      await tester.pumpAndSettle();
+      const libelles = [
+        'Toutes les cartes',
+        'Exporter les fiches',
+        'Fiches imprimables',
+        'Imprimer la liste',
+      ];
+      final rects = <Rect>[];
+      for (final libelle in libelles) {
+        expect(find.text(libelle), findsOneWidget);
+        final rect = tester.getRect(find.text(libelle));
+        expect(rect.left, greaterThanOrEqualTo(0));
+        expect(rect.right, lessThanOrEqualTo(800));
+        expect(rect.top, greaterThanOrEqualTo(0));
+        expect(rect.bottom, lessThanOrEqualTo(2400));
+        rects.add(rect);
+        final noeud = find.ancestor(
+          of: find.text(libelle),
+          matching: find.byType(GestureDetector),
+        );
+        expect(
+          find.descendant(of: noeud.first, matching: find.byType(Icon)),
+          findsOneWidget,
+        );
+      }
+      for (var i = 0; i < rects.length; i++) {
+        for (var j = i + 1; j < rects.length; j++) {
+          expect(rects[i].overlaps(rects[j]), isFalse,
+              reason: '${libelles[i]} chevauche ${libelles[j]}');
+        }
+      }
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is Icon && w.icon == LucideIcons.rotateCw,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is Icon && w.icon == LucideIcons.table,
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('roue ouverte sur téléphone 390 px : libellés entiers',
+        (tester) async {
+      // La police de test rend chaque caractère à 1 em, soit
+      // environ le double de la police du téléphone : le bord
+      // gauche des libellés et la largeur des listes
+      // déroulantes ne sont pas vérifiables ici. La capture
+      // d'Axel montre que les deux tiennent sur son téléphone.
+      // Ce test vérifie à 390 px ce que la capture signalait :
+      // les libellés ne se chevauchent pas et chaque nœud a
+      // son icône. Le libellé entier et visible est vérifié
+      // par le test à 800 px.
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(MaterialApp(
+        home: PageGererMembres(
+          serviceT14: _FauxServiceT14(),
+          serviceT18: FauxServiceT18(),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byWidgetPredicate(
+        (w) => w is InkWell && w.child is Center,
+      ));
+      await tester.pumpAndSettle();
+      const libelles = [
+        'Toutes les cartes',
+        'Exporter les fiches',
+        'Fiches imprimables',
+        'Imprimer la liste',
+      ];
+      final rects = <Rect>[];
+      for (final libelle in libelles) {
+        expect(find.text(libelle), findsOneWidget);
+        rects.add(tester.getRect(find.text(libelle)));
+        final noeud = find.ancestor(
+          of: find.text(libelle),
+          matching: find.byType(GestureDetector),
+        );
+        expect(
+          find.descendant(of: noeud.first, matching: find.byType(Icon)),
+          findsOneWidget,
+        );
+      }
+      for (var i = 0; i < rects.length; i++) {
+        for (var j = i + 1; j < rects.length; j++) {
+          expect(rects[i].overlaps(rects[j]), isFalse,
+              reason: '${libelles[i]} chevauche ${libelles[j]}');
+        }
+      }
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is Icon && w.icon == LucideIcons.rotateCw,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is Icon && w.icon == LucideIcons.table,
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
     });
   });
 
