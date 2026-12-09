@@ -2596,6 +2596,7 @@ const suiviScolaireCorps = z.object({
   examen: z.boolean().optional(),
   type_examen: z.enum(['bepc', 'bac', 'autre']).optional().nullable(),
   resultat_examen: z.enum(['admis', 'ajourne']).optional().nullable(),
+  appreciation: z.string().trim().max(2000).optional().nullable(),
 });
 
 app.get('/admin/suivis-scolaires', { preHandler: contenuG }, async (req) => {
@@ -2643,11 +2644,11 @@ app.post('/admin/suivis-scolaires', { preHandler: contenuG }, async (req, reply)
   const examen = b.examen === true;
   const conflit = b.membre_id ? '(membre_id, annee_scolaire)' : '(personne_externe_id, annee_scolaire)';
   const row = (await q(
-    `INSERT INTO suivis_scolaires (membre_id, personne_externe_id, etablissement_id, classe, classe_libre, serie, rang, annee_scolaire, moyenne_t1, moyenne_t2, moyenne_t3, examen, type_examen, resultat_examen, cree_par, modifie_par)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15)
-     ON CONFLICT ${conflit} DO UPDATE SET etablissement_id = EXCLUDED.etablissement_id, classe = EXCLUDED.classe, classe_libre = EXCLUDED.classe_libre, serie = EXCLUDED.serie, rang = EXCLUDED.rang, moyenne_t1 = EXCLUDED.moyenne_t1, moyenne_t2 = EXCLUDED.moyenne_t2, moyenne_t3 = EXCLUDED.moyenne_t3, examen = EXCLUDED.examen, type_examen = EXCLUDED.type_examen, resultat_examen = EXCLUDED.resultat_examen, modifie_par = EXCLUDED.modifie_par, modifie_le = now()
+    `INSERT INTO suivis_scolaires (membre_id, personne_externe_id, etablissement_id, classe, classe_libre, serie, rang, annee_scolaire, moyenne_t1, moyenne_t2, moyenne_t3, examen, type_examen, resultat_examen, appreciation, cree_par, modifie_par)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16)
+     ON CONFLICT ${conflit} DO UPDATE SET etablissement_id = EXCLUDED.etablissement_id, classe = EXCLUDED.classe, classe_libre = EXCLUDED.classe_libre, serie = EXCLUDED.serie, rang = EXCLUDED.rang, moyenne_t1 = EXCLUDED.moyenne_t1, moyenne_t2 = EXCLUDED.moyenne_t2, moyenne_t3 = EXCLUDED.moyenne_t3, examen = EXCLUDED.examen, type_examen = EXCLUDED.type_examen, resultat_examen = EXCLUDED.resultat_examen, appreciation = COALESCE(EXCLUDED.appreciation, suivis_scolaires.appreciation), modifie_par = EXCLUDED.modifie_par, modifie_le = now()
      RETURNING id`,
-    [b.membre_id ?? null, b.personne_externe_id ?? null, etablissementId, b.classe, b.classe === 'Autre' ? (b.classe_libre ?? null) : null, b.serie ?? null, b.rang ?? null, b.annee_scolaire, b.moyenne_t1 ?? null, b.moyenne_t2 ?? null, b.moyenne_t3 ?? null, examen, examen ? (b.type_examen ?? null) : null, examen ? (b.resultat_examen ?? null) : null, req.user.sub],
+    [b.membre_id ?? null, b.personne_externe_id ?? null, etablissementId, b.classe, b.classe === 'Autre' ? (b.classe_libre ?? null) : null, b.serie ?? null, b.rang ?? null, b.annee_scolaire, b.moyenne_t1 ?? null, b.moyenne_t2 ?? null, b.moyenne_t3 ?? null, examen, examen ? (b.type_examen ?? null) : null, examen ? (b.resultat_examen ?? null) : null, b.appreciation ?? null, req.user.sub],
   )).rows[0];
   const complet = await suiviScolaireParId(row.id);
   await audit(pool, req, 'suivi_scolaire.enregistre', 'suivis_scolaires', row.id, { membre_id: b.membre_id ?? null, personne_externe_id: b.personne_externe_id ?? null, annee_scolaire: b.annee_scolaire, etablissement_id: etablissementId });
@@ -2692,8 +2693,8 @@ app.put('/admin/suivis-scolaires/:id', { preHandler: contenuG }, async (req) => 
   }
   const examen = b.examen === true;
   await q(
-    `UPDATE suivis_scolaires SET etablissement_id = $1, classe = $2, classe_libre = $3, serie = $4, rang = $5, annee_scolaire = $6, moyenne_t1 = $7, moyenne_t2 = $8, moyenne_t3 = $9, examen = $10, type_examen = $11, resultat_examen = $12, modifie_par = $13, modifie_le = now() WHERE id = $14`,
-    [etablissementId, b.classe, b.classe === 'Autre' ? (b.classe_libre ?? null) : null, b.serie ?? null, b.rang ?? null, b.annee_scolaire, b.moyenne_t1 ?? null, b.moyenne_t2 ?? null, b.moyenne_t3 ?? null, examen, examen ? (b.type_examen ?? null) : null, examen ? (b.resultat_examen ?? null) : null, req.user.sub, id],
+    `UPDATE suivis_scolaires SET etablissement_id = $1, classe = $2, classe_libre = $3, serie = $4, rang = $5, annee_scolaire = $6, moyenne_t1 = $7, moyenne_t2 = $8, moyenne_t3 = $9, examen = $10, type_examen = $11, resultat_examen = $12, appreciation = $13, modifie_par = $14, modifie_le = now() WHERE id = $15`,
+    [etablissementId, b.classe, b.classe === 'Autre' ? (b.classe_libre ?? null) : null, b.serie ?? null, b.rang ?? null, b.annee_scolaire, b.moyenne_t1 ?? null, b.moyenne_t2 ?? null, b.moyenne_t3 ?? null, examen, examen ? (b.type_examen ?? null) : null, examen ? (b.resultat_examen ?? null) : null, b.appreciation ?? ancien.appreciation ?? null, req.user.sub, id],
   );
   await audit(pool, req, 'suivi_scolaire.modifie', 'suivis_scolaires', id, { membre_id: b.membre_id ?? null, personne_externe_id: b.personne_externe_id ?? null, annee_scolaire: b.annee_scolaire, etablissement_id: etablissementId });
   if (b.membre_id) {
@@ -2776,6 +2777,115 @@ app.delete('/admin/suivis-scolaires/:id/matieres/:matiereId', { preHandler: cont
   if (!supprime) throw httpError(404, 'Matière introuvable.');
   await audit(pool, req, 'suivi_scolaire.matiere_supprimee', 'resultats_matieres', matiereId, { suivi_id: id });
   return { supprime: true };
+});
+
+// ───────────────────────── Notes par matière et par trimestre ─────────────────────────
+// 9 déc. 2026, maquette Scolarité : une note par matière pour
+// un trimestre donné, moyenne du trimestre calculée, jamais
+// saisie. Mêmes gardes que les matières, notification
+// automatique à l'enfant et au parent à chaque enregistrement.
+const noteTrimestreCorps = z.object({
+  matiere: z.string().trim().min(1).max(100),
+  trimestre: z.number().int().min(1).max(3),
+  note: z.number().min(0).max(20),
+  coefficient: z.number().min(0.5).max(10).optional().nullable(),
+});
+
+async function recalculerMoyenneTrimestre(suiviId, trimestre) {
+  const lignes = (await q(`SELECT note, coefficient FROM notes_trimestre WHERE suivi_id = $1 AND trimestre = $2`, [suiviId, trimestre])).rows;
+  var somme = 0;
+  var coefficients = 0;
+  for (const l of lignes) {
+    const note = Number(l.note);
+    const coef = Number(l.coefficient);
+    if (Number.isFinite(note) && Number.isFinite(coef) && coef > 0) {
+      somme += note * coef;
+      coefficients += coef;
+    }
+  }
+  const moyenne = coefficients > 0 ? Math.round((somme / coefficients) * 100) / 100 : null;
+  const colonne = trimestre === 1 ? 'moyenne_t1' : trimestre === 2 ? 'moyenne_t2' : 'moyenne_t3';
+  await q(`UPDATE suivis_scolaires SET ${colonne} = $1, modifie_le = now() WHERE id = $2`, [moyenne, suiviId]);
+  return moyenne;
+}
+
+async function enregistrerNoteTrimestre(suiviId, b) {
+  return (await q(
+    `INSERT INTO notes_trimestre (suivi_id, matiere, trimestre, note, coefficient)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (suivi_id, matiere, trimestre) DO UPDATE SET note = EXCLUDED.note, coefficient = EXCLUDED.coefficient, modifie_le = now()
+     RETURNING id, suivi_id, matiere, trimestre, note, coefficient, cree_le, modifie_le`,
+    [suiviId, b.matiere, b.trimestre, b.note, b.coefficient ?? 1],
+  )).rows[0];
+}
+
+app.post('/admin/suivis-scolaires/:id/notes-trimestre', { preHandler: contenuG }, async (req, reply) => {
+  exigerFonctionAdmin(req, 'responsable');
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  const b = noteTrimestreCorps.parse(req.body ?? {});
+  const suivi = suiviScolaireControle(await suiviScolaireParId(id), req);
+  if (suivi.membre_id) await exigerNomination(req, 'suivi.ecrire', { membreId: suivi.membre_id });
+  const row = await enregistrerNoteTrimestre(id, b);
+  await audit(pool, req, 'suivi_scolaire.note_trimestre', 'notes_trimestre', row.id, { suivi_id: id, matiere: b.matiere, trimestre: b.trimestre });
+  if (suivi.membre_id) {
+    await notifierMembre(suivi.membre_id, 'moyenne', 'Vos moyennes ont été mises à jour', `Vos moyennes pour l'année scolaire ${suivi.annee_scolaire} ont été mises à jour.`, 'suivi_scolaire', id);
+    await notifierParentsEnfant(suivi.membre_id, 'moyenne_enfant', `Les moyennes de ${prenomDe(suivi.membre_nom)} ont été mises à jour`, `Les moyennes de ${prenomDe(suivi.membre_nom)} pour l'année scolaire ${suivi.annee_scolaire} ont été mises à jour.`, 'suivi_scolaire', id);
+  }
+  return reply.code(201).send(row);
+});
+
+app.post('/admin/suivis-scolaires/:id/notes-trimestre/lot', { preHandler: contenuG }, async (req, reply) => {
+  exigerFonctionAdmin(req, 'responsable');
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  const b = z.object({
+    trimestre: z.number().int().min(1).max(3),
+    notes: z.array(z.object({
+      matiere: z.string().trim().min(1).max(100),
+      note: z.number().min(0).max(20),
+      coefficient: z.number().min(0.5).max(10).optional().nullable(),
+    })).min(1),
+  }).parse(req.body ?? {});
+  const suivi = suiviScolaireControle(await suiviScolaireParId(id), req);
+  if (suivi.membre_id) await exigerNomination(req, 'suivi.ecrire', { membreId: suivi.membre_id });
+  var publiees = 0;
+  for (const n of b.notes) {
+    await enregistrerNoteTrimestre(id, { matiere: n.matiere, trimestre: b.trimestre, note: n.note, coefficient: n.coefficient ?? 1 });
+    publiees++;
+  }
+  const moyenne = await recalculerMoyenneTrimestre(id, b.trimestre);
+  await audit(pool, req, 'suivi_scolaire.notes_trimestre_lot', 'notes_trimestre', id, { suivi_id: id, trimestre: b.trimestre, publiees });
+  if (suivi.membre_id) {
+    await notifierMembre(suivi.membre_id, 'moyenne', 'Vos moyennes ont été mises à jour', `Vos moyennes pour l'année scolaire ${suivi.annee_scolaire} ont été mises à jour.`, 'suivi_scolaire', id);
+    await notifierParentsEnfant(suivi.membre_id, 'moyenne_enfant', `Les moyennes de ${prenomDe(suivi.membre_nom)} ont été mises à jour`, `Les moyennes de ${prenomDe(suivi.membre_nom)} pour l'année scolaire ${suivi.annee_scolaire} ont été mises à jour.`, 'suivi_scolaire', id);
+  }
+  return reply.code(201).send({ publiees, moyenne_trimestre: moyenne });
+});
+
+app.get('/admin/suivis-scolaires/:id/notes-trimestre', { preHandler: contenuG }, async (req) => {
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  const trimestre = typeof req.query.trimestre === 'string' ? Number(req.query.trimestre) : null;
+  if (trimestre !== null && (!Number.isInteger(trimestre) || trimestre < 1 || trimestre > 3)) throw httpError(400, 'Trimestre invalide.');
+  const suivi = suiviScolaireControle(await suiviScolaireParId(id), req);
+  await exigerNomination(req, 'suivi.lire', { membreId: suivi.membre_id });
+  return (await q(
+    `SELECT id, suivi_id, matiere, trimestre, note, coefficient, cree_le, modifie_le FROM notes_trimestre WHERE suivi_id = $1 AND ($2::smallint IS NULL OR trimestre = $2) ORDER BY trimestre, matiere`,
+    [id, trimestre],
+  )).rows;
+});
+
+app.get('/moi/suivis-scolaires/:id/notes-trimestre', { preHandler: membreG }, async (req) => {
+  if (!req.user.mid) throw httpError(404, 'Profil introuvable.');
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  const trimestre = typeof req.query.trimestre === 'string' ? Number(req.query.trimestre) : null;
+  if (trimestre !== null && (!Number.isInteger(trimestre) || trimestre < 1 || trimestre > 3)) throw httpError(400, 'Trimestre invalide.');
+  const suivi = await suiviScolaireParId(id);
+  if (!suivi) throw httpError(404, 'Suivi introuvable.');
+  const estParent = (await q(`SELECT 1 FROM liens_parent_enfant WHERE parent_membre_id = $1 AND enfant_membre_id = $2 AND statut = 'valide'`, [req.user.mid, suivi.membre_id])).rows.length > 0;
+  if (suivi.membre_id !== req.user.mid && !estParent) throw httpError(403, 'Accès refusé.');
+  return (await q(
+    `SELECT id, suivi_id, matiere, trimestre, note, coefficient, cree_le, modifie_le FROM notes_trimestre WHERE suivi_id = $1 AND ($2::smallint IS NULL OR trimestre = $2) ORDER BY trimestre, matiere`,
+    [id, trimestre],
+  )).rows;
 });
 
 // ───────────────────────── Absences scolaires ─────────────────────────
@@ -16196,6 +16306,27 @@ try {
   )`);
   await q(`CREATE INDEX IF NOT EXISTS ix_notes_devoirs_suivi ON notes_devoirs (suivi_id, date_note)`);
 } catch (e) { app.log.warn({ err: e, migration: 'absences_scolaires et notes_devoirs' }, 'Échec de migration — poursuite du démarrage'); }
+
+// Notes par matière et par trimestre, 9 déc. 2026,
+// maquette Scolarité : une note par matière pour un
+// trimestre donné, moyenne du trimestre calculée côté
+// serveur à chaque publication en lot. Aucune donnée
+// existante n'est touchée.
+try {
+  await q(`ALTER TABLE suivis_scolaires ADD COLUMN IF NOT EXISTS appreciation text`);
+  await q(`CREATE TABLE IF NOT EXISTS notes_trimestre (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    suivi_id uuid NOT NULL REFERENCES suivis_scolaires(id) ON DELETE CASCADE,
+    matiere text NOT NULL,
+    trimestre smallint NOT NULL CHECK (trimestre >= 1 AND trimestre <= 3),
+    note numeric(4, 2) NOT NULL CHECK (note >= 0 AND note <= 20),
+    coefficient numeric(4, 2) NOT NULL DEFAULT 1 CHECK (coefficient > 0),
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    modifie_le timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT uq_notes_trimestre_suivi UNIQUE (suivi_id, matiere, trimestre)
+  )`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_notes_trimestre_suivi ON notes_trimestre (suivi_id, trimestre)`);
+} catch (e) { app.log.warn({ err: e, migration: 'notes_trimestre et appreciation' }, 'Échec de migration — poursuite du démarrage'); }
 
 // Attestations, 2 nov. 2026, tranche 3 : une ligne par délivrance,
 // jamais de suppression, une erreur se corrige par une nouvelle
