@@ -4904,6 +4904,32 @@ class ApiClient {
   Future<Map<String, dynamic>> retirerNoteSuivi(
           String suiviId, String noteId) =>
       _delete('/admin/suivis-scolaires/$suiviId/notes/$noteId');
+
+  /// Notes par matière et par trimestre, maquette Scolarité,
+  /// 9 déc. 2026.
+  Future<List<Map<String, dynamic>>> fetchNotesTrimestreSuivi(
+    String suiviId, {
+    int? trimestre,
+  }) =>
+      _list(
+        '/admin/suivis-scolaires/$suiviId/notes-trimestre${trimestre == null ? '' : '?trimestre=$trimestre'}',
+      );
+
+  Future<List<Map<String, dynamic>>> fetchMesNotesTrimestreSuivi(
+    String suiviId, {
+    int? trimestre,
+  }) =>
+      _list(
+        '/moi/suivis-scolaires/$suiviId/notes-trimestre${trimestre == null ? '' : '?trimestre=$trimestre'}',
+      );
+
+  Future<Map<String, dynamic>> enregistrerNoteTrimestre(
+          String suiviId, Map<String, dynamic> corps) =>
+      _post('/admin/suivis-scolaires/$suiviId/notes-trimestre', corps);
+
+  Future<Map<String, dynamic>> publierNotesTrimestre(
+          String suiviId, Map<String, dynamic> corps) =>
+      _post('/admin/suivis-scolaires/$suiviId/notes-trimestre/lot', corps);
   // Carte 126 tranche 6, 11 nov. 2026 : nominations actives du
   // membre, pour la rubrique « Mes responsabilités ».
   Future<List<Map<String, dynamic>>> fetchMesNominations() =>
