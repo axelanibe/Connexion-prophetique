@@ -12,6 +12,7 @@ import '../print_doc.dart';
 import 'grille.dart';
 import 'modeles_profil.dart';
 import 'modeles_t18.dart';
+import 'niveaux_ci.dart';
 import 'palette.dart';
 import '../i18n.dart';
 
@@ -167,6 +168,8 @@ class _PageBulletin extends StatefulWidget {
 
 class _PageBulletinState extends State<_PageBulletin> {
   var _charge = false;
+  var _trimestre = 1;
+  List<NoteTrimestre> _toutesNotes = [];
   List<MatiereScolaire> _matieres = [];
   List<AbsenceScolaire> _absences = [];
   List<NoteDevoir> _notes = [];
@@ -179,11 +182,22 @@ class _PageBulletinState extends State<_PageBulletin> {
 
   Future<void> _charger() async {
     try {
+      final notesTrimestre =
+          await api.fetchMesNotesTrimestreSuivi(widget.suivi.id);
       final lignes = await api.fetchMesMatieresSuivi(widget.suivi.id);
       final absences = await api.fetchMesAbsencesSuivi(widget.suivi.id);
       final notes = await api.fetchMesNotesSuivi(widget.suivi.id);
       if (mounted) {
+        final toutes = [
+          for (final l in notesTrimestre) NoteTrimestre.depuisJson(l),
+        ];
+        var dernier = 0;
+        for (final n in toutes) {
+          if (n.trimestre > dernier) dernier = n.trimestre;
+        }
         setState(() {
+          _toutesNotes = toutes;
+          _trimestre = dernier == 0 ? 1 : dernier;
           _matieres = [
             for (final l in lignes) MatiereScolaire.depuisJson(l),
           ];
@@ -199,27 +213,47 @@ class _PageBulletinState extends State<_PageBulletin> {
     }
   }
 
-  double? get _moyenneGenerale {
-    if (_matieres.isEmpty) return null;
-    var somme = 0.0;
-    var coefficients = 0.0;
-    for (final m in _matieres) {
-      somme += m.moyenne * m.coefficient;
-      coefficients += m.coefficient;
+  List<NoteTrimestre> get _notesDuTrimestre {
+    final niveau = niveauCiPour(widget.suivi.classe, widget.suivi.serie);
+    final ordre = <String, int>{};
+    if (niveau != null) {
+      final matieres = niveauxCi[niveau] ?? const [];
+      for (var i = 0; i < matieres.length; i++) {
+        ordre[matieres[i].code] = i;
+      }
     }
-    if (coefficients == 0) return null;
-    return somme / coefficients;
+    final notes = _toutesNotes.where((n) => n.trimestre == _trimestre).toList();
+    notes.sort((a, b) {
+      final ia = ordre[a.matiere] ?? 1000;
+      final ib = ordre[b.matiere] ?? 1000;
+      if (ia != ib) return ia.compareTo(ib);
+      return a.matiere.compareTo(b.matiere);
+    });
+    return notes;
   }
+
+  String _formatNote(double note) =>
+      note % 1 == 0 ? note.toInt().toString() : note.toStringAsFixed(2);
 
   Future<void> _telecharger() async {
     final s = widget.suivi;
-    final generale = _moyenneGenerale;
+    final notes = _notesDuTrimestre;
+    final resume = ResumeBulletin.calculer(notes);
     final csv = construireCsv(
-      [tr('Matière'), tr('Moyenne'), 'Coefficient'],
+      [tr('Matière'), 'Coefficient', tr('Note'), tr('Pts')],
       [
-        for (final m in _matieres) [m.matiere, m.moyenne, m.coefficient],
+        for (final n in notes)
+          [
+            n.matiere,
+            n.coefficient,
+            n.note,
+            (n.note * n.coefficient).toStringAsFixed(2),
+          ],
         [],
-        [tr('Moyenne générale'), generale?.toStringAsFixed(2) ?? '', ''],
+        [tr('Moyenne'), resume.moyenne?.toStringAsFixed(2) ?? '', ''],
+        [tr('Points'), resume.points.toStringAsFixed(2), ''],
+        [tr('Coef Total'), resume.coefTotal, ''],
+        [tr('Mention'), resume.mention, ''],
         ['Rang', s.rang, ''],
         [tr('Moyenne annuelle'), s.moyenneAnnuelle, ''],
         [tr('Classe'), s.classeAffichee, ''],
@@ -247,7 +281,7 @@ class _PageBulletinState extends State<_PageBulletin> {
       ],
     );
     await downloadBytesFile(
-      'bulletin-${s.matricule}-${s.anneeScolaire}.csv',
+      'bulletin-${s.matricule}-${s.anneeScolaire}-t$_trimestre.csv',
       utf8.encode(csv),
       'text/csv',
     );
@@ -261,7 +295,15 @@ class _PageBulletinState extends State<_PageBulletin> {
   @override
   Widget build(BuildContext context) {
     final s = widget.suivi;
-    final generale = _moyenneGenerale;
+    final notes = _notesDuTrimestre;
+    final resume = ResumeBulletin.calculer(notes);
+    final niveau = niveauCiPour(s.classe, s.serie);
+    final noms = <String, String>{};
+    if (niveau != null) {
+      for (final m in niveauxCi[niveau]!) {
+        noms[m.code] = m.nom;
+      }
+    }
     return Scaffold(
       backgroundColor: CouleursTheme.fond(context),
       appBar: AppBar(
@@ -288,12 +330,39 @@ class _PageBulletinState extends State<_PageBulletin> {
           ),
           const SizedBox(height: 4),
           Text(
+            s.matricule,
+            style: TextStyle(
+              fontFamily: 'monospace',
+              color: CouleursTheme.doux(context),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
             [
               s.classeAffichee,
               if (s.serie.isNotEmpty) 'Série ${s.serie}',
+              s.etablissement,
               s.anneeScolaire,
-            ].join(' · '),
+            ].where((e) => e.isNotEmpty).join(' · '),
             style: TextStyle(color: CouleursTheme.doux(context)),
+          ),
+          const SizedBox(height: Grille.section),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (var t = 1; t <= 3; t++)
+                ChoiceChip(
+                  label: Text(
+                    t == 1
+                        ? tr('1er Trimestre')
+                        : t == 2
+                            ? tr('2ème Trimestre')
+                            : tr('3ème Trimestre'),
+                  ),
+                  selected: _trimestre == t,
+                  onSelected: (_) => setState(() => _trimestre = t),
+                ),
+            ],
           ),
           const SizedBox(height: Grille.section),
           Card(
@@ -302,74 +371,268 @@ class _PageBulletinState extends State<_PageBulletin> {
             child: Padding(
               padding: const EdgeInsets.all(Grille.carte),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _LigneBulletin(
-                    tr('Trimestre 1'),
-                    s.moyenneT1?.toString() ?? tr('Non renseignée'),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${tr('Trimestre')} $_trimestre',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: CouleursTheme.encre(context),
+                          ),
+                        ),
+                      ),
+                      if (resume.mention.isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: PaletteNouvelle.or,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            resume.mention,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: PaletteNouvelle.bleuNuit,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                  _LigneBulletin(
-                    tr('Trimestre 2'),
-                    s.moyenneT2?.toString() ?? tr('Non renseignée'),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      for (final (libelle, valeur) in [
+                        (
+                          tr('Moyenne sur 20'),
+                          resume.moyenne == null
+                              ? '—'
+                              : resume.moyenne!.toStringAsFixed(2),
+                        ),
+                        (
+                          tr('Points'),
+                          resume.points % 1 == 0
+                              ? resume.points.toInt().toString()
+                              : resume.points.toStringAsFixed(2),
+                        ),
+                        (
+                          tr('Coef Total'),
+                          _formatNote(resume.coefTotal),
+                        ),
+                      ])
+                        Expanded(
+                          child: Padding(
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 4),
+                            child: Column(
+                              children: [
+                                Text(
+                                  valeur,
+                                  style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w800,
+                                    color: CouleursTheme.encre(context),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  libelle,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: CouleursTheme.doux(context),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                  _LigneBulletin(
-                    tr('Trimestre 3'),
-                    s.moyenneT3?.toString() ?? tr('Non renseignée'),
-                  ),
-                  _LigneBulletin(
-                    tr('Moyenne annuelle'),
-                    s.moyenneAnnuelle?.toString() ?? tr('Non calculée'),
-                  ),
-                  _LigneBulletin(
-                    tr('Moyenne générale'),
-                    generale == null
-                        ? tr('Non calculée')
-                        : generale.toStringAsFixed(2),
-                  ),
-                  _LigneBulletin(
-                    'Rang',
-                    s.rang?.toString() ?? tr('Non renseigné'),
-                  ),
-                  if (s.examen)
-                    _LigneBulletin(
-                      'Examen ${s.typeExamen}',
-                      s.resultatExamen,
+                  const SizedBox(height: 12),
+                  if (!_charge)
+                    const Center(child: CircularProgressIndicator())
+                  else if (niveau == null) ...[
+                    Text(
+                      tr('Pas de table CI pour cette classe.'),
+                      style: TextStyle(color: CouleursTheme.doux(context)),
                     ),
+                  ] else if (notes.isEmpty) ...[
+                    _Vide(tr('Aucune note publiée pour ce trimestre.')),
+                  ] else ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 5,
+                          child: Text(
+                            tr('Matière'),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: CouleursTheme.doux(context),
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            tr('Coef'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: CouleursTheme.doux(context),
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            tr('Note'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: CouleursTheme.doux(context),
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            tr('Pts'),
+                            textAlign: TextAlign.right,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: CouleursTheme.doux(context),
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    for (final n in notes)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 5),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              flex: 5,
+                              child: Text(
+                                noms[n.matiere] ?? n.matiere,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: CouleursTheme.encre(context),
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: Text(
+                                _formatNote(n.coefficient),
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: CouleursTheme.encre(context),
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: Text(
+                                _formatNote(n.note),
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: CouleursTheme.encre(context),
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: Text(
+                                (n.note * n.coefficient) % 1 == 0
+                                    ? (n.note * n.coefficient)
+                                        .toInt()
+                                        .toString()
+                                    : (n.note * n.coefficient)
+                                        .toStringAsFixed(2),
+                                textAlign: TextAlign.right,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: CouleursTheme.encre(context),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                  if (s.appreciation.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      tr('Appréciation'),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: CouleursTheme.encre(context),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      s.appreciation,
+                      style: TextStyle(
+                        color: CouleursTheme.encre(context),
+                      ),
+                    ),
+                  ],
+                  if (s.rang != null) ...[
+                    const SizedBox(height: 8),
+                    Text('${tr('Rang :')} ${s.rang}'),
+                  ],
+                  if (s.examen) ...[
+                    const SizedBox(height: 4),
+                    Text('Examen ${s.typeExamen} : ${s.resultatExamen}'),
+                  ],
                 ],
               ),
             ),
           ),
-          const SizedBox(height: Grille.section),
-          Text(tr('Moyennes par matière'),
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              color: CouleursTheme.encre(context),
+          if (niveau == null) ...[
+            const SizedBox(height: Grille.section),
+            Text(
+              tr('Moyennes par matière'),
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: CouleursTheme.encre(context),
+              ),
             ),
-          ),
-          const SizedBox(height: Grille.titreContenu),
-          if (!_charge)
-            const Center(child: CircularProgressIndicator())
-          else if (_matieres.isEmpty)
-            _Vide(tr('Aucune moyenne par matière.'))
-          else
-            for (final m in _matieres)
-              Card(
-                color: CouleursTheme.carte(context),
-                margin: const EdgeInsets.only(bottom: Grille.tuile),
-                child: ListTile(
-                  title: Text(m.matiere),
-                  subtitle: Text(
-                    'Coefficient ${m.coefficient}',
-                  ),
-                  trailing: Text(
-                    '${m.moyenne}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 16,
+            const SizedBox(height: Grille.titreContenu),
+            if (!_charge)
+              const Center(child: CircularProgressIndicator())
+            else if (_matieres.isEmpty)
+              _Vide(tr('Aucune moyenne par matière.'))
+            else
+              for (final m in _matieres)
+                Card(
+                  color: CouleursTheme.carte(context),
+                  margin: const EdgeInsets.only(bottom: Grille.tuile),
+                  child: ListTile(
+                    title: Text(m.matiere),
+                    subtitle: Text(
+                      'Coefficient ${m.coefficient}',
+                    ),
+                    trailing: Text(
+                      '${m.moyenne}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                      ),
                     ),
                   ),
                 ),
-              ),
+          ],
           const SizedBox(height: Grille.section),
           Text(
             'Absences',
@@ -440,29 +703,6 @@ class _PageBulletinState extends State<_PageBulletin> {
               icon: const Icon(Icons.file_download_outlined, size: 18),
               label: Text(tr('Télécharger le bulletin')),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _LigneBulletin extends StatelessWidget {
-  const _LigneBulletin(this.libelle, this.valeur);
-  final String libelle;
-  final String valeur;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(libelle),
-          Text(
-            valeur,
-            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
         ],
       ),

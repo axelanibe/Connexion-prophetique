@@ -1151,6 +1151,7 @@ class SuiviScolaire {
     this.examen = false,
     this.typeExamen = '',
     this.resultatExamen = '',
+    this.appreciation = '',
     this.estEnfant = false,
   });
   final String id;
@@ -1172,6 +1173,9 @@ class SuiviScolaire {
   final bool examen;
   final String typeExamen;
   final String resultatExamen;
+
+  /// Appréciation du suivi, une seule par suivi, 9 déc. 2026.
+  final String appreciation;
 
   /// Vrai quand le suivi est celui d'un enfant du membre, vu
   /// par le parent, route /moi.
@@ -1208,8 +1212,92 @@ class SuiviScolaire {
         examen: j['examen'] == true,
         typeExamen: (j['type_examen'] ?? '').toString(),
         resultatExamen: (j['resultat_examen'] ?? '').toString(),
+        appreciation: (j['appreciation'] ?? '').toString(),
         estEnfant: j['est_enfant'] == true,
       );
+}
+
+/// Une note par matière et par trimestre, maquette Scolarité,
+/// 9 déc. 2026. La moyenne du trimestre est calculée côté
+/// serveur à chaque publication en lot.
+class NoteTrimestre {
+  const NoteTrimestre({
+    required this.id,
+    required this.suiviId,
+    required this.matiere,
+    required this.trimestre,
+    required this.note,
+    this.coefficient = 1,
+  });
+  final String id;
+  final String suiviId;
+
+  /// Code matière CI (FR, MATH) ou nom libre de matière.
+  final String matiere;
+  final int trimestre;
+  final double note;
+  final double coefficient;
+
+  factory NoteTrimestre.depuisJson(Map<String, dynamic> j) => NoteTrimestre(
+        id: (j['id'] ?? '').toString(),
+        suiviId: (j['suivi_id'] ?? '').toString(),
+        matiere: (j['matiere'] ?? '').toString(),
+        trimestre: (j['trimestre'] as num?)?.toInt() ?? 1,
+        note: (j['note'] as num?)?.toDouble() ?? 0,
+        coefficient: (j['coefficient'] as num?)?.toDouble() ?? 1,
+      );
+}
+
+/// Résumé d'un bulletin de trimestre, mêmes règles que la
+/// maquette : moyenne pondérée, points, coef total, mentions
+/// aux seuils 10, 12, 14 et 16.
+class ResumeBulletin {
+  const ResumeBulletin({
+    required this.moyenne,
+    required this.points,
+    required this.coefTotal,
+    required this.mention,
+  });
+  final double? moyenne;
+  final double points;
+  final double coefTotal;
+
+  /// Mention, vide quand aucune note n'est publiée.
+  final String mention;
+
+  factory ResumeBulletin.calculer(Iterable<NoteTrimestre> notes) {
+    var points = 0.0;
+    var coefTotal = 0.0;
+    for (final n in notes) {
+      if (n.coefficient <= 0) continue;
+      points += n.note * n.coefficient;
+      coefTotal += n.coefficient;
+    }
+    if (coefTotal == 0) {
+      return const ResumeBulletin(
+        moyenne: null,
+        points: 0,
+        coefTotal: 0,
+        mention: '',
+      );
+    }
+    final moyenne = points / coefTotal;
+    final mention = moyenne >= 16
+        ? 'Très Bien'
+        : moyenne >= 14
+            ? 'Bien'
+            : moyenne >= 12
+                ? 'Assez Bien'
+                : moyenne >= 10
+                    ? 'Passable'
+                    : 'Insuffisant';
+    return ResumeBulletin(
+      moyenne: moyenne,
+      points: points,
+      coefTotal: coefTotal,
+      mention: mention,
+    );
+  }
 }
 
 /// Une moyenne par matière, pour le bulletin, point 4.
