@@ -7,8 +7,10 @@
 // Membres.
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../app_models.dart';
 import '../i18n.dart';
@@ -1651,17 +1653,25 @@ class _PageGererMembresState extends State<PageGererMembres> {
   var _rotation = 0;
   _ApercuMembres? _apercu;
 
-  /// Angles de l'arc, prototype : 84, 120, 156 et 192 degrés,
-  /// rayon 126, 0 degré à droite, 90 degrés en haut.
-  static const _anglesRoue = [84.0, 120.0, 156.0, 192.0];
+  /// Angles de l'arc, 8 déc. 2026 au soir : 90, 140, 164 et
+  /// 186 degrés, rayon 126, 0 degré à droite, 90 degrés en
+  /// haut. Les anciens angles 84, 120, 156 et 192 laissaient
+  /// 16 px entre les deux nœuds du haut pour des lignes de
+  /// 40 px, les libellés se chevauchaient. Les nouveaux
+  /// écarts verticaux, 45, 46 et 48 px, dépassent la hauteur
+  /// de ligne, les libellés ne se couvrent plus.
+  static const _anglesRoue = [90.0, 140.0, 164.0, 186.0];
   static const _rayonRoue = 126.0;
 
   /// Les 4 actions de la roue, dans l'ordre du prototype.
+  /// Icônes Lucide pour la rotation et la liste, 8 déc. 2026
+  /// au soir : les icônes Material refresh et table_chart ne
+  /// s'affichaient pas sur le téléphone d'Axel, cercles vides.
   static const _actionsRoue = <(_ApercuMembres, IconData)>[
     (_ApercuMembres.cartes, Icons.badge_outlined),
     (_ApercuMembres.csv, Icons.file_download_outlined),
     (_ApercuMembres.fiches, Icons.description_outlined),
-    (_ApercuMembres.liste, Icons.table_chart_outlined),
+    (_ApercuMembres.liste, LucideIcons.table),
   ];
 
   @override
@@ -1895,9 +1905,11 @@ class _PageGererMembresState extends State<PageGererMembres> {
               if (apercu == null) ...[
                 _voileRoue(),
                 _arcRoue(ancrageX, ancrageY),
-                _boutonRotation(ancrageX, ancrageY),
                 for (var i = 0; i < _actionsRoue.length; i++)
                   _noeudRoue(i, ancrageX, ancrageY, largeur),
+                // Bouton de rotation après les nœuds, comme le
+                // prototype, z-index 65, il reste au-dessus.
+                _boutonRotation(ancrageX, ancrageY),
                 _boutonFlottant(),
               ],
             ],
@@ -1933,7 +1945,10 @@ class _PageGererMembresState extends State<PageGererMembres> {
     );
   }
 
-  /// Voile sombre, toucher hors de la roue la referme.
+  /// Voile, toucher hors de la roue la referme. Flou 2,5 px
+  /// comme le prototype, teinte bleu nuit légère 0,35, 8 déc.
+  /// 2026 au soir : le voile à 0,55 sans flou grisait tout
+  /// l'écran en mode clair, la liste devenait terne.
   Widget _voileRoue() {
     return Positioned.fill(
       child: AnimatedOpacity(
@@ -1944,8 +1959,11 @@ class _PageGererMembresState extends State<PageGererMembres> {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () => setState(() => _roueOuverte = false),
-            child: Container(
-              color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.55),
+            child: BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 2.5, sigmaY: 2.5),
+              child: Container(
+                color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.35),
+              ),
             ),
           ),
         ),
@@ -2002,7 +2020,9 @@ class _PageGererMembresState extends State<PageGererMembres> {
                   turns: _rotation * 0.25,
                   duration: const Duration(milliseconds: 300),
                   child: const Icon(
-                    Icons.refresh,
+                    // Icône Lucide, 8 déc. 2026 au soir : le
+                    // refresh Material ne s'affichait pas.
+                    LucideIcons.rotateCw,
                     size: 16,
                     color: PaletteNouvelle.or,
                   ),
@@ -2600,6 +2620,10 @@ class SectionMembresAdmin extends StatelessWidget {
             Expanded(
               child: DropdownButtonFormField<String>(
                 value: etablissementId,
+                // isExpanded, 8 déc. 2026 au soir : sans lui le
+                // bouton mesure l'élément le plus long et déborde
+                // à 390 px dès qu'un nom d'établissement est long.
+                isExpanded: true,
                 decoration: InputDecoration(
                   labelText: tr('Établissement'),
                   border: OutlineInputBorder(),
@@ -2621,6 +2645,7 @@ class SectionMembresAdmin extends StatelessWidget {
             Expanded(
               child: DropdownButtonFormField<String>(
                 value: fonction,
+                isExpanded: true,
                 decoration: InputDecoration(
                   labelText: tr('Fonction'),
                   border: OutlineInputBorder(),
