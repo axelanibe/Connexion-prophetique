@@ -946,6 +946,15 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
   }
 
+  /// Fenêtre large, 1200 px : le programme du camp s'ouvre
+  /// sur le Tableau, bascule automatique 9 déc. 2026.
+  Future<void> bureau(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+  }
+
   /// Fait défiler la page jusqu'au texte, puis vérifie qu'il
   /// est là. Défilement manuel : les éléments hors écran ne
   /// sont pas construits, scrollUntilVisible ne peut pas les
@@ -1645,7 +1654,7 @@ void main() {
     });
 
     testWidgets('programme admin, tableau et ajout', (tester) async {
-      await telephone(tester);
+      await bureau(tester);
       final service = FauxServiceT18();
       await tester.pumpWidget(
         MaterialApp(
@@ -1716,7 +1725,7 @@ void main() {
 
     testWidgets('deux créneaux à la même heure, les deux affichés',
         (tester) async {
-      await telephone(tester);
+      await bureau(tester);
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
@@ -1752,7 +1761,7 @@ void main() {
 
     testWidgets('REPAS mercredi et vendredi fusionne 12H15-14H00',
         (tester) async {
-      await telephone(tester);
+      await bureau(tester);
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
@@ -1835,6 +1844,162 @@ void main() {
       expect(find.text('2 séances'), findsOneWidget);
     });
 
+    testWidgets('bascule auto : Jour par défaut sous 700 px',
+        (tester) async {
+      await telephone(tester);
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: TableauChronogramme(
+              entrees: [
+                EntreeChronogramme(
+                  id: 'a1',
+                  jour: '2026-07-12',
+                  heureDebut: '08:00',
+                  heureFin: '10:30',
+                  titre: 'Enseignement 1',
+                  type: 'Enseignement',
+                ),
+                EntreeChronogramme(
+                  id: 'a2',
+                  jour: '2026-07-12',
+                  heureDebut: '08:00',
+                  heureFin: '10:30',
+                  titre: 'Atelier 1',
+                  type: 'Atelier',
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // 9 déc. 2026, décision d'Axel : sous 700 px, la vue
+      // Jour s'ouvre par défaut, le tableau complet fait 920 px
+      // et tient sans balayer dès 960 px d'écran.
+      expect(find.text('DIMANCHE'), findsOneWidget);
+      expect(find.text('2 séances'), findsOneWidget);
+      expect(find.text('ENSEIGNEMENT 1'), findsOneWidget);
+      expect(find.text('ATELIER 1'), findsOneWidget);
+      expect(find.text('SAMEDI'), findsNothing);
+    });
+
+    testWidgets('bascule auto : Tableau par défaut dès 700 px',
+        (tester) async {
+      await bureau(tester);
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: TableauChronogramme(
+              entrees: [
+                EntreeChronogramme(
+                  id: 'a1',
+                  jour: '2026-07-12',
+                  heureDebut: '08:00',
+                  heureFin: '10:30',
+                  titre: 'Enseignement 1',
+                  type: 'Enseignement',
+                ),
+                EntreeChronogramme(
+                  id: 'a2',
+                  jour: '2026-07-12',
+                  heureDebut: '08:00',
+                  heureFin: '10:30',
+                  titre: 'Atelier 1',
+                  type: 'Atelier',
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('DIMANCHE'), findsOneWidget);
+      expect(find.text('SAMEDI'), findsOneWidget);
+      expect(find.text('ENSEIGNEMENT 1'), findsOneWidget);
+      expect(find.text('ATELIER 1'), findsOneWidget);
+      expect(find.text('2 séances'), findsNothing);
+    });
+
+    testWidgets('tableau resserré : tient sans balayer dès 960 px',
+        (tester) async {
+      // 9 déc. 2026, décision d'Axel : colonnes jours 120 px,
+      // colonne heures 78 px, total 920 px. Le tableau tient
+      // sans balayer dès 960 px d'écran, marges 20 px comprises.
+      Future<void> pomper(double largeur) async {
+        tester.view.physicalSize = Size(largeur, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: Scaffold(
+              body: TableauChronogramme(
+                entrees: [
+                  EntreeChronogramme(
+                    id: 'a1',
+                    jour: '2026-07-12',
+                    heureDebut: '05:00',
+                    heureFin: '05:30',
+                    titre: 'Enseignement 1',
+                    type: 'Enseignement',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await pomper(1024);
+      expect(tester.getRect(find.text('HORAIRES')).left, greaterThanOrEqualTo(0));
+      expect(tester.getRect(find.text('SAMEDI')).right, lessThanOrEqualTo(1024));
+      expect(find.text('05H00-05H30'), findsOneWidget);
+      expect(find.text('ENSEIGNEMENT 1'), findsOneWidget);
+      await pomper(960);
+      expect(tester.getRect(find.text('HORAIRES')).left, greaterThanOrEqualTo(0));
+      expect(tester.getRect(find.text('SAMEDI')).right, lessThanOrEqualTo(960));
+    });
+
+    testWidgets('bascule auto : choix manuel non écrasé au redimensionnement',
+        (tester) async {
+      await telephone(tester);
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: TableauChronogramme(
+              entrees: [
+                EntreeChronogramme(
+                  id: 'a1',
+                  jour: '2026-07-12',
+                  heureDebut: '08:00',
+                  heureFin: '10:30',
+                  titre: 'Enseignement 1',
+                  type: 'Enseignement',
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('1 séance'), findsOneWidget);
+      await tester.tap(find.text('Tableau'));
+      await tester.pumpAndSettle();
+      expect(find.text('SAMEDI'), findsOneWidget);
+      tester.view.physicalSize = const Size(1200, 800);
+      await tester.pumpAndSettle();
+      expect(find.text('SAMEDI'), findsOneWidget);
+      await tester.tap(find.text('Jour'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 séance'), findsOneWidget);
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
+      expect(find.text('1 séance'), findsOneWidget);
+      expect(find.text('SAMEDI'), findsNothing);
+    });
+
     testWidgets('intervenants : ajout, assignation et filtre',
         (tester) async {
       await telephone(tester);
@@ -1850,6 +2015,10 @@ void main() {
           ),
         ),
       );
+      await tester.pumpAndSettle();
+      // 9 déc. 2026 : à 390 px la vue Jour s'ouvre par défaut,
+      // ce test exerce les cellules du Tableau.
+      await tester.tap(find.text('Tableau'));
       await tester.pumpAndSettle();
       expect(
         find.text(

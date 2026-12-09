@@ -498,6 +498,11 @@ const List<(String, String)> plagesCamp = [
 String etiquettePlage(String debut, String fin) =>
     '${debut.replaceFirst(':', 'H')}-${fin.replaceFirst(':', 'H')}';
 
+/// Largeur sous laquelle le programme s'ouvre sur la vue Jour :
+/// le tableau complet fait 920 px, il tient sans balayer dès
+/// 960 px d'écran. Décision d'Axel, 9 déc. 2026.
+const double largeurBasculeTableauJour = 700.0;
+
 String _isoJour(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
@@ -567,10 +572,12 @@ class _CelluleEnAttente {
 /// modèle, pour ne jamais cacher un créneau. Colonnes, les 7
 /// jours de la semaine servie, dimanche en premier. Filtres
 /// par catégorie et par intervenant, panneau des intervenants,
-/// bascule Tableau et Jour pour le téléphone. En lecture, les
-/// cellules ne font rien. En gestion, une cellule remplie
-/// ouvre sa modification, une cellule vide ouvre une création
-/// à ce jour et à cette plage.
+/// bascule Tableau et Jour pour le téléphone. Vue initiale
+/// selon la largeur : Jour sous 700 px, Tableau à partir de
+/// 700 px. Un choix manuel n'est jamais écrasé au
+/// redimensionnement. En lecture, les cellules ne font rien.
+/// En gestion, une cellule remplie ouvre sa modification, une
+/// cellule vide ouvre une création à ce jour et à cette plage.
 class TableauChronogramme extends StatefulWidget {
   const TableauChronogramme({
     super.key,
@@ -601,6 +608,21 @@ class TableauChronogramme extends StatefulWidget {
 
 class _TableauChronogrammeState extends State<TableauChronogramme> {
   var _vueTableau = true;
+
+  /// Vue initiale selon la largeur, une seule fois : Jour sous
+  /// 700 px, Tableau à partir de 700 px. Un choix manuel de
+  /// l'utilisateur n'est jamais écrasé au redimensionnement.
+  var _vueInitialeChoisie = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_vueInitialeChoisie) return;
+    _vueInitialeChoisie = true;
+    _vueTableau =
+        MediaQuery.sizeOf(context).width >= largeurBasculeTableauJour;
+  }
+
   String? _categorie;
   String? _intervenantId;
   String? _jourChoisi;
@@ -883,8 +905,13 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
   }
 
   Widget _tableau(BuildContext context, List<String> colonnes) {
-    const largeurHeure = 88.0;
-    const largeurJour = 148.0;
+    // Colonnes jours 120 px, minimum lisible pour les titres
+    // 12 px majuscules, colonne heures 78 px, minimum pour
+    // 05H00-05H30 en mono 11 px. Total 78 + 7 x 120 + 2 = 920 px,
+    // le tableau tient sans balayer dès 960 px d'écran, marges
+    // de page 20 px comprises.
+    const largeurHeure = 78.0;
+    const largeurJour = 120.0;
     final largeur = largeurHeure + largeurJour * colonnes.length;
     final plages = _plages;
     return SingleChildScrollView(
@@ -1014,7 +1041,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
       children: [
         Container(
           width: largeurHeure,
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 10),
           decoration: BoxDecoration(
             color: CouleursTheme.carte(context),
             border: Border(
