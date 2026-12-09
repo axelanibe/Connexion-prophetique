@@ -248,7 +248,7 @@ void main() {
   });
 
   group('Documents : maquette', () {
-    testWidgets('titre de section, vide en carte, sans formulaire',
+    testWidgets('titre de section, vide en carte, formulaire de rédaction',
         (tester) async {
       await _telephone(tester);
       await tester.pumpWidget(
@@ -259,10 +259,12 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('DOCUMENTS'), findsOneWidget);
+      expect(find.text('Documents'), findsOneWidget);
+      expect(find.text('Titre du document'), findsOneWidget);
+      expect(find.text('Publier le document'), findsOneWidget);
+      await tester.tap(find.text('Documents publiés (0)'));
+      await tester.pumpAndSettle();
       expect(find.text('Aucun document pour le moment.'), findsOneWidget);
-      expect(find.text('Titre du document'), findsNothing);
-      expect(find.text('Publier le document'), findsNothing);
     });
 
     testWidgets('en anglais, vide traduit', (tester) async {
@@ -276,6 +278,8 @@ void main() {
           ),
         ),
       );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Published documents (0)'));
       await tester.pumpAndSettle();
       expect(find.text('No document for now.'), findsOneWidget);
     });
