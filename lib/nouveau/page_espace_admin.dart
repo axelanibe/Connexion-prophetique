@@ -4,6 +4,7 @@
 // par le serveur, jamais en local. Le scanner de marquage des
 // espèces et l'impression HTML des badges ne sont pas
 // reconstruits dans cette tranche.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
@@ -6250,6 +6251,14 @@ class _PagePresencesActiviteDetailState
 }
 
 /// 8. Documents de la structure.
+/// Documents de l'Espace structure, version 2, 9 déc. 2026 :
+/// double entrée Rédiger / Ajouter et Documents publiés, comme
+/// la maquette validée par Axel. La barre du bas de
+/// l'application reste inchangée, la barre de la maquette
+/// n'est pas reproduite, c'est le cadre du téléphone de la
+/// maquette. La sauvegarde automatique du brouillon part
+/// 800 ms après la dernière frappe, seulement quand le titre
+/// est rempli, et seulement pour un brouillon.
 class PageDocumentsAdmin extends StatefulWidget {
   const PageDocumentsAdmin({super.key, required this.service});
   final ServiceT18 service;
@@ -6258,13 +6267,50 @@ class PageDocumentsAdmin extends StatefulWidget {
   State<PageDocumentsAdmin> createState() => _PageDocumentsAdminState();
 }
 
-class _PageDocumentsAdminState extends State<PageDocumentsAdmin> {
+class _PageDocumentsAdminState extends State<PageDocumentsAdmin>
+    with SingleTickerProviderStateMixin {
+  static const _tailleMaxFichier = 20 * 1024 * 1024;
+  static const _extensionsDocument = ['pdf', 'docx', 'xlsx', 'pptx'];
+
   var _charge = false;
+  late final _controleurOnglets = TabController(length: 2, vsync: this);
+
+  // Formulaire de rédaction.
+  final _titre = TextEditingController();
+  final _contenu = TextEditingController();
+  final _note = TextEditingController();
+  String _type = 'Rapport';
+  String _signataire = 'Secrétaire général';
+  String _visibilite = 'membres';
+  var _modeRedaction = true;
+  String? _fichierId;
+  String _nomFichier = '';
+  String? _annexeId;
+  String _nomAnnexe = '';
+  String? _documentEnCours;
+  var _estBrouillonEnCours = true;
+  String _etatSynchro = '';
+  Timer? _minuteurSynchro;
+  var _enregistrement = false;
+
+  // Vue publiés.
+  String _recherche = '';
+  String _filtre = 'Tous';
 
   @override
   void initState() {
     super.initState();
     _charger();
+  }
+
+  @override
+  void dispose() {
+    _minuteurSynchro?.cancel();
+    _controleurOnglets.dispose();
+    _titre.dispose();
+    _contenu.dispose();
+    _note.dispose();
+    super.dispose();
   }
 
   Future<void> _charger() async {
@@ -6288,58 +6334,1453 @@ class _PageDocumentsAdminState extends State<PageDocumentsAdmin> {
     if (supprime) setState(() {});
   }
 
+  void _planifierSauvegarde() {
+    _minuteurSynchro?.cancel();
+    if (!_estBrouillonEnCours || _titre.text.trim().isEmpty) return;
+    _minuteurSynchro = Timer(
+      const Duration(milliseconds: 800),
+      _sauvegarderBrouillon,
+    );
+  }
+
+  Future<void> _sauvegarderBrouillon() async {
+    if (!_estBrouillonEnCours || _titre.text.trim().isEmpty) return;
+    setState(() => _etatSynchro = tr('Synchronisation…'));
+    final id = await widget.service.enregistrerBrouillon(
+      id: _documentEnCours,
+      titre: _titre.text.trim(),
+      type: _type,
+      signataire: _signataire,
+      visibilite: _visibilite,
+      contenu: _modeRedaction ? _contenu.text.trim() : '',
+      note: _note.text.trim(),
+      fichierId: _modeRedaction ? null : _fichierId,
+      annexeFichierId: _annexeId,
+    );
+    if (!mounted) return;
+    setState(() {
+      if (id != null && id.isNotEmpty) {
+        _documentEnCours = id;
+        _etatSynchro = tr('Brouillon synchronisé');
+      } else {
+        _etatSynchro = tr('Non synchronisé');
+      }
+    });
+  }
+
+  Future<void> _enregistrerBrouillonManuel() async {
+    if (_titre.text.trim().isEmpty) {
+      _message(context, tr('Le titre est obligatoire.'));
+      return;
+    }
+    await _sauvegarderBrouillon();
+    if (!mounted) return;
+    _message(
+      context,
+      _etatSynchro == tr('Brouillon synchronisé')
+          ? tr('Brouillon enregistré.')
+          : tr('Enregistrement impossible.'),
+    );
+  }
+
+  Future<void> _publier() async {
+    if (_titre.text.trim().isEmpty) {
+      _message(context, tr('Le titre est obligatoire.'));
+      return;
+    }
+    if (!_modeRedaction && (_fichierId == null || _fichierId!.isEmpty)) {
+      _message(context, tr('Choisissez un fichier à importer.'));
+      return;
+    }
+    if (_modeRedaction && _contenu.text.trim().isEmpty) {
+      _message(context, tr('Rédigez le contenu du document.'));
+      return;
+    }
+    setState(() => _enregistrement = true);
+    bool ok;
+    if (_documentEnCours != null) {
+      ok = await widget.service.modifierDocument(
+        id: _documentEnCours!,
+        titre: _titre.text.trim(),
+        type: _type,
+        statut: 'publie',
+        signataire: _signataire,
+        visibilite: _visibilite,
+        contenu: _modeRedaction ? _contenu.text.trim() : '',
+        note: _note.text.trim(),
+        fichierId: _modeRedaction ? '' : _fichierId,
+        annexeFichierId: _annexeId,
+      );
+    } else {
+      ok = await widget.service.publierDocument(
+        titre: _titre.text.trim(),
+        type: _type,
+        statut: 'publie',
+        signataire: _signataire,
+        visibilite: _visibilite,
+        contenu: _modeRedaction ? _contenu.text.trim() : '',
+        note: _note.text.trim(),
+        fichierId: _modeRedaction ? null : _fichierId,
+        annexeFichierId: _annexeId,
+      );
+    }
+    if (!mounted) return;
+    setState(() => _enregistrement = false);
+    _message(
+      context,
+      ok ? tr('Document publié.') : tr('Publication impossible.'),
+    );
+    if (ok) {
+      _reinitialiserFormulaire();
+      _controleurOnglets.animateTo(1);
+    }
+  }
+
+  void _reinitialiserFormulaire() {
+    _minuteurSynchro?.cancel();
+    _titre.clear();
+    _contenu.clear();
+    _note.clear();
+    setState(() {
+      _type = 'Rapport';
+      _signataire = 'Secrétaire général';
+      _visibilite = 'membres';
+      _modeRedaction = true;
+      _fichierId = null;
+      _nomFichier = '';
+      _annexeId = null;
+      _nomAnnexe = '';
+      _documentEnCours = null;
+      _estBrouillonEnCours = true;
+      _etatSynchro = '';
+    });
+  }
+
+  Future<void> _modifier(DocumentStructure d) async {
+    final detail = await widget.service.chargerDocument(d.id);
+    if (!mounted) return;
+    final doc = detail ?? d;
+    _minuteurSynchro?.cancel();
+    _titre.text = doc.titre;
+    _contenu.text = doc.contenu;
+    _note.text = doc.note;
+    setState(() {
+      _type = typesDocument.contains(doc.type) ? doc.type : 'Rapport';
+      _signataire = signatairesDocument.contains(doc.signataire)
+          ? doc.signataire
+          : 'Secrétaire général';
+      _visibilite = doc.visibilite == 'bureau' ? 'bureau' : 'membres';
+      _modeRedaction = !doc.aFichier || doc.estRedige;
+      _fichierId = doc.fichierId.isEmpty ? null : doc.fichierId;
+      _nomFichier = doc.nomFichier;
+      _annexeId = doc.annexeFichierId.isEmpty ? null : doc.annexeFichierId;
+      _nomAnnexe = doc.annexeNom;
+      _documentEnCours = doc.id;
+      _estBrouillonEnCours = doc.estBrouillon;
+      _etatSynchro = '';
+    });
+    _controleurOnglets.animateTo(0);
+  }
+
+  Future<void> _choisirFichierImport() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: _extensionsDocument,
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty || !mounted) return;
+    final fichier = result.files.single;
+    final octets = fichier.bytes;
+    if (octets == null || octets.isEmpty) {
+      _message(context, tr('Impossible de lire ce fichier.'));
+      return;
+    }
+    if (octets.length > _tailleMaxFichier) {
+      _message(context, tr('Fichier trop volumineux (20 Mo maximum).'));
+      return;
+    }
+    final id = await widget.service.televerserDocument(octets, fichier.name);
+    if (!mounted) return;
+    if (id == null) {
+      _message(context, tr('Téléversement impossible.'));
+      return;
+    }
+    setState(() {
+      _fichierId = id;
+      _nomFichier = fichier.name;
+    });
+    _planifierSauvegarde();
+  }
+
+  Future<void> _choisirAnnexe() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: _extensionsDocument,
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty || !mounted) return;
+    final fichier = result.files.single;
+    final octets = fichier.bytes;
+    if (octets == null || octets.isEmpty) {
+      _message(context, tr('Impossible de lire ce fichier.'));
+      return;
+    }
+    if (octets.length > _tailleMaxFichier) {
+      _message(context, tr('Fichier trop volumineux (20 Mo maximum).'));
+      return;
+    }
+    final id = await widget.service.televerserAnnexe(octets, fichier.name);
+    if (!mounted) return;
+    if (id == null) {
+      _message(context, tr('Téléversement impossible.'));
+      return;
+    }
+    setState(() {
+      _annexeId = id;
+      _nomAnnexe = fichier.name;
+    });
+    _planifierSauvegarde();
+  }
+
+  void _appliquerModele() async {
+    if (_contenu.text.trim().isNotEmpty) {
+      final ok = await _confirmer(
+        context,
+        tr('Appliquer le modèle'),
+        tr('Le contenu rédigé sera remplacé par le modèle.'),
+      );
+      if (!ok) return;
+    }
+    _contenu.text = modeleDocument(_type);
+    _planifierSauvegarde();
+  }
+
+  void _insererDebutLigne(String marqueur) {
+    final texte = _contenu.text;
+    var curseur = _contenu.selection.isValid
+        ? _contenu.selection.start
+        : texte.length;
+    curseur = curseur.clamp(0, texte.length);
+    final debutLigne = texte.lastIndexOf('\n', curseur - 1) + 1;
+    final nouveau =
+        texte.substring(0, debutLigne) + marqueur + texte.substring(debutLigne);
+    _contenu.value = TextEditingValue(
+      text: nouveau,
+      selection: TextSelection.collapsed(offset: curseur + marqueur.length),
+    );
+    _planifierSauvegarde();
+  }
+
+  void _entourerSelection(String avant, String apres) {
+    final texte = _contenu.text;
+    final sel = _contenu.selection;
+    if (!sel.isValid || sel.isCollapsed) {
+      final curseur = sel.isValid ? sel.start : texte.length;
+      final nouveau = texte.substring(0, curseur) +
+          avant +
+          apres +
+          texte.substring(curseur);
+      _contenu.value = TextEditingValue(
+        text: nouveau,
+        selection: TextSelection.collapsed(offset: curseur + avant.length),
+      );
+    } else {
+      final nouveau = texte.substring(0, sel.start) +
+          avant +
+          texte.substring(sel.start, sel.end) +
+          apres +
+          texte.substring(sel.end);
+      _contenu.value = TextEditingValue(
+        text: nouveau,
+        selection: TextSelection.collapsed(
+          offset: sel.end + avant.length + apres.length,
+        ),
+      );
+    }
+    _planifierSauvegarde();
+  }
+
+  int _nombreMots() => _contenu.text
+      .split(RegExp(r'\s+'))
+      .where((m) => m.isNotEmpty)
+      .length;
+
+  List<DocumentStructure> _documentsFiltres() {
+    final recherche = _recherche.trim().toLowerCase();
+    return [
+      for (final d in widget.service.documents)
+        if (_filtre == 'Tous' ||
+            (_filtre == 'Brouillons' && d.estBrouillon) ||
+            _filtre == d.type)
+          if (recherche.isEmpty ||
+              d.titre.toLowerCase().contains(recherche) ||
+              d.type.toLowerCase().contains(recherche) ||
+              d.signataire.toLowerCase().contains(recherche))
+            d,
+    ];
+  }
+
+  Future<void> _ouvrirLecture(DocumentStructure d) async {
+    final detail = await widget.service.chargerDocument(d.id);
+    if (!mounted) return;
+    final doc = detail ?? d;
+    await widget.service.enregistrerVue(d.id);
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.92,
+        child: _FeuilleLectureDocument(
+          service: widget.service,
+          document: doc,
+          onModifier: (doc) => _modifier(doc),
+          onPublie: (doc) async {
+            final ok = await widget.service.publierBrouillon(doc.id);
+            if (!mounted) return;
+            _message(
+              context,
+              ok ? tr('Document publié.') : tr('Publication impossible.'),
+            );
+            if (ok) setState(() {});
+          },
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     final documents = widget.service.documents;
     final enEchec = widget.service.erreurDocuments;
-    return PageAdmin(
-      titre: tr('Documents'),
-      enfant: !_charge
-          ? const Center(child: CircularProgressIndicator())
-          : enEchec
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          tr(
-                            'Les documents ne peuvent pas être chargés pour le moment.',
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 12),
-                        FilledButton(
-                          onPressed: _charger,
-                          child: Text(tr('Réessayer')),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              : ListView(
-              padding: EdgeInsets.fromLTRB(
-                  20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
-              children: [
-                // Maquette, 1er déc. 2026 : aucun formulaire de
-                // publication sur cet écran, titre de section
-                // puis état vide en carte. Le retrait supprime
-                // le moyen de publier un document depuis ici.
-                _TitreSectionMaquette(tr('Documents')),
-                if (documents.isEmpty)
-                  _CarteVide(tr('Aucun document pour le moment.'))
-                else
-                  for (final d in documents)
-                    _Ligne(
-                      titre: d.titre,
-                      trailing: IconButton(
-                        icon: const Icon(Icons.delete_outlined),
-                        onPressed: () => _supprimer(d),
-                      ),
-                    ),
+    return _themeBoutonsLot(
+      context,
+      PageAdmin(
+        titre: tr('Documents'),
+        bas: PreferredSize(
+          preferredSize: const Size.fromHeight(62),
+          child: Container(
+            height: 62,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: _ongletsPilule(
+              context: context,
+              controleur: _controleurOnglets,
+              onglets: [
+                Tab(text: tr('Rédiger / Ajouter')),
+                Tab(
+                  text:
+                      '${tr('Documents publiés')} (${documents.length})',
+                ),
               ],
             ),
+          ),
+        ),
+        enfant: !_charge
+            ? const Center(child: CircularProgressIndicator())
+            : enEchec
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            tr(
+                              'Les documents ne peuvent pas être chargés pour le moment.',
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 12),
+                          FilledButton(
+                            onPressed: _charger,
+                            child: Text(tr('Réessayer')),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : TabBarView(
+                    controller: _controleurOnglets,
+                    children: [
+                      _vueRediger(),
+                      _vuePublies(),
+                    ],
+                  ),
+      ),
+    );
+  }
+
+  Widget _vueRediger() {
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        20,
+        20,
+        32 + MediaQuery.paddingOf(context).bottom,
+      ),
+      children: [
+        Card(
+          elevation: 0,
+          color: CouleursTheme.carte(context),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: CouleursTheme.ligne(context)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _documentEnCours == null
+                            ? tr('Nouveau document')
+                            : tr('Modifier le document'),
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    if (_etatSynchro.isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: CouleursTheme.pastille(context),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          _etatSynchro,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: CouleursTheme.doux(context),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  tr(
+                    'Création d’un document officiel pour le Bureau national.',
+                  ),
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: CouleursTheme.doux(context),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _titre,
+                  onChanged: (_) => _planifierSauvegarde(),
+                  decoration: InputDecoration(
+                    labelText: tr('Titre du document'),
+                    hintText: tr('Rapport d’activité 2026'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  value: _type,
+                  isExpanded: true,
+                  decoration:
+                      InputDecoration(labelText: tr('Type')),
+                  items: [
+                    for (final t in typesDocument)
+                      DropdownMenuItem(
+                        value: t,
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 10,
+                              height: 10,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Color(
+                                  couleursTypeDocument[t]!.$1,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(tr(t)),
+                          ],
+                        ),
+                      ),
+                  ],
+                  onChanged: (v) {
+                    if (v == null) return;
+                    setState(() => _type = v);
+                    _planifierSauvegarde();
+                  },
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        value: _signataire,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          labelText: tr('Signataire / Rôle'),
+                        ),
+                        items: [
+                          for (final s in signatairesDocument)
+                            DropdownMenuItem(
+                              value: s,
+                              child: Text(tr(s)),
+                            ),
+                        ],
+                        onChanged: (v) {
+                          if (v == null) return;
+                          setState(() => _signataire = v);
+                          _planifierSauvegarde();
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        value: _visibilite,
+                        isExpanded: true,
+                        decoration:
+                            InputDecoration(labelText: tr('Visibilité')),
+                        items: [
+                          DropdownMenuItem(
+                            value: 'membres',
+                            child: Text(tr('Membres')),
+                          ),
+                          DropdownMenuItem(
+                            value: 'bureau',
+                            child: Text(tr('Bureau')),
+                          ),
+                        ],
+                        onChanged: (v) {
+                          if (v == null) return;
+                          setState(() => _visibilite = v);
+                          _planifierSauvegarde();
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                SegmentedButton<bool>(
+                  segments: [
+                    ButtonSegment(
+                      value: true,
+                      label: Text(tr('Rédiger dans l’app')),
+                    ),
+                    ButtonSegment(
+                      value: false,
+                      label: Text(tr('Importer un fichier')),
+                    ),
+                  ],
+                  selected: {_modeRedaction},
+                  onSelectionChanged: (v) {
+                    setState(() => _modeRedaction = v.first);
+                    _planifierSauvegarde();
+                  },
+                ),
+                if (_modeRedaction) ...[
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _BoutonOutil(
+                        label: 'H2',
+                        onPressed: () => _insererDebutLigne('## '),
+                      ),
+                      _BoutonOutil(
+                        label: 'B',
+                        gras: true,
+                        onPressed: () => _entourerSelection('**', '**'),
+                      ),
+                      _BoutonOutil(
+                        label: 'I',
+                        italique: true,
+                        onPressed: () => _entourerSelection('_', '_'),
+                      ),
+                      _BoutonOutil(
+                        label: '•',
+                        onPressed: () => _insererDebutLigne('- '),
+                      ),
+                      _BoutonOutil(
+                        label: tr('Décision'),
+                        onPressed: () =>
+                            _insererDebutLigne('> DÉCISION ADOPTÉE : '),
+                      ),
+                      _BoutonOutil(
+                        label: tr('Modèle'),
+                        onPressed: _appliquerModele,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _contenu,
+                    onChanged: (_) => _planifierSauvegarde(),
+                    minLines: 8,
+                    maxLines: 14,
+                    decoration: InputDecoration(
+                      hintText: tr('Rédigez le document…'),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${_nombreMots()} ${tr('mots')}',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: CouleursTheme.doux(context),
+                          ),
+                        ),
+                      ),
+                      Flexible(
+                        child: Text(
+                          tr('Mise en page PDF automatique'),
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: CouleursTheme.doux(context),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    tr('Pièce jointe ou annexe (facultatif)'),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: _choisirAnnexe,
+                          child: Text(tr('Joindre')),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: _choisirAnnexe,
+                          child: Text(tr('+ Feuille présence')),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_annexeId != null) ...[
+                    const SizedBox(height: 8),
+                    _CarteFichier(
+                      nom: _nomAnnexe,
+                      onRetirer: () {
+                        setState(() {
+                          _annexeId = null;
+                          _nomAnnexe = '';
+                        });
+                        _planifierSauvegarde();
+                      },
+                    ),
+                  ],
+                ] else ...[
+                  const SizedBox(height: 12),
+                  InkWell(
+                    onTap: _choisirFichierImport,
+                    borderRadius: BorderRadius.circular(16),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: CouleursTheme.ligne(context),
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Column(
+                        children: [
+                          const Icon(Icons.upload_file_outlined, size: 32),
+                          const SizedBox(height: 8),
+                          Text(
+                            tr('Choisir un fichier'),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            tr('PDF, Word, tableur, 20 Mo maximum'),
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: CouleursTheme.doux(context),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (_fichierId != null) ...[
+                    const SizedBox(height: 8),
+                    _CarteFichier(
+                      nom: _nomFichier,
+                      onRetirer: () {
+                        setState(() {
+                          _fichierId = null;
+                          _nomFichier = '';
+                        });
+                        _planifierSauvegarde();
+                      },
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _note,
+                    onChanged: (_) => _planifierSauvegarde(),
+                    decoration: InputDecoration(
+                      labelText: tr(
+                        'Note d’accompagnement (facultatif)',
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: _enregistrement
+                            ? null
+                            : _enregistrerBrouillonManuel,
+                        child: Text(tr('Enregistrer brouillon')),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed:
+                            _enregistrement ? null : _publier,
+                        child: Text(tr('Publier le document')),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _vuePublies() {
+    final filtres = _documentsFiltres();
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        20,
+        20,
+        32 + MediaQuery.paddingOf(context).bottom,
+      ),
+      children: [
+        TextField(
+          onChanged: (v) => setState(() => _recherche = v),
+          decoration: InputDecoration(
+            hintText: tr('Rechercher un document…'),
+            prefixIcon: const Icon(Icons.search),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final f in ['Tous', 'Brouillons', ...typesDocument])
+              ChoiceChip(
+                label: Text(tr(f)),
+                selected: _filtre == f,
+                onSelected: (_) => setState(() => _filtre = f),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text(
+          '${filtres.length} ${tr('documents')}',
+          style: TextStyle(
+            fontSize: 13.5,
+            color: CouleursTheme.doux(context),
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (filtres.isEmpty)
+          _CarteVide(tr('Aucun document pour le moment.'))
+        else
+          for (final d in filtres) ...[
+            _carteDocument(d),
+            const SizedBox(height: 8),
+          ],
+        const SizedBox(height: 12),
+        OutlinedButton(
+          onPressed: () => _controleurOnglets.animateTo(0),
+          child: Text(tr('Nouveau document')),
+        ),
+      ],
+    );
+  }
+
+  Widget _carteDocument(DocumentStructure d) {
+    return Card(
+      elevation: 0,
+      color: CouleursTheme.carte(context),
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: CouleursTheme.ligne(context)),
+      ),
+      child: InkWell(
+        onTap: () => _ouvrirLecture(d),
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  _BadgeTypeDocument(d.type),
+                  const SizedBox(width: 8),
+                  _PastilleStatutDocument(brouillon: d.estBrouillon),
+                  const Spacer(),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outlined),
+                    onPressed: () => _supprimer(d),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                d.titre,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                [
+                  if (d.ref.isNotEmpty) d.ref,
+                  tr(d.signataire),
+                  _dateCourteDocument(d.publieLe),
+                ].where((e) => e.isNotEmpty).join(' · '),
+                style: TextStyle(
+                  fontSize: 13,
+                  color: CouleursTheme.doux(context),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      d.visibilite == 'bureau'
+                          ? tr('Bureau national')
+                          : tr('Tous les membres'),
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: CouleursTheme.doux(context),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${tr('Vu par')} ${d.vues} ${tr('membres')}',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: CouleursTheme.doux(context),
+                    ),
+                  ),
+                ],
+              ),
+              if (d.aAnnexe) ...[
+                const SizedBox(height: 4),
+                Text(
+                  '${tr('Annexe')} : ${d.annexeNom}',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: CouleursTheme.doux(context),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bouton de la barre d'outils de l'éditeur de document.
+class _BoutonOutil extends StatelessWidget {
+  const _BoutonOutil({
+    required this.label,
+    this.gras = false,
+    this.italique = false,
+    required this.onPressed,
+  });
+  final String label;
+  final bool gras;
+  final bool italique;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontWeight: gras ? FontWeight.w800 : FontWeight.w600,
+          fontStyle: italique ? FontStyle.italic : FontStyle.normal,
+        ),
+      ),
+    );
+  }
+}
+
+/// Carte d'un fichier choisi, import ou annexe, avec Retirer.
+class _CarteFichier extends StatelessWidget {
+  const _CarteFichier({required this.nom, required this.onRetirer});
+  final String nom;
+  final VoidCallback onRetirer;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 0,
+      color: CouleursTheme.carte(context),
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: CouleursTheme.ligne(context)),
+      ),
+      child: ListTile(
+        leading: const Icon(Icons.insert_drive_file_outlined),
+        title: Text(nom),
+        trailing: TextButton(
+          onPressed: onRetirer,
+          child: Text(tr('Retirer')),
+        ),
+      ),
+    );
+  }
+}
+
+/// Badge du type d'un document, couleurs de la maquette.
+class _BadgeTypeDocument extends StatelessWidget {
+  const _BadgeTypeDocument(this.type);
+  final String type;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = couleursTypeDocument[type] ?? couleursTypeDocument['Autre']!;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: Color(c.$2),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Color(c.$1)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Color(c.$1),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            tr(type),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: Color(c.$3),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Pastille Publié ou Brouillon d'un document.
+class _PastilleStatutDocument extends StatelessWidget {
+  const _PastilleStatutDocument({required this.brouillon});
+  final bool brouillon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: brouillon
+            ? CouleursTheme.fondDoux(context)
+            : const Color(0xFFECFDF5),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        brouillon ? tr('Brouillon') : tr('Publié'),
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: brouillon
+              ? CouleursTheme.orTexte(context)
+              : const Color(0xFF065F46),
+        ),
+      ),
+    );
+  }
+}
+
+/// Date courte « 6 déc. 2026 », comme la feuille de création.
+String _dateCourteDocument(DateTime? d) {
+  if (d == null) return '';
+  const mois = [
+    'janv.',
+    'févr.',
+    'mars',
+    'avr.',
+    'mai',
+    'juin',
+    'juil.',
+    'août',
+    'sept.',
+    'oct.',
+    'nov.',
+    'déc.',
+  ];
+  return '${d.day} ${tr(mois[d.month - 1])} ${d.year}';
+}
+
+/// Blocs du contenu rédigé, rendus depuis les marqueurs.
+List<Widget> _blocsContenuDocument(String contenu, BuildContext context) {
+  return [
+    for (final bloc in decouperContenuDocument(contenu))
+      switch (bloc.kind) {
+        'h2' => Padding(
+            padding: const EdgeInsets.only(top: 12, bottom: 6),
+            child: Text(
+              bloc.texte,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: CouleursTheme.encre(context),
+              ),
+            ),
+          ),
+        'puce' => Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('•  '),
+                Expanded(child: _texteRicheDocument(bloc.texte)),
+              ],
+            ),
+          ),
+        'decision' => Container(
+            width: double.infinity,
+            margin: const EdgeInsets.symmetric(vertical: 8),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFDF8EC),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: PaletteNouvelle.or),
+            ),
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  const TextSpan(
+                    text: 'DÉCISION ADOPTÉE : ',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: PaletteNouvelle.bleuNuit,
+                    ),
+                  ),
+                  ..._porteesRichesDocument(bloc.texte),
+                ],
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  color: PaletteNouvelle.bleuNuit,
+                ),
+              ),
+            ),
+          ),
+        _ => Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _texteRicheDocument(bloc.texte),
+          ),
+      },
+  ];
+}
+
+/// Texte riche d'une ligne, gras et italique depuis les
+/// marqueurs, style de base du thème.
+Widget _texteRicheDocument(String texte) {
+  return Text.rich(
+    TextSpan(
+      children: _porteesRichesDocument(texte),
+      style: const TextStyle(fontSize: 15, height: 1.5),
+    ),
+  );
+}
+
+List<TextSpan> _porteesRichesDocument(String texte) {
+  return [
+    for (final s in decouperRiche(texte))
+      TextSpan(
+        text: s.texte,
+        style: TextStyle(
+          fontWeight: s.gras ? FontWeight.w700 : null,
+          fontStyle: s.italique ? FontStyle.italic : null,
+        ),
+      ),
+  ];
+}
+
+/// Feuille de lecture d'un document, version 2 : bascule
+/// Lecture mobile et Aperçu PDF officiel, boutons Publier
+/// maintenant, Télécharger PDF, Modifier.
+class _FeuilleLectureDocument extends StatefulWidget {
+  const _FeuilleLectureDocument({
+    required this.service,
+    required this.document,
+    required this.onModifier,
+    required this.onPublie,
+  });
+  final ServiceT18 service;
+  final DocumentStructure document;
+  final void Function(DocumentStructure doc) onModifier;
+  final Future<void> Function(DocumentStructure doc) onPublie;
+
+  @override
+  State<_FeuilleLectureDocument> createState() =>
+      _FeuilleLectureDocumentState();
+}
+
+class _FeuilleLectureDocumentState extends State<_FeuilleLectureDocument> {
+  var _modeApercuPdf = false;
+  late DocumentStructure _doc = widget.document;
+
+  Future<void> _telecharger() async {
+    List<int>? octets;
+    String nom;
+    String mime;
+    if (_doc.estRedige) {
+      octets = await widget.service.telechargerDocumentPdf(_doc.id);
+      nom = 'document-${_doc.ref.isEmpty ? _doc.id : _doc.ref}.pdf';
+      mime = 'application/pdf';
+    } else if (_doc.aFichier) {
+      octets = await widget.service.telechargerDocumentFichier(_doc.id);
+      nom = _doc.nomFichier.isEmpty ? 'document-${_doc.id}' : _doc.nomFichier;
+      mime = _doc.mime.isEmpty ? 'application/octet-stream' : _doc.mime;
+    } else {
+      return;
+    }
+    if (!mounted) return;
+    if (octets == null) {
+      _message(context, tr('Téléchargement impossible.'));
+      return;
+    }
+    await downloadBytesFile(nom, octets, mime);
+  }
+
+  Future<void> _telechargerAnnexe() async {
+    final octets = await widget.service.telechargerDocumentAnnexe(_doc.id);
+    if (!mounted) return;
+    if (octets == null) {
+      _message(context, tr('Téléchargement impossible.'));
+      return;
+    }
+    await downloadBytesFile(
+      _doc.annexeNom.isEmpty ? 'annexe' : _doc.annexeNom,
+      octets,
+      'application/octet-stream',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Column(
+        children: [
+          const SizedBox(height: 8),
+          Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+              color: CouleursTheme.ligne(context),
+              borderRadius: BorderRadius.circular(999),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SegmentedButton<bool>(
+              segments: [
+                ButtonSegment(
+                  value: false,
+                  label: Text(tr('Lecture mobile')),
+                ),
+                ButtonSegment(
+                  value: true,
+                  label: Text(tr('Aperçu PDF officiel')),
+                ),
+              ],
+              selected: {_modeApercuPdf},
+              onSelectionChanged: (v) => setState(() => _modeApercuPdf = v.first),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+              child: _modeApercuPdf ? _apercuPdf() : _lectureMobile(),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              0,
+              20,
+              16 + MediaQuery.paddingOf(context).bottom,
+            ),
+            child: Row(
+              children: [
+                if (_doc.estBrouillon) ...[
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () async {
+                        await widget.onPublie(_doc);
+                        if (mounted) Navigator.of(context).pop();
+                      },
+                      child: Text(tr('Publier maintenant')),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                ],
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _telecharger,
+                    child: Text(tr('Télécharger PDF')),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      widget.onModifier(_doc);
+                    },
+                    child: Text(tr('Modifier')),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _lectureMobile() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          children: [
+            _BadgeTypeDocument(_doc.type),
+            _PastilleStatutDocument(brouillon: _doc.estBrouillon),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text(
+          _doc.titre,
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          [
+            if (_doc.ref.isNotEmpty) _doc.ref,
+            tr(_doc.signataire),
+            _dateCourteDocument(_doc.publieLe),
+            _doc.visibilite == 'bureau'
+                ? tr('Bureau national')
+                : tr('Tous les membres'),
+          ].where((e) => e.isNotEmpty).join(' · '),
+          style: TextStyle(
+            fontSize: 13,
+            color: CouleursTheme.doux(context),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          '${tr('Vu par')} ${_doc.vues} ${tr('membres')}',
+          style: TextStyle(
+            fontSize: 13,
+            color: CouleursTheme.doux(context),
+          ),
+        ),
+        if (_doc.aAnnexe) ...[
+          const SizedBox(height: 12),
+          Card(
+            elevation: 0,
+            color: CouleursTheme.carte(context),
+            margin: EdgeInsets.zero,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: CouleursTheme.ligne(context)),
+            ),
+            child: ListTile(
+              leading: const Icon(Icons.insert_drive_file_outlined),
+              title: Text(_doc.annexeNom),
+              trailing: IconButton(
+                icon: const Icon(Icons.download_outlined),
+                onPressed: _telechargerAnnexe,
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        if (_doc.estRedige) ..._blocsContenuDocument(_doc.contenu, context),
+        if (!_doc.estRedige && _doc.aFichier)
+          Card(
+            elevation: 0,
+            color: CouleursTheme.carte(context),
+            margin: EdgeInsets.zero,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: CouleursTheme.ligne(context)),
+            ),
+            child: ListTile(
+              leading: const Icon(Icons.insert_drive_file_outlined),
+              title: Text(
+                _doc.nomFichier.isEmpty ? tr('Fichier importé') : _doc.nomFichier,
+              ),
+              trailing: IconButton(
+                icon: const Icon(Icons.download_outlined),
+                onPressed: _telecharger,
+              ),
+            ),
+          ),
+        if (!_doc.estRedige && !_doc.aFichier && _doc.lien.isNotEmpty)
+          Text(
+            _doc.lien,
+            style: TextStyle(
+              fontSize: 14,
+              color: CouleursTheme.orTexte(context),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _apercuPdf() {
+    return Container(
+      width: double.infinity,
+      color: Colors.white,
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'CONNEXION PROPHÉTIQUE',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF0B152B),
+            ),
+          ),
+          const Text(
+            'BUREAU NATIONAL',
+            style: TextStyle(fontSize: 10, color: Color(0xFF64748B)),
+          ),
+          const SizedBox(height: 8),
+          Container(height: 2, color: const Color(0xFFD4A72C)),
+          const SizedBox(height: 12),
+          Text(
+            '${tr(_doc.type)}  ·  ${tr('Réf')} ${_doc.ref}  ·  ${_dateCourteDocument(_doc.publieLe)}  ·  ${_doc.visibilite == 'bureau' ? tr('Bureau national') : tr('Tous les membres')}',
+            style: const TextStyle(fontSize: 11, color: Color(0xFF0B152B)),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              border: Border.all(color: const Color(0xFFD4A72C)),
+            ),
+            child: Text(
+              _doc.titre,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF0B152B),
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          ..._blocsContenuDocument(_doc.contenu, context),
+          if (_doc.aAnnexe) ...[
+            const SizedBox(height: 8),
+            Text(
+              '${tr('Annexe')} : ${_doc.annexeNom}',
+              style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
+            ),
+          ],
+          const SizedBox(height: 24),
+          Text(
+            '${tr('Signataire')} : ${tr(_doc.signataire)}',
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF0B152B),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            tr('Cachet numérique vérifié'),
+            style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF78580F),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${tr('Réf')} ${_doc.ref} · Connexion Prophétique, Bureau national',
+            style: const TextStyle(fontSize: 9, color: Color(0xFF64748B)),
+          ),
+        ],
+      ),
     );
   }
 }

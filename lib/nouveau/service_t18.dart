@@ -228,12 +228,70 @@ abstract class ServiceT18 {
     String? lien,
     String? fichierId,
     String? etablissementId,
+    String? type,
+    String? statut,
+    String? signataire,
+    String? visibilite,
+    String? contenu,
+    String? note,
+    String? annexeFichierId,
   });
+
+  /// Enregistrement d'un brouillon, version 2, 9 déc. 2026 :
+  /// crée le brouillon quand id est null, le met à jour sinon.
+  /// Renvoie l'identifiant du brouillon, null en cas d'échec.
+  Future<String?> enregistrerBrouillon({
+    String? id,
+    required String titre,
+    String? type,
+    String? signataire,
+    String? visibilite,
+    String? contenu,
+    String? note,
+    String? fichierId,
+    String? annexeFichierId,
+  });
+  Future<bool> modifierDocument({
+    required String id,
+    String? titre,
+    String? lien,
+    String? fichierId,
+    String? type,
+    String? statut,
+    String? signataire,
+    String? visibilite,
+    String? contenu,
+    String? note,
+    String? annexeFichierId,
+  });
+
+  /// Publication d'un brouillon, sans toucher aux autres champs.
+  Future<bool> publierBrouillon(String id);
+  Future<DocumentStructure?> chargerDocument(String id);
+
+  /// Une vue sur un document, renvoie le nouveau compteur,
+  /// 0 en cas d'échec.
+  Future<int> enregistrerVue(String id);
+
+  /// Octets du PDF officiel, null en cas d'échec ou quand le
+  /// document est importé, la route renvoie alors 404.
+  Future<List<int>?> telechargerDocumentPdf(String id);
+
+  /// Octets du fichier d'origine d'un document importé,
+  /// null en cas d'échec.
+  Future<List<int>?> telechargerDocumentFichier(String id);
+
+  /// Octets de l'annexe d'un document, null en cas d'échec.
+  Future<List<int>?> telechargerDocumentAnnexe(String id);
   Future<bool> supprimerDocument(String id);
 
   /// Téléversement d'un document (PDF, Word, Excel, PowerPoint),
   /// renvoie l'identifiant du fichier, null en cas d'échec.
   Future<String?> televerserDocument(List<int> octets, String nomFichier);
+
+  /// Téléversement d'une annexe, même mécanisme que le fichier
+  /// principal, renvoie l'identifiant du fichier.
+  Future<String?> televerserAnnexe(List<int> octets, String nomFichier);
 
   /// Export complet en Excel ou PDF, généré côté serveur.
   /// Renvoie les octets, null en cas d'échec.
@@ -1118,6 +1176,13 @@ class ServiceT18Reel implements ServiceT18 {
     String? lien,
     String? fichierId,
     String? etablissementId,
+    String? type,
+    String? statut,
+    String? signataire,
+    String? visibilite,
+    String? contenu,
+    String? note,
+    String? annexeFichierId,
   }) async {
     try {
       await _api.publishDocument(
@@ -1125,6 +1190,13 @@ class ServiceT18Reel implements ServiceT18 {
         lien: lien,
         fichierId: fichierId,
         etablissementId: etablissementId,
+        type: type,
+        statut: statut,
+        signataire: signataire,
+        visibilite: visibilite,
+        contenu: contenu,
+        note: note,
+        annexeFichierId: annexeFichierId,
       );
       await chargerDocuments();
       return true;
@@ -1134,7 +1206,179 @@ class ServiceT18Reel implements ServiceT18 {
   }
 
   @override
+  Future<String?> enregistrerBrouillon({
+    String? id,
+    required String titre,
+    String? type,
+    String? signataire,
+    String? visibilite,
+    String? contenu,
+    String? note,
+    String? fichierId,
+    String? annexeFichierId,
+  }) async {
+    try {
+      if (id == null || id.isEmpty) {
+        final cree = await _api.publishDocument(
+          titre: titre,
+          type: type,
+          statut: 'brouillon',
+          signataire: signataire,
+          visibilite: visibilite,
+          contenu: contenu,
+          note: note,
+          fichierId: fichierId,
+          annexeFichierId: annexeFichierId,
+        );
+        await chargerDocuments();
+        return (cree['id'] ?? '').toString();
+      }
+      await _api.updateDocument(
+        id,
+        titre: titre,
+        type: type,
+        statut: 'brouillon',
+        signataire: signataire,
+        visibilite: visibilite,
+        contenu: contenu,
+        note: note,
+        fichierId: fichierId,
+        annexeFichierId: annexeFichierId,
+      );
+      await chargerDocuments();
+      return id;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<bool> modifierDocument({
+    required String id,
+    String? titre,
+    String? lien,
+    String? fichierId,
+    String? type,
+    String? statut,
+    String? signataire,
+    String? visibilite,
+    String? contenu,
+    String? note,
+    String? annexeFichierId,
+  }) async {
+    try {
+      await _api.updateDocument(
+        id,
+        titre: titre,
+        lien: lien,
+        fichierId: fichierId,
+        type: type,
+        statut: statut,
+        signataire: signataire,
+        visibilite: visibilite,
+        contenu: contenu,
+        note: note,
+        annexeFichierId: annexeFichierId,
+      );
+      await chargerDocuments();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> publierBrouillon(String id) async {
+    return modifierDocument(id: id, statut: 'publie');
+  }
+
+  @override
+  Future<DocumentStructure?> chargerDocument(String id) async {
+    try {
+      return DocumentStructure.depuisJson(await _api.fetchDocument(id));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<int> enregistrerVue(String id) async {
+    try {
+      final vues = await _api.recordDocumentView(id);
+      final index = documents.indexWhere((d) => d.id == id);
+      if (index >= 0) {
+        documents = [
+          for (var i = 0; i < documents.length; i++)
+            if (i == index)
+              DocumentStructure(
+                id: documents[i].id,
+                titre: documents[i].titre,
+                lien: documents[i].lien,
+                etablissement: documents[i].etablissement,
+                type: documents[i].type,
+                statut: documents[i].statut,
+                signataire: documents[i].signataire,
+                visibilite: documents[i].visibilite,
+                contenu: documents[i].contenu,
+                ref: documents[i].ref,
+                vues: vues,
+                mime: documents[i].mime,
+                nomFichier: documents[i].nomFichier,
+                annexeNom: documents[i].annexeNom,
+                note: documents[i].note,
+                fichierId: documents[i].fichierId,
+                annexeFichierId: documents[i].annexeFichierId,
+                publieLe: documents[i].publieLe,
+              )
+            else
+              documents[i],
+        ];
+      }
+      return vues;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  @override
+  Future<List<int>?> telechargerDocumentPdf(String id) async {
+    try {
+      return await _api.fetchDocumentPdf(id);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<List<int>?> telechargerDocumentFichier(String id) async {
+    try {
+      return await _api.fetchDocumentFile(id);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<List<int>?> telechargerDocumentAnnexe(String id) async {
+    try {
+      return await _api.fetchDocumentAnnexe(id);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
   Future<String?> televerserDocument(
+      List<int> octets, String nomFichier) async {
+    try {
+      return await _api.uploadDocument(bytes: octets, filename: nomFichier);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<String?> televerserAnnexe(
       List<int> octets, String nomFichier) async {
     try {
       return await _api.uploadDocument(bytes: octets, filename: nomFichier);

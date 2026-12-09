@@ -341,25 +341,237 @@ class AttestationMembre {
 }
 
 /// Un document institutionnel, GET /documents.
+/// Un document institutionnel, version 2, 9 déc. 2026 : type,
+/// statut brouillon ou publié, signataire, visibilité membres
+/// ou bureau, contenu rédigé, référence, annexe, compteur de
+/// vues. Les champs nouveaux ont des valeurs par défaut, pour
+/// garder la compatibilité avec la vue membre, qui lit la
+/// même route sans les utiliser.
 class DocumentStructure {
   const DocumentStructure({
     required this.id,
     required this.titre,
     this.lien = '',
     this.etablissement = '',
+    this.type = 'Rapport',
+    this.statut = 'publie',
+    this.signataire = 'Secrétaire général',
+    this.visibilite = 'membres',
+    this.contenu = '',
+    this.ref = '',
+    this.vues = 0,
+    this.mime = '',
+    this.nomFichier = '',
+    this.annexeNom = '',
+    this.note = '',
+    this.fichierId = '',
+    this.annexeFichierId = '',
+    this.publieLe,
   });
   final String id;
   final String titre;
   final String lien;
   final String etablissement;
+  final String type;
+  final String statut;
+  final String signataire;
+  final String visibilite;
+  final String contenu;
+  final String ref;
+  final int vues;
+  final String mime;
+  final String nomFichier;
+  final String annexeNom;
+  final String note;
+  final String fichierId;
+  final String annexeFichierId;
+  final DateTime? publieLe;
 
-  factory DocumentStructure.depuisJson(Map<String, dynamic> j) =>
-      DocumentStructure(
-        id: (j['id'] ?? '').toString(),
-        titre: (j['titre'] ?? '').toString(),
-        lien: (j['lien'] ?? '').toString(),
-        etablissement: (j['etablissement'] ?? '').toString(),
+  bool get estBrouillon => statut == 'brouillon';
+  bool get estRedige => contenu.trim().isNotEmpty;
+  bool get aFichier => fichierId.isNotEmpty;
+  bool get aAnnexe => annexeFichierId.isNotEmpty;
+
+  factory DocumentStructure.depuisJson(Map<String, dynamic> j) {
+    final publie = j['publie_le'];
+    return DocumentStructure(
+      id: (j['id'] ?? '').toString(),
+      titre: (j['titre'] ?? '').toString(),
+      lien: (j['lien'] ?? '').toString(),
+      etablissement: (j['etablissement'] ?? '').toString(),
+      type: (j['type'] ?? 'Rapport').toString(),
+      statut: (j['statut'] ?? 'publie').toString(),
+      signataire: (j['signataire'] ?? 'Secrétaire général').toString(),
+      visibilite: (j['visibilite'] ?? 'membres').toString(),
+      contenu: (j['contenu'] ?? '').toString(),
+      ref: (j['ref'] ?? '').toString(),
+      vues: j['vues'] is num ? (j['vues'] as num).toInt() : 0,
+      mime: (j['mime'] ?? '').toString(),
+      nomFichier: (j['nom_fichier'] ?? '').toString(),
+      annexeNom: (j['annexe_nom'] ?? '').toString(),
+      note: (j['note'] ?? '').toString(),
+      fichierId: (j['fichier_id'] ?? '').toString(),
+      annexeFichierId: (j['annexe_fichier_id'] ?? '').toString(),
+      publieLe: publie is String ? DateTime.tryParse(publie) : null,
+    );
+  }
+
+  Map<String, dynamic> versJson() => {
+        'id': id,
+        'titre': titre,
+        'lien': lien,
+        'etablissement': etablissement,
+        'type': type,
+        'statut': statut,
+        'signataire': signataire,
+        'visibilite': visibilite,
+        'contenu': contenu,
+        'ref': ref,
+        'vues': vues,
+        'mime': mime,
+        'nom_fichier': nomFichier,
+        'annexe_nom': annexeNom,
+        'note': note,
+        'fichier_id': fichierId,
+        'annexe_fichier_id': annexeFichierId,
+        'publie_le': publieLe?.toIso8601String(),
+      };
+}
+
+/// Les 6 types exacts de la maquette, dans l'ordre.
+const typesDocument = [
+  'Rapport',
+  'Règlement',
+  'Budget',
+  'Procès verbal',
+  'Courrier',
+  'Autre',
+];
+
+/// Les 4 signataires de la maquette, dans l'ordre.
+const signatairesDocument = [
+  'Secrétaire général',
+  'Président',
+  'Trésorier',
+  'Secrétaire adjoint',
+];
+
+/// Couleur du point et du badge de chaque type, reprise de la
+/// maquette, Tailwind ambre, indigo, émeraude, bleu ciel,
+/// violet, ardoise. Le point reprend la couleur forte, le
+/// badge un fond clair et un texte foncé de la même famille.
+const couleursTypeDocument = {
+  'Rapport': (0xFFF59E0B, 0xFFFFFBEB, 0xFF92400E),
+  'Règlement': (0xFF6366F1, 0xFFEEF2FF, 0xFF3730A3),
+  'Budget': (0xFF10B981, 0xFFECFDF5, 0xFF065F46),
+  'Procès verbal': (0xFF0EA5E9, 0xFFF0F9FF, 0xFF075985),
+  'Courrier': (0xFF8B5CF6, 0xFFF5F3FF, 0xFF5B21B6),
+  'Autre': (0xFF64748B, 0xFFF1F5F9, 0xFF334155),
+};
+
+/// Un bloc du contenu rédigé, découpé depuis les marqueurs :
+/// `## ` pour un titre de section, `- ` pour une puce,
+/// `> DÉCISION ADOPTÉE : ` pour l'encadré de décision, le
+/// reste en paragraphes. Mêmes règles côté serveur.
+class BlocContenuDocument {
+  const BlocContenuDocument({required this.kind, required this.texte});
+  final String kind;
+  final String texte;
+}
+
+/// Découpe le contenu rédigé en blocs rendus. Les lignes
+/// vides sont ignorées, jamais rendues.
+List<BlocContenuDocument> decouperContenuDocument(String contenu) {
+  const prefixeDecision = '> DÉCISION ADOPTÉE :';
+  final blocs = <BlocContenuDocument>[];
+  for (final brute in contenu.split('\n')) {
+    final ligne = brute.trim();
+    if (ligne.isEmpty) continue;
+    if (ligne.startsWith('## ')) {
+      blocs.add(
+        BlocContenuDocument(kind: 'h2', texte: ligne.substring(3).trim()),
       );
+    } else if (ligne.startsWith('- ')) {
+      blocs.add(
+        BlocContenuDocument(kind: 'puce', texte: ligne.substring(2).trim()),
+      );
+    } else if (ligne.startsWith(prefixeDecision)) {
+      blocs.add(
+        BlocContenuDocument(
+          kind: 'decision',
+          texte: ligne.substring(prefixeDecision.length).trim(),
+        ),
+      );
+    } else if (ligne.startsWith('> ')) {
+      blocs.add(
+        BlocContenuDocument(kind: 'decision', texte: ligne.substring(2).trim()),
+      );
+    } else {
+      blocs.add(BlocContenuDocument(kind: 'paragraphe', texte: ligne));
+    }
+  }
+  return blocs;
+}
+
+/// Un segment de texte riche dans une ligne : gras avec
+/// **...**, italique avec _..._. Mêmes marqueurs côté serveur.
+class SegmentRiche {
+  const SegmentRiche({
+    required this.texte,
+    this.gras = false,
+    this.italique = false,
+  });
+  final String texte;
+  final bool gras;
+  final bool italique;
+}
+
+/// Découpe une ligne en segments gras et italiques.
+List<SegmentRiche> decouperRiche(String ligne) {
+  final segments = <SegmentRiche>[];
+  final motif = RegExp(r'(\*\*[^*]+\*\*|_[^_]+_)');
+  var dernier = 0;
+  for (final m in motif.allMatches(ligne)) {
+    if (m.start > dernier) {
+      segments.add(
+        SegmentRiche(texte: ligne.substring(dernier, m.start)),
+      );
+    }
+    final brut = m.group(0)!;
+    if (brut.startsWith('**')) {
+      segments.add(SegmentRiche(texte: brut.substring(2, brut.length - 2), gras: true));
+    } else {
+      segments.add(
+        SegmentRiche(texte: brut.substring(1, brut.length - 1), italique: true),
+      );
+    }
+    dernier = m.end;
+  }
+  if (dernier < ligne.length) {
+    segments.add(SegmentRiche(texte: ligne.substring(dernier)));
+  }
+  return segments.where((s) => s.texte.isNotEmpty).toList();
+}
+
+/// Modèle neutre par type : titres de section et lignes vides
+/// seulement, sans chiffres, sans dates, sans noms. Les
+/// modèles de la maquette contiennent des montants et des
+/// dates inventés, ils ne sont pas recopiés.
+String modeleDocument(String type) {
+  switch (type) {
+    case 'Rapport':
+      return '## Période couverte et résumé\n\n## Réalisations\n\n## Difficultés et recommandations\n\n> DÉCISION ADOPTÉE :\n';
+    case 'Procès verbal':
+      return '## Date et lieu de séance\n\n## Ordre du jour\n\n> DÉCISION ADOPTÉE :\n\n## Actions à suivre et responsables\n';
+    case 'Budget':
+      return '## Exercice concerné\n\n## Recettes\n\n## Dépenses et solde prévisionnel\n';
+    case 'Règlement':
+      return '## Objet du règlement\n\n## Article 1, champ d\u2019application\n\n## Article 2, délibérations et quorum\n\n> DÉCISION ADOPTÉE :\n';
+    case 'Courrier':
+      return '## Objet\n\n';
+    default:
+      return '## Note\n\n';
+  }
 }
 
 /// Une inscription à un camp ou une retraite, /moi/inscriptions.

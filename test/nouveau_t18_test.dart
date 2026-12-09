@@ -340,8 +340,69 @@ class FauxServiceT18 implements ServiceT18 {
     String? lien,
     String? fichierId,
     String? etablissementId,
+    String? type,
+    String? statut,
+    String? signataire,
+    String? visibilite,
+    String? contenu,
+    String? note,
+    String? annexeFichierId,
   }) async =>
       true;
+
+  @override
+  Future<String?> enregistrerBrouillon({
+    String? id,
+    required String titre,
+    String? type,
+    String? signataire,
+    String? visibilite,
+    String? contenu,
+    String? note,
+    String? fichierId,
+    String? annexeFichierId,
+  }) async =>
+      id ?? 'brouillon-test';
+
+  @override
+  Future<bool> modifierDocument({
+    required String id,
+    String? titre,
+    String? lien,
+    String? fichierId,
+    String? type,
+    String? statut,
+    String? signataire,
+    String? visibilite,
+    String? contenu,
+    String? note,
+    String? annexeFichierId,
+  }) async =>
+      true;
+
+  @override
+  Future<bool> publierBrouillon(String id) async => true;
+
+  @override
+  Future<DocumentStructure?> chargerDocument(String id) async => null;
+
+  @override
+  Future<int> enregistrerVue(String id) async => 1;
+
+  @override
+  Future<List<int>?> telechargerDocumentPdf(String id) async => [1, 2, 3];
+
+  @override
+  Future<List<int>?> telechargerDocumentFichier(String id) async =>
+      [1, 2, 3];
+
+  @override
+  Future<List<int>?> telechargerDocumentAnnexe(String id) async => [1, 2, 3];
+
+  @override
+  Future<String?> televerserAnnexe(
+          List<int> octets, String nomFichier) async =>
+      'fichier-test';
 
   @override
   Future<bool> supprimerDocument(String id) async => true;
@@ -1561,7 +1622,7 @@ void main() {
   });
 
   group('Correctif global documents et exports', () {
-    testWidgets('documents, aucun formulaire de publication, vide en carte',
+    testWidgets('documents, formulaire de rédaction puis publiés vides',
         (tester) async {
       await telephone(tester);
       await tester.pumpWidget(
@@ -1572,10 +1633,15 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      // Maquette, 1er déc. 2026 : titre de section puis état vide
-      // en carte, sans formulaire. Le retrait supprime le moyen de
-      // publier un document depuis cet écran.
-      expect(find.text('DOCUMENTS'), findsOneWidget);
+      // Version 2, 9 déc. 2026 : double entrée Rédiger et
+      // Documents publiés, le formulaire est sur Rédiger.
+      expect(find.text('Rédiger / Ajouter'), findsOneWidget);
+      expect(find.text('Documents publiés (0)'), findsOneWidget);
+      expect(find.text('Titre du document'), findsOneWidget);
+      expect(find.text('Publier le document'), findsOneWidget);
+      // Bascule vers Documents publiés, état vide en carte.
+      await tester.tap(find.text('Documents publiés (0)'));
+      await tester.pumpAndSettle();
       expect(find.text('Aucun document pour le moment.'), findsOneWidget);
       expect(
         find.ancestor(
@@ -1584,10 +1650,6 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Titre du document'), findsNothing);
-      expect(find.text('Lien (facultatif)'), findsNothing);
-      expect(find.text('Choisir un fichier'), findsNothing);
-      expect(find.text('Publier le document'), findsNothing);
     });
 
     testWidgets('documents, un document listé avec suppression',
@@ -1602,6 +1664,8 @@ void main() {
           home: Scaffold(body: PageDocumentsAdmin(service: service)),
         ),
       );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Documents publiés (1)'));
       await tester.pumpAndSettle();
       expect(find.text('Règlement intérieur'), findsOneWidget);
       expect(find.text('Aucun document pour le moment.'), findsNothing);

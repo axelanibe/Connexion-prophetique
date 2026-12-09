@@ -58,6 +58,8 @@ import { anniversaireReference, estAnniversaireAujourdhui, formaterDateIntegrati
 import { genererAttestationPdf, urlVerificationAttestation, etatAttestation, pageVerificationAttestationHtml } from './src/generer_attestation_pdf.js';
 import { normaliserMatricule, etatCarte, pageVerificationCarteHtml } from './src/verify_carte.js';
 import { genererXlsx, genererPdfExport } from './src/exports.js';
+import { referenceDocument, documentVisible } from './src/documents.js';
+import { genererDocumentPdf } from './src/generer_document_pdf.js';
 import { DEFAULT_DESIGN_CONFIG, mergeDesignConfig, migPaletteDesign, validateDesignPatch } from './src/design.js';
 import { VERSION_CONFIG } from './src/config_version.js';
 import { etagPourContenu, etagCorrespond } from './src/etag.js';
@@ -2061,13 +2063,50 @@ app.get('/livres', async () =>
 // sinon seuls les membres de cet établissement, et l'administrateur
 // général qui voit tout. Un administrateur d'établissement ne publie
 // que pour son établissement, jamais pour toute la communauté.
+// Version 2, 9 déc. 2026 : type, statut, signataire, visibilité,
+// contenu rédigé, référence, annexe, compteur de vues. La liste
+// ne renvoie jamais le contenu, le détail oui.
+const champsDocumentsListe = `d.id, d.titre, d.lien, d.fichier_id, d.etablissement_id, e.nom AS etablissement, d.publie_le, d.ref, d.type, d.statut, d.signataire, d.visibilite, d.note, d.vues, f.type_mime_reel AS mime, f.nom_original AS nom_fichier, fa.nom_original AS annexe_nom`;
+const jointuresDocuments = `FROM documents d LEFT JOIN etablissements e ON e.id = d.etablissement_id LEFT JOIN fichiers f ON f.id = d.fichier_id LEFT JOIN fichiers fa ON fa.id = d.annexe_fichier_id`;
+
+// Lecture d'un document avec sa règle de visibilité, version 2 :
+// 404 sans distinction quand le document n'existe pas ou quand
+// l'utilisateur ne peut pas le voir, comme la route fichier.
+async function documentPourLecture(req, id) {
+  const doc = (await q('SELECT id, etablissement_id, statut, visibilite FROM documents WHERE id = $1', [id])).rows[0];
+  if (!doc) throw httpError(404, 'Document introuvable.');
+  let eid = null;
+  if (req.user.role === 'admin_etablissement') eid = req.user.eid ?? null;
+  else if (req.user.mid) eid = (await q('SELECT etablissement_id FROM membres WHERE id = $1', [req.user.mid])).rows[0]?.etablissement_id ?? null;
+  if (!documentVisible({ role: req.user.role, fad: req.user.fad ?? null, eid }, doc)) throw httpError(404, 'Document introuvable.');
+  return doc;
+}
+
 app.get('/documents', { preHandler: membreG }, async (req) => {
   if (req.user.role === 'admin_general') {
-    return (await q(`SELECT d.id, d.titre, d.lien, d.fichier_id, d.etablissement_id, e.nom AS etablissement, d.publie_le, f.type_mime_reel AS mime, f.nom_original AS nom_fichier FROM documents d LEFT JOIN etablissements e ON e.id = d.etablissement_id LEFT JOIN fichiers f ON f.id = d.fichier_id ORDER BY d.publie_le DESC`)).rows;
+    return (await q(`SELECT ${champsDocumentsListe} ${jointuresDocuments} ORDER BY d.publie_le DESC`)).rows;
   }
   const m = req.user.mid ? (await q('SELECT etablissement_id FROM membres WHERE id = $1', [req.user.mid])).rows[0] : null;
-  const eid = m?.etablissement_id ?? null;
-  return (await q(`SELECT d.id, d.titre, d.lien, d.fichier_id, d.etablissement_id, e.nom AS etablissement, d.publie_le, f.type_mime_reel AS mime, f.nom_original AS nom_fichier FROM documents d LEFT JOIN etablissements e ON e.id = d.etablissement_id LEFT JOIN fichiers f ON f.id = d.fichier_id WHERE d.etablissement_id IS NULL OR d.etablissement_id = $1 ORDER BY d.publie_le DESC`, [eid])).rows;
+  const eid = req.user.role === 'admin_etablissement' ? (req.user.eid ?? null) : (m?.etablissement_id ?? null);
+  if (fonctionAdminAutorisee(req, 'editeur', 'responsable')) {
+    return (await q(`SELECT ${champsDocumentsListe} ${jointuresDocuments} WHERE d.etablissement_id IS NULL OR d.etablissement_id = $1 ORDER BY d.publie_le DESC`, [eid])).rows;
+  }
+  return (await q(`SELECT ${champsDocumentsListe} ${jointuresDocuments} WHERE d.statut = 'publie' AND d.visibilite = 'membres' AND (d.etablissement_id IS NULL OR d.etablissement_id = $1) ORDER BY d.publie_le DESC`, [eid])).rows;
+});
+
+app.get('/documents/:id', { preHandler: membreG }, async (req) => {
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  await documentPourLecture(req, id);
+  const doc = (await q(`SELECT d.*, e.nom AS etablissement, f.type_mime_reel AS mime, f.nom_original AS nom_fichier, fa.nom_original AS annexe_nom ${jointuresDocuments} WHERE d.id = $1`, [id])).rows[0];
+  if (!doc) throw httpError(404, 'Document introuvable.');
+  return doc;
+});
+
+app.post('/documents/:id/vue', { preHandler: membreG }, async (req) => {
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  await documentPourLecture(req, id);
+  const row = (await q('UPDATE documents SET vues = vues + 1 WHERE id = $1 RETURNING vues', [id])).rows[0];
+  return { vues: row.vues };
 });
 
 app.post('/admin/documents', { preHandler: contenuG }, async (req, reply) => {
@@ -2077,13 +2116,26 @@ app.post('/admin/documents', { preHandler: contenuG }, async (req, reply) => {
     lien: z.string().trim().max(500).optional().nullable(),
     fichier_id: z.string().uuid().optional().nullable(),
     etablissement_id: z.string().uuid().optional().nullable(),
+    type: z.enum(['Rapport', 'Règlement', 'Budget', 'Procès verbal', 'Courrier', 'Autre']).optional(),
+    statut: z.enum(['brouillon', 'publie']).optional(),
+    signataire: z.enum(['Secrétaire général', 'Président', 'Trésorier', 'Secrétaire adjoint']).optional(),
+    visibilite: z.enum(['membres', 'bureau']).optional(),
+    contenu: z.string().max(200000).optional().nullable(),
+    note: z.string().trim().max(500).optional().nullable(),
+    annexe_fichier_id: z.string().uuid().optional().nullable(),
   }).parse(req.body ?? {});
   const lien = (body.lien ?? '').trim();
   if (lien && !/^https?:\/\//.test(lien)) throw httpError(400, 'Le lien doit commencer par http:// ou https://.');
-  if (!lien && !body.fichier_id) throw httpError(400, 'Un lien ou un fichier est requis.');
+  const statut = body.statut ?? 'publie';
+  const contenu = (body.contenu ?? '').trim();
+  if (statut === 'publie' && !lien && !body.fichier_id && !contenu) throw httpError(400, 'Un lien, un fichier ou un contenu rédigé est requis pour publier.');
   if (body.fichier_id) {
     const f = (await q('SELECT id FROM fichiers WHERE id = $1 AND verifie', [body.fichier_id])).rows[0];
     if (!f) throw httpError(404, 'Fichier introuvable.');
+  }
+  if (body.annexe_fichier_id) {
+    const a = (await q('SELECT id FROM fichiers WHERE id = $1 AND verifie', [body.annexe_fichier_id])).rows[0];
+    if (!a) throw httpError(404, 'Annexe introuvable.');
   }
   let eid = body.etablissement_id ?? null;
   if (eid) {
@@ -2097,9 +2149,53 @@ app.post('/admin/documents', { preHandler: contenuG }, async (req, reply) => {
     eid = req.user.eid ?? null;
     if (!eid) throw httpError(403, 'Aucun établissement rattaché à ce compte administrateur.');
   }
-  const row = (await q(`INSERT INTO documents (titre, lien, fichier_id, etablissement_id, cree_par) VALUES ($1,$2,$3,$4,$5) RETURNING id, titre, lien, fichier_id, etablissement_id, publie_le`, [body.titre, lien || null, body.fichier_id ?? null, eid, req.user.sub])).rows[0];
-  await audit(pool, req, 'document.publie', 'documents', row.id, { titre: row.titre, etablissement_id: eid });
+  const numero = (await q(`SELECT nextval('documents_ref_seq') AS n`)).rows[0].n;
+  const ref = referenceDocument(new Date().getFullYear(), Number(numero));
+  const row = (await q(`INSERT INTO documents (titre, lien, fichier_id, etablissement_id, cree_par, type, statut, signataire, visibilite, contenu, ref, annexe_fichier_id, note) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id, titre, lien, fichier_id, etablissement_id, publie_le, ref, type, statut, signataire, visibilite, contenu, annexe_fichier_id, note, vues`, [body.titre, lien || null, body.fichier_id ?? null, eid, req.user.sub, body.type ?? 'Rapport', statut, body.signataire ?? 'Secrétaire général', body.visibilite ?? 'membres', contenu || null, ref, body.annexe_fichier_id ?? null, body.note ?? null])).rows[0];
+  await audit(pool, req, statut === 'brouillon' ? 'document.cree' : 'document.publie', 'documents', row.id, { titre: row.titre, etablissement_id: eid });
   return reply.code(201).send(row);
+});
+
+app.put('/admin/documents/:id', { preHandler: contenuG }, async (req) => {
+  exigerFonctionAdmin(req, 'editeur', 'responsable');
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  const body = z.object({
+    titre: z.string().trim().min(1).max(200).transform(texteMajuscules).optional(),
+    lien: z.string().trim().max(500).optional().nullable(),
+    fichier_id: z.string().uuid().optional().nullable(),
+    type: z.enum(['Rapport', 'Règlement', 'Budget', 'Procès verbal', 'Courrier', 'Autre']).optional(),
+    statut: z.enum(['brouillon', 'publie']).optional(),
+    signataire: z.enum(['Secrétaire général', 'Président', 'Trésorier', 'Secrétaire adjoint']).optional(),
+    visibilite: z.enum(['membres', 'bureau']).optional(),
+    contenu: z.string().max(200000).optional().nullable(),
+    note: z.string().trim().max(500).optional().nullable(),
+    annexe_fichier_id: z.string().uuid().optional().nullable(),
+  }).parse(req.body ?? {});
+  const ancien = (await q('SELECT * FROM documents WHERE id = $1', [id])).rows[0];
+  if (!ancien) throw httpError(404, 'Document introuvable.');
+  if (req.user.role === 'admin_etablissement' && ancien.etablissement_id !== req.user.eid) throw httpError(403, 'Ce document n’appartient pas à votre établissement.');
+  const titre = body.titre ?? ancien.titre;
+  const lien = body.lien === undefined ? ancien.lien : ((body.lien ?? '').trim() || null);
+  if (lien && !/^https?:\/\//.test(lien)) throw httpError(400, 'Le lien doit commencer par http:// ou https://.');
+  const fichierId = body.fichier_id === undefined ? ancien.fichier_id : (body.fichier_id || null);
+  const contenu = body.contenu === undefined ? (ancien.contenu ?? '') : (body.contenu ?? '').trim();
+  const statut = body.statut ?? ancien.statut;
+  if (statut === 'publie' && !lien && !fichierId && !contenu) throw httpError(400, 'Un lien, un fichier ou un contenu rédigé est requis pour publier.');
+  if (fichierId) {
+    const f = (await q('SELECT id FROM fichiers WHERE id = $1 AND verifie', [fichierId])).rows[0];
+    if (!f) throw httpError(404, 'Fichier introuvable.');
+  }
+  const annexeId = body.annexe_fichier_id === undefined ? ancien.annexe_fichier_id : (body.annexe_fichier_id || null);
+  if (annexeId) {
+    const a = (await q('SELECT id FROM fichiers WHERE id = $1 AND verifie', [annexeId])).rows[0];
+    if (!a) throw httpError(404, 'Annexe introuvable.');
+  }
+  const row = (await q(`UPDATE documents SET titre = $2, lien = $3, fichier_id = $4, type = $5, statut = $6, signataire = $7, visibilite = $8, contenu = $9, annexe_fichier_id = $10, note = $11, modifie_le = now() WHERE id = $1 RETURNING id, titre, lien, fichier_id, etablissement_id, publie_le, ref, type, statut, signataire, visibilite, contenu, annexe_fichier_id, note, vues`, [id, titre, lien, fichierId, body.type ?? ancien.type, statut, body.signataire ?? ancien.signataire, body.visibilite ?? ancien.visibilite, contenu || null, annexeId, body.note === undefined ? ancien.note : (body.note ?? null)])).rows[0];
+  await audit(pool, req, 'document.modifie', 'documents', id, { titre: row.titre, etablissement_id: ancien.etablissement_id });
+  if (ancien.statut === 'brouillon' && statut === 'publie') {
+    await audit(pool, req, 'document.publie', 'documents', id, { titre: row.titre, etablissement_id: ancien.etablissement_id });
+  }
+  return row;
 });
 
 app.delete('/admin/documents/:id', { preHandler: contenuG }, async (req) => {
@@ -2126,6 +2222,27 @@ app.get('/documents/:id/fichier', { preHandler: membreG }, async (req, reply) =>
   reply.header('Cache-Control', 'private, no-store');
   if (doc.donnees) return sendBuffer(req, reply, doc.donnees, doc.type_mime_reel, { inline: true, filename: doc.nom_original || doc.titre });
   throw httpError(404, 'Fichier indisponible.');
+});
+
+app.get('/documents/:id/annexe', { preHandler: membreG }, async (req, reply) => {
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  await documentPourLecture(req, id);
+  const doc = (await q('SELECT d.annexe_fichier_id, d.titre, f.donnees, f.type_mime_reel, f.nom_original FROM documents d LEFT JOIN fichiers f ON f.id = d.annexe_fichier_id WHERE d.id = $1 AND f.verifie', [id])).rows[0];
+  if (!doc || !doc.annexe_fichier_id) throw httpError(404, 'Aucune annexe pour ce document.');
+  reply.header('Cache-Control', 'private, no-store');
+  if (doc.donnees) return sendBuffer(req, reply, doc.donnees, doc.type_mime_reel, { inline: true, filename: doc.nom_original || doc.titre });
+  throw httpError(404, 'Annexe indisponible.');
+});
+
+app.get('/documents/:id/pdf', { preHandler: membreG }, async (req, reply) => {
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  await documentPourLecture(req, id);
+  const doc = (await q(`SELECT d.*, fa.nom_original AS annexe_nom FROM documents d LEFT JOIN fichiers fa ON fa.id = d.annexe_fichier_id WHERE d.id = $1`, [id])).rows[0];
+  if (!doc || !(doc.contenu ?? '').trim()) throw httpError(404, 'Aucun PDF officiel pour ce document.');
+  const pdf = await genererDocumentPdf(doc);
+  reply.header('Cache-Control', 'private, no-store');
+  reply.header('Content-Disposition', `inline; filename="document-${doc.ref ?? doc.id}.pdf"`);
+  return reply.type('application/pdf').send(pdf);
 });
 
 // Rapports journaliers d'activité, 2 nov. 2026, tranche 1, carte blanche
@@ -16191,6 +16308,41 @@ try {
     publie_le timestamptz NOT NULL DEFAULT now()
   )`);
 } catch (e) { app.log.warn({ err: e, migration: 'CREATE TABLE IF NOT EXISTS documents' }, 'Échec de migration — poursuite du démarrage'); }
+
+// Documents institutionnels, version 2, 9 déc. 2026 : type,
+// statut brouillon ou publié, signataire, visibilité membres
+// ou bureau, contenu rédigé, référence BN-AAAA-NNN, annexe,
+// note, compteur de vues. Les lignes existantes restent
+// publiées, visibles par les membres, avec le type Rapport et
+// le signataire Secrétaire général, comme avant.
+try {
+  await q(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS type text`);
+  await q(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS statut text`);
+  await q(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS signataire text`);
+  await q(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS visibilite text`);
+  await q(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS contenu text`);
+  await q(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS ref text`);
+  await q(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS annexe_fichier_id uuid REFERENCES fichiers(id) ON DELETE SET NULL`);
+  await q(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS note text`);
+  await q(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS vues integer NOT NULL DEFAULT 0`);
+  await q(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS modifie_le timestamptz`);
+  await q(`ALTER TABLE documents DROP CONSTRAINT IF EXISTS documents_type_check`);
+  await q(`ALTER TABLE documents ADD CONSTRAINT documents_type_check CHECK (type IN ('Rapport', 'Règlement', 'Budget', 'Procès verbal', 'Courrier', 'Autre'))`);
+  await q(`ALTER TABLE documents DROP CONSTRAINT IF EXISTS documents_statut_check`);
+  await q(`ALTER TABLE documents ADD CONSTRAINT documents_statut_check CHECK (statut IN ('brouillon', 'publie'))`);
+  await q(`ALTER TABLE documents DROP CONSTRAINT IF EXISTS documents_signataire_check`);
+  await q(`ALTER TABLE documents ADD CONSTRAINT documents_signataire_check CHECK (signataire IN ('Secrétaire général', 'Président', 'Trésorier', 'Secrétaire adjoint'))`);
+  await q(`ALTER TABLE documents DROP CONSTRAINT IF EXISTS documents_visibilite_check`);
+  await q(`ALTER TABLE documents ADD CONSTRAINT documents_visibilite_check CHECK (visibilite IN ('membres', 'bureau'))`);
+  await q(`CREATE SEQUENCE IF NOT EXISTS documents_ref_seq`);
+  await q(`UPDATE documents SET type = 'Rapport' WHERE type IS NULL`);
+  await q(`UPDATE documents SET statut = 'publie' WHERE statut IS NULL`);
+  await q(`UPDATE documents SET signataire = 'Secrétaire général' WHERE signataire IS NULL`);
+  await q(`UPDATE documents SET visibilite = 'membres' WHERE visibilite IS NULL`);
+  await q(`UPDATE documents d SET ref = x.ref FROM (SELECT id, 'BN-' || EXTRACT(YEAR FROM COALESCE(publie_le, now()))::int || '-' || LPAD((row_number() OVER (ORDER BY publie_le, id))::text, 3, '0') AS ref FROM documents WHERE ref IS NULL) x WHERE d.id = x.id`);
+  await q(`SELECT setval('documents_ref_seq', COALESCE((SELECT COUNT(*) FROM documents WHERE ref IS NOT NULL), 0))`);
+  await q(`CREATE UNIQUE INDEX IF NOT EXISTS documents_ref_unique ON documents (ref)`);
+} catch (e) { app.log.warn({ err: e, migration: 'documents version 2' }, 'Échec de migration — poursuite du démarrage'); }
 
 // Rapport journalier d'activité, 2 nov. 2026, tranche 1 : un seul
 // formulaire pour le secrétariat et la trésorerie, avec offrande,

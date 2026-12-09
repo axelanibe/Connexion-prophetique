@@ -461,19 +461,110 @@ class ApiClient {
   /// Publication d'un document, structure seulement, périmètre
   /// contrôlé côté serveur. Le fichier, s'il y en a un, doit déjà
   /// être téléversé par /admin/fichiers, comme pour les livres.
+  /// Version 2, 9 déc. 2026 : type, statut, signataire,
+  /// visibilité, contenu rédigé, note, annexe.
   Future<Map<String, dynamic>> publishDocument(
       {required String titre,
       String? lien,
       String? fichierId,
-      String? etablissementId}) async {
+      String? etablissementId,
+      String? type,
+      String? statut,
+      String? signataire,
+      String? visibilite,
+      String? contenu,
+      String? note,
+      String? annexeFichierId}) async {
     final data = await _post('/admin/documents', {
       'titre': titre,
       if (lien != null && lien.isNotEmpty) 'lien': lien,
       if (fichierId != null && fichierId.isNotEmpty) 'fichier_id': fichierId,
       if (etablissementId != null && etablissementId.isNotEmpty)
         'etablissement_id': etablissementId,
+      if (type != null && type.isNotEmpty) 'type': type,
+      if (statut != null && statut.isNotEmpty) 'statut': statut,
+      if (signataire != null && signataire.isNotEmpty)
+        'signataire': signataire,
+      if (visibilite != null && visibilite.isNotEmpty)
+        'visibilite': visibilite,
+      if (contenu != null && contenu.isNotEmpty) 'contenu': contenu,
+      if (note != null && note.isNotEmpty) 'note': note,
+      if (annexeFichierId != null && annexeFichierId.isNotEmpty)
+        'annexe_fichier_id': annexeFichierId,
     });
     return data;
+  }
+
+  /// Mise à jour d'un document, mêmes champs que la
+  /// publication, version 2, 9 déc. 2026.
+  Future<Map<String, dynamic>> updateDocument(String id,
+      {String? titre,
+      String? lien,
+      String? fichierId,
+      String? type,
+      String? statut,
+      String? signataire,
+      String? visibilite,
+      String? contenu,
+      String? note,
+      String? annexeFichierId}) async {
+    final data = await _put('/admin/documents/$id', {
+      if (titre != null) 'titre': titre,
+      if (lien != null) 'lien': lien,
+      if (fichierId != null) 'fichier_id': fichierId,
+      if (type != null) 'type': type,
+      if (statut != null) 'statut': statut,
+      if (signataire != null) 'signataire': signataire,
+      if (visibilite != null) 'visibilite': visibilite,
+      if (contenu != null) 'contenu': contenu,
+      if (note != null) 'note': note,
+      if (annexeFichierId != null) 'annexe_fichier_id': annexeFichierId,
+    });
+    return data;
+  }
+
+  /// Détail d'un document, avec son contenu, version 2.
+  Future<Map<String, dynamic>> fetchDocument(String id) async {
+    final data = await _get('/documents/$id');
+    return data as Map<String, dynamic>;
+  }
+
+  /// Une vue sur un document, renvoie le nouveau compteur.
+  Future<int> recordDocumentView(String id) async {
+    final data = await _post('/documents/$id/vue', {});
+    final vues = data['vues'];
+    return vues is num ? vues.toInt() : 0;
+  }
+
+  /// Octets de l'annexe d'un document, accès vérifié côté
+  /// serveur, comme pour le fichier principal.
+  Future<List<int>> fetchDocumentAnnexe(String documentId) async {
+    final res = await _sendWithRefresh(
+      (headers) => _client
+          .get(Uri.parse('$kApiBaseUrl/documents/$documentId/annexe'),
+              headers: headers)
+          .timeout(const Duration(seconds: 120)),
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw _error(res.statusCode, res.body, entetes: res.headers);
+    }
+    return res.bodyBytes;
+  }
+
+  /// Octets du PDF officiel d'un document rédigé, généré côté
+  /// serveur. Pour un document importé, la route renvoie 404
+  /// et le client télécharge le fichier d'origine.
+  Future<List<int>> fetchDocumentPdf(String documentId) async {
+    final res = await _sendWithRefresh(
+      (headers) => _client
+          .get(Uri.parse('$kApiBaseUrl/documents/$documentId/pdf'),
+              headers: headers)
+          .timeout(const Duration(seconds: 120)),
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw _error(res.statusCode, res.body, entetes: res.headers);
+    }
+    return res.bodyBytes;
   }
 
   Future<void> deleteDocument(String id) async {
