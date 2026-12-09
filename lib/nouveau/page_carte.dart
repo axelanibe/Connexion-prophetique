@@ -796,12 +796,13 @@ class _RectoCarte extends StatelessWidget {
                                 child: Text(
                                   _valeurOuPoints(m.matricule),
                                   maxLines: 1,
+                                  // Police de l'ancienne carte, modèle
+                                  // web du 27 oct. 2026 : police par
+                                  // défaut, or, 22, gras 800.
                                   style: TextStyle(
-                                    fontFamily: 'Plus Jakarta Sans',
-                                    color: PaletteNouvelle.bleuNuit,
-                                    fontSize: 14.5 * e,
+                                    color: PaletteNouvelle.or,
+                                    fontSize: 22 * e,
                                     fontWeight: FontWeight.w800,
-                                    letterSpacing: 1.0,
                                   ),
                                 ),
                               ),

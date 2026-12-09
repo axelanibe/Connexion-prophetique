@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import '../i18n.dart';
 import 'modeles_profil.dart';
 import 'modeles_t18.dart';
-import 'page_assistant.dart';
 import 'palette.dart';
 import 'service_t18.dart';
 
@@ -238,12 +237,6 @@ class _PageEtablissementsState extends State<PageEtablissements> {
           ),
           backgroundColor: Colors.white,
           foregroundColor: PaletteNouvelle.bleuNuit,
-          actions: [
-            BoutonAssistantEntete(
-              onPressed: () => ouvrirAssistantLot(context),
-            ),
-            const SizedBox(width: 8),
-          ],
         ),
         body: contenu,
       ),
@@ -527,12 +520,6 @@ class _PageFicheEtablissementState extends State<PageFicheEtablissement> {
           ),
           backgroundColor: Colors.white,
           foregroundColor: PaletteNouvelle.bleuNuit,
-          actions: [
-            BoutonAssistantEntete(
-              onPressed: () => ouvrirAssistantLot(context),
-            ),
-            const SizedBox(width: 8),
-          ],
         ),
         body: !_charge
             ? const Center(child: CircularProgressIndicator())
