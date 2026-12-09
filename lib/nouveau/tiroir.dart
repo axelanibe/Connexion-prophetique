@@ -67,8 +67,11 @@ class _Entree {
   final Widget? iconeWidget;
 }
 
+// 9 déc. 2026, décision d'Axel : Mon profil sort du tiroir,
+// Ma carte prend sa place et ouvre la carte de membre. Mon
+// profil reste atteint par la photo de l'en-tête.
 final _entreesMonEspace = [
-  _Entree('Mon profil', LucideIcons.user, DestinationNouvelle.profil),
+  _Entree('Ma carte', LucideIcons.idCard, DestinationNouvelle.carte),
   _Entree('Journal personnel', LucideIcons.bookOpen, DestinationNouvelle.journal),
   _Entree(
     'Opportunité',
