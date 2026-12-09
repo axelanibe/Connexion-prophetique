@@ -1644,7 +1644,7 @@ void main() {
       expect(jourLong('2026-07-13'), 'lundi 13 juillet 2026');
     });
 
-    testWidgets('programme admin, jours groupés et ajout', (tester) async {
+    testWidgets('programme admin, tableau et ajout', (tester) async {
       await telephone(tester);
       final service = FauxServiceT18();
       await tester.pumpWidget(
@@ -1659,10 +1659,25 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('dimanche 12 juillet 2026'), findsOneWidget);
-      expect(find.text('lundi 13 juillet 2026'), findsOneWidget);
-      expect(find.text('Prière du matin'), findsNWidgets(2));
-      expect(find.text('Enseignement'), findsOneWidget);
+      // 8 déc. 2026 : la liste verticale par jour est remplacée
+      // par un tableau, colonnes par jour, lignes par plage.
+      // La vue Jour reste en bascule pour le téléphone.
+      // Maquette du camp : en-têtes jours en majuscules avec
+      // la date, dimanche en premier, titres en majuscules.
+      expect(find.text('DIMANCHE'), findsOneWidget);
+      expect(find.text('LUNDI'), findsOneWidget);
+      expect(find.text('12 juillet'), findsOneWidget);
+      expect(find.text('13 juillet'), findsOneWidget);
+      expect(find.text('PRIÈRE DU MATIN'), findsNWidgets(2));
+      // Le titre Enseignement existe aussi en pastille de type
+      // et en puce de filtre, le titre de cellule est en 12 px.
+      expect(
+        find.byWidgetPredicate((w) =>
+            w is Text &&
+            w.data == 'ENSEIGNEMENT' &&
+            w.style?.fontSize == 12),
+        findsOneWidget,
+      );
       expect(find.text('Appliquer le modèle'), findsOneWidget);
       expect(find.text('Ajouter un créneau'), findsOneWidget);
       await tester.tap(find.text('Ajouter un créneau'));
@@ -1673,10 +1688,237 @@ void main() {
         ),
         'Louange',
       );
+      // Plage libre, 05:00 et 08:00 sont déjà prises le 12 juillet.
+      // Deux créneaux au même jour et à la même heure partagent
+      // une cellule du tableau, les deux y sont affichés, sans
+      // en cacher un, maquette du camp 8 déc. 2026.
+      await tester.enterText(
+        find.byWidgetPredicate(
+          (w) => w is TextField && w.decoration?.labelText == 'Début (HH:MM)',
+        ),
+        '10:00',
+      );
+      await tester.enterText(
+        find.byWidgetPredicate(
+          (w) => w is TextField && w.decoration?.labelText == 'Fin (HH:MM)',
+        ),
+        '11:00',
+      );
       await tester.tap(find.text('Ajouter'));
       await tester.pumpAndSettle();
       expect(find.text('Créneau ajouté.'), findsOneWidget);
-      expect(find.text('Louange'), findsOneWidget);
+      expect(find.text('LOUANGE'), findsOneWidget);
+      await tester.tap(find.text('Jour'));
+      await tester.pumpAndSettle();
+      expect(find.text('DIMANCHE'), findsOneWidget);
+      expect(find.text('3 séances'), findsOneWidget);
+    });
+
+    testWidgets('deux créneaux à la même heure, les deux affichés',
+        (tester) async {
+      await telephone(tester);
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: TableauChronogramme(
+              entrees: [
+                EntreeChronogramme(
+                  id: 'a1',
+                  jour: '2026-07-12',
+                  heureDebut: '08:00',
+                  heureFin: '10:30',
+                  titre: 'Enseignement 1',
+                  type: 'Enseignement',
+                ),
+                EntreeChronogramme(
+                  id: 'a2',
+                  jour: '2026-07-12',
+                  heureDebut: '08:00',
+                  heureFin: '10:30',
+                  titre: 'Atelier 1',
+                  type: 'Atelier',
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('DIMANCHE'), findsOneWidget);
+      expect(find.text('SAMEDI'), findsOneWidget);
+      expect(find.text('ENSEIGNEMENT 1'), findsOneWidget);
+      expect(find.text('ATELIER 1'), findsOneWidget);
+    });
+
+    testWidgets('REPAS mercredi et vendredi fusionne 12H15-14H00',
+        (tester) async {
+      await telephone(tester);
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: TableauChronogramme(
+              entrees: [
+                EntreeChronogramme(
+                  id: 'r1',
+                  jour: '2026-07-15',
+                  heureDebut: '12:15',
+                  heureFin: '12:30',
+                  titre: 'Repas',
+                  type: 'Repas',
+                ),
+                EntreeChronogramme(
+                  id: 'r2',
+                  jour: '2026-07-15',
+                  heureDebut: '12:30',
+                  heureFin: '14:00',
+                  titre: 'Repas',
+                  type: 'Repas',
+                ),
+                EntreeChronogramme(
+                  id: 'r3',
+                  jour: '2026-07-17',
+                  heureDebut: '12:15',
+                  heureFin: '12:30',
+                  titre: 'Repas',
+                  type: 'Repas',
+                ),
+                EntreeChronogramme(
+                  id: 'r4',
+                  jour: '2026-07-17',
+                  heureDebut: '12:30',
+                  heureFin: '14:00',
+                  titre: 'Repos',
+                  type: 'Repos',
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // Mercredi fusionné, une seule cellule REPAS, vendredi
+      // non fusionné car 12H30 est Repos : deux REPAS visibles.
+      expect(find.text('REPAS'), findsNWidgets(2));
+      expect(find.text('REPOS'), findsOneWidget);
+      expect(find.text('12H15-14H00'), findsOneWidget);
+    });
+
+    testWidgets('vue Jour, message vide avec filtres', (tester) async {
+      await telephone(tester);
+      final service = FauxServiceT18();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PageChronogrammeAdmin(
+              service: service,
+              evenementId: 'ev-test',
+              nomCamp: 'Camp Test',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Atelier'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Atelier'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Jour'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Aucune séance affichée pour DIMANCHE avec les filtres actuels.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Effacer'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 séances'), findsOneWidget);
+    });
+
+    testWidgets('intervenants : ajout, assignation et filtre',
+        (tester) async {
+      await telephone(tester);
+      final service = FauxServiceT18();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PageChronogrammeAdmin(
+              service: service,
+              evenementId: 'ev-test',
+              nomCamp: 'Camp Test',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Aucun intervenant enregistré. Cliquez sur « + Ajouter un intervenant » pour en créer un.',
+        ),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(find.text('Gérer la liste'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Gérer la liste'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Ajouter ou gérer les orateurs & intervenants'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Aucun intervenant enregistré pour le moment.'),
+        findsOneWidget,
+      );
+      await tester.enterText(
+        find.byWidgetPredicate(
+          (w) =>
+              w is TextField && w.decoration?.labelText == 'Nom complet *',
+        ),
+        'Pasteur Jean Test',
+      );
+      await tester.tap(find.text('+ Ajouter au programme'));
+      await tester.pumpAndSettle();
+      // Le nom est dans la liste de la modale et dans la
+      // pastille du panneau, derrière la modale.
+      expect(find.text('PASTEUR JEAN TEST'), findsNWidgets(2));
+      expect(find.text('0 séance'), findsOneWidget);
+      await tester.ensureVisible(find.text('Fermer'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Fermer'));
+      await tester.pumpAndSettle();
+      expect(find.text('PASTEUR JEAN TEST'), findsOneWidget);
+      await tester.ensureVisible(find.text('PRIÈRE DU MATIN').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('PRIÈRE DU MATIN').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Modifier la cellule'), findsOneWidget);
+      expect(
+        find.text(
+          'Intitulé de l’activité (laisser vide pour libérer le créneau)',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byType(CheckboxListTile));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Enregistrer'));
+      await tester.pumpAndSettle();
+      expect(find.text('Créneau modifié.'), findsOneWidget);
+      expect(find.text('PASTEUR JEAN TEST'), findsNWidgets(2));
+      await tester.ensureVisible(find.text('Jour'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Jour'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 séances'), findsOneWidget);
+      await tester.ensureVisible(find.text('PASTEUR JEAN TEST'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('PASTEUR JEAN TEST'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 séance'), findsOneWidget);
+      await tester.ensureVisible(find.text('PASTEUR JEAN TEST'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('PASTEUR JEAN TEST'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 séances'), findsOneWidget);
     });
   });
 

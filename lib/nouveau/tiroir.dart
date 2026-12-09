@@ -248,7 +248,24 @@ class _TuileEntree extends StatelessWidget {
                 : Icon(entree.icone!,
                     color: CouleursTheme.orIcone(context), size: 18)),
       ),
-      title: Text(tr(entree.titre)),
+      // Point 8, 8 déc. 2026 : le libellé tient sur une seule
+      // ligne, sans couper le mot. Police 14 px et ajustement
+      // automatique vers le bas quand le tiroir est étroit.
+      // « Démarche administrative » coupait en deux lignes.
+      // L'ajustement ne grossit jamais, il réduit seulement.
+      title: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(
+          tr(entree.titre),
+          maxLines: 1,
+          softWrap: false,
+          style: TextStyle(
+            fontSize: 14,
+            color: CouleursTheme.encre(context),
+          ),
+        ),
+      ),
       onTap: onTap,
     );
   }

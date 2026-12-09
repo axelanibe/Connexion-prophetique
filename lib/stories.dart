@@ -296,12 +296,13 @@ class _StoriesStripState extends State<StoriesStrip> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Bande de 100, maquette du 8 déc. 2026 : le cercle
+        // Bande de 116, maquette du 8 déc. 2026 : le cercle
         // Publier porte deux libellés, Publier et
-        // Story / Témoignage, il faut 8 px de plus que les
-        // 92 d'avant, les cercles de story gardent 64 px.
+        // Story / Témoignage sur deux lignes, Story / puis
+        // Témoignage, il faut 16 px de plus que les 100
+        // d'avant, les cercles de story gardent 64 px.
         SizedBox(
-          height: 100,
+          height: 116,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: groupes.length + (_peutPublier ? 1 : 0),
@@ -390,9 +391,15 @@ class _CerclePublier extends StatelessWidget {
               ),
             ),
             Text(
-              tr('Story / Témoignage'),
+              '${tr('Story')} /',
               maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 10, color: _grisTexte),
+            ),
+            Text(
+              tr('Témoignage'),
+              maxLines: 1,
+              textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 10, color: _grisTexte),
             ),
           ],

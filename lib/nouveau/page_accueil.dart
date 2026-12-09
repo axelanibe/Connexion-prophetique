@@ -433,7 +433,7 @@ class _BoutonPublier extends StatelessWidget {
           height: 48,
           child: Icon(
             LucideIcons.penLine,
-            color: PaletteNouvelle.bleuNuit,
+            color: CouleursTheme.encre(context),
             size: 22,
           ),
         ),
@@ -620,9 +620,11 @@ class _CartePriere extends StatelessWidget {
 
 /// Accès rapides, T20, design exact de la maquette : grille
 /// 2 colonnes, chaque tuile est une carte blanche individuelle,
-/// bordure #e3e8f0, rayon 18 px, icône 44 px à gauche sur fond
-/// pastel, libellé 12,5 px gras à droite. Point 1, 28 nov.
-/// 2026 : écart 8 px, hauteur fixe 76 px, jamais un ratio.
+/// bordure #e3e8f0, rayon 18 px, icône 40 px à gauche sur fond
+/// pastel, libellé 12,5 px gras à droite. Point 7, 8 déc.
+/// 2026 : tuiles compactes, hauteur fixe 64 px, écarts 6 px,
+/// jamais un ratio. La hauteur 104 px venait du sous-titre
+/// sur trois lignes, retiré le 5 déc. 2026.
 class _AccesRapides extends StatelessWidget {
   const _AccesRapides({
     this.onStructure,
@@ -682,9 +684,9 @@ class _AccesRapides extends StatelessWidget {
       padding: EdgeInsets.zero,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
-        mainAxisSpacing: Grille.tuile,
-        crossAxisSpacing: Grille.tuile,
-        mainAxisExtent: Grille.hauteurTuileAcces,
+        mainAxisSpacing: 6,
+        crossAxisSpacing: 6,
+        mainAxisExtent: 64,
       ),
       itemCount: tuiles.length,
       itemBuilder: (context, i) {
@@ -696,7 +698,7 @@ class _AccesRapides extends StatelessWidget {
             borderRadius: BorderRadius.circular(18),
             onTap: rappels[i],
             child: Container(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+              padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: CouleursTheme.ligne(context)),
@@ -711,18 +713,18 @@ class _AccesRapides extends StatelessWidget {
               child: Row(
                 children: [
                   Container(
-                    width: 44,
-                    height: 44,
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
                       color: tuile.fond,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: tuile.icone == null
                         ? const SizedBox.shrink()
                         : Icon(tuile.icone!,
-                            color: tuile.couleurIcone, size: 22),
+                            color: tuile.couleurIcone, size: 20),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Expanded(
                     // Titre seul, sans sous-titre depuis le 5 déc.
                     // 2026, règle du 24 nov. : pas d'explication.

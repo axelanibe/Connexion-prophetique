@@ -330,6 +330,20 @@ void main() {
       expect(find.byIcon(LucideIcons.camera), findsOneWidget);
     });
 
+    testWidgets('libellé Story / Témoignage sur deux lignes, comme la maquette', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: StoriesStrip(client: clientAvec([]), peutPublier: true)),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('Story /'), findsOneWidget);
+      expect(find.text('Témoignage'), findsOneWidget);
+      expect(find.ancestor(of: find.text('Témoignage'), matching: find.byType(FittedBox)), findsNothing);
+      final hautPremiere = tester.getTopLeft(find.text('Story /')).dy;
+      final hautSeconde = tester.getTopLeft(find.text('Témoignage')).dy;
+      expect(hautSeconde, greaterThan(hautPremiere));
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('membre sans story, bande cachée', (tester) async {
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(body: StoriesStrip(client: clientAvec([]), peutPublier: false)),

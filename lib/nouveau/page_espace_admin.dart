@@ -91,7 +91,7 @@ Widget _ongletsPilule({
 }) {
   return Container(
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       border: Border.all(color: CouleursTheme.ligne(context)),
       borderRadius: BorderRadius.circular(16),
     ),

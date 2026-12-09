@@ -263,6 +263,10 @@ class _PageMeditationState extends State<PageMeditation> {
                 const SizedBox(height: 4),
                 Text(med.step, style: const TextStyle(height: 1.5)),
                 const SizedBox(height: 16),
+                // Point 9, 8 déc. 2026 : les libellés tiennent
+                // sur une seule ligne, sans couper le mot.
+                // Ajustement automatique vers le bas, jamais
+                // de retour à la ligne dans ces trois boutons.
                 SizedBox(
                   height: 48,
                   child: Row(
@@ -275,8 +279,13 @@ class _PageMeditationState extends State<PageMeditation> {
                                 ? Icons.stop_outlined
                                 : Icons.play_arrow_outlined,
                           ),
-                          label: Text(
-                            _ecoute ? tr('Arrêter') : tr('Écouter'),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              _ecoute ? tr('Arrêter') : tr('Écouter'),
+                              maxLines: 1,
+                              softWrap: false,
+                            ),
                           ),
                         ),
                       ),
@@ -289,7 +298,14 @@ class _PageMeditationState extends State<PageMeditation> {
                             reference,
                           ),
                           icon: const Icon(Icons.share_outlined),
-                          label: Text(tr('Partager')),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              tr('Partager'),
+                              maxLines: 1,
+                              softWrap: false,
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -307,7 +323,14 @@ class _PageMeditationState extends State<PageMeditation> {
                             },
                           ),
                           icon: const Icon(Icons.lightbulb_outlined),
-                          label: Text(tr('Noter')),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              tr('Noter'),
+                              maxLines: 1,
+                              softWrap: false,
+                            ),
+                          ),
                         ),
                       ),
                     ],

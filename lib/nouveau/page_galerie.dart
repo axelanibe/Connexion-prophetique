@@ -50,41 +50,110 @@ class _PageGalerieState extends State<PageGalerie> {
     }
     final badges = s.inscriptions.where((i) => i.passVisible).toList();
     final enAttente = s.inscriptions.where((i) => !i.passVisible).toList();
+    return DefaultTabController(
+      length: 3,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: _ongletsPilule(
+              context: context,
+              onglets: [
+                Tab(text: tr('Tous')),
+                Tab(text: tr('Badges')),
+                Tab(text: tr('En attente')),
+              ],
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              children: [
+                _ongletTous(badges, enAttente),
+                _ongletBadges(badges),
+                _ongletEnAttente(enAttente),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  ListView _ongletTous(
+    List<InscriptionBadge> badges,
+    List<InscriptionBadge> enAttente,
+  ) {
     return ListView(
-      padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(
+          16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
       children: [
         _TitreSection(tr('Badges de camp')),
         if (badges.isEmpty && enAttente.isEmpty)
           _Vide(tr('Aucune inscription à un camp pour le moment.'))
         else ...[
-          for (final i in badges)
-            _TuileBadge(
-              inscription: i,
-              membre: s.membre,
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => PageBadgeCamp(
-                      inscription: i,
-                      membre: s.membre,
-                    ),
-                  ),
-                );
-              },
-            ),
-          for (final i in enAttente)
-            Card(
-              color: Colors.white,
-              margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                leading: const Icon(Icons.badge_outlined,
-                    color: PaletteNouvelle.bleuNuit),
-                title: Text(i.nom),
-                subtitle: Text(tr('Badge disponible après le paiement complet.')),
-              ),
-            ),
+          for (final i in badges) _tuileBadge(i),
+          for (final i in enAttente) _carteEnAttente(i),
         ],
       ],
+    );
+  }
+
+  ListView _ongletBadges(List<InscriptionBadge> badges) {
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+          16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
+      children: [
+        _TitreSection(tr('Badges de camp')),
+        if (badges.isEmpty)
+          _Vide(tr('Aucun badge pour le moment.'))
+        else
+          for (final i in badges) _tuileBadge(i),
+      ],
+    );
+  }
+
+  ListView _ongletEnAttente(List<InscriptionBadge> enAttente) {
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+          16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
+      children: [
+        _TitreSection(tr('Badges de camp')),
+        if (enAttente.isEmpty)
+          _Vide(tr('Aucun badge en attente.'))
+        else
+          for (final i in enAttente) _carteEnAttente(i),
+      ],
+    );
+  }
+
+  Widget _tuileBadge(InscriptionBadge i) {
+    return _TuileBadge(
+      inscription: i,
+      membre: widget.service.membre,
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => PageBadgeCamp(
+              inscription: i,
+              membre: widget.service.membre,
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _carteEnAttente(InscriptionBadge i) {
+    return Card(
+      color: CouleursTheme.carte(context),
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: Icon(Icons.badge_outlined,
+            color: CouleursTheme.encre(context)),
+        title: Text(i.nom),
+        subtitle: Text(tr('Badge disponible après le paiement complet.')),
+      ),
     );
   }
 }
@@ -470,14 +539,15 @@ class _PageBadgeCampState extends State<PageBadgeCamp> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: PaletteNouvelle.papier,
+      backgroundColor: CouleursTheme.fond(context),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: CouleursTheme.carte(context),
+        foregroundColor: CouleursTheme.encre(context),
         title: Text(
           widget.inscription.nom,
-          style: const TextStyle(color: PaletteNouvelle.bleuNuit),
+          style: TextStyle(color: CouleursTheme.encre(context)),
         ),
-        iconTheme: const IconThemeData(color: PaletteNouvelle.bleuNuit),
+        iconTheme: IconThemeData(color: CouleursTheme.encre(context)),
       ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 16, 16, 24 + MediaQuery.paddingOf(context).bottom),
@@ -498,8 +568,17 @@ class _PageBadgeCampState extends State<PageBadgeCamp> {
         child: SizedBox(
           width: double.infinity,
           child: FilledButton.icon(
+            // Fond et texte suivent le thème : bleu nuit à texte
+            // blanc en clair, or à texte bleu nuit en sombre.
+            // Le bleu nuit sur le fond sombre était presque
+            // invisible, les deux bleus se confondaient.
             style: FilledButton.styleFrom(
-              backgroundColor: PaletteNouvelle.bleuNuit,
+              backgroundColor: CouleursTheme.estSombre(context)
+                  ? PaletteNouvelle.or
+                  : PaletteNouvelle.bleuNuit,
+              foregroundColor: CouleursTheme.estSombre(context)
+                  ? PaletteNouvelle.bleuNuit
+                  : Colors.white,
             ),
             onPressed: _enCours ? null : _telecharger,
             icon: const Icon(Icons.download_outlined),
@@ -538,11 +617,52 @@ class _Vide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       margin: EdgeInsets.zero,
       child: ListTile(title: Text(texte)),
     );
   }
+}
+
+/// Onglets en pilules, même modèle que PageCampAdmin.
+/// Conteneur en couleur carte du thème, actif fond or à
+/// texte blanc, libellé non sélectionné en couleur douce.
+Widget _ongletsPilule({
+  required BuildContext context,
+  required List<Tab> onglets,
+  TabController? controleur,
+  Color? couleurActive,
+  double rayonIndicateur = 999,
+}) {
+  return Container(
+    decoration: BoxDecoration(
+      color: CouleursTheme.carte(context),
+      border: Border.all(color: CouleursTheme.ligne(context)),
+      borderRadius: BorderRadius.circular(16),
+    ),
+    padding: const EdgeInsets.all(5),
+    child: TabBar(
+      controller: controleur,
+      dividerColor: Colors.transparent,
+      indicator: BoxDecoration(
+        color: couleurActive ?? CouleursTheme.orIcone(context),
+        borderRadius: BorderRadius.circular(rayonIndicateur),
+      ),
+      indicatorSize: TabBarIndicatorSize.tab,
+      labelColor: Colors.white,
+      unselectedLabelColor: CouleursTheme.doux(context),
+      labelStyle: const TextStyle(
+        fontSize: 12.5,
+        fontWeight: FontWeight.w600,
+      ),
+      unselectedLabelStyle: const TextStyle(
+        fontSize: 12.5,
+        fontWeight: FontWeight.w600,
+      ),
+      labelPadding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+      tabs: onglets,
+    ),
+  );
 }
 
 class _TuileBadge extends StatelessWidget {
