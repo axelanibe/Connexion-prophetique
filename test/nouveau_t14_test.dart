@@ -263,8 +263,10 @@ void main() {
     testWidgets('liste et recherche locale', (tester) async {
       await _pomper(
           tester,
-          Scaffold(
-              body: SectionMembresAdmin(service: _FauxServiceT14())));
+          PageGererMembres(
+            serviceT14: _FauxServiceT14(),
+            serviceT18: FauxServiceT18(),
+          ));
       expect(find.text('Membre Test A'), findsOneWidget);
       expect(find.text('Membre Test B'), findsOneWidget);
       await tester.enterText(
@@ -276,17 +278,29 @@ void main() {
       expect(find.text('Membre Test A'), findsNothing);
     });
 
-    testWidgets('les quatre boutons en bleu nuit', (tester) async {
-      // 6 déc. 2026 : les quatre boutons de Gérer les
-      // membres sont en bleu nuit à écriture blanche.
-      // FilledButton.icon construit _FilledButtonWithIcon,
-      // sous-classe privée : byType rate la cible, le
-      // prédicat « is » la trouve.
-      Finder boutonBleu(String libelle) => find.ancestor(
-            of: find.text(libelle),
-            matching:
-                find.byWidgetPredicate((w) => w is FilledButton),
+    testWidgets('les quatre actions vivent dans la roue radiale',
+        (tester) async {
+      // 8 déc. 2026 : les quatre boutons en haut de page sont
+      // remplacés par une roue radiale, ouverte par un bouton
+      // flottant bleu nuit à bordure or, en bas à droite.
+      // Les pastilles de la roue sont dans l'arbre même
+      // fermée, opacité 0, elles deviennent visibles à
+      // l'ouverture.
+      Finder boutonFlottant() => find.byWidgetPredicate(
+            (w) => w is InkWell && w.child is Center,
           );
+      double opaciteNoeud(String libelle) {
+        final noeud = tester.widget<AnimatedOpacity>(
+          find
+              .ancestor(
+                of: find.text(libelle),
+                matching: find.byType(AnimatedOpacity),
+              )
+              .first,
+        );
+        return noeud.opacity;
+      }
+
       await _pomper(
         tester,
         PageGererMembres(
@@ -294,18 +308,16 @@ void main() {
           serviceT18: FauxServiceT18(),
         ),
       );
-      expect(boutonBleu('Toutes les cartes'), findsOneWidget);
-      expect(boutonBleu('Exporter les fiches'), findsOneWidget);
-      expect(boutonBleu('Fiches imprimables'), findsOneWidget);
-      expect(boutonBleu('Imprimer la liste'), findsOneWidget);
-      expect(
-        find.byWidgetPredicate((w) => w is FilledButton),
-        findsNWidgets(4),
-      );
-      expect(
-        find.byWidgetPredicate((w) => w is OutlinedButton),
-        findsNothing,
-      );
+      expect(opaciteNoeud('Toutes les cartes'), 0);
+      expect(opaciteNoeud('Exporter les fiches'), 0);
+      expect(opaciteNoeud('Fiches imprimables'), 0);
+      expect(opaciteNoeud('Imprimer la liste'), 0);
+      await tester.tap(boutonFlottant());
+      await tester.pumpAndSettle();
+      expect(opaciteNoeud('Toutes les cartes'), 1);
+      expect(opaciteNoeud('Exporter les fiches'), 1);
+      expect(opaciteNoeud('Fiches imprimables'), 1);
+      expect(opaciteNoeud('Imprimer la liste'), 1);
     });
   });
 

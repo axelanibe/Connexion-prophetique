@@ -632,9 +632,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Publier'));
       await tester.pumpAndSettle();
-      expect(find.text('Story'), findsOneWidget);
-      expect(find.text('Témoignage'), findsOneWidget);
-      await tester.tap(find.text('Témoignage'));
+      expect(find.descendant(of: find.byType(ListTile), matching: find.text('Story')), findsOneWidget);
+      expect(find.descendant(of: find.byType(ListTile), matching: find.text('Témoignage')), findsOneWidget);
+      await tester.tap(find.descendant(of: find.byType(ListTile), matching: find.text('Témoignage')));
       await tester.pumpAndSettle();
       expect(find.text('Publier un témoignage'), findsOneWidget);
     });

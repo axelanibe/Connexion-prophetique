@@ -491,11 +491,18 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // 8 déc. 2026 : les trois sections vivent dans trois
+    // onglets, Carte, Attestations, Documents, comme Camp.
+    // Seul l'onglet actif est construit, on navigue.
     expect(find.text('Carte de membre'), findsOneWidget);
-    expect(find.text('Attestation'), findsOneWidget);
-    expect(find.text('Document exemple'), findsOneWidget);
     await tester.tap(find.text('Carte de membre'));
     expect(carteVue, isTrue);
+    await tester.tap(find.text('Attestations'));
+    await tester.pumpAndSettle();
+    expect(find.text('Attestation'), findsOneWidget);
+    await tester.tap(find.text('Documents'));
+    await tester.pumpAndSettle();
+    expect(find.text('Document exemple'), findsOneWidget);
   });
 
   testWidgets('croissance, progression et badges', (tester) async {
