@@ -17,6 +17,7 @@ import 'modeles_profil.dart';
 import 'modeles_t14.dart';
 import 'modeles_t18.dart';
 import 'modeles_t9.dart';
+import 'niveaux_ci.dart';
 import 'compta_commun.dart';
 import 'page_assistant.dart';
 import 'page_compta_admin.dart';
@@ -7873,23 +7874,66 @@ class PageDepartementScolaire extends StatefulWidget {
       _PageDepartementScolaireState();
 }
 
-class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
+class _PageDepartementScolaireState extends State<PageDepartementScolaire>
+    with SingleTickerProviderStateMixin {
   var _charge = false;
   final _recherche = TextEditingController();
   var _filtreRecherche = '';
   String? _etablissementId;
   var _bureauSeulement = false;
+  late final TabController _controleurOnglets;
+  var _onglet = 0;
+
+  /// Vue Parents : élève choisi, trimestre affiché, notes.
+  String? _selectionId;
+  var _trimestreVue = 1;
+  List<NoteTrimestre> _notesVue = const [];
+
+  /// Saisie Notes : élève, niveau CI, trimestre, champs.
+  String? _saisieSuiviId;
+  String? _saisieNiveau;
+  var _saisieTrimestre = 1;
+  Map<String, TextEditingController> _saisieControleurs = {};
+  final _appreciation = TextEditingController();
+
+  /// Matrice Auto : texte collé, trimestre, extraction.
+  final _matriceTexte = TextEditingController();
+  var _matriceTrimestre = 1;
+  var _matriceExtraite = false;
+  List<({LigneMatrice ligne, SuiviScolaire suivi})> _matriceReconnus =
+      const [];
+  var _matriceIgnorees = 0;
 
   @override
   void initState() {
     super.initState();
+    _controleurOnglets = TabController(length: 3, vsync: this);
+    _controleurOnglets.addListener(_surOnglet);
     _charger();
   }
 
   @override
   void dispose() {
+    _controleurOnglets.dispose();
     _recherche.dispose();
+    _appreciation.dispose();
+    _matriceTexte.dispose();
+    _viderSaisieControleurs();
     super.dispose();
+  }
+
+  void _surOnglet() {
+    if (_controleurOnglets.index == _onglet) return;
+    setState(() => _onglet = _controleurOnglets.index);
+    if (_onglet == 1) _preparerSaisie();
+    if (_onglet == 0) _chargerNotesVue();
+  }
+
+  void _viderSaisieControleurs() {
+    for (final c in _saisieControleurs.values) {
+      c.dispose();
+    }
+    _saisieControleurs = {};
   }
 
   Future<void> _charger() async {
@@ -7899,14 +7943,16 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
     );
     await widget.service.chargerMembresAdmin();
     await widget.service.chargerEtablissements();
-    if (mounted) setState(() => _charge = true);
-  }
-
-  double? _moyenne(String texte) {
-    if (texte.trim().isEmpty) return null;
-    final v = double.tryParse(texte.trim().replaceAll(',', '.'));
-    if (v == null || v < 0 || v > 20) return null;
-    return v;
+    if (!mounted) return;
+    setState(() {
+      _charge = true;
+      final visibles = _visibles;
+      if (_selectionId == null ||
+          !visibles.any((s) => s.id == _selectionId)) {
+        _selectionId = visibles.isEmpty ? null : visibles.first.id;
+      }
+    });
+    await _chargerNotesVue();
   }
 
   List<SuiviScolaire> get _visibles {
@@ -7918,6 +7964,28 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
             s.membreNom.toLowerCase().contains(saisie) ||
             s.matricule.toLowerCase().contains(saisie))
         .toList();
+  }
+
+  SuiviScolaire? get _selectionne {
+    final visibles = _visibles;
+    if (visibles.isEmpty) return null;
+    for (final s in visibles) {
+      if (s.id == _selectionId) return s;
+    }
+    return visibles.first;
+  }
+
+  Future<void> _chargerNotesVue() async {
+    final suivi = _selectionne;
+    if (suivi == null) {
+      if (mounted) setState(() => _notesVue = const []);
+      return;
+    }
+    final notes = await widget.service.chargerNotesTrimestre(
+      suivi.id,
+      trimestre: _trimestreVue,
+    );
+    if (mounted) setState(() => _notesVue = notes);
   }
 
   Future<void> _exporterCsv() async {
@@ -7967,98 +8035,11 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
     if (mounted) _message(context, tr('Export fait.'));
   }
 
-  /// Import des résultats, colonnes attendues, dans l'ordre :
-  /// matricule, classe, année scolaire, T1, T2, T3, série, rang.
-  /// Une ligne sans matricule connu ou sans classe valide est
-  /// ignorée, sans rien écraser d'autre.
-  Future<void> _importerCsv() async {
-    final choix = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['csv'],
-      withData: true,
-    );
-    final octets = choix?.files.single.bytes;
-    if (octets == null) return;
-    final lignes = utf8
-        .decode(octets)
-        .split(RegExp(r'\r?\n'))
-        .where((l) => l.trim().isNotEmpty)
-        .toList();
-    if (lignes.length < 2) {
-      _message(context, tr('Fichier vide ou sans ligne de données.'));
-      return;
-    }
-    var importes = 0;
-    var ignores = 0;
-    final parMatricule = {
-      for (final m in widget.service.membresAdmin) m.matricule: m,
-    };
-    for (var i = 1; i < lignes.length; i++) {
-      final cellules = _decouperCsv(lignes[i]);
-      if (cellules.length < 3) {
-        ignores++;
-        continue;
-      }
-      final membre = parMatricule[cellules[0].trim()];
-      final classe = cellules[1].trim();
-      final annee = cellules[2].trim();
-      if (membre == null ||
-          !classesScolaires.contains(classe) ||
-          annee.isEmpty) {
-        ignores++;
-        continue;
-      }
-      final ok = await widget.service.creerSuiviScolaire({
-        'membre_id': membre.id,
-        'classe': classe,
-        'annee_scolaire': annee,
-        'moyenne_t1': _moyenne(cellules.length > 3 ? cellules[3] : ''),
-        'moyenne_t2': _moyenne(cellules.length > 4 ? cellules[4] : ''),
-        'moyenne_t3': _moyenne(cellules.length > 5 ? cellules[5] : ''),
-        if (cellules.length > 6 &&
-            seriesCoteIvoire.contains(cellules[6].trim()))
-          'serie': cellules[6].trim(),
-        if (cellules.length > 7) 'rang': int.tryParse(cellules[7].trim()),
-      });
-      if (ok) {
-        importes++;
-      } else {
-        ignores++;
-      }
-    }
-    await _charger();
-    if (mounted) {
-      _message(context, '$importes suivi(s) importé(s), $ignores ignoré(s).');
-    }
-  }
-
-  List<String> _decouperCsv(String ligne) {
-    final cellules = <String>[];
-    final tampon = StringBuffer();
-    var entreGuillemets = false;
-    for (var i = 0; i < ligne.length; i++) {
-      final c = ligne[i];
-      if (c == '"') {
-        if (entreGuillemets && i + 1 < ligne.length && ligne[i + 1] == '"') {
-          tampon.write('"');
-          i++;
-        } else {
-          entreGuillemets = !entreGuillemets;
-        }
-      } else if (c == ',' && !entreGuillemets) {
-        cellules.add(tampon.toString());
-        tampon.clear();
-      } else {
-        tampon.write(c);
-      }
-    }
-    cellules.add(tampon.toString());
-    return cellules;
-  }
-
   /// Formulaire de suivi, création ou modification : classe,
   /// classe libre quand Autre, série pour 2nde, 1ère et
-  /// Terminale, année, T1, T2, T3, rang, examen.
+  /// Terminale, année, rang, examen. Les moyennes
+  /// trimestrielles ne se saisissent plus : elles viennent
+  /// des notes publiées, maquette Scolarité, 9 déc. 2026.
   Future<void> _formulaireSuivi({
     SuiviScolaire? existant,
     PersonneChoisie? personne,
@@ -8071,15 +8052,6 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
     final annee = TextEditingController(
       text: existant?.anneeScolaire ??
           '${DateTime.now().year}-${DateTime.now().year + 1}',
-    );
-    final t1 = TextEditingController(
-      text: existant?.moyenneT1?.toString() ?? '',
-    );
-    final t2 = TextEditingController(
-      text: existant?.moyenneT2?.toString() ?? '',
-    );
-    final t3 = TextEditingController(
-      text: existant?.moyenneT3?.toString() ?? '',
     );
     final rang = TextEditingController(
       text: existant?.rang?.toString() ?? '',
@@ -8144,31 +8116,6 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Row(
-                  children: [
-                    for (final (controle, libelle) in [
-                      (t1, 'T1'),
-                      (t2, 'T2'),
-                      (t3, 'T3'),
-                    ])
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: TextField(
-                            controller: controle,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            decoration: InputDecoration(
-                              labelText: libelle,
-                              border: const OutlineInputBorder(),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
                 TextField(
                   controller: rang,
                   keyboardType: TextInputType.number,
@@ -8193,7 +8140,8 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
                     items: [
                       DropdownMenuItem(value: 'bepc', child: Text('BEPC')),
                       DropdownMenuItem(value: 'bac', child: Text('BAC')),
-                      DropdownMenuItem(value: 'autre', child: Text(tr('Autre'))),
+                      DropdownMenuItem(
+                          value: 'autre', child: Text(tr('Autre'))),
                     ],
                     onChanged: (v) =>
                         setEtat(() => typeExamen = v ?? typeExamen),
@@ -8249,9 +8197,6 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
       if (classe == 'Autre') 'classe_libre': classeLibre.text.trim(),
       if (serie.isNotEmpty) 'serie': serie,
       'annee_scolaire': annee.text.trim(),
-      'moyenne_t1': _moyenne(t1.text),
-      'moyenne_t2': _moyenne(t2.text),
-      'moyenne_t3': _moyenne(t3.text),
       'rang': int.tryParse(rang.text.trim()),
       'examen': examen,
       if (examen) 'type_examen': typeExamen,
@@ -8316,9 +8261,874 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
     );
   }
 
+  /// Corps complet d'un suivi, pour enregistrer
+  /// l'appréciation depuis Saisie Notes sans rien perdre.
+  Map<String, dynamic> _corpsSuivi(
+    SuiviScolaire s, {
+    String? appreciation,
+  }) =>
+      {
+        if (s.membreId.isNotEmpty) 'membre_id': s.membreId,
+        if (s.personneExterneId.isNotEmpty)
+          'personne_externe_id': s.personneExterneId,
+        'classe': s.classe,
+        if (s.classe == 'Autre') 'classe_libre': s.classeLibre,
+        if (s.serie.isNotEmpty) 'serie': s.serie,
+        'annee_scolaire': s.anneeScolaire,
+        'moyenne_t1': s.moyenneT1,
+        'moyenne_t2': s.moyenneT2,
+        'moyenne_t3': s.moyenneT3,
+        'rang': s.rang,
+        'examen': s.examen,
+        if (s.examen) 'type_examen': s.typeExamen,
+        if (s.examen) 'resultat_examen': s.resultatExamen,
+        'appreciation': appreciation ?? s.appreciation,
+      };
+
+  String _formatNote(double note) =>
+      note % 1 == 0 ? note.toInt().toString() : note.toStringAsFixed(2);
+
+  String _formatPoints(double points) =>
+      points % 1 == 0 ? points.toInt().toString() : points.toStringAsFixed(2);
+
+  /// Prénom d'un nom complet, pour les pastilles élèves.
+  String _prenom(String nom) {
+    final parties = nom.trim().split(RegExp(r'\s+'));
+    return parties.isEmpty ? nom : parties.first;
+  }
+
+  /// Notes du trimestre, triées dans l'ordre de la table CI.
+  List<NoteTrimestre> _notesTriees(
+    List<NoteTrimestre> notes,
+    String? niveau,
+  ) {
+    final ordre = <String, int>{};
+    if (niveau != null) {
+      final matieres = niveauxCi[niveau] ?? const [];
+      for (var i = 0; i < matieres.length; i++) {
+        ordre[matieres[i].code] = i;
+      }
+    }
+    final copie = [...notes];
+    copie.sort((a, b) {
+      final ia = ordre[a.matiere] ?? 1000;
+      final ib = ordre[b.matiere] ?? 1000;
+      if (ia != ib) return ia.compareTo(ib);
+      return a.matiere.compareTo(b.matiere);
+    });
+    return copie;
+  }
+
+  /// Pastille de trimestre, 1er, 2ème ou 3ème.
+  Widget _choixTrimestre({
+    required int valeur,
+    required ValueChanged<int> onChoisi,
+  }) {
+    return Wrap(
+      spacing: 8,
+      children: [
+        for (var t = 1; t <= 3; t++)
+          ChoiceChip(
+            label: Text(
+              t == 1
+                  ? tr('1er Trimestre')
+                  : t == 2
+                      ? tr('2ème Trimestre')
+                      : tr('3ème Trimestre'),
+            ),
+            selected: valeur == t,
+            onSelected: (_) => onChoisi(t),
+          ),
+      ],
+    );
+  }
+
+  /// Pastille de mention, or sur bleu nuit.
+  Widget _pastilleMention(String mention) {
+    if (mention.isEmpty) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: PaletteNouvelle.or,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        mention,
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+          color: PaletteNouvelle.bleuNuit,
+        ),
+      ),
+    );
+  }
+
+  /// Carte indicateur, Moyenne, Points ou Coef Total.
+  Widget _indicateur(String libelle, String valeur) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+        decoration: BoxDecoration(
+          color: CouleursTheme.fondDoux(context),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: CouleursTheme.ligne(context)),
+        ),
+        child: Column(
+          children: [
+            Text(
+              valeur,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: CouleursTheme.encre(context),
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              libelle,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 11,
+                color: CouleursTheme.doux(context),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Relevé par matière : Matière, Coef, Note, Pts.
+  Widget _releve(List<NoteTrimestre> notes, String? niveau) {
+    final triees = _notesTriees(notes, niveau);
+    final noms = <String, String>{};
+    if (niveau != null) {
+      for (final m in niveauxCi[niveau] ?? const []) {
+        noms[m.code] = m.nom;
+      }
+    }
+    return Column(
+      children: [
+        _ligneReleve(
+          tr('Matière'),
+          tr('Coef'),
+          tr('Note'),
+          tr('Pts'),
+          entete: true,
+        ),
+        for (final n in triees)
+          _ligneReleve(
+            noms[n.matiere] ?? n.matiere,
+            _formatNote(n.coefficient),
+            _formatNote(n.note),
+            _formatPoints(n.note * n.coefficient),
+          ),
+      ],
+    );
+  }
+
+  Widget _ligneReleve(
+    String matiere,
+    String coef,
+    String note,
+    String points, {
+    bool entete = false,
+  }) {
+    final style = TextStyle(
+      fontWeight: entete ? FontWeight.w800 : FontWeight.w400,
+      color: entete
+          ? CouleursTheme.doux(context)
+          : CouleursTheme.encre(context),
+      fontSize: 13,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: [
+          Expanded(flex: 5, child: Text(matiere, style: style)),
+          Expanded(
+            child: Text(coef, textAlign: TextAlign.center, style: style),
+          ),
+          Expanded(
+            child: Text(note, textAlign: TextAlign.center, style: style),
+          ),
+          Expanded(
+            child: Text(points, textAlign: TextAlign.right, style: style),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Vue Parents : pastilles élèves, carte élève, relevé.
+  List<Widget> _contenuVueParents() {
+    final suivis = _visibles;
+    if (suivis.isEmpty) return [_Vide(tr('Aucun suivi scolaire.'))];
+    final suivi = _selectionne!;
+    final niveau = niveauCiPour(suivi.classe, suivi.serie);
+    final resume = ResumeBulletin.calculer(_notesVue);
+    return [
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final s in suivis)
+            ChoiceChip(
+              label: Text('${_prenom(s.membreNom)} · ${s.classeAffichee}'),
+              selected: s.id == suivi.id,
+              onSelected: (_) {
+                setState(() => _selectionId = s.id);
+                _chargerNotesVue();
+              },
+            ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      Card(
+        color: Colors.white,
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      suivi.membreNom,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: PaletteNouvelle.bleuNuit,
+                      ),
+                    ),
+                  ),
+                  _pastilleMention(resume.mention),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                suivi.matricule,
+                style: const TextStyle(fontFamily: 'monospace'),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                [
+                  suivi.classeAffichee,
+                  if (suivi.serie.isNotEmpty) 'Série ${suivi.serie}',
+                  suivi.etablissement,
+                  suivi.anneeScolaire,
+                ].where((e) => e.isNotEmpty).join(' · '),
+                style: const TextStyle(color: Colors.black54),
+              ),
+              const SizedBox(height: 12),
+              _choixTrimestre(
+                valeur: _trimestreVue,
+                onChoisi: (t) {
+                  setState(() => _trimestreVue = t);
+                  _chargerNotesVue();
+                },
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  _indicateur(
+                    tr('Moyenne sur 20'),
+                    resume.moyenne == null
+                        ? '—'
+                        : resume.moyenne!.toStringAsFixed(2),
+                  ),
+                  const SizedBox(width: 8),
+                  _indicateur(
+                    tr('Points'),
+                    _formatPoints(resume.points),
+                  ),
+                  const SizedBox(width: 8),
+                  _indicateur(
+                    tr('Coef Total'),
+                    _formatNote(resume.coefTotal),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (niveau == null) ...[
+                Text(
+                  tr('Pas de table CI pour cette classe.'),
+                  style: const TextStyle(color: Colors.black54),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () => _ouvrirMatieres(suivi),
+                  icon: const Icon(Icons.article_outlined),
+                  label: Text(tr('Matières et bulletin')),
+                ),
+              ] else if (_notesVue.isEmpty) ...[
+                _Vide(
+                  tr('Aucune note publiée pour ce trimestre.'),
+                ),
+              ] else ...[
+                _releve(_notesVue, niveau),
+              ],
+              if (suivi.appreciation.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  tr('Appréciation'),
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 4),
+                Text(suivi.appreciation),
+              ],
+              if (suivi.rang != null) ...[
+                const SizedBox(height: 8),
+                Text('${tr('Rang :')} ${suivi.rang}'),
+              ],
+              if (suivi.examen) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Examen ${suivi.typeExamen} : ${suivi.resultatExamen}',
+                ),
+              ],
+              if (suivi.aAccompagner) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF3C7),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    tr('À accompagner'),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFFB45309),
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: tr('Matières et bulletin'),
+                    icon: const Icon(
+                      Icons.article_outlined,
+                      color: PaletteNouvelle.bleuNuit,
+                    ),
+                    onPressed: () => _ouvrirMatieres(suivi),
+                  ),
+                  IconButton(
+                    tooltip: 'Absences',
+                    icon: const Icon(
+                      Icons.event_busy_outlined,
+                      color: PaletteNouvelle.bleuNuit,
+                    ),
+                    onPressed: () => _ouvrirAbsences(suivi),
+                  ),
+                  IconButton(
+                    tooltip: 'Notes',
+                    icon: const Icon(
+                      Icons.assignment_outlined,
+                      color: PaletteNouvelle.bleuNuit,
+                    ),
+                    onPressed: () => _ouvrirNotes(suivi),
+                  ),
+                  IconButton(
+                    tooltip: tr('Modifier'),
+                    icon: const Icon(
+                      Icons.edit_outlined,
+                      color: PaletteNouvelle.bleuNuit,
+                    ),
+                    onPressed: () => _formulaireSuivi(existant: suivi),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    ];
+  }
+
+  /// Saisie Notes : prépare les champs pour l'élève choisi,
+  /// avec les notes déjà publiées pour ce trimestre.
+  Future<void> _preparerSaisie({String? suiviId}) async {
+    final tous = widget.service.suivisScolaires;
+    if (tous.isEmpty) return;
+    final id = suiviId ?? _saisieSuiviId;
+    SuiviScolaire? suivi;
+    for (final s in tous) {
+      if (s.id == id) suivi = s;
+    }
+    suivi ??= tous.first;
+    final niveau = niveauCiPour(suivi.classe, suivi.serie);
+    final notes = await widget.service.chargerNotesTrimestre(
+      suivi.id,
+      trimestre: _saisieTrimestre,
+    );
+    _viderSaisieControleurs();
+    final controleurs = <String, TextEditingController>{};
+    if (niveau != null) {
+      for (final m in niveauxCi[niveau]!) {
+        String texte = '';
+        for (final n in notes) {
+          if (n.matiere == m.code) texte = _formatNote(n.note);
+        }
+        controleurs[m.code] = TextEditingController(text: texte);
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _saisieSuiviId = suivi!.id;
+      _saisieNiveau = niveau;
+      _saisieControleurs = controleurs;
+      _appreciation.text = suivi.appreciation;
+    });
+  }
+
+  /// Résumé en direct de la saisie, notes vides exclues.
+  ResumeBulletin get _resumeSaisie {
+    final niveau = _saisieNiveau;
+    if (niveau == null) {
+      return const ResumeBulletin(
+        moyenne: null,
+        points: 0,
+        coefTotal: 0,
+        mention: '',
+      );
+    }
+    final notes = <NoteTrimestre>[];
+    for (final m in niveauxCi[niveau]!) {
+      final texte = _saisieControleurs[m.code]?.text.trim() ?? '';
+      if (texte.isEmpty) continue;
+      final valeur = double.tryParse(texte.replaceAll(',', '.'));
+      if (valeur == null || valeur < 0 || valeur > 20) continue;
+      notes.add(
+        NoteTrimestre(
+          id: '',
+          suiviId: '',
+          matiere: m.code,
+          trimestre: _saisieTrimestre,
+          note: valeur,
+          coefficient: m.coefficient,
+        ),
+      );
+    }
+    return ResumeBulletin.calculer(notes);
+  }
+
+  Future<void> _publierSaisie() async {
+    final tous = widget.service.suivisScolaires;
+    SuiviScolaire? suivi;
+    for (final s in tous) {
+      if (s.id == _saisieSuiviId) suivi = s;
+    }
+    final niveau = _saisieNiveau;
+    if (suivi == null || niveau == null) return;
+    final notes = <Map<String, dynamic>>[];
+    for (final m in niveauxCi[niveau]!) {
+      final texte = _saisieControleurs[m.code]?.text.trim() ?? '';
+      if (texte.isEmpty) continue;
+      final valeur = double.tryParse(texte.replaceAll(',', '.'));
+      if (valeur == null || valeur < 0 || valeur > 20) {
+        _message(context, tr('Indiquez des notes de 0 à 20.'));
+        return;
+      }
+      notes.add({
+        'matiere': m.code,
+        'note': valeur,
+        'coefficient': m.coefficient,
+      });
+    }
+    if (notes.isEmpty) {
+      _message(context, tr('Saisissez au moins une note.'));
+      return;
+    }
+    final resultat = await widget.service.publierNotesTrimestre(
+      suivi.id,
+      _saisieTrimestre,
+      notes,
+    );
+    if (resultat == null) {
+      if (mounted) _message(context, tr('Publication impossible.'));
+      return;
+    }
+    final appreciation = _appreciation.text.trim();
+    if (appreciation != suivi.appreciation) {
+      await widget.service.modifierSuiviScolaire(
+        suivi.id,
+        _corpsSuivi(suivi, appreciation: appreciation),
+      );
+    }
+    _trimestreVue = _saisieTrimestre;
+    _selectionId = suivi.id;
+    await _charger();
+    if (!mounted) return;
+    _controleurOnglets.index = 0;
+    _message(context, tr('Notes publiées.'));
+  }
+
+  List<Widget> _contenuSaisie() {
+    final suivis = _visibles;
+    if (suivis.isEmpty) return [_Vide(tr('Aucun suivi scolaire.'))];
+    SuiviScolaire? choisi;
+    for (final s in suivis) {
+      if (s.id == _saisieSuiviId) choisi = s;
+    }
+    final eleve = choisi ?? _selectionne ?? suivis.first;
+    final niveau = _saisieNiveau;
+    final resume = _resumeSaisie;
+    return [
+      Row(
+        children: [
+          FilledButton.icon(
+            onPressed: _creer,
+            icon: const Icon(Icons.add),
+            label: Text(tr('+ Élève')),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: DropdownButtonFormField<String>(
+              value: eleve.id,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: tr('Élève'),
+                border: const OutlineInputBorder(),
+                filled: true,
+                fillColor: Colors.white,
+              ),
+              items: [
+                for (final s in suivis)
+                  DropdownMenuItem(value: s.id, child: Text(s.membreNom)),
+              ],
+              onChanged: (v) => _preparerSaisie(suiviId: v),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      DropdownButtonFormField<String>(
+        value: niveau,
+        isExpanded: true,
+        decoration: InputDecoration(
+          labelText: tr('Niveau et Série CI'),
+          border: const OutlineInputBorder(),
+          filled: true,
+          fillColor: Colors.white,
+        ),
+        items: [
+          for (final n in niveauxCi.keys)
+            DropdownMenuItem(value: n, child: Text(n)),
+        ],
+        onChanged: (v) {
+          if (v == null) return;
+          _viderSaisieControleurs();
+          final controleurs = <String, TextEditingController>{};
+          for (final m in niveauxCi[v]!) {
+            controleurs[m.code] = TextEditingController();
+          }
+          setState(() {
+            _saisieNiveau = v;
+            _saisieControleurs = controleurs;
+          });
+        },
+      ),
+      const SizedBox(height: 12),
+      _choixTrimestre(
+        valeur: _saisieTrimestre,
+        onChoisi: (t) {
+          setState(() => _saisieTrimestre = t);
+          _preparerSaisie();
+        },
+      ),
+      const SizedBox(height: 12),
+      if (niveau == null) ...[
+        _Vide(tr('Pas de table CI pour cette classe.')),
+        OutlinedButton.icon(
+          onPressed: () => _ouvrirMatieres(eleve),
+          icon: const Icon(Icons.article_outlined),
+          label: Text(tr('Matières et bulletin')),
+        ),
+      ] else ...[
+        for (final m in niveauxCi[niveau]!)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        m.nom,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        '${m.code} · Coef ${m.coefficient}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.black54,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(
+                  width: 84,
+                  child: TextField(
+                    controller: _saisieControleurs[m.code],
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: tr('Note / 20'),
+                      border: const OutlineInputBorder(),
+                      filled: true,
+                      fillColor: Colors.white,
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 44,
+                  child: Text(
+                    () {
+                      final texte = _saisieControleurs[m.code]
+                              ?.text
+                              .trim() ??
+                          '';
+                      final v =
+                          double.tryParse(texte.replaceAll(',', '.'));
+                      if (v == null || v < 0 || v > 20) return '—';
+                      return _formatPoints(v * m.coefficient);
+                    }(),
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 4),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: PaletteNouvelle.bleuNuit,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                resume.moyenne == null
+                    ? '${tr('Moyenne')} : —'
+                    : '${tr('Moyenne')} : ${resume.moyenne!.toStringAsFixed(2)}',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${tr('Total')} : ${_formatPoints(resume.points)} · ${resume.mention}',
+                style: const TextStyle(color: PaletteNouvelle.or),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _appreciation,
+          maxLines: 3,
+          decoration: InputDecoration(
+            labelText: tr('Appréciation'),
+            border: const OutlineInputBorder(),
+            filled: true,
+            fillColor: Colors.white,
+          ),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          height: 52,
+          child: FilledButton(
+            onPressed: _publierSaisie,
+            child: Text(tr('Publier vers Vue Parents')),
+          ),
+        ),
+      ],
+    ];
+  }
+
+  /// Matrice Auto : extraction par matricule ou par nom.
+  Future<void> _extraireMatrice() async {
+    final lignes = analyserMatrice(_matriceTexte.text);
+    final reconnus = <({LigneMatrice ligne, SuiviScolaire suivi})>[];
+    for (final ligne in lignes) {
+      SuiviScolaire? trouve;
+      for (final s in widget.service.suivisScolaires) {
+        final parMatricule = ligne.matricule.isNotEmpty &&
+            s.matricule.isNotEmpty &&
+            s.matricule.trim().toLowerCase() ==
+                ligne.matricule.trim().toLowerCase();
+        final parNom = ligne.nom.isNotEmpty &&
+            normaliserTexte(s.membreNom) == normaliserTexte(ligne.nom);
+        if (parMatricule || parNom) {
+          trouve = s;
+          break;
+        }
+      }
+      if (trouve != null && ligne.notes.isNotEmpty) {
+        reconnus.add((ligne: ligne, suivi: trouve));
+      }
+    }
+    setState(() {
+      _matriceReconnus = reconnus;
+      _matriceIgnorees = lignes.length - reconnus.length;
+      _matriceExtraite = true;
+    });
+  }
+
+  Future<void> _validerMatrice() async {
+    if (_matriceReconnus.isEmpty) return;
+    var publies = 0;
+    for (final r in _matriceReconnus) {
+      final niveau = niveauCiPour(r.suivi.classe, r.suivi.serie);
+      final coefficients = <String, double>{};
+      if (niveau != null) {
+        for (final m in niveauxCi[niveau]!) {
+          coefficients[m.code] = m.coefficient;
+        }
+      }
+      final notes = <Map<String, dynamic>>[
+        for (final e in r.ligne.notes.entries)
+          {
+            'matiere': e.key,
+            'note': e.value,
+            'coefficient': coefficients[e.key] ?? 1,
+          },
+      ];
+      final resultat = await widget.service.publierNotesTrimestre(
+        r.suivi.id,
+        _matriceTrimestre,
+        notes,
+      );
+      if (resultat != null) publies++;
+    }
+    await _charger();
+    if (!mounted) return;
+    setState(() {
+      _matriceExtraite = false;
+      _matriceReconnus = const [];
+    });
+    _controleurOnglets.index = 0;
+    _message(
+      context,
+      '$publies ${tr('bulletin(s) publié(s).')}',
+    );
+  }
+
+  List<Widget> _contenuMatrice() {
+    return [
+      Text(
+        tr('Collez la matrice de notes. En-tête attendu : MATRICULE, NOM ET PRENOMS, puis codes matières. Les élèves hors structure sont ignorés.'),
+      ),
+      const SizedBox(height: 12),
+      _choixTrimestre(
+        valeur: _matriceTrimestre,
+        onChoisi: (t) => setState(() => _matriceTrimestre = t),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _matriceTexte,
+        maxLines: 8,
+        decoration: InputDecoration(
+          hintText:
+              'MATRICULE;NOM ET PRENOMS;FR;MATH;ANG;HG;SVT;PC;EDHC;EPS',
+          border: const OutlineInputBorder(),
+          filled: true,
+          fillColor: Colors.white,
+        ),
+      ),
+      const SizedBox(height: 12),
+      SizedBox(
+        width: double.infinity,
+        height: 52,
+        child: FilledButton.icon(
+          onPressed: _extraireMatrice,
+          icon: const Icon(Icons.table_chart_outlined),
+          label: Text(tr('Extraire les élèves de notre structure')),
+        ),
+      ),
+      if (_matriceExtraite) ...[
+        const SizedBox(height: 12),
+        Text(
+          '${_matriceReconnus.length} ${tr('élève(s) reconnu(s)')} · ${_matriceIgnorees} ${tr('ligne(s) ignorée(s).')}',
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        if (_matriceReconnus.isEmpty)
+          _Vide(tr('Aucun élève reconnu dans la matrice.'))
+        else
+          for (final r in _matriceReconnus)
+            Card(
+              color: Colors.white,
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                title: Text(r.suivi.membreNom),
+                subtitle: Text(
+                  [
+                    r.suivi.matricule,
+                    r.suivi.classeAffichee,
+                    '${r.ligne.notes.length} note(s)',
+                  ].where((e) => e.isNotEmpty).join(' · '),
+                ),
+                trailing: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: PaletteNouvelle.or,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    tr('Correspondance'),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteNouvelle.bleuNuit,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          height: 52,
+          child: FilledButton(
+            onPressed:
+                _matriceReconnus.isEmpty ? null : _validerMatrice,
+            child: Text(
+              '${tr('Valider et publier')} (${_matriceReconnus.length})',
+            ),
+          ),
+        ),
+      ],
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
-    final suivis = _visibles;
     final aAccompagner =
         widget.service.suivisScolaires.where((s) => s.aAccompagner).length;
     return PageAdmin(
@@ -8326,172 +9136,104 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire> {
       enfant: !_charge
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                16,
-                20,
-                32 + MediaQuery.paddingOf(context).bottom,
-              ),
-              children: [
-                TextField(
-                  controller: _recherche,
-                  decoration: InputDecoration(
-                    hintText: tr('Rechercher un élève…'),
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
-                    ),
-                    suffixIcon: const Icon(Icons.search),
-                  ),
-                  onChanged: (v) => setState(() => _filtreRecherche = v),
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  16,
+                  20,
+                  32 + MediaQuery.paddingOf(context).bottom,
                 ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  value: _etablissementId,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    labelText: tr('Établissement'),
-                    border: OutlineInputBorder(),
-                    filled: true,
-                    fillColor: Colors.white,
-                  ),
-                  items: [
-                    DropdownMenuItem(
-                      value: null,
-                      child: Text(tr('Tous les établissements')),
+                children: [
+                  TextField(
+                    controller: _recherche,
+                    decoration: InputDecoration(
+                      hintText: tr('Rechercher un élève…'),
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                      suffixIcon: const Icon(Icons.search),
                     ),
-                    for (final e in widget.service.etablissements)
-                      DropdownMenuItem(value: e.id, child: Text(e.nom)),
-                  ],
-                  onChanged: (v) {
-                    _etablissementId = v;
-                    _charger();
-                  },
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(tr('Membres du Bureau seulement')),
-                  value: _bureauSeulement,
-                  onChanged: (v) {
-                    _bureauSeulement = v;
-                    _charger();
-                  },
-                ),
-                if (aAccompagner > 0) ...[
-                  Text(
-                    '$aAccompagner ${tr('suivi(s) à accompagner, avec une moyenne en dessous de 10 sur 20.')}',
-                    style: const TextStyle(
-                      color: Color(0xFFB45309),
-                      fontWeight: FontWeight.w700,
-                    ),
+                    onChanged: (v) => setState(() => _filtreRecherche = v),
                   ),
                   const SizedBox(height: 8),
-                ],
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: _creer,
-                        icon: const Icon(Icons.school_outlined),
-                        label: Text(tr('Nouveau suivi')),
+                  DropdownButtonFormField<String>(
+                    value: _etablissementId,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: tr('Établissement'),
+                      border: OutlineInputBorder(),
+                      filled: true,
+                      fillColor: Colors.white,
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: null,
+                        child: Text(tr('Tous les établissements')),
+                      ),
+                      for (final e in widget.service.etablissements)
+                        DropdownMenuItem(value: e.id, child: Text(e.nom)),
+                    ],
+                    onChanged: (v) {
+                      _etablissementId = v;
+                      _charger();
+                    },
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(tr('Membres du Bureau seulement')),
+                    value: _bureauSeulement,
+                    onChanged: (v) {
+                      _bureauSeulement = v;
+                      _charger();
+                    },
+                  ),
+                  if (aAccompagner > 0) ...[
+                    Text(
+                      '$aAccompagner ${tr('suivi(s) à accompagner, avec une moyenne en dessous de 10 sur 20.')}',
+                      style: const TextStyle(
+                        color: Color(0xFFB45309),
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _exporterCsv,
-                        icon: const Icon(Icons.file_download_outlined),
-                        label: Text(tr('Exporter CSV')),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _importerCsv,
-                        icon: const Icon(Icons.file_upload_outlined),
-                        label: Text(tr('Importer CSV')),
-                      ),
-                    ),
+                    const SizedBox(height: 8),
                   ],
-                ),
-                const SizedBox(height: 12),
-                if (suivis.isEmpty)
-                  _Vide(tr('Aucun suivi scolaire.'))
-                else
-                  for (final s in suivis)
-                    Card(
-                      color: Colors.white,
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        title: Text(s.membreNom),
-                        subtitle: Text(
-                          [
-                            s.classeAffichee,
-                            if (s.serie.isNotEmpty) 'Série ${s.serie}',
-                            s.anneeScolaire,
-                            if (s.moyenneAnnuelle != null)
-                              'Moyenne annuelle : ${s.moyenneAnnuelle}',
-                            if (s.rang != null) 'Rang : ${s.rang}',
-                            if (s.examen)
-                              'Examen ${s.typeExamen} : ${s.resultatExamen}',
-                            if (s.estExterne) tr('Hors système'),
-                          ].join(' · '),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: _creer,
+                          icon: const Icon(Icons.school_outlined),
+                          label: Text(tr('Nouveau suivi')),
                         ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (s.aAccompagner)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFEF3C7),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  tr('À accompagner'),
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFFB45309),
-                                  ),
-                                ),
-                              ),
-                            IconButton(
-                              tooltip: tr('Matières et bulletin'),
-                              icon: const Icon(
-                                Icons.article_outlined,
-                                color: PaletteNouvelle.bleuNuit,
-                              ),
-                              onPressed: () => _ouvrirMatieres(s),
-                            ),
-                            IconButton(
-                              tooltip: 'Absences',
-                              icon: const Icon(
-                                Icons.event_busy_outlined,
-                                color: PaletteNouvelle.bleuNuit,
-                              ),
-                              onPressed: () => _ouvrirAbsences(s),
-                            ),
-                            IconButton(
-                              tooltip: 'Notes',
-                              icon: const Icon(
-                                Icons.assignment_outlined,
-                                color: PaletteNouvelle.bleuNuit,
-                              ),
-                              onPressed: () => _ouvrirNotes(s),
-                            ),
-                          ],
-                        ),
-                        onTap: () => _formulaireSuivi(existant: s),
                       ),
-                    ),
-              ],
-            ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _exporterCsv,
+                          icon: const Icon(Icons.file_download_outlined),
+                          label: Text(tr('Exporter CSV')),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  _ongletsPilule(
+                    context: context,
+                    controleur: _controleurOnglets,
+                    onglets: [
+                      Tab(text: tr('Vue Parents')),
+                      Tab(text: tr('Saisie Notes')),
+                      Tab(text: tr('Matrice Auto')),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  if (_onglet == 0) ..._contenuVueParents(),
+                  if (_onglet == 1) ..._contenuSaisie(),
+                  if (_onglet == 2) ..._contenuMatrice(),
+                ],
+              ),
     );
   }
 }

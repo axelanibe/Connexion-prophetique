@@ -389,6 +389,15 @@ abstract class ServiceT18 {
   Future<List<NoteDevoir>> chargerNotesSuivi(String suiviId);
   Future<bool> enregistrerNoteSuivi(String suiviId, Map<String, dynamic> corps);
   Future<bool> retirerNoteSuivi(String suiviId, String noteId);
+  Future<List<NoteTrimestre>> chargerNotesTrimestre(
+    String suiviId, {
+    int? trimestre,
+  });
+  Future<Map<String, dynamic>?> publierNotesTrimestre(
+    String suiviId,
+    int trimestre,
+    List<Map<String, dynamic>> notes,
+  );
 
   List<PlanningResponsable> get plannings;
   Future<void> chargerPlannings({String? mois, String? etablissementId});
@@ -2077,6 +2086,38 @@ class ServiceT18Reel implements ServiceT18 {
       return true;
     } catch (_) {
       return false;
+    }
+  }
+
+  @override
+  Future<List<NoteTrimestre>> chargerNotesTrimestre(
+    String suiviId, {
+    int? trimestre,
+  }) async {
+    try {
+      final lignes = await _api.fetchNotesTrimestreSuivi(
+        suiviId,
+        trimestre: trimestre,
+      );
+      return [for (final l in lignes) NoteTrimestre.depuisJson(l)];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>?> publierNotesTrimestre(
+    String suiviId,
+    int trimestre,
+    List<Map<String, dynamic>> notes,
+  ) async {
+    try {
+      return await _api.publierNotesTrimestre(suiviId, {
+        'trimestre': trimestre,
+        'notes': notes,
+      });
+    } catch (_) {
+      return null;
     }
   }
 
