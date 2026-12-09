@@ -14,6 +14,7 @@ import 'package:connexion_prophetique/app_models.dart';
 import 'package:connexion_prophetique/nouveau/modeles_profil.dart';
 import 'package:connexion_prophetique/nouveau/modeles_t15.dart';
 import 'package:connexion_prophetique/nouveau/page_carte.dart';
+import 'package:connexion_prophetique/nouveau/palette.dart';
 import 'package:connexion_prophetique/nouveau/service_profil.dart';
 
 Member _membreTest({
@@ -142,6 +143,23 @@ void main() {
     expect(find.text('15/3/1988'), findsOneWidget);
     expect(find.text('Trésorier'), findsOneWidget);
     expect(find.text('Abidjan'), findsOneWidget);
+  });
+
+  testWidgets(
+      'recto : matricule en police de l’ancienne carte, or, 22, gras 800',
+      (tester) async {
+    await _pomperCarte(
+      tester,
+      CartePremium(membre: _membreTest()),
+    );
+    final texte = tester.widget<Text>(find.text('CP-JT-0001'));
+    // Ancienne carte, modèle web du 27 oct. 2026 : police
+    // par défaut, sans famille explicite, or, 22, gras 800.
+    expect(texte.style?.fontFamily, isNull);
+    expect(texte.style?.color, PaletteNouvelle.or);
+    expect(texte.style?.fontSize, 22);
+    expect(texte.style?.fontWeight, FontWeight.w800);
+    expect(texte.style?.letterSpacing, isNull);
   });
 
   testWidgets('recto : champs absents en points', (tester) async {

@@ -12,7 +12,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:connexion_prophetique/nouveau/matrice_import.dart';
 import 'package:connexion_prophetique/nouveau/modeles_t14.dart';
 import 'package:connexion_prophetique/nouveau/modeles_t18.dart';
-import 'package:connexion_prophetique/nouveau/page_assistant.dart';
 import 'package:connexion_prophetique/nouveau/page_espace_admin.dart';
 import 'package:connexion_prophetique/nouveau/page_espace_structure_nouveau.dart';
 import 'package:connexion_prophetique/nouveau/page_structure.dart';
@@ -685,7 +684,8 @@ void main() {
   });
 
   group('En-tête unifié du lot', () {
-    testWidgets('PageAdmin : bouton Assistant dans la barre', (tester) async {
+    testWidgets('PageAdmin : pas de bouton Assistant dans la barre',
+        (tester) async {
       await telephone(tester);
       await tester.pumpWidget(
         const MaterialApp(
@@ -694,25 +694,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Test'), findsOneWidget);
-      expect(find.byType(BoutonAssistantEntete), findsOneWidget);
-    });
-
-    testWidgets('toucher le bouton ouvre la feuille Assistant', (tester) async {
-      await telephone(tester);
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: PageAdmin(titre: 'Test', enfant: Text('corps')),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.byType(BoutonAssistantEntete));
-      // Le point vert pulsant tourne sans fin, pumpAndSettle
-      // ne se termine donc jamais : on pompe par pas fixes,
-      // comme les tests T5 de l'Assistant.
-      for (var i = 0; i < 20; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
-      }
-      expect(find.text('Assistant CP'), findsWidgets);
+      expect(find.byTooltip('Assistant CP'), findsNothing);
     });
   });
 
