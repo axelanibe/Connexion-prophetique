@@ -7,6 +7,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'package:connexion_prophetique/app_models.dart';
 import 'package:connexion_prophetique/nouveau/coquille.dart';
+import 'package:connexion_prophetique/nouveau/palette.dart';
+import 'package:connexion_prophetique/nouveau/reglage_theme.dart';
 
 // Données de test seulement.
 final _membreTest = Member(
@@ -171,6 +173,24 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('avatarEntete')));
       await tester.pumpAndSettle();
       expect(find.text('Mon profil'), findsOneWidget);
+    });
+
+    testWidgets('barre du bas, 9 déc. 2026 : inactives #64748B en clair',
+        (tester) async {
+      reglageTheme.mode.value = ThemeMode.light;
+      addTearDown(() => reglageTheme.mode.value = ThemeMode.system);
+      await _pomper(tester);
+      final barreClaire = tester
+          .widget<BottomNavigationBar>(find.byType(BottomNavigationBar));
+      expect(barreClaire.unselectedItemColor, const Color(0xFF64748B));
+      expect(barreClaire.selectedItemColor, PaletteNouvelle.bleuNuit);
+      reglageTheme.mode.value = ThemeMode.dark;
+      await tester.pumpAndSettle();
+      final barreSombre = tester
+          .widget<BottomNavigationBar>(find.byType(BottomNavigationBar));
+      expect(barreSombre.selectedItemColor, PaletteNouvelle.or);
+      expect(barreSombre.unselectedItemColor, PaletteNouvelle.douxSombre);
+      expect(tester.takeException(), isNull);
     });
   });
 }

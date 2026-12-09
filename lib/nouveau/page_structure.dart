@@ -22,7 +22,6 @@ import 'modeles_t9.dart';
 import 'page_carte.dart';
 import 'page_competitions.dart';
 import 'page_espace_admin.dart';
-import 'page_assistant.dart';
 import 'page_etablissements.dart';
 import '../print_doc.dart';
 import 'page_fiche_membre.dart';
@@ -1260,12 +1259,6 @@ class _PageEspaceStructureState extends State<PageEspaceStructure> {
           ),
           backgroundColor: Colors.white,
           foregroundColor: PaletteNouvelle.bleuNuit,
-          actions: [
-            BoutonAssistantEntete(
-              onPressed: () => ouvrirAssistantLot(context),
-            ),
-            const SizedBox(width: 8),
-          ],
         ),
         body: contenu,
       ),

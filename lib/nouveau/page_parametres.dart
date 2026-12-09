@@ -59,7 +59,6 @@ import '../notif_settings.dart';
 import '../sauvegarde_app.dart';
 import '../text_size.dart';
 import 'grille.dart';
-import 'page_assistant.dart';
 import 'palette.dart';
 import 'reglage_theme.dart';
 
@@ -666,12 +665,6 @@ class _PageParametresState extends State<PageParametres> {
             _PiluleRole(admin: _estAdmin),
           ],
         ),
-        actions: [
-          BoutonAssistantEntete(
-            onPressed: () => ouvrirAssistantLot(context),
-          ),
-          const SizedBox(width: 8),
-        ],
       ),
       body: contenu,
     );

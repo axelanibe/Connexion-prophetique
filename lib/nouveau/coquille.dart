@@ -704,8 +704,13 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                 selectedItemColor: sombre
                     ? PaletteNouvelle.or
                     : PaletteNouvelle.bleuNuit,
-                unselectedItemColor:
-                    sombre ? PaletteNouvelle.douxSombre : Colors.grey,
+                // Icônes du bas, 9 déc. 2026 : inactives en gris
+                // ardoise #64748B en clair, 4,76 pour 1 sur blanc,
+                // au lieu du gris pâle. En sombre, l'inactif reste
+                // blanc, lisible sur le fond sombre.
+                unselectedItemColor: sombre
+                    ? PaletteNouvelle.douxSombre
+                    : const Color(0xFF64748B),
                 selectedFontSize: 11,
                 unselectedFontSize: 11,
                 items: [

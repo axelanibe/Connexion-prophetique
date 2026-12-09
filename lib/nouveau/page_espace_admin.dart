@@ -19,7 +19,6 @@ import 'modeles_t18.dart';
 import 'modeles_t9.dart';
 import 'niveaux_ci.dart';
 import 'compta_commun.dart';
-import 'page_assistant.dart';
 import 'page_compta_admin.dart';
 import 'page_compta_budgets.dart';
 import 'page_compta_devises.dart';
@@ -333,12 +332,6 @@ class PageAdmin extends StatelessWidget {
         backgroundColor: Colors.white,
         foregroundColor: PaletteNouvelle.bleuNuit,
         bottom: bas,
-        actions: [
-          BoutonAssistantEntete(
-            onPressed: () => ouvrirAssistantLot(context),
-          ),
-          const SizedBox(width: 8),
-        ],
       ),
       body: enfant,
     );
@@ -4644,12 +4637,6 @@ class _PageCampAdminState extends State<PageCampAdmin> {
             ),
             backgroundColor: Colors.white,
             foregroundColor: PaletteNouvelle.bleuNuit,
-            actions: [
-              BoutonAssistantEntete(
-                onPressed: () => ouvrirAssistantLot(context),
-              ),
-              const SizedBox(width: 8),
-            ],
             bottom: PreferredSize(
               preferredSize: const Size.fromHeight(62),
               child: Container(

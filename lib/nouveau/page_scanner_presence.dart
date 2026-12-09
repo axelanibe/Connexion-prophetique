@@ -18,7 +18,6 @@ import '../api.dart';
 import '../i18n.dart';
 import '../print_doc.dart';
 import 'modeles_t18.dart';
-import 'page_assistant.dart';
 import 'palette.dart';
 import 'service_t18.dart';
 
@@ -374,12 +373,6 @@ class _PageScannerPresenceState extends State<PageScannerPresence> {
           title: Text(_titre),
           backgroundColor: Colors.white,
           foregroundColor: PaletteNouvelle.bleuNuit,
-          actions: [
-            BoutonAssistantEntete(
-              onPressed: () => ouvrirAssistantLot(context),
-            ),
-            const SizedBox(width: 8),
-          ],
         ),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
