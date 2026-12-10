@@ -87762,38 +87762,39 @@ r=this.c
 r.toString
 s.push(A.a1(A.c(b,q,q,q,q,q,A.A(q,q,A.l(r).ax.a===B.i?B.D:B.m,q,q,q,q,q,q,q,q,20,q,q,B.C,q,q,!0,q,q,q,q,q,q,q,q),q,q,q),1))
 return A.V(q,A.W(s,B.n,B.f,B.k,q,q),B.l,p,q,q,q,q,q,q,B.all,q,q,q)},
-aPt(){var s,r,q,p,o,n,m,l,k,j,i=this,h=null,g=i.f,f=i.c
-f.toString
-f=A.au(f,B.a8,t.w).w
+aPt(){var s,r,q,p,o,n,m,l,k,j=this,i=null,h=j.f,g=j.c
+g.toString
+g=A.au(g,B.a8,t.w).w
 s=A.b("Bible")
-r=i.c
+r=j.c
 r.toString
-s=A.c(s,h,h,h,h,h,A.A(h,h,A.l(r).ax.a===B.i?B.D:B.m,h,h,h,h,h,h,h,h,24,h,h,B.C,h,h,!0,h,h,h,h,h,h,h,h),h,h,h)
-r=i.geh()==="en"?"King James Version":"Version Louis Segond 1910"
-q=i.c
+s=A.c(s,i,i,i,i,i,A.A(i,i,A.l(r).ax.a===B.i?B.D:B.m,i,i,i,i,i,i,i,i,24,i,i,B.C,i,i,!0,i,i,i,i,i,i,i,i),i,i,i)
+r=j.geh()==="en"?"King James Version":"Version Louis Segond 1910"
+q=j.c
 q.toString
 p=t.p
-r=A.a([s,B.a_,A.cf(!1,h,!0,A.c(r,h,h,h,h,h,A.A(h,h,A.l(q).ax.a===B.i?B.h:B.P,h,h,h,h,h,h,h,h,14,h,h,h,h,h,!0,h,h,h,h,h,h,h,h),h,h,h),h,!0,h,h,h,h,h,h,h,h,h,h,h,i.galV(),h,h,h,h,h,h,h),B.U,i.atO(!0)],p)
-if(g!=null){s=A.a([B.U],p)
-q=g?$.cBA():$.cBB()
+r=A.a([s,B.a_,A.cf(!1,i,!0,A.c(r,i,i,i,i,i,A.A(i,i,A.l(q).ax.a===B.i?B.h:B.P,i,i,i,i,i,i,i,i,14,i,i,i,i,i,!0,i,i,i,i,i,i,i,i),i,i,i),i,!0,i,i,i,i,i,i,i,i,i,i,i,j.galV(),i,i,i,i,i,i,i),B.U,j.atO(!0)],p)
+if(h!=null){s=A.a([B.U],p)
+q=h?$.cBA():$.cBB()
 o=q.length
 n=0
 for(;n<q.length;q.length===o||(0,A.F)(q),++n){m=q[n]
-l=i.c
+l=j.r
+if(l!=null&&l>=m.b&&l<=m.c){l=j.c
 l.toString
 l=A.l(l).ax.a===B.i?B.D:B.m
-l=A.a([new A.I(B.Dd,new A.T(m.a,h,new A.y(!0,l,h,h,h,h,15,B.C,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h,h),h,h,h,h,h,h,h,h),h)],p)
-for(k=m.b,j=m.c;k<=j;++k)l.push(i.bnB(k))
-B.b.t(s,l)}B.b.t(r,s)}r.push(B.U)
+k=j.r
+k.toString
+B.b.t(s,A.a([new A.I(B.Dd,new A.T(m.a,i,new A.y(!0,l,i,i,i,i,15,B.C,i,i,i,i,i,i,i,i,i,i,i,i,i,i,i,i,i,i),i,i,i,i,i,i,i,i),i),j.bnB(k)],p))}}B.b.t(r,s)}r.push(B.U)
 s=A.b("Hors des 66 livres")
-q=i.c
+q=j.c
 q.toString
-r.push(new A.I(B.Dd,A.c(s,h,h,h,h,h,A.A(h,h,A.l(q).ax.a===B.i?B.D:B.m,h,h,h,h,h,h,h,h,15,h,h,B.C,h,h,!0,h,h,h,h,h,h,h,h),h,h,h),h))
-r.push(i.bnA())
+r.push(new A.I(B.Dd,A.c(s,i,i,i,i,i,A.A(i,i,A.l(q).ax.a===B.i?B.D:B.m,i,i,i,i,i,i,i,i,15,i,i,B.C,i,i,!0,i,i,i,i,i,i,i,i),i,i,i),i))
+r.push(j.bnA())
 r.push(B.fF)
-if(i.y!=null)r.push(i.aTl())
-r.push(A.xI(h,B.u,B.TK,new A.br1(i),8,h,B.hv,!0))
-return A.b7(r,h,new A.U(16,16,16,24+f.r.d),h,B.F,!1)},
+if(j.y!=null)r.push(j.aTl())
+r.push(A.xI(i,B.u,B.TK,new A.br1(j),8,i,B.hv,!0))
+return A.b7(r,i,new A.U(16,16,16,24+g.r.d),i,B.F,!1)},
 bnB(a){var s,r,q,p=this,o=null,n=p.z,m=a<n.length?n[a].b.length:0
 n=p.c
 n.toString
