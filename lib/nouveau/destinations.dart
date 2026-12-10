@@ -11,7 +11,7 @@ enum DestinationNouvelle {
   carte('Ma carte'),
   journal('Journal personnel'),
   opportunite('Opportunité'),
-  suivi('Suivi'),
+  suivi('Encadrement'),
   meditation('Méditation'),
   chainePriere('Chaîne de prière'),
   parametres('Paramètres'),

@@ -80,7 +80,7 @@ final _entreesMonEspace = [
     iconeWidget:
         const IconeLoupeHorloge(taille: 18),
   ),
-  _Entree('Suivi', LucideIcons.heart, DestinationNouvelle.suivi),
+  _Entree('Encadrement', LucideIcons.heart, DestinationNouvelle.suivi),
   _Entree('Démarche administrative', LucideIcons.fileText, DestinationNouvelle.demarche),
   _Entree('Mes résultats scolaires', LucideIcons.graduationCap, DestinationNouvelle.resultatsScolaires),
 ];
