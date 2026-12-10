@@ -2081,6 +2081,36 @@ class ApiClient {
   Future<Map<String, dynamic>> marquerBapteme(String id, String dateBapteme) =>
       _patch('/admin/parrainages/$id', {'date_bapteme': dateBapteme});
 
+  /// Encadrement spirituel, 9 déc. 2026 : mon responsable,
+  /// mes jeunes et ma demande en cours, GET /encadrement.
+  Future<Map<String, dynamic>> fetchEncadrement() async {
+    final data = await _get('/encadrement');
+    if (data is Map<String, dynamic>) return data;
+    return const {};
+  }
+
+  /// Demander un responsable, POST /encadrement/demande.
+  Future<Map<String, dynamic>> demanderResponsableEncadrement() =>
+      _post('/encadrement/demande', {});
+
+  /// Noter un échange avec un jeune, POST
+  /// /encadrement/:id/contact : date du jour et note.
+  Future<Map<String, dynamic>> noterContactEncadrement(
+          String affectationId, String note) =>
+      _post('/encadrement/$affectationId/contact', {'note': note});
+
+  /// Tous les membres avec leur état d'encadrement, pour la
+  /// structure seulement, GET /admin/encadrement.
+  Future<List<Map<String, dynamic>>> fetchEncadrementAdmin() =>
+      _list('/admin/encadrement');
+
+  /// Affecter ou modifier le responsable d'un membre, POST
+  /// /admin/encadrement, par identifiants, jamais par nom.
+  Future<Map<String, dynamic>> affecterResponsableEncadrement(
+          String jeuneId, String responsableId) =>
+      _post('/admin/encadrement',
+          {'jeune_id': jeuneId, 'responsable_id': responsableId});
+
   /// Culte en direct et replay chapitré, 21 nov. 2026,
   /// tranches 4 et 5 de l'audit du 17 nov. : tous les cultes,
   /// avec leurs chapitres.
