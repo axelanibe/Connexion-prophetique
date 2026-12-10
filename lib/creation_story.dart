@@ -799,7 +799,12 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
                     alignment: Alignment.centerLeft,
                     child: Text(
                       tr('Référence introuvable dans la Bible'),
-                      style: const TextStyle(color: Colors.red, fontSize: 13),
+                      style: TextStyle(
+                        color: CouleursTheme.estSombre(context)
+                            ? const Color(0xFFE57373)
+                            : const Color(0xFFB3261E),
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ],
@@ -809,7 +814,12 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
                     alignment: Alignment.centerLeft,
                     child: Text(
                       tr('La Bible n’est pas disponible pour le moment, réessaie plus tard.'),
-                      style: const TextStyle(color: Colors.red, fontSize: 13),
+                      style: TextStyle(
+                        color: CouleursTheme.estSombre(context)
+                            ? const Color(0xFFE57373)
+                            : const Color(0xFFB3261E),
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ],
@@ -1145,7 +1155,14 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
       appBar: AppBar(
         backgroundColor: _nuit,
         foregroundColor: Colors.white,
-        title: Text(tr('Créer une story')),
+        // Lot 7, diagnostic 10 déc. 2026 : à 320 px, il ne reste
+        // que 78 px pour le titre, il est tronqué. Titre court
+        // sous 360 px.
+        title: Text(
+          MediaQuery.sizeOf(context).width < 360
+              ? tr('Story')
+              : tr('Créer une story'),
+        ),
         leading: IconButton(
           icon: const Icon(Icons.close),
           onPressed: () => Navigator.of(context).pop(),
@@ -1226,7 +1243,12 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
                 const SizedBox(width: 8),
                 _SegmentStory(
                   icone: Icons.perm_media_outlined,
-                  libelle: tr('Photo/Vidéo'),
+                  // Lot 7, diagnostic 10 déc. 2026 : « Photo/Vidéo »
+                  // coupé par ellipsis à 320 px, 66 px par segment.
+                  // Libellé court sous 360 px.
+                  libelle: MediaQuery.sizeOf(context).width < 360
+                      ? tr('Photo')
+                      : tr('Photo/Vidéo'),
                   actif: _mode == 'media',
                   onTap: () => _changerMode('media'),
                 ),
@@ -1317,14 +1339,17 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
               label: Text(tr('Couleur exacte')),
             ),
             const SizedBox(width: 8),
-            _pastilleLisibilite(),
+            // Lot 7, diagnostic 10 déc. 2026 : bouton 150 px et
+            // pastille 290 px, 450 px pour 288 px à 320 px.
+            // La pastille prend la place restante et tronque.
+            Flexible(child: _pastilleLisibilite()),
           ],
         ),
         const SizedBox(height: 8),
         Text(
           tr('Harmonies'),
-          style: const TextStyle(
-            color: _grisTexte,
+          style: TextStyle(
+            color: CouleursTheme.doux(context),
             fontSize: 12,
             fontWeight: FontWeight.w800,
           ),
@@ -1398,15 +1423,23 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
             : const Color(0xFFFDECEA),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: lisible ? const Color(0xFF1E7D32) : Colors.red,
+          color: lisible
+            ? const Color(0xFF1E7D32)
+            : const Color(0xFFB3261E),
         ),
       ),
       child: Text(
         lisible
             ? '${tr('Lisible')}, ${tr('Contraste')} $valeur'
             : '${tr('Peu lisible')}, ${tr('Contraste')} $valeur, ${tr('choisis une harmonie')}',
+        // Lot 7, diagnostic 10 déc. 2026 : pastille longue,
+        // tronquée avec ellipsis dans le Flexible parent.
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: TextStyle(
-          color: lisible ? const Color(0xFF1E7D32) : Colors.red,
+          color: lisible
+            ? const Color(0xFF1E7D32)
+            : const Color(0xFFB3261E),
           fontSize: 12,
           fontWeight: FontWeight.w700,
         ),
@@ -1868,7 +1901,7 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
           const SizedBox(height: 8),
           Text(
             tr('Audio 60 s au plus.'),
-            style: const TextStyle(color: _grisTexte, fontSize: 12),
+            style: TextStyle(color: CouleursTheme.doux(context), fontSize: 12),
           ),
         ],
       );
@@ -1896,14 +1929,14 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
           const SizedBox(height: 8),
           Text(
             tr('Pince la photo pour recadrer.'),
-            style: const TextStyle(color: _grisTexte, fontSize: 12),
+            style: TextStyle(color: CouleursTheme.doux(context), fontSize: 12),
           ),
         ],
         // Limites valables partout, téléphone comme web.
         const SizedBox(height: 8),
         Text(
           tr('Photo 5 Mo au plus, vidéo 25 Mo et 60 s au plus.'),
-          style: const TextStyle(color: _grisTexte, fontSize: 12),
+          style: TextStyle(color: CouleursTheme.doux(context), fontSize: 12),
         ),
       ],
     );
