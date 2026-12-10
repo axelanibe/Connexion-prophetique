@@ -2,7 +2,7 @@
 a[b][c]=a[b][c]||[]
 a[b][c].push({p:"main.dart.js_4",e:"beginPart"})})(self,"$__dart_deferred_initializers__","eventLog")
 $__dart_deferred_initializers__.current=function(a,b,c,$){var J,A,C,E,F,B={
-cFV(d,e,f,g,h,i){return new B.xm(e,f,i,h,d,null)},
+cFS(d,e,f,g,h,i){return new B.xm(e,f,i,h,d,null)},
 xm:function xm(d,e,f,g,h,i){var _=this
 _.c=d
 _.d=e
@@ -51,10 +51,10 @@ x.toString
 w.z=!0
 w.y!==$&&A.aQ()
 w.y=new E.adF()
-if(!x.y)w.Vd()
-w.TX()
+if(!x.y)w.Vi()
+w.U_()
 w.r=A.dh(C.em,new B.bjr(w))
-w.w=A.ij(C.u_,new B.bjs(w))},
+w.w=A.ij(C.tY,new B.bjs(w))},
 m(){var x=this,w=x.r
 if(w!=null)w.Z(0)
 w=x.w
@@ -66,27 +66,27 @@ w===$&&A.e()
 w.d6()
 if(x.z)w.hB()
 x.a5()},
-Vd(){var x=0,w=A.k(y.f),v,u=this,t
-var $async$Vd=A.f(function(d,e){if(d===1)return A.h(e,w)
+Vi(){var x=0,w=A.k(y.f),v,u=this,t
+var $async$Vi=A.f(function(d,e){if(d===1)return A.h(e,w)
 while(true)switch(x){case 0:if(u.c==null||u.e){x=1
 break}t=u.y
 t===$&&A.e()
 x=3
-return A.d(t.uk(A.cfK(C.Ht,$.clF().a).c),$async$Vd)
+return A.d(t.uk(A.cfH(C.Ht,$.clC().a).c),$async$Vi)
 case 3:case 1:return A.i(v,w)}})
-return A.j($async$Vd,w)},
-aae(){var x=this.x
+return A.j($async$Vi,w)},
+aaj(){var x=this.x
 if(x!=null)x.Z(0)
 this.x=A.dh(C.el,new B.bjo(this))},
-YO(){var x=0,w=A.k(y.f),v,u=2,t,s=this,r,q,p,o,n,m
-var $async$YO=A.f(function(d,e){if(d===1){t=e
+YU(){var x=0,w=A.k(y.f),v,u=2,t,s=this,r,q,p,o,n,m
+var $async$YU=A.f(function(d,e){if(d===1){t=e
 x=u}while(true)switch(x){case 0:if(s.c==null||s.e||s.f){x=1
 break}u=4
 p=s.a
 p.toString
 o=$.ao()
 x=7
-return A.d(o.FL(p.c),$async$YO)
+return A.d(o.FL(p.c),$async$YU)
 case 7:r=e
 q=E.aCB(r)
 if(s.c==null||s.e){x=1
@@ -98,7 +98,7 @@ if(p!=null)p.Z(0)
 p=s.y
 p===$&&A.e()
 p.d6()
-s.aae()}u=2
+s.aaj()}u=2
 x=6
 break
 case 4:u=3
@@ -109,15 +109,15 @@ case 3:x=2
 break
 case 6:case 1:return A.i(v,w)
 case 2:return A.h(t,w)}})
-return A.j($async$YO,w)},
-TX(){var x=0,w=A.k(y.f),v,u=2,t,s=this,r,q,p,o,n,m,l,k
-var $async$TX=A.f(function(d,e){if(d===1){t=e
+return A.j($async$YU,w)},
+U_(){var x=0,w=A.k(y.f),v,u=2,t,s=this,r,q,p,o,n,m,l,k
+var $async$U_=A.f(function(d,e){if(d===1){t=e
 x=u}while(true)switch(x){case 0:u=4
 o=s.a
 o.toString
 n=$.ao()
 x=7
-return A.d(n.FL(o.c),$async$TX)
+return A.d(n.FL(o.c),$async$U_)
 case 7:r=e
 q=E.aCB(r)
 if(s.c==null){x=1
@@ -128,7 +128,7 @@ if(q.w!=="sonne"||q.c===p){s.l(new B.bjl(s))
 o=s.y
 o===$&&A.e()
 o.d6()
-s.aae()
+s.aaj()
 x=1
 break}s.l(new B.bjm(s))
 if(s.a.y)s.BO()
@@ -142,14 +142,14 @@ break}s.l(new B.bjn(s))
 o=s.y
 o===$&&A.e()
 o.d6()
-s.aae()
+s.aaj()
 x=6
 break
 case 3:x=2
 break
 case 6:case 1:return A.i(v,w)
 case 2:return A.h(t,w)}})
-return A.j($async$TX,w)},
+return A.j($async$U_,w)},
 BO(){var x=0,w=A.k(y.f),v,u=2,t,s=this,r,q,p,o,n
 var $async$BO=A.f(function(d,e){if(d===1){t=e
 x=u}while(true)switch(x){case 0:if(s.f||s.e){x=1
@@ -167,7 +167,7 @@ q=s.a
 q.toString
 p=$.ao()
 x=8
-return A.d(p.Pf(q.c,"accepte"),$async$BO)
+return A.d(p.Ph(q.c,"accepte"),$async$BO)
 case 8:u=2
 x=7
 break
@@ -196,13 +196,13 @@ q===$&&A.e()
 q.d6()
 q=s.c
 q.toString
-A.O(q,!1).a3z(A.c0(new B.bjk(s),null,y.b))
+A.O(q,!1).a3F(A.c0(new B.bjk(s),null,y.b))
 case 1:return A.i(v,w)
 case 2:return A.h(t,w)}})
 return A.j($async$BO,w)},
-IL(d){return this.bh8(d)},
-aR_(){return this.IL(!1)},
-bh8(d){var x=0,w=A.k(y.f),v,u=2,t,s=this,r,q,p,o
+IL(d){return this.bhh(d)},
+aR4(){return this.IL(!1)},
+bhh(d){var x=0,w=A.k(y.f),v,u=2,t,s=this,r,q,p,o
 var $async$IL=A.f(function(e,f){if(e===1){t=f
 x=u}while(true)switch(x){case 0:if(s.f){x=1
 break}s.f=!0
@@ -218,7 +218,7 @@ r=s.a
 r.toString
 q=$.ao()
 x=7
-return A.d(q.Pf(r.c,"refuse"),$async$IL)
+return A.d(q.Ph(r.c,"refuse"),$async$IL)
 case 7:u=2
 x=6
 break
@@ -234,30 +234,30 @@ case 1:return A.i(v,w)
 case 2:return A.h(t,w)}})
 return A.j($async$IL,w)},
 v(d){var x,w,v,u,t=this,s=null,r=t.a,q=r.e
-r=A.ji(C.t,s,A.c(E.cwL(r.d),s,s,s,s,s,D.bjw,s,s,s),s,56)
+r=A.ji(C.t,s,A.c(E.cwI(r.d),s,s,s,s,s,D.bjw,s,s,s),s,56)
 x=t.a.d
 x=A.c(x.length===0?A.b("Un membre"):x,s,s,s,s,s,D.bh2,C.a5,s,s)
 if(t.d)q=A.b("Connexion\u2026")
 else if(t.e)q=A.b("Appel termin\xe9")
 else q=q==="video"?A.b("Appel vid\xe9o entrant"):A.b("Appel entrant")
 w=y.e
-q=A.a([r,C.c1,new A.I(C.ov,x,s),C.v,A.c(q,s,s,s,s,s,F.yF,s,s,s),D.bdH],w)
+q=A.a([r,C.c1,new A.I(C.ov,x,s),C.v,A.c(q,s,s,s,s,s,F.yE,s,s,s),D.bdH],w)
 if(!t.d&&!t.e){r=A.b("Refuser")
 x=t.f?s:new B.bjq(t)
 v=A.b("Accepter")
-u=t.f?s:t.gaPn()
-q.push(A.W(A.a([new B.ZX(F.Ek,C.dI,r,x,s),D.bdA,new B.ZX(C.Ej,C.lf,v,u,s)],w),C.n,C.bu,C.k,s,s))}if(t.d)q.push(C.rR)
+u=t.f?s:t.gaPs()
+q.push(A.W(A.a([new B.ZX(F.Ek,C.dI,r,x,s),D.bdA,new B.ZX(C.Ej,C.lf,v,u,s)],w),C.n,C.bu,C.k,s,s))}if(t.d)q.push(C.rP)
 return A.dG(s,C.m,A.eJ(!0,A.bt(A.B(q,C.n,C.f,C.J),s,s),C.Q,!0),s,s,s)}}
 B.ZX.prototype={
-v(d){var x=this,w=null,v=A.cg(x.d,w,w,w,w,C.Q,C.cE,w,w)
-return A.B(A.a([new A.aj(72,72,A.aF(!1,A.aR(x.c,C.h,w,32),C.l,w,C.o,w,w,w,w,x.f,w,v),w),C.v,A.c(x.e,w,w,w,w,w,C.eH,w,w,w)],y.e),C.n,C.f,C.J)}}
+v(d){var x=this,w=null,v=A.ck(x.d,w,w,w,w,C.Q,C.cE,w,w)
+return A.B(A.a([new A.aj(72,72,A.aG(!1,A.aR(x.c,C.h,w,32),C.l,w,C.o,w,w,w,w,x.f,w,v),w),C.v,A.c(x.e,w,w,w,w,w,C.eH,w,w,w)],y.e),C.n,C.f,C.J)}}
 var z=a.updateTypes(["ay<~>()"])
 B.bjr.prototype={
 $0(){var x=this.a
 if(x.c!=null&&!x.e)x.IL(!0)},
 $S:0}
 B.bjs.prototype={
-$1(d){return this.a.YO()},
+$1(d){return this.a.YU()},
 $S:34}
 B.bjo.prototype={
 $0(){var x=this.a.c
@@ -287,21 +287,21 @@ $0(){return this.a.f=!1},
 $S:0}
 B.bjk.prototype={
 $1(d){var x=null,w=this.a.a,v=w.c,u=w.e,t=w.d
-return E.cod(x,x,v,w.y,t,x,x,x,!1,u)},
+return E.coa(x,x,v,w.y,t,x,x,x,!1,u)},
 $S:1212}
 B.bjq.prototype={
-$0(){return this.a.aR_()},
+$0(){return this.a.aR4()},
 $S:0};(function installTearOffs(){var x=a._instance_0u
-x(B.a0f.prototype,"gaPn","BO",0)})();(function inheritance(){var x=a.inherit,w=a.inheritMany
-x(B.xm,A.a1)
+x(B.a0f.prototype,"gaPs","BO",0)})();(function inheritance(){var x=a.inherit,w=a.inheritMany
+x(B.xm,A.a0)
 x(B.a0f,A.a3)
 w(A.Bd,[B.bjr,B.bjo,B.bjp,B.bjl,B.bjm,B.bjn,B.bji,B.bjj,B.bjq])
 w(A.qV,[B.bjs,B.bjk])
 x(B.ZX,A.a_)})()
-A.awW(b.typeUniverse,JSON.parse('{"xm":{"a1":[],"p":[]},"a0f":{"a3":["xm"]},"ZX":{"a_":[],"p":[]}}'))
+A.awW(b.typeUniverse,JSON.parse('{"xm":{"a0":[],"p":[]},"a0f":{"a3":["xm"]},"ZX":{"a_":[],"p":[]}}'))
 var y={e:A.az("C<p>"),a:A.az("Gi"),b:A.az("@"),f:A.az("~")};(function constants(){D.bdA=new A.aj(48,null,null,null)
 D.bdH=new A.aj(null,64,null,null)
 D.bh2=new A.y(!0,C.h,null,null,null,null,26,C.z,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
 D.bjw=new A.y(!0,C.m,null,null,null,null,40,C.z,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)})()};
 ((a,b)=>{a[b]=a.current
-a.eventLog.push({p:"main.dart.js_4",e:"endPart",h:b})})($__dart_deferred_initializers__,"i2X8Tg7FKaPTyrAh1EkeDJ3My8s=");
+a.eventLog.push({p:"main.dart.js_4",e:"endPart",h:b})})($__dart_deferred_initializers__,"bIQwpPTrBGq5WsC7pHvmfXcJqc4=");
