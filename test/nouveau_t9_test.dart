@@ -18,7 +18,6 @@ import 'package:connexion_prophetique/nouveau/page_chaine_priere.dart';
 import 'package:connexion_prophetique/nouveau/page_croissance.dart';
 import 'package:connexion_prophetique/nouveau/page_documents.dart';
 import 'package:connexion_prophetique/nouveau/page_fonctions.dart';
-import 'package:connexion_prophetique/nouveau/page_galerie.dart';
 import 'package:connexion_prophetique/nouveau/page_opportunite.dart';
 import 'package:connexion_prophetique/nouveau/page_espace_structure_nouveau.dart';
 import 'package:connexion_prophetique/nouveau/page_structure.dart';
@@ -299,7 +298,6 @@ class _FauxServiceT9 implements ServiceT9 {
         InscriptionBadge(
           evenementId: 'camp1',
           nom: 'Camp National Kairos',
-          codePass: 'PASS-EXEMPLE',
           estKairos: true,
           passVisible: true,
           dateDebut: DateTime(2027, 8, 22),
@@ -367,22 +365,13 @@ void main() {
     expect(libelleStatutDemande(''), 'À confirmer');
   });
 
-  test('abonnement actif et QR du badge', () {
+  test('abonnement actif', () {
     final actif = AbonnementEtat(
       statut: 'Actif',
       dateFin: DateTime.now().add(const Duration(days: 30)),
     );
     expect(actif.estActif, isTrue);
     expect(AbonnementEtat.montantAnnuel, 100000);
-    const inscription = InscriptionBadge(
-      evenementId: 'camp1',
-      nom: 'Camp',
-      codePass: 'PASS-1',
-      passVisible: true,
-    );
-    expect(inscription.qrData('CP-AA-2526'), 'PASS-1');
-    const sansCode = InscriptionBadge(evenementId: 'c2', nom: 'Camp');
-    expect(sansCode.qrData('CP-AA-2526'), 'PASS:CP-AA-2526:c2');
   });
 
   testWidgets('chaîne de prière 24 h, cadran, inscription et mur', (tester) async {
@@ -560,42 +549,6 @@ void main() {
     expect(inscription.dateFin, DateTime.utc(2027, 8, 28));
     expect(inscription.lieu, 'Bonoua');
     expect(inscription.tarifFcfa, 15000);
-  });
-
-  testWidgets('galerie, badge et page dédiée', (tester) async {
-    final service = _FauxServiceT9();
-    await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: PageGalerie(service: service))),
-    );
-    await tester.pumpAndSettle();
-    // Correction de suivi, 27 nov. 2026 : badge selon le modèle
-    // officiel KAIROS 2027, KAIROS 2027, bande CAMPEUR, devise.
-    // Le titre et l'étiquette du QR portent tous les deux
-    // « KAIROS 2027 ».
-    expect(find.text('KAIROS 2027'), findsWidgets);
-    expect(find.text('CAMPEUR'), findsOneWidget);
-    expect(
-      find.text('Se disposer • S’aligner • Rayonner'),
-      findsOneWidget,
-    );
-    // Lot 6, badge premium, 5 déc. 2026 : les deux devises sont
-    // gardées, la plage montre les deux dates, 22 au 28 août
-    // 2027, le lieu Bonoua et la participation 15 000 FCFA.
-    expect(
-      find.text('Ensemble pour une génération transformée par Dieu'),
-      findsOneWidget,
-    );
-    expect(find.text('22/08/2027 – 28/08/2027'), findsOneWidget);
-    expect(find.text('Bonoua'), findsOneWidget);
-    expect(find.textContaining('15 000 FCFA'), findsOneWidget);
-    // Le badge a grandi de deux lignes, le bandeau sort de
-    // l'écran du test : le faire défiler avant le tap.
-    await tester.ensureVisible(find.text('CAMPEUR'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('CAMPEUR'));
-    await tester.pumpAndSettle();
-    expect(find.text('Télécharger'), findsOneWidget);
-    expect(find.textContaining('CP-AA-2526'), findsWidgets);
   });
 
   testWidgets('structure, bureau et liaison parents et enfants',

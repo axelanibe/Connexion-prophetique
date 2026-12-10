@@ -310,7 +310,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('détail : badge visible propose Voir mon badge',
+    testWidgets('détail : badge visible, affiché dans le détail',
         (tester) async {
       await _pomperCamps(
         tester,
@@ -324,7 +324,11 @@ void main() {
       );
       await tester.tap(find.text('Camp de test'));
       await tester.pumpAndSettle();
-      expect(find.text('Voir mon badge'), findsOneWidget);
+      expect(find.text('Mon badge'), findsOneWidget);
+      expect(find.text('Membre Test'), findsOneWidget);
+      expect(find.text('CP-TEST-0000'), findsOneWidget);
+      expect(find.text('Télécharger'), findsOneWidget);
+      expect(find.text('Voir le verso'), findsOneWidget);
       expect(find.text('S’inscrire'), findsNothing);
       expect(tester.takeException(), isNull);
     });
