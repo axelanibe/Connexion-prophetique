@@ -5,8 +5,12 @@
 // de test, un chapitre partout ailleurs.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:connexion_prophetique/api.dart';
 import 'package:connexion_prophetique/bible.dart';
 import 'package:connexion_prophetique/littre.dart';
 import 'package:connexion_prophetique/nouveau/modeles_bible.dart';
@@ -358,6 +362,15 @@ void main() {
   });
 
   testWidgets('T6 : recherche, dictionnaire, favoris', (tester) async {
+    // Serveur simulé en erreur : la vue Dictionnaire ne doit
+    // jamais appeler le vrai serveur dans ce test.
+    SharedPreferences.setMockInitialValues({});
+    api = ApiClient(
+      client: MockClient(
+        (request) async => http.Response('erreur', 500),
+      ),
+    );
+    addTearDown(() => api = ApiClient());
     await _ouvrirBible(tester);
     await tester.tap(find.text('Recherche'));
     await tester.pumpAndSettle();
@@ -368,16 +381,67 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dictionnaire'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'test');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
-    expect(find.text('TEST'), findsOneWidget);
-    expect(find.text('Définition de test.'), findsOneWidget);
+    expect(find.text('Définition de test.'), findsNothing);
     await tester.tap(find.byIcon(LucideIcons.chevronLeft));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Favoris'));
     await tester.pumpAndSettle();
     expect(find.text('Livre test 1 1:1'), findsOneWidget);
+  });
+
+  testWidgets(
+      'T6 : dictionnaire servi par le serveur, repli local hors ligne',
+      (tester) async {
+    // Serveur en erreur : la vue montre le repli local, 116 mots
+    // fusionnés et 103 personnages, sans appeler le vrai serveur.
+    SharedPreferences.setMockInitialValues({});
+    api = ApiClient(
+      client: MockClient(
+        (request) async => http.Response('erreur', 500),
+      ),
+    );
+    addTearDown(() => api = ApiClient());
+    // Surface haute : les cartes sous la barre de synchro et les
+    // trois étapes sont construites sans défilement.
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await _ouvrirBible(tester);
+    await tester.tap(find.text('Dictionnaire'));
+    await tester.pumpAndSettle();
+    expect(find.text('Synchroniser'), findsOneWidget);
+    expect(
+      find.text('Jamais synchronisé. Le repli local est affiché.'),
+      findsOneWidget,
+    );
+    expect(find.text('Dictionnaire (116)'), findsOneWidget);
+    expect(find.text('Personnages (103)'), findsOneWidget);
+    expect(find.text('Comment la nouveauté arrive chez les membres'),
+        findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'paix');
+    await tester.pumpAndSettle();
+    expect(find.text('Paix'), findsOneWidget);
+    expect(find.text('Grâce'), findsNothing);
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Personnages (103)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Noé'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'noe');
+    await tester.pumpAndSettle();
+    expect(find.text('Noé'), findsOneWidget);
+    expect(find.text('Ruth'), findsNothing);
+    await tester.tap(find.text('Noé'));
+    await tester.pumpAndSettle();
+    expect(find.text('Résumé'), findsOneWidget);
+    for (var i = 0;
+        i < 10 && find.text('Leçon principale').evaluate().isEmpty;
+        i++) {
+      await tester.drag(find.byType(ListView).last, const Offset(0, -1000));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Leçon principale'), findsOneWidget);
   });
 
   testWidgets('T6 : plan de lecture 365 jours et badges', (tester) async {

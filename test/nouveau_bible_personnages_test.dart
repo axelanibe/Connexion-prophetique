@@ -311,7 +311,7 @@ void main() {
       expect(find.text('Bath-Schéba à Éhud et Shamgar'), findsOneWidget);
       await _defilerJusqua(tester, find.text('Volume 5'), tours: 120);
       expect(find.text('Volume 5'), findsOneWidget);
-      expect(find.text('Jotham à Amazia et Achaz'), findsOneWidget);
+      expect(find.text('Jotham à Étienne'), findsOneWidget);
     });
 
     testWidgets('la fiche Bath-Schéba a 3 leçons et pas de plan',
