@@ -20,7 +20,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../i18n.dart';
 import '../stories.dart' show StoriesStrip;
 import 'activites_venir.dart';
-import 'carte_membre_exemple.dart';
 import 'carte_quiz.dart';
 import 'grille.dart';
 import 'palette.dart';
@@ -159,7 +158,6 @@ class PageAccueil extends StatelessWidget {
     this.onCotisations,
     this.onParoleVivante,
     this.onVoirCamps,
-    this.onVoirMaCarte,
     this.quizEstAdmin = false,
     this.onAjouterQuestionQuiz,
     this.onGererQuestionsQuiz,
@@ -208,11 +206,6 @@ class PageAccueil extends StatelessWidget {
 
   /// « Voir tout » des Activités à venir, vers la page Camps.
   final VoidCallback? onVoirCamps;
-
-  /// Ouvre la vraie carte de membre depuis la section
-  /// d'exemple. Null : le bouton « Voir ma carte » est
-  /// masqué, comme onPublier pour les non-administrateurs.
-  final VoidCallback? onVoirMaCarte;
 
   /// Gestion du quiz par l'administrateur général, T20.
   final bool quizEstAdmin;
@@ -292,43 +285,9 @@ class PageAccueil extends StatelessWidget {
             onCotisations: onCotisations,
             onParoleVivante: onParoleVivante,
           ),
-          // Carte de membre d'exemple, 9 déc. 2026 : après
-          // Accès rapides, avant Activités à venir.
-          const SizedBox(height: Grille.section),
-          _TitreSection(tr('Ma carte de membre')),
-          const SizedBox(height: Grille.titreContenu),
-          Text(
-            tr('Présentez le QR code à l\'entrée des cultes, camps et retraites pour valider votre présence.'),
-            style: TextStyle(
-                color: CouleursTheme.doux(context), fontSize: 13.5),
-          ),
-          const SizedBox(height: Grille.titreContenu),
-          const CarteMembreExemple(),
-          const SizedBox(height: Grille.titreContenu),
-          const BlocValiditeCarteExemple(),
-          if (onVoirMaCarte != null) ...[
-            const SizedBox(height: Grille.titreContenu),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton(
-                onPressed: onVoirMaCarte,
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(
-                      color: PaletteNouvelle.or, width: 1.5),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                ),
-                child: Text(
-                  tr('Voir ma carte'),
-                  style: TextStyle(
-                    color: CouleursTheme.encre(context),
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-          ],
+          // Carte de membre retirée de l'accueil le 9 déc. 2026,
+          // décision d'Axel : la vraie carte vit dans le tiroir,
+          // entrée Ma carte, la section d'exemple est supprimée.
           if (aVenir.isNotEmpty) ...[
             // Point 9, 28 nov. 2026 : l'écart entre Accès
             // rapides et Activités à venir passe de 36 px à 16 px.
