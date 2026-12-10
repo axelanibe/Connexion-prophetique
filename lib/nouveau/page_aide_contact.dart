@@ -22,22 +22,22 @@ class PageAideContact extends StatelessWidget {
             fontFamily: 'Cinzel',
             fontSize: 28,
             fontWeight: FontWeight.w700,
-            color: PaletteNouvelle.bleuNuit,
+            color: CouleursTheme.encre(context),
           ),
         ),
         const SizedBox(height: 12),
         Card(
           elevation: 0,
-          color: Colors.white,
+          color: CouleursTheme.carte(context),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
           child: Column(
             children: [
               ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.phone_outlined,
-                  color: PaletteNouvelle.bleuNuit,
+                  color: CouleursTheme.encre(context),
                 ),
                 title: const Text('+225 07 87 40 63 87'),
                 subtitle: Text(tr('Secrétariat et Appels, Côte d’Ivoire')),
@@ -48,9 +48,9 @@ class PageAideContact extends StatelessWidget {
               ),
               const Divider(height: 1),
               ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.mail_outlined,
-                  color: PaletteNouvelle.bleuNuit,
+                  color: CouleursTheme.encre(context),
                 ),
                 title: const Text(
                   'support@connexionprophetique.com',

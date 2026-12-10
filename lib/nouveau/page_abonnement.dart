@@ -106,7 +106,13 @@ class _PageAbonnementState extends State<PageAbonnement> {
                 backgroundColor: PaletteNouvelle.bleuNuit,
               ),
               onPressed: _enCours ? null : _demander,
-              child: Text(tr('S’abonner : 100 000 FCFA par an')),
+              // Lot 7, diagnostic 10 déc. 2026 : libellé long, à
+              // surveiller à 320 px. Tronqué avec ellipsis.
+              child: Text(
+                tr('S’abonner : 100 000 FCFA par an'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ),
       ],

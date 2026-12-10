@@ -395,8 +395,8 @@ class BadgeCampRecto extends StatelessWidget {
                   Text(
                     tr('Matricule').toUpperCase(),
                     style: const TextStyle(
-                      color: Color(0xFF8A99AF),
-                      fontSize: 9,
+                      color: Color(0xFF54626F),
+                      fontSize: 10,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 2,
                     ),
@@ -559,7 +559,7 @@ class BadgeCampVerso extends StatelessWidget {
                     tr('Visa Direction').toUpperCase(),
                     style: const TextStyle(
                       color: PaletteNouvelle.orFonce,
-                      fontSize: 9,
+                      fontSize: 10,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1.5,
                     ),
@@ -574,8 +574,8 @@ class BadgeCampVerso extends StatelessWidget {
                   Text(
                     tr('Signature fournie par la structure.'),
                     style: const TextStyle(
-                      color: Color(0xFF8A99AF),
-                      fontSize: 9,
+                      color: Color(0xFF54626F),
+                      fontSize: 10,
                     ),
                   ),
                 ],
@@ -585,7 +585,7 @@ class BadgeCampVerso extends StatelessWidget {
             Text.rich(
               TextSpan(
                 style: const TextStyle(
-                  color: Color(0xFF8A99AF),
+                  color: Color(0xFF54626F),
                   fontSize: 10,
                   height: 1.5,
                 ),

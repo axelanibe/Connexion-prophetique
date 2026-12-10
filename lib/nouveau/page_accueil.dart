@@ -568,29 +568,52 @@ class _CartePriere extends StatelessWidget {
               children: [
                 Expanded(
                   flex: 1,
-                  child: TextButton.icon(
+                  // Lot 7, diagnostic 10 déc. 2026 : à 320 px,
+                  // Écouter demande 79 px pour 68 px, libellé
+                  // dépassant. Libellé tronqué avec ellipsis.
+                  child: TextButton(
                     onPressed: onEcouter,
                     style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
-                    icon: Icon(
-                      enEcoute ? LucideIcons.square : LucideIcons.headphones,
-                      size: 16,
-                      color: CouleursTheme.encre(context),
-                    ),
-                    label: Text(
-                      enEcoute ? tr('Arrêter') : tr('Écouter'),
-                      style: TextStyle(color: CouleursTheme.encre(context), fontSize: 12, fontWeight: FontWeight.w700),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          enEcoute ? LucideIcons.square : LucideIcons.headphones,
+                          size: 16,
+                          color: CouleursTheme.encre(context),
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            enEcoute ? tr('Arrêter') : tr('Écouter'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: CouleursTheme.encre(context), fontSize: 12, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
                 Expanded(
                   flex: 1,
-                  child: TextButton.icon(
+                  child: TextButton(
                     onPressed: onPartager,
                     style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
-                    icon: Icon(LucideIcons.share2, size: 16, color: CouleursTheme.encre(context)),
-                    label: Text(
-                      tr('Partager'),
-                      style: TextStyle(color: CouleursTheme.encre(context), fontSize: 12, fontWeight: FontWeight.w700),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(LucideIcons.share2, size: 16, color: CouleursTheme.encre(context)),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            tr('Partager'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: CouleursTheme.encre(context), fontSize: 12, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -650,28 +673,28 @@ class _AccesRapides extends StatelessWidget {
       _TuileAcces(
         LucideIcons.church,
         tr('Structure'),
-        Color(0xFFE0E9F4),
-        PaletteNouvelle.bleuNuit,
+        CouleursTheme.pastille(context),
+        CouleursTheme.encre(context),
       ),
       _TuileAcces(
         // 6 déc. 2026 : la main de prière ne convenait pas,
         // retour à la chaîne par défaut, décision d'Axel.
         LucideIcons.link,
         tr('Chaîne de prière'),
-        Color(0xFFFDF3D3),
-        Color(0xFF8A6410),
+        CouleursTheme.pastille(context),
+        CouleursTheme.orTexte(context),
       ),
       _TuileAcces(
         LucideIcons.circleDollarSign,
         tr('Cotisations'),
-        Color(0xFFFDF3D3),
-        Color(0xFF8A6410),
+        CouleursTheme.pastille(context),
+        CouleursTheme.orTexte(context),
       ),
       _TuileAcces(
         LucideIcons.circlePlay,
         tr('Parole vivante'),
-        Color(0xFFFDF3D3),
-        Color(0xFF8A6410),
+        CouleursTheme.pastille(context),
+        CouleursTheme.orTexte(context),
       ),
     ];
     final rappels = <VoidCallback?>[
@@ -739,6 +762,11 @@ class _AccesRapides extends StatelessWidget {
                     // hauteur de la tuile comme avant, sans débordement.
                     child: Text(
                       tuile.libelle,
+                      // Lot 7, diagnostic 10 déc. 2026 : hauteur
+                      // fixe 64 px, libellé sans garde à 320 px.
+                      // Deux lignes au maximum, avec ellipsis.
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: CouleursTheme.encre(context),
                         fontSize: 12.5,

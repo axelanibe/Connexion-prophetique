@@ -102,7 +102,7 @@ Future<void> ouvrirAssistant(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: CouleursTheme.carte(context),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
@@ -779,7 +779,8 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
             child: Text(tr('Annuler')),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFB3261E)),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(tr('Nouvelle discussion')),
           ),
@@ -850,7 +851,7 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
                   ),
                   child: Text(
                     _horodatage,
-                    style: const TextStyle(color: Colors.grey, fontSize: 11),
+                    style: const TextStyle(color: Color(0xFF54626F), fontSize: 11),
                   ),
                 ),
               ),
@@ -983,7 +984,12 @@ class _EnTete extends StatelessWidget {
                     SizedBox(width: 6),
                     Text(
                       tr('En ligne'),
-                      style: TextStyle(color: Colors.green, fontSize: 12),
+                      style: TextStyle(
+                        color: CouleursTheme.estSombre(context)
+                            ? const Color(0xFF81C784)
+                            : const Color(0xFF2E7D32),
+                        fontSize: 12,
+                      ),
                     ),
                   ],
                 ),
@@ -993,13 +999,15 @@ class _EnTete extends StatelessWidget {
           IconButton(
             key: const ValueKey('nouvelleDiscussionAssistant'),
             tooltip: tr('Nouvelle discussion'),
-            icon: const Icon(LucideIcons.messageCirclePlus, color: Colors.grey),
+            icon: Icon(LucideIcons.messageCirclePlus,
+                color: CouleursTheme.doux(context)),
             onPressed: onNouvelleDiscussion,
           ),
           IconButton(
             key: const ValueKey('reinitialiserAssistant'),
             tooltip: tr('Réinitialiser'),
-            icon: const Icon(LucideIcons.rotateCcw, color: Colors.grey),
+            icon: Icon(LucideIcons.rotateCcw,
+                color: CouleursTheme.doux(context)),
             onPressed: onReinitialiser,
           ),
           IconButton(
@@ -1099,7 +1107,7 @@ class _GrilleSujets extends StatelessWidget {
           child: Text(
             tr('Sujets fréquents'),
             style: TextStyle(
-              color: Colors.grey,
+              color: CouleursTheme.doux(context),
               fontSize: 11,
               fontWeight: FontWeight.w700,
             ),
@@ -1604,8 +1612,11 @@ class _BarreSaisie extends StatelessWidget {
                     controller: controleur,
                     textInputAction: TextInputAction.send,
                     onSubmitted: (_) => onEnvoyer(),
+                    style: const TextStyle(color: PaletteNouvelle.bleuNuit),
                     decoration: InputDecoration(
                       hintText: tr('Écris ta question…'),
+                      hintStyle:
+                          const TextStyle(color: Color(0xFF54626F)),
                       border: InputBorder.none,
                     ),
                   ),
@@ -1613,7 +1624,7 @@ class _BarreSaisie extends StatelessWidget {
                 IconButton(
                   key: const ValueKey('microAssistant'),
                   tooltip: tr('Message vocal'),
-                  icon: const Icon(LucideIcons.mic, color: Colors.grey),
+                  icon: const Icon(LucideIcons.mic, color: Color(0xFF54626F)),
                   onPressed: onMicro,
                 ),
                 CircleAvatar(
@@ -1636,7 +1647,7 @@ class _BarreSaisie extends StatelessWidget {
               SizedBox(width: 4),
               Text(
                 tr('Échanges confidentiels'),
-                style: TextStyle(color: Colors.grey, fontSize: 10),
+                style: TextStyle(color: Color(0xFF54626F), fontSize: 10),
               ),
             ],
           ),

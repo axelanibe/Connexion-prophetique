@@ -221,8 +221,12 @@ class _LecteurQuizState extends State<LecteurQuiz> {
             style: TextStyle(
               fontWeight: FontWeight.w600,
               color: _choisie == question.correctIndex
-                  ? Colors.green.shade700
-                  : Colors.red.shade700,
+                  ? (CouleursTheme.estSombre(context)
+                      ? const Color(0xFF81C784)
+                      : const Color(0xFF1B5E20))
+                  : (CouleursTheme.estSombre(context)
+                      ? const Color(0xFFE57373)
+                      : const Color(0xFFB3261E)),
             ),
           ),
         ],
