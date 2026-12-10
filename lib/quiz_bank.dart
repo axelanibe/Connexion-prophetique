@@ -1,5 +1,5 @@
 // Banque complète de quiz Bible, reprise exactement du prototype.
-// 80 questions en français, 80 en anglais, 21 personnages.
+// 92 questions en français, 80 en anglais, 24 personnages.
 // Aucune question inventée, aucun texte modifié.
 // QuizQ vit dans lib/app_models.dart.
 import 'app_models.dart' show QuizQ;
@@ -85,6 +85,18 @@ final quizFr = <QuizQ>[
   QuizQ("Paul", "Sur la route de quelle ville Jésus apparut-il à Saul ?", ["Jérusalem", "Damas", "Antioche", "Tarse"], 1, "Actes 9:3", "Comme Saul approchait de Damas, tout à coup une lumière venant du ciel resplendit autour de lui."),
   QuizQ("Paul", "Avec qui Paul partit-il pour son premier voyage missionnaire ?", ["Pierre", "Barnabas", "Jean", "Jacques"], 1, "Actes 13:2", "Le Saint-Esprit dit : mettez-moi à part Barnabas et Saul pour l'œuvre à laquelle je les ai appelés."),
   QuizQ("Paul", "De quelle ville Paul dit-il être citoyen ?", ["D'Athènes", "De Tarse en Cilicie", "De Corinthe", "D'Éphèse"], 1, "Actes 21:39", "Paul dit : je suis Juif, de Tarse en Cilicie, citoyen d'une ville qui n'est pas sans importance."),
+  QuizQ("Élisée", "Que demanda Élisée à Élie avant qu'il soit enlevé ?", ["Une double portion de son esprit", "Le manteau d'Élie seulement", "Dix ans de plus de vie", "La moitié du royaume"], 0, "2 Rois 2:9", "Élisée demanda une double portion de l'esprit d'Élie."),
+  QuizQ("Élisée", "Que fit Élisée pour assainir les eaux de Jéricho ?", ["Il y jeta du sel", "Il y versa de l'huile", "Il y plongea une branche", "Il y mit du pain"], 0, "2 Rois 2:21", "Élisée jeta du sel dans la source et les eaux furent assainies."),
+  QuizQ("Élisée", "Qui Élisée guérit-il de la lèpre en lui ordonnant de se laver dans le Jourdain ?", ["Naaman le Syrien", "Guéhazi", "Le roi d'Israël", "Ben-Hadad"], 0, "2 Rois 5:14", "Naaman se plongea sept fois dans le Jourdain et sa chair redevint saine."),
+  QuizQ("Élisée", "Que fit flotter Élisée quand le fer d'une hache tomba dans le Jourdain ?", ["Un morceau de bois", "Une pierre", "Un vêtement", "Un bâton de berger"], 0, "2 Rois 6:6", "Élisée coupa un morceau de bois, le jeta là, et le fer surnagea."),
+  QuizQ("Gédéon", "Où Gédéon battait-il le froment quand l'ange de l'Éternel lui apparut ?", ["Dans le pressoir", "Dans la grange", "Sur l'aire", "Dans le champ"], 0, "Juges 6:11", "Gédéon battait du froment au pressoir pour le mettre à l'abri de Madian."),
+  QuizQ("Gédéon", "Quel signe Gédéon demanda-t-il avec une toison de laine ?", ["Que la rosée tombe sur la toison seule", "Que le feu descende du ciel", "Que la toison devienne d'or", "Que l'ange revienne"], 0, "Juges 6:37", "Gédéon demanda que la rosée soit sur la toison seule et le sol sec."),
+  QuizQ("Gédéon", "Avec combien d'hommes Gédéon attaqua-t-il le camp de Madian ?", ["Trente mille", "Dix mille", "Trois cents", "Mille"], 2, "Juges 7:7", "L'Éternel dit à Gédéon : c'est avec les trois cents hommes qui ont lapé que je vous délivrerai."),
+  QuizQ("Gédéon", "Avec quoi les trois cents hommes de Gédéon firent-ils du bruit pour effrayer Madian ?", ["Des trompettes, des cruches et des flambeaux", "Des tambours et des cymbales", "Des cris et des pierres", "Des cors et des épées"], 0, "Juges 7:20", "Ils sonnèrent des trompettes, brisèrent les cruches et tinrent les flambeaux."),
+  QuizQ("Étienne", "De quoi Étienne était-il plein quand il servait les tables ?", ["De l'Esprit Saint et de foi", "De vin et de pain", "D'or et d'argent", "De force et de colère"], 0, "Actes 6:5", "Étienne, homme plein de foi et d'Esprit Saint, fut choisi parmi les sept."),
+  QuizQ("Étienne", "Que vit Étienne quand il leva les yeux vers le ciel ?", ["La gloire de Dieu et Jésus debout à sa droite", "Un ange avec une épée", "Une échelle jusqu'au ciel", "Une nuée de feu"], 0, "Actes 7:55", "Étienne, rempli du Saint-Esprit, vit la gloire de Dieu et Jésus debout à la droite de Dieu."),
+  QuizQ("Étienne", "Que dit Étienne avant de mourir, en priant pour ceux qui le lapidaient ?", ["Seigneur, ne leur impute pas ce péché", "Seigneur, venge-moi", "Seigneur, sauve-moi", "Seigneur, maudis-les"], 0, "Actes 7:60", "Étienne s'écria : Seigneur, ne leur impute pas ce péché !"),
+  QuizQ("Étienne", "Qui gardait les vêtements de ceux qui lapidaient Étienne ?", ["Un jeune homme nommé Saul", "Pierre", "Barnabas", "Jacques"], 0, "Actes 7:58", "Les témoins déposèrent leurs vêtements aux pieds d'un jeune homme nommé Saul."),
 ];
 
 final quizEn = <QuizQ>[

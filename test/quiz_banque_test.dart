@@ -15,9 +15,9 @@ List<String> _textes(Quiz session) =>
 
 void main() {
   group('Banque complète', () {
-    test('80 questions en français, 21 personnages', () {
-      expect(QuizService.seedQuizzesFr.length, 21);
-      expect(_total(QuizService.seedQuizzesFr), 80);
+    test('92 questions en français, 24 personnages', () {
+      expect(QuizService.seedQuizzesFr.length, 24);
+      expect(_total(QuizService.seedQuizzesFr), 92);
     });
 
     test('80 questions en anglais, 21 personnages', () {
