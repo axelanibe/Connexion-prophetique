@@ -1026,20 +1026,25 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
         _selecteursLecture(surAccueil: true),
         if (ancien != null) ...[
           const SizedBox(height: 16),
-          for (final groupe in groupesTestament(ancien)) ...[
-            Padding(
-              padding: const EdgeInsets.only(top: 12, bottom: 4),
-              child: Text(
-                groupe.titre,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: CouleursTheme.encre(context),
+          // Seul le livre choisi dans le sélecteur s'affiche,
+          // sous sa catégorie, les catégories vides sont masquées.
+          for (final groupe in groupesTestament(ancien))
+            if (_livre != null &&
+                _livre! >= groupe.debut &&
+                _livre! <= groupe.fin) ...[
+              Padding(
+                padding: const EdgeInsets.only(top: 12, bottom: 4),
+                child: Text(
+                  groupe.titre,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: CouleursTheme.encre(context),
+                  ),
                 ),
               ),
-            ),
-            for (var i = groupe.debut; i <= groupe.fin; i++) _tuileLivre(i),
-          ],
+              _tuileLivre(_livre!),
+            ],
         ],
         const SizedBox(height: 16),
         Padding(
@@ -1552,8 +1557,8 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   }
 
   /// Choix du livre sur l'accueil : reste sur l'accueil,
-  /// repart au chapitre 1, la liste des tuiles suit le
-  /// testament du livre choisi. Seul le choix d'un chapitre
+  /// repart au chapitre 1, la liste ne montre que le livre
+  /// choisi, sous sa catégorie. Seul le choix d'un chapitre
   /// ouvre la lecture.
   Future<void> _choisirLivreAccueil() async {
     final livre = _livre ?? 0;
