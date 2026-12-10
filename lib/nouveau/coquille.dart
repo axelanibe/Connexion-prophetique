@@ -58,7 +58,6 @@ class NouvelleCoquille extends StatefulWidget {
     this.croissance,
     this.fonctions,
     this.abonnement,
-    this.galerie,
     this.espaceStructure,
     this.structure,
     this.etablissements,
@@ -138,7 +137,6 @@ class NouvelleCoquille extends StatefulWidget {
   final Widget? croissance;
   final Widget? fonctions;
   final Widget? abonnement;
-  final Widget? galerie;
   final Widget? espaceStructure;
   final Widget? structure;
   final Widget? etablissements;
@@ -384,8 +382,6 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
         widget.fonctions!,
       DestinationNouvelle.abonnement when widget.abonnement != null =>
         widget.abonnement!,
-      DestinationNouvelle.galerie when widget.galerie != null =>
-        widget.galerie!,
       DestinationNouvelle.espaceStructure when widget.espaceStructure != null =>
         widget.espaceStructure!,
       DestinationNouvelle.structure when widget.structure != null =>
@@ -467,7 +463,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
   /// tranche, et Structure, dont les couleurs suivent le thème
   /// depuis le calibrage. Librairie et Plus convertis le
   /// 3 déc. 2026, Plus aussi comme destination, depuis le
-  /// tiroir. Galerie, Fonctions, Abonnement, présences,
+  /// tiroir. Fonctions, Abonnement, présences,
   /// démarches, documents, Jeux et camps convertis lot E,
   /// 4 déc. 2026. Les autres écrans restent clairs, leurs
   /// couleurs codées en dur ne suivent pas encore le thème.
@@ -480,7 +476,6 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
           destination == DestinationNouvelle.structure ||
           destination == DestinationNouvelle.messagerie ||
           destination == DestinationNouvelle.plus ||
-          destination == DestinationNouvelle.galerie ||
           destination == DestinationNouvelle.fonctions ||
           destination == DestinationNouvelle.abonnement ||
           destination == DestinationNouvelle.presences ||

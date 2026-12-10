@@ -17,6 +17,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../api.dart';
 import '../i18n.dart';
 import '../print_doc.dart';
+import 'badge_camp.dart' show matriculeDepuisQr;
 import 'modeles_t18.dart';
 import 'palette.dart';
 import 'service_t18.dart';
@@ -218,7 +219,10 @@ class _PageScannerPresenceState extends State<PageScannerPresence> {
     _controleur?.stop();
     setState(() {
       _scanne = true;
-      _matricule.text = code;
+      // Le QR de la carte et du badge encode l'adresse de
+      // vérification : le serveur attend un matricule, on
+      // extrait le dernier segment de l'adresse.
+      _matricule.text = matriculeDepuisQr(code);
       _confirmation = null;
       _recuReference = null;
       _fiche = null;

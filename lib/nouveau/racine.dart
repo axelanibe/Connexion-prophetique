@@ -53,7 +53,6 @@ import 'page_resultats_scolaires.dart';
 import 'page_mes_presences.dart';
 import 'page_documents.dart';
 import 'page_fonctions.dart';
-import 'page_galerie.dart';
 import 'page_journal.dart';
 import 'page_librairie.dart';
 import 'page_meditation.dart';
@@ -863,7 +862,6 @@ class _RacineNouvelleState extends State<RacineNouvelle>
           );
         },
       ),
-      galerie: PageGalerie(service: _serviceT9),
       espaceStructure: PageEspaceStructure(
           service: _serviceT9,
           serviceT14: _serviceT14,
@@ -903,7 +901,6 @@ class _RacineNouvelleState extends State<RacineNouvelle>
         service: _serviceT9,
         evenementInitialId: _campOuvertId,
         onInitialConsomme: () => _campOuvertId = null,
-        onVoirBadge: () => _ouvrirDestination(DestinationNouvelle.galerie),
         campsEstAdmin:
             api.role == 'admin_general' || api.role == 'admin_etablissement',
         onModifierCamp: (a) => _modifierCamp(context, a),

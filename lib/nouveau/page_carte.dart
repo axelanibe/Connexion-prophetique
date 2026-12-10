@@ -27,9 +27,9 @@ import 'palette.dart';
 import 'service_profil.dart';
 import '../i18n.dart';
 
-/// Adresse de vérification encodée par le QR du verso :
-/// aucune route /verify n'existe encore côté serveur, la
-/// page de vérification reste un point ouvert.
+/// Adresse de vérification encodée par le QR du verso de la
+/// carte et du badge de camp : GET /verify/<matricule>, page
+/// publique en lecture seule, sans connexion.
 String adresseVerificationCarte(String matricule) =>
     'https://connexionprophetique.com/verify/$matricule';
 

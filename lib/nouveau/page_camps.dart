@@ -1,9 +1,7 @@
 // Page Camps, tranche T20.
-// La page du camp ne montre ni badge ni bouton de
-// téléchargement, seulement « S'inscrire », comme la
-// maquette : une carte par camp avec son nom, ses dates et
-// son lieu, puis la section « Retraites en cours ». Le
-// badge du camp, lui, vit dans la Galerie. L'inscription
+// Le badge du camp vit ici, dans le détail du camp, quand le
+// paiement est complet : recto et verso, retournement et
+// téléchargement, sans passer par la Galerie. L'inscription
 // passe par POST /evenements/:id/inscription ; pour un camp
 // payant, le pass reste masqué tant que la totalité n'est
 // pas payée, et la page propose alors le versement suivant.
@@ -11,7 +9,9 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../api.dart';
+import '../app_models.dart' show Member;
 import 'activites_venir.dart' show AfficheActivite;
+import 'badge_camp.dart';
 import 'modeles_t9.dart';
 import 'page_accueil.dart' show ActiviteAVenir;
 import 'page_chronogramme.dart';
@@ -31,7 +31,6 @@ class PageCamps extends StatefulWidget {
     required this.service,
     this.evenementInitialId,
     this.onInitialConsomme,
-    this.onVoirBadge,
     this.campsEstAdmin = false,
     this.onModifierCamp,
     this.onGererProgramme,
@@ -51,9 +50,6 @@ class PageCamps extends StatefulWidget {
   /// Appelé une fois, après l'ouverture initiale, pour que
   /// la racine oublie l'événement demandé.
   final VoidCallback? onInitialConsomme;
-
-  /// Ouvre la Galerie, pour voir le badge du camp.
-  final VoidCallback? onVoirBadge;
 
   /// Crayon de modification sur chaque carte de camp,
   /// administrateurs seulement, même formulaire que
@@ -458,6 +454,7 @@ class _PageCampsState extends State<PageCamps> {
       return _DetailCamp(
         activite: selection,
         inscription: _inscriptionPour(selection.evenementId),
+        membre: widget.service.membre,
         charge: _charge,
         occupe: _occupe,
         onRetour: () => setState(() => _selection = null),
@@ -467,7 +464,6 @@ class _PageCampsState extends State<PageCamps> {
         onPayerTotal: (inscription) =>
             _payerTotalCamp(selection, inscription),
         onOffrir: () => _offrirCamp(selection),
-        onVoirBadge: widget.onVoirBadge,
         onVoirProgramme: () => Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => PageChronogrammeLecture(
@@ -747,12 +743,13 @@ String _dateCourte(DateTime d) {
 
 /// Détail d'un camp ou d'une retraite : dates, lieu,
 /// description, tarif, inscrits, et l'action selon l'état
-/// de l'inscription. La page ne montre ni badge ni bouton
-/// de téléchargement, seulement « S'inscrire ».
+/// de l'inscription. Quand le paiement est complet, le badge
+/// du camp s'affiche ici, recto et verso, avec téléchargement.
 class _DetailCamp extends StatelessWidget {
   const _DetailCamp({
     required this.activite,
     required this.inscription,
+    required this.membre,
     required this.charge,
     required this.occupe,
     this.onRetour,
@@ -760,13 +757,13 @@ class _DetailCamp extends StatelessWidget {
     this.onPayerVersement,
     this.onPayerTotal,
     this.onOffrir,
-    this.onVoirBadge,
     this.onVoirProgramme,
     this.estAdmin = false,
     this.onGererProgramme,
   });
   final ActiviteAVenir activite;
   final InscriptionBadge? inscription;
+  final Member? membre;
   final bool charge;
   final bool occupe;
   final VoidCallback? onRetour;
@@ -774,7 +771,6 @@ class _DetailCamp extends StatelessWidget {
   final ValueChanged<InscriptionBadge>? onPayerVersement;
   final ValueChanged<InscriptionBadge>? onPayerTotal;
   final VoidCallback? onOffrir;
-  final VoidCallback? onVoirBadge;
   final VoidCallback? onVoirProgramme;
   final bool estAdmin;
   final ValueChanged<ActiviteAVenir>? onGererProgramme;
@@ -862,19 +858,11 @@ class _DetailCamp extends StatelessWidget {
               label: Text(tr('S’inscrire')),
             ),
           )
-        else if (badgeVisible)
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: FilledButton.icon(
-              onPressed: onVoirBadge,
-              style: FilledButton.styleFrom(
-                backgroundColor: PaletteNouvelle.bleuNuit,
-              ),
-              icon: const Icon(LucideIcons.badgeCheck, size: 18),
-              label: Text(tr('Voir mon badge')),
-            ),
-          )
+        else if (badgeVisible) ...[
+          _TitreSection(tr('Mon badge')),
+          const SizedBox(height: 12),
+          BadgeCamp(inscription: inscrite, membre: membre),
+        ]
         else ...[
           Card(
             color: Colors.white,
