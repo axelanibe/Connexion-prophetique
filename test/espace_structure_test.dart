@@ -15,6 +15,7 @@ import 'package:connexion_prophetique/nouveau/modeles_t18.dart';
 import 'package:connexion_prophetique/nouveau/page_espace_admin.dart';
 import 'package:connexion_prophetique/nouveau/page_espace_structure_nouveau.dart';
 import 'package:connexion_prophetique/nouveau/page_structure.dart';
+import 'package:connexion_prophetique/nouveau/palette.dart';
 
 import 'faux_compta.dart';
 import 'nouveau_t18_test.dart' show FauxServiceT18, FauxServiceT9;
@@ -795,7 +796,10 @@ void main() {
       await tester.pumpAndSettle();
       final barre = tester.widget<TabBar>(find.byType(TabBar));
       expect(barre.dividerColor, Colors.transparent);
-      expect(barre.labelColor, Colors.white);
+      // Lot 4, diagnostic 10 déc. 2026 : blanc sur or, 2,24
+      // pour 1 en sombre et 3,63 pour 1 en clair. Bleu nuit
+      // sur or, 8,10 pour 1 en sombre et 5,00 pour 1 en clair.
+      expect(barre.labelColor, PaletteNouvelle.bleuNuit);
       // Calibrage des thèmes, 2 déc. 2026 : le libellé non
       // choisi suit CouleursTheme.doux, #54626F en clair, et
       // non plus le littéral #64748B de la maquette.
