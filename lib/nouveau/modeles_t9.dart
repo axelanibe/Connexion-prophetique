@@ -582,7 +582,6 @@ class InscriptionBadge {
     required this.evenementId,
     required this.nom,
     this.lieu = '',
-    this.codePass = '',
     this.estKairos = false,
     this.passVisible = false,
     this.dateDebut,
@@ -600,7 +599,6 @@ class InscriptionBadge {
   final String evenementId;
   final String nom;
   final String lieu;
-  final String codePass;
   final bool estKairos;
   final bool passVisible;
   final DateTime? dateDebut;
@@ -633,7 +631,6 @@ class InscriptionBadge {
         evenementId: (j['evenement_id'] ?? '').toString(),
         nom: (j['nom'] ?? '').toString(),
         lieu: (j['lieu'] ?? '').toString(),
-        codePass: (j['code_pass'] ?? '').toString(),
         estKairos: j['est_kairos'] == true,
         passVisible: j['pass_visible'] == true,
         dateDebut: DateTime.tryParse((j['date_debut'] ?? '').toString()),
@@ -652,10 +649,6 @@ class InscriptionBadge {
         structureAppartenance:
             (j['structure_appartenance'] ?? '').toString(),
       );
-
-  /// Donnée du QR : le code du pass, sinon matricule et camp.
-  String qrData(String matricule) =>
-      codePass.isNotEmpty ? codePass : 'PASS:$matricule:$evenementId';
 }
 
 /// Un membre du Bureau, GET /bureau, ordre du serveur.

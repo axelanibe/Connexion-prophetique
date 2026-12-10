@@ -292,7 +292,7 @@ void main() {
     );
     expect(
       await nombrePastillesSombres(PagePlus(onNaviguer: (_) {})),
-      10,
+      9,
     );
   });
 

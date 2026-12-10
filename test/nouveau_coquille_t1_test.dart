@@ -101,17 +101,16 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('page Plus : 10 entrées en 3 sections, dans l’ordre de la maquette', (tester) async {
+    testWidgets('page Plus : 9 entrées en 3 sections, dans l’ordre de la maquette', (tester) async {
       await _pomper(tester);
       // Plus est plus haut que 844 px depuis les 3 sections
       // du 8 déc. 2026, on grandit la fenêtre pour que les
-      // 10 entrées soient construites et ordonnées.
+      // 9 entrées soient construites et ordonnées.
       tester.view.physicalSize = const Size(390, 1400);
       await tester.tap(find.byIcon(LucideIcons.ellipsis));
       await tester.pumpAndSettle();
       const ordre = [
         'Croissance spirituelle',
-        'Galerie',
         'Jeux & Compétitions',
         'Mes fonctions',
         'Mes présences',

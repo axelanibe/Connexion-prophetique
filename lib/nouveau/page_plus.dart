@@ -34,8 +34,6 @@ final _sectionsPlus = [
     _EntreePlus('Croissance spirituelle', LucideIcons.sprout,
         DestinationNouvelle.croissance,
         sousTitre: 'Méditations, enseignements et suivi'),
-    _EntreePlus('Galerie', LucideIcons.image, DestinationNouvelle.galerie,
-        sousTitre: 'Photos et moments forts des événements'),
     _EntreePlus('Jeux & Compétitions', LucideIcons.trophy,
         DestinationNouvelle.competitions,
         sousTitre: 'Quiz bibliques et compétitions sportives'),

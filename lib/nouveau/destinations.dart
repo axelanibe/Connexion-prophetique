@@ -17,7 +17,6 @@ enum DestinationNouvelle {
   parametres('Paramètres'),
   aPropos('À propos'),
   croissance('Croissance spirituelle'),
-  galerie('Galerie'),
   fonctions('Mes fonctions'),
   abonnement('Abonnement'),
   espaceStructure('Espace structure'),
