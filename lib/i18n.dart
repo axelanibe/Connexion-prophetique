@@ -606,7 +606,21 @@ const Map<String, String> _en = {
   'Voir ma carte': 'View my card',
   'Voir mon score': 'View my score',
   'Voir mon pass': 'View my pass',
-  'Voir mon badge': 'View my badge',
+  // Badge de camp, maquette validée le 6 déc. 2026 : badge
+  // dans l'onglet Camps, recto et verso, téléchargement.
+  'Mon badge': 'My badge',
+  'Voir le verso': 'View the back',
+  'Voir le recto': 'View the front',
+  'Verso': 'Back',
+  'Recto': 'Front',
+  'Touchez le badge pour le retourner.': 'Tap the badge to flip it over.',
+  'Pass d’accès au camp': 'Camp access pass',
+  'Visa Direction': 'Management approval',
+  'Signature fournie par la structure.':
+      'Signature provided by the structure.',
+  'Ce badge atteste l’inscription au': 'This badge certifies registration for',
+  'Port obligatoire sur le site du camp. En cas de perte, prévenir le protocole.':
+      'Wearing it is mandatory on the camp site. If lost, inform the protocol team.',
   'Partager': 'Share',
   'Partager ma carte': 'Share my card',
   'Télécharger et partager ma carte': 'Download and share my card',
