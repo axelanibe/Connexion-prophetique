@@ -380,6 +380,48 @@ CREATE TABLE quiz_choix (
 );
 CREATE UNIQUE INDEX ux_une_bonne_reponse ON quiz_choix (question_id) WHERE est_correct;
 
+-- ───────────────────── Dictionnaire et personnages bibliques ─────────────────────
+-- 9 déc. 2026, maquette validée. Miroir de la migration au démarrage
+-- de server.js : en production, la migration crée les tables, ce
+-- bloc sert pour une base neuve. Clé unique des mots : (mot, strong),
+-- 12 mots existent en hébreu et en grec sous le même libellé.
+CREATE TABLE dictionnaire_mots (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  mot         text NOT NULL,
+  langue_origine text NOT NULL DEFAULT '' CHECK (langue_origine IN ('', 'Grec', 'Hébreu', 'Araméen', 'Latin')),
+  translitteration text NOT NULL DEFAULT '',
+  ecriture_originale text NOT NULL DEFAULT '',
+  definition  text NOT NULL,
+  reference   text NOT NULL DEFAULT '',
+  strong      text NOT NULL DEFAULT '',
+  livre       text NOT NULL DEFAULT '',
+  source      text NOT NULL DEFAULT 'serveur' CHECK (source IN ('local', 'serveur')),
+  cree_par    uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+  cree_le     timestamptz NOT NULL DEFAULT now(),
+  modifie_le  timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT uq_dictionnaire_mot_strong UNIQUE (mot, strong)
+);
+CREATE INDEX ix_dictionnaire_cree_le ON dictionnaire_mots (cree_le);
+
+CREATE TABLE personnages_bibliques (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  nom         text NOT NULL,
+  periode     text NOT NULL DEFAULT '',
+  livre_principal text NOT NULL DEFAULT '',
+  resume      text NOT NULL,
+  lecon       text NOT NULL DEFAULT '',
+  detail      jsonb NOT NULL DEFAULT '{}'::jsonb,
+  reference   text NOT NULL DEFAULT '',
+  ancien_testament boolean NOT NULL DEFAULT true,
+  femme       boolean NOT NULL DEFAULT false,
+  source      text NOT NULL DEFAULT 'serveur' CHECK (source IN ('local', 'serveur')),
+  cree_par    uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+  cree_le     timestamptz NOT NULL DEFAULT now(),
+  modifie_le  timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT uq_personnages_nom UNIQUE (nom)
+);
+CREATE INDEX ix_personnages_cree_le ON personnages_bibliques (cree_le);
+
 -- Quatre choix, une seule bonne réponse, vérifiés en fin de transaction.
 CREATE FUNCTION trg_quiz_valide() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE q uuid := COALESCE(NEW.question_id, OLD.question_id); n int; c int;
