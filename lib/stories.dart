@@ -22,6 +22,7 @@ import 'audio.dart';
 import 'creation_story.dart';
 import 'i18n.dart';
 import 'magnetophone.dart';
+import 'nouveau/palette.dart';
 import 'temoignages.dart';
 
 // Palette de l'application, mêmes valeurs que HomeWeb.
@@ -384,23 +385,23 @@ class _CerclePublier extends StatelessWidget {
               tr('Publier'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
-                color: _grisTexte,
+                color: CouleursTheme.doux(context),
               ),
             ),
             Text(
               '${tr('Story')} /',
               maxLines: 1,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 10, color: _grisTexte),
+              style: TextStyle(fontSize: 10, color: CouleursTheme.doux(context)),
             ),
             Text(
               tr('Témoignage'),
               maxLines: 1,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 10, color: _grisTexte),
+              style: TextStyle(fontSize: 10, color: CouleursTheme.doux(context)),
             ),
           ],
         ),
@@ -456,7 +457,7 @@ class _CercleStory extends StatelessWidget {
               story.prenomAuteur.isEmpty ? tr('Story') : story.prenomAuteur,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, color: _grisTexte),
+              style: TextStyle(fontSize: 11, color: CouleursTheme.doux(context)),
             ),
           ],
         ),
@@ -749,16 +750,24 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
             Positioned(
               top: 44,
               left: 16,
+              // Lot 7, diagnostic 10 déc. 2026 : nom sans borne
+              // de largeur, il passait sous les boutons fermer
+              // et supprimer. Largeur bornée, ellipsis.
+              right: 110,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     story.prenomAuteur.isEmpty ? tr('Story') : story.prenomAuteur,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700),
                   ),
                   if (story.etablissementNom.isNotEmpty)
                     Text(
                       story.etablissementNom,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12),
                     ),
                 ],
@@ -783,6 +792,12 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
                       Text(
                         '« ${story.versetTexte.trim()} »',
                         textAlign: TextAlign.center,
+                        // Lot 7, diagnostic 10 déc. 2026 : verset
+                        // sans limite de lignes, un verset long
+                        // recouvrait le nom et les segments.
+                        // Trois lignes au maximum, avec ellipsis.
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 17,
@@ -825,9 +840,17 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
                           onPressed: _aiJePrie ? null : _prier,
                           icon: const Icon(Icons.favorite_outline, size: 20),
                           label: Text(
+                            // Lot 7, diagnostic 10 déc. 2026 :
+                            // « Prier avec l'auteur », 170 px pour
+                            // 140 px à 320 px, coupé par ellipsis.
+                            // Libellé court sous 360 px, compteur
+                            // gardé. Libellé complet au-delà.
                             _aiJePrie
                                 ? tr('Tu as prié') + (_compteurPrieres == null ? '' : ' · $_compteurPrieres')
-                                : tr('Prier avec l’auteur') + (_compteurPrieres == null ? '' : ' · $_compteurPrieres'),
+                                : (MediaQuery.sizeOf(context).width < 360
+                                        ? tr('Prier')
+                                        : tr('Prier avec l’auteur')) +
+                                    (_compteurPrieres == null ? '' : ' · $_compteurPrieres'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -843,7 +866,14 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
                           onPressed: _repondreAudio,
                           icon: const Icon(Icons.mic_outlined, size: 20),
                           label: Text(
-                            tr('Répondre en audio'),
+                            // Lot 7, diagnostic 10 déc. 2026 :
+                            // « Répondre en audio » coupé à 320 px
+                            // comme « Prier avec l'auteur ».
+                            // Libellé court sous 360 px, complet
+                            // au-delà.
+                            MediaQuery.sizeOf(context).width < 360
+                                ? tr('Répondre')
+                                : tr('Répondre en audio'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -1354,7 +1384,7 @@ class _FeuilleReponseAudioState extends State<_FeuilleReponseAudio> {
               Text(
                 _message!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.red, fontSize: 13),
+                style: const TextStyle(color: Color(0xFFB3261E), fontSize: 13),
               ),
             ],
           ],

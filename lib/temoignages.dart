@@ -452,33 +452,71 @@ class _CreationTemoignagePageState extends State<CreationTemoignagePage> {
           ),
         ),
       ] else ...[
-        Row(children: [
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: _choisirGalerie,
-              icon: const Icon(Icons.photo_library_outlined),
-              label: Text(tr('Galerie')),
-            ),
-          ),
-          const SizedBox(width: Cp.s1),
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: _choisirAudio,
-              icon: const Icon(Icons.audio_file_outlined),
-              label: Text(tr('Audio')),
-            ),
-          ),
-          if (!_surWeb) ...[
-            const SizedBox(width: Cp.s1),
-            Expanded(
+        // Lot 7, diagnostic 10 déc. 2026 : à 320 px, chaque bouton
+        // dispose de 85 px, « Enregistrer », 125 px, est serré ou
+        // coupé. Deux rangées sous 360 px, hors web.
+        LayoutBuilder(
+          builder: (context, contraintes) {
+            final etroit =
+                contraintes.maxWidth < 360 && !_surWeb;
+            final galerie = Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _choisirGalerie,
+                icon: const Icon(Icons.photo_library_outlined),
+                label: Text(
+                  tr('Galerie'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            );
+            final audio = Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _choisirAudio,
+                icon: const Icon(Icons.audio_file_outlined),
+                label: Text(
+                  tr('Audio'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            );
+            final enregistrer = Expanded(
               child: OutlinedButton.icon(
                 onPressed: _demarrerEnregistrement,
                 icon: const Icon(Icons.mic_outlined),
-                label: Text(tr('Enregistrer')),
+                label: Text(
+                  tr('Enregistrer'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
-          ],
-        ]),
+            );
+            if (!etroit) {
+              return Row(children: [
+                galerie,
+                const SizedBox(width: Cp.s1),
+                audio,
+                if (!_surWeb) ...[
+                  const SizedBox(width: Cp.s1),
+                  enregistrer,
+                ],
+              ]);
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(children: [
+                  galerie,
+                  const SizedBox(width: Cp.s1),
+                  audio,
+                ]),
+                const SizedBox(height: Cp.s1),
+                Row(children: [enregistrer]),
+              ],
+            );
+          },
+        ),
       ],
       if (media != null) ...[
         const SizedBox(height: Cp.s2),
