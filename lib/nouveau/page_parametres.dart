@@ -107,16 +107,19 @@ Theme _themeBoutonsLot(BuildContext context, Widget enfant) {
       ),
       textButtonTheme: TextButtonThemeData(
         style: ButtonStyle(
-          foregroundColor: couleur(_or(context)),
+          // Lot 4, diagnostic 10 déc. 2026 : or icône en
+          // clair, 3,63 pour 1 sur blanc. Or du thème,
+          // foncé en clair, 5,06 pour 1, vif en sombre.
+          foregroundColor: couleur(CouleursTheme.orTexte(context)),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: ButtonStyle(
-          foregroundColor: couleur(_or(context)),
+          foregroundColor: couleur(CouleursTheme.orTexte(context)),
           side: WidgetStateProperty.resolveWith(
             (etats) => etats.contains(WidgetState.disabled)
                 ? null
-                : BorderSide(color: _or(context)),
+                : BorderSide(color: CouleursTheme.orTexte(context)),
           ),
         ),
       ),
@@ -127,7 +130,7 @@ Theme _themeBoutonsLot(BuildContext context, Widget enfant) {
 
 /// Onglets en pilules, maquette Paramètres : conteneur blanc
 /// à bordure, rayon 16, padding 5 ; onglet rayon 999,
-/// padding 9x4, hauteur 40 ; actif fond or à texte blanc.
+/// padding 9x4, hauteur 40 ; actif fond or à texte bleu nuit.
 Widget _ongletsPilule(
   BuildContext context, {
   required List<Tab> onglets,
@@ -157,7 +160,7 @@ Widget _ongletsPilule(
           borderRadius: BorderRadius.circular(999),
         ),
         indicatorSize: TabBarIndicatorSize.tab,
-        labelColor: Colors.white,
+        labelColor: PaletteNouvelle.bleuNuit,
         unselectedLabelColor: CouleursTheme.doux(context),
         labelStyle: const TextStyle(
           fontSize: 12.5,
@@ -654,11 +657,18 @@ class _PageParametresState extends State<PageParametres> {
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              tr('Paramètres'),
-              style: const TextStyle(
-                fontSize: 15.7,
-                fontWeight: FontWeight.w800,
+            // Lot 7, diagnostic 10 déc. 2026 : monogramme, titre
+            // et pilule rôle, 259 px pour 256 px à 320 px. Le
+            // titre tronque avec ellipsis.
+            Flexible(
+              child: Text(
+                tr('Paramètres'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 15.7,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -972,7 +982,9 @@ class _InterrupteurMaquette extends StatelessWidget {
     return Switch(
       value: valeur,
       onChanged: onChanger,
-      activeColor: Colors.white,
+      activeColor: CouleursTheme.estSombre(context)
+          ? PaletteNouvelle.bleuNuit
+          : Colors.white,
       activeTrackColor: _pisteInterrupteur(context),
       inactiveThumbColor: Colors.white,
       inactiveTrackColor: CouleursTheme.estSombre(context)
@@ -1115,7 +1127,11 @@ class _EtiquetteMaquette extends StatelessWidget {
         style: TextStyle(
           fontSize: 11.8,
           fontWeight: FontWeight.w800,
-          color: couleurTexte ?? CouleursTheme.orIcone(context),
+          // Lot 4, diagnostic 10 déc. 2026 : or icône sur
+          // fond jaune pâle fixe, 1,5 pour 1 en sombre et
+          // 3,4 pour 1 en clair. Or foncé fixe, 4,78 pour 1
+          // sur ce fond, dans les deux modes.
+          color: couleurTexte ?? PaletteNouvelle.orFonce,
         ),
       ),
     );
@@ -1171,7 +1187,7 @@ class _SegmentTaille extends StatelessWidget {
                       fontSize: 14.1,
                       fontWeight: FontWeight.w700,
                       color: niveau == i
-                          ? Colors.white
+                          ? PaletteNouvelle.bleuNuit
                           : const Color(0xFF54626F),
                     ),
                   ),
@@ -1311,8 +1327,15 @@ class _PiluleRole extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          segment(tr('Admin'), admin),
-          segment(tr('Membre'), !admin),
+          // Lot 7, diagnostic 10 déc. 2026 : monogramme, titre et
+          // pilule, 259 px pour 256 px à 320 px. Sous 360 px, la
+          // pilule ne montre que le rôle actif.
+          if (MediaQuery.sizeOf(context).width < 360)
+            segment(admin ? tr('Admin') : tr('Membre'), true)
+          else ...[
+            segment(tr('Admin'), admin),
+            segment(tr('Membre'), !admin),
+          ],
         ],
       ),
     );
@@ -1390,7 +1413,7 @@ class _DialogueActivation2faState extends State<_DialogueActivation2fa> {
           children: [
             Text(
               tr('Scannez le QR dans votre application d’authentification, puis entrez le code à 6 chiffres.'),
-              style: TextStyle(color: Colors.black54, fontSize: 13),
+              style: const TextStyle(color: Color(0xFF54626F), fontSize: 13),
             ),
             const SizedBox(height: 12),
             if (widget.url.isNotEmpty) ...[

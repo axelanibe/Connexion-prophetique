@@ -31,7 +31,10 @@ import 'service_t18.dart';
 import 'service_t9.dart';
 
 /// Boutons du lot Espace structure : action principale bleu nuit
-/// à texte blanc, action secondaire or foncé à texte blanc.
+/// à texte blanc, action secondaire or du thème à texte or du
+/// thème. Lot 4, diagnostic 10 déc. 2026 : or foncé fixe
+/// #8A6A12 sur carte sombre, 3,15 pour 1. Or du thème, vif en
+/// sombre, 8,27 pour 1, foncé en clair, 5,06 pour 1.
 /// Les états désactivés gardent leurs couleurs par défaut (la
 /// résolution à null laisse la place au style par défaut) et les
 /// styles explicites aux points d'appel priment sur ce thème local.
@@ -50,16 +53,16 @@ Theme _themeBoutonsLot(BuildContext context, Widget enfant) {
       ),
       textButtonTheme: TextButtonThemeData(
         style: ButtonStyle(
-          foregroundColor: couleur(PaletteNouvelle.orFonce),
+          foregroundColor: couleur(CouleursTheme.orTexte(context)),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: ButtonStyle(
-          foregroundColor: couleur(PaletteNouvelle.orFonce),
+          foregroundColor: couleur(CouleursTheme.orTexte(context)),
           side: WidgetStateProperty.resolveWith(
             (etats) => etats.contains(WidgetState.disabled)
                 ? null
-                : const BorderSide(color: PaletteNouvelle.orFonce),
+                : BorderSide(color: CouleursTheme.orTexte(context)),
           ),
         ),
       ),
@@ -395,9 +398,9 @@ class _PageStructureState extends State<PageStructure> {
                         subtitle: Text(
                           '${s.bureau.where((m) => m.etablissement == e.nom).length} ${tr(s.bureau.where((m) => m.etablissement == e.nom).length > 1 ? 'responsables' : 'responsable')}',
                         ),
-                        trailing: const Icon(
+                        trailing: Icon(
                           Icons.chevron_right,
-                          color: Colors.grey,
+                          color: CouleursTheme.doux(context),
                         ),
                         onTap: () => _ouvrirBureau(filtreInitial: e.id),
                       ),
@@ -434,9 +437,9 @@ class _PageStructureState extends State<PageStructure> {
                           ),
                           title: Text(e.nom),
                           subtitle: Text(e.compteurs),
-                          trailing: const Icon(
+                          trailing: Icon(
                             Icons.chevron_right,
-                            color: Colors.grey,
+                            color: CouleursTheme.doux(context),
                           ),
                           onTap: () => _ouvrirRaccourcisEtablissement(e),
                         ),
@@ -1237,7 +1240,7 @@ class _PageEspaceStructureState extends State<PageEspaceStructure> {
           else
             for (final d in s.demandesBureau)
               Card(
-                color: Colors.white,
+                color: CouleursTheme.carte(context),
                 margin: const EdgeInsets.only(bottom: 8),
                 child: ListTile(
                   title: Text(d.texte),
@@ -1441,7 +1444,7 @@ class _CarteVide extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: CouleursTheme.carte(context),
         border: Border.all(color: CouleursTheme.ligne(context)),
         borderRadius: BorderRadius.circular(16),
         boxShadow: const [
@@ -1480,10 +1483,10 @@ class _TitreSectionEspace extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 6),
           child: Text(
             texte,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: PaletteNouvelle.bleuNuit,
+              color: CouleursTheme.encre(context),
             ),
           ),
         ),
@@ -1606,7 +1609,7 @@ class _LigneStructure extends StatelessWidget {
           Icon(
             Icons.chevron_right,
             size: 20,
-            color: const Color(0xFF8FA3BC),
+            color: CouleursTheme.doux(context),
           ),
         ],
       ),
@@ -2082,7 +2085,16 @@ class _PageGererMembresState extends State<PageGererMembres> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          _libelleAction(apercu),
+                          // Lot 7, diagnostic 10 déc. 2026 : libellé
+                          // « Exporter les fiches » sur le nœud à
+                          // 186 degrés, bord gauche 13 px hors écran
+                          // à 320 px. Libellé court sous 360 px, les
+                          // autres libellés et les emplacements de
+                          // la roue ne changent pas.
+                          apercu == _ApercuMembres.csv &&
+                                  MediaQuery.sizeOf(context).width < 360
+                              ? tr('Exporter fiches')
+                              : _libelleAction(apercu),
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 11.5,
@@ -2584,7 +2596,7 @@ class SectionMembresAdmin extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!charge) {
       return Card(
-        color: Colors.white,
+        color: CouleursTheme.carte(context),
         margin: EdgeInsets.zero,
         child: ListTile(title: Text(tr('Chargement des membres…'))),
       );
@@ -2602,10 +2614,11 @@ class SectionMembresAdmin extends StatelessWidget {
       children: [
         TextField(
           controller: recherche,
+          style: TextStyle(color: CouleursTheme.encre(context)),
           decoration: InputDecoration(
             hintText: tr('Nom ou matricule du membre…'),
             filled: true,
-            fillColor: Colors.white,
+            fillColor: CouleursTheme.carte(context),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: BorderSide.none,
@@ -2620,6 +2633,7 @@ class SectionMembresAdmin extends StatelessWidget {
             Expanded(
               child: DropdownButtonFormField<String>(
                 value: etablissementId,
+                style: TextStyle(color: CouleursTheme.encre(context)),
                 // isExpanded, 8 déc. 2026 au soir : sans lui le
                 // bouton mesure l'élément le plus long et déborde
                 // à 390 px dès qu'un nom d'établissement est long.
@@ -2628,7 +2642,7 @@ class SectionMembresAdmin extends StatelessWidget {
                   labelText: tr('Établissement'),
                   border: OutlineInputBorder(),
                   filled: true,
-                  fillColor: Colors.white,
+                  fillColor: CouleursTheme.carte(context),
                 ),
                 items: [
                   DropdownMenuItem(
@@ -2645,12 +2659,13 @@ class SectionMembresAdmin extends StatelessWidget {
             Expanded(
               child: DropdownButtonFormField<String>(
                 value: fonction,
+                style: TextStyle(color: CouleursTheme.encre(context)),
                 isExpanded: true,
                 decoration: InputDecoration(
                   labelText: tr('Fonction'),
                   border: OutlineInputBorder(),
                   filled: true,
-                  fillColor: Colors.white,
+                  fillColor: CouleursTheme.carte(context),
                 ),
                 items: [
                   DropdownMenuItem(
@@ -2716,17 +2731,18 @@ class SectionMembresAdmin extends StatelessWidget {
         else
           for (final m in visibles)
             Card(
-              color: Colors.white,
+              color: CouleursTheme.carte(context),
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
-                leading: const Icon(Icons.person_outline,
-                    color: PaletteNouvelle.bleuNuit),
+                leading: Icon(Icons.person_outline,
+                    color: CouleursTheme.encre(context)),
                 title: Text(m.nomComplet),
                 subtitle: Text([
                   m.matricule,
                   if (m.etablissement.isNotEmpty) m.etablissement,
                 ].join(' · ')),
-                trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+                trailing: Icon(Icons.chevron_right,
+                    color: CouleursTheme.doux(context)),
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
@@ -2912,7 +2928,7 @@ class _PageFichesImprimablesState extends State<PageFichesImprimables> {
                   else
                     for (final m in membres)
                       Card(
-                        color: Colors.white,
+                        color: CouleursTheme.carte(context),
                         margin: const EdgeInsets.only(bottom: 8),
                         child: ListTile(
                           title: Text(m.nomComplet),
@@ -2922,9 +2938,9 @@ class _PageFichesImprimablesState extends State<PageFichesImprimables> {
                             if (m.fonction.isNotEmpty) m.fonction,
                             m.libelleCotisation,
                           ].join(' · ')),
-                          trailing: const Icon(
+                          trailing: Icon(
                             Icons.chevron_right,
-                            color: Colors.grey,
+                            color: CouleursTheme.doux(context),
                           ),
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(

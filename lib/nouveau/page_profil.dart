@@ -107,7 +107,8 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
 
   void _dire(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<PhotoChoisie?> _choisirPhotoParDefaut() async {
@@ -144,7 +145,8 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
     final maintenant = DateTime.now();
     final choisie = await showDatePicker(
       context: context,
-      initialDate: _naissance ?? DateTime(maintenant.year - 30, maintenant.month, maintenant.day),
+      initialDate: _naissance ??
+          DateTime(maintenant.year - 30, maintenant.month, maintenant.day),
       firstDate: DateTime(1900),
       lastDate: maintenant,
     );
@@ -157,11 +159,11 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
   /// change et la page le dit ; sans code validé, l'ancien
   /// e-mail est gardé.
   Future<bool> _changerEmail(String nouvelEmail) async {
-    final envoye =
-        await _service.demanderChangementEmail(nouvelEmail);
+    final envoye = await _service.demanderChangementEmail(nouvelEmail);
     if (!mounted) return false;
     if (!envoye) {
-      _dire(tr('Envoi impossible pour le moment. Vérifie l’adresse, puis réessaie.'));
+      _dire(tr(
+          'Envoi impossible pour le moment. Vérifie l’adresse, puis réessaie.'));
       return false;
     }
     var code = '';
@@ -169,7 +171,7 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
     final confirme = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: CouleursTheme.carte(context),
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (ctx) => StatefulBuilder(builder: (ctx, setS) {
@@ -184,29 +186,45 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
                   style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
-                      color: PaletteNouvelle.bleuNuit)),
+                      // Lot 5, diagnostic 10 déc. 2026 : titre
+                      // bleu nuit sur feuille sombre, 1,14 pour 1.
+                      // La feuille suit le thème de l'appelant.
+                      color: CouleursTheme.encre(context))),
               const SizedBox(height: 8),
               Text('${tr('Un code à 6 chiffres a été envoyé à')} $nouvelEmail.',
-                  style: const TextStyle(color: Colors.black87)),
+                  style: TextStyle(color: CouleursTheme.doux(context))),
               const SizedBox(height: 12),
               TextField(
                 keyboardType: TextInputType.number,
                 maxLength: 6,
                 onChanged: (v) => code = v,
+                style: TextStyle(color: CouleursTheme.encre(context)),
                 decoration: _dec(hint: tr('Code à 6 chiffres')),
               ),
               if (erreur.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Text(erreur,
-                      style: const TextStyle(color: Colors.red)),
+                      style: TextStyle(
+                          // Lot 5, diagnostic 10 déc. 2026 : rouge
+                          // qui suit le thème, comme l'erreur du
+                          // lot 3. Rouge clair 5,34 pour 1 en
+                          // sombre, rouge foncé 6,54 pour 1 en clair.
+                          color: CouleursTheme.estSombre(context)
+                              ? const Color(0xFFE57373)
+                              : const Color(0xFFB3261E))),
                 ),
               SizedBox(
                 width: double.infinity,
                 height: 48,
                 child: FilledButton(
                   style: FilledButton.styleFrom(
-                      backgroundColor: PaletteNouvelle.bleuNuit),
+                      backgroundColor: PaletteNouvelle.bleuNuit,
+                      // Lot 5, diagnostic 10 déc. 2026 : texte
+                      // blanc explicite, comme le libellé Publier
+                      // du lot 3. Sans lui, le texte venait du
+                      // thème du bouton, bleu nuit en sombre.
+                      foregroundColor: Colors.white),
                   onPressed: () async {
                     final ok = await _service.confirmerChangementEmail(
                         nouvelEmail, code.trim());
@@ -214,8 +232,8 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
                     if (ok) {
                       Navigator.pop(ctx, true);
                     } else {
-                      setS(() =>
-                          erreur = tr('Code invalide ou expiré. Vérifie le code reçu.'));
+                      setS(() => erreur =
+                          tr('Code invalide ou expiré. Vérifie le code reçu.'));
                     }
                   },
                   child: Text(tr('Confirmer')),
@@ -265,7 +283,8 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
       if (!resultat.reussi) {
         _dire(tr('Certains champs n’ont pas pu être envoyés au serveur.'));
       } else if (resultat.gardeLocalSeulement) {
-        _dire(tr('Informations mises à jour. Nom ou ville gardés sur cet appareil seulement.'));
+        _dire(tr(
+            'Informations mises à jour. Nom ou ville gardés sur cet appareil seulement.'));
       } else {
         _dire(tr('Informations mises à jour.'));
       }
@@ -276,17 +295,18 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
 
   InputDecoration _dec({String? hint}) => InputDecoration(
         hintText: hint,
+        hintStyle: TextStyle(color: CouleursTheme.doux(context)),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: CouleursTheme.carte(context),
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+          borderSide: BorderSide(color: CouleursTheme.ligne(context)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+          borderSide: BorderSide(color: CouleursTheme.ligne(context)),
         ),
       );
 
@@ -294,9 +314,9 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label,
-              style: const TextStyle(
+              style: TextStyle(
                   fontWeight: FontWeight.w700,
-                  color: PaletteNouvelle.bleuNuit)),
+                  color: CouleursTheme.encre(context))),
           const SizedBox(height: 6),
           child,
           const SizedBox(height: 14),
@@ -310,8 +330,7 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
     }
     final m = _service.membre;
     if (m == null) {
-      return Center(
-          child: Text(tr('Connectez-vous pour voir votre profil.')));
+      return Center(child: Text(tr('Connectez-vous pour voir votre profil.')));
     }
     _remplir();
     final etabs = <String>{
@@ -329,7 +348,8 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
       if (_fonction != null && _fonction!.isNotEmpty) _fonction!,
     }.toList();
     return ListView(
-      padding: EdgeInsets.fromLTRB(16, 16, 16, 24 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(
+          16, 16, 16, 24 + MediaQuery.paddingOf(context).bottom),
       children: [
         if (widget.depuisCarte)
           Align(
@@ -337,10 +357,9 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
             child: TextButton.icon(
               key: const ValueKey('retourCarte'),
               onPressed: widget.onRetourCarte,
-              icon: const Icon(Icons.arrow_back,
-                  color: PaletteNouvelle.bleuNuit),
+              icon: Icon(Icons.arrow_back, color: CouleursTheme.encre(context)),
               label: Text(tr('Retour vers la carte'),
-                  style: TextStyle(color: PaletteNouvelle.bleuNuit)),
+                  style: TextStyle(color: CouleursTheme.encre(context))),
             ),
           ),
         Center(
@@ -350,10 +369,10 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: _changerPhoto,
-                icon: const Icon(Icons.photo_camera_outlined,
-                    color: PaletteNouvelle.bleuNuit),
+                icon: Icon(Icons.photo_camera_outlined,
+                    color: CouleursTheme.encre(context)),
                 label: Text(tr('Changer la photo'),
-                    style: TextStyle(color: PaletteNouvelle.bleuNuit)),
+                    style: TextStyle(color: CouleursTheme.encre(context))),
               ),
             ],
           ),
@@ -364,15 +383,18 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
             TextField(
                 key: const ValueKey('champNom'),
                 controller: _nom,
+                style: TextStyle(color: CouleursTheme.encre(context)),
                 decoration: _dec(hint: tr('Nom et prénom')))),
         _champ(
           tr('Établissement'),
           _service.etablissements.isEmpty
               ? TextField(
                   controller: _etabTexte,
+                  style: TextStyle(color: CouleursTheme.encre(context)),
                   decoration: _dec(hint: tr('Établissement')))
               : DropdownButtonFormField<String>(
                   value: _etab,
+                  style: TextStyle(color: CouleursTheme.encre(context)),
                   items: [
                     for (final e in etabs)
                       DropdownMenuItem(value: e, child: Text(e)),
@@ -385,6 +407,7 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
           tr('Fonction'),
           DropdownButtonFormField<String>(
             value: _fonction,
+            style: TextStyle(color: CouleursTheme.encre(context)),
             items: [
               for (final f in fonctionItems)
                 DropdownMenuItem(value: f, child: Text(f)),
@@ -406,8 +429,8 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
                     : afficherDate(_naissance!),
                 style: TextStyle(
                     color: _naissance == null
-                        ? Colors.grey
-                        : PaletteNouvelle.bleuNuit),
+                        ? CouleursTheme.doux(context)
+                        : CouleursTheme.encre(context)),
               ),
             ),
           ),
@@ -417,21 +440,26 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
             TextField(
                 controller: _telephone,
                 keyboardType: TextInputType.phone,
+                style: TextStyle(color: CouleursTheme.encre(context)),
                 decoration: _dec(hint: tr('Numéro de téléphone')))),
         _champ(
             tr('E-mail'),
             TextField(
                 controller: _email,
                 keyboardType: TextInputType.emailAddress,
+                style: TextStyle(color: CouleursTheme.encre(context)),
                 decoration: _dec(hint: tr('Adresse e-mail')))),
         _champ(
             tr('Ville de résidence'),
             TextField(
-                controller: _ville, decoration: _dec(hint: 'Ville'))),
+                controller: _ville,
+                style: TextStyle(color: CouleursTheme.encre(context)),
+                decoration: _dec(hint: 'Ville'))),
         _champ(
           tr('Pays de résidence'),
           DropdownButtonFormField<String>(
             value: _pays,
+            style: TextStyle(color: CouleursTheme.encre(context)),
             items: [
               for (final p in paysItems)
                 DropdownMenuItem(value: p, child: Text(p)),
@@ -444,9 +472,9 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
           tr('Groupe sanguin'),
           DropdownButtonFormField<String>(
             value: _groupeSanguin,
+            style: TextStyle(color: CouleursTheme.encre(context)),
             items: [
-              DropdownMenuItem(
-                  value: '', child: Text(tr('Non renseigné'))),
+              DropdownMenuItem(value: '', child: Text(tr('Non renseigné'))),
               for (final g in groupesSanguins)
                 DropdownMenuItem(value: g, child: Text(g)),
             ],
@@ -457,17 +485,17 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
         FilledButton(
           onPressed: _enregistrement ? null : _enregistrer,
           style: FilledButton.styleFrom(
-            backgroundColor: PaletteNouvelle.bleuNuit,
             padding: const EdgeInsets.symmetric(vertical: 14),
           ),
-          child: Text(_enregistrement ? tr('Enregistrement…') : tr('Enregistrer')),
+          child:
+              Text(_enregistrement ? tr('Enregistrement…') : tr('Enregistrer')),
         ),
         const SizedBox(height: 12),
         OutlinedButton(
           key: const ValueKey('boutonCarte'),
           onPressed: widget.onVoirCarte,
           child: Text(tr('Ma carte'),
-              style: TextStyle(color: PaletteNouvelle.bleuNuit)),
+              style: TextStyle(color: CouleursTheme.encre(context))),
         ),
       ],
     );

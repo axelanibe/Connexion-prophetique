@@ -105,7 +105,6 @@ class _DialoguePartageVersetState
   Widget build(BuildContext context) {
     final verset = widget.verset;
     return AlertDialog(
-      backgroundColor: Colors.white,
       contentPadding: const EdgeInsets.all(16),
       content: Column(
         mainAxisSize: MainAxisSize.min,

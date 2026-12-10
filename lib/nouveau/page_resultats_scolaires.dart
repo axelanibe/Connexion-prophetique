@@ -105,9 +105,9 @@ class _PageMesResultatsScolairesState
                     if (s.rang != null) 'Rang : ${s.rang}',
                   ].join(' · '),
                 ),
-                trailing: const Icon(
+                trailing: Icon(
                   Icons.chevron_right,
-                  color: Colors.grey,
+                  color: CouleursTheme.doux(context),
                 ),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(

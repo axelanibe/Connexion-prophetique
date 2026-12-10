@@ -141,7 +141,7 @@ Future<String?> choisirMoyenPaiementFeuille(
   return showModalBottomSheet<String>(
     context: c,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: CouleursTheme.carte(c),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
     ),
@@ -246,7 +246,7 @@ class _FeuillePaiementCarteState extends State<_FeuillePaiementCarte> {
                           child: Text(
                             widget.etiquette,
                             style: TextStyle(
-                              color: PaletteNouvelle.bleuNuit,
+                              color: CouleursTheme.encre(context),
                               fontSize: 10,
                               fontWeight: FontWeight.w800,
                               letterSpacing: 1,
@@ -258,14 +258,14 @@ class _FeuillePaiementCarteState extends State<_FeuillePaiementCarte> {
                       Text(
                         widget.titreProduit,
                         style: TextStyle(
-                          color: PaletteNouvelle.bleuNuit,
+                          color: CouleursTheme.encre(context),
                           fontSize: 20,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                       Text(
                         widget.sousTitre,
-                        style: TextStyle(color: Colors.grey, fontSize: 12),
+                        style: TextStyle(color: CouleursTheme.doux(context), fontSize: 12),
                       ),
                     ],
                   ),
@@ -280,7 +280,7 @@ class _FeuillePaiementCarteState extends State<_FeuillePaiementCarte> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: PaletteNouvelle.papier,
+                color: CouleursTheme.fond(context),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Row(
@@ -293,15 +293,15 @@ class _FeuillePaiementCarteState extends State<_FeuillePaiementCarte> {
                           widget.nomMembre.isEmpty
                               ? widget.titreProduit
                               : widget.nomMembre,
-                          style: const TextStyle(
-                            color: PaletteNouvelle.bleuNuit,
+                          style: TextStyle(
+                            color: CouleursTheme.encre(context),
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
                         Text(
                           widget.sousTitre,
-                          style: TextStyle(color: Colors.grey, fontSize: 11),
+                          style: TextStyle(color: CouleursTheme.doux(context), fontSize: 11),
                         ),
                       ],
                     ),
@@ -315,8 +315,8 @@ class _FeuillePaiementCarteState extends State<_FeuillePaiementCarte> {
                     ),
                     child: Text(
                       fcfa(widget.montantFcfa),
-                      style: const TextStyle(
-                        color: PaletteNouvelle.bleuNuit,
+                      style: TextStyle(
+                        color: CouleursTheme.encre(context),
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
                       ),
@@ -331,7 +331,7 @@ class _FeuillePaiementCarteState extends State<_FeuillePaiementCarte> {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
-                color: Colors.grey,
+                color: CouleursTheme.doux(context),
                 letterSpacing: 1,
               ),
             ),
@@ -362,8 +362,8 @@ class _FeuillePaiementCarteState extends State<_FeuillePaiementCarte> {
               const SizedBox(height: 12),
               Text(
                 '${tr('Encaissement')} ${_moyen.label} ${tr('bientôt disponible.')} ${tr('Pour payer maintenant, payez par Wave.')}',
-                style: const TextStyle(
-                  color: PaletteNouvelle.orFonce,
+                style: TextStyle(
+                  color: CouleursTheme.orTexte(context),
                   fontSize: 12,
                 ),
               ),
@@ -371,16 +371,40 @@ class _FeuillePaiementCarteState extends State<_FeuillePaiementCarte> {
             const SizedBox(height: 20),
             SizedBox(
               width: double.infinity,
-              child: FilledButton.icon(
+              // Lot 7, diagnostic 10 déc. 2026 : « Confirmer le
+              // paiement • 1 000 FCFA », 281 px pour 272 px à
+              // 320 px. Libellé complet gardé, il passe sur deux
+              // lignes avec ellipsis au lieu de déborder.
+              child: FilledButton(
                 onPressed: _confirmer,
                 style: FilledButton.styleFrom(
-                  backgroundColor: PaletteNouvelle.bleuNuit,
+                  backgroundColor: CouleursTheme.estSombre(context)
+                      ? PaletteNouvelle.or
+                      : PaletteNouvelle.bleuNuit,
+                  foregroundColor: CouleursTheme.estSombre(context)
+                      ? PaletteNouvelle.bleuNuit
+                      : Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-                icon: const Icon(LucideIcons.shieldCheck,
-                    color: PaletteNouvelle.or, size: 18),
-                label: Text(
-                    'Confirmer le paiement • ${fcfa(widget.montantFcfa)}'),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(LucideIcons.shieldCheck,
+                        color: CouleursTheme.estSombre(context)
+                            ? PaletteNouvelle.bleuNuit
+                            : PaletteNouvelle.or,
+                        size: 18),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Confirmer le paiement • ${fcfa(widget.montantFcfa)}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -407,16 +431,19 @@ class _TuileMoyen extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        // Lot 7, diagnostic 10 déc. 2026 : « Orange Money »
+        // tronqué à 320 px, tuile trop étroite. Marges et icône
+        // réduites pour laisser la place au libellé.
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
         decoration: BoxDecoration(
           color: choisi
               ? PaletteNouvelle.or.withValues(alpha: 0.10)
-              : Colors.white,
+              : CouleursTheme.carte(context),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: choisi
                 ? PaletteNouvelle.or
-                : PaletteNouvelle.bleuNuit.withValues(alpha: 0.12),
+                : CouleursTheme.ligne(context),
             width: choisi ? 2 : 1,
           ),
         ),
@@ -424,10 +451,12 @@ class _TuileMoyen extends StatelessWidget {
           children: [
             Icon(
               moyen.icone,
-              color: choisi ? PaletteNouvelle.orFonce : Colors.grey,
-              size: 20,
+              color: choisi
+                  ? CouleursTheme.orTexte(context)
+                  : CouleursTheme.doux(context),
+              size: 18,
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -437,8 +466,8 @@ class _TuileMoyen extends StatelessWidget {
                     moyen.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: PaletteNouvelle.bleuNuit,
+                    style: TextStyle(
+                      color: CouleursTheme.encre(context),
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                     ),
@@ -447,7 +476,7 @@ class _TuileMoyen extends StatelessWidget {
                     Text(
                       tr('Bientôt'),
                       style: TextStyle(
-                        color: PaletteNouvelle.orFonce,
+                        color: CouleursTheme.orTexte(context),
                         fontSize: 10,
                       ),
                     ),

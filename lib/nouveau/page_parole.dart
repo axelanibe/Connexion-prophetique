@@ -23,8 +23,6 @@ import 'service_parole.dart';
 import 'veille_reseau.dart';
 import 'grille.dart';
 
-const _grisFond = Color(0xFFF0F3F7);
-const _grisTexte = Color(0xFF5A6577);
 
 enum _OngletParole { ecouter, explorer, playlists }
 
@@ -39,7 +37,7 @@ Future<void> feuilleAjoutPlaylistParole(
 ) async {
   await showModalBottomSheet<void>(
     context: context,
-    backgroundColor: Colors.white,
+    backgroundColor: CouleursTheme.carte(context),
     shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
     builder: (ctx) => Padding(
@@ -53,7 +51,7 @@ Future<void> feuilleAjoutPlaylistParole(
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.2),
+                color: CouleursTheme.ligne(ctx),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -61,10 +59,10 @@ Future<void> feuilleAjoutPlaylistParole(
           const SizedBox(height: 12),
           Text(
             '${audio.titre} — ${audio.orateur}',
-            style: const TextStyle(
+            style:  TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
-                color: PaletteNouvelle.bleuNuit),
+                color: CouleursTheme.encre(ctx)),
           ),
           const SizedBox(height: 12),
           for (final playlist in service.playlists)
@@ -81,9 +79,9 @@ Future<void> feuilleAjoutPlaylistParole(
                     color: PaletteNouvelle.or, size: 20),
               ),
               title: Text(playlist.titre,
-                  style: const TextStyle(
+                  style:  TextStyle(
                       fontWeight: FontWeight.w700,
-                      color: PaletteNouvelle.bleuNuit)),
+                      color: CouleursTheme.encre(ctx))),
               subtitle: Text(
                   '${playlist.audioIds.length} titre${playlist.audioIds.length > 1 ? 's' : ''}'),
               trailing: playlist.audioIds.contains(audio.id)
@@ -103,7 +101,7 @@ Future<void> feuilleAjoutPlaylistParole(
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(
-                            color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.2),
+                            color: CouleursTheme.ligne(ctx),
                             width: 2),
                       ),
                     ),
@@ -127,7 +125,7 @@ Future<void> feuilleAjoutPlaylistParole(
             title: Text(tr('Nouvelle playlist'),
                 style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    color: PaletteNouvelle.bleuNuit)),
+                    color: CouleursTheme.encre(ctx))),
             onTap: () {
               Navigator.pop(ctx);
               feuilleCreerPlaylistParole(context, service,
@@ -153,7 +151,7 @@ Future<void> feuilleCreerPlaylistParole(
   final ok = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: CouleursTheme.carte(context),
     shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
     builder: (ctx) => StatefulBuilder(builder: (ctx, setS) {
@@ -168,16 +166,18 @@ Future<void> feuilleCreerPlaylistParole(
                 style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
-                    color: PaletteNouvelle.bleuNuit)),
+                    color: CouleursTheme.encre(ctx))),
             const SizedBox(height: 4),
             Text(tr('Organisez vos enseignements et chants favoris.'),
-                style: TextStyle(fontSize: 12, color: _grisTexte)),
+                style: TextStyle(fontSize: 12, color: CouleursTheme.doux(ctx))),
             const SizedBox(height: 12),
             TextFormField(
+              style:  TextStyle(color: CouleursTheme.encre(ctx)),
               decoration: InputDecoration(
                 labelText: tr('Nom'),
+                labelStyle:  TextStyle(color: CouleursTheme.doux(ctx)),
                 filled: true,
-                fillColor: _grisFond,
+                fillColor: CouleursTheme.carte(ctx),
                 border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide.none),
@@ -186,10 +186,12 @@ Future<void> feuilleCreerPlaylistParole(
             ),
             const SizedBox(height: 12),
             TextFormField(
+              style:  TextStyle(color: CouleursTheme.encre(ctx)),
               decoration: InputDecoration(
                 labelText: tr('Description'),
+                labelStyle:  TextStyle(color: CouleursTheme.doux(ctx)),
                 filled: true,
-                fillColor: _grisFond,
+                fillColor: CouleursTheme.carte(ctx),
                 border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide.none),
@@ -200,15 +202,13 @@ Future<void> feuilleCreerPlaylistParole(
               Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: Text(erreur,
-                    style: const TextStyle(color: Colors.red)),
+                    style:  TextStyle(color: CouleursTheme.estSombre(ctx) ? const Color(0xFFE57373) : const Color(0xFFB3261E))),
               ),
             const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
               height: 48,
               child: FilledButton(
-                style: FilledButton.styleFrom(
-                    backgroundColor: PaletteNouvelle.bleuNuit),
                 onPressed: () async {
                   if (nom.trim().isEmpty) {
                     setS(() => erreur = tr('Veuillez entrer un nom.'));
@@ -393,7 +393,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: PaletteNouvelle.papier,
+      backgroundColor: CouleursTheme.fond(context),
       body: SafeArea(
         child: Column(
           children: [
@@ -413,13 +413,13 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
 
   Widget _bande() {
     return Container(
-      color: PaletteNouvelle.papier,
+      color: CouleursTheme.fond(context),
       padding: const EdgeInsets.fromLTRB(8, 12, 16, 8),
       child: Row(
         children: [
           IconButton(
-            icon: const Icon(Icons.chevron_left,
-                color: PaletteNouvelle.bleuNuit, size: 28),
+            icon:  Icon(Icons.chevron_left,
+                color: CouleursTheme.encre(context), size: 28),
             onPressed: widget.onRetour,
           ),
           Text(
@@ -428,7 +428,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
               fontFamily: 'Cinzel',
               fontSize: 20,
               fontWeight: FontWeight.w700,
-              color: PaletteNouvelle.bleuNuit,
+              color: CouleursTheme.encre(context),
             ),
           ),
         ],
@@ -447,11 +447,9 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
               Text(tr('Catalogue indisponible.'),
                   style: TextStyle(
                       fontWeight: FontWeight.w700,
-                      color: PaletteNouvelle.bleuNuit)),
+                      color: CouleursTheme.encre(context))),
               const SizedBox(height: 8),
               FilledButton(
-                style: FilledButton.styleFrom(
-                    backgroundColor: PaletteNouvelle.bleuNuit),
                 onPressed: _charger,
                 child: Text(tr('Réessayer')),
               ),
@@ -481,8 +479,6 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
             child: Align(
               alignment: Alignment.centerRight,
               child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                    backgroundColor: PaletteNouvelle.bleuNuit),
                 icon: const Icon(Icons.add, size: 18),
                 label: Text(tr('Publier un audio')),
                 onPressed: () => _feuilleAudio(),
@@ -496,12 +492,14 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                 style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: PaletteNouvelle.bleuNuit)),
+                    color: CouleursTheme.encre(context))),
             Text(tr('Sélections'),
                 style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: PaletteNouvelle.or.withValues(alpha: 0.9))),
+                    // Lot 5, diagnostic 10 déc. 2026 : or du
+                    // thème, or foncé en clair, or vif en sombre.
+                    color: CouleursTheme.orTexte(context))),
           ],
         ),
         const SizedBox(height: 12),
@@ -509,12 +507,12 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: CouleursTheme.carte(context),
               borderRadius: BorderRadius.circular(16),
             ),
             child: Text(
               tr('Aucun audio pour l’instant. La structure publiera ici ses enseignements, podcasts et musiques.'),
-              style: TextStyle(fontSize: 13, color: _grisTexte),
+              style: TextStyle(fontSize: 13, color: CouleursTheme.doux(context)),
             ),
           )
         else
@@ -533,7 +531,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
             style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: PaletteNouvelle.bleuNuit)),
+                color: CouleursTheme.encre(context))),
         const SizedBox(height: 12),
         GridView.builder(
           shrinkWrap: true,
@@ -580,21 +578,21 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                 style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: PaletteNouvelle.bleuNuit)),
+                    color: CouleursTheme.encre(context))),
             TextButton(
               onPressed: () => _allerExplorer(FiltreParole.tous),
               child: Text(tr('Tout voir'),
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: PaletteNouvelle.or)),
+                      color: CouleursTheme.orTexte(context))),
             ),
           ],
         ),
         const SizedBox(height: 8),
         if (recents.isEmpty)
           Text(tr('Aucun ajout récent.'),
-              style: TextStyle(fontSize: 13, color: _grisTexte))
+              style: TextStyle(fontSize: 13, color: CouleursTheme.doux(context)))
         else
           for (final audio in recents)
             Padding(
@@ -740,21 +738,22 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
             children: [
               TextField(
                 controller: _recherche,
+                style: TextStyle(color: CouleursTheme.encre(context)),
                 onChanged: (v) => setState(() => _requete = v),
                 decoration: InputDecoration(
                   hintText: tr('Rechercher un titre, un orateur, un thème…'),
-                  prefixIcon: const Icon(Icons.search, color: _grisTexte),
+                  prefixIcon: Icon(Icons.search, color: CouleursTheme.doux(context)),
                   suffixIcon: _requete.isEmpty
                       ? null
                       : IconButton(
-                          icon: const Icon(Icons.close, color: _grisTexte),
+                          icon: Icon(Icons.close, color: CouleursTheme.doux(context)),
                           onPressed: () {
                             _recherche.clear();
                             setState(() => _requete = '');
                           },
                         ),
                   filled: true,
-                  fillColor: Colors.white,
+                  fillColor: CouleursTheme.carte(context),
                   border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
                       borderSide: BorderSide.none),
@@ -773,7 +772,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                           label: Text(tr(filtre.libelle)),
                           selected: _filtre == filtre && orateur == null,
                           selectedColor: PaletteNouvelle.or,
-                          backgroundColor: Colors.white,
+                          backgroundColor: CouleursTheme.carte(context),
                           labelStyle: TextStyle(
                             fontSize: 12,
                             fontWeight: _filtre == filtre && orateur == null
@@ -781,7 +780,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                                 : FontWeight.w600,
                             color: _filtre == filtre && orateur == null
                                 ? PaletteNouvelle.bleuNuit
-                                : _grisTexte,
+                                : CouleursTheme.doux(context),
                           ),
                           onSelected: (_) => setState(() {
                             _filtre = filtre;
@@ -819,14 +818,14 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
               _filtre == FiltreParole.tous
                   ? tr('Catalogue complet')
                   : tr(_filtre.libelle),
-              style: const TextStyle(
+              style:  TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: _grisTexte),
+                  color: CouleursTheme.doux(context)),
             ),
             Text(
                 '${filtres.length} ${tr(filtres.length > 1 ? 'titres' : 'titre')}',
-                style: const TextStyle(fontSize: 12, color: _grisTexte)),
+                style:  TextStyle(fontSize: 12, color: CouleursTheme.doux(context))),
           ],
         ),
         const SizedBox(height: 12),
@@ -839,10 +838,10 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                   Text(tr('Aucun audio trouvé'),
                       style: TextStyle(
                           fontWeight: FontWeight.w700,
-                          color: PaletteNouvelle.bleuNuit)),
+                          color: CouleursTheme.encre(context))),
                   SizedBox(height: 4),
                   Text(tr('Modifiez votre recherche ou changez de filtre.'),
-                      style: TextStyle(fontSize: 12, color: _grisTexte)),
+                      style: TextStyle(fontSize: 12, color: CouleursTheme.doux(context))),
                 ],
               ),
             ),
@@ -862,7 +861,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
     if (orateurs.isEmpty) {
       return Center(
         child: Text(tr('Aucun orateur pour l’instant.'),
-            style: TextStyle(fontSize: 13, color: _grisTexte)),
+            style: TextStyle(fontSize: 13, color: CouleursTheme.doux(context))),
       );
     }
     final entrees = orateurs.entries.toList();
@@ -892,7 +891,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: CouleursTheme.carte(context),
           borderRadius: BorderRadius.circular(24),
         ),
         child: Column(
@@ -918,23 +917,23 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style:  TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
-                    color: PaletteNouvelle.bleuNuit)),
+                    color: CouleursTheme.encre(context))),
             const SizedBox(height: 4),
             Container(
               padding:
                   const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: _grisFond,
+                color: CouleursTheme.pastille(context),
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text('$nombre audio${nombre > 1 ? 's' : ''}',
-                  style: const TextStyle(
+                  style:  TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
-                      color: PaletteNouvelle.bleuNuit)),
+                      color: CouleursTheme.encre(context))),
             ),
           ],
         ),
@@ -960,7 +959,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
             icon: const Icon(Icons.arrow_back, size: 16),
             label: Text(tr('Tous les orateurs')),
             style: TextButton.styleFrom(
-                foregroundColor: PaletteNouvelle.bleuNuit),
+                foregroundColor: CouleursTheme.encre(context)),
           ),
         ),
         Container(
@@ -1039,7 +1038,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
             style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
-                color: PaletteNouvelle.bleuNuit)),
+                color: CouleursTheme.encre(context))),
         const SizedBox(height: 8),
         for (final audio in audios)
           Padding(
@@ -1073,7 +1072,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                 style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
-                    color: PaletteNouvelle.or)),
+                    color: CouleursTheme.orTexte(context))),
             if (_service.estAdminGeneral)
               TextButton(
                 onPressed: () => _feuilleSelection(),
@@ -1081,7 +1080,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                     style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: PaletteNouvelle.bleuNuit)),
+                        color: CouleursTheme.encre(context))),
               ),
           ],
         ),
@@ -1091,7 +1090,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
           child: Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: CouleursTheme.carte(context),
               borderRadius: BorderRadius.circular(24),
             ),
             child: Row(
@@ -1115,20 +1114,20 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                           style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w800,
-                              color: PaletteNouvelle.or)),
+                              color: CouleursTheme.orTexte(context))),
                       Text(tr('Favoris & Coups de cœur'),
                           style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w800,
-                              color: PaletteNouvelle.bleuNuit)),
+                              color: CouleursTheme.encre(context))),
                       Text(
                           '${favoris.length} titre${favoris.length > 1 ? 's' : ''} enregistré${favoris.length > 1 ? 's' : ''}',
                           style:
-                              const TextStyle(fontSize: 12, color: _grisTexte)),
+                               TextStyle(fontSize: 12, color: CouleursTheme.doux(context))),
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right, color: _grisTexte),
+                 Icon(Icons.chevron_right, color: CouleursTheme.doux(context)),
               ],
             ),
           ),
@@ -1145,16 +1144,16 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                 style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: PaletteNouvelle.bleuNuit)),
+                    color: CouleursTheme.encre(context))),
             Text(
                 '${personnelles.length} playlist${personnelles.length > 1 ? 's' : ''}',
-                style: const TextStyle(fontSize: 12, color: _grisTexte)),
+                style:  TextStyle(fontSize: 12, color: CouleursTheme.doux(context))),
           ],
         ),
         const SizedBox(height: 12),
         if (personnelles.isEmpty)
           Text(tr('Aucune playlist. Créez-en une avec le bouton Nouvelle.'),
-              style: TextStyle(fontSize: 13, color: _grisTexte))
+              style: TextStyle(fontSize: 13, color: CouleursTheme.doux(context)))
         else
           GridView.builder(
             shrinkWrap: true,
@@ -1174,11 +1173,11 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
             style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: PaletteNouvelle.bleuNuit)),
+                color: CouleursTheme.encre(context))),
         const SizedBox(height: 12),
         if (selections.isEmpty)
           Text(tr('Aucune sélection pour l’instant.'),
-              style: TextStyle(fontSize: 13, color: _grisTexte))
+              style: TextStyle(fontSize: 13, color: CouleursTheme.doux(context)))
         else
           for (final selection in selections)
             Padding(
@@ -1194,7 +1193,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: CouleursTheme.carte(context),
         borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
@@ -1220,11 +1219,11 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                         style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w800,
-                            color: PaletteNouvelle.bleuNuit)),
+                            color: CouleursTheme.encre(context))),
                     Text(
                         '${telecharges.length} audio${telecharges.length > 1 ? 's' : ''} hors ligne • ${formaterTailleMo(tailleOctets)}',
                         style:
-                            const TextStyle(fontSize: 11, color: _grisTexte)),
+                             TextStyle(fontSize: 11, color: CouleursTheme.doux(context))),
                   ],
                 ),
               ),
@@ -1244,12 +1243,12 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: _grisFond,
+                color: CouleursTheme.pastille(context),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
                   tr('Aucun audio enregistré hors ligne pour l’instant.'),
-                  style: TextStyle(fontSize: 12, color: _grisTexte)),
+                  style: TextStyle(fontSize: 12, color: CouleursTheme.doux(context))),
             )
           else
             for (final audio in telecharges)
@@ -1262,12 +1261,12 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                   style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: _grisTexte)),
+                      color: CouleursTheme.doux(context))),
             ),
             const SizedBox(height: 8),
             if (_service.audios.isEmpty)
               Text(tr('Aucun audio à télécharger.'),
-                  style: TextStyle(fontSize: 12, color: _grisTexte))
+                  style: TextStyle(fontSize: 12, color: CouleursTheme.doux(context)))
             else
               for (final audio in _service.audios)
                 _ligneCatalogueTelechargement(audio),
@@ -1284,7 +1283,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
         padding: const EdgeInsets.all(10),
         margin: const EdgeInsets.only(bottom: 8),
         decoration: BoxDecoration(
-          color: _grisFond,
+          color: CouleursTheme.pastille(context),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
@@ -1312,27 +1311,27 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                       Text(
                           '${audio.tailleOctets == null ? '' : '${formaterTailleMo(audio.tailleOctets!)} • '}${audio.dureeTexte ?? ''}',
                           style:
-                              const TextStyle(fontSize: 10, color: _grisTexte)),
+                               TextStyle(fontSize: 10, color: CouleursTheme.doux(context))),
                     ],
                   ),
                   const SizedBox(height: 2),
                   Text(audio.titre,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style:  TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: PaletteNouvelle.bleuNuit)),
+                          color: CouleursTheme.encre(context))),
                   Text(audio.orateur,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style:
-                          const TextStyle(fontSize: 11, color: _grisTexte)),
+                           TextStyle(fontSize: 11, color: CouleursTheme.doux(context))),
                 ],
               ),
             ),
             IconButton(
-              icon: const Icon(Icons.delete_outline, color: _grisTexte),
+              icon:  Icon(Icons.delete_outline, color: CouleursTheme.doux(context)),
               onPressed: () async {
                 await _service.retirerTelechargement(audio);
                 if (mounted) setState(() {});
@@ -1350,7 +1349,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
       padding: const EdgeInsets.all(10),
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: _grisFond.withValues(alpha: 0.7),
+        color: CouleursTheme.pastille(context).withValues(alpha: 0.7),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
@@ -1362,14 +1361,14 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                 Text(audio.titre,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style:  TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: PaletteNouvelle.bleuNuit)),
+                        color: CouleursTheme.encre(context))),
                 Text(audio.orateur,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 10, color: _grisTexte)),
+                    style:  TextStyle(fontSize: 10, color: CouleursTheme.doux(context))),
               ],
             ),
           ),
@@ -1383,7 +1382,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
             )
           else if (!audio.aUnSon)
             Text(tr('Sans fichier'),
-                style: TextStyle(fontSize: 11, color: _grisTexte))
+                style: TextStyle(fontSize: 11, color: CouleursTheme.doux(context)))
           else
             FilledButton.icon(
               style: FilledButton.styleFrom(
@@ -1416,7 +1415,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: CouleursTheme.carte(context),
         borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
@@ -1442,9 +1441,9 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                         style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w800,
-                            color: PaletteNouvelle.bleuNuit)),
+                            color: CouleursTheme.encre(context))),
                     Text('MP3, M4A, WAV, OGG',
-                        style: TextStyle(fontSize: 11, color: _grisTexte)),
+                        style: TextStyle(fontSize: 11, color: CouleursTheme.doux(context))),
                   ],
                 ),
               ),
@@ -1468,12 +1467,12 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: _grisFond,
+                color: CouleursTheme.pastille(context),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
                   tr('Aucun fichier local importé. Sélectionnez un audio depuis votre téléphone pour l’écouter ou l’ajouter à une playlist.'),
-                  style: TextStyle(fontSize: 12, color: _grisTexte)),
+                  style: TextStyle(fontSize: 12, color: CouleursTheme.doux(context))),
             )
           else
             for (final audio in locaux)
@@ -1490,7 +1489,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
         padding: const EdgeInsets.all(10),
         margin: const EdgeInsets.only(bottom: 8),
         decoration: BoxDecoration(
-          color: _grisFond,
+          color: CouleursTheme.pastille(context),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
@@ -1518,30 +1517,30 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                       Text(
                           '${audio.tailleOctets == null ? '' : '${formaterTailleMo(audio.tailleOctets!)} • '}${audio.dureeTexte ?? ''}',
                           style:
-                              const TextStyle(fontSize: 10, color: _grisTexte)),
+                               TextStyle(fontSize: 10, color: CouleursTheme.doux(context))),
                     ],
                   ),
                   const SizedBox(height: 2),
                   Text(audio.titre,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style:  TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: PaletteNouvelle.bleuNuit)),
+                          color: CouleursTheme.encre(context))),
                 ],
               ),
             ),
             IconButton(
-              icon: const Icon(Icons.playlist_add,
-                  color: PaletteNouvelle.bleuNuit),
+              icon:  Icon(Icons.playlist_add,
+                  color: CouleursTheme.encre(context)),
               onPressed: () async {
                 await feuilleAjoutPlaylistParole(context, _service, audio);
                 if (mounted) setState(() {});
               },
             ),
             IconButton(
-              icon: const Icon(Icons.delete_outline, color: _grisTexte),
+              icon:  Icon(Icons.delete_outline, color: CouleursTheme.doux(context)),
               onPressed: () async {
                 await _service.retirerLocal(audio);
                 if (mounted) setState(() {});
@@ -1559,7 +1558,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: CouleursTheme.carte(context),
           borderRadius: BorderRadius.circular(24),
         ),
         child: Column(
@@ -1582,13 +1581,13 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                 Text(playlist.titre,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style:  TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
-                        color: PaletteNouvelle.bleuNuit)),
+                        color: CouleursTheme.encre(context))),
                 Text(
                     '${playlist.audioIds.length} titre${playlist.audioIds.length > 1 ? 's' : ''}',
-                    style: const TextStyle(fontSize: 11, color: _grisTexte)),
+                    style:  TextStyle(fontSize: 11, color: CouleursTheme.doux(context))),
               ],
             ),
           ],
@@ -1604,7 +1603,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: CouleursTheme.carte(context),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
@@ -1627,15 +1626,15 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                   Text(selection.titre,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style:  TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w800,
-                          color: PaletteNouvelle.bleuNuit)),
+                          color: CouleursTheme.encre(context))),
                   Text(selection.description,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style:
-                          const TextStyle(fontSize: 12, color: _grisTexte)),
+                           TextStyle(fontSize: 12, color: CouleursTheme.doux(context))),
                 ],
               ),
             ),
@@ -1643,14 +1642,14 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
               padding:
                   const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: _grisFond,
+                color: CouleursTheme.pastille(context),
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text('$nombre',
-                  style: const TextStyle(
+                  style:  TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: PaletteNouvelle.bleuNuit)),
+                      color: CouleursTheme.encre(context))),
             ),
           ],
         ),
@@ -1685,7 +1684,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
             icon: const Icon(Icons.arrow_back, size: 16),
             label: Text(tr('Retour aux playlists')),
             style: TextButton.styleFrom(
-                foregroundColor: PaletteNouvelle.bleuNuit),
+                foregroundColor: CouleursTheme.encre(context)),
           ),
         ),
         Container(
@@ -1773,7 +1772,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
           Container(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: CouleursTheme.carte(context),
               borderRadius: BorderRadius.circular(16),
             ),
             child: Column(
@@ -1781,12 +1780,12 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                 Text(tr('Cette playlist est encore vide'),
                     style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        color: PaletteNouvelle.bleuNuit)),
+                        color: CouleursTheme.encre(context))),
                 SizedBox(height: 4),
                 Text(
                     tr('Appuyez sur l’icône + à côté d’un audio pour l’ajouter ici.'),
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: _grisTexte)),
+                    style: TextStyle(fontSize: 12, color: CouleursTheme.doux(context))),
               ],
             ),
           )
@@ -1857,7 +1856,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: CouleursTheme.carte(context),
           borderRadius: BorderRadius.circular(16),
           border: courant
               ? Border.all(color: PaletteNouvelle.or, width: 2)
@@ -1901,24 +1900,24 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                           audio.estLocal
                               ? tr('FICHIER LOCAL')
                               : audio.categorie.toUpperCase(),
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 9,
                               fontWeight: FontWeight.w800,
-                              color: PaletteNouvelle.bleuNuit),
+                              color: CouleursTheme.orTexte(context)),
                         ),
                       ),
                       const SizedBox(width: 6),
                       if (audio.dureeTexte != null)
                         Text(audio.dureeTexte!,
-                            style: const TextStyle(
-                                fontSize: 11, color: _grisTexte)),
+                            style:  TextStyle(
+                                fontSize: 11, color: CouleursTheme.doux(context))),
                       if (_service.estTelecharge(audio)) ...[
                         const SizedBox(width: 6),
                         const Icon(Icons.check_circle,
                             color: PaletteNouvelle.or, size: 12),
                         Text(tr('Hors ligne'),
                             style:
-                                TextStyle(fontSize: 9, color: _grisTexte)),
+                                TextStyle(fontSize: 9, color: CouleursTheme.doux(context))),
                       ],
                     ],
                   ),
@@ -1931,14 +1930,14 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: courant
-                            ? PaletteNouvelle.orFonce
-                            : PaletteNouvelle.bleuNuit),
+                            ? CouleursTheme.orTexte(context)
+                            : CouleursTheme.encre(context)),
                   ),
                   Text(
                     audio.orateur,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: _grisTexte),
+                    style:  TextStyle(fontSize: 12, color: CouleursTheme.doux(context)),
                   ),
                 ],
               ),
@@ -1949,15 +1948,15 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                   : tr('Enregistrer'),
               icon: favori
                   ? const IconeMarquePagePlein(taille: 24)
-                  : const Icon(LucideIcons.bookmark, color: _grisTexte),
+                  :  Icon(LucideIcons.bookmark, color: CouleursTheme.doux(context)),
               onPressed: () async {
                 await _service.basculerFavori(audio);
                 if (mounted) setState(() {});
               },
             ),
             IconButton(
-              icon: const Icon(Icons.add_circle_outline,
-                  color: PaletteNouvelle.bleuNuit),
+              icon:  Icon(Icons.add_circle_outline,
+                  color: CouleursTheme.encre(context)),
               onPressed: () async {
                 await feuilleAjoutPlaylistParole(context, _service, audio);
                 if (mounted) setState(() {});
@@ -1965,7 +1964,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
             ),
             if (_service.estAdminGeneral)
               PopupMenuButton<String>(
-                icon: const Icon(Icons.more_vert, color: _grisTexte),
+                icon:  Icon(Icons.more_vert, color: CouleursTheme.doux(context)),
                 onSelected: (valeur) {
                   if (valeur == 'modifier') {
                     _feuilleAudio(audio: audio);
@@ -2001,7 +2000,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
       child: Container(
         margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: CouleursTheme.carte(context),
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
@@ -2029,7 +2028,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                     return LinearProgressIndicator(
                       value: progres.clamp(0.0, 1.0),
                       backgroundColor:
-                          PaletteNouvelle.bleuNuit.withValues(alpha: 0.1),
+                          CouleursTheme.ligne(context),
                       color: PaletteNouvelle.or,
                       minHeight: 2.5,
                     );
@@ -2067,15 +2066,15 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                         Text(piste.titre,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style:  TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
-                                color: PaletteNouvelle.bleuNuit)),
+                                color: CouleursTheme.encre(context))),
                         Text(piste.orateur,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontSize: 12, color: _grisTexte)),
+                            style:  TextStyle(
+                                fontSize: 12, color: CouleursTheme.doux(context))),
                       ],
                     ),
                   ),
@@ -2092,12 +2091,12 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                                 enLecture
                                     ? Icons.pause
                                     : Icons.play_arrow,
-                                color: PaletteNouvelle.bleuNuit),
+                                color: CouleursTheme.encre(context)),
                             onPressed: () => _service.basculerLecture(),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.skip_next,
-                                color: PaletteNouvelle.bleuNuit),
+                            icon:  Icon(Icons.skip_next,
+                                color: CouleursTheme.encre(context)),
                             onPressed: () => _service.suivant(),
                           ),
                         ],
@@ -2128,8 +2127,10 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
               children: [
                 Icon(icone,
                     color: actif
-                        ? PaletteNouvelle.or
-                        : _grisTexte),
+                        // Lot 5, diagnostic 10 déc. 2026 : or du
+                        // thème en actif, doux en inactif.
+                        ? CouleursTheme.orTexte(context)
+                        : CouleursTheme.doux(context)),
                 const SizedBox(height: 2),
                 Text(libelle,
                     style: TextStyle(
@@ -2137,8 +2138,8 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                         fontWeight:
                             actif ? FontWeight.w700 : FontWeight.w600,
                         color: actif
-                            ? PaletteNouvelle.or
-                            : _grisTexte)),
+                            ? CouleursTheme.orTexte(context)
+                            : CouleursTheme.doux(context))),
               ],
             ),
           ),
@@ -2148,10 +2149,10 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: CouleursTheme.carte(context),
         border: Border(
             top: BorderSide(
-                color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.1))),
+                color: CouleursTheme.ligne(context))),
       ),
       child: SafeArea(
         top: false,
@@ -2180,16 +2181,16 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                     children: [
                       Icon(Icons.album_outlined,
                           color: _service.pisteCourante == null
-                              ? _grisTexte
-                              : PaletteNouvelle.or),
+                              ? CouleursTheme.doux(context)
+                              : CouleursTheme.orTexte(context)),
                       const SizedBox(height: 2),
                       Text(tr('Lecture'),
                           style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
                               color: _service.pisteCourante == null
-                                  ? _grisTexte
-                                  : PaletteNouvelle.or)),
+                                  ? CouleursTheme.doux(context)
+                                  : CouleursTheme.orTexte(context))),
                     ],
                   ),
                 ),
@@ -2216,7 +2217,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: CouleursTheme.carte(context),
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (ctx) => StatefulBuilder(builder: (ctx, setS) {
@@ -2227,14 +2228,16 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
             padding: const EdgeInsets.only(bottom: 12),
             child: TextFormField(
               initialValue: valeur,
+              style:  TextStyle(color: CouleursTheme.encre(ctx)),
               maxLines: lignes,
               keyboardType:
                   lignes > 1 ? TextInputType.multiline : TextInputType.text,
               onChanged: onChanged,
               decoration: InputDecoration(
                 labelText: label,
+                labelStyle:  TextStyle(color: CouleursTheme.doux(ctx)),
                 filled: true,
-                fillColor: _grisFond,
+                fillColor: CouleursTheme.carte(ctx),
                 border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide.none),
@@ -2252,10 +2255,10 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(audio == null ? tr('Nouvel audio') : tr('Modifier l’audio'),
-                    style: const TextStyle(
+                    style:  TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
-                        color: PaletteNouvelle.bleuNuit)),
+                        color: CouleursTheme.encre(ctx))),
                 const SizedBox(height: 12),
                 champ(titre, tr('Titre'), onChanged: (v) => titre = v),
                 champ(orateur, tr('Orateur'), onChanged: (v) => orateur = v),
@@ -2263,10 +2266,12 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: DropdownButtonFormField<String>(
                     value: categorie,
+                    style:  TextStyle(color: CouleursTheme.encre(ctx)),
                     decoration: InputDecoration(
                       labelText: tr('Catégorie'),
+                      labelStyle:  TextStyle(color: CouleursTheme.doux(ctx)),
                       filled: true,
-                      fillColor: _grisFond,
+                      fillColor: CouleursTheme.carte(ctx),
                       border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide.none),
@@ -2315,14 +2320,12 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Text(erreur,
-                        style: const TextStyle(color: Colors.red)),
+                        style:  TextStyle(color: CouleursTheme.estSombre(ctx) ? const Color(0xFFE57373) : const Color(0xFFB3261E))),
                   ),
                 SizedBox(
                   width: double.infinity,
                   height: 48,
                   child: FilledButton(
-                    style: FilledButton.styleFrom(
-                        backgroundColor: PaletteNouvelle.bleuNuit),
                     onPressed: () async {
                       if (titre.trim().isEmpty) {
                         setS(() => erreur = tr('Le titre est obligatoire.'));
@@ -2414,7 +2417,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: CouleursTheme.carte(context),
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (ctx) => StatefulBuilder(builder: (ctx, setS) {
@@ -2429,18 +2432,20 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                 Text(selection == null
                     ? tr('Nouvelle sélection')
                     : tr('Modifier la sélection'),
-                    style: const TextStyle(
+                    style:  TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
-                        color: PaletteNouvelle.bleuNuit)),
+                        color: CouleursTheme.encre(ctx))),
                 const SizedBox(height: 12),
                 TextFormField(
                   initialValue: titre,
+                  style:  TextStyle(color: CouleursTheme.encre(ctx)),
                   onChanged: (v) => titre = v,
                   decoration: InputDecoration(
                     labelText: tr('Titre'),
+                    labelStyle:  TextStyle(color: CouleursTheme.doux(ctx)),
                     filled: true,
-                    fillColor: _grisFond,
+                    fillColor: CouleursTheme.carte(ctx),
                     border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide.none),
@@ -2449,11 +2454,13 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                 const SizedBox(height: 12),
                 TextFormField(
                   initialValue: description,
+                  style:  TextStyle(color: CouleursTheme.encre(ctx)),
                   onChanged: (v) => description = v,
                   decoration: InputDecoration(
                     labelText: tr('Description'),
+                    labelStyle:  TextStyle(color: CouleursTheme.doux(ctx)),
                     filled: true,
-                    fillColor: _grisFond,
+                    fillColor: CouleursTheme.carte(ctx),
                     border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide.none),
@@ -2463,12 +2470,12 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                 Text(tr('Audios de la sélection'),
                     style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        color: PaletteNouvelle.bleuNuit)),
+                        color: CouleursTheme.encre(ctx))),
                 if (_service.audios.isEmpty)
                   Padding(
                     padding: EdgeInsets.only(top: 8),
                     child: Text(tr('Aucun audio au catalogue.'),
-                        style: TextStyle(fontSize: 12, color: _grisTexte)),
+                        style: TextStyle(fontSize: 12, color: CouleursTheme.doux(ctx))),
                   )
                 else
                   for (final audio in _service.audios)
@@ -2491,14 +2498,12 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Text(erreur,
-                        style: const TextStyle(color: Colors.red)),
+                        style:  TextStyle(color: CouleursTheme.estSombre(ctx) ? const Color(0xFFE57373) : const Color(0xFFB3261E))),
                   ),
                 SizedBox(
                   width: double.infinity,
                   height: 48,
                   child: FilledButton(
-                    style: FilledButton.styleFrom(
-                        backgroundColor: PaletteNouvelle.bleuNuit),
                     onPressed: () async {
                       if (titre.trim().isEmpty) {
                         setS(() => erreur = tr('Le titre est obligatoire.'));

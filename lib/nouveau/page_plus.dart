@@ -90,7 +90,7 @@ class PagePlus extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           child: Text(
             tr('Services, vie communautaire et paramètres'),
-            style: const TextStyle(fontSize: 12, color: Colors.grey),
+            style: TextStyle(fontSize: 12, color: CouleursTheme.doux(context)),
           ),
         ),
         for (final section in _sectionsPlus) ...[
@@ -98,11 +98,11 @@ class PagePlus extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(17, 12, 16, 6),
             child: Text(
               tr(section.titre).toUpperCase(),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 1.0,
-                color: Colors.grey,
+                color: CouleursTheme.doux(context),
               ),
             ),
           ),
@@ -163,7 +163,7 @@ class _LignePlus extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(entree.icone,
-                  color: CouleursTheme.orIcone(context), size: 18),
+                  color: CouleursTheme.orTexte(context), size: 18),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -181,13 +181,14 @@ class _LignePlus extends StatelessWidget {
                   const SizedBox(height: 1),
                   Text(
                     tr(entree.sousTitre),
-                    style:
-                        const TextStyle(fontSize: 11, color: Colors.grey),
+                    style: TextStyle(
+                        fontSize: 11,
+                        color: CouleursTheme.doux(context)),
                   ),
                 ],
               ),
             ),
-            const Icon(LucideIcons.chevronRight, color: Colors.grey),
+            Icon(LucideIcons.chevronRight, color: CouleursTheme.doux(context)),
           ],
         ),
       ),

@@ -429,7 +429,7 @@ class _APropos extends StatelessWidget {
           for (final (titre, valeur) in lignes) ...[
             Text(titre,
                 style: const TextStyle(
-                    color: Colors.grey,
+                    color: Color(0xFF54626F),
                     fontSize: 12,
                     fontWeight: FontWeight.w700)),
             const SizedBox(height: 2),

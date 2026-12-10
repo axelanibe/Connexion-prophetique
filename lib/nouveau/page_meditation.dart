@@ -144,12 +144,12 @@ class _PageMeditationState extends State<PageMeditation> {
             fontFamily: 'Cinzel',
             fontSize: 28,
             fontWeight: FontWeight.w700,
-            color: PaletteNouvelle.bleuNuit,
+            color: CouleursTheme.encre(context),
           ),
         ),
         const SizedBox(height: 12),
         Card(
-          color: Colors.white,
+          color: CouleursTheme.carte(context),
           margin: EdgeInsets.zero,
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -162,34 +162,34 @@ class _PageMeditationState extends State<PageMeditation> {
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 2,
-                    color: PaletteNouvelle.orFonce,
+                    color: CouleursTheme.orTexte(context),
                   ),
                 ),
                 const SizedBox(height: 12),
                 if (texteVerset.isNotEmpty)
                   Text(
                     '« $texteVerset »',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 17,
                       height: 1.5,
-                      color: PaletteNouvelle.bleuNuit,
+                      color: CouleursTheme.encre(context),
                     ),
                   ),
                 const SizedBox(height: 8),
                 Text(
                   '$reference · Louis Segond',
-                  style: const TextStyle(
-                    color: PaletteNouvelle.orFonce,
+                  style: TextStyle(
+                    color: CouleursTheme.orTexte(context),
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 12),
                 Text(
                   med.title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
-                    color: PaletteNouvelle.bleuNuit,
+                    color: CouleursTheme.encre(context),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -199,7 +199,7 @@ class _PageMeditationState extends State<PageMeditation> {
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.5,
-                    color: PaletteNouvelle.orFonce,
+                    color: CouleursTheme.orTexte(context),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -209,7 +209,7 @@ class _PageMeditationState extends State<PageMeditation> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: PaletteNouvelle.papier,
+                    color: CouleursTheme.fond(context),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: PaletteNouvelle.or.withValues(alpha: 0.4),
@@ -224,7 +224,7 @@ class _PageMeditationState extends State<PageMeditation> {
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 1.5,
-                          color: PaletteNouvelle.orFonce,
+                          color: CouleursTheme.orTexte(context),
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -245,7 +245,7 @@ class _PageMeditationState extends State<PageMeditation> {
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.5,
-                    color: PaletteNouvelle.orFonce,
+                    color: CouleursTheme.orTexte(context),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -257,7 +257,7 @@ class _PageMeditationState extends State<PageMeditation> {
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.5,
-                    color: PaletteNouvelle.orFonce,
+                    color: CouleursTheme.orTexte(context),
                   ),
                 ),
                 const SizedBox(height: 4),

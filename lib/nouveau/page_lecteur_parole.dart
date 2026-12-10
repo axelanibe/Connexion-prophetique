@@ -106,7 +106,7 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                           fontSize: 13,
-                          color: Colors.white.withValues(alpha: 0.6)),
+                          color: Colors.white.withValues(alpha: 0.8)),
                     ),
                   ],
                   const SizedBox(height: 24),
@@ -128,7 +128,7 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                               )
                             : Icon(
                                 LucideIcons.bookmark,
-                                color: Colors.white.withValues(alpha: 0.6),
+                                color: Colors.white.withValues(alpha: 0.8),
                                 size: 26,
                               ),
                         onPressed: () async {
@@ -296,11 +296,20 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
       initialData: false,
       builder: (context, lecture) {
         final enLecture = lecture.data ?? false;
+        // Lot 7, diagnostic 10 déc. 2026 : commandes 280 px pour
+        // 272 px à 320 px. Boutons plus petits sous 360 px.
+        final etroit = MediaQuery.sizeOf(context).width < 360;
         return Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
             TextButton(
               onPressed: () => _service.reculer15(),
+              style: etroit
+                  ? TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(40, 40),
+                    )
+                  : null,
               child: Text(tr('−15 s'),
                   style: TextStyle(
                       fontSize: 13,
@@ -308,13 +317,13 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                       color: Colors.white.withValues(alpha: 0.85))),
             ),
             IconButton(
-              icon: const Icon(Icons.skip_previous,
-                  color: Colors.white, size: 36),
+              icon: Icon(Icons.skip_previous,
+                  color: Colors.white, size: etroit ? 30 : 36),
               onPressed: () => _service.precedent(),
             ),
             Container(
-              width: 72,
-              height: 72,
+              width: etroit ? 60 : 72,
+              height: etroit ? 60 : 72,
               decoration: const BoxDecoration(
                 color: PaletteNouvelle.or,
                 shape: BoxShape.circle,
@@ -323,17 +332,23 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                 icon: Icon(
                     enLecture ? Icons.pause : Icons.play_arrow,
                     color: PaletteNouvelle.bleuNuit,
-                    size: 36),
+                    size: etroit ? 30 : 36),
                 onPressed: () => _service.basculerLecture(),
               ),
             ),
             IconButton(
-              icon: const Icon(Icons.skip_next,
-                  color: Colors.white, size: 36),
+              icon: Icon(Icons.skip_next,
+                  color: Colors.white, size: etroit ? 30 : 36),
               onPressed: () => _service.suivant(),
             ),
             TextButton(
               onPressed: () => _service.avancer15(),
+              style: etroit
+                  ? TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(40, 40),
+                    )
+                  : null,
               child: Text(tr('+15 s'),
                   style: TextStyle(
                       fontSize: 13,
@@ -380,7 +395,10 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
             if (file.isEmpty)
               EtatVide(
                 icone: Icon(Icons.queue_music,
-                    color: PaletteNouvelle.or, size: 28),
+                    // Lot 4, diagnostic 10 déc. 2026 : or vif
+                    // sur blanc, 2,24 pour 1. Or foncé, 5,06
+                    // pour 1. Feuille à fond blanc fixe.
+                    color: PaletteNouvelle.orFonce, size: 28),
                 texte: tr('File d’attente vide.'),
               )
             else
@@ -396,7 +414,11 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                       leading: Icon(
                           actif ? Icons.volume_up : Icons.music_note,
                           color: actif
-                              ? PaletteNouvelle.or
+                              // Lot 4, diagnostic 10 déc. 2026 :
+                              // or vif sur blanc, 2,24 pour 1. Or
+                              // foncé, 5,06 pour 1. Feuille à fond
+                              // blanc fixe.
+                              ? PaletteNouvelle.orFonce
                               : PaletteNouvelle.bleuNuit),
                       title: Text(audio.titre,
                           maxLines: 1,
@@ -408,7 +430,9 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                       subtitle: Text(
                           '${audio.orateur}${audio.dureeTexte == null ? '' : ' • ${audio.dureeTexte}'}',
                           maxLines: 1,
-                          overflow: TextOverflow.ellipsis),
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: PaletteNouvelle.bleuNuit)),
                       onTap: () async {
                         await _service.jouer(audio, file: file);
                         if (ctx.mounted) Navigator.pop(ctx);

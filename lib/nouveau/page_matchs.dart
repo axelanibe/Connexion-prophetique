@@ -379,6 +379,11 @@ class _PageNouveauMatchState extends State<PageNouveauMatch> {
                     if ((membre['etablissement'] ?? '').toString().isNotEmpty)
                       membre['etablissement'].toString(),
                   ].join(' · '),
+                  // Lot 7, diagnostic 10 déc. 2026 : sous-titre
+                  // long sans isThreeLine, coupé avec un nom
+                  // d'établissement long. Deux lignes au maximum.
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 trailing: _envoi
                     ? const SizedBox(
