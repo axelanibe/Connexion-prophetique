@@ -14,6 +14,7 @@ import '../api.dart';
 import '../i18n.dart';
 import '../magnetophone.dart';
 import '../print_doc.dart';
+import 'modeles_bible.dart';
 import 'modeles_profil.dart';
 import 'modeles_t14.dart';
 import 'modeles_t18.dart';
@@ -7781,6 +7782,454 @@ class _FeuilleLectureDocumentState extends State<_FeuilleLectureDocument> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 8 bis. Dictionnaire et personnages bibliques, 9 déc. 2026,
+/// maquette validée : deux formulaires, liste du contenu
+/// serveur avec dates. Publication immédiate, pas d'état
+/// En attente. Toucher une ligne charge ses valeurs dans le
+/// formulaire pour la modifier, sans jamais inventer de texte.
+class PageDictionnaireAdmin extends StatefulWidget {
+  const PageDictionnaireAdmin({super.key, required this.service});
+  final ServiceT18 service;
+
+  @override
+  State<PageDictionnaireAdmin> createState() =>
+      _PageDictionnaireAdminState();
+}
+
+class _PageDictionnaireAdminState extends State<PageDictionnaireAdmin> {
+  var _charge = false;
+
+  final _mot = TextEditingController();
+  String _langueMot = 'Grec';
+  final _translitterationMot = TextEditingController();
+  final _ecritureMot = TextEditingController();
+  final _definitionMot = TextEditingController();
+  final _referenceMot = TextEditingController();
+  final _strongMot = TextEditingController();
+  final _livreMot = TextEditingController();
+  String? _motEnCours;
+
+  final _nomPerso = TextEditingController();
+  final _periodePerso = TextEditingController();
+  final _livrePerso = TextEditingController();
+  final _resumePerso = TextEditingController();
+  final _leconPerso = TextEditingController();
+  final _referencePerso = TextEditingController();
+  bool _ancienPerso = true;
+  bool _femmePerso = false;
+  String? _persoEnCours;
+  Map<String, dynamic>? _detailPersoEnCours;
+
+  @override
+  void initState() {
+    super.initState();
+    _charger();
+  }
+
+  @override
+  void dispose() {
+    _mot.dispose();
+    _translitterationMot.dispose();
+    _ecritureMot.dispose();
+    _definitionMot.dispose();
+    _referenceMot.dispose();
+    _strongMot.dispose();
+    _livreMot.dispose();
+    _nomPerso.dispose();
+    _periodePerso.dispose();
+    _livrePerso.dispose();
+    _resumePerso.dispose();
+    _leconPerso.dispose();
+    _referencePerso.dispose();
+    super.dispose();
+  }
+
+  Future<void> _charger() async {
+    await widget.service.chargerDictionnaireAdmin();
+    if (mounted) setState(() => _charge = true);
+  }
+
+  String _dateCourte(DateTime date) =>
+      '${date.day}/${date.month}/${date.year}';
+
+  void _viderFormulaireMot() {
+    _mot.clear();
+    _langueMot = 'Grec';
+    _translitterationMot.clear();
+    _ecritureMot.clear();
+    _definitionMot.clear();
+    _referenceMot.clear();
+    _strongMot.clear();
+    _livreMot.clear();
+    _motEnCours = null;
+  }
+
+  void _viderFormulairePerso() {
+    _nomPerso.clear();
+    _periodePerso.clear();
+    _livrePerso.clear();
+    _resumePerso.clear();
+    _leconPerso.clear();
+    _referencePerso.clear();
+    _ancienPerso = true;
+    _femmePerso = false;
+    _persoEnCours = null;
+    _detailPersoEnCours = null;
+  }
+
+  Future<void> _enregistrerMot() async {
+    if (_mot.text.trim().isEmpty ||
+        _definitionMot.text.trim().isEmpty) {
+      _message(context, tr('Indiquez le mot et sa définition.'));
+      return;
+    }
+    final id = _motEnCours;
+    final ok = id == null
+        ? await widget.service.publierMotDictionnaire(
+            mot: _mot.text.trim(),
+            langueOrigine: _langueMot,
+            translitteration: _translitterationMot.text.trim(),
+            ecritureOriginale: _ecritureMot.text.trim(),
+            definition: _definitionMot.text.trim(),
+            reference: _referenceMot.text.trim(),
+            strong: _strongMot.text.trim(),
+            livre: _livreMot.text.trim(),
+          )
+        : await widget.service.modifierMotDictionnaire(
+            id,
+            mot: _mot.text.trim(),
+            langueOrigine: _langueMot,
+            translitteration: _translitterationMot.text.trim(),
+            ecritureOriginale: _ecritureMot.text.trim(),
+            definition: _definitionMot.text.trim(),
+            reference: _referenceMot.text.trim(),
+            strong: _strongMot.text.trim(),
+            livre: _livreMot.text.trim(),
+          );
+    if (!mounted) return;
+    _message(
+      context,
+      ok
+          ? tr('Mot enregistré sur le serveur.')
+          : tr('Enregistrement impossible.'),
+    );
+    if (ok) setState(_viderFormulaireMot);
+  }
+
+  Future<void> _enregistrerPerso() async {
+    if (_nomPerso.text.trim().isEmpty ||
+        _resumePerso.text.trim().isEmpty) {
+      _message(context, tr('Indiquez le nom et le résumé d’étude.'));
+      return;
+    }
+    final id = _persoEnCours;
+    final ok = id == null
+        ? await widget.service.publierPersonnageBiblique(
+            nom: _nomPerso.text.trim(),
+            periode: _periodePerso.text.trim(),
+            livrePrincipal: _livrePerso.text.trim(),
+            resume: _resumePerso.text.trim(),
+            lecon: _leconPerso.text.trim(),
+            reference: _referencePerso.text.trim(),
+            ancienTestament: _ancienPerso,
+            femme: _femmePerso,
+          )
+        : await widget.service.modifierPersonnageBiblique(
+            id,
+            nom: _nomPerso.text.trim(),
+            periode: _periodePerso.text.trim(),
+            livrePrincipal: _livrePerso.text.trim(),
+            resume: _resumePerso.text.trim(),
+            lecon: _leconPerso.text.trim(),
+            detail: _detailPersoEnCours,
+            reference: _referencePerso.text.trim(),
+            ancienTestament: _ancienPerso,
+            femme: _femmePerso,
+          );
+    if (!mounted) return;
+    _message(
+      context,
+      ok
+          ? tr('Personnage enregistré sur le serveur.')
+          : tr('Enregistrement impossible.'),
+    );
+    if (ok) setState(_viderFormulairePerso);
+  }
+
+  void _chargerMot(MotDictionnaire mot) {
+    setState(() {
+      _mot.text = mot.mot;
+      _langueMot = mot.langueOrigine.isEmpty ? 'Grec' : mot.langueOrigine;
+      _translitterationMot.text = mot.translitteration;
+      _ecritureMot.text = mot.ecritureOriginale;
+      _definitionMot.text = mot.definition;
+      _referenceMot.text = mot.reference;
+      _strongMot.text = mot.strong;
+      _livreMot.text = mot.livre;
+      _motEnCours = mot.id;
+    });
+  }
+
+  void _chargerPerso(PersonnageBiblique personnage) {
+    setState(() {
+      _nomPerso.text = personnage.nom;
+      _periodePerso.text = personnage.periode;
+      _livrePerso.text = personnage.livrePrincipal;
+      _resumePerso.text = personnage.resume;
+      _leconPerso.text = personnage.lecon;
+      _referencePerso.text = personnage.reference;
+      _ancienPerso = personnage.ancienTestament;
+      _femmePerso = personnage.femme;
+      _persoEnCours = personnage.id;
+      _detailPersoEnCours = personnage.detail;
+    });
+  }
+
+  Future<void> _supprimerMot(MotDictionnaire mot) async {
+    final ok = await _confirmer(
+      context,
+      tr('Retirer ce mot'),
+      '« ${mot.mot} » ne sera plus visible.',
+    );
+    if (!ok) return;
+    final supprime =
+        await widget.service.supprimerMotDictionnaire(mot.id);
+    if (!mounted) return;
+    _message(
+      context,
+      supprime ? tr('Mot retiré.') : tr('Suppression impossible.'),
+    );
+    if (supprime) setState(() {});
+  }
+
+  Future<void> _supprimerPerso(PersonnageBiblique personnage) async {
+    final ok = await _confirmer(
+      context,
+      tr('Retirer ce personnage'),
+      '« ${personnage.nom} » ne sera plus visible.',
+    );
+    if (!ok) return;
+    final supprime = await widget.service
+        .supprimerPersonnageBiblique(personnage.id);
+    if (!mounted) return;
+    _message(
+      context,
+      supprime
+          ? tr('Personnage retiré.')
+          : tr('Suppression impossible.'),
+    );
+    if (supprime) setState(() {});
+  }
+
+  Widget _champAdmin(
+    TextEditingController controleur,
+    String libelle, {
+    int lignes = 1,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextField(
+        controller: controleur,
+        maxLines: lignes,
+        decoration: InputDecoration(
+          labelText: libelle,
+          border: const OutlineInputBorder(),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mots = widget.service.dictionnaireMots;
+    final personnages = widget.service.dictionnairePersonnages;
+    final enEchec = widget.service.erreurDictionnaire;
+    return PageAdmin(
+      titre: tr('Dictionnaire et personnages'),
+      enfant: !_charge
+          ? const Center(child: CircularProgressIndicator())
+          : enEchec
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          tr('Le contenu ne peut pas être chargé pour le moment.'),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton(
+                          onPressed: _charger,
+                          child: Text(tr('Réessayer')),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : ListView(
+                  padding: EdgeInsets.fromLTRB(
+                      20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
+                  children: [
+                    _TitreSectionMaquette(
+                        tr('Ajouter un mot au dictionnaire')),
+                    Text(
+                      tr('Le mot est enregistré sur le serveur. Il devient visible chez les membres après synchronisation.'),
+                      style: TextStyle(
+                          color: CouleursTheme.doux(context)),
+                    ),
+                    const SizedBox(height: 12),
+                    _champAdmin(_mot, tr('Mot')),
+                    DropdownButtonFormField<String>(
+                      value: _langueMot,
+                      decoration: InputDecoration(
+                        labelText: tr('Langue d’origine'),
+                        border: const OutlineInputBorder(),
+                      ),
+                      items: [
+                        for (final langue in [
+                          'Grec',
+                          'Hébreu',
+                          'Araméen',
+                          'Latin',
+                        ])
+                          DropdownMenuItem(
+                              value: langue, child: Text(langue)),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) setState(() => _langueMot = v);
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    _champAdmin(
+                        _translitterationMot, tr('Translittération')),
+                    _champAdmin(_ecritureMot, tr('Écriture originale')),
+                    _champAdmin(_definitionMot, tr('Définition'),
+                        lignes: 3),
+                    _champAdmin(_referenceMot, tr('Référence biblique')),
+                    _champAdmin(_strongMot, tr('Numéro Strong')),
+                    _champAdmin(_livreMot, tr('Livre')),
+                    FilledButton(
+                      onPressed: _enregistrerMot,
+                      child: Text(_motEnCours == null
+                          ? tr('Enregistrer sur le serveur')
+                          : tr('Enregistrer la modification')),
+                    ),
+                    if (_motEnCours != null)
+                      TextButton(
+                        onPressed: () =>
+                            setState(_viderFormulaireMot),
+                        child: Text(tr('Annuler la modification')),
+                      ),
+                    _TitreSectionMaquette(
+                        tr('Ajouter un personnage biblique')),
+                    Text(
+                      tr('La fiche d’étude est enregistrée sur le serveur. Elle devient visible chez les membres après synchronisation.'),
+                      style: TextStyle(
+                          color: CouleursTheme.doux(context)),
+                    ),
+                    const SizedBox(height: 12),
+                    _champAdmin(_nomPerso, tr('Nom')),
+                    _champAdmin(_periodePerso, tr('Période')),
+                    _champAdmin(_livrePerso, tr('Livre principal')),
+                    _champAdmin(_resumePerso, tr('Résumé d’étude'),
+                        lignes: 3),
+                    _champAdmin(_leconPerso, tr('Leçon principale')),
+                    _champAdmin(_referencePerso, tr('Référence')),
+                    SwitchListTile(
+                      title: Text(tr('Ancien Testament')),
+                      value: _ancienPerso,
+                      onChanged: (v) =>
+                          setState(() => _ancienPerso = v),
+                    ),
+                    SwitchListTile(
+                      title: Text(tr('Femme')),
+                      value: _femmePerso,
+                      onChanged: (v) =>
+                          setState(() => _femmePerso = v),
+                    ),
+                    FilledButton(
+                      onPressed: _enregistrerPerso,
+                      child: Text(_persoEnCours == null
+                          ? tr('Enregistrer sur le serveur')
+                          : tr('Enregistrer la modification')),
+                    ),
+                    if (_persoEnCours != null)
+                      TextButton(
+                        onPressed: () =>
+                            setState(_viderFormulairePerso),
+                        child: Text(tr('Annuler la modification')),
+                      ),
+                    _TitreSectionMaquette(tr('Contenu sur le serveur')),
+                    Text(
+                      tr('Les entrées sont publiées aussitôt. Les membres les reçoivent à leur prochaine synchronisation.'),
+                      style: TextStyle(
+                          color: CouleursTheme.doux(context)),
+                    ),
+                    const SizedBox(height: 12),
+                    if (mots.isEmpty && personnages.isEmpty)
+                      _CarteVide(tr('Aucun contenu pour le moment.'))
+                    else ...[
+                      if (mots.isNotEmpty) ...[
+                        _TitreSectionMaquette(
+                            '${tr('Dictionnaire')} (${mots.length})'),
+                        for (final mot in mots)
+                          _Ligne(
+                            titre: mot.mot,
+                            sousTitre:
+                                '${mot.langueOrigine} • ${mot.reference} • ${_dateCourte(mot.creeLe.toLocal())}',
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: const Icon(Icons.edit_outlined),
+                                  onPressed: () => _chargerMot(mot),
+                                ),
+                                IconButton(
+                                  icon:
+                                      const Icon(Icons.delete_outlined),
+                                  onPressed: () => _supprimerMot(mot),
+                                ),
+                              ],
+                            ),
+                            onTap: () => _chargerMot(mot),
+                          ),
+                      ],
+                      if (personnages.isNotEmpty) ...[
+                        _TitreSectionMaquette(
+                            '${tr('Personnages')} (${personnages.length})'),
+                        for (final personnage in personnages)
+                          _Ligne(
+                            titre: personnage.nom,
+                            sousTitre:
+                                '${personnage.livrePrincipal} • ${_dateCourte(personnage.creeLe.toLocal())}',
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: const Icon(Icons.edit_outlined),
+                                  onPressed: () =>
+                                      _chargerPerso(personnage),
+                                ),
+                                IconButton(
+                                  icon:
+                                      const Icon(Icons.delete_outlined),
+                                  onPressed: () =>
+                                      _supprimerPerso(personnage),
+                                ),
+                              ],
+                            ),
+                            onTap: () => _chargerPerso(personnage),
+                          ),
+                      ],
+                    ],
+                  ],
+                ),
     );
   }
 }

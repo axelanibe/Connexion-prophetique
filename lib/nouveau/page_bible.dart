@@ -21,8 +21,10 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../api.dart';
 import '../audio.dart';
 import '../bible.dart';
+import '../dictionary.dart';
 import '../i18n.dart';
 import '../littre.dart';
 import '../parcours_bible.dart';
@@ -82,7 +84,6 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   List<BibleBook> _livres = const [];
   List<BibleHit> _resultats = const [];
   List<BibleVerseRef> _favoris = const [];
-  List<LittreEntry> _definitions = const [];
   Set<int> _joursLus = {};
   Set<int> _surlignes = {};
   bool _favoriSelectionne = false;
@@ -114,7 +115,17 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   bool _telechargeChapitre = false;
   bool _telechargementEnCours = false;
   String? _version;
-  bool _dictionnaireCherche = false;
+  // Dictionnaire et personnages servis par le serveur, 9 déc.
+  // 2026, maquette validée : synchronisation, onglets,
+  // recherche, badge Nouveau. Repli local : les constantes,
+  // jamais un texte inventé.
+  List<MotDictionnaire> _motsDictionnaire = const [];
+  List<PersonnageBiblique> _personnagesDictionnaire = const [];
+  bool _dictCharge = false;
+  bool _dictSynchroEnCours = false;
+  DateTime? _dictDerniereSynchro;
+  DateTime? _dictSynchroPrecedente;
+  String _dictOnglet = 'mots';
   double _tailleTexte = 16;
   final _rechercheCtrl = TextEditingController();
   final _dictCtrl = TextEditingController();
@@ -937,13 +948,71 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
     );
   }
 
-  Future<void> _chercherDictionnaire(String mot) async {
-    final entrees = await _svc.definir(mot);
-    if (!mounted) return;
-    setState(() {
-      _definitions = entrees;
-      _dictionnaireCherche = true;
-    });
+  /// Mots affichés : le serveur quand il a répondu, sinon le
+  /// repli local, 48 mots essentiels et 66 mots par livre
+  /// fusionnés, mêmes règles que le seed serveur.
+  List<MotDictionnaire> get _motsDictionnaireAffiches =>
+      _motsDictionnaire.isNotEmpty
+          ? _motsDictionnaire
+          : fusionnerMotsDictionnaire(kBibleDictionary, kBibleBookWords);
+
+  /// Personnages affichés : le serveur quand il a répondu,
+  /// sinon les 98 fiches locales converties, mêmes règles que
+  /// le seed serveur.
+  List<PersonnageBiblique> get _personnagesDictionnaireAffiches =>
+      _personnagesDictionnaire.isNotEmpty
+          ? _personnagesDictionnaire
+          : [
+              for (final fiche in _toutesFichesPersonnages)
+                personnageDepuisFiche(fiche),
+            ];
+
+  /// Vrai quand aucun contenu serveur n'est arrivé : la page
+  /// montre le repli local et le dit dans la barre de synchro.
+  bool get _dictRepliLocal =>
+      _motsDictionnaire.isEmpty && _personnagesDictionnaire.isEmpty;
+
+  /// Synchronisation du dictionnaire, maquette validée : à la
+  /// première ouverture de la vue et par le bouton
+  /// Synchroniser. Hors ligne, la copie locale ou le repli
+  /// local reste affiché, sans erreur bloquante.
+  Future<void> _chargerDictionnaireServeur({bool forcer = false}) async {
+    if (_dictSynchroEnCours) return;
+    if (_dictCharge && !forcer) return;
+    _dictCharge = true;
+    setState(() => _dictSynchroEnCours = true);
+    try {
+      final (mots, personnages) = await api.synchroniserDictionnaire();
+      if (!mounted) return;
+      final derniere = await api.derniereSynchroDictionnaire();
+      final precedente = await api.synchroPrecedenteDictionnaire();
+      setState(() {
+        _motsDictionnaire = mots;
+        _personnagesDictionnaire = personnages;
+        _dictDerniereSynchro = derniere;
+        _dictSynchroPrecedente = precedente;
+      });
+    } catch (_) {
+      try {
+        final mots = await api.fetchDictionnaireMots();
+        final personnages = await api.fetchPersonnagesBibliques();
+        if (!mounted) return;
+        setState(() {
+          _motsDictionnaire = mots;
+          _personnagesDictionnaire = personnages;
+        });
+      } catch (_) {}
+    } finally {
+      if (mounted) setState(() => _dictSynchroEnCours = false);
+    }
+  }
+
+  String _heureCourte(DateTime? date) {
+    if (date == null) return '';
+    final locale = date.toLocal();
+    final heures = locale.hour.toString().padLeft(2, '0');
+    final minutes = locale.minute.toString().padLeft(2, '0');
+    return '$heures:$minutes';
   }
 
   Future<void> _chargerFavoris() async {
@@ -1076,7 +1145,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                   onOuvrir: null),
             1 => _tuileGrille(
                   LucideIcons.bookOpen, tr('Dictionnaire'), _Vue.dictionnaire,
-                  onOuvrir: null),
+                  onOuvrir: () => _chargerDictionnaireServeur()),
             2 => _tuileGrille(LucideIcons.sparkle, tr('Favoris'), _Vue.favoris,
                   pastille: _favoris.length,
                   onOuvrir: () => _chargerFavoris()),
@@ -2026,67 +2095,730 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
     );
   }
 
+  // ---------- Dictionnaire et personnages servis par le
+  // serveur, 9 déc. 2026, maquette validée : barre de
+  // synchronisation, trois étapes, recherche, onglets avec
+  // compteurs, cartes avec badge Nouveau, fiches de détail.
+  // La recherche Littré reste accessible depuis un verset,
+  // par _ouvrirDictionnaireMot, sans nouvel écran.
   Widget _dictionnaire() {
+    final mots = _motsDictionnaireAffiches;
+    final personnages = _personnagesDictionnaireAffiches;
+    final surMots = _dictOnglet == 'mots';
+    final recherche = _dictCtrl.text.trim();
+    final motsFiltres = rechercherMotsDictionnaire(mots, recherche);
+    final personnagesFiltres =
+        rechercherPersonnagesBibliques(personnages, recherche);
+    final affiches = surMots ? motsFiltres : personnagesFiltres;
+    final synchro = _dictDerniereSynchro;
+    final titreSynchro = _dictSynchroEnCours
+        ? tr('Synchronisation en cours…')
+        : synchro != null
+            ? tr('Synchronisé avec le serveur')
+            : tr('Hors ligne, copie locale affichée');
+    final texteSynchro = synchro != null
+        ? '${tr('Dernière synchronisation')} ${_heureCourte(synchro)}'
+        : tr('Jamais synchronisé. Le repli local est affiché.');
     return Column(
       children: [
         _entete(titre: tr('Dictionnaire'), onRetour: _retourAccueil),
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             children: [
-              Expanded(
-                child: TextField(
-                  controller: _dictCtrl,
-                  decoration: InputDecoration(
-                    hintText: tr('Rechercher un mot…'),
-                    border: OutlineInputBorder(),
-                    filled: true,
-                    fillColor: CouleursTheme.carte(context),
-                  ),
-                  onSubmitted: _chercherDictionnaire,
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: CouleursTheme.carte(context),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: CouleursTheme.ligne(context)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 11,
+                          height: 11,
+                          decoration: BoxDecoration(
+                            color: _dictRepliLocal
+                                ? const Color(0xFFB7791F)
+                                : const Color(0xFF1B7A4D),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(titreSynchro,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w800)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(texteSynchro,
+                        style: TextStyle(
+                            color: CouleursTheme.doux(context))),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${tr('Copie locale sur l’appareil')} : ${mots.length} ${tr('mots')} ${tr('et')} ${personnages.length} ${tr('personnages')}.',
+                      style: TextStyle(
+                          color: CouleursTheme.doux(context))),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: _dictSynchroEnCours
+                          ? null
+                          : () =>
+                              _chargerDictionnaireServeur(forcer: true),
+                      child: Text(tr('Synchroniser')),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 8),
-              FilledButton(
-                onPressed: () => _chercherDictionnaire(_dictCtrl.text),
-                child: Text(tr('Chercher')),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: PaletteNouvelle.bleuNuit,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tr('Comment la nouveauté arrive chez les membres'),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white)),
+                    const SizedBox(height: 8),
+                    Text(tr('1. La structure ajoute'),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: PaletteNouvelle.or)),
+                    Text(tr('Elle remplit le formulaire dans l’espace structure.'),
+                        style: const TextStyle(color: Colors.white)),
+                    const SizedBox(height: 8),
+                    Text(tr('2. Le serveur publie'),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: PaletteNouvelle.or)),
+                    Text(tr('L’entrée est publiée aussitôt.'),
+                        style: const TextStyle(color: Colors.white)),
+                    const SizedBox(height: 8),
+                    Text(tr('3. Le membre synchronise'),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: PaletteNouvelle.or)),
+                    Text(
+                        tr('L’application récupère l’entrée et la garde en copie locale.'),
+                        style: const TextStyle(color: Colors.white)),
+                  ],
+                ),
               ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _dictCtrl,
+                decoration: InputDecoration(
+                  hintText: tr('Rechercher un mot ou un personnage'),
+                  prefixIcon: Icon(LucideIcons.search,
+                      color: CouleursTheme.doux(context)),
+                  border: const OutlineInputBorder(),
+                  filled: true,
+                  fillColor: CouleursTheme.carte(context),
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: ChoiceChip(
+                      label: Text(
+                          '${tr('Dictionnaire')} (${mots.length})'),
+                      selected: surMots,
+                      onSelected: (_) =>
+                          setState(() => _dictOnglet = 'mots'),
+                      selectedColor: PaletteNouvelle.bleuNuit,
+                      labelStyle: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: surMots
+                            ? Colors.white
+                            : CouleursTheme.encre(context),
+                      ),
+                      backgroundColor: CouleursTheme.carte(context),
+                      side: BorderSide(
+                          color: CouleursTheme.ligne(context)),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ChoiceChip(
+                      label: Text(
+                          '${tr('Personnages')} (${personnages.length})'),
+                      selected: !surMots,
+                      onSelected: (_) =>
+                          setState(() => _dictOnglet = 'personnages'),
+                      selectedColor: PaletteNouvelle.bleuNuit,
+                      labelStyle: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: !surMots
+                            ? Colors.white
+                            : CouleursTheme.encre(context),
+                      ),
+                      backgroundColor: CouleursTheme.carte(context),
+                      side: BorderSide(
+                          color: CouleursTheme.ligne(context)),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (affiches.isEmpty)
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(tr(
+                        'Aucun résultat pour cette recherche. Essaie un autre mot.')),
+                  ),
+                )
+              else if (surMots)
+                for (final mot in motsFiltres)
+                  _carteMotDictionnaire(mot)
+              else
+                for (final personnage in personnagesFiltres)
+                  _cartePersonnageServeur(personnage),
             ],
           ),
         ),
-        Expanded(
-          child: _dictionnaireCherche && _definitions.isEmpty
-              ? Center(
-                  child: Text(tr('Aucune entrée trouvée pour ce mot.')),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  itemCount: _definitions.length,
-                  itemBuilder: (context, i) {
-                    final e = _definitions[i];
-                    return Card(
-                      color: CouleursTheme.carte(context),
-                      child: ListTile(
-                        title: Text(e.word,
-                            style:
-                                const TextStyle(fontWeight: FontWeight.w800)),
-                        subtitle: Column(
+      ],
+    );
+  }
+
+  Widget _pastilleNouveau() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(
+        color: PaletteNouvelle.or,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(tr('Nouveau'),
+          style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              color: PaletteNouvelle.bleuNuit)),
+    );
+  }
+
+  Widget _carteMotDictionnaire(MotDictionnaire mot) {
+    final nouveau =
+        estEntreeNouvelle(mot.creeLe, _dictSynchroPrecedente);
+    return Card(
+      color: CouleursTheme.carte(context),
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        title: Row(
+          children: [
+            Expanded(
+              child: Text(mot.mot,
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
+            ),
+            if (nouveau) _pastilleNouveau(),
+          ],
+        ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (mot.translitteration.isNotEmpty ||
+                mot.langueOrigine.isNotEmpty)
+              Text(
+                [
+                  if (mot.translitteration.isNotEmpty)
+                    mot.translitteration,
+                  if (mot.langueOrigine.isNotEmpty) mot.langueOrigine,
+                  if (mot.strong.isNotEmpty) mot.strong,
+                ].join(' • '),
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: CouleursTheme.orTexte(context)),
+              ),
+            Text(mot.definition,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: CouleursTheme.doux(context))),
+            if (mot.reference.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(mot.reference,
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: CouleursTheme.encre(context))),
+              ),
+          ],
+        ),
+        trailing: Icon(LucideIcons.chevronRight,
+            color: CouleursTheme.doux(context)),
+        onTap: () => _ouvrirFicheMot(mot),
+      ),
+    );
+  }
+
+  Widget _cartePersonnageServeur(PersonnageBiblique personnage) {
+    final nouveau =
+        estEntreeNouvelle(personnage.creeLe, _dictSynchroPrecedente);
+    return Card(
+      color: CouleursTheme.carte(context),
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: PaletteNouvelle.bleuNuit,
+          foregroundColor: PaletteNouvelle.or,
+          child: Text(personnage.nom.isEmpty ? '' : personnage.nom[0],
+              style: const TextStyle(fontWeight: FontWeight.w800)),
+        ),
+        title: Row(
+          children: [
+            Expanded(
+              child: Text(personnage.nom,
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
+            ),
+            if (nouveau) _pastilleNouveau(),
+          ],
+        ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              [
+                if (personnage.livrePrincipal.isNotEmpty)
+                  personnage.livrePrincipal,
+                if (personnage.periode.isNotEmpty) personnage.periode,
+              ].join(' • '),
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: CouleursTheme.orTexte(context)),
+            ),
+            Text(personnage.resume,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: CouleursTheme.doux(context))),
+          ],
+        ),
+        trailing: Icon(LucideIcons.chevronRight,
+            color: CouleursTheme.doux(context)),
+        onTap: () => _ouvrirFichePersonnageServeur(personnage),
+      ),
+    );
+  }
+
+  /// Fiche de détail d'un mot, en feuille plafonnée : définition,
+  /// étude du mot, référence biblique, comme la maquette.
+  Future<void> _ouvrirFicheMot(MotDictionnaire mot) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: CouleursTheme.fond(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => FractionallySizedBox(
+        heightFactor: 0.92,
+        child: Column(
+          children: [
+            Container(
+              width: 44,
+              height: 5,
+              margin: const EdgeInsets.only(top: 10),
+              decoration: BoxDecoration(
+                color: CouleursTheme.ligne(ctx),
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 12, 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(mot.mot,
+                            style: TextStyle(
+                                fontSize: 26,
+                                fontWeight: FontWeight.w800,
+                                color: CouleursTheme.encre(ctx))),
+                        if (mot.translitteration.isNotEmpty ||
+                            mot.langueOrigine.isNotEmpty)
+                          Text(
+                            [
+                              if (mot.translitteration.isNotEmpty)
+                                mot.translitteration,
+                              if (mot.langueOrigine.isNotEmpty)
+                                '${tr('Origine')} : ${mot.langueOrigine}',
+                            ].join(' • '),
+                            style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: CouleursTheme.orTexte(ctx)),
+                          ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: Icon(Icons.close,
+                        color: CouleursTheme.encre(ctx)),
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 36),
+                children: [
+                  _blocFiche(ctx, tr('Définition'), [
+                    Text(mot.definition,
+                        style:
+                            TextStyle(color: CouleursTheme.doux(ctx))),
+                  ]),
+                  _blocFiche(ctx, tr('Étude du mot'), [
+                    if (mot.ecritureOriginale.isNotEmpty)
+                      Text(mot.ecritureOriginale,
+                          style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              color: CouleursTheme.encre(ctx))),
+                    if (mot.strong.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text('Strong ${mot.strong}',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: CouleursTheme.orTexte(ctx))),
+                      ),
+                    if (mot.livre.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text('${tr('Livre')} : ${mot.livre}',
+                            style: TextStyle(
+                                color: CouleursTheme.doux(ctx))),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(mot.definition,
+                          style: TextStyle(
+                              color: CouleursTheme.doux(ctx))),
+                    ),
+                  ]),
+                  if (mot.reference.isNotEmpty)
+                    _blocFiche(ctx, tr('Référence biblique'), [
+                      Text(mot.reference,
+                          style: TextStyle(
+                              color: CouleursTheme.doux(ctx))),
+                    ]),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _paragrapheCarte(
+      BuildContext ctx, Map<String, dynamic> bloc) {
+    final titre = (bloc['titre'] ?? '').toString();
+    final texte = (bloc['texte'] ?? '').toString();
+    final reference = (bloc['reference'] ?? '').toString();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (titre.isNotEmpty)
+            Text(titre,
+                style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: CouleursTheme.encre(ctx))),
+          Text(texte,
+              style: TextStyle(color: CouleursTheme.doux(ctx))),
+          if (reference.isNotEmpty) _referenceTexte(ctx, reference),
+        ],
+      ),
+    );
+  }
+
+  /// Fiche de détail d'un personnage servi par le serveur :
+  /// résumé, fiche d'étude, leçon, où le retrouver, comme
+  /// la maquette. Les rubriques vides sont masquées.
+  Future<void> _ouvrirFichePersonnageServeur(
+      PersonnageBiblique personnage) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: CouleursTheme.fond(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => FractionallySizedBox(
+        heightFactor: 0.92,
+        child: Column(
+          children: [
+            Container(
+              width: 44,
+              height: 5,
+              margin: const EdgeInsets.only(top: 10),
+              decoration: BoxDecoration(
+                color: CouleursTheme.ligne(ctx),
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 12, 4),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 30,
+                    backgroundColor: PaletteNouvelle.bleuNuit,
+                    foregroundColor: PaletteNouvelle.or,
+                    child: Text(
+                        personnage.nom.isEmpty
+                            ? ''
+                            : personnage.nom[0],
+                        style: const TextStyle(
+                            fontSize: 26, fontWeight: FontWeight.w800)),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(personnage.nom,
+                            style: TextStyle(
+                                fontSize: 26,
+                                fontWeight: FontWeight.w800,
+                                color: CouleursTheme.encre(ctx))),
+                        Text(
+                          [
+                            if (personnage.periode.isNotEmpty)
+                              personnage.periode,
+                            if (personnage.livrePrincipal.isNotEmpty)
+                              '${tr('Livre principal')} : ${personnage.livrePrincipal}',
+                          ].join(' • '),
+                          style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: CouleursTheme.orTexte(ctx)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: Icon(Icons.close,
+                        color: CouleursTheme.encre(ctx)),
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 36),
+                children: [
+                  _blocFiche(ctx, tr('Résumé'), [
+                    Text(personnage.resume,
+                        style:
+                            TextStyle(color: CouleursTheme.doux(ctx))),
+                  ]),
+                  if (personnage.significationNom.isNotEmpty ||
+                      personnage.reperes.isNotEmpty)
+                    _blocFiche(ctx, tr('Son nom'), [
+                      if (personnage.significationNom.isNotEmpty)
+                        Text(personnage.significationNom,
+                            style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: CouleursTheme.encre(ctx))),
+                      for (final repere in personnage.reperes
+                          .where((r) =>
+                              (r['titre'] ?? '').toString() !=
+                              'Son nom'))
+                        _paragrapheCarte(ctx, repere),
+                    ]),
+                  if (personnage.histoire.isNotEmpty)
+                    _blocFiche(ctx, tr('L’histoire en détail'), [
+                      for (var i = 0;
+                          i < personnage.histoire.length;
+                          i++) ...[
+                        Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            if (e.nature.isNotEmpty) Text(e.nature),
-                            for (final d in e.definitions)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: Text(d),
-                              ),
+                            CircleAvatar(
+                              radius: 14,
+                              backgroundColor:
+                                  CouleursTheme.fondDoux(ctx),
+                              child: Text('${i + 1}',
+                                  style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                      color:
+                                          CouleursTheme.orTexte(ctx))),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _paragrapheCarte(
+                                  ctx, personnage.histoire[i]),
+                            ),
                           ],
                         ),
+                        if (i < personnage.histoire.length - 1)
+                          const SizedBox(height: 12),
+                      ],
+                    ]),
+                  if (personnage.retient.isNotEmpty)
+                    _blocFiche(
+                      ctx,
+                      personnage.titreRetient.isNotEmpty
+                          ? personnage.titreRetient
+                          : tr('Ce que le récit retient'),
+                      [
+                        for (final bloc in personnage.retient)
+                          _paragrapheCarte(ctx, bloc),
+                      ],
+                      fondDore: true,
+                    ),
+                  if (personnage.lecons.isNotEmpty)
+                    _blocFiche(
+                      ctx,
+                      '${personnage.lecons.length} ${tr('leçons')}',
+                      [
+                        for (var i = 0;
+                            i < personnage.lecons.length;
+                            i++)
+                          Padding(
+                            padding:
+                                const EdgeInsets.only(bottom: 8),
+                            child: Row(
+                              crossAxisAlignment:
+                                  CrossAxisAlignment.start,
+                              children: [
+                                Text('${i + 1}. ',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        color: CouleursTheme.orTexte(
+                                            ctx))),
+                                Expanded(
+                                    child: _paragrapheCarte(
+                                        ctx,
+                                        personnage.lecons[i])),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  if (personnage.questions.isNotEmpty)
+                    _blocFiche(ctx, tr('Questions pour réfléchir'), [
+                      for (final question in personnage.questions)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text('•  $question',
+                              style: TextStyle(
+                                  color: CouleursTheme.doux(ctx))),
+                        ),
+                    ]),
+                  if (personnage.planLecture.isNotEmpty)
+                    _blocFiche(
+                        ctx, tr('Plan de lecture, 7 jours'), [
+                      for (final jour in personnage.planLecture)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 64,
+                                child: Text(
+                                    '${tr('Jour')} ${jour['jour'] ?? ''}',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        color: CouleursTheme.encre(
+                                            ctx))),
+                              ),
+                              Expanded(
+                                child: Text(
+                                    (jour['texte'] ?? '').toString(),
+                                    style: TextStyle(
+                                        color: CouleursTheme.doux(
+                                            ctx))),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ]),
+                  if (personnage.verset.isNotEmpty)
+                    Container(
+                      margin: const EdgeInsets.only(top: 12),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: PaletteNouvelle.bleuNuit,
+                        borderRadius: BorderRadius.circular(16),
                       ),
-                    );
-                  },
-                ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(tr('Verset à mémoriser'),
+                              style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  color: PaletteNouvelle.or)),
+                          const SizedBox(height: 8),
+                          Text('« ${personnage.verset} »',
+                              style: const TextStyle(
+                                  fontSize: 19,
+                                  fontStyle: FontStyle.italic,
+                                  height: 1.45,
+                                  color: Colors.white)),
+                          const SizedBox(height: 8),
+                          Text(personnage.referenceVerset,
+                              style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: PaletteNouvelle.or)),
+                        ],
+                      ),
+                    ),
+                  if (personnage.lecon.isNotEmpty)
+                    _blocFiche(ctx, tr('Leçon principale'), [
+                      Text(personnage.lecon,
+                          style: TextStyle(
+                              color: CouleursTheme.doux(ctx))),
+                    ]),
+                  if (personnage.livrePrincipal.isNotEmpty ||
+                      personnage.reference.isNotEmpty)
+                    _blocFiche(ctx, tr('Où le retrouver'), [
+                      Text(
+                        [
+                          if (personnage.livrePrincipal.isNotEmpty)
+                            personnage.livrePrincipal,
+                          if (personnage.reference.isNotEmpty)
+                            personnage.reference,
+                        ].join(' • '),
+                        style:
+                            TextStyle(color: CouleursTheme.doux(ctx)),
+                      ),
+                    ]),
+                  if (personnage.priere.isNotEmpty)
+                    _blocFiche(ctx, tr('Prière courte'), [
+                      Text(personnage.priere,
+                          style: TextStyle(
+                              color: CouleursTheme.doux(ctx))),
+                    ]),
+                ],
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 

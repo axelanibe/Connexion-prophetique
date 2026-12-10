@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api.dart';
+import 'modeles_bible.dart';
 import 'modeles_t14.dart';
 import 'modeles_t18.dart';
 import 'modeles_t9.dart';
@@ -284,6 +285,62 @@ abstract class ServiceT18 {
   /// Octets de l'annexe d'un document, null en cas d'échec.
   Future<List<int>?> telechargerDocumentAnnexe(String id);
   Future<bool> supprimerDocument(String id);
+
+  /// Dictionnaire et personnages bibliques, 9 déc. 2026,
+  /// maquette validée : contenu servi par le serveur, deux
+  /// formulaires dans l'Espace structure, liste du contenu
+  /// serveur avec dates. Publication immédiate, pas d'état
+  /// En attente.
+  List<MotDictionnaire> get dictionnaireMots;
+  List<PersonnageBiblique> get dictionnairePersonnages;
+  Future<void> chargerDictionnaireAdmin();
+  bool get erreurDictionnaire;
+  Future<bool> publierMotDictionnaire({
+    required String mot,
+    required String langueOrigine,
+    String? translitteration,
+    String? ecritureOriginale,
+    required String definition,
+    String? reference,
+    String? strong,
+    String? livre,
+  });
+  Future<bool> modifierMotDictionnaire(
+    String id, {
+    required String mot,
+    required String langueOrigine,
+    String? translitteration,
+    String? ecritureOriginale,
+    required String definition,
+    String? reference,
+    String? strong,
+    String? livre,
+  });
+  Future<bool> supprimerMotDictionnaire(String id);
+  Future<bool> publierPersonnageBiblique({
+    required String nom,
+    String? periode,
+    String? livrePrincipal,
+    required String resume,
+    String? lecon,
+    Map<String, dynamic>? detail,
+    String? reference,
+    bool? ancienTestament,
+    bool? femme,
+  });
+  Future<bool> modifierPersonnageBiblique(
+    String id, {
+    required String nom,
+    String? periode,
+    String? livrePrincipal,
+    required String resume,
+    String? lecon,
+    Map<String, dynamic>? detail,
+    String? reference,
+    bool? ancienTestament,
+    bool? femme,
+  });
+  Future<bool> supprimerPersonnageBiblique(String id);
 
   /// Téléversement d'un document (PDF, Word, Excel, PowerPoint),
   /// renvoie l'identifiant du fichier, null en cas d'échec.
@@ -1403,6 +1460,175 @@ class ServiceT18Reel implements ServiceT18 {
     try {
       await _api.deleteDocument(id);
       await chargerDocuments();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Dictionnaire et personnages bibliques, 9 déc. 2026.
+  @override
+  List<MotDictionnaire> dictionnaireMots = const [];
+
+  @override
+  List<PersonnageBiblique> dictionnairePersonnages = const [];
+
+  @override
+  bool erreurDictionnaire = false;
+
+  @override
+  Future<void> chargerDictionnaireAdmin() async {
+    try {
+      dictionnaireMots = await _api.fetchDictionnaireMots();
+      dictionnairePersonnages = await _api.fetchPersonnagesBibliques();
+      erreurDictionnaire = false;
+    } catch (_) {
+      dictionnaireMots = const [];
+      dictionnairePersonnages = const [];
+      erreurDictionnaire = true;
+    }
+  }
+
+  @override
+  Future<bool> publierMotDictionnaire({
+    required String mot,
+    required String langueOrigine,
+    String? translitteration,
+    String? ecritureOriginale,
+    required String definition,
+    String? reference,
+    String? strong,
+    String? livre,
+  }) async {
+    try {
+      await _api.publierMotDictionnaire(
+        mot: mot,
+        langueOrigine: langueOrigine,
+        translitteration: translitteration,
+        ecritureOriginale: ecritureOriginale,
+        definition: definition,
+        reference: reference,
+        strong: strong,
+        livre: livre,
+      );
+      await chargerDictionnaireAdmin();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> modifierMotDictionnaire(
+    String id, {
+    required String mot,
+    required String langueOrigine,
+    String? translitteration,
+    String? ecritureOriginale,
+    required String definition,
+    String? reference,
+    String? strong,
+    String? livre,
+  }) async {
+    try {
+      await _api.modifierMotDictionnaire(
+        id,
+        mot: mot,
+        langueOrigine: langueOrigine,
+        translitteration: translitteration,
+        ecritureOriginale: ecritureOriginale,
+        definition: definition,
+        reference: reference,
+        strong: strong,
+        livre: livre,
+      );
+      await chargerDictionnaireAdmin();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> supprimerMotDictionnaire(String id) async {
+    try {
+      await _api.supprimerMotDictionnaire(id);
+      await chargerDictionnaireAdmin();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> publierPersonnageBiblique({
+    required String nom,
+    String? periode,
+    String? livrePrincipal,
+    required String resume,
+    String? lecon,
+    Map<String, dynamic>? detail,
+    String? reference,
+    bool? ancienTestament,
+    bool? femme,
+  }) async {
+    try {
+      await _api.publierPersonnageBiblique(
+        nom: nom,
+        periode: periode,
+        livrePrincipal: livrePrincipal,
+        resume: resume,
+        lecon: lecon,
+        detail: detail,
+        reference: reference,
+        ancienTestament: ancienTestament,
+        femme: femme,
+      );
+      await chargerDictionnaireAdmin();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> modifierPersonnageBiblique(
+    String id, {
+    required String nom,
+    String? periode,
+    String? livrePrincipal,
+    required String resume,
+    String? lecon,
+    Map<String, dynamic>? detail,
+    String? reference,
+    bool? ancienTestament,
+    bool? femme,
+  }) async {
+    try {
+      await _api.modifierPersonnageBiblique(
+        id,
+        nom: nom,
+        periode: periode,
+        livrePrincipal: livrePrincipal,
+        resume: resume,
+        lecon: lecon,
+        detail: detail,
+        reference: reference,
+        ancienTestament: ancienTestament,
+        femme: femme,
+      );
+      await chargerDictionnaireAdmin();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> supprimerPersonnageBiblique(String id) async {
+    try {
+      await _api.supprimerPersonnageBiblique(id);
+      await chargerDictionnaireAdmin();
       return true;
     } catch (_) {
       return false;
