@@ -456,11 +456,9 @@ void main() {
   testWidgets('Audio : bouton Télécharger dans la lecture des 66 livres',
       (tester) async {
     await _ouvrirBible(tester);
-    await tester.tap(find.text('Ancien Testament'));
+    await tester.tap(find.text('Chapitre'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Livre test 1'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('1'));
+    await tester.tap(find.text('Chapitre 1'));
     await tester.pumpAndSettle();
     expect(find.text('Livre test 1 1'), findsOneWidget);
     expect(find.text('Écouter'), findsOneWidget);

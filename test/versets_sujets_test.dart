@@ -290,6 +290,8 @@ void main() {
     testWidgets('verset du jour, progression sur 322 et masquage',
         (tester) async {
       await _monter(tester);
+      await tester.ensureVisible(find.text('Versets à mémoriser').first);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Versets à mémoriser').first);
       await tester.pumpAndSettle();
       expect(find.textContaining('Verset du jour'), findsOneWidget);
@@ -306,6 +308,8 @@ void main() {
     testWidgets('sujets en 9 sections, ordre alphabétique dans la section',
         (tester) async {
       await _monter(tester);
+      await tester.ensureVisible(find.text('Versets à mémoriser').first);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Versets à mémoriser').first);
       await tester.pumpAndSettle();
       await _defilerJusqua(
@@ -330,6 +334,8 @@ void main() {
     testWidgets('toucher un sujet ouvre ses versets, sans Premières lettres',
         (tester) async {
       await _monter(tester);
+      await tester.ensureVisible(find.text('Versets à mémoriser').first);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Versets à mémoriser').first);
       await tester.pumpAndSettle();
       await _defilerJusqua(tester, find.text('Amour'));
@@ -346,6 +352,8 @@ void main() {
     testWidgets('Je le connais persiste en local sur 322',
         (tester) async {
       await _monter(tester);
+      await tester.ensureVisible(find.text('Versets à mémoriser').first);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Versets à mémoriser').first);
       await tester.pumpAndSettle();
       await _defilerJusqua(tester, find.text('Amour'));
@@ -364,6 +372,8 @@ void main() {
     testWidgets('recherche par référence ne garde que le sujet',
         (tester) async {
       await _monter(tester);
+      await tester.ensureVisible(find.text('Versets à mémoriser').first);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Versets à mémoriser').first);
       await tester.pumpAndSettle();
       await tester.enterText(
@@ -384,6 +394,8 @@ void main() {
       setCurrentLang('en');
       addTearDown(() => setCurrentLang('fr'));
       await _monter(tester);
+      await tester.ensureVisible(find.text('Verses to memorize').first);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Verses to memorize').first);
       await tester.pumpAndSettle();
       expect(find.textContaining('Verse of the day'), findsOneWidget);
@@ -410,6 +422,8 @@ void main() {
         theme: ThemeData.dark(),
         home: Scaffold(body: PageBibleNouvelle(service: _FauxServiceBible())),
       ));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Versets à mémoriser').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Versets à mémoriser').first);
       await tester.pumpAndSettle();

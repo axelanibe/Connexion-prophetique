@@ -1023,19 +1023,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
           ),
         ),
         const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: _boutonOnglet(tr('Ancien Testament'), ancien == true,
-                  () => setState(() => _ongletAncien = true)),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _boutonOnglet(tr('Nouveau Testament'), ancien == false,
-                  () => setState(() => _ongletAncien = false)),
-            ),
-          ],
-        ),
+        _selecteursLecture(surAccueil: true),
         if (ancien != null) ...[
           const SizedBox(height: 16),
           for (final groupe in groupesTestament(ancien)) ...[
@@ -1107,24 +1095,6 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
           },
         ),
       ],
-    );
-  }
-
-  Widget _boutonOnglet(String titre, bool actif, VoidCallback onTap) {
-    return FilledButton(
-      onPressed: onTap,
-      style: FilledButton.styleFrom(
-        backgroundColor:
-            actif ? PaletteNouvelle.bleuNuit : CouleursTheme.carte(context),
-        foregroundColor:
-            actif ? Colors.white : CouleursTheme.encre(context),
-        side: const BorderSide(color: PaletteNouvelle.bleuNuit),
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-      child: Text(titre,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
     );
   }
 
@@ -1448,7 +1418,10 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   /// 9 déc. 2026 : deux champs côte à côte, Livre à gauche,
   /// Chapitre à droite, styles de l'application, carte et
   /// bordure bleu nuit. Hénoch garde sa lecture sans eux.
-  Widget _selecteursLecture() {
+  /// Sélecteurs Livre et Chapitre. Sur l'accueil, le choix
+  /// d'un livre reste sur place, seul le choix d'un chapitre
+  /// ouvre la lecture.
+  Widget _selecteursLecture({bool surAccueil = false}) {
     final livre = _livre ?? 0;
     final chapitre = _chapitre ?? 1;
     return Padding(
@@ -1459,7 +1432,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
             child: _boutonSelecteur(
               libelle: tr('Livre'),
               valeur: _nomLivre(livre),
-              onTap: _choisirLivre,
+              onTap: surAccueil ? _choisirLivreAccueil : _choisirLivre,
             ),
           ),
           const SizedBox(width: 12),
@@ -1467,7 +1440,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
             child: _boutonSelecteur(
               libelle: tr('Chapitre'),
               valeur: '$chapitre',
-              onTap: _choisirChapitre,
+              onTap: surAccueil ? _choisirChapitreAccueil : _choisirChapitre,
             ),
           ),
         ],
@@ -1525,10 +1498,9 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   }
 
   /// Feuille des 66 livres, dans l'ordre canonique, coche sur
-  /// le livre en cours. Choisir un livre repart au chapitre 1.
-  Future<void> _choisirLivre() async {
-    final livre = _livre ?? 0;
-    final choix = await showModalBottomSheet<int>(
+  /// le livre en cours. Renvoie le livre choisi, null si fermée.
+  Future<int?> _feuilleLivre(int livre) async {
+    return showModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => SafeArea(
@@ -1568,17 +1540,38 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
         ),
       ),
     );
+  }
+
+  /// Feuille des 66 livres, dans l'ordre canonique, coche sur
+  /// le livre en cours. Choisir un livre repart au chapitre 1.
+  Future<void> _choisirLivre() async {
+    final livre = _livre ?? 0;
+    final choix = await _feuilleLivre(livre);
     if (choix == null || choix == livre) return;
     _ouvrirLecture(choix, 1);
   }
 
+  /// Choix du livre sur l'accueil : reste sur l'accueil,
+  /// repart au chapitre 1, la liste des tuiles suit le
+  /// testament du livre choisi. Seul le choix d'un chapitre
+  /// ouvre la lecture.
+  Future<void> _choisirLivreAccueil() async {
+    final livre = _livre ?? 0;
+    final choix = await _feuilleLivre(livre);
+    if (choix == null || choix == livre) return;
+    setState(() {
+      _livre = choix;
+      _chapitre = 1;
+      _ongletAncien = choix < 39;
+    });
+  }
+
   /// Feuille des chapitres du livre en cours, coche sur le
-  /// chapitre en cours.
-  Future<void> _choisirChapitre() async {
-    final chapitre = _chapitre ?? 1;
-    final total = _totalChapitresLecture;
-    if (total <= 0) return;
-    final choix = await showModalBottomSheet<int>(
+  /// chapitre en cours. Renvoie le chapitre choisi, null si
+  /// fermée ou sans chapitre.
+  Future<int?> _feuilleChapitre(int chapitre, int total) async {
+    if (total <= 0) return null;
+    return showModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => SafeArea(
@@ -1621,9 +1614,37 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
         ),
       ),
     );
+  }
+
+  /// Feuille des chapitres du livre en cours, coche sur le
+  /// chapitre en cours.
+  Future<void> _choisirChapitre() async {
+    final chapitre = _chapitre ?? 1;
+    final total = _totalChapitresLecture;
+    final choix = await _feuilleChapitre(chapitre, total);
     if (choix == null || choix == chapitre) return;
     _allerChapitre(choix);
   }
+
+  /// Choix du chapitre sur l'accueil : ouvre la lecture pour
+  /// le livre et le chapitre choisis, même si c'est le
+  /// chapitre déjà affiché.
+  Future<void> _choisirChapitreAccueil() async {
+    final chapitre = _chapitre ?? 1;
+    final total = _totalChapitresLecture;
+    final choix = await _feuilleChapitre(chapitre, total);
+    if (choix == null) return;
+    _allerChapitre(choix);
+  }
+
+  /// Style des boutons de la vue lecture, texte clair en mode
+  /// sombre : le thème sombre met primary en bleu nuit,
+  /// illisible sur fond sombre. L'état désactivé reste atténué.
+  ButtonStyle _styleBoutonLecture() => OutlinedButton.styleFrom(
+        foregroundColor: CouleursTheme.encre(context),
+        disabledForegroundColor:
+            CouleursTheme.encre(context).withValues(alpha: 0.38),
+      );
 
   Widget _lecture() {
     final livre = _livre ?? 0;
@@ -1657,6 +1678,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
           child: Row(
             children: [
               OutlinedButton.icon(
+                style: _styleBoutonLecture(),
                 onPressed:
                     _enoch ? _basculerAudioEnoch : _basculerAudioChapitre,
                 icon:
@@ -1666,6 +1688,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
               if (_enoch) ...[
                 const SizedBox(width: 8),
                 OutlinedButton.icon(
+                  style: _styleBoutonLecture(),
                   onPressed: _basculerLangueEnoch,
                   icon: const Icon(LucideIcons.languages),
                   label: Text(_enochFr
@@ -1676,6 +1699,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
               if (!_enoch) ...[
                 const SizedBox(width: 8),
                 OutlinedButton.icon(
+                  style: _styleBoutonLecture(),
                   onPressed:
                       _telechargementEnCours ? null : _basculerTelechargement,
                   icon: Icon(_telechargeChapitre
@@ -1769,6 +1793,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
           child: Row(
             children: [
               OutlinedButton.icon(
+                style: _styleBoutonLecture(),
                 onPressed: _peutPrecedent ? _allerPrecedent : null,
                 icon: const Icon(LucideIcons.chevronLeft),
                 label: Text(tr('Précédent')),
@@ -1785,6 +1810,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                 ),
               ),
               OutlinedButton.icon(
+                style: _styleBoutonLecture(),
                 onPressed: _peutSuivant ? _allerSuivant : null,
                 icon: const Icon(LucideIcons.chevronRight),
                 label: Text(tr('Suivant')),
