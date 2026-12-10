@@ -781,7 +781,7 @@ class _LigneConversation extends StatelessWidget {
                     backgroundColor: PaletteNouvelle.or,
                     child: Text(initiales,
                         style: const TextStyle(
-                            color: Colors.white,
+                            color: PaletteNouvelle.bleuNuit,
                             fontWeight: FontWeight.w800)),
                   )
                 : AvatarPhoto(nom,
@@ -866,7 +866,7 @@ class _LigneConversation extends StatelessWidget {
                 child: Text(
                   '${conversation.nonLus}',
                   style: const TextStyle(
-                      color: Colors.white,
+                      color: PaletteNouvelle.bleuNuit,
                       fontSize: 12,
                       fontWeight: FontWeight.w800),
                 ),

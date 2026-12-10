@@ -113,19 +113,22 @@ class AnneauPriere extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        // Lot 7, diagnostic 10 déc. 2026 : 3 légendes et 2 fois
+        // 16 px, 280 px à 320 px, sans Flexible ni Wrap. Les
+        // légendes passent à la ligne si besoin.
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 16,
+          runSpacing: 4,
           children: [
             _LegendeAnneau(
               couleur: PaletteNouvelle.or,
               texte: tr('Ton créneau'),
             ),
-            const SizedBox(width: 16),
             _LegendeAnneau(
               couleur: PaletteNouvelle.acierCouvert,
               texte: tr('Couvert'),
             ),
-            const SizedBox(width: 16),
             _LegendeAnneau(
               couleur: sombre
                   ? PaletteNouvelle.anneauFondSombre
@@ -154,6 +157,7 @@ class _LegendeAnneau extends StatelessWidget {
           height: 11,
           decoration: BoxDecoration(
             color: couleur,
+            border: Border.all(color: CouleursTheme.ligne(context)),
             borderRadius: BorderRadius.circular(3),
           ),
         ),

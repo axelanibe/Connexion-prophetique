@@ -259,21 +259,24 @@ class _PageJournalState extends State<PageJournal> {
                 const SizedBox(height: 12),
                 Text(
                   tr('Nouvelle note'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
-                    color: PaletteNouvelle.bleuNuit,
+                    // Lot 5, diagnostic 10 déc. 2026 : titre
+                    // bleu nuit sur feuille sombre, 1,14 pour 1.
+                    // La feuille suit le thème de l'appelant.
+                    color: CouleursTheme.encre(ctx),
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   tr('Choisis la rubrique, la note se crée et son formulaire s’ouvre aussitôt.'),
-                  style: const TextStyle(color: Colors.black54),
+                  style: TextStyle(color: CouleursTheme.doux(ctx)),
                 ),
                 const SizedBox(height: 8),
                 for (final r in _rubriquesFeuille)
                   Card(
-                    color: Colors.white,
+                    color: CouleursTheme.carte(ctx),
                     margin: const EdgeInsets.only(bottom: 8),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -284,7 +287,7 @@ class _PageJournalState extends State<PageJournal> {
                     child: ListTile(
                       leading: Icon(
                         r.icone,
-                        color: PaletteNouvelle.bleuNuit,
+                        color: CouleursTheme.encre(ctx),
                       ),
                       title: Text(
                         tr(r.singulier),
@@ -472,10 +475,10 @@ class _PageJournalState extends State<PageJournal> {
         padding: const EdgeInsets.only(bottom: 4),
         child: Text(
           tr(texte),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w800,
-            color: Colors.black54,
+            color: CouleursTheme.doux(context),
           ),
         ),
       );
@@ -489,6 +492,7 @@ class _PageJournalState extends State<PageJournal> {
           key: ValueKey(
               '${_modificationId ?? 'nouveau'}-$cle-${_formulaireChamps[cle]}'),
           initialValue: _formulaireChamps[cle] ?? '',
+          style: TextStyle(color: CouleursTheme.encre(context)),
           maxLines: lignes,
           minLines: lignes > 1 ? lignes : 1,
           autofocus: _repriseEtape.isNotEmpty && _repriseEtape == libelle,
@@ -500,7 +504,7 @@ class _PageJournalState extends State<PageJournal> {
               : null,
           decoration: InputDecoration(
             filled: true,
-            fillColor: Colors.white,
+            fillColor: CouleursTheme.carte(context),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
             ),
@@ -526,6 +530,7 @@ class _PageJournalState extends State<PageJournal> {
         DropdownButtonFormField<String>(
           value: valeur,
           isExpanded: true,
+          style: TextStyle(color: CouleursTheme.encre(context)),
           items: options
               .map((o) => DropdownMenuItem(value: o, child: Text(tr(o))))
               .toList(),
@@ -534,7 +539,7 @@ class _PageJournalState extends State<PageJournal> {
           },
           decoration: InputDecoration(
             filled: true,
-            fillColor: Colors.white,
+            fillColor: CouleursTheme.carte(context),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
             ),
@@ -554,6 +559,7 @@ class _PageJournalState extends State<PageJournal> {
         TextFormField(
           key: ValueKey('date-${_formulaireChamps['date']}'),
           readOnly: true,
+          style: TextStyle(color: CouleursTheme.encre(context)),
           initialValue: choisie == null
               ? (_formulaireChamps['date'] ?? '')
               : _date(_formulaireChamps['date']!),
@@ -574,7 +580,7 @@ class _PageJournalState extends State<PageJournal> {
           },
           decoration: InputDecoration(
             filled: true,
-            fillColor: Colors.white,
+            fillColor: CouleursTheme.carte(context),
             suffixIcon: const Icon(Icons.calendar_today_outlined),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
@@ -611,13 +617,14 @@ class _PageJournalState extends State<PageJournal> {
         DropdownButtonFormField<String>(
           value: valeur,
           isExpanded: true,
+          style: TextStyle(color: CouleursTheme.encre(context)),
           items: options,
           onChanged: (v) {
             if (v != null) _formulaireChamps['lien'] = v;
           },
           decoration: InputDecoration(
             filled: true,
-            fillColor: Colors.white,
+            fillColor: CouleursTheme.carte(context),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
             ),
@@ -708,7 +715,7 @@ class _PageJournalState extends State<PageJournal> {
       ('messages', 'Messages'),
     ];
     return Card(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -717,10 +724,10 @@ class _PageJournalState extends State<PageJournal> {
           children: [
             Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.lock_outlined,
                   size: 20,
-                  color: PaletteNouvelle.orFonce,
+                  color: CouleursTheme.orTexte(context),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -729,7 +736,7 @@ class _PageJournalState extends State<PageJournal> {
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
-                      color: PaletteNouvelle.bleuNuit,
+                      color: CouleursTheme.encre(context),
                     ),
                   ),
                 ),
@@ -738,17 +745,18 @@ class _PageJournalState extends State<PageJournal> {
             const SizedBox(height: 4),
             Text(
               tr('Sur cet appareil seulement, rien n’est envoyé ni publié.'),
-              style: const TextStyle(color: Colors.black54),
+              style: TextStyle(color: CouleursTheme.doux(context)),
             ),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                for (var i = 0; i < tuiles.length; i++)
-                  Expanded(
+            // Lot 7, diagnostic 10 déc. 2026 : 4 tuiles en ligne,
+            // 58 px chacune à 320 px, « Orientations » coupé en
+            // « Orientat ». Deux tuiles par rangée sous 360 px.
+            LayoutBuilder(
+              builder: (context, contraintes) {
+                Widget tuile(int i, {required bool dernier}) {
+                  return Expanded(
                     child: Padding(
-                      padding: EdgeInsets.only(
-                        right: i == tuiles.length - 1 ? 0 : 8,
-                      ),
+                      padding: EdgeInsets.only(right: dernier ? 0 : 8),
                       child: InkWell(
                         onTap: () => setState(() {
                           _onglet = i;
@@ -759,8 +767,13 @@ class _PageJournalState extends State<PageJournal> {
                           padding: const EdgeInsets.symmetric(vertical: 9),
                           decoration: BoxDecoration(
                             color: _onglet == i
-                                ? const Color(0xFFFDF8EA)
-                                : Colors.white,
+                                // Lot 5, diagnostic 10 déc. 2026 :
+                                // tuile active jaune pâle fixe, texte
+                                // clair du thème dessus, 1,30 pour 1
+                                // en sombre. Fond doux du thème,
+                                // pâle en clair, sombre en sombre.
+                                ? CouleursTheme.fondDoux(context)
+                                : CouleursTheme.carte(context),
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: _onglet == i
@@ -773,19 +786,19 @@ class _PageJournalState extends State<PageJournal> {
                             children: [
                               Text(
                                 '${_magasin.count(tuiles[i].$1)}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.w800,
                                   fontSize: 18,
-                                  color: PaletteNouvelle.bleuNuit,
+                                  color: CouleursTheme.encre(context),
                                 ),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 tr(tuiles[i].$2),
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
-                                  color: Colors.black54,
+                                  color: CouleursTheme.doux(context),
                                 ),
                               ),
                             ],
@@ -793,8 +806,29 @@ class _PageJournalState extends State<PageJournal> {
                         ),
                       ),
                     ),
-                  ),
-              ],
+                  );
+                }
+
+                if (contraintes.maxWidth < 360) {
+                  return Column(
+                    children: [
+                      Row(
+                        children: [tuile(0, dernier: false), tuile(1, dernier: true)],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [tuile(2, dernier: false), tuile(3, dernier: true)],
+                      ),
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    for (var i = 0; i < tuiles.length; i++)
+                      tuile(i, dernier: i == tuiles.length - 1),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 8),
             Text(
@@ -865,7 +899,7 @@ class _PageJournalState extends State<PageJournal> {
       ].join(' · ');
       if (meta.isNotEmpty) {
         corps.add(
-          Text(meta, style: const TextStyle(color: Colors.black54)),
+          Text(meta, style: TextStyle(color: CouleursTheme.doux(context))),
         );
       }
       if ((e['theme'] ?? '').toString().isNotEmpty) {
@@ -898,7 +932,8 @@ class _PageJournalState extends State<PageJournal> {
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 '${tr('Lié à :')} $cible',
-                style: const TextStyle(color: Colors.black54, fontSize: 13),
+                style:
+                    TextStyle(color: CouleursTheme.doux(context), fontSize: 13),
               ),
             ),
           );
@@ -909,7 +944,7 @@ class _PageJournalState extends State<PageJournal> {
       onTap: () => _ouvrirFormulaire(categorie, entree: e),
       borderRadius: BorderRadius.circular(12),
       child: Card(
-        color: Colors.white,
+        color: CouleursTheme.carte(context),
         margin: const EdgeInsets.only(bottom: 8),
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -921,17 +956,18 @@ class _PageJournalState extends State<PageJournal> {
                   Expanded(
                     child: Text(
                       (e['titre'] ?? '').toString(),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
-                        color: PaletteNouvelle.bleuNuit,
+                        color: CouleursTheme.encre(context),
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Text(
                     dateLibelle,
-                    style: const TextStyle(color: Colors.black54, fontSize: 13),
+                    style: TextStyle(
+                        color: CouleursTheme.doux(context), fontSize: 13),
                   ),
                 ],
               ),
@@ -1007,11 +1043,13 @@ class _PageJournalState extends State<PageJournal> {
       children: [
         Text(
           tr('Mon journal personnel'),
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Cinzel',
             fontSize: 28,
             fontWeight: FontWeight.w700,
-            color: PaletteNouvelle.bleuNuit,
+            // Lot 5, diagnostic 10 déc. 2026 : titre bleu nuit
+            // sur fond sombre, 1,02 pour 1.
+            color: CouleursTheme.encre(context),
           ),
         ),
         const SizedBox(height: 12),
@@ -1029,10 +1067,13 @@ class _PageJournalState extends State<PageJournal> {
                     label: Text(tr(_libellesOnglets[i])),
                     selected: _onglet == i,
                     selectedColor: CouleursTheme.orIcone(context),
-                    labelStyle: TextStyle(
-                      color: _onglet == i
-                          ? Colors.white
-                          : PaletteNouvelle.bleuNuit,
+                    labelStyle: const TextStyle(
+                      // Lot 4, diagnostic 10 déc. 2026 : onglet
+                      // actif fond or et libellé blanc, 2,24 pour
+                      // 1 en sombre et 3,63 pour 1 en clair.
+                      // Bleu nuit sur or, 8,10 pour 1 en sombre
+                      // et 5,00 pour 1 en clair.
+                      color: PaletteNouvelle.bleuNuit,
                       fontWeight: FontWeight.w700,
                     ),
                     onSelected: (_) => setState(() {
@@ -1047,8 +1088,8 @@ class _PageJournalState extends State<PageJournal> {
         const SizedBox(height: 8),
         Text(
           '${tr('Mon journal')} • ${tr(_libellesOnglets[_onglet])}',
-          style: const TextStyle(
-            color: Colors.black54,
+          style: TextStyle(
+            color: CouleursTheme.doux(context),
             fontSize: 13,
             fontWeight: FontWeight.w600,
           ),
@@ -1060,12 +1101,13 @@ class _PageJournalState extends State<PageJournal> {
             Expanded(
               child: TextField(
                 controller: _rechercheControleur,
+                style: TextStyle(color: CouleursTheme.encre(context)),
                 onChanged: (v) => setState(() => _recherche = v),
                 decoration: InputDecoration(
                   hintText: tr('Rechercher par mot, date, catégorie…'),
                   prefixIcon: const Icon(Icons.search_outlined),
                   filled: true,
-                  fillColor: Colors.white,
+                  fillColor: CouleursTheme.carte(context),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide.none,
@@ -1080,7 +1122,11 @@ class _PageJournalState extends State<PageJournal> {
                 onPressed: _ouvrirFeuilleNouvelleNote,
                 style: FilledButton.styleFrom(
                   backgroundColor: CouleursTheme.orIcone(context),
-                  foregroundColor: Colors.white,
+                  // Lot 4, diagnostic 10 déc. 2026 : blanc sur
+                  // or, 2,24 pour 1 en sombre et 3,63 pour 1 en
+                  // clair. Bleu nuit sur or, 8,10 pour 1 en
+                  // sombre et 5,00 pour 1 en clair.
+                  foregroundColor: PaletteNouvelle.bleuNuit,
                 ),
                 child: Text(tr('+ Nouvelle note')),
               ),
@@ -1111,7 +1157,7 @@ class _PageJournalState extends State<PageJournal> {
         const SizedBox(height: 12),
         if (resultats.isEmpty)
           Card(
-            color: Colors.white,
+            color: CouleursTheme.carte(context),
             margin: EdgeInsets.zero,
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -1120,7 +1166,7 @@ class _PageJournalState extends State<PageJournal> {
                     ? tr('Aucun résultat pour cette recherche.')
                     : tr('Aucune entrée pour le moment.'),
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.black54),
+                style: TextStyle(color: CouleursTheme.doux(context)),
               ),
             ),
           )
@@ -1179,7 +1225,7 @@ class _PageJournalState extends State<PageJournal> {
         Card(
           key:
               ValueKey('${_modificationId ?? 'nouveau'}-$_formulaireCategorie'),
-          color: Colors.white,
+          color: CouleursTheme.carte(context),
           margin: EdgeInsets.zero,
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -1190,17 +1236,17 @@ class _PageJournalState extends State<PageJournal> {
                 children: [
                   Text(
                     '${_formulaireNouveau ? tr('Nouveau') : tr('Modifier')} : ${tr(libelle)}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
-                      color: PaletteNouvelle.bleuNuit,
+                      color: CouleursTheme.encre(context),
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     '${tr('Mon journal')} • ${tr(libelle)}',
-                    style: const TextStyle(
-                      color: Colors.black54,
+                    style: TextStyle(
+                      color: CouleursTheme.doux(context),
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),

@@ -64,12 +64,12 @@ Future<void> ouvrirLivreAchete(
   }
   await Navigator.of(c).push(
     MaterialPageRoute(
-      builder: (_) => Scaffold(
+      builder: (context) => Scaffold(
         appBar: AppBar(
           title: Text(livre.title,
-              style: const TextStyle(color: PaletteNouvelle.bleuNuit)),
-          backgroundColor: Colors.white,
-          foregroundColor: PaletteNouvelle.bleuNuit,
+              style: TextStyle(color: CouleursTheme.encre(context))),
+          backgroundColor: CouleursTheme.carte(context),
+          foregroundColor: CouleursTheme.encre(context),
         ),
         body: PdfDocumentView(bytes: Uint8List.fromList(octets)),
       ),

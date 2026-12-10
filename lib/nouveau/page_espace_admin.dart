@@ -106,7 +106,13 @@ Widget _ongletsPilule({
         borderRadius: BorderRadius.circular(rayonIndicateur),
       ),
       indicatorSize: TabBarIndicatorSize.tab,
-      labelColor: Colors.white,
+      // Lot 4, diagnostic 10 déc. 2026 : blanc sur or, 2,24
+      // pour 1. Texte bleu nuit sur or, 8,10 pour 1 en sombre
+      // et 5,00 pour 1 en clair. Un appelant avec un fond
+      // actif bleu nuit garde le texte blanc, 18,16 pour 1.
+      labelColor: couleurActive == PaletteNouvelle.bleuNuit
+          ? Colors.white
+          : PaletteNouvelle.bleuNuit,
       unselectedLabelColor: CouleursTheme.doux(context),
       labelStyle: const TextStyle(
         fontSize: 12.5,
@@ -434,8 +440,11 @@ class _TitreSectionMaquette extends StatelessWidget {
           Text(
             tr(texte).toUpperCase(),
             style: TextStyle(
+              // Lot 4, diagnostic 10 déc. 2026 : or icône
+              // #B47B17 sur papier, 3,36 pour 1. Or du thème,
+              // foncé en clair, 4,68 pour 1, vif en sombre.
               color: or
-                  ? CouleursTheme.orIcone(context)
+                  ? CouleursTheme.orTexte(context)
                   : const Color(0xFF475569),
               fontSize: 12.8,
               fontWeight: FontWeight.w800,
@@ -2253,13 +2262,22 @@ class _CarteChiffre extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(
-                chiffre.valeur,
-                style: TextStyle(
-                  fontFamily: 'JetBrains Mono',
-                  fontSize: 21.6,
-                  fontWeight: FontWeight.w800,
-                  color: CouleursTheme.encre(context),
+              // Lot 7, diagnostic 10 déc. 2026 : Mono 21,6 px
+              // dans une demi-largeur de 111 px, sept chiffres
+              // ou plus débordent à 320 px. La valeur se réduit
+              // pour tenir, sans troncature.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  chiffre.valeur,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontFamily: 'JetBrains Mono',
+                    fontSize: 21.6,
+                    fontWeight: FontWeight.w800,
+                    color: CouleursTheme.encre(context),
+                  ),
                 ),
               ),
               const SizedBox(height: 3),
@@ -4975,7 +4993,10 @@ class _ProchainCamp extends StatelessWidget {
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: CouleursTheme.orIcone(context),
-              foregroundColor: Colors.white,
+              // Lot 4, diagnostic 10 déc. 2026 : blanc sur or,
+              // 2,24 pour 1. Bleu nuit sur or, 8,10 pour 1
+              // en sombre et 5,00 pour 1 en clair.
+              foregroundColor: PaletteNouvelle.bleuNuit,
             ),
             onPressed: () async {
               final ok = await formulaireCamp(context, service);
@@ -5077,7 +5098,10 @@ class _ProchainCamp extends StatelessWidget {
         FilledButton(
           style: FilledButton.styleFrom(
             backgroundColor: CouleursTheme.orIcone(context),
-            foregroundColor: Colors.white,
+            // Lot 4, diagnostic 10 déc. 2026 : blanc sur or,
+            // 2,24 pour 1. Bleu nuit sur or, 8,10 pour 1
+            // en sombre et 5,00 pour 1 en clair.
+            foregroundColor: PaletteNouvelle.bleuNuit,
           ),
           onPressed: () async {
             final personne = await _choisirPersonne(context, service);

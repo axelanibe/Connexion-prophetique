@@ -16,6 +16,7 @@ import 'modeles_t18.dart';
 import 'modeles_t9.dart';
 import 'page_espace_admin.dart';
 import 'page_etablissements.dart';
+import 'palette.dart';
 import 'service_compta.dart';
 import 'service_t14.dart';
 import 'service_t18.dart';
@@ -25,7 +26,7 @@ import 'service_t9.dart';
 /// distincte du reste de l'application.
 abstract final class PaletteEspaceStructure {
   static const bleuNuit = Color(0xFF0B192C);
-  static const bronze = Color(0xFF8C6D1F);
+  static const bronze = Color(0xFF755A14);
   static const or = Color(0xFFE2C044);
   static const creme = Color(0xFFFAF5E6);
   static const fond = Color(0xFFF4F6F9);
@@ -1194,7 +1195,8 @@ class _PageEspaceStructureNouveauState
                     border: const OutlineInputBorder(),
                   ),
                   items: [
-                    DropdownMenuItem(value: 'devoir', child: Text(tr('Devoir'))),
+                    DropdownMenuItem(
+                        value: 'devoir', child: Text(tr('Devoir'))),
                     DropdownMenuItem(
                       value: 'interrogation',
                       child: Text(tr('Interrogation')),
@@ -1439,10 +1441,10 @@ class _PageEspaceStructureNouveauState
           if (!widget.poussee) ...[
             Text(
               tr('Espace structure'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
-                color: PaletteEspaceStructure.bleuNuit,
+                color: CouleursTheme.encre(context),
               ),
             ),
             const SizedBox(height: 12),
@@ -1508,10 +1510,10 @@ class _PageEspaceStructureNouveauState
       const SizedBox(height: 12),
       Text(
         tr('Établissements'),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 16,
           fontWeight: FontWeight.w700,
-          color: PaletteEspaceStructure.bleuNuit,
+          color: CouleursTheme.encre(context),
         ),
       ),
       const SizedBox(height: 8),
@@ -1519,7 +1521,7 @@ class _PageEspaceStructureNouveauState
         _CarteEspace(
           enfant: Text(
             tr('Aucun établissement.'),
-            style: const TextStyle(color: PaletteEspaceStructure.doux),
+            style: TextStyle(color: CouleursTheme.doux(context)),
           ),
         )
       else
@@ -1545,8 +1547,8 @@ class _PageEspaceStructureNouveauState
         child: OutlinedButton(
           onPressed: _creerEtablissement,
           style: OutlinedButton.styleFrom(
-            foregroundColor: PaletteEspaceStructure.bleuNuit,
-            side: const BorderSide(color: PaletteEspaceStructure.bleuNuit),
+            foregroundColor: CouleursTheme.encre(context),
+            side: BorderSide(color: CouleursTheme.encre(context)),
             padding: const EdgeInsets.symmetric(vertical: 12),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
@@ -1581,18 +1583,18 @@ class _PageEspaceStructureNouveauState
     return [
       Text(
         tr('LE BUREAU'),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 22,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.05,
-          color: PaletteEspaceStructure.bleuNuit,
+          color: CouleursTheme.encre(context),
         ),
       ),
       Text(
         tr('Contacts affichés avec accord.'),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 14,
-          color: PaletteEspaceStructure.doux,
+          color: CouleursTheme.doux(context),
         ),
       ),
       const SizedBox(height: 12),
@@ -1615,8 +1617,8 @@ class _PageEspaceStructureNouveauState
         child: OutlinedButton(
           onPressed: _creerEtablissement,
           style: OutlinedButton.styleFrom(
-            foregroundColor: PaletteEspaceStructure.bleuNuit,
-            side: const BorderSide(color: PaletteEspaceStructure.bleuNuit),
+            foregroundColor: CouleursTheme.encre(context),
+            side: BorderSide(color: CouleursTheme.encre(context)),
             padding: const EdgeInsets.symmetric(vertical: 12),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
@@ -1636,8 +1638,8 @@ class _PageEspaceStructureNouveauState
     final serviceT18 = widget.serviceT18;
     final membres = _membresVisibles;
     final styleContour = OutlinedButton.styleFrom(
-      foregroundColor: PaletteEspaceStructure.bleuNuit,
-      side: const BorderSide(color: PaletteEspaceStructure.bleuNuit),
+      foregroundColor: CouleursTheme.encre(context),
+      side: BorderSide(color: CouleursTheme.encre(context)),
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
       textStyle: const TextStyle(fontSize: 13),
       shape: RoundedRectangleBorder(
@@ -1653,7 +1655,7 @@ class _PageEspaceStructureNouveauState
             icon: const Icon(Icons.arrow_back, size: 18),
             label: Text(tr('Bureaux')),
             style: TextButton.styleFrom(
-              foregroundColor: PaletteEspaceStructure.bleuNuit,
+              foregroundColor: CouleursTheme.encre(context),
               padding: EdgeInsets.zero,
             ),
           ),
@@ -1666,8 +1668,6 @@ class _PageEspaceStructureNouveauState
                 etablissementInitial: _idEtablissement(groupe.nom),
               ),
               style: FilledButton.styleFrom(
-                backgroundColor: PaletteEspaceStructure.bleuNuit,
-                foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(
                   vertical: 12,
                   horizontal: 8,
@@ -1683,11 +1683,26 @@ class _PageEspaceStructureNouveauState
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: OutlinedButton.icon(
+            // Lot 7, diagnostic 10 déc. 2026 : « Importer un
+            // fichier » demande 181 px pour 140 px à 320 px.
+            // Libellé tronqué avec ellipsis au lieu de déborder.
+            child: OutlinedButton(
               onPressed: _importerBureau,
               style: styleContour,
-              icon: const Icon(Icons.upload_file_outlined, size: 18),
-              label: Text(tr('Importer un fichier')),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.upload_file_outlined, size: 18),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      tr('Importer un fichier'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -1715,11 +1730,26 @@ class _PageEspaceStructureNouveauState
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: OutlinedButton.icon(
+            // Lot 7, diagnostic 10 déc. 2026 : même cause que
+            // « Importer un fichier », libellé tronqué avec
+            // ellipsis au lieu de déborder à 320 px.
+            child: OutlinedButton(
               onPressed: _deplacerBureau,
               style: styleContour,
-              icon: const Icon(Icons.move_up_outlined, size: 18),
-              label: Text(tr('Déplacer ce bureau')),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.move_up_outlined, size: 18),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      tr('Déplacer ce bureau'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -1734,10 +1764,10 @@ class _PageEspaceStructureNouveauState
                 Expanded(
                   child: Text(
                     groupe.nom,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: PaletteEspaceStructure.bleuNuit,
+                      color: CouleursTheme.encre(context),
                     ),
                   ),
                 ),
@@ -1748,12 +1778,12 @@ class _PageEspaceStructureNouveauState
             ),
             const SizedBox(height: 8),
             if (membres.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
                 child: Center(
                   child: Text(
                     'Aucun membre.',
-                    style: TextStyle(color: PaletteEspaceStructure.doux),
+                    style: TextStyle(color: CouleursTheme.doux(context)),
                   ),
                 ),
               )
@@ -1807,19 +1837,19 @@ class _PageEspaceStructureNouveauState
             children: [
               Text(
                 tr('Nouvelle opération'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
-                  color: PaletteEspaceStructure.bleuNuit,
+                  color: CouleursTheme.encre(context),
                 ),
               ),
               const SizedBox(height: 12),
               Text(
                 tr("Type d'opération"),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: PaletteEspaceStructure.bleuNuit,
+                  color: CouleursTheme.encre(context),
                 ),
               ),
               const SizedBox(height: 6),
@@ -1841,10 +1871,10 @@ class _PageEspaceStructureNouveauState
               const SizedBox(height: 12),
               Text(
                 tr('Origine suggérée'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: PaletteEspaceStructure.bleuNuit,
+                  color: CouleursTheme.encre(context),
                 ),
               ),
               const SizedBox(height: 6),
@@ -1886,8 +1916,8 @@ class _PageEspaceStructureNouveauState
                     Expanded(
                       child: Text(
                         _justificatifNom ?? tr('Justificatif obligatoire.'),
-                        style: const TextStyle(
-                          color: PaletteEspaceStructure.doux,
+                        style: TextStyle(
+                          color: CouleursTheme.doux(context),
                           fontSize: 13,
                         ),
                       ),
@@ -1903,8 +1933,8 @@ class _PageEspaceStructureNouveauState
                 const SizedBox(height: 8),
                 Text(
                   tr('Aucun compte. Créez un compte dans Comptabilité.'),
-                  style: const TextStyle(
-                    color: PaletteEspaceStructure.doux,
+                  style: TextStyle(
+                    color: CouleursTheme.doux(context),
                     fontSize: 13,
                   ),
                 ),
@@ -1955,10 +1985,10 @@ class _PageEspaceStructureNouveauState
           children: [
             Text(
               tr('Entrées par origine'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
-                color: PaletteEspaceStructure.bleuNuit,
+                color: CouleursTheme.encre(context),
               ),
             ),
             const SizedBox(height: 8),
@@ -1978,10 +2008,10 @@ class _PageEspaceStructureNouveauState
           children: [
             Text(
               tr('Journal des opérations'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
-                color: PaletteEspaceStructure.bleuNuit,
+                color: CouleursTheme.encre(context),
               ),
             ),
             const SizedBox(height: 8),
@@ -1991,7 +2021,7 @@ class _PageEspaceStructureNouveauState
                 child: Center(
                   child: Text(
                     tr('Aucune opération.'),
-                    style: TextStyle(color: PaletteEspaceStructure.doux),
+                    style: TextStyle(color: CouleursTheme.doux(context)),
                   ),
                 ),
               )
@@ -2024,8 +2054,6 @@ class _PageEspaceStructureNouveauState
             child: FilledButton(
               onPressed: _ouvrirScolarite,
               style: FilledButton.styleFrom(
-                backgroundColor: PaletteEspaceStructure.bleuNuit,
-                foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(
                   vertical: 12,
                   horizontal: 5,
@@ -2048,9 +2076,9 @@ class _PageEspaceStructureNouveauState
             child: OutlinedButton(
               onPressed: _ajouterNote,
               style: OutlinedButton.styleFrom(
-                foregroundColor: PaletteEspaceStructure.bleuNuit,
-                side: const BorderSide(
-                  color: PaletteEspaceStructure.bleuNuit,
+                foregroundColor: CouleursTheme.encre(context),
+                side: BorderSide(
+                  color: CouleursTheme.encre(context),
                 ),
                 padding: const EdgeInsets.symmetric(
                   vertical: 12,
@@ -2107,10 +2135,10 @@ class _PageEspaceStructureNouveauState
           children: [
             Text(
               tr('Vue Parents'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
-                color: PaletteEspaceStructure.bleuNuit,
+                color: CouleursTheme.encre(context),
               ),
             ),
             const SizedBox(height: 10),
@@ -2127,12 +2155,12 @@ class _PageEspaceStructureNouveauState
             ),
             const SizedBox(height: 8),
             if (visibles.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
                 child: Center(
                   child: Text(
                     'Aucun bulletin.',
-                    style: TextStyle(color: PaletteEspaceStructure.doux),
+                    style: TextStyle(color: CouleursTheme.doux(context)),
                   ),
                 ),
               )
@@ -2148,18 +2176,18 @@ class _PageEspaceStructureNouveauState
                           children: [
                             Text(
                               suivi.membreNom,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w600,
-                                color: PaletteEspaceStructure.bleuNuit,
+                                color: CouleursTheme.encre(context),
                               ),
                             ),
                             Text(
                               suivi.classeAffichee.isEmpty
                                   ? suivi.matricule
                                   : '${suivi.classeAffichee} · ${suivi.matricule}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
-                                color: PaletteEspaceStructure.doux,
+                                color: CouleursTheme.doux(context),
                               ),
                             ),
                           ],
@@ -2169,9 +2197,9 @@ class _PageEspaceStructureNouveauState
                         _moyenneTrimestre(suivi) == null
                             ? '•••'
                             : formaterMoyenne(_moyenneTrimestre(suivi)!),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w700,
-                          color: PaletteEspaceStructure.bleuNuit,
+                          color: CouleursTheme.encre(context),
                         ),
                       ),
                     ],
@@ -2185,8 +2213,6 @@ class _PageEspaceStructureNouveauState
               child: FilledButton(
                 onPressed: _ouvrirScolarite,
                 style: FilledButton.styleFrom(
-                  backgroundColor: PaletteEspaceStructure.bleuNuit,
-                  foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -2204,29 +2230,29 @@ class _PageEspaceStructureNouveauState
           children: [
             Text(
               tr('Saisie Notes'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
-                color: PaletteEspaceStructure.bleuNuit,
+                color: CouleursTheme.encre(context),
               ),
             ),
             const SizedBox(height: 10),
             Text(
               tr('Moyennes pondérées'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
-                color: PaletteEspaceStructure.bleuNuit,
+                color: CouleursTheme.encre(context),
               ),
             ),
             const SizedBox(height: 8),
             if (avecMoyenne.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
                 child: Center(
                   child: Text(
                     'Aucune note.',
-                    style: TextStyle(color: PaletteEspaceStructure.doux),
+                    style: TextStyle(color: CouleursTheme.doux(context)),
                   ),
                 ),
               )
@@ -2252,9 +2278,9 @@ class _PageEspaceStructureNouveauState
               child: OutlinedButton(
                 onPressed: _ajouterNote,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: PaletteEspaceStructure.bleuNuit,
-                  side: const BorderSide(
-                    color: PaletteEspaceStructure.bleuNuit,
+                  foregroundColor: CouleursTheme.encre(context),
+                  side: BorderSide(
+                    color: CouleursTheme.encre(context),
                   ),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(
@@ -2287,11 +2313,16 @@ class _PageEspaceStructureNouveauState
                     height: 22,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
+                      // Lot 5, diagnostic 10 déc. 2026 : pastille
+                      // active bleu nuit sur fond sombre, 1,02
+                      // pour 1. Or et bleu nuit en sombre.
                       color: _matriceEtape == i
-                          ? PaletteEspaceStructure.bleuNuit
-                          : PaletteEspaceStructure.fond,
+                          ? (CouleursTheme.estSombre(context)
+                              ? PaletteNouvelle.or
+                              : PaletteEspaceStructure.bleuNuit)
+                          : CouleursTheme.fond(context),
                       border: Border.all(
-                        color: PaletteEspaceStructure.ligne,
+                        color: CouleursTheme.ligne(context),
                       ),
                     ),
                     alignment: Alignment.center,
@@ -2301,8 +2332,10 @@ class _PageEspaceStructureNouveauState
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: _matriceEtape == i
-                            ? Colors.white
-                            : PaletteEspaceStructure.doux,
+                            ? (CouleursTheme.estSombre(context)
+                                ? PaletteNouvelle.bleuNuit
+                                : Colors.white)
+                            : CouleursTheme.doux(context),
                       ),
                     ),
                   ),
@@ -2316,8 +2349,8 @@ class _PageEspaceStructureNouveauState
                           ? FontWeight.w700
                           : FontWeight.w400,
                       color: _matriceEtape == i
-                          ? PaletteEspaceStructure.bleuNuit
-                          : PaletteEspaceStructure.doux,
+                          ? CouleursTheme.encre(context)
+                          : CouleursTheme.doux(context),
                     ),
                   ),
                 ],
@@ -2332,8 +2365,8 @@ class _PageEspaceStructureNouveauState
             Expanded(
               child: Text(
                 _fichierMatrice ?? tr('Fichier de la matrice, CSV ou Excel'),
-                style: const TextStyle(
-                  color: PaletteEspaceStructure.doux,
+                style: TextStyle(
+                  color: CouleursTheme.doux(context),
                   fontSize: 13,
                 ),
               ),
@@ -2368,8 +2401,6 @@ class _PageEspaceStructureNouveauState
               }
             },
             style: FilledButton.styleFrom(
-              backgroundColor: PaletteEspaceStructure.bleuNuit,
-              foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 12),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -2383,8 +2414,8 @@ class _PageEspaceStructureNouveauState
         const SizedBox(height: 12),
         Text(
           tr('Le système lit les en-têtes du fichier et suggère ces libellés. Confirmez ou corrigez chaque libellé d’un tap, avant l’affichage des données.'),
-          style: const TextStyle(
-            color: PaletteEspaceStructure.doux,
+          style: TextStyle(
+            color: CouleursTheme.doux(context),
             fontSize: 13,
           ),
         ),
@@ -2397,10 +2428,10 @@ class _PageEspaceStructureNouveauState
               'note': 'Note',
               'coefficient': 'Coefficient',
             }[champ]!),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: PaletteEspaceStructure.bleuNuit,
+              color: CouleursTheme.encre(context),
             ),
           ),
           const SizedBox(height: 6),
@@ -2429,10 +2460,6 @@ class _PageEspaceStructureNouveauState
             Expanded(
               child: FilledButton(
                 onPressed: () => setState(() => _matriceEtape = 3),
-                style: FilledButton.styleFrom(
-                  backgroundColor: PaletteEspaceStructure.bleuNuit,
-                  foregroundColor: Colors.white,
-                ),
                 child: Text(tr('Confirmer les libellés')),
               ),
             ),
@@ -2443,16 +2470,16 @@ class _PageEspaceStructureNouveauState
         const SizedBox(height: 12),
         Text(
           tr('Niveau'),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: PaletteEspaceStructure.bleuNuit,
+            color: CouleursTheme.encre(context),
           ),
         ),
         Text(
           tr("Niveau suggéré d'après le contenu du fichier. Touchez une autre pastille pour corriger."),
-          style: const TextStyle(
-            color: PaletteEspaceStructure.doux,
+          style: TextStyle(
+            color: CouleursTheme.doux(context),
             fontSize: 13,
           ),
         ),
@@ -2475,10 +2502,10 @@ class _PageEspaceStructureNouveauState
           const SizedBox(height: 12),
           Text(
             tr('Série'),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: PaletteEspaceStructure.bleuNuit,
+              color: CouleursTheme.encre(context),
             ),
           ),
           const SizedBox(height: 6),
@@ -2497,8 +2524,8 @@ class _PageEspaceStructureNouveauState
           const SizedBox(height: 8),
           Text(
             tr('Pas de série au collège.'),
-            style: const TextStyle(
-              color: PaletteEspaceStructure.doux,
+            style: TextStyle(
+              color: CouleursTheme.doux(context),
               fontSize: 13,
             ),
           ),
@@ -2506,10 +2533,10 @@ class _PageEspaceStructureNouveauState
         const SizedBox(height: 12),
         Text(
           tr('Trimestre'),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: PaletteEspaceStructure.bleuNuit,
+            color: CouleursTheme.encre(context),
           ),
         ),
         const SizedBox(height: 6),
@@ -2527,10 +2554,10 @@ class _PageEspaceStructureNouveauState
         const SizedBox(height: 12),
         Text(
           tr("Ce qu'on extrait"),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: PaletteEspaceStructure.bleuNuit,
+            color: CouleursTheme.encre(context),
           ),
         ),
         const SizedBox(height: 6),
@@ -2548,10 +2575,6 @@ class _PageEspaceStructureNouveauState
             Expanded(
               child: FilledButton(
                 onPressed: _trierMatrice,
-                style: FilledButton.styleFrom(
-                  backgroundColor: PaletteEspaceStructure.bleuNuit,
-                  foregroundColor: Colors.white,
-                ),
                 child: Text(tr('Trier et afficher')),
               ),
             ),
@@ -2562,16 +2585,16 @@ class _PageEspaceStructureNouveauState
         const SizedBox(height: 12),
         Text(
           tr('Résultat du tri'),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w700,
-            color: PaletteEspaceStructure.bleuNuit,
+            color: CouleursTheme.encre(context),
           ),
         ),
         Text(
           tr('Matrice filtrée et triée. Cochez les élèves à enregistrer, un seul ou plusieurs, puis touchez Enregistrer. Les élèves non cochés sont ignorés.'),
-          style: const TextStyle(
-            color: PaletteEspaceStructure.doux,
+          style: TextStyle(
+            color: CouleursTheme.doux(context),
             fontSize: 13,
           ),
         ),
@@ -2579,8 +2602,8 @@ class _PageEspaceStructureNouveauState
           const SizedBox(height: 6),
           Text(
             '${extraction.lignesIgnorees} ${tr('lignes ignorées, élèves hors structure.')}',
-            style: const TextStyle(
-              color: PaletteEspaceStructure.doux,
+            style: TextStyle(
+              color: CouleursTheme.doux(context),
               fontSize: 13,
             ),
           ),
@@ -2597,9 +2620,9 @@ class _PageEspaceStructureNouveauState
                   : coches == 1
                       ? tr('1 élève coché')
                       : '$coches ${tr('élèves cochés')}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w700,
-                color: PaletteEspaceStructure.bleuNuit,
+                color: CouleursTheme.encre(context),
               ),
             ),
             OutlinedButton(
@@ -2629,7 +2652,7 @@ class _PageEspaceStructureNouveauState
           Center(
             child: Text(
               tr('Aucun élève de la structure dans cette matrice.'),
-              style: TextStyle(color: PaletteEspaceStructure.doux),
+              style: TextStyle(color: CouleursTheme.doux(context)),
             ),
           ),
         ] else
@@ -2657,9 +2680,9 @@ class _PageEspaceStructureNouveauState
             _enregistres == 1
                 ? tr('1 élève enregistré. Les autres ont été ignorés.')
                 : '$_enregistres ${tr('élèves enregistrés. Les autres ont été ignorés.')}',
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: FontWeight.w700,
-              color: PaletteEspaceStructure.bronze,
+              color: CouleursTheme.orTexte(context),
             ),
           ),
         ],
@@ -2690,10 +2713,6 @@ class _PageEspaceStructureNouveauState
           width: double.infinity,
           child: FilledButton(
             onPressed: _reinitialiserMatrice,
-            style: FilledButton.styleFrom(
-              backgroundColor: PaletteEspaceStructure.bleuNuit,
-              foregroundColor: Colors.white,
-            ),
             child: Text(tr('Nouvel import')),
           ),
         ),
@@ -2749,14 +2768,21 @@ class _Puce extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
+          // Lot 5, diagnostic 10 déc. 2026 : puce choisie bleu
+          // nuit sur fond sombre, 1,02 pour 1. Or et bleu nuit
+          // en sombre, comme les onglets pilule du lot 4.
           color: choisie
-              ? PaletteEspaceStructure.bleuNuit
-              : PaletteEspaceStructure.creme,
+              ? (CouleursTheme.estSombre(context)
+                  ? PaletteNouvelle.or
+                  : PaletteEspaceStructure.bleuNuit)
+              : CouleursTheme.fondDoux(context),
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
             color: choisie
-                ? PaletteEspaceStructure.bleuNuit
-                : PaletteEspaceStructure.bronze,
+                ? (CouleursTheme.estSombre(context)
+                    ? PaletteNouvelle.or
+                    : PaletteEspaceStructure.bleuNuit)
+                : CouleursTheme.orTexte(context),
           ),
         ),
         child: Text(
@@ -2764,7 +2790,11 @@ class _Puce extends StatelessWidget {
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: choisie ? Colors.white : PaletteEspaceStructure.bronze,
+            color: choisie
+                ? (CouleursTheme.estSombre(context)
+                    ? PaletteNouvelle.bleuNuit
+                    : Colors.white)
+                : CouleursTheme.orTexte(context),
           ),
         ),
       ),
@@ -2782,9 +2812,9 @@ class _CarteEspace extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: CouleursTheme.carte(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: PaletteEspaceStructure.ligne),
+        border: Border.all(color: CouleursTheme.ligne(context)),
         boxShadow: [
           BoxShadow(
             color: PaletteEspaceStructure.bleuNuit.withValues(alpha: 0.05),
@@ -2879,25 +2909,25 @@ class _CarteEtablissement extends StatelessWidget {
                 Expanded(
                   child: Text(
                     nom,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: PaletteEspaceStructure.bleuNuit,
+                      color: CouleursTheme.encre(context),
                     ),
                   ),
                 ),
-                const Icon(
+                Icon(
                   Icons.chevron_right,
-                  color: PaletteEspaceStructure.doux,
+                  color: CouleursTheme.doux(context),
                 ),
               ],
             ),
             const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.only(top: 10),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 border: Border(
-                  top: BorderSide(color: PaletteEspaceStructure.ligne),
+                  top: BorderSide(color: CouleursTheme.ligne(context)),
                 ),
               ),
               child: Row(
@@ -2939,10 +2969,15 @@ class _ChiffreEtablissement extends StatelessWidget {
           Text(
             valeur,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            // Lot 7, diagnostic 10 déc. 2026 : « 1 250 000 FCFA »,
+            // 126 px dans une colonne de 85 px à 320 px, valeurs
+            // chevauchées. Tronqué avec ellipsis.
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w800,
-              color: PaletteEspaceStructure.bleuNuit,
+              color: CouleursTheme.encre(context),
               fontFamily: 'JetBrains Mono',
             ),
           ),
@@ -2950,9 +2985,9 @@ class _ChiffreEtablissement extends StatelessWidget {
           Text(
             tr(libelle),
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
-              color: PaletteEspaceStructure.doux,
+              color: CouleursTheme.doux(context),
             ),
           ),
         ],
@@ -2971,16 +3006,16 @@ class _PastilleTexte extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(
-        color: PaletteEspaceStructure.creme,
+        color: CouleursTheme.fondDoux(context),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: PaletteEspaceStructure.bronze),
+        border: Border.all(color: CouleursTheme.orTexte(context)),
       ),
       child: Text(
         tr(texte),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w600,
-          color: PaletteEspaceStructure.bronze,
+          color: CouleursTheme.orTexte(context),
         ),
       ),
     );
@@ -3003,24 +3038,26 @@ class _BarreRecherche extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: CouleursTheme.carte(context),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: PaletteEspaceStructure.ligne),
+        border: Border.all(color: CouleursTheme.ligne(context)),
       ),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.search,
             size: 18,
-            color: PaletteEspaceStructure.bronze,
+            color: CouleursTheme.orTexte(context),
           ),
           const SizedBox(width: 8),
           Expanded(
             child: TextField(
               controller: controleur,
               onChanged: onChange,
+              style: TextStyle(color: CouleursTheme.encre(context)),
               decoration: InputDecoration(
                 hintText: tr(indice),
+                hintStyle: TextStyle(color: CouleursTheme.doux(context)),
                 border: InputBorder.none,
               ),
             ),
@@ -3050,10 +3087,10 @@ class _CarteBureau extends StatelessWidget {
         onTap: onTap,
         child: Row(
           children: [
-            const Icon(
+            Icon(
               Icons.school,
               size: 26,
-              color: PaletteEspaceStructure.bleuNuit,
+              color: CouleursTheme.encre(context),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -3062,26 +3099,26 @@ class _CarteBureau extends StatelessWidget {
                 children: [
                   Text(
                     nom,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: PaletteEspaceStructure.bleuNuit,
+                      color: CouleursTheme.encre(context),
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     '$compteur ${compteur > 1 ? tr('responsables') : tr('responsable')}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
-                      color: PaletteEspaceStructure.doux,
+                      color: CouleursTheme.doux(context),
                     ),
                   ),
                 ],
               ),
             ),
-            const Icon(
+            Icon(
               Icons.chevron_right,
-              color: PaletteEspaceStructure.doux,
+              color: CouleursTheme.doux(context),
             ),
           ],
         ),
@@ -3112,7 +3149,7 @@ class _LigneBureau extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 5),
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
       decoration: BoxDecoration(
-        color: PaletteEspaceStructure.fond,
+        color: CouleursTheme.fond(context),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
@@ -3143,10 +3180,10 @@ class _LigneBureau extends StatelessWidget {
                   onTap: onNom,
                   child: Text(
                     membre.nom,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: PaletteEspaceStructure.bleuNuit,
+                      color: CouleursTheme.encre(context),
                       decoration: TextDecoration.underline,
                       decorationColor: Color(0x738C6D1F),
                     ),
@@ -3155,9 +3192,9 @@ class _LigneBureau extends StatelessWidget {
                 if (details.isNotEmpty)
                   Text(
                     details.toUpperCase(),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: PaletteEspaceStructure.doux,
+                      color: CouleursTheme.doux(context),
                     ),
                   ),
               ],
@@ -3181,19 +3218,24 @@ class _Kpi extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: CouleursTheme.carte(context),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: PaletteEspaceStructure.ligne),
+          border: Border.all(color: CouleursTheme.ligne(context)),
         ),
         child: Column(
           children: [
             Text(
               valeur,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              // Lot 7, diagnostic 10 déc. 2026 : valeurs Mono
+              // 15 px dans trois colonnes, sans ellipsis, coupées
+              // à 320 px. Tronqué avec ellipsis.
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w800,
-                color: PaletteEspaceStructure.bleuNuit,
+                color: CouleursTheme.encre(context),
                 fontFamily: 'JetBrains Mono',
               ),
             ),
@@ -3201,9 +3243,9 @@ class _Kpi extends StatelessWidget {
             Text(
               tr(libelle),
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: PaletteEspaceStructure.doux,
+                color: CouleursTheme.doux(context),
               ),
             ),
           ],
@@ -3237,16 +3279,16 @@ class _LigneOrigine extends StatelessWidget {
             children: [
               Text(
                 tr(origine),
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w600,
-                  color: PaletteEspaceStructure.encre,
+                  color: CouleursTheme.encre(context),
                 ),
               ),
               Text(
                 montant == 0 ? tr('Aucune entrée') : formaterMontantF(montant),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: PaletteEspaceStructure.doux,
+                  color: CouleursTheme.doux(context),
                 ),
               ),
             ],
@@ -3257,7 +3299,7 @@ class _LigneOrigine extends StatelessWidget {
             child: LinearProgressIndicator(
               value: fraction,
               minHeight: 7,
-              backgroundColor: PaletteEspaceStructure.fond,
+              backgroundColor: CouleursTheme.ligne(context),
               valueColor: const AlwaysStoppedAnimation(
                 PaletteEspaceStructure.or,
               ),
@@ -3297,17 +3339,17 @@ class _LigneJournal extends StatelessWidget {
               children: [
                 Text(
                   (ligne['libelle'] ?? '').toString(),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w600,
-                    color: PaletteEspaceStructure.bleuNuit,
+                    color: CouleursTheme.encre(context),
                   ),
                 ),
                 Text(
                   '${_dateJJMMAAAA((ligne['date'] ?? '').toString())} · ${_libelleCategorie((ligne['categorie'] ?? '').toString())}'
                   '${etablissement.isEmpty ? '' : ' · $etablissement'}$statut',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: PaletteEspaceStructure.doux,
+                    color: CouleursTheme.doux(context),
                   ),
                 ),
               ],
@@ -3317,9 +3359,16 @@ class _LigneJournal extends StatelessWidget {
             '${estDepense ? '- ' : '+ '}${formaterMontantF(montant)}',
             style: TextStyle(
               fontWeight: FontWeight.w700,
+              // Lot 5, diagnostic 10 déc. 2026 : rouge et
+              // sarcelle fixes, faibles sur carte sombre.
+              // Rouges du lot 3, sarcelle claire en sombre.
               color: estDepense
-                  ? const Color(0xFFB91C1C)
-                  : const Color(0xFF0F766E),
+                  ? (CouleursTheme.estSombre(context)
+                      ? const Color(0xFFE57373)
+                      : const Color(0xFFB91C1C))
+                  : (CouleursTheme.estSombre(context)
+                      ? const Color(0xFF2DD4BF)
+                      : const Color(0xFF0F766E)),
             ),
           ),
         ],

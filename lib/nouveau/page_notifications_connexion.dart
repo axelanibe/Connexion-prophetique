@@ -61,8 +61,8 @@ class _PageNotificationsConnexionState
       if (!mounted) return;
       setState(() {
         _chargement = false;
-        _erreur =
-            tr('Les notifications ne peuvent pas être chargées pour le moment.');
+        _erreur = tr(
+            'Les notifications ne peuvent pas être chargées pour le moment.');
       });
     }
   }
@@ -145,7 +145,8 @@ class _PageNotificationsConnexionState
               const SizedBox(height: 12),
               Text('${p.libelle} · ${formaterFcfa(p.montantFcfa)}'),
               Text('Statut : ${p.libelleStatut}'),
-              if (p.reference.isNotEmpty) Text('${tr('Référence :')} ${p.reference}'),
+              if (p.reference.isNotEmpty)
+                Text('${tr('Référence :')} ${p.reference}'),
               if (p.creeLe != null)
                 Text('${tr('Le')} ${formaterDateConnexion(p.creeLe)}'),
             ],
@@ -263,10 +264,13 @@ class _PageNotificationsConnexionState
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Text(
               date,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w800,
-                color: Colors.black54,
+                // Lot 5, diagnostic 10 déc. 2026 : noir à 54 pour
+                // cent sur fond sombre, 1,13 pour 1. Couleur
+                // douce du thème, 6,26 pour 1 en clair.
+                color: CouleursTheme.doux(context),
               ),
             ),
           ),
@@ -283,19 +287,23 @@ class _PageNotificationsConnexionState
       );
     }
     return Scaffold(
-      backgroundColor: PaletteNouvelle.papier,
+      // Lot 5, diagnostic 10 déc. 2026 : écran converti au
+      // sombre, rapport lignes 286 et 439. Fond papier et
+      // AppBar blanche codés en dur, remplacés par les
+      // couleurs du thème.
+      backgroundColor: CouleursTheme.fond(context),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: CouleursTheme.carte(context),
         elevation: 1,
         leading: IconButton(
-          icon: const Icon(LucideIcons.chevronLeft,
-              color: PaletteNouvelle.bleuNuit),
+          icon: Icon(LucideIcons.chevronLeft,
+              color: CouleursTheme.encre(context)),
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
           tr('Notifications'),
           style: TextStyle(
-              color: PaletteNouvelle.bleuNuit, fontWeight: FontWeight.w800),
+              color: CouleursTheme.encre(context), fontWeight: FontWeight.w800),
         ),
         actions: [
           Padding(
@@ -303,7 +311,7 @@ class _PageNotificationsConnexionState
             child: TextButton(
               onPressed: _toutMarquerLu,
               child: Text(tr('Tout marquer lu'),
-                  style: TextStyle(color: PaletteNouvelle.bleuNuit)),
+                  style: TextStyle(color: CouleursTheme.encre(context))),
             ),
           ),
         ],
@@ -324,11 +332,20 @@ class _PageNotificationsConnexionState
                   ChoiceChip(
                     label: Text(libelle),
                     selected: _filtre == filtre,
-                    selectedColor: PaletteNouvelle.bleuNuit,
+                    // Lot 5, diagnostic 10 déc. 2026 : puce
+                    // sélectionnée bleu nuit sur fond sombre,
+                    // 1,02 pour 1, et libellé bleu nuit hors
+                    // sélection invisible. Or et bleu nuit en
+                    // sombre, comme les onglets pilule du lot 4.
+                    selectedColor: CouleursTheme.estSombre(context)
+                        ? PaletteNouvelle.or
+                        : PaletteNouvelle.bleuNuit,
                     labelStyle: TextStyle(
                       color: _filtre == filtre
-                          ? Colors.white
-                          : PaletteNouvelle.bleuNuit,
+                          ? (CouleursTheme.estSombre(context)
+                              ? PaletteNouvelle.bleuNuit
+                              : Colors.white)
+                          : CouleursTheme.encre(context),
                       fontWeight: FontWeight.w700,
                     ),
                     onSelected: (_) => setState(() => _filtre = filtre),
@@ -338,9 +355,7 @@ class _PageNotificationsConnexionState
           ),
           Expanded(
             child: _chargement
-                ? const Center(
-                    child: CircularProgressIndicator(
-                        color: PaletteNouvelle.bleuNuit))
+                ? const Center(child: CircularProgressIndicator())
                 : _erreur != null
                     ? Center(
                         child: Padding(
@@ -354,9 +369,6 @@ class _PageNotificationsConnexionState
                               ),
                               const SizedBox(height: 12),
                               FilledButton(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: PaletteNouvelle.bleuNuit,
-                                ),
                                 onPressed: () {
                                   setState(() {
                                     _chargement = true;
@@ -372,10 +384,11 @@ class _PageNotificationsConnexionState
                       )
                     : filtrees.isEmpty
                         ? Center(
-                            child: Text(tr('Aucune notification pour le moment.')))
+                            child:
+                                Text(tr('Aucune notification pour le moment.')))
                         : ListView(
-                            padding:
-                                EdgeInsets.fromLTRB(0, 8, 0, 24 + MediaQuery.paddingOf(context).bottom),
+                            padding: EdgeInsets.fromLTRB(0, 8, 0,
+                                24 + MediaQuery.paddingOf(context).bottom),
                             children: lignes,
                           ),
           ),
@@ -420,11 +433,8 @@ class _LigneNotification extends StatelessWidget {
   final bool nonLue;
 
   String _initiales(String titre) {
-    final mots = titre
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((m) => m.isNotEmpty)
-        .toList();
+    final mots =
+        titre.trim().split(RegExp(r'\s+')).where((m) => m.isNotEmpty).toList();
     if (mots.isEmpty) return '?';
     if (mots.length == 1) return mots.first[0].toUpperCase();
     return (mots[0][0] + mots[1][0]).toUpperCase();
@@ -436,22 +446,22 @@ class _LigneNotification extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Container(
-        color: nonLue ? Colors.white : const Color(0xFFFBFBFC),
+        // Lot 5, diagnostic 10 déc. 2026 : lignes blanches
+        // codées en dur, rapport ligne 439. Couleurs du thème.
+        color:
+            nonLue ? CouleursTheme.carte(context) : CouleursTheme.fond(context),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             CircleAvatar(
               radius: 22,
-              backgroundColor: n.estMention
-                  ? PaletteNouvelle.or
-                  : PaletteNouvelle.bleuNuit,
+              backgroundColor:
+                  n.estMention ? PaletteNouvelle.or : PaletteNouvelle.bleuNuit,
               child: Text(
                 _initiales(n.titre),
                 style: TextStyle(
-                  color: n.estMention
-                      ? PaletteNouvelle.bleuNuit
-                      : Colors.white,
+                  color: n.estMention ? PaletteNouvelle.bleuNuit : Colors.white,
                   fontWeight: FontWeight.w800,
                   fontSize: 15,
                 ),
@@ -467,9 +477,9 @@ class _LigneNotification extends StatelessWidget {
                       children: [
                         TextSpan(
                           text: n.titre,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w800,
-                            color: PaletteNouvelle.bleuNuit,
+                            color: CouleursTheme.encre(context),
                           ),
                         ),
                         if (n.message.isNotEmpty)
@@ -477,9 +487,9 @@ class _LigneNotification extends StatelessWidget {
                         if (compte > 1)
                           TextSpan(
                             text: ', $compte fois',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontWeight: FontWeight.w800,
-                              color: PaletteNouvelle.bleuNuit,
+                              color: CouleursTheme.encre(context),
                             ),
                           ),
                       ],
@@ -490,8 +500,8 @@ class _LigneNotification extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       heure,
-                      style: const TextStyle(
-                        color: Colors.grey,
+                      style: TextStyle(
+                        color: CouleursTheme.doux(context),
                         fontSize: 12,
                       ),
                     ),

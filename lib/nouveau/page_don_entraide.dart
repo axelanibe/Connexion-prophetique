@@ -299,10 +299,10 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
               children: [
                 Text(
                   tr('Don et entraide'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
-                    color: PaletteNouvelle.bleuNuit,
+                    color: CouleursTheme.encre(context),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -347,8 +347,8 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
             Expanded(
               child: Text(
                 tr('Collectes d’entraide en cours'),
-                style: const TextStyle(
-                  color: Color(0xFF475569),
+                style: TextStyle(
+                  color: CouleursTheme.encre(context),
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
                 ),
@@ -384,7 +384,7 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
             ),
         const SizedBox(height: 12),
         Card(
-          color: Colors.white,
+          color: CouleursTheme.carte(context),
           margin: EdgeInsets.zero,
           child: Padding(
             padding: const EdgeInsets.all(Grille.carte),
@@ -399,23 +399,25 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
                 TextField(
                   controller: _montant,
                   keyboardType: TextInputType.number,
+                  style: TextStyle(color: CouleursTheme.encre(context)),
                   decoration: InputDecoration(
                     labelText: tr('Montant · FCFA'),
                     hintText: tr('Montant libre'),
                     border: const OutlineInputBorder(),
                     filled: true,
-                    fillColor: Colors.white,
+                    fillColor: CouleursTheme.carte(context),
                   ),
                 ),
                 const SizedBox(height: Grille.tuile),
                 TextField(
                   controller: _objet,
+                  style: TextStyle(color: CouleursTheme.encre(context)),
                   decoration: InputDecoration(
                     labelText: tr('Objet du don (facultatif)'),
                     hintText: tr('Don libre, Camp, Action sociale…'),
                     border: const OutlineInputBorder(),
                     filled: true,
-                    fillColor: Colors.white,
+                    fillColor: CouleursTheme.carte(context),
                   ),
                 ),
                 const SizedBox(height: Grille.tuile),
@@ -428,7 +430,11 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
                           onPressed: _occupe ? null : _faireDon,
                           style: FilledButton.styleFrom(
                             backgroundColor: CouleursTheme.orIcone(context),
-                            foregroundColor: Colors.white,
+                            // Lot 4, diagnostic 10 déc. 2026 : blanc
+                            // sur or, 2,24 pour 1. Bleu nuit sur or,
+                            // 8,10 pour 1 en sombre, 5,00 pour 1
+                            // en clair.
+                            foregroundColor: PaletteNouvelle.bleuNuit,
                           ),
                           child: Text(tr('Continuer')),
                         ),
@@ -486,7 +492,7 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
       padding: _margesPanneau,
       children: [
         Card(
-          color: Colors.white,
+          color: CouleursTheme.carte(context),
           margin: EdgeInsets.zero,
           child: Padding(
             padding: const EdgeInsets.all(Grille.carte),
@@ -500,19 +506,20 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
                 const SizedBox(height: 4),
                 Text(
                   tr('Envoi privé à la structure. Rien de public.'),
-                  style: const TextStyle(
-                    color: Colors.black54,
+                  style: TextStyle(
+                    color: CouleursTheme.doux(context),
                     fontSize: 13,
                   ),
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   value: _motifAide,
+                  style: TextStyle(color: CouleursTheme.encre(context)),
                   decoration: InputDecoration(
                     labelText: tr('Motif'),
                     border: const OutlineInputBorder(),
                     filled: true,
-                    fillColor: Colors.white,
+                    fillColor: CouleursTheme.carte(context),
                   ),
                   items: [
                     for (final m in motifsAide)
@@ -526,11 +533,12 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
                 TextField(
                   controller: _descriptionAide,
                   maxLines: 3,
+                  style: TextStyle(color: CouleursTheme.encre(context)),
                   decoration: InputDecoration(
                     hintText: tr('Description courte de votre besoin...'),
                     border: const OutlineInputBorder(),
                     filled: true,
-                    fillColor: Colors.white,
+                    fillColor: CouleursTheme.carte(context),
                   ),
                 ),
                 const SizedBox(height: Grille.tuile),
@@ -586,7 +594,7 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
 }
 
 /// Onglets en pilules, maquette : conteneur blanc à bordure,
-/// rayon 16, padding 5 ; actif fond or #B47B17, texte blanc.
+/// rayon 16, padding 5 ; actif fond or #B47B17, texte bleu nuit.
 class _OngletsPilule extends StatelessWidget {
   const _OngletsPilule({required this.onglets});
   final List<Tab> onglets;
@@ -595,7 +603,7 @@ class _OngletsPilule extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: CouleursTheme.carte(context),
         border: Border.all(color: CouleursTheme.ligne(context)),
         borderRadius: BorderRadius.circular(16),
       ),
@@ -607,8 +615,8 @@ class _OngletsPilule extends StatelessWidget {
           borderRadius: BorderRadius.circular(999),
         ),
         indicatorSize: TabBarIndicatorSize.tab,
-        labelColor: Colors.white,
-        unselectedLabelColor: const Color(0xFF475569),
+        labelColor: PaletteNouvelle.bleuNuit,
+        unselectedLabelColor: CouleursTheme.doux(context),
         labelStyle: const TextStyle(
           fontSize: 12.5,
           fontWeight: FontWeight.w600,
@@ -641,7 +649,7 @@ class _CarteCollecte extends StatelessWidget {
     final donateurs = (collecte[tr('donateurs')] as num?)?.toInt() ?? 0;
     final progression = cible > 0 ? (total / cible).clamp(0.0, 1.0) : 0.0;
     return Card(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
         padding: const EdgeInsets.all(Grille.carte),
@@ -664,7 +672,11 @@ class _CarteCollecte extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: CouleursTheme.orIcone(context),
+                      // Lot 4, diagnostic 10 déc. 2026 : or sur
+                      // fond jaune pâle fixe, 1,9 pour 1 en
+                      // sombre et 3,3 pour 1 en clair. Or foncé
+                      // fixe, 4,78 pour 1 sur ce fond.
+                      color: PaletteNouvelle.orFonce,
                     ),
                   ),
                 ),
@@ -694,7 +706,7 @@ class _CarteCollecte extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               '${_milliers(total)} FCFA sur ${_milliers(cible)} FCFA · $donateurs ${tr('donateurs')}',
-              style: const TextStyle(color: Colors.black54, fontSize: 13),
+              style: TextStyle(color: CouleursTheme.doux(context), fontSize: 13),
             ),
             const SizedBox(height: Grille.tuile),
             LinearProgressIndicator(
@@ -737,8 +749,8 @@ class _TitreSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       titre,
-      style: const TextStyle(
-        color: Color(0xFF475569),
+      style: TextStyle(
+        color: CouleursTheme.encre(context),
         fontSize: 15,
         fontWeight: FontWeight.w800,
       ),
@@ -753,7 +765,7 @@ class _Vide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       margin: EdgeInsets.zero,
       child: ListTile(title: Text(texte)),
     );
@@ -767,7 +779,7 @@ class _Erreur extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       margin: EdgeInsets.zero,
       child: ListTile(
         title: Text(tr('Chargement impossible.')),
@@ -798,7 +810,7 @@ class _JaugeObjectif extends StatelessWidget {
     final total = (objectif['total_fcfa'] as num?)?.toInt() ?? 0;
     final progression = cible > 0 ? (total / cible).clamp(0.0, 1.0) : 0.0;
     return Card(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(Grille.carte),
@@ -812,7 +824,7 @@ class _JaugeObjectif extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               '${_milliers(total)} / ${_milliers(cible)}\u00A0F',
-              style: const TextStyle(color: Colors.black54),
+              style: TextStyle(color: CouleursTheme.doux(context)),
             ),
             const SizedBox(height: Grille.tuile),
             LinearProgressIndicator(
@@ -847,7 +859,7 @@ class _LigneDon extends StatelessWidget {
         ? tr('Don')
         : objet;
     return Card(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       margin: const EdgeInsets.only(bottom: Grille.tuile),
       child: Padding(
         padding: const EdgeInsets.all(Grille.carte),
@@ -887,7 +899,7 @@ class _LigneDemande extends StatelessWidget {
   Widget build(BuildContext context) {
     final reponse = (demande['reponse'] ?? '').toString();
     return Card(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       margin: const EdgeInsets.only(bottom: Grille.tuile),
       child: ListTile(
         title: Text(tr((demande['motif'] ?? '').toString())),

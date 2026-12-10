@@ -27,7 +27,12 @@ import '../i18n.dart';
 Color _grisFond(BuildContext context) => CouleursTheme.pastille(context);
 Color _grisTexte(BuildContext context) => CouleursTheme.doux(context);
 Color _grisBord(BuildContext context) => CouleursTheme.ligne(context);
-const _vert = Color(0xFF059669);
+Color _vert(BuildContext context) => CouleursTheme.estSombre(context)
+    ? const Color(0xFF81C784)
+    : const Color(0xFF1B5E20);
+Color _fondVert(BuildContext context) => CouleursTheme.estSombre(context)
+    ? const Color(0xFF14301C)
+    : const Color(0xFFE8F5E9);
 
 class PageLibrairieNouvelle extends StatefulWidget {
   const PageLibrairieNouvelle({super.key, this.service, this.onLireLivre});
@@ -81,6 +86,11 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
   Future<void> _ouvrirRecherche() async {
     var requeteFeuille = _requete;
     var generation = 0;
+    // Lot 3, diagnostic 10 déc. 2026 : le fond suit le thème
+    // de l'appelant, et le contenu aussi. showModalBottomSheet
+    // reprend les thèmes de l'appelant dans la feuille, le
+    // titre bleu nuit sur fond sombre du rapport ne se
+    // produit pas, le titre est clair sur fond sombre.
     final choisi = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
@@ -166,6 +176,9 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
   /// panneau (60 % de l'écran), pas le petit carré vide que
   /// montrait la feuille à la hauteur de son contenu.
   Future<void> _ouvrirPanier() async {
+    // Lot 3, diagnostic 10 déc. 2026 : même remarque que la
+    // feuille de recherche, le fond suit le thème de
+    // l'appelant, comme le contenu de la feuille.
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -285,6 +298,9 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
     List<int>? fichierBytes;
     String? fichierNom;
     var erreur = '';
+    // Lot 3, diagnostic 10 déc. 2026 : même remarque que la
+    // feuille de recherche, le fond suit le thème de
+    // l'appelant, comme le contenu de la feuille.
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -390,15 +406,30 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                 if (erreur.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child:
-                        Text(erreur, style: const TextStyle(color: Colors.red)),
+                    // Lot 3, diagnostic 10 déc. 2026 : rouge qui
+                    // suit le thème de la feuille. Aucun rouge
+                    // fixe ne passe les 4,5 pour 1 sur les deux
+                    // fonds, blanc en clair et carte sombre en
+                    // sombre. Rouge clair 5,34 pour 1 en sombre,
+                    // rouge foncé 6,54 pour 1 en clair.
+                    child: Text(erreur,
+                        style: TextStyle(
+                            color: CouleursTheme.estSombre(ctx)
+                                ? const Color(0xFFE57373)
+                                : const Color(0xFFB3261E))),
                   ),
                 SizedBox(
                   width: double.infinity,
                   height: 48,
                   child: FilledButton(
+                    // Lot 3, diagnostic 10 déc. 2026 : texte blanc
+                    // explicite. Le fond bleu nuit est fixe, mais
+                    // la couleur du texte venait du thème du
+                    // bouton, bleu nuit en sombre, donc le libellé
+                    // disparaissait sur le fond bleu nuit.
                     style: FilledButton.styleFrom(
-                        backgroundColor: PaletteNouvelle.bleuNuit),
+                        backgroundColor: PaletteNouvelle.bleuNuit,
+                        foregroundColor: Colors.white),
                     onPressed: () async {
                       final p =
                           int.tryParse(prix.replaceAll(RegExp(r'[^0-9]'), ''));
@@ -538,8 +569,21 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
         : dansPanier
             ? const Color(0xFF6B7280)
             : PaletteNouvelle.bleuNuit;
-    final libelleBouton =
-        achete ? tr("Lire l'ouvrage") : dansPanier ? tr('Dans le panier') : 'Acheter';
+    // Lot 7, diagnostic 10 déc. 2026 : à 320 px, la colonne du
+    // texte ne mesure que 42 px quand le bouton dit « Lire
+    // l'ouvrage ». Libellés courts sous 360 px.
+    final etroit = MediaQuery.sizeOf(context).width < 360;
+    final libelleBouton = etroit
+        ? (achete
+            ? tr('Lire')
+            : dansPanier
+                ? tr('Panier')
+                : 'Acheter')
+        : (achete
+            ? tr("Lire l'ouvrage")
+            : dansPanier
+                ? tr('Dans le panier')
+                : 'Acheter');
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -585,15 +629,15 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFE8F5E9),
+                            color: _fondVert(context),
                             borderRadius: BorderRadius.circular(6),
                           ),
-                          child: const Text(
+                          child: Text(
                             'NOUVEAU',
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
-                              color: _vert,
+                              color: _vert(context),
                             ),
                           ),
                         ),
@@ -624,7 +668,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12,
-                      color: achete ? _vert : _grisTexte(context),
+                      color: achete ? _vert(context) : _grisTexte(context),
                     ),
                   ),
                 ],
@@ -677,7 +721,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                       PopupMenuItem(
                           value: 'retirer',
                           child: Text(tr('Retirer'),
-                              style: TextStyle(color: Colors.red))),
+                              style: const TextStyle(color: Color(0xFFB3261E)))),
                   ],
                 ),
               ],
@@ -729,7 +773,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                       isLabelVisible: nbPanier > 0,
                       label: Text('$nbPanier',
                           style: const TextStyle(
-                              color: Colors.white,
+                              color: PaletteNouvelle.bleuNuit,
                               fontSize: 10,
                               fontWeight: FontWeight.bold)),
                       child: Icon(LucideIcons.shoppingBag,
@@ -739,14 +783,25 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
               ),
               if (_service.estAdminGeneral) ...[
                 const SizedBox(width: 4),
-                OutlinedButton(
-                  key: const ValueKey('boutonAjouter'),
-                  style: OutlinedButton.styleFrom(
-                      side: BorderSide(color: _grisBord(context)),
-                      foregroundColor: CouleursTheme.encre(context)),
-                  onPressed: () => _feuilleLivre(),
-                  child: Text(tr('+ Ajouter')),
-                ),
+                // Lot 7, diagnostic 10 déc. 2026 : avec le bouton
+                // Ajouter, le titre ne garde que 101 px à 320 px.
+                // Bouton en icône seule sous 360 px.
+                if (MediaQuery.sizeOf(context).width < 360)
+                  IconButton(
+                    key: const ValueKey('boutonAjouter'),
+                    tooltip: tr('Ajouter'),
+                    onPressed: () => _feuilleLivre(),
+                    icon: const Icon(Icons.add),
+                  )
+                else
+                  OutlinedButton(
+                    key: const ValueKey('boutonAjouter'),
+                    style: OutlinedButton.styleFrom(
+                        side: BorderSide(color: _grisBord(context)),
+                        foregroundColor: CouleursTheme.encre(context)),
+                    onPressed: () => _feuilleLivre(),
+                    child: Text(tr('+ Ajouter')),
+                  ),
               ],
             ]),
             const SizedBox(height: 12),

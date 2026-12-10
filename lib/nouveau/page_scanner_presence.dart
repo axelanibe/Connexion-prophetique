@@ -374,7 +374,13 @@ class _PageScannerPresenceState extends State<PageScannerPresence> {
       Scaffold(
         backgroundColor: PaletteNouvelle.papier,
         appBar: AppBar(
-          title: Text(_titre),
+          // Lot 7, diagnostic 10 déc. 2026 : nom d'activité long
+          // sans ellipsis dans le titre.
+          title: Text(
+            _titre,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
           backgroundColor: Colors.white,
           foregroundColor: PaletteNouvelle.bleuNuit,
         ),
@@ -510,7 +516,7 @@ class _PageScannerPresenceState extends State<PageScannerPresence> {
                     tr(_confirmation!),
                     style: const TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF059669),
+                      color: Color(0xFF1B5E20),
                     ),
                   ),
                 ),
@@ -531,7 +537,7 @@ class _PageScannerPresenceState extends State<PageScannerPresence> {
                     tr('Reçu de caisse disponible après validation.'),
                     style: const TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF059669),
+                      color: Color(0xFF1B5E20),
                     ),
                   ),
                 ),
@@ -571,7 +577,7 @@ class _PageScannerPresenceState extends State<PageScannerPresence> {
                   const SizedBox(height: 8),
                   Text(
                     tr('Un versement est déjà en attente de validation.'),
-                    style: const TextStyle(color: Colors.black54),
+                    style: TextStyle(color: CouleursTheme.doux(context)),
                   ),
                 ],
               ],
@@ -628,7 +634,7 @@ class _PageScannerPresenceState extends State<PageScannerPresence> {
 
 /// Onglets en pilules du scanner, maquette 1er déc. 2026 :
 /// conteneur blanc à bordure, actif fond or #B47B17 à texte
-/// blanc. Remplace le SegmentedButton.
+/// bleu nuit. Remplace le SegmentedButton.
 class _OngletsPiluleScanner extends StatelessWidget {
   const _OngletsPiluleScanner({
     required this.mode,
@@ -657,7 +663,9 @@ class _OngletsPiluleScanner extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
-                color: actif ? Colors.white : Colors.black54,
+                color: actif
+                ? PaletteNouvelle.bleuNuit
+                : CouleursTheme.doux(context),
               ),
             ),
           ),
@@ -703,13 +711,28 @@ class _BoutonsEncaisserCamp extends StatelessWidget {
     if (fiche.prochainVersementNumero != null &&
         fiche.prochainVersementMontant != null) {
       boutons.add(
-        FilledButton.icon(
+        // Lot 7, diagnostic 10 déc. 2026 : « Encaisser le
+        // versement · 100 000 FCFA », 310 px pour 280 px à
+        // 320 px. Le libellé passe sur deux lignes avec
+        // ellipsis au lieu de déborder. Libellé exact de la
+        // maquette gardé : le montant du versement, sans son
+        // numéro.
+        FilledButton(
           onPressed: enCours ? null : () => onEncaisser(false),
-          icon: const Icon(Icons.payments_outlined),
-          label: Text(
-            // Libellé exact de la maquette : le montant du
-            // versement, sans son numéro.
-            '${tr('Encaisser le versement')} · ${formaterFcfa(fiche.prochainVersementMontant!)}',
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.payments_outlined),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  '${tr('Encaisser le versement')} · ${formaterFcfa(fiche.prochainVersementMontant!)}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
           ),
         ),
       );
@@ -811,7 +834,7 @@ class _LigneFiche extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         children: [
-          Text(libelle, style: const TextStyle(color: Colors.black54)),
+          Text(libelle, style: TextStyle(color: CouleursTheme.doux(context))),
           const SizedBox(width: 8),
           Expanded(
             child: Text(

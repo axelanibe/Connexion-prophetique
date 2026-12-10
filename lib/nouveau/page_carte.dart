@@ -36,8 +36,7 @@ String adresseVerificationCarte(String matricule) =>
 
 /// Valeur d'un champ, ou des points quand le profil ne
 /// le renseigne pas : rien n'est jamais inventé.
-String _valeurOuPoints(String valeur) =>
-    valeur.trim().isEmpty ? '...' : valeur;
+String _valeurOuPoints(String valeur) => valeur.trim().isEmpty ? '...' : valeur;
 
 /// Fonction affichée : 'Aucun' veut dire sans fonction
 /// précise, la carte montre alors Membre.
@@ -85,7 +84,8 @@ _DonneesContexte _donneesContexte(EtatCarte etat, bool verso) {
     EtatCarte.verrouillee => (
         icone: Icons.auto_awesome,
         titre: tr('Accès membre officiel Connexion Prophétique'),
-        description: tr('Activation unique à 1 000 FCFA • Badge numérique & QR'),
+        description:
+            tr('Activation unique à 1 000 FCFA • Badge numérique & QR'),
         secondaire: verso ? tr('Voir le recto') : tr('Voir le verso'),
       ),
     EtatCarte.enAttente => (
@@ -116,7 +116,10 @@ class PastilleEtatCarte extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.08),
+        // Lot 5, diagnostic 10 déc. 2026 : pastille bleu nuit
+        // sur fond sombre, 1,02 pour 1. Encre du thème, bleu
+        // nuit en clair, claire en sombre.
+        color: CouleursTheme.encre(context).withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
@@ -133,8 +136,8 @@ class PastilleEtatCarte extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             donnees.pastilleEtat,
-            style: const TextStyle(
-              color: PaletteNouvelle.bleuNuit,
+            style: TextStyle(
+              color: CouleursTheme.encre(context),
               fontSize: 11,
               fontWeight: FontWeight.w700,
             ),
@@ -163,7 +166,10 @@ class ControleSegmenteEtat extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: Colors.white,
+        // Lot 5, diagnostic 10 déc. 2026 : conteneur blanc codé
+        // en dur. Carte du thème, segment actif bleu nuit à
+        // texte blanc, gardé, lisible dans les deux modes.
+        color: CouleursTheme.carte(context),
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -191,7 +197,8 @@ class ControleSegmenteEtat extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: i == index ? Colors.white : Colors.grey,
+                    color:
+                        i == index ? Colors.white : CouleursTheme.doux(context),
                   ),
                 ),
               ),
@@ -576,7 +583,11 @@ class _RectoCarte extends StatelessWidget {
       builder: (context, contraintes) {
         final largeur =
             contraintes.maxWidth.isFinite ? contraintes.maxWidth : 380;
-        final e = (largeur / 420).clamp(0.72, 1.0);
+        // Lot 7, diagnostic 10 déc. 2026 : plancher 0,64 au
+        // lieu de 0,72. À 320 px, largeur 280 px, le contenu
+        // mesurait environ 179 px pour 177 px de haut et
+        // touchait le pied. À 0,64, il tient avec marge.
+        final e = (largeur / 420).clamp(0.64, 1.0);
         final m = membre;
         final initiales = initialesDe(m.name);
         final photo = memberPhotoProvider(m);
@@ -644,8 +655,7 @@ class _RectoCarte extends StatelessWidget {
                   child: Column(
                     children: [
                       Padding(
-                        padding:
-                            EdgeInsets.fromLTRB(14 * e, 10 * e, 14 * e, 0),
+                        padding: EdgeInsets.fromLTRB(14 * e, 10 * e, 14 * e, 0),
                         child: Column(
                           children: [
                             Row(
@@ -656,8 +666,7 @@ class _RectoCarte extends StatelessWidget {
                                   decoration: BoxDecoration(
                                     color: PaletteNouvelle.or
                                         .withValues(alpha: 0.15),
-                                    borderRadius:
-                                        BorderRadius.circular(8 * e),
+                                    borderRadius: BorderRadius.circular(8 * e),
                                     border: Border.all(
                                       color: PaletteNouvelle.or
                                           .withValues(alpha: 0.55),
@@ -733,8 +742,7 @@ class _RectoCarte extends StatelessWidget {
                                   width: 64 * e,
                                   height: 85 * e,
                                   decoration: BoxDecoration(
-                                    borderRadius:
-                                        BorderRadius.circular(12 * e),
+                                    borderRadius: BorderRadius.circular(12 * e),
                                     border: Border.all(
                                       color: PaletteNouvelle.or,
                                       width: 1.5,
@@ -748,13 +756,12 @@ class _RectoCarte extends StatelessWidget {
                                     ],
                                     gradient: photo == null
                                         ? RadialGradient(
-                                            center:
-                                                const Alignment(0, -0.3),
+                                            center: const Alignment(0, -0.3),
                                             colors: [
-                                              PaletteNouvelle.or.withValues(
-                                                  alpha: 0.24),
-                                              PaletteNouvelle.or.withValues(
-                                                  alpha: 0.04),
+                                              PaletteNouvelle.or
+                                                  .withValues(alpha: 0.24),
+                                              PaletteNouvelle.or
+                                                  .withValues(alpha: 0.04),
                                             ],
                                           )
                                         : null,
@@ -763,8 +770,7 @@ class _RectoCarte extends StatelessWidget {
                                         : DecorationImage(
                                             image: photo,
                                             fit: BoxFit.cover,
-                                            alignment:
-                                                const Alignment(0, -0.6),
+                                            alignment: const Alignment(0, -0.6),
                                           ),
                                   ),
                                   child: photo == null
@@ -774,8 +780,7 @@ class _RectoCarte extends StatelessWidget {
                                                 ? '...'
                                                 : initiales,
                                             style: TextStyle(
-                                              fontFamily:
-                                                  'Plus Jakarta Sans',
+                                              fontFamily: 'Plus Jakarta Sans',
                                               color: PaletteNouvelle.or,
                                               fontSize: 17 * e,
                                               fontWeight: FontWeight.w800,
@@ -836,8 +841,7 @@ class _RectoCarte extends StatelessWidget {
                                             BorderRadius.circular(10 * e),
                                       ),
                                       child: adresse.isEmpty
-                                          ? const Center(
-                                              child: Text('...'))
+                                          ? const Center(child: Text('...'))
                                           : QrImageView(
                                               data: adresse,
                                               size: 52 * e,
@@ -1020,7 +1024,11 @@ class _VersoCarte extends StatelessWidget {
       builder: (context, contraintes) {
         final largeur =
             contraintes.maxWidth.isFinite ? contraintes.maxWidth : 380;
-        final e = (largeur / 420).clamp(0.72, 1.0);
+        // Lot 7, diagnostic 10 déc. 2026 : plancher 0,64 au
+        // lieu de 0,72. À 320 px, largeur 280 px, le contenu
+        // mesurait environ 179 px pour 177 px de haut et
+        // touchait le pied. À 0,64, il tient avec marge.
+        final e = (largeur / 420).clamp(0.64, 1.0);
         final m = membre;
         return Container(
           key: const ValueKey('versoCarte'),
@@ -1081,8 +1089,7 @@ class _VersoCarte extends StatelessWidget {
                   child: Column(
                     children: [
                       Padding(
-                        padding:
-                            EdgeInsets.fromLTRB(14 * e, 10 * e, 14 * e, 0),
+                        padding: EdgeInsets.fromLTRB(14 * e, 10 * e, 14 * e, 0),
                         child: Column(
                           children: [
                             Row(
@@ -1093,8 +1100,7 @@ class _VersoCarte extends StatelessWidget {
                                   decoration: BoxDecoration(
                                     color: PaletteNouvelle.or
                                         .withValues(alpha: 0.15),
-                                    borderRadius:
-                                        BorderRadius.circular(7 * e),
+                                    borderRadius: BorderRadius.circular(7 * e),
                                     border: Border.all(
                                       color: PaletteNouvelle.or
                                           .withValues(alpha: 0.55),
@@ -1138,8 +1144,7 @@ class _VersoCarte extends StatelessWidget {
                                   decoration: BoxDecoration(
                                     color: PaletteNouvelle.or
                                         .withValues(alpha: 0.15),
-                                    borderRadius:
-                                        BorderRadius.circular(20 * e),
+                                    borderRadius: BorderRadius.circular(20 * e),
                                     border: Border.all(
                                       color: PaletteNouvelle.or
                                           .withValues(alpha: 0.45),
@@ -1161,16 +1166,15 @@ class _VersoCarte extends StatelessWidget {
                             GridView.count(
                               crossAxisCount: 2,
                               shrinkWrap: true,
-                              physics:
-                                  const NeverScrollableScrollPhysics(),
+                              physics: const NeverScrollableScrollPhysics(),
                               mainAxisSpacing: 8 * e,
                               crossAxisSpacing: 8 * e,
                               childAspectRatio: 3.6,
                               children: [
                                 _cellule(
                                   libelle: tr('Création'),
-                                  valeur: _valeurCellule(
-                                      _moisAnnee(m.since), e),
+                                  valeur:
+                                      _valeurCellule(_moisAnnee(m.since), e),
                                   e: e,
                                 ),
                                 _cellule(
@@ -1218,8 +1222,8 @@ class _VersoCarte extends StatelessWidget {
                                 ),
                                 _cellule(
                                   libelle: tr('Membre depuis'),
-                                  valeur: _valeurCellule(
-                                      '${m.anneeAffichee}', e),
+                                  valeur:
+                                      _valeurCellule('${m.anneeAffichee}', e),
                                   e: e,
                                 ),
                               ],
@@ -1310,7 +1314,9 @@ class BlocContexteCarte extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        // Lot 5, diagnostic 10 déc. 2026 : carte blanche codée
+        // en dur. Carte du thème, textes du thème.
+        color: CouleursTheme.carte(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.06),
@@ -1325,8 +1331,7 @@ class BlocContexteCarte extends StatelessWidget {
               color: PaletteNouvelle.or.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(donnees.icone,
-                color: PaletteNouvelle.or, size: 18),
+            child: Icon(donnees.icone, color: PaletteNouvelle.or, size: 18),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1337,8 +1342,8 @@ class BlocContexteCarte extends StatelessWidget {
                   donnees.titre,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: PaletteNouvelle.bleuNuit,
+                  style: TextStyle(
+                    color: CouleursTheme.encre(context),
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
                   ),
@@ -1348,8 +1353,8 @@ class BlocContexteCarte extends StatelessWidget {
                   donnees.description,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.grey,
+                  style: TextStyle(
+                    color: CouleursTheme.doux(context),
                     fontSize: 11,
                   ),
                 ),
@@ -1361,7 +1366,7 @@ class BlocContexteCarte extends StatelessWidget {
             TextButton(
               onPressed: onSecondaire,
               style: TextButton.styleFrom(
-                backgroundColor: PaletteNouvelle.papier,
+                backgroundColor: CouleursTheme.pastille(context),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 shape: RoundedRectangleBorder(
@@ -1370,8 +1375,8 @@ class BlocContexteCarte extends StatelessWidget {
               ),
               child: Text(
                 donnees.secondaire!,
-                style: const TextStyle(
-                  color: PaletteNouvelle.bleuNuit,
+                style: TextStyle(
+                  color: CouleursTheme.encre(context),
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
                 ),
@@ -1422,19 +1427,26 @@ class _BoutonOr extends StatelessWidget {
           onTap: onPressed,
           borderRadius: BorderRadius.circular(16),
           child: Padding(
-            padding:
-                const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(icone, color: PaletteNouvelle.bleuNuit, size: 18),
                 const SizedBox(width: 8),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: PaletteNouvelle.bleuNuit,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
+                // Lot 7, diagnostic 10 déc. 2026 : « Créer ma
+                // carte, 1 000 FCFA » dépassait de 16 px à 320 px.
+                // Le libellé tronque avec ellipsis au lieu de
+                // déborder.
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: PaletteNouvelle.bleuNuit,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
               ],
@@ -1514,9 +1526,14 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
   Widget _boutonPrincipal(EtatCarte etat, Member m) {
     return switch (etat) {
       EtatCarte.verrouillee => _service.carteEnAttente
-          ? OutlinedButton(
-              onPressed: null,
-              child: Text(tr('Création en attente')),
+          ? Text(
+              tr('Création en attente'),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: CouleursTheme.doux(context),
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
             )
           : _BoutonOr(
               label: tr('Créer ma carte • 1 000 FCFA'),
@@ -1542,21 +1559,22 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
     }
     final m = _service.membre;
     if (m == null) {
-      return Center(
-          child: Text(tr('Connectez-vous pour voir votre carte.')));
+      return Center(child: Text(tr('Connectez-vous pour voir votre carte.')));
     }
     final etat = _service.etatCarte;
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(20, 20, 20, 24 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(
+          20, 20, 20, 24 + MediaQuery.paddingOf(context).bottom),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(tr('Ma carte'),
+              Text(
+                tr('Ma carte'),
                 style: TextStyle(
-                  color: PaletteNouvelle.bleuNuit,
+                  color: CouleursTheme.encre(context),
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
                 ),
@@ -1580,7 +1598,7 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
                 ? tr('Touchez la carte pour voir le recto')
                 : tr('Touchez la carte pour voir le verso'),
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.grey, fontSize: 12),
+            style: TextStyle(color: CouleursTheme.doux(context), fontSize: 12),
           ),
           const SizedBox(height: 16),
           BlocContexteCarte(
@@ -1595,9 +1613,10 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
           const SizedBox(height: 16),
           _boutonPrincipal(etat, m),
           const SizedBox(height: 12),
-          Text(tr('Visuel seul, la carte ne se modifie pas ici. Pour changer vos informations, ouvrez Mon profil depuis l’en-tête.'),
+          Text(
+            tr('Visuel seul, la carte ne se modifie pas ici. Pour changer vos informations, ouvrez Mon profil depuis l’en-tête.'),
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.grey, fontSize: 12),
+            style: TextStyle(color: CouleursTheme.doux(context), fontSize: 12),
           ),
         ],
       ),

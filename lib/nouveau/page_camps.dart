@@ -491,12 +491,12 @@ class _PageCampsState extends State<PageCamps> {
         ),
         const SizedBox(height: 12),
         Card(
-          color: Colors.white,
+          color: CouleursTheme.carte(context),
           margin: EdgeInsets.zero,
           child: ListTile(
-            leading: const Icon(
+            leading: Icon(
               LucideIcons.bookOpen,
-              color: PaletteNouvelle.bleuNuit,
+              color: CouleursTheme.encre(context),
             ),
             title: Text(tr('Règlement intérieur du camp')),
             subtitle: Text(tr('À lire avant le camp.')),
@@ -511,7 +511,7 @@ class _PageCampsState extends State<PageCamps> {
         const SizedBox(height: 12),
         if (camps.isEmpty && retraites.isEmpty)
           Card(
-            color: Colors.white,
+            color: CouleursTheme.carte(context),
             margin: EdgeInsets.zero,
             child: ListTile(
               title: Text(tr('Aucun camp ni retraite pour le moment.')),
@@ -600,9 +600,9 @@ class _CarteCamp extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: CouleursTheme.carte(context),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFFE3E7EE)),
+          border: Border.all(color: CouleursTheme.ligne(context)),
           boxShadow: [
             BoxShadow(
               color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.06),
@@ -620,8 +620,8 @@ class _CarteCamp extends StatelessWidget {
                 Expanded(
                   child: Text(
                     activite.titre,
-                    style: const TextStyle(
-                      color: PaletteNouvelle.bleuNuit,
+                    style: TextStyle(
+                      color: CouleursTheme.encre(context),
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                     ),
@@ -632,7 +632,7 @@ class _CarteCamp extends StatelessWidget {
                     onPressed: () => onModifierCamp!(activite),
                     icon: const Icon(Icons.edit_outlined, size: 20),
                     tooltip: tr('Modifier le camp'),
-                    color: Colors.grey,
+                    color: CouleursTheme.doux(context),
                     padding: const EdgeInsets.all(4),
                     constraints: const BoxConstraints(
                       minWidth: 40,
@@ -644,7 +644,7 @@ class _CarteCamp extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               _ligneDatesLieu(activite),
-              style: const TextStyle(color: Colors.grey, fontSize: 14),
+              style: TextStyle(color: CouleursTheme.doux(context), fontSize: 14),
             ),
             const SizedBox(height: 12),
             Align(
@@ -865,7 +865,7 @@ class _DetailCamp extends StatelessWidget {
         ]
         else ...[
           Card(
-            color: Colors.white,
+            color: CouleursTheme.carte(context),
             margin: EdgeInsets.zero,
             child: ListTile(
               title: Text(tr('Inscription notée.')),
@@ -877,18 +877,33 @@ class _DetailCamp extends StatelessWidget {
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
-            height: 52,
-            child: FilledButton.icon(
+            // Lot 7, diagnostic 10 déc. 2026 : « Payer le versement
+            // n°X : 25 000 FCFA » déborde à 320 px. Le libellé
+            // complet est gardé, il passe sur deux lignes avec
+            // ellipsis au lieu de déborder. Hauteur libre, le
+            // bouton grandit quand le libellé tient sur deux lignes.
+            child: FilledButton(
               onPressed: occupe ? null : () => onPayerVersement?.call(inscrite),
               style: FilledButton.styleFrom(
                 backgroundColor: PaletteNouvelle.orFonce,
                 foregroundColor: Colors.white,
               ),
-              icon: const Icon(LucideIcons.wallet, size: 18),
-              label: Text(
-                versementEnAttente
-                    ? 'Payer le versement n°${inscrite.versementEnAttenteNumero} : ${fcfa(inscrite.versementEnAttenteMontant)}'
-                    : tr('Payer le versement suivant'),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(LucideIcons.wallet, size: 18),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      versementEnAttente
+                          ? 'Payer le versement n°${inscrite.versementEnAttenteNumero} : ${fcfa(inscrite.versementEnAttenteMontant)}'
+                          : tr('Payer le versement suivant'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -896,8 +911,11 @@ class _DetailCamp extends StatelessWidget {
             const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
-              height: 52,
-              child: OutlinedButton.icon(
+              // Lot 7, diagnostic 10 déc. 2026 : « Payer la
+              // totalité en une fois · 50 000 FCFA » déborde à
+              // 320 px. Libellé complet gardé, deux lignes avec
+              // ellipsis, hauteur libre.
+              child: OutlinedButton(
                 onPressed:
                     occupe ? null : () => onPayerTotal?.call(inscrite),
                 style: OutlinedButton.styleFrom(
@@ -906,9 +924,20 @@ class _DetailCamp extends StatelessWidget {
                     color: PaletteNouvelle.bleuNuit,
                   ),
                 ),
-                icon: const Icon(LucideIcons.badgeCheck, size: 18),
-                label: Text(
-                  '${tr('Payer la totalité en une fois')} · ${fcfa(reste)}',
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(LucideIcons.badgeCheck, size: 18),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        '${tr('Payer la totalité en une fois')} · ${fcfa(reste)}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

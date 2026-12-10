@@ -3621,6 +3621,9 @@ const Map<String, String> _en = {
   'Exercice': 'Fiscal year',
   'Exporter en Excel': 'Export to Excel',
   'Exporter les fiches': 'Export the member sheets',
+  // Lot 7, diagnostic 10 déc. 2026 : libellés courts à 320 px.
+  'Exporter fiches': 'Export sheets',
+  'Prier': 'Pray',
   'Extinction des lumières': 'Lights out',
   'Extourner': 'Reverse',
   'FICHIER LOCAL': 'LOCAL FILE',

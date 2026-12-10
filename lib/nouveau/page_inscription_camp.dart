@@ -278,11 +278,12 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
           validator: validateur,
           keyboardType: clavier,
           maxLines: lignes,
+          style: TextStyle(color: CouleursTheme.encre(context)),
           decoration: InputDecoration(
             labelText: libelle,
             border: const OutlineInputBorder(),
             filled: true,
-            fillColor: Colors.white,
+            fillColor: CouleursTheme.carte(context),
           ),
         ),
       );
@@ -298,11 +299,12 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
         padding: const EdgeInsets.only(bottom: Grille.tuile),
         child: DropdownButtonFormField<T>(
           value: valeur,
+          style: TextStyle(color: CouleursTheme.encre(context)),
           decoration: InputDecoration(
             labelText: libelle,
             border: const OutlineInputBorder(),
             filled: true,
-            fillColor: Colors.white,
+            fillColor: CouleursTheme.carte(context),
           ),
           items: [
             for (final c in choix)
@@ -411,10 +413,21 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
   Widget _ligneRecap(String libelle, String valeur) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(libelle),
-            Text(valeur, style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(width: 12),
+            // Lot 7, diagnostic 10 déc. 2026 : titre de camp long
+            // sans Flexible, débordement à 320 px. La valeur
+            // prend la place restante et tronque avec ellipsis.
+            Expanded(
+              child: Text(
+                valeur,
+                textAlign: TextAlign.right,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
           ],
         ),
       );
@@ -454,7 +467,7 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
           ),
           if (widget.activite.tarifFcfa > 0)
             Text(tr('Le paiement se fait en 6 versements, le pass est généré une fois le total payé.'),
-              style: TextStyle(color: Colors.black54),
+              style: const TextStyle(color: Color(0xFF54626F)),
             ),
         ],
       );
@@ -481,11 +494,11 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
         children: [
           Text(
             a.lieu.isEmpty ? tr('Lieu : À confirmer') : a.lieu,
-            style: const TextStyle(color: Colors.black54),
+            style: const TextStyle(color: Color(0xFF54626F)),
           ),
           if (a.dateDebut == null)
             Text(tr('Dates : À confirmer'),
-              style: TextStyle(color: Colors.black54),
+              style: const TextStyle(color: Color(0xFF54626F)),
             ),
           const SizedBox(height: Grille.section),
           if (_inscrit) ...[
@@ -571,7 +584,7 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
             ),
             const SizedBox(height: Grille.tuile),
             Text(tr('Votre brouillon est conservé sur cet appareil.'),
-              style: TextStyle(color: Colors.black54, fontSize: 12),
+              style: const TextStyle(color: Color(0xFF54626F), fontSize: 12),
             ),
           ],
         ],

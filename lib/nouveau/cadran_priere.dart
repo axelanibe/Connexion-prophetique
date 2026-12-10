@@ -69,20 +69,32 @@ class CadranPriere extends StatelessWidget {
           if (heure == null) return;
           onChoisir?.call(heure);
         },
-        child: SizedBox(
-          key: _cleCadran,
-          width: 320,
-          height: 320,
-          child: CustomPaint(
-            size: const Size(320, 320),
-            painter: _PeintreCadran(
-              creneaux: creneaux,
-              heureChoisie: heureChoisie,
-              maintenant: maintenant,
-              sombre: sombre,
-              veilles: veillesChaine,
-            ),
-          ),
+        // Lot 7, diagnostic 10 déc. 2026 : 320 de côté fixe,
+        // débordement de 66 px à 320 px et 24 px à 360 px.
+        // Le côté suit la largeur disponible, 320 au maximum.
+        // Le peintre met déjà à l'échelle par size.width / 320
+        // et les positions de toucher utilisent la taille réelle.
+        child: LayoutBuilder(
+          builder: (context, contraintes) {
+            final cote = contraintes.maxWidth.isFinite
+                ? math.min(320.0, contraintes.maxWidth)
+                : 320.0;
+            return SizedBox(
+              key: _cleCadran,
+              width: cote,
+              height: cote,
+              child: CustomPaint(
+                size: Size(cote, cote),
+                painter: _PeintreCadran(
+                  creneaux: creneaux,
+                  heureChoisie: heureChoisie,
+                  maintenant: maintenant,
+                  sombre: sombre,
+                  veilles: veillesChaine,
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

@@ -133,9 +133,9 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
         // Titre blanc du thème global sur fond blanc : illisible.
         // Style explicite, bleu nuit, lisible sur fond blanc.
         titleTextStyle:
-            Ux.title(size: 18, color: PaletteNouvelle.bleuNuit),
-        backgroundColor: Colors.white,
-        foregroundColor: PaletteNouvelle.bleuNuit,
+            Ux.title(size: 18, color: CouleursTheme.encre(context)),
+        backgroundColor: CouleursTheme.carte(context),
+        foregroundColor: CouleursTheme.encre(context),
       ),
       body: RefreshIndicator(
         onRefresh: _charger,

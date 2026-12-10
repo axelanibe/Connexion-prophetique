@@ -60,26 +60,26 @@ Widget _paragraphe(BuildContext context, String texte) => Padding(
       ),
     );
 
-/// Sous-titre de partie, bleu nuit, gras.
-Widget _sousTitre(String texte) => Padding(
+/// Sous-titre de partie, encre du thème, gras.
+Widget _sousTitre(BuildContext context, String texte) => Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 8),
       child: Text(
         texte,
-        style: const TextStyle(
-          color: PaletteNouvelle.bleuNuit,
+        style: TextStyle(
+          color: CouleursTheme.encre(context),
           fontSize: 15,
           fontWeight: FontWeight.w800,
         ),
       ),
     );
 
-/// Étiquette de liste, or foncé, gras.
-Widget _etiquette(String texte) => Padding(
+/// Étiquette de liste, or du thème, gras.
+Widget _etiquette(BuildContext context, String texte) => Padding(
       padding: const EdgeInsets.only(top: 8, bottom: 4),
       child: Text(
         texte,
-        style: const TextStyle(
-          color: PaletteNouvelle.orFonce,
+        style: TextStyle(
+          color: CouleursTheme.orTexte(context),
           fontSize: 14,
           fontWeight: FontWeight.w800,
         ),
@@ -120,8 +120,8 @@ List<_SectionReglement> _sectionsReglement(BuildContext context) => [
       _SectionReglement(
         'I. Les dispositions générales',
         [
-          _sousTitre('A. Les règles relatives aux campeurs'),
-          _sousTitre('1. Les règles s’appliquant aux effets personnels'),
+          _sousTitre(context, 'A. Les règles relatives aux campeurs'),
+          _sousTitre(context, '1. Les règles s’appliquant aux effets personnels'),
           _paragraphe(context,             'Le téléphone de chaque campeur est confisqué durant toute '
             'la période du camp. A savoir cinq jours. A cela s’ajoute '
             'les casques, jeux portables ou tout autres effets pouvant '
@@ -132,19 +132,19 @@ List<_SectionReglement> _sectionsReglement(BuildContext context) => [
             'échange est formellement interdit sauf autorisation exprès '
             'd’un responsable après justificatif valable.',
           ),
-          _sousTitre('2. Les règles s’appliquant aux tenues vestimentaires'),
+          _sousTitre(context, '2. Les règles s’appliquant aux tenues vestimentaires'),
           _paragraphe(context,             'Le campeur, homme comme femme, est tenu de s’habiller '
             'convenablement afin d’éviter toute situation gênante et '
             'inconfortable. A cet effet, les tenues ci-dessous sont '
             'formellement interdites :',
           ),
-          _etiquette('Tenue féminine'),
+          _etiquette(context, 'Tenue féminine'),
           _puce(context, 'Mini-jupe et culotte'),
           _puce(context, 'Croc top'),
           _puce(context, 'Jupe moulante, pantalon moulant, collant'),
           _puce(context, 'Les vêtements à dos ouvert, poitrine ouverte, hanche ouverte'),
           _puce(context, 'Les vêtements transparent'),
-          _etiquette('Tenue masculine'),
+          _etiquette(context, 'Tenue masculine'),
           _puce(context, 'Les vêtements près du corps'),
           _puce(context, 'Les shorts (culotte ou mini culotte)'),
           _puce(context,             'Les vêtements démembrés, déchirés ou percés, spencers, '
@@ -153,14 +153,14 @@ List<_SectionReglement> _sectionsReglement(BuildContext context) => [
           _paragraphe(context,             'S’agissant des chaussures, les paires non admises sont les '
             'suivantes :',
           ),
-          _etiquette('Pour les filles'),
+          _etiquette(context, 'Pour les filles'),
           _puce(context, 'Talons à aiguilles'),
           _puce(context, 'Les compensés'),
           _puce(context, 'Les chaussures fantaisistes'),
           _puce(context,             'Les sandales zénith ou autres du même genre (pour '
             'déambuler sur le site du camp)',
           ),
-          _etiquette('Pour les hommes'),
+          _etiquette(context, 'Pour les hommes'),
           _puce(context,             'Les sandales zénith (pour déambuler sur le site du camp)',
           ),
           _puce(context,             'Les lêquês (autorisé seulement dans le cadre de la '
@@ -168,11 +168,11 @@ List<_SectionReglement> _sectionsReglement(BuildContext context) => [
           ),
           _paragraphe(context,             'Les chaussures recommandées sont les suivantes :',
           ),
-          _etiquette('Pour les filles'),
+          _etiquette(context, 'Pour les filles'),
           _puce(context, 'Les ballerines'),
           _puce(context, 'Les paires de basquettes'),
           _puce(context, 'Les sandales en cuir'),
-          _etiquette('Pour les hommes'),
+          _etiquette(context, 'Pour les hommes'),
           _puce(context, 'Les paires de crêpes (toutes marques)'),
           _puce(context, 'Les crocs non fantaisistes'),
           _puce(context, 'Les sandales en cuir ou caoutchouc'),
@@ -183,7 +183,7 @@ List<_SectionReglement> _sectionsReglement(BuildContext context) => [
             'interdit sera confisqué et remis aux contrevenants qu’à '
             'la fin du camp.',
           ),
-          _sousTitre('B. Les règles de conduite générale'),
+          _sousTitre(context, 'B. Les règles de conduite générale'),
           _paragraphe(context,             'Chaque campeur est dans l’obligation de faire preuve de '
             'politesse et de courtoisie envers les autres campeurs. Le '
             'campeur est dans l’obligation de respecter les '
@@ -198,7 +198,7 @@ List<_SectionReglement> _sectionsReglement(BuildContext context) => [
             'établi et communiqué à tous. NB : Tout campeur agira '
             'contrairement aux règles établies sera sanctionné.',
           ),
-          _sousTitre(
+          _sousTitre(context,
             '1. Les règles de conduite lors des activités (la prière, '
             'les ateliers, prédications et formations)',
           ),
@@ -405,16 +405,16 @@ class _PageReglementCampState extends State<PageReglementCamp> {
           ),
           const SizedBox(height: 8),
           Card(
-            color: Colors.white,
+            color: CouleursTheme.carte(context),
             margin: EdgeInsets.zero,
             child: Column(
               children: [
                 for (var i = 0; i < sections.length; i++)
                   ListTile(
-                    leading: const Icon(
+                    leading: Icon(
                       LucideIcons.bookOpen,
                       size: 18,
-                      color: PaletteNouvelle.bleuNuit,
+                      color: CouleursTheme.encre(context),
                     ),
                     title: Text(sections[i].titre),
                     trailing: const Icon(
@@ -430,7 +430,7 @@ class _PageReglementCampState extends State<PageReglementCamp> {
           for (var i = 0; i < sections.length; i++) ...[
             Card(
               key: _clesSections[i],
-              color: Colors.white,
+              color: CouleursTheme.carte(context),
               margin: EdgeInsets.zero,
               child: ExpansionTile(
                 key: ValueKey('section_$i'),
@@ -447,8 +447,8 @@ class _PageReglementCampState extends State<PageReglementCamp> {
                 },
                 title: Text(
                   sections[i].titre,
-                  style: const TextStyle(
-                    color: PaletteNouvelle.bleuNuit,
+                  style: TextStyle(
+                    color: CouleursTheme.encre(context),
                     fontWeight: FontWeight.w800,
                   ),
                 ),

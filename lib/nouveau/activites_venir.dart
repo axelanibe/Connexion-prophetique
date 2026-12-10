@@ -383,7 +383,7 @@ class _Pastille extends StatelessWidget {
       ),
       child: Text(
         texte,
-        style: const TextStyle(color: PaletteNouvelle.or, fontSize: 12, fontWeight: FontWeight.w800),
+        style: TextStyle(color: CouleursTheme.orTexte(context), fontSize: 12, fontWeight: FontWeight.w800),
       ),
     );
   }

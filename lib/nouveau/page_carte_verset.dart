@@ -117,14 +117,24 @@ class _PageCarteVersetState extends State<PageCarteVerset> {
                             ),
                           ),
                           const SizedBox(height: 12),
-                          Text(
-                            '« ${verset.texte} »',
-                            style: const TextStyle(
-                              fontFamily: 'Cinzel',
-                              color: Color(0xFFFFF9EA),
-                              fontSize: 26,
-                              fontWeight: FontWeight.w600,
-                              height: 1.5,
+                          // Lot 7, diagnostic 10 déc. 2026 : verset
+                          // long sans défilement, 26 px, coupé et
+                          // recouvrant le bouton Partager. Le verset
+                          // défile dans l'espace restant, taille
+                          // réduite quand il est long.
+                          Expanded(
+                            child: SingleChildScrollView(
+                              child: Text(
+                                '« ${verset.texte} »',
+                                style: TextStyle(
+                                  fontFamily: 'Cinzel',
+                                  color: const Color(0xFFFFF9EA),
+                                  fontSize:
+                                      verset.texte.length > 160 ? 20 : 26,
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.5,
+                                ),
+                              ),
                             ),
                           ),
                           const SizedBox(height: 16),

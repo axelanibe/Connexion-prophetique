@@ -85,34 +85,21 @@ class SectionTheme extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                for (final (valeur, titre, icone, variante) in [
-                  (
-                    ThemeMode.light,
-                    'Clair',
-                    Icons.wb_sunny_outlined,
-                    _VarianteApercu.clair,
-                  ),
-                  (
-                    ThemeMode.dark,
-                    'Sombre',
-                    Icons.nightlight_outlined,
-                    _VarianteApercu.sombre,
-                  ),
-                  (
-                    ThemeMode.system,
-                    'Automatique',
-                    Icons.phone_iphone_outlined,
-                    _VarianteApercu.automatique,
-                  ),
-                ])
-                  Expanded(
+            // Lot 7, diagnostic 10 déc. 2026 : 3 cartes serrées à
+            // 320 px, texte réduit par FittedBox. Deux colonnes
+            // sous 360 px, Automatique en pleine largeur dessous.
+            LayoutBuilder(
+              builder: (context, contraintes) {
+                Widget carte(
+                  ThemeMode valeur,
+                  String titre,
+                  IconData icone,
+                  _VarianteApercu variante,
+                  EdgeInsetsGeometry marge,
+                ) {
+                  return Expanded(
                     child: Padding(
-                      padding: EdgeInsets.only(
-                        left: valeur == ThemeMode.light ? 0 : 4.5,
-                        right: valeur == ThemeMode.system ? 0 : 4.5,
-                      ),
+                      padding: marge,
                       child: _CarteTheme(
                         actif: mode == valeur,
                         titre: titre,
@@ -121,8 +108,72 @@ class SectionTheme extends StatelessWidget {
                         onTap: () => reglageTheme.definir(valeur),
                       ),
                     ),
-                  ),
-              ],
+                  );
+                }
+
+                const ecart = EdgeInsets.only(left: 4.5, right: 4.5);
+                if (contraintes.maxWidth < 360) {
+                  return Column(
+                    children: [
+                      Row(
+                        children: [
+                          carte(
+                            ThemeMode.light,
+                            'Clair',
+                            Icons.wb_sunny_outlined,
+                            _VarianteApercu.clair,
+                            const EdgeInsets.only(right: 4.5),
+                          ),
+                          carte(
+                            ThemeMode.dark,
+                            'Sombre',
+                            Icons.nightlight_outlined,
+                            _VarianteApercu.sombre,
+                            const EdgeInsets.only(left: 4.5),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 9),
+                      Row(
+                        children: [
+                          carte(
+                            ThemeMode.system,
+                            'Automatique',
+                            Icons.phone_iphone_outlined,
+                            _VarianteApercu.automatique,
+                            EdgeInsets.zero,
+                          ),
+                        ],
+                      ),
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    carte(
+                      ThemeMode.light,
+                      'Clair',
+                      Icons.wb_sunny_outlined,
+                      _VarianteApercu.clair,
+                      const EdgeInsets.only(right: 4.5),
+                    ),
+                    carte(
+                      ThemeMode.dark,
+                      'Sombre',
+                      Icons.nightlight_outlined,
+                      _VarianteApercu.sombre,
+                      ecart,
+                    ),
+                    carte(
+                      ThemeMode.system,
+                      'Automatique',
+                      Icons.phone_iphone_outlined,
+                      _VarianteApercu.automatique,
+                      const EdgeInsets.only(left: 4.5),
+                    ),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 12),
             _ApercuCp(sombre: sombre),
@@ -377,12 +428,20 @@ class _ApercuCp extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  tr('CONNEXION PROPHÉTIQUE'),
-                  style: const TextStyle(
-                    fontSize: 12.8,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
+                // Lot 7, diagnostic 10 déc. 2026 : titre sans borne,
+                // débordement de 48 px à 320 px dans la police de
+                // test, et avec une police système agrandie.
+                // Tronqué avec ellipsis.
+                Flexible(
+                  child: Text(
+                    tr('CONNEXION PROPHÉTIQUE'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.8,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ],

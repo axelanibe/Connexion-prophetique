@@ -371,13 +371,25 @@ class _Choix extends StatelessWidget {
     final Color fond;
     final Color couleurLettre;
     if (etat == 1) {
-      bordure = const Color(0xFF1E7B34);
-      fond = const Color(0xFFE6F4EA);
-      couleurLettre = const Color(0xFF1E7B34);
+      bordure = CouleursTheme.estSombre(context)
+          ? const Color(0xFF66BB6A)
+          : const Color(0xFF1E7B34);
+      fond = CouleursTheme.estSombre(context)
+          ? const Color(0xFF14301C)
+          : const Color(0xFFE6F4EA);
+      couleurLettre = CouleursTheme.estSombre(context)
+          ? const Color(0xFF81C784)
+          : const Color(0xFF1E7B34);
     } else if (etat == 2) {
-      bordure = const Color(0xFFB3261E);
-      fond = const Color(0xFFFDECEA);
-      couleurLettre = const Color(0xFFB3261E);
+      bordure = CouleursTheme.estSombre(context)
+          ? const Color(0xFFE57373)
+          : const Color(0xFFB3261E);
+      fond = CouleursTheme.estSombre(context)
+          ? const Color(0xFF3D1414)
+          : const Color(0xFFFDECEA);
+      couleurLettre = CouleursTheme.estSombre(context)
+          ? const Color(0xFFE57373)
+          : const Color(0xFFB3261E);
     } else {
       bordure = CouleursTheme.ligne(context);
       fond = CouleursTheme.carte(context);
@@ -414,11 +426,11 @@ class _Choix extends StatelessWidget {
               Expanded(
                 child: Text(
                   texte,
-                  style: TextStyle(color: CouleursTheme.encre(context), fontSize: 15, fontWeight: FontWeight.w600),
+                  style: TextStyle(color: couleurLettre, fontSize: 15, fontWeight: FontWeight.w600),
                 ),
               ),
-              if (etat == 1) const Icon(Icons.check_circle_outlined, color: Color(0xFF1E7B34), size: 20),
-              if (etat == 2) const Icon(Icons.cancel_outlined, color: Color(0xFFB3261E), size: 20),
+              if (etat == 1) Icon(Icons.check_circle_outlined, color: couleurLettre, size: 20),
+              if (etat == 2) Icon(Icons.cancel_outlined, color: couleurLettre, size: 20),
             ],
           ),
         ),

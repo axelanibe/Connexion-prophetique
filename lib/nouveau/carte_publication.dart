@@ -194,22 +194,38 @@ class CartePublicationConnexion extends StatelessWidget {
                 ),
               ),
               if (onSuivre != null && !p.estAuteur && p.auteurId.isNotEmpty)
-                TextButton(
-                  onPressed: onSuivre,
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    minimumSize: const Size(0, 36),
-                  ),
-                  child: Text(
-                    p.suiviParMoi ? tr('Suivi') : tr('Suivre'),
-                    style: TextStyle(
-                      color: p.suiviParMoi
-                          ? CouleursTheme.doux(context)
-                          : CouleursTheme.encre(context),
-                      fontWeight: FontWeight.w700,
+                // Lot 7, diagnostic 10 déc. 2026 : avec le bouton
+                // Suivre, le nom ne mesure que 56 px à 320 px.
+                // Icône seule sous 360 px.
+                if (MediaQuery.sizeOf(context).width < 360)
+                  IconButton(
+                    tooltip:
+                        p.suiviParMoi ? tr('Suivi') : tr('Suivre'),
+                    onPressed: onSuivre,
+                    icon: Icon(
+                      p.suiviParMoi
+                          ? LucideIcons.userCheck
+                          : LucideIcons.userPlus,
+                      color: CouleursTheme.encre(context),
+                    ),
+                  )
+                else
+                  TextButton(
+                    onPressed: onSuivre,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      minimumSize: const Size(0, 36),
+                    ),
+                    child: Text(
+                      p.suiviParMoi ? tr('Suivi') : tr('Suivre'),
+                      style: TextStyle(
+                        color: p.suiviParMoi
+                            ? CouleursTheme.doux(context)
+                            : CouleursTheme.encre(context),
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
               IconButton(
                 tooltip: p.enregistre
                     ? tr('Retirer des enregistrements')

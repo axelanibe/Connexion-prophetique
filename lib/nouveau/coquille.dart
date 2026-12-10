@@ -465,8 +465,16 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
   /// 3 déc. 2026, Plus aussi comme destination, depuis le
   /// tiroir. Fonctions, Abonnement, présences,
   /// démarches, documents, Jeux et camps convertis lot E,
-  /// 4 déc. 2026. Les autres écrans restent clairs, leurs
-  /// couleurs codées en dur ne suivent pas encore le thème.
+  /// 4 déc. 2026. Lot 5, diagnostic 10 déc. 2026 : les
+  /// 17 destinations restantes sont converties, profil,
+  /// carte, journal, encadrement, méditation, à propos,
+  /// croissance, espace structure, aide, notifications,
+  /// établissements, bureau, cotisations, parole vivante,
+  /// élections, don et entraide, résultats scolaires. Le
+  /// bureau n'a pas de page propre, il rend PageNeutre,
+  /// déjà aux couleurs du thème. Les pages poussées par
+  /// Navigator, fiche établissement, bureau depuis À propos,
+  /// détail depuis les notifications, gardent le thème clair.
   bool get _destinationConvertie {
     final destination = _destination;
     if (destination != null) {
@@ -482,7 +490,24 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
           destination == DestinationNouvelle.demarche ||
           destination == DestinationNouvelle.documents ||
           destination == DestinationNouvelle.competitions ||
-          destination == DestinationNouvelle.camps;
+          destination == DestinationNouvelle.camps ||
+          destination == DestinationNouvelle.profil ||
+          destination == DestinationNouvelle.carte ||
+          destination == DestinationNouvelle.journal ||
+          destination == DestinationNouvelle.suivi ||
+          destination == DestinationNouvelle.meditation ||
+          destination == DestinationNouvelle.aPropos ||
+          destination == DestinationNouvelle.croissance ||
+          destination == DestinationNouvelle.espaceStructure ||
+          destination == DestinationNouvelle.aide ||
+          destination == DestinationNouvelle.notifications ||
+          destination == DestinationNouvelle.etablissements ||
+          destination == DestinationNouvelle.bureau ||
+          destination == DestinationNouvelle.cotisations ||
+          destination == DestinationNouvelle.paroleVivante ||
+          destination == DestinationNouvelle.elections ||
+          destination == DestinationNouvelle.donEntraide ||
+          destination == DestinationNouvelle.resultatsScolaires;
     }
     final onglet = _onglets[_onglet];
     return onglet == DestinationNouvelle.accueil ||
@@ -584,7 +609,12 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                           alignment: Alignment.centerLeft,
                           fit: BoxFit.scaleDown,
                           child: Text(
-                            'CONNEXION PROPHÉTIQUE',
+                            // Lot 7, diagnostic 10 déc. 2026 :
+                            // FittedBox réduisait le titre à 10 px
+                            // à 320 px. Titre court sous 360 px.
+                            MediaQuery.sizeOf(context).width < 360
+                                ? 'CONNEXION'
+                                : 'CONNEXION PROPHÉTIQUE',
                             maxLines: 1,
                             style: TextStyle(
                               fontFamily: 'Cinzel',

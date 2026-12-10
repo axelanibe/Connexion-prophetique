@@ -112,14 +112,13 @@ class _PageEncadrementState extends State<PageEncadrement> {
       ),
     );
     if (choisi == null || !mounted) return;
-    final ok = await widget.encadrement
-        .affecterResponsable(membre.id, choisi.id);
+    final ok =
+        await widget.encadrement.affecterResponsable(membre.id, choisi.id);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(ok
-            ? tr('Responsable affecté.')
-            : tr('Impossible pour le moment.')),
+        content: Text(
+            ok ? tr('Responsable affecté.') : tr('Impossible pour le moment.')),
       ),
     );
     if (ok) setState(() {});
@@ -133,13 +132,12 @@ class _PageEncadrementState extends State<PageEncadrement> {
       builder: (context) => _FeuilleNote(jeune: jeune),
     );
     if (note == null || !mounted) return;
-    final ok =
-        await widget.encadrement.noterContact(jeune.affectationId, note);
+    final ok = await widget.encadrement.noterContact(jeune.affectationId, note);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-            ok ? tr('Échange noté.') : tr('Impossible pour le moment.')),
+        content:
+            Text(ok ? tr('Échange noté.') : tr('Impossible pour le moment.')),
       ),
     );
     if (ok) setState(() {});
@@ -188,8 +186,7 @@ class _PageEncadrementState extends State<PageEncadrement> {
                         onContacter: _contacter,
                         onNoter: _noter,
                       ),
-                    _Onglet.prieres =>
-                      _SectionPrieres(service: widget.service),
+                    _Onglet.prieres => _SectionPrieres(service: widget.service),
                   },
               ],
             ),
@@ -239,8 +236,7 @@ class _VueJeune extends StatelessWidget {
                     CircleAvatar(
                       radius: 25,
                       child: Text(
-                        initialesEncadrement(
-                            affecte ? responsable.nom : '?'),
+                        initialesEncadrement(affecte ? responsable.nom : '?'),
                         style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
                     ),
@@ -250,9 +246,7 @@ class _VueJeune extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            affecte
-                                ? responsable.nom
-                                : tr('À confirmer'),
+                            affecte ? responsable.nom : tr('À confirmer'),
                             style: const TextStyle(
                                 fontWeight: FontWeight.w800, fontSize: 16),
                           ),
@@ -297,7 +291,8 @@ class _VueJeune extends StatelessWidget {
                   affecte
                       ? '${tr('Vous êtes actuellement accompagné par')} ${responsable.nom}.'
                       : demande
-                          ? tr('Votre demande d’encadrement a été transmise à la structure.')
+                          ? tr(
+                              'Votre demande d’encadrement a été transmise à la structure.')
                           : tr('Aucun responsable attribué pour le moment.'),
                 ),
                 const SizedBox(height: 14),
@@ -344,8 +339,7 @@ class _VueStructure extends StatelessWidget {
     final suivis = membres.where((m) => m.estSuivi).length;
     final montres = membres
         .where((m) =>
-            filtre == 'all' ||
-            (filtre == 'ok' ? m.estSuivi : !m.estSuivi))
+            filtre == 'all' || (filtre == 'ok' ? m.estSuivi : !m.estSuivi))
         .toList();
     return ListView(
       padding: EdgeInsets.fromLTRB(
@@ -356,8 +350,8 @@ class _VueStructure extends StatelessWidget {
             Expanded(child: _CarteStat('$suivis', tr('Suivis'))),
             const SizedBox(width: 10),
             Expanded(
-                child: _CarteStat(
-                    '${membres.length - suivis}', tr('Sans suivi'))),
+                child:
+                    _CarteStat('${membres.length - suivis}', tr('Sans suivi'))),
           ],
         ),
         const SizedBox(height: 12),
@@ -365,7 +359,10 @@ class _VueStructure extends StatelessWidget {
           spacing: 8,
           children: [
             _PuceFiltre(
-                label: tr('Tous'), value: 'all', filtre: filtre, onFiltre: onFiltre),
+                label: tr('Tous'),
+                value: 'all',
+                filtre: filtre,
+                onFiltre: onFiltre),
             _PuceFiltre(
                 label: tr('Sans suivi'),
                 value: 'wait',
@@ -403,8 +400,8 @@ class _CarteStat extends StatelessWidget {
         child: Column(
           children: [
             Text(nombre,
-                style: const TextStyle(
-                    fontSize: 25, fontWeight: FontWeight.w800)),
+                style:
+                    const TextStyle(fontSize: 25, fontWeight: FontWeight.w800)),
             Text(libelle),
           ],
         ),
@@ -455,9 +452,8 @@ class _LigneMembre extends StatelessWidget {
             Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: Theme.of(context)
-                      .colorScheme
-                      .surfaceContainerHighest,
+                  backgroundColor:
+                      Theme.of(context).colorScheme.surfaceContainerHighest,
                   child: Text(initialesEncadrement(m.nom)),
                 ),
                 const SizedBox(width: 10),
@@ -532,8 +528,7 @@ class _VueResponsable extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      CircleAvatar(
-                          child: Text(initialesEncadrement(j.nom))),
+                      CircleAvatar(child: Text(initialesEncadrement(j.nom))),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
@@ -654,8 +649,8 @@ class _FeuilleAffectationState extends State<_FeuilleAffectation> {
               },
               decoration: InputDecoration(
                 hintText: tr('Rechercher par nom ou matricule'),
-                border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14)),
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
               ),
             ),
             const SizedBox(height: 8),
@@ -668,8 +663,8 @@ class _FeuilleAffectationState extends State<_FeuilleAffectation> {
             else
               for (final c in _candidats)
                 ListTile(
-                  leading: CircleAvatar(
-                      child: Text(initialesEncadrement(c.nom))),
+                  leading:
+                      CircleAvatar(child: Text(initialesEncadrement(c.nom))),
                   title: Text(c.nom),
                   subtitle: Text(
                     '${jeunesSuivisPar(_jeunesSuivis(c.id))}${c.id == widget.membre.responsableId ? ' · ${tr('Actuel')}' : ''}',
@@ -732,8 +727,8 @@ class _FeuilleNoteState extends State<_FeuilleNote> {
               maxLines: 6,
               decoration: InputDecoration(
                 hintText: tr('Votre note'),
-                border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14)),
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
               ),
             ),
             const SizedBox(height: 12),
@@ -839,8 +834,7 @@ class _SectionPrieresState extends State<_SectionPrieres>
               Divider(height: 1, color: CouleursTheme.ligne(context)),
               _LigneFiliation(
                 libelle: tr('Mon parrain'),
-                valeur: s.monParrain == null ||
-                        s.monParrain!.nom.isEmpty
+                valeur: s.monParrain == null || s.monParrain!.nom.isEmpty
                     ? tr('À confirmer')
                     : s.monParrain!.nom,
               ),
@@ -871,33 +865,35 @@ class _SectionPrieresState extends State<_SectionPrieres>
                 TextField(
                   controller: _texte,
                   maxLines: 3,
+                  // Lot 5, diagnostic 10 déc. 2026 : champ à fond
+                  // blanc, texte du thème clair en sombre, blanc
+                  // sur blanc. Fond et texte du thème, comme les
+                  // champs du lot 2.
+                  style: TextStyle(color: CouleursTheme.encre(context)),
                   decoration: InputDecoration(
                     hintText:
                         tr('Écrire ma demande de prière confidentielle...'),
                     filled: true,
-                    fillColor: Colors.white,
+                    fillColor: CouleursTheme.carte(context),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                       borderSide:
-                          const BorderSide(color: Color(0xFFCBD5E1)),
+                          BorderSide(color: CouleursTheme.ligne(context)),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                       borderSide:
-                          const BorderSide(color: Color(0xFFCBD5E1)),
+                          BorderSide(color: CouleursTheme.ligne(context)),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(
-                          color: PaletteNouvelle.bleuNuit),
+                      borderSide:
+                          BorderSide(color: CouleursTheme.orTexte(context)),
                     ),
                   ),
                 ),
                 const SizedBox(height: 10),
                 FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: PaletteNouvelle.bleuNuit,
-                  ),
                   onPressed: _enCours ? null : _envoyer,
                   child: Text(tr('Envoyer')),
                 ),
@@ -910,8 +906,7 @@ class _SectionPrieresState extends State<_SectionPrieres>
         if (s.demandes.isEmpty)
           _CarteMaquette(
             child: Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
               child: Text(
                 tr('Aucune demande pour le moment.'),
                 style: TextStyle(
@@ -927,8 +922,9 @@ class _SectionPrieresState extends State<_SectionPrieres>
   }
 }
 
-/// Carte blanche de la maquette : rayon 16, bordure #E5E9F0,
-/// ombre légère.
+/// Carte de la maquette : rayon 16, bordure du thème,
+/// ombre légère. Lot 5, diagnostic 10 déc. 2026 : couleur
+/// blanche codée en dur remplacée par la carte du thème.
 class _CarteMaquette extends StatelessWidget {
   const _CarteMaquette({required this.child});
   final Widget child;
@@ -937,7 +933,10 @@ class _CarteMaquette extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        // Lot 5, diagnostic 10 déc. 2026 : carte blanche codée
+        // en dur, textes du thème clairs dessus en sombre,
+        // blancs sur blanc. Carte du thème.
+        color: CouleursTheme.carte(context),
         border: Border.all(color: CouleursTheme.ligne(context)),
         borderRadius: BorderRadius.circular(16),
         boxShadow: const [
@@ -1007,8 +1006,11 @@ class _TitreSectionMaquette extends StatelessWidget {
         children: [
           Text(
             tr(texte).toUpperCase(),
-            style: const TextStyle(
-              color: Color(0xFF475569),
+            style: TextStyle(
+              // Lot 5, diagnostic 10 déc. 2026 : gris #475569
+              // sur fond sombre, 2,45 pour 1. Couleur douce
+              // du thème.
+              color: CouleursTheme.doux(context),
               fontSize: 12.8,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.9,
@@ -1051,8 +1053,8 @@ class _CarteDemande extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 9, vertical: 3),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                     decoration: BoxDecoration(
                       color: const Color(0xFFCCFBF1),
                       borderRadius: BorderRadius.circular(7),
@@ -1113,12 +1115,13 @@ class _PastilleStatut extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final couleur = ok ? Colors.green.shade800 : Colors.orange.shade900;
+    final couleur =
+        ok ? Colors.green.shade800 : const Color(0xFFBF360C);
     final fond = ok ? Colors.green.shade50 : Colors.orange.shade50;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-          color: fond, borderRadius: BorderRadius.circular(20)),
+      decoration:
+          BoxDecoration(color: fond, borderRadius: BorderRadius.circular(20)),
       child: Text(
         texte,
         style: TextStyle(

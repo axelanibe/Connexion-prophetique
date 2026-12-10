@@ -660,7 +660,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: CouleursTheme.carte(context),
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (_) => FeuilleAssistant(
@@ -851,15 +851,16 @@ class _RacineNouvelleState extends State<RacineNouvelle>
         onNoter: ({required onglet, prefill}) {
           Navigator.of(context).push(
             MaterialPageRoute(
-              builder: (_) => Scaffold(
-                backgroundColor: Colors.white,
+              builder: (context) => Scaffold(
+                backgroundColor: CouleursTheme.carte(context),
                 appBar: AppBar(
-                  title: const Text(
+                  title: Text(
                     'Journal personnel',
-                    style: TextStyle(color: PaletteNouvelle.bleuNuit),
+                    style:
+                        TextStyle(color: CouleursTheme.encre(context)),
                   ),
-                  backgroundColor: Colors.white,
-                  foregroundColor: PaletteNouvelle.bleuNuit,
+                  backgroundColor: CouleursTheme.carte(context),
+                  foregroundColor: CouleursTheme.encre(context),
                 ),
                 body: PageJournal(
                   initialTab: onglet,

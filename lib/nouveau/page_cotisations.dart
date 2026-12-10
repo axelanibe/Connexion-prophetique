@@ -37,14 +37,12 @@ class _PageCotisationsState extends State<PageCotisations> {
   Future<void> _telecharger(PaiementMembre paiement) async {
     if (_telechargementEnCours != null) return;
     setState(() => _telechargementEnCours = paiement.reference);
-    final octets =
-        await widget.service.telechargerFacture(paiement.reference);
+    final octets = await widget.service.telechargerFacture(paiement.reference);
     if (!mounted) return;
     setState(() => _telechargementEnCours = null);
     if (octets == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(tr('Facture indisponible pour le moment.'))),
+        SnackBar(content: Text(tr('Facture indisponible pour le moment.'))),
       );
       return;
     }
@@ -59,14 +57,26 @@ class _PageCotisationsState extends State<PageCotisations> {
     );
   }
 
-  Color _couleurStatut(String statut) {
+  Color _couleurStatut(BuildContext context, String statut) {
+    // Lot 5, diagnostic 10 déc. 2026 : conversion au sombre
+    // de la destination, point contesté du rapport. Les cartes
+    // blanches et les textes bleu nuit restaient lisibles en
+    // clair, la conversion exige les couleurs du thème. Vert
+    // et rouge suivent le thème : vert foncé 5,13 pour 1 en
+    // clair, vert clair 6,74 pour 1 en sombre, rouge foncé
+    // 6,54 pour 1 en clair, rouge clair 5,34 pour 1 en sombre,
+    // comme l'erreur du lot 3. Or du thème pour l'attente.
     switch (statut) {
       case 'confirme':
-        return Colors.green.shade700;
+        return CouleursTheme.estSombre(context)
+            ? const Color(0xFF66BB6A)
+            : const Color(0xFF2E7D32);
       case 'refuse':
-        return PaletteNouvelle.rougeBadge;
+        return CouleursTheme.estSombre(context)
+            ? const Color(0xFFE57373)
+            : const Color(0xFFB3261E);
       default:
-        return PaletteNouvelle.orFonce;
+        return CouleursTheme.orTexte(context);
     }
   }
 
@@ -77,7 +87,8 @@ class _PageCotisationsState extends State<PageCotisations> {
       return const Center(child: CircularProgressIndicator());
     }
     return ListView(
-      padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(
+          16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
       children: [
         Padding(
           padding: EdgeInsets.only(bottom: 8),
@@ -86,13 +97,13 @@ class _PageCotisationsState extends State<PageCotisations> {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: PaletteNouvelle.bleuNuit,
+              color: CouleursTheme.encre(context),
             ),
           ),
         ),
         if (paiements.isEmpty)
           Card(
-            color: Colors.white,
+            color: CouleursTheme.carte(context),
             margin: EdgeInsets.zero,
             child: ListTile(
               title: Text(tr('Aucun paiement pour le moment.')),
@@ -101,7 +112,7 @@ class _PageCotisationsState extends State<PageCotisations> {
         else
           for (final p in paiements)
             Card(
-              color: Colors.white,
+              color: CouleursTheme.carte(context),
               margin: const EdgeInsets.only(bottom: 8),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -117,22 +128,24 @@ class _PageCotisationsState extends State<PageCotisations> {
                             children: [
                               Text(
                                 p.libelle,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.w700,
-                                  color: PaletteNouvelle.bleuNuit,
+                                  color: CouleursTheme.encre(context),
                                 ),
                               ),
                               if (p.detail.isNotEmpty)
                                 Text(
                                   p.detail,
-                                  style: const TextStyle(
-                                      color: Colors.grey, fontSize: 13),
+                                  style: TextStyle(
+                                      color: CouleursTheme.doux(context),
+                                      fontSize: 13),
                                 ),
                               if (p.dateTexte.isNotEmpty)
                                 Text(
                                   p.dateTexte,
-                                  style: const TextStyle(
-                                      color: Colors.grey, fontSize: 13),
+                                  style: TextStyle(
+                                      color: CouleursTheme.doux(context),
+                                      fontSize: 13),
                                 ),
                             ],
                           ),
@@ -143,9 +156,9 @@ class _PageCotisationsState extends State<PageCotisations> {
                           children: [
                             Text(
                               fcfa(p.montantFcfa),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w800,
-                                color: PaletteNouvelle.bleuNuit,
+                                color: CouleursTheme.encre(context),
                               ),
                             ),
                             Text(
@@ -153,7 +166,7 @@ class _PageCotisationsState extends State<PageCotisations> {
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
-                                color: _couleurStatut(p.statut),
+                                color: _couleurStatut(context, p.statut),
                               ),
                             ),
                           ],
@@ -168,8 +181,8 @@ class _PageCotisationsState extends State<PageCotisations> {
                             ? const SizedBox(
                                 width: 20,
                                 height: 20,
-                                child: CircularProgressIndicator(
-                                    strokeWidth: 2),
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
                               )
                             : TextButton.icon(
                                 onPressed: () => _telecharger(p),

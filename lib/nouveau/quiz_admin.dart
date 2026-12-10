@@ -59,7 +59,7 @@ Future<void> gererQuestionsQuiz(
           const SizedBox(height: 6),
           Text(
             tr('Seules les questions ajoutées par la structure apparaissent ici. Les questions de la banque ne sont jamais modifiées.'),
-            style: TextStyle(color: Colors.grey, fontSize: 14),
+            style: TextStyle(color: Color(0xFF54626F), fontSize: 14),
           ),
           const SizedBox(height: 12),
           if (questions.isEmpty)
@@ -222,7 +222,7 @@ Future<QuestionQuizAjoutee?> _feuilleQuestion(
                 const SizedBox(height: 8),
                 Text(
                   erreur,
-                  style: const TextStyle(color: Colors.red, fontSize: 14),
+                  style: const TextStyle(color: Color(0xFFB3261E), fontSize: 14),
                 ),
               ],
               const SizedBox(height: 16),
@@ -286,8 +286,10 @@ class _Champ extends StatelessWidget {
     return TextField(
       controller: controller,
       maxLines: lignes,
+      style: const TextStyle(color: PaletteNouvelle.bleuNuit),
       decoration: InputDecoration(
         labelText: label,
+        labelStyle: const TextStyle(color: Color(0xFF54626F)),
         filled: true,
         fillColor: const Color(0xFFF5F6FA),
         border: OutlineInputBorder(

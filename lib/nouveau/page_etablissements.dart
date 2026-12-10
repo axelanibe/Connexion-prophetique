@@ -164,10 +164,11 @@ class _PageEtablissementsState extends State<PageEtablissements> {
       children: [
         TextField(
           controller: _recherche,
+          style: TextStyle(color: CouleursTheme.encre(context)),
           decoration: InputDecoration(
             hintText: tr('Rechercher un établissement...'),
             filled: true,
-            fillColor: Colors.white,
+            fillColor: CouleursTheme.carte(context),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: BorderSide.none,
@@ -194,7 +195,8 @@ class _PageEtablissementsState extends State<PageEtablissements> {
               padding: const EdgeInsets.only(bottom: 14),
               child: Text(
                 tr('Aucun établissement pour le moment.'),
-                style: const TextStyle(fontSize: 15, color: Colors.black54),
+                style:
+                    TextStyle(fontSize: 15, color: CouleursTheme.doux(context)),
               ),
             )
           else if (etablissements.isEmpty)
@@ -202,7 +204,8 @@ class _PageEtablissementsState extends State<PageEtablissements> {
               padding: const EdgeInsets.only(bottom: 14),
               child: Text(
                 tr('Aucun établissement trouvé.'),
-                style: const TextStyle(fontSize: 15, color: Colors.black54),
+                style:
+                    TextStyle(fontSize: 15, color: CouleursTheme.doux(context)),
               ),
             ),
           _CarteLignes(
@@ -358,7 +361,12 @@ class _LigneEtablissement extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 11.8,
                                 fontWeight: FontWeight.w800,
-                                color: CouleursTheme.orIcone(context),
+                                // Lot 4, diagnostic 10 déc. 2026 :
+                                // or sur fond jaune pâle fixe, 1,9
+                                // pour 1 en sombre et 3,3 pour 1 en
+                                // clair. Or foncé fixe, 4,78 pour 1
+                                // sur ce fond, dans les deux modes.
+                                color: PaletteNouvelle.orFonce,
                               ),
                             ),
                           ),
@@ -411,7 +419,7 @@ class _CarteLignes extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       elevation: 0,
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
@@ -516,6 +524,10 @@ class _PageFicheEtablissementState extends State<PageFicheEtablissement> {
         appBar: AppBar(
           title: Text(
             widget.etablissement.nom,
+            // Lot 7, diagnostic 10 déc. 2026 : nom long sans
+            // ellipsis dans le titre de la fiche.
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: PaletteNouvelle.bleuNuit),
           ),
           backgroundColor: Colors.white,
@@ -532,7 +544,8 @@ class _PageFicheEtablissementState extends State<PageFicheEtablissement> {
                   if (fiche == null || fiche.actualites.isEmpty)
                     Text(
                       tr('Aucune actualité pour cet établissement.'),
-                      style: TextStyle(fontSize: 14, color: Colors.black54),
+                      style: TextStyle(
+                          fontSize: 14, color: CouleursTheme.doux(context)),
                     )
                   else
                     for (final actu in fiche.actualites)
@@ -546,7 +559,8 @@ class _PageFicheEtablissementState extends State<PageFicheEtablissement> {
                   if (fiche == null || fiche.activites.isEmpty)
                     Text(
                       tr('Aucune activité pour cet établissement.'),
-                      style: TextStyle(fontSize: 14, color: Colors.black54),
+                      style: TextStyle(
+                          fontSize: 14, color: CouleursTheme.doux(context)),
                     )
                   else
                     for (final activite in fiche.activites)
@@ -562,9 +576,13 @@ class _PageFicheEtablissementState extends State<PageFicheEtablissement> {
                           child: TextField(
                             controller: _titreActivite,
                             autofocus: widget.saisieActivite,
+                            style:
+                                TextStyle(color: CouleursTheme.encre(context)),
                             decoration: InputDecoration(
                               labelText: tr('Nouvelle activité'),
                               border: OutlineInputBorder(),
+                              filled: true,
+                              fillColor: CouleursTheme.carte(context),
                             ),
                           ),
                         ),
@@ -582,7 +600,8 @@ class _PageFicheEtablissementState extends State<PageFicheEtablissement> {
                   if (widget.service.enseignementDuJour == null)
                     Text(
                       tr("Aucun enseignement aujourd'hui."),
-                      style: TextStyle(fontSize: 14, color: Colors.black54),
+                      style: TextStyle(
+                          fontSize: 14, color: CouleursTheme.doux(context)),
                     )
                   else
                     _LigneFiche(
@@ -616,7 +635,8 @@ class _PageFicheEtablissementState extends State<PageFicheEtablissement> {
                       (fiche.bureau.isEmpty && fiche.nominations.isEmpty))
                     Text(
                       tr('Aucun responsable pour cet établissement.'),
-                      style: TextStyle(fontSize: 14, color: Colors.black54),
+                      style: TextStyle(
+                          fontSize: 14, color: CouleursTheme.doux(context)),
                     )
                   else ...[
                     for (final m in fiche.bureau)
@@ -644,7 +664,8 @@ class _PageFicheEtablissementState extends State<PageFicheEtablissement> {
                   if (fiche == null || fiche.mesAttestations.isEmpty)
                     Text(
                       tr('Aucune attestation.'),
-                      style: TextStyle(fontSize: 14, color: Colors.black54),
+                      style: TextStyle(
+                          fontSize: 14, color: CouleursTheme.doux(context)),
                     )
                   else
                     for (final a in fiche.mesAttestations)
@@ -726,11 +747,11 @@ class _TitreSectionFiche extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       texte,
-      style: const TextStyle(
+      style: TextStyle(
         fontFamily: 'Cinzel',
         fontSize: 18,
         fontWeight: FontWeight.w700,
-        color: PaletteNouvelle.bleuNuit,
+        color: CouleursTheme.encre(context),
       ),
     );
   }
@@ -745,7 +766,7 @@ class _LigneFiche extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       elevation: 0,
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
       ),

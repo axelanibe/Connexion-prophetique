@@ -250,7 +250,13 @@ class _PageQuestionnairesCampState extends State<PageQuestionnairesCamp> {
                 items: _evenements
                     .map((e) => DropdownMenuItem<String>(
                           value: e['id']?.toString(),
-                          child: Text(e['nom']?.toString() ?? ''),
+                          // Lot 7, diagnostic 10 déc. 2026 :
+                          // libellés longs sans overflow.
+                          child: Text(
+                            e['nom']?.toString() ?? '',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ))
                     .toList(),
                 onChanged: (v) {

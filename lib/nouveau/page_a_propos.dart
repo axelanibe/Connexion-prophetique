@@ -69,7 +69,7 @@ class PageAPropos extends StatelessWidget {
             fontFamily: 'Cinzel',
             fontSize: 28,
             fontWeight: FontWeight.w700,
-            color: PaletteNouvelle.bleuNuit,
+            color: CouleursTheme.encre(context),
           ),
         ),
         const SizedBox(height: 8),
@@ -78,7 +78,7 @@ class PageAPropos extends StatelessWidget {
             fontSize: 12,
             fontWeight: FontWeight.w700,
             letterSpacing: 1.2,
-            color: PaletteNouvelle.orFonce,
+            color: CouleursTheme.orTexte(context),
           ),
         ),
         const SizedBox(height: 6),
@@ -88,7 +88,7 @@ class PageAPropos extends StatelessWidget {
             fontFamily: 'Cinzel',
             fontSize: 20,
             fontWeight: FontWeight.w700,
-            color: PaletteNouvelle.bleuNuit,
+            color: CouleursTheme.encre(context),
           ),
         ),
         const SizedBox(height: 12),
@@ -120,10 +120,10 @@ class PageAPropos extends StatelessWidget {
             for (final valeur in _valeurs)
               Chip(
                 label: Text(valeur),
-                backgroundColor: Colors.white,
+                backgroundColor: CouleursTheme.carte(context),
                 side: const BorderSide(color: PaletteNouvelle.or),
-                labelStyle: const TextStyle(
-                  color: PaletteNouvelle.bleuNuit,
+                labelStyle: TextStyle(
+                  color: CouleursTheme.encre(context),
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -144,7 +144,7 @@ class PageAPropos extends StatelessWidget {
                     width: largeur,
                     child: Card(
                       elevation: 0,
-                      color: Colors.white,
+                      color: CouleursTheme.carte(context),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -156,19 +156,19 @@ class PageAPropos extends StatelessWidget {
                           children: [
                             Text(
                               nombre,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: 'Cinzel',
                                 fontSize: 24,
                                 fontWeight: FontWeight.w700,
-                                color: PaletteNouvelle.bleuNuit,
+                                color: CouleursTheme.encre(context),
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               libelle,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
-                                color: Colors.black54,
+                                color: CouleursTheme.doux(context),
                               ),
                             ),
                           ],
@@ -197,16 +197,16 @@ class PageAPropos extends StatelessWidget {
         const SizedBox(height: 12),
         Card(
           elevation: 0,
-          color: Colors.white,
+          color: CouleursTheme.carte(context),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
           child: Column(
             children: [
               ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.phone_outlined,
-                  color: PaletteNouvelle.bleuNuit,
+                  color: CouleursTheme.encre(context),
                 ),
                 title: const Text('+225 07 87 40 63 87'),
                 subtitle: Text(tr('Secrétariat et Appels, Côte d’Ivoire')),
@@ -217,9 +217,9 @@ class PageAPropos extends StatelessWidget {
               ),
               const Divider(height: 1),
               ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.mail_outlined,
-                  color: PaletteNouvelle.bleuNuit,
+                  color: CouleursTheme.encre(context),
                 ),
                 // Correctif global, 27 nov. 2026 : 14 px, l'e-mail
                 // se coupait en deux lignes à 16 px.
@@ -251,11 +251,11 @@ class _TitreSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       texte,
-      style: const TextStyle(
+      style: TextStyle(
         fontFamily: 'Cinzel',
         fontSize: 18,
         fontWeight: FontWeight.w700,
-        color: PaletteNouvelle.bleuNuit,
+        color: CouleursTheme.encre(context),
       ),
     );
   }
@@ -270,7 +270,7 @@ class _CarteAxe extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       elevation: 0,
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
       ),
@@ -281,10 +281,10 @@ class _CarteAxe extends StatelessWidget {
           children: [
             Text(
               titre,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: PaletteNouvelle.bleuNuit,
+                color: CouleursTheme.encre(context),
               ),
             ),
             const SizedBox(height: 4),

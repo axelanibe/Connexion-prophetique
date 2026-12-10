@@ -1414,7 +1414,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                   ),
                   child: Text('$pastille',
                       style: const TextStyle(
-                          color: Colors.white,
+                          color: PaletteNouvelle.bleuNuit,
                           fontSize: 11,
                           fontWeight: FontWeight.w800)),
                 ),
@@ -1473,7 +1473,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                 style: FilledButton.styleFrom(
                   backgroundColor: CouleursTheme.carte(context),
                   foregroundColor: CouleursTheme.encre(context),
-                  side: const BorderSide(color: PaletteNouvelle.bleuNuit),
+                  side: BorderSide(color: CouleursTheme.ligne(context)),
                   padding: EdgeInsets.zero,
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10)),
@@ -1534,7 +1534,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
         decoration: BoxDecoration(
           color: CouleursTheme.carte(context),
-          border: Border.all(color: PaletteNouvelle.bleuNuit),
+          border: Border.all(color: CouleursTheme.ligne(context)),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
@@ -1864,32 +1864,66 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
         ],
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: Row(
-            children: [
-              OutlinedButton.icon(
-                style: _styleBoutonLecture(),
-                onPressed: _peutPrecedent ? _allerPrecedent : null,
-                icon: const Icon(LucideIcons.chevronLeft),
-                label: Text(tr('Précédent')),
-              ),
-              Expanded(
-                child: Center(
-                  child: Text(
-                    '${tr('Chapitre')} $chapitre ${tr('sur')} $_totalChapitresLecture',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: CouleursTheme.encre(context),
+          // Lot 7, diagnostic 10 déc. 2026 : à 320 px, Précédent
+          // 122 px, centre 156 px et Suivant 107 px débordent de
+          // 97 px. Sous 360 px, les boutons passent en icônes
+          // seules et le centre tronque avec ellipsis. Le style
+          // _styleBoutonLecture() est gardé sur les deux largeurs
+          // pour le contraste en sombre, PR 67.
+          child: LayoutBuilder(
+            builder: (context, contraintes) {
+              final etroit = contraintes.maxWidth < 360;
+              final styleIconeSeule = _styleBoutonLecture().copyWith(
+                minimumSize:
+                    WidgetStateProperty.all(const Size(40, 40)),
+                padding:
+                    WidgetStateProperty.all(const EdgeInsets.all(8)),
+              );
+              return Row(
+                children: [
+                  if (etroit)
+                    OutlinedButton(
+                      onPressed: _peutPrecedent ? _allerPrecedent : null,
+                      style: styleIconeSeule,
+                      child: const Icon(LucideIcons.chevronLeft),
+                    )
+                  else
+                    OutlinedButton.icon(
+                      style: _styleBoutonLecture(),
+                      onPressed: _peutPrecedent ? _allerPrecedent : null,
+                      icon: const Icon(LucideIcons.chevronLeft),
+                      label: Text(tr('Précédent')),
+                    ),
+                  Expanded(
+                    child: Center(
+                      child: Text(
+                        '${tr('Chapitre')} $chapitre ${tr('sur')} $_totalChapitresLecture',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: CouleursTheme.encre(context),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-              OutlinedButton.icon(
-                style: _styleBoutonLecture(),
-                onPressed: _peutSuivant ? _allerSuivant : null,
-                icon: const Icon(LucideIcons.chevronRight),
-                label: Text(tr('Suivant')),
-              ),
-            ],
+                  if (etroit)
+                    OutlinedButton(
+                      onPressed: _peutSuivant ? _allerSuivant : null,
+                      style: styleIconeSeule,
+                      child: const Icon(LucideIcons.chevronRight),
+                    )
+                  else
+                    OutlinedButton.icon(
+                      style: _styleBoutonLecture(),
+                      onPressed: _peutSuivant ? _allerSuivant : null,
+                      icon: const Icon(LucideIcons.chevronRight),
+                      label: Text(tr('Suivant')),
+                    ),
+                ],
+              );
+            },
           ),
         ),
         Expanded(
@@ -3162,11 +3196,15 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
       label: Text(libelle),
       selected: choisi,
       onSelected: (_) => onChoisir(valeur),
-      selectedColor: PaletteNouvelle.bleuNuit,
+      selectedColor: CouleursTheme.estSombre(context)
+          ? PaletteNouvelle.or
+          : PaletteNouvelle.bleuNuit,
       labelStyle: TextStyle(
         fontWeight: FontWeight.w700,
         color: choisi
-            ? Colors.white
+            ? (CouleursTheme.estSombre(context)
+                ? PaletteNouvelle.bleuNuit
+                : Colors.white)
             : CouleursTheme.encre(context),
       ),
       backgroundColor: CouleursTheme.carte(context),
@@ -3266,6 +3304,11 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   /// Feuille plafonnée à 92 % de la hauteur : le titre
   /// reste visible, le contenu défile en dessous.
   Future<void> _ouvrirFiche(FichePersonnage fiche) {
+    // Lot 3, diagnostic 10 déc. 2026 : le fond suit le thème
+    // de l'appelant, et le contenu aussi. showModalBottomSheet
+    // reprend les thèmes de l'appelant dans la feuille, le
+    // titre bleu nuit sur fond sombre du rapport ne se
+    // produit pas, le titre est clair sur fond sombre.
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,

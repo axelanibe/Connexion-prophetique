@@ -139,7 +139,7 @@ class _PageMesPresencesState extends State<PageMesPresences> {
         else
           for (final p in _presences)
             Card(
-              color: Colors.white,
+              color: CouleursTheme.carte(context),
               margin: const EdgeInsets.only(bottom: Grille.tuile),
               child: ListTile(
                 title: Text(p.activiteNom ?? tr('Activité')),
@@ -158,8 +158,8 @@ class _PageMesPresencesState extends State<PageMesPresences> {
                       ? Icons.close_outlined
                       : Icons.check_outlined,
                   color: p.statut == 'annule'
-                      ? Colors.grey
-                      : PaletteNouvelle.bleuNuit,
+                      ? CouleursTheme.doux(context)
+                      : CouleursTheme.encre(context),
                 ),
               ),
             ),
