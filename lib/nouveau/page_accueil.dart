@@ -1,11 +1,15 @@
 // Nouvel Accueil, tranche T2, 26 nov. 2026.
 // Recherche en pilule blanche, stories, Prière du jour
 // (Philippiens 4, 6), quiz, accès rapides, Activités à venir.
-// Ni carte de membre ni Mon parcours, ni rubrique Actualités :
-// elle vit dans Connexion. T20 : la tuile large Librairie est
-// retirée, la maquette n'en a pas sur l'accueil ; les 4 tuiles
-// suivent son design exact ; la carte cotisation du mois est
-// de retour, et les activités ouvrent la page Camps.
+// Ni Mon parcours ni rubrique Actualités : elle vit dans
+// Connexion. La carte de membre d'exemple vit sur l'accueil,
+// après Accès rapides, décision d'Axel, 9 déc. 2026 : la
+// carte montrée reprend l'ancienne carte en ligne, bleu nuit
+// et or, avec des données d'exemple, aucun nom réel.
+// T20 : la tuile large Librairie est retirée, la maquette
+// n'en a pas sur l'accueil ; les 4 tuiles suivent son design
+// exact ; la carte cotisation du mois est de retour, et les
+// activités ouvrent la page Camps.
 // Données fournies par l'application, comme en T1, jamais
 // inventées ; la carte de la Prière du jour et les sections
 // sans données sont masquées. Non branché dans lib/main.dart,
@@ -16,6 +20,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../i18n.dart';
 import '../stories.dart' show StoriesStrip;
 import 'activites_venir.dart';
+import 'carte_membre_exemple.dart';
 import 'carte_quiz.dart';
 import 'grille.dart';
 import 'palette.dart';
@@ -154,6 +159,7 @@ class PageAccueil extends StatelessWidget {
     this.onCotisations,
     this.onParoleVivante,
     this.onVoirCamps,
+    this.onVoirMaCarte,
     this.quizEstAdmin = false,
     this.onAjouterQuestionQuiz,
     this.onGererQuestionsQuiz,
@@ -202,6 +208,11 @@ class PageAccueil extends StatelessWidget {
 
   /// « Voir tout » des Activités à venir, vers la page Camps.
   final VoidCallback? onVoirCamps;
+
+  /// Ouvre la vraie carte de membre depuis la section
+  /// d'exemple. Null : le bouton « Voir ma carte » est
+  /// masqué, comme onPublier pour les non-administrateurs.
+  final VoidCallback? onVoirMaCarte;
 
   /// Gestion du quiz par l'administrateur général, T20.
   final bool quizEstAdmin;
@@ -281,6 +292,43 @@ class PageAccueil extends StatelessWidget {
             onCotisations: onCotisations,
             onParoleVivante: onParoleVivante,
           ),
+          // Carte de membre d'exemple, 9 déc. 2026 : après
+          // Accès rapides, avant Activités à venir.
+          const SizedBox(height: Grille.section),
+          _TitreSection(tr('Ma carte de membre')),
+          const SizedBox(height: Grille.titreContenu),
+          Text(
+            tr('Présentez le QR code à l\'entrée des cultes, camps et retraites pour valider votre présence.'),
+            style: TextStyle(
+                color: CouleursTheme.doux(context), fontSize: 13.5),
+          ),
+          const SizedBox(height: Grille.titreContenu),
+          const CarteMembreExemple(),
+          const SizedBox(height: Grille.titreContenu),
+          const BlocValiditeCarteExemple(),
+          if (onVoirMaCarte != null) ...[
+            const SizedBox(height: Grille.titreContenu),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: onVoirMaCarte,
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(
+                      color: PaletteNouvelle.or, width: 1.5),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                child: Text(
+                  tr('Voir ma carte'),
+                  style: TextStyle(
+                    color: CouleursTheme.encre(context),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ],
           if (aVenir.isNotEmpty) ...[
             // Point 9, 28 nov. 2026 : l'écart entre Accès
             // rapides et Activités à venir passe de 36 px à 16 px.
