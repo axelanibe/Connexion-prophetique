@@ -1,4 +1,4 @@
-// Tests des 78 fiches personnages, volumes 2 à 5, 5 déc. 2026.
+// Tests des 83 fiches personnages, volumes 2 à 5, 5 déc. 2026.
 // Données extraites du fichier d'Axel par
 // tools/extraire_figures_78.py, jamais recopiées à la main.
 // Les textes des versets viennent de assets/bible.json,
@@ -34,17 +34,18 @@ const _noms78 = [
   'Miphiboscheth', 'Benaja', 'Élihu', 'Sadoq (Tsadok)',
   'Nadab et Abihu', 'Koré', 'Ozias (Uzias)', 'Abdias et Nahum',
   'Jacques (fils de Zébédée)', 'Ithamar', 'Amazia et Achaz',
+  'Élisée', 'Jérémie', 'Gédéon', 'Élisabeth', 'Étienne',
 ];
 
 void main() {
   group('Données personnages, volumes 2 à 5', () {
-    test('78 fiches, dans l\u2019ordre du fichier d\u2019Axel', () {
-      expect(fichesPersonnages78.length, 78);
+    test('83 fiches, dans l\u2019ordre du fichier d\u2019Axel', () {
+      expect(fichesPersonnages78.length, 83);
       expect(fichesPersonnages78.map((f) => f.nom).toList(), _noms78);
     });
 
-    test('volumes 20, 20, 20 et 18', () {
-      for (var i = 0; i < 78; i++) {
+    test('volumes 20, 20, 20 et 23', () {
+      for (var i = 0; i < 83; i++) {
         final attendu = i < 20 ? 2 : i < 40 ? 3 : i < 60 ? 4 : 5;
         expect(fichesPersonnages78[i].volume, attendu,
             reason: fichesPersonnages78[i].nom);
@@ -52,15 +53,15 @@ void main() {
       expect(fichesPersonnages78.where((f) => f.volume == 2).length, 20);
       expect(fichesPersonnages78.where((f) => f.volume == 3).length, 20);
       expect(fichesPersonnages78.where((f) => f.volume == 4).length, 20);
-      expect(fichesPersonnages78.where((f) => f.volume == 5).length, 18);
+      expect(fichesPersonnages78.where((f) => f.volume == 5).length, 23);
     });
 
-    test('21 Nouveau Testament, 57 Ancien Testament, 8 femmes', () {
+    test('23 Nouveau Testament, 60 Ancien Testament, 9 femmes', () {
       expect(fichesPersonnages78.where((f) => !f.ancienTestament).length,
-          21);
+          23);
       expect(fichesPersonnages78.where((f) => f.ancienTestament).length,
-          57);
-      expect(fichesPersonnages78.where((f) => f.femme).length, 8);
+          60);
+      expect(fichesPersonnages78.where((f) => f.femme).length, 9);
     });
 
     test('chaque fiche a sa structure, 3 leçons, 2 questions', () {
@@ -70,7 +71,7 @@ void main() {
         expect(fiche.reference, isNotEmpty, reason: fiche.nom);
         expect(fiche.role, startsWith('Personnage : '),
             reason: fiche.nom);
-        expect(fiche.histoire.length, inInclusiveRange(1, 2),
+        expect(fiche.histoire.length, inInclusiveRange(1, 3),
             reason: fiche.nom);
         for (final etape in fiche.histoire) {
           expect(etape.titre, isNotEmpty, reason: fiche.nom);
@@ -119,11 +120,11 @@ void main() {
       expect(tobit.lecons[2].reference, isEmpty);
     });
 
-    test('98 fiches au total, sans doublon', () {
+    test('103 fiches au total, sans doublon', () {
       final toutes = [...fichesPersonnages, ...fichesPersonnages78];
-      expect(toutes.length, 98);
+      expect(toutes.length, 103);
       final noms = toutes.map((f) => f.nom).toList();
-      expect(noms.toSet().length, 98);
+      expect(noms.toSet().length, 103);
       expect(fichesPersonnages.every((f) => f.volume == 1), isTrue);
     });
   });

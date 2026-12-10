@@ -17,6 +17,7 @@ import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_session.dart';
+import 'nouveau/modeles_bible.dart';
 import 'stockage_auth.dart';
 
 const String kApiBaseUrl = 'https://connexion-prophetique.onrender.com';
@@ -584,6 +585,299 @@ class ApiClient {
       throw _error(res.statusCode, res.body, entetes: res.headers);
     }
     return res.bodyBytes;
+  }
+
+  /// Dictionnaire et personnages bibliques, 9 déc. 2026,
+  /// maquette validée : contenu servi par le serveur, copie
+  /// locale en JSON dans SharedPreferences, motif actualités.
+  /// La lecture incrémentale prend ?depuis=, la liste complète
+  /// en repli. Sans serveur et sans copie locale, l'erreur
+  /// remonte et la page montre le repli local, jamais un
+  /// contenu inventé. Une 401 remonte toujours, comme pour
+  /// les actualités, pour ne pas masquer une session morte.
+  List<MotDictionnaire> _listeMotsDictionnaireEnCache(
+      SharedPreferences prefs) {
+    try {
+      final raw = prefs.getString('dictionnaire_mots_cache_json');
+      if (raw == null || raw.isEmpty) return const [];
+      final data = jsonDecode(raw);
+      if (data is List) {
+        return [
+          for (final e in data)
+            if (e is Map<String, dynamic>) MotDictionnaire.fromJson(e),
+        ];
+      }
+    } catch (_) {}
+    return const [];
+  }
+
+  List<PersonnageBiblique> _listePersonnagesBibliquesEnCache(
+      SharedPreferences prefs) {
+    try {
+      final raw = prefs.getString('personnages_bibliques_cache_json');
+      if (raw == null || raw.isEmpty) return const [];
+      final data = jsonDecode(raw);
+      if (data is List) {
+        return [
+          for (final e in data)
+            if (e is Map<String, dynamic>) PersonnageBiblique.fromJson(e),
+        ];
+      }
+    } catch (_) {}
+    return const [];
+  }
+
+  Future<void> _sauverMotsDictionnaireEnCache(
+      SharedPreferences prefs, List<MotDictionnaire> mots) async {
+    await prefs.setString('dictionnaire_mots_cache_json',
+        jsonEncode([for (final m in mots) m.toJson()]));
+  }
+
+  Future<void> _sauverPersonnagesBibliquesEnCache(
+      SharedPreferences prefs, List<PersonnageBiblique> personnages) async {
+    await prefs.setString('personnages_bibliques_cache_json',
+        jsonEncode([for (final p in personnages) p.toJson()]));
+  }
+
+  Future<({List<MotDictionnaire> mots, bool serveur})>
+      _fetchDictionnaireMotsResultat({String? depuis}) async {
+    final prefs = await SharedPreferences.getInstance();
+    try {
+      final chemin = depuis == null || depuis.isEmpty
+          ? '/dictionnaire'
+          : '/dictionnaire?depuis=${Uri.encodeQueryComponent(depuis)}';
+      final lignes = await _list(chemin);
+      final recus = [
+        for (final l in lignes) MotDictionnaire.fromJson(l),
+      ];
+      if (depuis == null || depuis.isEmpty) {
+        await _sauverMotsDictionnaireEnCache(prefs, recus);
+        return (mots: recus, serveur: true);
+      }
+      final parId = {
+        for (final m in _listeMotsDictionnaireEnCache(prefs)) m.id: m,
+      };
+      for (final m in recus) {
+        parId[m.id] = m;
+      }
+      final fusion = parId.values.toList()
+        ..sort((a, b) => a.mot.toLowerCase().compareTo(b.mot.toLowerCase()));
+      await _sauverMotsDictionnaireEnCache(prefs, fusion);
+      return (mots: fusion, serveur: true);
+    } on ApiException catch (e) {
+      if (e.status == 401) rethrow;
+      final enCache = _listeMotsDictionnaireEnCache(prefs);
+      if (enCache.isNotEmpty) return (mots: enCache, serveur: false);
+      rethrow;
+    } catch (_) {
+      final enCache = _listeMotsDictionnaireEnCache(prefs);
+      if (enCache.isNotEmpty) return (mots: enCache, serveur: false);
+      rethrow;
+    }
+  }
+
+  Future<List<MotDictionnaire>> fetchDictionnaireMots(
+      {String? depuis}) async {
+    final resultat = await _fetchDictionnaireMotsResultat(depuis: depuis);
+    return resultat.mots;
+  }
+
+  Future<({List<PersonnageBiblique> personnages, bool serveur})>
+      _fetchPersonnagesBibliquesResultat({String? depuis}) async {
+    final prefs = await SharedPreferences.getInstance();
+    try {
+      final chemin = depuis == null || depuis.isEmpty
+          ? '/personnages-bibliques'
+          : '/personnages-bibliques?depuis=${Uri.encodeQueryComponent(depuis)}';
+      final lignes = await _list(chemin);
+      final recus = [
+        for (final l in lignes) PersonnageBiblique.fromJson(l),
+      ];
+      if (depuis == null || depuis.isEmpty) {
+        await _sauverPersonnagesBibliquesEnCache(prefs, recus);
+        return (personnages: recus, serveur: true);
+      }
+      final parId = {
+        for (final p in _listePersonnagesBibliquesEnCache(prefs)) p.id: p,
+      };
+      for (final p in recus) {
+        parId[p.id] = p;
+      }
+      final fusion = parId.values.toList()
+        ..sort((a, b) => a.nom.toLowerCase().compareTo(b.nom.toLowerCase()));
+      await _sauverPersonnagesBibliquesEnCache(prefs, fusion);
+      return (personnages: fusion, serveur: true);
+    } on ApiException catch (e) {
+      if (e.status == 401) rethrow;
+      final enCache = _listePersonnagesBibliquesEnCache(prefs);
+      if (enCache.isNotEmpty) return (personnages: enCache, serveur: false);
+      rethrow;
+    } catch (_) {
+      final enCache = _listePersonnagesBibliquesEnCache(prefs);
+      if (enCache.isNotEmpty) return (personnages: enCache, serveur: false);
+      rethrow;
+    }
+  }
+
+  Future<List<PersonnageBiblique>> fetchPersonnagesBibliques(
+      {String? depuis}) async {
+    final resultat =
+        await _fetchPersonnagesBibliquesResultat(depuis: depuis);
+    return resultat.personnages;
+  }
+
+  /// Dernière synchronisation du dictionnaire, pour la barre
+  /// de synchronisation de la maquette.
+  Future<DateTime?> derniereSynchroDictionnaire() async {
+    final prefs = await SharedPreferences.getInstance();
+    final brut = prefs.getString('dictionnaire_derniere_synchro');
+    return brut == null ? null : DateTime.tryParse(brut);
+  }
+
+  /// Synchronisation précédente, pour le badge Nouveau : une
+  /// entrée créée après cette heure est nouvelle jusqu'à la
+  /// synchronisation suivante. Sans synchronisation précédente,
+  /// rien n'est nouveau.
+  Future<DateTime?> synchroPrecedenteDictionnaire() async {
+    final prefs = await SharedPreferences.getInstance();
+    final brut = prefs.getString('dictionnaire_synchro_precedente');
+    return brut == null ? null : DateTime.tryParse(brut);
+  }
+
+  /// Synchronisation du dictionnaire, maquette validée : lecture
+  /// incrémentale depuis la dernière synchro, fusion dans la
+  /// copie locale. Les horodatages ne bougent que quand le
+  /// serveur a répondu pour les deux listes, sinon la prochaine
+  /// synchronisation reprend depuis la même borne. Renvoie les
+  /// listes fusionnées.
+  Future<(List<MotDictionnaire>, List<PersonnageBiblique>)>
+      synchroniserDictionnaire() async {
+    final prefs = await SharedPreferences.getInstance();
+    final derniere = prefs.getString('dictionnaire_derniere_synchro');
+    final mots = await _fetchDictionnaireMotsResultat(depuis: derniere);
+    final personnages =
+        await _fetchPersonnagesBibliquesResultat(depuis: derniere);
+    if (mots.serveur && personnages.serveur) {
+      final maintenant = DateTime.now().toUtc();
+      if (derniere != null && derniere.isNotEmpty) {
+        await prefs.setString('dictionnaire_synchro_precedente', derniere);
+      }
+      await prefs.setString(
+          'dictionnaire_derniere_synchro', maintenant.toIso8601String());
+    }
+    return (mots.mots, personnages.personnages);
+  }
+
+  /// Publication d'un mot, structure seulement. Publication
+  /// immédiate : visible chez les membres à leur prochaine
+  /// synchronisation, pas d'état En attente.
+  Future<Map<String, dynamic>> publierMotDictionnaire({
+    required String mot,
+    required String langueOrigine,
+    String? translitteration,
+    String? ecritureOriginale,
+    required String definition,
+    String? reference,
+    String? strong,
+    String? livre,
+  }) {
+    return _post('/admin/dictionnaire', {
+      'mot': mot,
+      'langue_origine': langueOrigine,
+      if (translitteration != null && translitteration.isNotEmpty)
+        'translitteration': translitteration,
+      if (ecritureOriginale != null && ecritureOriginale.isNotEmpty)
+        'ecriture_originale': ecritureOriginale,
+      'definition': definition,
+      if (reference != null && reference.isNotEmpty) 'reference': reference,
+      if (strong != null && strong.isNotEmpty) 'strong': strong,
+      if (livre != null && livre.isNotEmpty) 'livre': livre,
+    });
+  }
+
+  Future<Map<String, dynamic>> modifierMotDictionnaire(
+    String id, {
+    required String mot,
+    required String langueOrigine,
+    String? translitteration,
+    String? ecritureOriginale,
+    required String definition,
+    String? reference,
+    String? strong,
+    String? livre,
+  }) {
+    return _put('/admin/dictionnaire/$id', {
+      'mot': mot,
+      'langue_origine': langueOrigine,
+      if (translitteration != null && translitteration.isNotEmpty)
+        'translitteration': translitteration,
+      if (ecritureOriginale != null && ecritureOriginale.isNotEmpty)
+        'ecriture_originale': ecritureOriginale,
+      'definition': definition,
+      if (reference != null && reference.isNotEmpty) 'reference': reference,
+      if (strong != null && strong.isNotEmpty) 'strong': strong,
+      if (livre != null && livre.isNotEmpty) 'livre': livre,
+    });
+  }
+
+  Future<void> supprimerMotDictionnaire(String id) async {
+    await _delete('/admin/dictionnaire/$id');
+  }
+
+  /// Publication d'un personnage, structure seulement.
+  Future<Map<String, dynamic>> publierPersonnageBiblique({
+    required String nom,
+    String? periode,
+    String? livrePrincipal,
+    required String resume,
+    String? lecon,
+    Map<String, dynamic>? detail,
+    String? reference,
+    bool? ancienTestament,
+    bool? femme,
+  }) {
+    return _post('/admin/personnages-bibliques', {
+      'nom': nom,
+      if (periode != null && periode.isNotEmpty) 'periode': periode,
+      if (livrePrincipal != null && livrePrincipal.isNotEmpty)
+        'livre_principal': livrePrincipal,
+      'resume': resume,
+      if (lecon != null && lecon.isNotEmpty) 'lecon': lecon,
+      if (detail != null) 'detail': detail,
+      if (reference != null && reference.isNotEmpty) 'reference': reference,
+      if (ancienTestament != null) 'ancien_testament': ancienTestament,
+      if (femme != null) 'femme': femme,
+    });
+  }
+
+  Future<Map<String, dynamic>> modifierPersonnageBiblique(
+    String id, {
+    required String nom,
+    String? periode,
+    String? livrePrincipal,
+    required String resume,
+    String? lecon,
+    Map<String, dynamic>? detail,
+    String? reference,
+    bool? ancienTestament,
+    bool? femme,
+  }) {
+    return _put('/admin/personnages-bibliques/$id', {
+      'nom': nom,
+      if (periode != null && periode.isNotEmpty) 'periode': periode,
+      if (livrePrincipal != null && livrePrincipal.isNotEmpty)
+        'livre_principal': livrePrincipal,
+      'resume': resume,
+      if (lecon != null && lecon.isNotEmpty) 'lecon': lecon,
+      if (detail != null) 'detail': detail,
+      if (reference != null && reference.isNotEmpty) 'reference': reference,
+      if (ancienTestament != null) 'ancien_testament': ancienTestament,
+      if (femme != null) 'femme': femme,
+    });
+  }
+
+  Future<void> supprimerPersonnageBiblique(String id) async {
+    await _delete('/admin/personnages-bibliques/$id');
   }
 
   /// Annonces audio, 29 oct. 2026 : cartes façon Wave sur l'accueil.

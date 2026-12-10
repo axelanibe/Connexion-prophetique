@@ -1315,6 +1315,13 @@ class _PageEspaceStructureState extends State<PageEspaceStructure> {
           null,
         ),
         (
+          'Dictionnaire et personnages',
+          'Mots et fiches bibliques du serveur',
+          Icons.book_outlined,
+          PageDictionnaireAdmin(service: service),
+          null,
+        ),
+        (
           'Journal d’audit',
           'Traçabilité des actions, à confirmer',
           Icons.history_outlined,

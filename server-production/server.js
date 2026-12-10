@@ -85,6 +85,9 @@ import { registerCertificatRoutes } from './src/routes_certificats.js';
 import { registerComptaRoutes } from './src/compta.js';
 import { registerCompetitionRoutes } from './src/routes_competitions.js';
 import { registerCampQuestionnaireRoutes } from './src/routes_camp_questionnaires.js';
+import { registerDictionnaireRoutes } from './src/routes_dictionnaire.js';
+import { MIGRATION_DICTIONNAIRE, MIGRATION_PERSONNAGES, semerDictionnaireSiVide } from './src/dictionnaire.js';
+import { MOTS_SEED, PERSONNAGES_SEED } from './src/dictionnaire_seed.js';
 // Appels audio et vidéo, 16 nov. 2026 : constantes et aides pures,
 // registre des sockets de signalisation.
 import {
@@ -986,6 +989,10 @@ registerComptaRoutes(app, {
 // et homologation nationale réservée à l'administrateur général.
 registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, httpError, audit, exigerNomination });
 registerCampQuestionnaireRoutes(app, { z, q, tx, membreG, adminG, httpError, audit, exigerNomination });
+
+// Dictionnaire et personnages bibliques, 9 déc. 2026, maquette
+// validée : lecture membre, écriture structure avec audit.
+registerDictionnaireRoutes(app, { z, q, pool, membreG, contenuG, httpError, audit });
 
 // ───────────────────────── Authentification ─────────────────────────
 const DUMMY_HASH = await argon2.hash('mot-de-passe-factice', { type: argon2.argon2id });
@@ -16660,6 +16667,20 @@ try {
   )`);
   await q(`CREATE INDEX IF NOT EXISTS ix_notes_trimestre_suivi ON notes_trimestre (suivi_id, trimestre)`);
 } catch (e) { app.log.warn({ err: e, migration: 'notes_trimestre et appreciation' }, 'Échec de migration — poursuite du démarrage'); }
+
+// Dictionnaire et personnages bibliques, 9 déc. 2026,
+// maquette validée. Clé unique des mots : (mot, strong),
+// 12 mots existent en hébreu et en grec sous le même libellé
+// français, une clé sur le mot seul perdrait la variante
+// grecque. Seed une seule fois, quand la table est vide,
+// depuis les entrées existantes, aucun texte inventé.
+try {
+  await q(MIGRATION_DICTIONNAIRE);
+  await q(`CREATE INDEX IF NOT EXISTS ix_dictionnaire_cree_le ON dictionnaire_mots (cree_le)`);
+  await q(MIGRATION_PERSONNAGES);
+  await q(`CREATE INDEX IF NOT EXISTS ix_personnages_cree_le ON personnages_bibliques (cree_le)`);
+  await semerDictionnaireSiVide(q, MOTS_SEED, PERSONNAGES_SEED);
+} catch (e) { app.log.warn({ err: e, migration: 'dictionnaire_mots et personnages_bibliques' }, 'Échec de migration — poursuite du démarrage'); }
 
 // Attestations, 2 nov. 2026, tranche 3 : une ligne par délivrance,
 // jamais de suppression, une erreur se corrige par une nouvelle

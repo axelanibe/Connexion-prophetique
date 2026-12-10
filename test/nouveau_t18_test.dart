@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'faux_compta.dart';
 
+import 'package:connexion_prophetique/nouveau/modeles_bible.dart';
 import 'package:connexion_prophetique/nouveau/modeles_t14.dart';
 import 'package:connexion_prophetique/nouveau/modeles_t18.dart';
 import 'package:connexion_prophetique/nouveau/modeles_t9.dart';
@@ -406,6 +407,82 @@ class FauxServiceT18 implements ServiceT18 {
 
   @override
   Future<bool> supprimerDocument(String id) async => true;
+
+  /// Dictionnaire et personnages, 9 déc. 2026 : listes
+  /// modifiables par les tests de la page admin.
+  @override
+  List<MotDictionnaire> dictionnaireMots = const [];
+
+  @override
+  List<PersonnageBiblique> dictionnairePersonnages = const [];
+
+  @override
+  Future<void> chargerDictionnaireAdmin() async {}
+
+  @override
+  bool erreurDictionnaire = false;
+
+  @override
+  Future<bool> publierMotDictionnaire({
+    required String mot,
+    required String langueOrigine,
+    String? translitteration,
+    String? ecritureOriginale,
+    required String definition,
+    String? reference,
+    String? strong,
+    String? livre,
+  }) async =>
+      true;
+
+  @override
+  Future<bool> modifierMotDictionnaire(
+    String id, {
+    required String mot,
+    required String langueOrigine,
+    String? translitteration,
+    String? ecritureOriginale,
+    required String definition,
+    String? reference,
+    String? strong,
+    String? livre,
+  }) async =>
+      true;
+
+  @override
+  Future<bool> supprimerMotDictionnaire(String id) async => true;
+
+  @override
+  Future<bool> publierPersonnageBiblique({
+    required String nom,
+    String? periode,
+    String? livrePrincipal,
+    required String resume,
+    String? lecon,
+    Map<String, dynamic>? detail,
+    String? reference,
+    bool? ancienTestament,
+    bool? femme,
+  }) async =>
+      true;
+
+  @override
+  Future<bool> modifierPersonnageBiblique(
+    String id, {
+    required String nom,
+    String? periode,
+    String? livrePrincipal,
+    required String resume,
+    String? lecon,
+    Map<String, dynamic>? detail,
+    String? reference,
+    bool? ancienTestament,
+    bool? femme,
+  }) async =>
+      true;
+
+  @override
+  Future<bool> supprimerPersonnageBiblique(String id) async => true;
 
   @override
   List<EntreeChronogramme> chronogramme = [

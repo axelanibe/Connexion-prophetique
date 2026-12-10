@@ -1,3 +1,4 @@
+import '../dictionary.dart';
 import '../i18n.dart';
 
 // Modèles de la nouvelle Bible, tranche T6, 26 nov. 2026.
@@ -142,6 +143,376 @@ class FichePersonnage {
   /// Vrai pour les fiches tirées d'un livre
   /// deutérocanonique, hors des 66 livres de la Bible.
   final bool deuterocanonique;
+}
+
+// ---------- Dictionnaire et personnages servis par le serveur,
+// 9 déc. 2026, maquette validée. Modèles, mapping de migration
+// et aides pures, sans texte inventé : les règles sont les
+// mêmes que côté serveur, voir src/dictionnaire.js.
+
+/// Langue d'origine depuis le numéro Strong : H pour
+/// l'hébreu, G pour le grec. Un Strong composé, H1984 +
+/// H3050, commence par H, il est hébreu.
+String langueOrigineDepuisStrong(String strong) {
+  final s = strong.trim();
+  if (s.startsWith('H')) return 'Hébreu';
+  if (s.startsWith('G')) return 'Grec';
+  return '';
+}
+
+/// Premier livre cité dans une référence, par exemple Genèse
+/// pour « Genèse 6 à 9 », 2 Samuel pour « 2 Samuel 11 et 12 ».
+String premierLivreReference(String reference) {
+  final ref = reference.trim();
+  final m = RegExp(r"^(\d?\s?[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’\- ]*?)\s*\d").firstMatch(ref);
+  if (m != null) return m.group(1)!.replaceAll(RegExp(r'\s+'), ' ').trim();
+  return ref.split(';').first.trim();
+}
+
+/// Un mot du dictionnaire biblique servi par le serveur.
+class MotDictionnaire {
+  MotDictionnaire({
+    required this.id,
+    required this.mot,
+    required this.langueOrigine,
+    this.translitteration = '',
+    this.ecritureOriginale = '',
+    required this.definition,
+    this.reference = '',
+    this.strong = '',
+    this.livre = '',
+    this.source = 'serveur',
+    DateTime? creeLe,
+    DateTime? modifieLe,
+  })  : creeLe = creeLe ?? _sansDate,
+        modifieLe = modifieLe ?? _sansDate;
+
+  static final DateTime _sansDate =
+      DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+
+  factory MotDictionnaire.fromJson(Map<String, dynamic> json) {
+    DateTime lireDate(Object? valeur) {
+      if (valeur is String) return DateTime.tryParse(valeur) ?? _sansDate;
+      return _sansDate;
+    }
+
+    return MotDictionnaire(
+      id: (json['id'] ?? '').toString(),
+      mot: (json['mot'] ?? '').toString(),
+      langueOrigine: (json['langue_origine'] ?? '').toString(),
+      translitteration: (json['translitteration'] ?? '').toString(),
+      ecritureOriginale: (json['ecriture_originale'] ?? '').toString(),
+      definition: (json['definition'] ?? '').toString(),
+      reference: (json['reference'] ?? '').toString(),
+      strong: (json['strong'] ?? '').toString(),
+      livre: (json['livre'] ?? '').toString(),
+      source: (json['source'] ?? 'serveur').toString(),
+      creeLe: lireDate(json['cree_le']),
+      modifieLe: lireDate(json['modifie_le']),
+    );
+  }
+
+  final String id;
+  final String mot;
+  final String langueOrigine;
+  final String translitteration;
+  final String ecritureOriginale;
+  final String definition;
+  final String reference;
+  final String strong;
+  final String livre;
+  final String source;
+  final DateTime creeLe;
+  final DateTime modifieLe;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'mot': mot,
+        'langue_origine': langueOrigine,
+        'translitteration': translitteration,
+        'ecriture_originale': ecritureOriginale,
+        'definition': definition,
+        'reference': reference,
+        'strong': strong,
+        'livre': livre,
+        'source': source,
+        'cree_le': creeLe.toIso8601String(),
+        'modifie_le': modifieLe.toIso8601String(),
+      };
+}
+
+/// Mapping d'une entrée DictEntry vers un mot du serveur :
+/// french vers mot, hebrew vers écriture originale,
+/// transliteration, meaningFr vers définition, reference,
+/// strong, book vers livre. La langue vient du Strong.
+MotDictionnaire motDepuisEntreeDict(DictEntry entree, {String id = ''}) {
+  return MotDictionnaire(
+    id: id,
+    mot: entree.french,
+    langueOrigine: langueOrigineDepuisStrong(entree.strong),
+    translitteration: entree.transliteration,
+    ecritureOriginale: entree.hebrew,
+    definition: entree.meaningFr,
+    reference: entree.reference,
+    strong: entree.strong,
+    livre: entree.book,
+    source: 'local',
+  );
+}
+
+/// Fusion des 48 mots essentiels et des 66 mots par livre :
+/// même mot et même Strong fusionnent, la référence du livre
+/// est gardée quand elle existe. Même mot, Strong différent,
+/// deux lignes distinctes, hébreu et grec.
+List<MotDictionnaire> fusionnerMotsDictionnaire(
+    List<DictEntry> essentiels, List<DictEntry> parLivre) {
+  final parCle = <String, MotDictionnaire>{};
+  for (final entree in [...essentiels, ...parLivre]) {
+    final mot = motDepuisEntreeDict(entree);
+    final cle = '${mot.mot}\u0000${mot.strong}';
+    final precedent = parCle[cle];
+    if (precedent == null) {
+      parCle[cle] = mot;
+      continue;
+    }
+    parCle[cle] = MotDictionnaire(
+      id: precedent.id,
+      mot: precedent.mot,
+      langueOrigine: precedent.langueOrigine,
+      translitteration: precedent.translitteration,
+      ecritureOriginale: precedent.ecritureOriginale,
+      definition: precedent.definition,
+      reference:
+          precedent.reference.isEmpty ? mot.reference : precedent.reference,
+      strong: precedent.strong,
+      livre: precedent.livre.isEmpty ? mot.livre : precedent.livre,
+      source: precedent.source,
+    );
+  }
+  final lignes = parCle.values.toList();
+  lignes.sort((a, b) {
+    final ordre = a.mot.toLowerCase().compareTo(b.mot.toLowerCase());
+    return ordre != 0 ? ordre : a.strong.compareTo(b.strong);
+  });
+  return lignes;
+}
+
+/// Une fiche personnage servie par le serveur. Le détail
+/// jsonb préserve le contenu riche de la fiche locale :
+/// repères, histoire, leçons, questions, verset, prière,
+/// signification du nom, plan de lecture.
+class PersonnageBiblique {
+  PersonnageBiblique({
+    required this.id,
+    required this.nom,
+    this.periode = '',
+    this.livrePrincipal = '',
+    required this.resume,
+    this.lecon = '',
+    this.detail = const <String, dynamic>{},
+    this.reference = '',
+    this.ancienTestament = true,
+    this.femme = false,
+    this.source = 'serveur',
+    DateTime? creeLe,
+    DateTime? modifieLe,
+  })  : creeLe = creeLe ?? MotDictionnaire._sansDate,
+        modifieLe = modifieLe ?? MotDictionnaire._sansDate;
+
+  factory PersonnageBiblique.fromJson(Map<String, dynamic> json) {
+    DateTime lireDate(Object? valeur) {
+      if (valeur is String) return DateTime.tryParse(valeur) ?? MotDictionnaire._sansDate;
+      return MotDictionnaire._sansDate;
+    }
+
+    final brut = json['detail'];
+    final detail = brut is Map<String, dynamic>
+        ? brut
+        : brut is Map
+            ? Map<String, dynamic>.from(brut)
+            : const <String, dynamic>{};
+    return PersonnageBiblique(
+      id: (json['id'] ?? '').toString(),
+      nom: (json['nom'] ?? '').toString(),
+      periode: (json['periode'] ?? '').toString(),
+      livrePrincipal: (json['livre_principal'] ?? '').toString(),
+      resume: (json['resume'] ?? '').toString(),
+      lecon: (json['lecon'] ?? '').toString(),
+      detail: detail,
+      reference: (json['reference'] ?? '').toString(),
+      ancienTestament: json['ancien_testament'] != false,
+      femme: json['femme'] == true,
+      source: (json['source'] ?? 'serveur').toString(),
+      creeLe: lireDate(json['cree_le']),
+      modifieLe: lireDate(json['modifie_le']),
+    );
+  }
+
+  final String id;
+  final String nom;
+  final String periode;
+  final String livrePrincipal;
+  final String resume;
+  final String lecon;
+  final Map<String, dynamic> detail;
+  final String reference;
+  final bool ancienTestament;
+  final bool femme;
+  final String source;
+  final DateTime creeLe;
+  final DateTime modifieLe;
+
+  List<Map<String, dynamic>> _blocs(String cle) {
+    final liste = detail[cle];
+    if (liste is! List) return const [];
+    return [
+      for (final e in liste)
+        if (e is Map<String, dynamic>)
+          e
+        else if (e is Map)
+          Map<String, dynamic>.from(e),
+    ];
+  }
+
+  String get role => (detail['role'] ?? '').toString();
+  String get significationNom => (detail['significationNom'] ?? '').toString();
+  List<Map<String, dynamic>> get reperes => _blocs('reperes');
+  List<Map<String, dynamic>> get histoire => _blocs('histoire');
+  String get titreRetient => (detail['titreRetient'] ?? '').toString();
+  List<Map<String, dynamic>> get retient => _blocs('retient');
+  List<Map<String, dynamic>> get lecons => _blocs('lecons');
+  List<String> get questions {
+    final liste = detail['questions'];
+    if (liste is! List) return const [];
+    return [for (final q in liste) q.toString()];
+  }
+
+  List<Map<String, dynamic>> get planLecture => _blocs('planLecture');
+  String get verset => (detail['verset'] ?? '').toString();
+  String get referenceVerset => (detail['referenceVerset'] ?? '').toString();
+  String get priere => (detail['priere'] ?? '').toString();
+  int get volume => detail['volume'] is num ? (detail['volume'] as num).toInt() : 1;
+  bool get deuterocanonique => detail['deuterocanonique'] == true;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'nom': nom,
+        'periode': periode,
+        'livre_principal': livrePrincipal,
+        'resume': resume,
+        'lecon': lecon,
+        'detail': detail,
+        'reference': reference,
+        'ancien_testament': ancienTestament,
+        'femme': femme,
+        'source': source,
+        'cree_le': creeLe.toIso8601String(),
+        'modifie_le': modifieLe.toIso8601String(),
+      };
+}
+
+Map<String, dynamic> _blocJson(BlocEtude bloc) => {
+      'titre': bloc.titre,
+      'texte': bloc.texte,
+      'reference': bloc.reference,
+    };
+
+Map<String, dynamic> _etapeJson(EtapeHistoire etape) => {
+      'titre': etape.titre,
+      'texte': etape.texte,
+      'reference': etape.reference,
+    };
+
+/// Mapping d'une fiche locale vers un personnage du serveur.
+/// Leçon principale : titre de la première leçon quand la
+/// fiche en a une, vide sinon, jamais inventée. Période :
+/// vide, la fiche ne la donne pas. Livre principal : premier
+/// livre cité dans la référence de la fiche.
+PersonnageBiblique personnageDepuisFiche(FichePersonnage fiche,
+    {String id = ''}) {
+  return PersonnageBiblique(
+    id: id,
+    nom: fiche.nom,
+    periode: '',
+    livrePrincipal: premierLivreReference(fiche.reference),
+    resume: fiche.resume,
+    lecon: fiche.lecons.isEmpty ? '' : fiche.lecons.first.titre,
+    detail: {
+      'role': fiche.role,
+      'significationNom': fiche.significationNom,
+      'reperes': [for (final b in fiche.reperes) _blocJson(b)],
+      'histoire': [for (final e in fiche.histoire) _etapeJson(e)],
+      'titreRetient': fiche.titreRetient,
+      'retient': [for (final b in fiche.retient) _blocJson(b)],
+      'lecons': [for (final b in fiche.lecons) _blocJson(b)],
+      'questions': fiche.questions,
+      'planLecture': [
+        for (final j in fiche.planLecture)
+          {'jour': j.jour, 'texte': j.texte},
+      ],
+      'verset': fiche.verset,
+      'referenceVerset': fiche.referenceVerset,
+      'priere': fiche.priere,
+      'volume': fiche.volume,
+      'deuterocanonique': fiche.deuterocanonique,
+    },
+    reference: fiche.reference,
+    ancienTestament: fiche.ancienTestament,
+    femme: fiche.femme,
+    source: 'local',
+  );
+}
+
+/// Vrai quand l'entrée est arrivée après la synchronisation
+/// précédente : elle porte le badge Nouveau jusqu'à la
+/// synchronisation suivante. Sans synchronisation précédente,
+/// rien n'est nouveau : le contenu initial n'est pas une
+/// nouveauté. Calcul côté client seulement, aucune écriture
+/// en base lors d'une lecture.
+bool estEntreeNouvelle(DateTime creeLe, DateTime? synchroPrecedente) {
+  if (synchroPrecedente == null) return false;
+  return creeLe.isAfter(synchroPrecedente);
+}
+
+/// Comparaison sans accents, comme la recherche Bible.
+String sansAccentsDictionnaire(String texte) {
+  const avec = 'àâäéèêëîïôöùûüçÀÂÄÉÈÊËÎÏÔÖÙÛÜÇ';
+  const sans = 'aaaeeeeiioouuucAAAEEEEIIOOUUUC';
+  var sortie = texte.toLowerCase();
+  for (var i = 0; i < avec.length; i++) {
+    sortie = sortie.replaceAll(avec[i], sans[i]);
+  }
+  return sortie;
+}
+
+/// Recherche locale sur les mots : mot, translittération,
+/// définition, livre et référence, sans accents.
+List<MotDictionnaire> rechercherMotsDictionnaire(
+    List<MotDictionnaire> mots, String requete) {
+  final q = sansAccentsDictionnaire(requete.trim());
+  if (q.isEmpty) return List.of(mots);
+  return [
+    for (final mot in mots)
+      if (sansAccentsDictionnaire(
+              '${mot.mot} ${mot.translitteration} ${mot.definition} ${mot.livre} ${mot.reference} ${mot.strong}')
+          .contains(q))
+        mot,
+  ];
+}
+
+/// Recherche locale sur les personnages : nom, résumé,
+/// livre principal et référence, sans accents.
+List<PersonnageBiblique> rechercherPersonnagesBibliques(
+    List<PersonnageBiblique> personnages, String requete) {
+  final q = sansAccentsDictionnaire(requete.trim());
+  if (q.isEmpty) return List.of(personnages);
+  return [
+    for (final personnage in personnages)
+      if (sansAccentsDictionnaire(
+              '${personnage.nom} ${personnage.resume} ${personnage.livrePrincipal} ${personnage.reference}')
+          .contains(q))
+        personnage,
+  ];
 }
 
 /// Un chapitre d'Hénoch : titre et versets, dans l'ordre du PDF
