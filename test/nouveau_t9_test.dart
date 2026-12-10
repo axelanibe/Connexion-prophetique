@@ -11,6 +11,7 @@ import 'faux_compta.dart';
 
 import 'package:connexion_prophetique/app_models.dart';
 import 'package:connexion_prophetique/i18n.dart';
+import 'package:connexion_prophetique/nouveau/modeles_encadrement.dart';
 import 'package:connexion_prophetique/nouveau/modeles_t18.dart';
 import 'package:connexion_prophetique/nouveau/modeles_t9.dart';
 import 'package:connexion_prophetique/nouveau/page_abonnement.dart';
@@ -21,7 +22,8 @@ import 'package:connexion_prophetique/nouveau/page_fonctions.dart';
 import 'package:connexion_prophetique/nouveau/page_opportunite.dart';
 import 'package:connexion_prophetique/nouveau/page_espace_structure_nouveau.dart';
 import 'package:connexion_prophetique/nouveau/page_structure.dart';
-import 'package:connexion_prophetique/nouveau/page_suivi.dart';
+import 'package:connexion_prophetique/nouveau/page_encadrement.dart';
+import 'package:connexion_prophetique/nouveau/service_encadrement.dart';
 import 'package:connexion_prophetique/nouveau/palette.dart';
 import 'package:connexion_prophetique/nouveau/service_t9.dart';
 import 'package:connexion_prophetique/nouveau/theme_sombre.dart';
@@ -358,6 +360,48 @@ class _FauxServiceT9 implements ServiceT9 {
   List<EnfantLie> get liensEnAttente => const [];
 }
 
+/// Faux service d'encadrement, sans responsable, sans jeune
+/// et sans accès structure : seuls les onglets Jeune et
+/// Prières s'affichent.
+class _FauxServiceEncadrement implements ServiceEncadrement {
+  @override
+  Future<void> chargerEncadrement() async {}
+
+  @override
+  ResponsableEncadrement? get monResponsable => null;
+
+  @override
+  List<JeuneEncadre> get mesJeunes => const [];
+
+  @override
+  bool get demandeEnCours => false;
+
+  @override
+  Future<bool> demanderResponsable() async => true;
+
+  @override
+  Future<void> chargerAdmin() async {}
+
+  @override
+  bool get accesAdmin => false;
+
+  @override
+  List<MembreEncadrement> get membres => const [];
+
+  @override
+  Future<bool> affecterResponsable(
+          String jeuneId, String responsableId) async =>
+      true;
+
+  @override
+  Future<bool> noterContact(String affectationId, String note) async => true;
+
+  @override
+  Future<List<CandidatResponsable>> chercherResponsable(
+          String saisie) async =>
+      const [];
+}
+
 void main() {
   test('libellé de créneau et statut de demande', () {
     expect(libelleCreneau(8), '08 h – 09 h');
@@ -420,7 +464,14 @@ void main() {
   testWidgets('suivi, demandes, parrain et envoi', (tester) async {
     final service = _FauxServiceT9();
     await tester.pumpWidget(MaterialApp(
-        home: Scaffold(body: PageParrainagePrieres(service: service))));
+        home: Scaffold(
+            body: PageEncadrement(
+      service: service,
+      encadrement: _FauxServiceEncadrement(),
+      onContacter: (_, __) async {},
+    ))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Prières'));
     await tester.pumpAndSettle();
     expect(find.text('Filiation spirituelle'), findsOneWidget);
     expect(find.text('Mon parrain'), findsOneWidget);
@@ -444,7 +495,14 @@ void main() {
     addTearDown(() => setCurrentLang('fr'));
     final service = _FauxServiceT9();
     await tester.pumpWidget(MaterialApp(
-        home: Scaffold(body: PageParrainagePrieres(service: service))));
+        home: Scaffold(
+            body: PageEncadrement(
+      service: service,
+      encadrement: _FauxServiceEncadrement(),
+      onContacter: (_, __) async {},
+    ))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Prayers'));
     await tester.pumpAndSettle();
     expect(find.text('Spiritual filiation'), findsOneWidget);
     expect(find.text('My mentor'), findsOneWidget);

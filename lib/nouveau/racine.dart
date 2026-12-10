@@ -67,7 +67,8 @@ import 'page_espace_admin.dart';
 import 'page_etablissements.dart';
 import 'page_espace_structure_nouveau.dart';
 import 'page_structure.dart';
-import 'page_suivi.dart';
+import 'page_conversation_messagerie.dart';
+import 'page_encadrement.dart';
 import 'paiement_carte.dart';
 import 'partage_verset.dart';
 import 'quiz_admin.dart';
@@ -77,6 +78,7 @@ import 'relais_appels.dart';
 import 'service_assistant.dart';
 import 'service_bible.dart';
 import 'service_connexion.dart';
+import 'service_encadrement.dart';
 import 'service_librairie.dart';
 import 'service_messagerie.dart';
 import 'service_parole.dart';
@@ -112,6 +114,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
   late final ServiceProfil _serviceProfil;
   late final ServiceBible _serviceBible;
   late final ServiceT9 _serviceT9;
+  late final ServiceEncadrement _serviceEncadrement;
   late final ServiceAssistant _serviceAssistant;
   late final ServiceParoleVivante _serviceParole;
   late final ServiceT14 _serviceT14;
@@ -164,6 +167,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     _serviceProfil = ServiceProfilReel();
     _serviceBible = ServiceBibleReel();
     _serviceT9 = ServiceT9Reel();
+    _serviceEncadrement = ServiceEncadrementReel();
     _serviceAssistant = ServiceAssistantApi(api);
     _serviceParole = ServiceParoleVivanteReel();
     _serviceT14 = ServiceT14Reel();
@@ -508,6 +512,30 @@ class _RacineNouvelleState extends State<RacineNouvelle>
   void _ouvrirDestination(DestinationNouvelle d) =>
       _cleCoquille.currentState?.ouvrirDestination(d);
 
+  /// Contacter depuis l'encadrement, 9 déc. 2026 : ouvre la
+  /// conversation directe avec le membre, créée si elle
+  /// n'existe pas, puis pousse l'écran de conversation de
+  /// la messagerie.
+  Future<void> _contacterDepuisEncadrement(
+      String membreId, String nom) async {
+    final conversation =
+        await _serviceMessagerie.creerConversationDirecte(membreId);
+    if (!mounted) return;
+    final monId = await _serviceMessagerie.monMembreId();
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PageConversationMessagerie(
+          service: _serviceMessagerie,
+          conversation: conversation,
+          titre: nom,
+          monMembreId: monId,
+          role: api.role,
+        ),
+      ),
+    );
+  }
+
   /// Écouter la Prière du jour, synthèse vocale de l'appareil,
   /// même voix que la Bible. Arrêter coupe la lecture.
   Future<void> _ecouterPriere() async {
@@ -808,7 +836,11 @@ class _RacineNouvelleState extends State<RacineNouvelle>
             _ouvrirDestination(DestinationNouvelle.profil),
       ),
       chainePriere: PageChainePriere(service: _serviceT9),
-      suivi: PageParrainagePrieres(service: _serviceT9),
+      suivi: PageEncadrement(
+        service: _serviceT9,
+        encadrement: _serviceEncadrement,
+        onContacter: _contacterDepuisEncadrement,
+      ),
       opportunite: PageOpportunite(service: _serviceT9),
       documents: PageDocuments(
         service: _serviceT9,

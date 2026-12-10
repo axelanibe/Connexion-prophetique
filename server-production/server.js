@@ -226,6 +226,12 @@ import {
   formaterParrainage,
 } from './src/parrainages.js';
 import {
+  validerAffectation,
+  validerContact,
+  formaterAffectation,
+  formaterMembreEncadrement,
+} from './src/encadrement.js';
+import {
   validerCulte,
   validerCulteModif,
   validerChapitreCulte,
@@ -12465,6 +12471,154 @@ app.patch('/admin/parrainages/:id', { preHandler: contenuG }, async (req) => {
   return { parrainage: formaterParrainage({ ...mis, ...noms }) };
 });
 
+// ───────────────────────── Encadrement spirituel ─────────────────────────
+// 9 déc. 2026 : la structure affecte un responsable à un
+// membre, le membre voit son responsable, le responsable voit
+// ses jeunes et note ses échanges, le membre sans responsable
+// peut demander un responsable. L'écran Suivi devient
+// Encadrement, les prières restent dans le même écran, côté
+// client. Un membre n'a qu'un seul responsable actif,
+// l'unicité partielle en base protège deux affectations en
+// même temps. N'importe quel membre peut être désigné
+// responsable par la structure, comme un parrain. La demande
+// est une ligne à part, effacée à l'affectation.
+// L'administrateur d'établissement ne désigne et ne voit que
+// dans son établissement.
+app.get('/encadrement', { preHandler: membreG }, async (req) => {
+  if (!req.user.mid) return { mon_responsable: null, mes_jeunes: [], demande_en_cours: false };
+  const monResponsable = (await q(
+    `SELECT a.id, a.jeune_id, a.responsable_id, a.date_debut::text AS date_debut, a.statut, a.dernier_contact_le::text AS dernier_contact_le, a.note,
+            m.nom_complet AS responsable_nom
+     FROM encadrement_affectations a LEFT JOIN membres m ON m.id = a.responsable_id
+     WHERE a.jeune_id = $1 AND a.statut = 'actif' ORDER BY a.cree_le DESC LIMIT 1`,
+    [req.user.mid],
+  )).rows[0];
+  const mesJeunes = (await q(
+    `SELECT a.id, a.jeune_id, a.responsable_id, a.date_debut::text AS date_debut, a.statut, a.dernier_contact_le::text AS dernier_contact_le, a.note,
+            m.nom_complet AS jeune_nom
+     FROM encadrement_affectations a LEFT JOIN membres m ON m.id = a.jeune_id
+     WHERE a.responsable_id = $1 AND a.statut = 'actif' ORDER BY m.nom_complet`,
+    [req.user.mid],
+  )).rows;
+  const demande = (await q(
+    'SELECT id FROM encadrement_demandes WHERE jeune_id = $1',
+    [req.user.mid],
+  )).rows[0];
+  return {
+    mon_responsable: monResponsable ? formaterAffectation(monResponsable) : null,
+    mes_jeunes: mesJeunes.map(formaterAffectation),
+    demande_en_cours: !!demande,
+  };
+});
+
+app.post('/encadrement/demande', { preHandler: membreG }, async (req, reply) => {
+  if (!req.user.mid) throw httpError(404, 'Profil introuvable.');
+  const actif = (await q(
+    'SELECT id FROM encadrement_affectations WHERE jeune_id = $1 AND statut = $2',
+    [req.user.mid, 'actif'],
+  )).rows[0];
+  if (actif) throw httpError(409, 'Vous avez déjà un responsable.');
+  await q(
+    'INSERT INTO encadrement_demandes (jeune_id) VALUES ($1) ON CONFLICT (jeune_id) DO NOTHING',
+    [req.user.mid],
+  );
+  return reply.code(201).send({ demande: true });
+});
+
+app.post('/encadrement/:id/contact', { preHandler: membreG }, async (req) => {
+  const refus = validerContact(req.body ?? {});
+  if (refus) throw httpError(refus.statut, refus.message);
+  const ligne = (await q(
+    `SELECT a.id, a.jeune_id, a.responsable_id, a.statut,
+            mj.etablissement_id AS jeune_etablissement_id
+     FROM encadrement_affectations a
+     LEFT JOIN membres mj ON mj.id = a.jeune_id
+     WHERE a.id = $1`,
+    [req.params.id],
+  )).rows[0];
+  if (!ligne) throw httpError(404, 'Affectation introuvable.');
+  if (ligne.statut !== 'actif') throw httpError(409, 'Cette affectation est close.');
+  const estResponsable = ligne.responsable_id === req.user.mid;
+  const estAdmin = req.user.role === 'admin_general' ||
+    (req.user.role === 'admin_etablissement' && ligne.jeune_etablissement_id === req.user.eid);
+  if (!estResponsable && !estAdmin) throw httpError(403, 'Accès refusé.');
+  const note = typeof req.body?.note === 'string' ? req.body.note : null;
+  const mis = (await q(
+    `UPDATE encadrement_affectations SET dernier_contact_le = CURRENT_DATE,
+       note = COALESCE($2, note), modifie_le = now()
+     WHERE id = $1
+     RETURNING id, jeune_id, responsable_id, date_debut::text AS date_debut, statut, dernier_contact_le::text AS dernier_contact_le, note`,
+    [req.params.id, note],
+  )).rows[0];
+  const noms = (await q(
+    `SELECT mj.nom_complet AS jeune_nom, mr.nom_complet AS responsable_nom
+     FROM encadrement_affectations a
+     LEFT JOIN membres mj ON mj.id = a.jeune_id
+     LEFT JOIN membres mr ON mr.id = a.responsable_id
+     WHERE a.id = $1`,
+    [req.params.id],
+  )).rows[0];
+  await audit(pool, req, 'encadrement.contact', 'encadrement_affectations', mis.id, { jeune_id: mis.jeune_id });
+  return { affectation: formaterAffectation({ ...mis, ...noms }) };
+});
+
+app.get('/admin/encadrement', { preHandler: contenuG }, async (req) => {
+  const lignes = (await q(
+    `SELECT m.id, m.nom_complet, m.matricule, e.nom AS etablissement,
+            a.id AS affectation_id, a.responsable_id, rm.nom_complet AS responsable_nom,
+            a.dernier_contact_le::text AS dernier_contact_le, a.note,
+            d.cree_le AS demande_le
+     FROM membres m LEFT JOIN etablissements e ON e.id = m.etablissement_id
+     LEFT JOIN encadrement_affectations a ON a.jeune_id = m.id AND a.statut = 'actif'
+     LEFT JOIN membres rm ON rm.id = a.responsable_id
+     LEFT JOIN encadrement_demandes d ON d.jeune_id = m.id
+     WHERE ($1::text = 'admin_general' OR m.etablissement_id = $2)
+     ORDER BY m.nom_complet LIMIT 500`,
+    [req.user.role, req.user.eid ?? null],
+  )).rows;
+  return { membres: lignes.map(formaterMembreEncadrement) };
+});
+
+app.post('/admin/encadrement', { preHandler: contenuG }, async (req, reply) => {
+  exigerFonctionAdmin(req, 'moderateur', 'responsable');
+  const refus = validerAffectation(req.body ?? {});
+  if (refus) throw httpError(refus.statut, refus.message);
+  const b = req.body;
+  const membres = (await q(
+    `SELECT id, etablissement_id FROM membres WHERE id = ANY($1::uuid[])`,
+    [[b.jeune_id, b.responsable_id]],
+  )).rows;
+  if (membres.length !== 2) throw httpError(404, 'Membre introuvable.');
+  if (req.user.role === 'admin_etablissement' && membres.some((m) => m.etablissement_id !== req.user.eid)) {
+    throw httpError(404, 'Membre introuvable.');
+  }
+  const cree = await tx(async (c) => {
+    await c.query(
+      `UPDATE encadrement_affectations SET statut = 'clos', modifie_le = now()
+       WHERE jeune_id = $1 AND statut = 'actif'`,
+      [b.jeune_id],
+    );
+    const insere = (await c.query(
+      `INSERT INTO encadrement_affectations (jeune_id, responsable_id, statut)
+       VALUES ($1, $2, 'actif')
+       RETURNING id, jeune_id, responsable_id, date_debut::text AS date_debut, statut, dernier_contact_le::text AS dernier_contact_le, note`,
+      [b.jeune_id, b.responsable_id],
+    )).rows[0];
+    await c.query('DELETE FROM encadrement_demandes WHERE jeune_id = $1', [b.jeune_id]);
+    return insere;
+  });
+  const noms = (await q(
+    `SELECT mj.nom_complet AS jeune_nom, mr.nom_complet AS responsable_nom
+     FROM encadrement_affectations a
+     LEFT JOIN membres mj ON mj.id = a.jeune_id
+     LEFT JOIN membres mr ON mr.id = a.responsable_id
+     WHERE a.id = $1`,
+    [cree.id],
+  )).rows[0];
+  await audit(pool, req, 'encadrement.affecte', 'encadrement_affectations', cree.id, { jeune_id: cree.jeune_id, responsable_id: cree.responsable_id });
+  return reply.code(201).send({ affectation: formaterAffectation({ ...cree, ...noms }) });
+});
+
 // ───────────────────────── Culte en direct et replay chapitré ─────────────────────────
 // Tranches 4 et 5 de l'audit du 17 nov., 21 nov. 2026 : la
 // structure publie un culte avec le lien du direct et, quand
@@ -16008,6 +16162,33 @@ try {
   await q(`CREATE UNIQUE INDEX IF NOT EXISTS uq_parrainages_filleul_en_cours ON parrainages (filleul_id) WHERE statut = 'en cours'`);
   await q(`CREATE INDEX IF NOT EXISTS ix_parrainages_parrain ON parrainages (parrain_id)`);
 } catch (e) { app.log.warn({ err: e, migration: 'CREATE TABLE IF NOT EXISTS parrainages' }, 'Échec de migration — poursuite du démarrage'); }
+
+// Encadrement spirituel, 9 déc. 2026 : un membre n'a qu'un
+// seul responsable actif, l'unicité partielle protège deux
+// affectations en même temps ; la clôture ne supprime rien.
+// La demande est une ligne à part, une seule par membre,
+// effacée à l'affectation.
+try {
+  await q(`CREATE TABLE IF NOT EXISTS encadrement_affectations (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    jeune_id uuid NOT NULL REFERENCES membres(id) ON DELETE CASCADE,
+    responsable_id uuid NOT NULL REFERENCES membres(id) ON DELETE CASCADE,
+    date_debut date NOT NULL DEFAULT CURRENT_DATE,
+    statut text NOT NULL DEFAULT 'actif' CHECK (statut IN ('actif', 'clos')),
+    dernier_contact_le date,
+    note text NOT NULL DEFAULT '',
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    modifie_le timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT ck_encadrement_distincts CHECK (jeune_id <> responsable_id)
+  )`);
+  await q(`CREATE UNIQUE INDEX IF NOT EXISTS uq_encadrement_jeune_actif ON encadrement_affectations (jeune_id) WHERE statut = 'actif'`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_encadrement_responsable ON encadrement_affectations (responsable_id)`);
+  await q(`CREATE TABLE IF NOT EXISTS encadrement_demandes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    jeune_id uuid NOT NULL UNIQUE REFERENCES membres(id) ON DELETE CASCADE,
+    cree_le timestamptz NOT NULL DEFAULT now()
+  )`);
+} catch (e) { app.log.warn({ err: e, migration: 'CREATE TABLE IF NOT EXISTS encadrement_affectations' }, 'Échec de migration — poursuite du démarrage'); }
 
 // Culte en direct et replay chapitré, 21 nov. 2026, tranches
 // 4 et 5 de l'audit du 17 nov. : la structure fournit les
