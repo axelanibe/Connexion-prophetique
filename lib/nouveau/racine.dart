@@ -719,6 +719,8 @@ class _RacineNouvelleState extends State<RacineNouvelle>
         onParoleVivante: () =>
             _ouvrirDestination(DestinationNouvelle.paroleVivante),
         onVoirCamps: () => _ouvrirDestination(DestinationNouvelle.camps),
+        onVoirMaCarte: () =>
+            _ouvrirDestination(DestinationNouvelle.carte),
         campsEstAdmin:
             api.role == 'admin_general' || api.role == 'admin_etablissement',
         onAjouterCamp: () => _ajouterCamp(context),
