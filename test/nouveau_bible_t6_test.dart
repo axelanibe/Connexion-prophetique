@@ -257,6 +257,11 @@ void main() {
     expect(find.text('Bible'), findsOneWidget);
     expect(find.text('Livre test 40'), findsWidgets);
     expect(find.text('Livre test 1'), findsNothing);
+    // Seul le livre choisi s'affiche, les autres du même
+    // testament et les autres catégories sont masqués.
+    expect(find.text('Livre test 41'), findsNothing);
+    expect(find.text('Évangiles'), findsOneWidget);
+    expect(find.text('Actes'), findsNothing);
     // Chapitre : choix ouvre la lecture.
     await tester.tap(find.text('Chapitre'));
     await tester.pumpAndSettle();
@@ -294,6 +299,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Chapitre 1'), findsOneWidget);
     expect(find.byIcon(Icons.check), findsOneWidget);
+  });
+
+  testWidgets('Accueil : choix du livre ne montre que ce livre',
+      (tester) async {
+    await _ouvrirBible(tester);
+    // Livre 2, groupe La Loi : seul ce livre s'affiche.
+    await tester.tap(find.text('Livre'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Livre test 2'));
+    await tester.pumpAndSettle();
+    expect(find.text('Livre test 2'), findsWidgets);
+    expect(find.text('La Loi'), findsOneWidget);
+    expect(find.text('Livre test 1'), findsNothing);
+    expect(find.text('Livre test 3'), findsNothing);
+    expect(find.text('Livres historiques'), findsNothing);
+    // Livre 6, groupe Livres historiques : la catégorie suit.
+    await tester.tap(find.text('Livre'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Livre test 6'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Livre test 6'));
+    await tester.pumpAndSettle();
+    expect(find.text('Livre test 6'), findsWidgets);
+    expect(find.text('Livres historiques'), findsOneWidget);
+    expect(find.text('La Loi'), findsNothing);
+    expect(find.text('Livre test 2'), findsNothing);
+    expect(find.text('Livre test 7'), findsNothing);
   });
 
   testWidgets('T6 : verset sélectionné, barre d’actions', (tester) async {
