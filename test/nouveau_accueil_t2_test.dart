@@ -142,6 +142,23 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('carte d’exemple retirée de l’accueil, 9 déc. 2026',
+        (tester) async {
+      await _pomper(tester);
+      // Décision d'Axel : la vraie carte vit dans le tiroir,
+      // entrée Ma carte, la section d'exemple est supprimée.
+      expect(find.text('Ma carte de membre'), findsNothing);
+      expect(find.text('CP-2026-000'), findsNothing);
+      expect(find.text('Voir ma carte'), findsNothing);
+      expect(find.text('Exemple'), findsNothing);
+      expect(
+        find.text(
+            'Présentez le QR code à l\'entrée des cultes, camps et retraites pour valider votre présence.'),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('quiz : Commencer montre la question, répondre appelle le rappel', (tester) async {
       var reponses = <int>[];
       await _pomper(tester, onRepondre: (i) => reponses.add(i));

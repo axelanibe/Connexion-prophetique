@@ -316,7 +316,7 @@ void main() {
     final service = _FauxServiceProfil();
     var cree = false;
     await _pomperCarte(tester, service, onCreerCarte: () => cree = true);
-    expect(find.text('Non payée'), findsNWidgets(2));
+    expect(find.text('Non payée'), findsNWidgets(3));
     expect(find.text('Axel Test'), findsOneWidget);
     expect(find.text('CP-AA-2526'), findsOneWidget);
     expect(find.text('Créer ma carte • 1 000 FCFA'), findsOneWidget);
@@ -330,7 +330,7 @@ void main() {
   testWidgets('carte en attente : bouton désactivé', (tester) async {
     final service = _FauxServiceProfil(carteEnAttente: true);
     await _pomperCarte(tester, service);
-    expect(find.text('Non payée'), findsNWidgets(2));
+    expect(find.text('Non payée'), findsNWidgets(3));
     expect(find.text('Axel Test'), findsOneWidget);
     expect(find.text('Création en attente'), findsOneWidget);
     expect(find.text('Créer ma carte • 1 000 FCFA'), findsNothing);
@@ -348,11 +348,13 @@ void main() {
     expect(find.text('Enregistrer'), findsNothing);
     await tester.tap(find.byType(CartePremium));
     await tester.pumpAndSettle();
-    // Verso, maquette : le nom s'y affiche aussi, dans le
-    // panneau Matricule, Nom, Contact, Groupe sanguin.
+    // Verso ISO ID-1, 9 déc. 2026 : pas de nom ni de contact, six
+    // cellules de validité, Groupe sanguin et Membre depuis.
     expect(find.byKey(const ValueKey('versoCarte')), findsOneWidget);
-    expect(find.text('Axel Test'), findsOneWidget);
-    expect(find.text('CONTACT'), findsOneWidget);
+    expect(find.text('Axel Test'), findsNothing);
+    expect(find.text('CONTACT'), findsNothing);
+    expect(find.text('GROUPE SANGUIN'), findsOneWidget);
+    expect(find.text('MEMBRE DEPUIS'), findsOneWidget);
     await tester.tap(find.byType(CartePremium));
     await tester.pumpAndSettle();
     expect(find.text('Axel Test'), findsOneWidget);
