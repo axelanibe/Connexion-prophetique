@@ -82,12 +82,12 @@ class _PageFonctionsState extends State<PageFonctions> {
         else
           for (final n in nominations)
             Card(
-              color: Colors.white,
+              color: CouleursTheme.carte(context),
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.work_outline,
-                  color: PaletteNouvelle.bleuNuit,
+                  color: CouleursTheme.encre(context),
                 ),
                 title: Text(n.fonctionLibelle),
                 subtitle: Text(n.porteeLibelle),

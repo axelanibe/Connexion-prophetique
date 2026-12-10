@@ -48,7 +48,8 @@ class _PageCroissanceState extends State<PageCroissance> {
     final luAujourdhui = s.joursLus.contains(jour);
     final badges = badgesLectureGagnes(lus);
     return ListView(
-      padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(
+          16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
       children: [
         Card(
           color: PaletteNouvelle.bleuNuit,
@@ -86,45 +87,49 @@ class _PageCroissanceState extends State<PageCroissance> {
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w800,
-            color: PaletteNouvelle.bleuNuit,
+            color: CouleursTheme.encre(context),
           ),
         ),
         const SizedBox(height: 8),
         if (s.chapitresAujourdHui.isEmpty)
           Card(
-            color: Colors.white,
+            color: CouleursTheme.carte(context),
             child: ListTile(title: Text(tr('À confirmer'))),
           )
         else
           Card(
-            color: Colors.white,
+            color: CouleursTheme.carte(context),
             child: ListTile(
-              leading: const Icon(Icons.menu_book_outlined,
-                  color: PaletteNouvelle.bleuNuit),
+              leading: Icon(Icons.menu_book_outlined,
+                  color: CouleursTheme.encre(context)),
               title: Text(
-                s.chapitresAujourdHui
-                    .map((c) => '${c.$1} ${c.$2}')
-                    .join(', '),
+                s.chapitresAujourdHui.map((c) => '${c.$1} ${c.$2}').join(', '),
               ),
               subtitle: Text('${tr('Jour')} $jour ${tr('du plan')}'),
               trailing: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: luAujourdhui
-                      ? Colors.grey
-                      : PaletteNouvelle.bleuNuit,
-                ),
+                // Lot 5, diagnostic 10 déc. 2026 : fond bleu nuit
+                // explicite, forme invisible en sombre. Le thème
+                // du lot 1 s'applique : or et bleu nuit en sombre,
+                // bleu nuit et blanc en clair. Lu garde son fond
+                // gris à texte blanc, comme aujourd'hui.
+                style: luAujourdhui
+                    ? FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF54626F),
+                        foregroundColor: Colors.white,
+                      )
+                    : null,
                 onPressed: _basculer,
                 child: Text(luAujourdhui ? tr('Lu') : tr('Marquer lu')),
               ),
             ),
           ),
         const SizedBox(height: 16),
-        const Text(
+        Text(
           'Badges',
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w800,
-            color: PaletteNouvelle.bleuNuit,
+            color: CouleursTheme.encre(context),
           ),
         ),
         const SizedBox(height: 8),
@@ -163,10 +168,12 @@ class _PastilleBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: gagne ? PaletteNouvelle.or.withValues(alpha: 0.2) : Colors.white,
+        color: gagne
+            ? PaletteNouvelle.or.withValues(alpha: 0.2)
+            : CouleursTheme.carte(context),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: gagne ? PaletteNouvelle.or : Colors.grey.shade300,
+          color: gagne ? PaletteNouvelle.or : CouleursTheme.ligne(context),
         ),
       ),
       child: Row(
@@ -175,7 +182,9 @@ class _PastilleBadge extends StatelessWidget {
           Icon(
             Icons.emoji_events_outlined,
             size: 16,
-            color: gagne ? PaletteNouvelle.orFonce : Colors.grey,
+            color: gagne
+                ? CouleursTheme.orTexte(context)
+                : CouleursTheme.doux(context),
           ),
           const SizedBox(width: 6),
           Text(libelle),

@@ -532,12 +532,16 @@ class _PageConversationMessagerieState
                   color: PaletteNouvelle.bleuNuit),
               onPressed: _appelEnCours ? null : () => _appeler('audio'),
             ),
-            IconButton(
-              tooltip: tr('Appel vidéo'),
-              icon: const Icon(LucideIcons.video,
-                  color: PaletteNouvelle.bleuNuit),
-              onPressed: _appelEnCours ? null : () => _appeler('video'),
-            ),
+            // Lot 7, diagnostic 10 déc. 2026 : avatar, nom et
+            // actions serrés à 320 px. L'appel vidéo est retiré
+            // de la barre sous 360 px, l'appel vocal reste.
+            if (MediaQuery.sizeOf(context).width >= 360)
+              IconButton(
+                tooltip: tr('Appel vidéo'),
+                icon: const Icon(LucideIcons.video,
+                    color: PaletteNouvelle.bleuNuit),
+                onPressed: _appelEnCours ? null : () => _appeler('video'),
+              ),
           ],
           IconButton(
             tooltip: tr('Signaler'),
@@ -559,7 +563,7 @@ class _PageConversationMessagerieState
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(Icons.shield_outlined,
-                      size: 14, color: Colors.grey),
+                      size: 14, color: const Color(0xFF54626F)),
                   SizedBox(width: 6),
                   Flexible(
                     child: Text(
@@ -571,7 +575,7 @@ class _PageConversationMessagerieState
                           ? tr('Échanges modérés par la structure, pas de chiffrement de bout en bout en version 1')
                           : tr('Échanges modérés par la structure'),
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.grey, fontSize: 12),
+                      style: const TextStyle(color: Color(0xFF54626F), fontSize: 12),
                     ),
                   ),
                 ],
@@ -625,7 +629,7 @@ class _PageConversationMessagerieState
                 child: Text(
                   tr('Les réponses sont désactivées dans cette discussion.'),
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey, fontSize: 13),
+                  style: const TextStyle(color: Color(0xFF54626F), fontSize: 13),
                 ),
               )
             else
@@ -683,7 +687,7 @@ class _BulleMessage extends StatelessWidget {
             style: TextStyle(
               color: manque
                   ? PaletteNouvelle.rougeBadge
-                  : Colors.grey,
+                  : const Color(0xFF54626F),
               fontSize: 13,
               fontWeight: manque ? FontWeight.w700 : FontWeight.w400,
             ),
@@ -902,7 +906,7 @@ class _BarreEcriture extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
       child: Row(
         children: [
@@ -928,8 +932,8 @@ class _BarreEcriture extends StatelessWidget {
                   const SizedBox(width: 8),
                   Text(
                     formaterDureeMagnetophone(dureeEnregistrement),
-                    style: const TextStyle(
-                      color: PaletteNouvelle.bleuNuit,
+                    style: TextStyle(
+                      color: CouleursTheme.encre(context),
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -949,8 +953,8 @@ class _BarreEcriture extends StatelessWidget {
             IconButton(
               key: const ValueKey('boutonPieceJointe'),
               tooltip: tr('Pièce jointe'),
-              icon: const Icon(LucideIcons.paperclip,
-                  color: PaletteNouvelle.bleuNuit, size: 20),
+              icon: Icon(LucideIcons.paperclip,
+                  color: CouleursTheme.encre(context), size: 20),
               onPressed: enCours ? null : onFichier,
             ),
             Expanded(
@@ -958,24 +962,27 @@ class _BarreEcriture extends StatelessWidget {
                 controller: controleur,
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) => onEnvoyer(),
+                style: TextStyle(color: CouleursTheme.encre(context)),
                 decoration: InputDecoration(
                   hintText: tr('Écrire un message'),
+                  hintStyle:
+                      TextStyle(color: CouleursTheme.doux(context)),
                   filled: true,
-                  fillColor: Colors.white,
+                  fillColor: CouleursTheme.fond(context),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(24),
                     borderSide:
-                        const BorderSide(color: Color(0xFFD5DAE3)),
+                        BorderSide(color: CouleursTheme.ligne(context)),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(24),
                     borderSide:
-                        const BorderSide(color: Color(0xFFD5DAE3)),
+                        BorderSide(color: CouleursTheme.ligne(context)),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(24),
-                    borderSide: const BorderSide(
-                        color: PaletteNouvelle.bleuNuit),
+                    borderSide: BorderSide(
+                        color: CouleursTheme.orTexte(context)),
                   ),
                   contentPadding: const EdgeInsets.symmetric(
                       horizontal: 14, vertical: 10),

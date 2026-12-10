@@ -95,7 +95,8 @@ class _PageElectionMembreState extends State<PageElectionMembre> {
   Widget build(BuildContext context) {
     final election = widget.service.electionActuelle;
     return ListView(
-      padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(
+          16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
       children: [
         Text(
           tr('Élections'),
@@ -103,7 +104,7 @@ class _PageElectionMembreState extends State<PageElectionMembre> {
             fontFamily: 'Cinzel',
             fontSize: 28,
             fontWeight: FontWeight.w700,
-            color: PaletteNouvelle.bleuNuit,
+            color: CouleursTheme.encre(context),
           ),
         ),
         const SizedBox(height: 12),
@@ -135,7 +136,7 @@ class _PageElectionMembreState extends State<PageElectionMembre> {
           )
         else ...[
           Card(
-            color: Colors.white,
+            color: CouleursTheme.carte(context),
             margin: EdgeInsets.zero,
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -144,10 +145,10 @@ class _PageElectionMembreState extends State<PageElectionMembre> {
                 children: [
                   Text(
                     election.titre,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
-                      color: PaletteNouvelle.bleuNuit,
+                      color: CouleursTheme.encre(context),
                     ),
                   ),
                   if (election.poste.isNotEmpty) ...[
@@ -167,7 +168,7 @@ class _PageElectionMembreState extends State<PageElectionMembre> {
                         'au ${election.dateFin!.day}/${election.dateFin!.month}/${election.dateFin!.year}',
                       '${election.totalVoix} voix',
                     ].join(' · '),
-                    style: const TextStyle(color: Colors.black54),
+                    style: TextStyle(color: CouleursTheme.doux(context)),
                   ),
                   if (election.aVote) ...[
                     const SizedBox(height: 12),
@@ -185,7 +186,9 @@ class _PageElectionMembreState extends State<PageElectionMembre> {
                         election.nomMonCandidat == null
                             ? tr('Ton vote est enregistré.')
                             : 'Ton vote : ${election.nomMonCandidat}.',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: CouleursTheme.encre(context)),
                       ),
                     ),
                   ],
@@ -202,7 +205,7 @@ class _PageElectionMembreState extends State<PageElectionMembre> {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: PaletteNouvelle.bleuNuit,
+                    color: CouleursTheme.encre(context),
                   ),
                 ),
               ),
@@ -254,7 +257,7 @@ class _LigneCandidat extends StatelessWidget {
   Widget build(BuildContext context) {
     final ratio = total <= 0 ? 0.0 : candidat.voix / total;
     return Card(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       margin: const EdgeInsets.only(bottom: 8),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -266,9 +269,9 @@ class _LigneCandidat extends StatelessWidget {
                 Expanded(
                   child: Text(
                     candidat.nom,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w700,
-                      color: PaletteNouvelle.bleuNuit,
+                      color: CouleursTheme.encre(context),
                     ),
                   ),
                 ),
@@ -302,7 +305,8 @@ class _LigneCandidat extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 candidat.fonction,
-                style: const TextStyle(color: Colors.black54, fontSize: 13),
+                style:
+                    TextStyle(color: CouleursTheme.doux(context), fontSize: 13),
               ),
             ],
             const SizedBox(height: 8),
@@ -311,7 +315,10 @@ class _LigneCandidat extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: ratio,
                 minHeight: 8,
-                backgroundColor: Colors.black12,
+                // Lot 5, diagnostic 10 déc. 2026 : piste noire à
+                // 12 pour cent, invisible sur carte sombre.
+                // Ligne du thème.
+                backgroundColor: CouleursTheme.ligne(context),
                 valueColor: const AlwaysStoppedAnimation(PaletteNouvelle.or),
               ),
             ),

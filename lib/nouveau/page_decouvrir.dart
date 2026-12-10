@@ -102,14 +102,14 @@ class _PageDecouvrirState extends State<PageDecouvrir> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: PaletteNouvelle.papier,
+      backgroundColor: CouleursTheme.fond(context),
       appBar: AppBar(
         title: Text(tr('Découvrir'),
             style: TextStyle(
-                color: PaletteNouvelle.bleuNuit,
+                color: CouleursTheme.encre(context),
                 fontWeight: FontWeight.w800)),
-        backgroundColor: Colors.white,
-        foregroundColor: PaletteNouvelle.bleuNuit,
+        backgroundColor: CouleursTheme.carte(context),
+        foregroundColor: CouleursTheme.encre(context),
         elevation: 1,
       ),
       body: ListView(
@@ -124,7 +124,7 @@ class _PageDecouvrirState extends State<PageDecouvrir> {
               prefixIcon: Icon(LucideIcons.search),
               border: OutlineInputBorder(),
               filled: true,
-              fillColor: Colors.white,
+              fillColor: CouleursTheme.carte(context),
             ),
           ),
           const SizedBox(height: 12),
@@ -169,21 +169,25 @@ class _PageDecouvrirState extends State<PageDecouvrir> {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: PaletteNouvelle.bleuNuit,
+                    color: CouleursTheme.encre(context),
                   ),
                 ),
               ),
             for (final m in _membres)
               Card(
-                color: Colors.white,
+                color: CouleursTheme.carte(context),
                 margin: const EdgeInsets.only(bottom: 8),
                 child: ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: PaletteNouvelle.bleuNuit,
+                    backgroundColor: CouleursTheme.estSombre(context)
+                        ? PaletteNouvelle.or
+                        : PaletteNouvelle.bleuNuit,
                     child: Text(
                       _initiales(m.nomComplet),
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: CouleursTheme.estSombre(context)
+                            ? PaletteNouvelle.bleuNuit
+                            : Colors.white,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -203,14 +207,18 @@ class _PageDecouvrirState extends State<PageDecouvrir> {
                     onPressed: () => _basculerSuivi(m),
                     style: FilledButton.styleFrom(
                       backgroundColor: m.suiviParMoi
-                          ? Colors.white
-                          : PaletteNouvelle.bleuNuit,
+                          ? CouleursTheme.pastille(context)
+                          : (CouleursTheme.estSombre(context)
+                              ? PaletteNouvelle.or
+                              : PaletteNouvelle.bleuNuit),
                       foregroundColor: m.suiviParMoi
-                          ? PaletteNouvelle.bleuNuit
-                          : Colors.white,
+                          ? CouleursTheme.encre(context)
+                          : (CouleursTheme.estSombre(context)
+                              ? PaletteNouvelle.bleuNuit
+                              : Colors.white),
                       side: m.suiviParMoi
-                          ? const BorderSide(
-                              color: PaletteNouvelle.bleuNuit)
+                          ? BorderSide(
+                              color: CouleursTheme.ligne(context))
                           : null,
                     ),
                     child: Text(m.suiviParMoi ? tr('Suivi') : tr('Suivre')),

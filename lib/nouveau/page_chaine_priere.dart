@@ -280,17 +280,32 @@ class _PageChainePriereState extends State<PageChainePriere> {
               ButtonSegment<int>(
                 value: 0,
                 icon: const Icon(LucideIcons.clock, size: 18),
-                label: Text(tr('Cadran')),
+                // Lot 7, diagnostic 10 déc. 2026 : segments
+                // serrés à 320 px, libellés tronqués avec
+                // ellipsis au lieu de déborder.
+                label: Text(
+                  tr('Cadran'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
               ButtonSegment<int>(
                 value: 1,
                 icon: const Icon(LucideIcons.messageCircle, size: 18),
-                label: Text(tr('Requêtes')),
+                label: Text(
+                  tr('Requêtes'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
               ButtonSegment<int>(
                 value: 2,
                 icon: const Icon(LucideIcons.idCard, size: 18),
-                label: Text(tr('Ma carte')),
+                label: Text(
+                  tr('Ma carte'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
             selected: {_onglet},
@@ -568,16 +583,23 @@ class _PageChainePriereState extends State<PageChainePriere> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                GridView.count(
-                  crossAxisCount: 6,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 7,
-                  crossAxisSpacing: 7,
-                  childAspectRatio: 0.9,
-                  children: [
-                    for (var h = 0; h < 24; h++) _celluleHeure(h),
-                  ],
+                // Lot 7, diagnostic 10 déc. 2026 : 6 colonnes,
+                // cellule de 37 px à 320 px, « N veill. »
+                // débordait. 4 colonnes sous 360 px.
+                LayoutBuilder(
+                  builder: (context, contraintes) {
+                    return GridView.count(
+                      crossAxisCount: contraintes.maxWidth < 360 ? 4 : 6,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      mainAxisSpacing: 7,
+                      crossAxisSpacing: 7,
+                      childAspectRatio: 0.9,
+                      children: [
+                        for (var h = 0; h < 24; h++) _celluleHeure(h),
+                      ],
+                    );
+                  },
                 ),
               ],
             ),
@@ -845,6 +867,11 @@ class _PageChainePriereState extends State<PageChainePriere> {
             ),
             Text(
               nombre > 0 ? '$nombre veill.' : '',
+              // Lot 7, diagnostic 10 déc. 2026 : cellule de
+              // 37 px à 320 px, « N veill. » tronqué avec
+              // ellipsis au lieu de déborder.
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 9.5,
                 fontWeight: FontWeight.w700,
@@ -930,6 +957,10 @@ class _PageChainePriereState extends State<PageChainePriere> {
                         value: h,
                         child: Text(
                           '${libelleCreneauCourt(h)}, ${tr('Veille de')} ${veilleChaineDeHeure(h).nom}',
+                          // Lot 7, diagnostic 10 déc. 2026 :
+                          // libellé long tronqué avec ellipsis.
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                   ],

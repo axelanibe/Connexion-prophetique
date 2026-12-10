@@ -131,7 +131,8 @@ class _PageDocumentsState extends State<PageDocuments> {
             leading: const Icon(Icons.badge_outlined,
                 color: PaletteNouvelle.bleuNuit),
             title: Text(tr('Carte de membre')),
-            trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+            trailing: Icon(Icons.chevron_right,
+                color: CouleursTheme.doux(context)),
             onTap: widget.onVoirCarte,
           ),
         ),
@@ -244,7 +245,7 @@ class _Vide extends StatelessWidget {
 
 /// Onglets en pilules, même modèle que PageCampAdmin.
 /// Conteneur en couleur carte du thème, actif fond or à
-/// texte blanc, libellé non sélectionné en couleur douce.
+/// texte bleu nuit, libellé non sélectionné en couleur douce.
 Widget _ongletsPilule({
   required BuildContext context,
   required List<Tab> onglets,
@@ -267,7 +268,7 @@ Widget _ongletsPilule({
         borderRadius: BorderRadius.circular(rayonIndicateur),
       ),
       indicatorSize: TabBarIndicatorSize.tab,
-      labelColor: Colors.white,
+      labelColor: PaletteNouvelle.bleuNuit,
       unselectedLabelColor: CouleursTheme.doux(context),
       labelStyle: const TextStyle(
         fontSize: 12.5,

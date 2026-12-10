@@ -181,27 +181,27 @@ class _PageDetailConnexionState extends State<PageDetailConnexion> {
     List<CommentaireConnexion> reponsesDe(String parentId) =>
         _commentaires.where((c) => c.parentId == parentId).toList();
     return Scaffold(
-      backgroundColor: PaletteNouvelle.papier,
+      backgroundColor: CouleursTheme.fond(context),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: CouleursTheme.carte(context),
         elevation: 1,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: PaletteNouvelle.bleuNuit),
+          icon: Icon(Icons.arrow_back, color: CouleursTheme.encre(context)),
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
           tr('Publication'),
           style: TextStyle(
-              color: PaletteNouvelle.bleuNuit, fontWeight: FontWeight.w800),
+              color: CouleursTheme.encre(context), fontWeight: FontWeight.w800),
         ),
       ),
       body: Column(
         children: [
           Expanded(
             child: _chargement
-                ? const Center(
+                ? Center(
                     child: CircularProgressIndicator(
-                        color: PaletteNouvelle.bleuNuit))
+                        color: CouleursTheme.orTexte(context)))
                 : ListView(
                     padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
                     children: [
@@ -214,10 +214,10 @@ class _PageDetailConnexionState extends State<PageDetailConnexion> {
                                 ?.call(_publication.auteurId),
                       ),
                       const SizedBox(height: 16),
-                      const Text(
+                      Text(
                         'Commentaires',
                         style: TextStyle(
-                            color: PaletteNouvelle.bleuNuit,
+                            color: CouleursTheme.encre(context),
                             fontSize: 17,
                             fontWeight: FontWeight.w800),
                       ),
@@ -303,9 +303,9 @@ class _CarteCommentaire extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: CouleursTheme.carte(context),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE3E7EE)),
+        border: Border.all(color: CouleursTheme.ligne(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -317,19 +317,19 @@ class _CarteCommentaire extends StatelessWidget {
                   onTap: onAuteur,
                   child: Text(
                     c.auteurNom,
-                    style: const TextStyle(
-                        color: PaletteNouvelle.bleuNuit,
+                    style: TextStyle(
+                        color: CouleursTheme.encre(context),
                         fontWeight: FontWeight.w800),
                   ),
                 ),
               ),
               if (date.isNotEmpty)
                 Text(date,
-                    style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                    style: TextStyle(color: CouleursTheme.doux(context), fontSize: 12)),
               PopupMenuButton<String>(
                 tooltip: 'Options',
-                icon: const Icon(Icons.more_vert,
-                    size: 18, color: PaletteNouvelle.bleuNuit),
+                icon: Icon(Icons.more_vert,
+                    size: 18, color: CouleursTheme.encre(context)),
                 onSelected: (v) {
                   if (v == 'signaler') onSignaler?.call();
                   if (v == 'supprimer') onSupprimer?.call();
@@ -346,8 +346,8 @@ class _CarteCommentaire extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(c.texte,
-              style: const TextStyle(
-                  color: PaletteNouvelle.bleuNuit, height: 1.4)),
+              style: TextStyle(
+                  color: CouleursTheme.encre(context), height: 1.4)),
           if (onRepondre != null)
             Align(
               alignment: Alignment.centerLeft,
@@ -356,7 +356,7 @@ class _CarteCommentaire extends StatelessWidget {
                 onPressed: onRepondre,
                 child: Text(tr('Répondre'),
                     style: TextStyle(
-                        color: PaletteNouvelle.orFonce,
+                        color: CouleursTheme.orTexte(context),
                         fontWeight: FontWeight.w700)),
               ),
             ),
@@ -389,7 +389,7 @@ class _BarreCommentaire extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -402,8 +402,9 @@ class _BarreCommentaire extends StatelessWidget {
                 children: [
                   Expanded(
                       child: Text('${tr('Réponse à')} $reponseNom',
-                          style: const TextStyle(
-                              color: Colors.grey, fontSize: 13))),
+                          style: TextStyle(
+                              color: CouleursTheme.doux(context),
+                              fontSize: 13))),
                   IconButton(
                       icon: const Icon(LucideIcons.x, size: 18),
                       onPressed: onAnnulerReponse),
@@ -436,7 +437,7 @@ class _BarreCommentaire extends StatelessWidget {
                   decoration: InputDecoration(
                     hintText: tr('Écrire un commentaire… (@ pour mentionner)'),
                     filled: true,
-                    fillColor: PaletteNouvelle.papier,
+                    fillColor: CouleursTheme.fond(context),
                     border: OutlineInputBorder(
                         borderRadius: BorderRadius.all(Radius.circular(24)),
                         borderSide: BorderSide.none),
@@ -448,8 +449,13 @@ class _BarreCommentaire extends StatelessWidget {
               const SizedBox(width: 8),
               IconButton.filled(
                 style: IconButton.styleFrom(
-                    backgroundColor: PaletteNouvelle.bleuNuit),
-                icon: const Icon(LucideIcons.send, color: Colors.white),
+                    backgroundColor: CouleursTheme.estSombre(context)
+                        ? PaletteNouvelle.or
+                        : PaletteNouvelle.bleuNuit),
+                icon: Icon(LucideIcons.send,
+                    color: CouleursTheme.estSombre(context)
+                        ? PaletteNouvelle.bleuNuit
+                        : Colors.white),
                 onPressed: enCours ? null : onEnvoyer,
               ),
             ],
@@ -474,10 +480,10 @@ class _FeuilleMotifsDetail extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Text(titre,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
-                    color: PaletteNouvelle.bleuNuit)),
+                    color: CouleursTheme.encre(context))),
           ),
           for (final (code, libelle) in motifsSignalement)
             ListTile(

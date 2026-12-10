@@ -214,7 +214,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
         builder: (dialogContext) => AlertDialog(
           title: Text(tr('Suivi des finales du Camp National')),
           content: SizedBox(
-            width: 460,
+            width: 420,
             child: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -395,7 +395,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                     modeFootball == 'recreatif'
                         ? tr('Les matchs récréatifs restent hors homologation et du classement national.')
                         : tr('Le football compétitif peut suivre le parcours de validation et d’homologation.'),
-                    style: const TextStyle(fontSize: 12, color: Colors.black54),
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF54626F)),
                   ),
                 ],
               ],
@@ -701,7 +701,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                 ),
                 if (erreurOrdre != null) ...[
                   const SizedBox(height: 8),
-                  Text(erreurOrdre!, style: const TextStyle(color: Colors.red)),
+                  Text(erreurOrdre!, style: const TextStyle(color: Color(0xFFB3261E))),
                 ],
               ],
             ),
@@ -771,7 +771,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
           return AlertDialog(
             title: Text(tr('Décisions de qualification nationale')),
             content: SizedBox(
-              width: 520,
+              width: 420,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -799,7 +799,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                     child: CircularProgressIndicator(),
                   ),
                   if (!chargement && erreur != null)
-                    Text(erreur!, style: const TextStyle(color: Colors.red)),
+                    Text(erreur!, style: const TextStyle(color: Color(0xFFB3261E))),
                   if (!chargement && erreur == null && decisions.isEmpty)
                     Padding(
                       padding: const EdgeInsets.all(20),
@@ -922,7 +922,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
             return AlertDialog(
               title: Text(tr('Enregistrer une décision de qualification')),
               content: SizedBox(
-                width: 520,
+                width: 420,
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -967,7 +967,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                           },
                         ),
                       if (chargement) const Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()),
-                      if (erreur != null) Text(erreur!, style: const TextStyle(color: Colors.red)),
+                      if (erreur != null) Text(erreur!, style: const TextStyle(color: Color(0xFFB3261E))),
                       if (!chargement && candidats.isNotEmpty)
                         DropdownButtonFormField<String>(
                           value: candidatId, isExpanded: true,
@@ -1075,7 +1075,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
               const SizedBox(height: 8),
               Text(
                 tr('La phase indique l’avancement de la saison. Elle ne détermine pas automatiquement les qualifiés.'),
-                style: const TextStyle(fontSize: 12, color: Colors.black54),
+                style: const TextStyle(fontSize: 12, color: Color(0xFF54626F)),
               ),
             ],
           ),
@@ -1951,17 +1951,23 @@ class _PageListeCompetitionsState extends State<PageListeCompetitions> {
   Widget _pastilleStatut(String statut) {
     final (couleurFond, couleurTexte, libelle) = switch (statut) {
       'ouverte' => (
-          const Color(0xFFE7F6EC),
-          const Color(0xFF1E7A3C),
+          CouleursTheme.estSombre(context)
+              ? const Color(0xFF14301C)
+              : const Color(0xFFE7F6EC),
+          CouleursTheme.estSombre(context)
+              ? const Color(0xFF81C784)
+              : const Color(0xFF1E7A3C),
           tr('Ouverte'),
         ),
       'en_cours' => (
-          PaletteNouvelle.or.withValues(alpha: 0.25),
-          const Color(0xFF8A6410),
+          CouleursTheme.estSombre(context)
+              ? PaletteNouvelle.fondDouxSombre
+              : PaletteNouvelle.or.withValues(alpha: 0.25),
+          CouleursTheme.orTexte(context),
           tr('En cours'),
         ),
       _ => (
-          const Color(0xFFEEF2F9),
+          CouleursTheme.pastille(context),
           CouleursTheme.doux(context),
           tr('Terminée'),
         ),

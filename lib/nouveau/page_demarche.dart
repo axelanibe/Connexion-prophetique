@@ -645,9 +645,10 @@ class _OngletsPilule extends StatelessWidget {
           borderRadius: BorderRadius.circular(999),
         ),
         indicatorSize: TabBarIndicatorSize.tab,
-        labelColor: CouleursTheme.estSombre(context)
-            ? PaletteNouvelle.bleuNuit
-            : Colors.white,
+        // Lot 4, diagnostic 10 déc. 2026 : blanc sur or, 2,0
+        // pour 1 en clair. Bleu nuit sur or, 8,10 pour 1 en
+        // sombre et 5,00 pour 1 en clair, dans les deux modes.
+        labelColor: PaletteNouvelle.bleuNuit,
         unselectedLabelColor: CouleursTheme.doux(context),
         labelStyle: const TextStyle(
           fontSize: 12,

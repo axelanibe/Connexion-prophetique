@@ -274,10 +274,10 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
                   children: [
                     Text(
                       detail.nomComplet,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
-                        color: PaletteNouvelle.bleuNuit,
+                        color: CouleursTheme.encre(context),
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -289,35 +289,35 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
                           detail.etablissement,
                       ].join(' · '),
                       style:
-                          const TextStyle(color: Colors.grey, fontSize: 14),
+                          TextStyle(color: CouleursTheme.doux(context), fontSize: 14),
                     ),
                     if (detail.validiteTexte.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Text(
                         'Valide jusqu’au ${detail.validiteTexte}',
-                        style: const TextStyle(
-                            color: Colors.grey, fontSize: 14),
+                        style: TextStyle(
+                            color: CouleursTheme.doux(context), fontSize: 14),
                       ),
                     ],
                     const SizedBox(height: 16),
                     if (detail.telephone.isNotEmpty ||
                         detail.email.isNotEmpty)
                       Card(
-                        color: Colors.white,
+                        color: CouleursTheme.carte(context),
                         margin: const EdgeInsets.only(bottom: 16),
                         child: Column(
                           children: [
                             if (detail.telephone.isNotEmpty)
                               ListTile(
-                                leading: const Icon(Icons.phone_outlined,
-                                    color: PaletteNouvelle.bleuNuit),
+                                leading: Icon(Icons.phone_outlined,
+                                    color: CouleursTheme.encre(context)),
                                 title: Text(tr('Téléphone')),
                                 subtitle: Text(detail.telephone),
                               ),
                             if (detail.email.isNotEmpty)
                               ListTile(
-                                leading: const Icon(Icons.email_outlined,
-                                    color: PaletteNouvelle.bleuNuit),
+                                leading: Icon(Icons.email_outlined,
+                                    color: CouleursTheme.encre(context)),
                                 title: Text(tr('E-mail')),
                                 subtitle: Text(detail.email),
                               ),
@@ -325,17 +325,17 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
                         ),
                       ),
                     Card(
-                      color: Colors.white,
+                      color: CouleursTheme.carte(context),
                       margin: const EdgeInsets.only(bottom: 16),
                       child: ListTile(
-                        leading: const Icon(Icons.payments_outlined,
-                            color: PaletteNouvelle.bleuNuit),
+                        leading: Icon(Icons.payments_outlined,
+                            color: CouleursTheme.encre(context)),
                         title: Text(tr('Cotisation')),
                         subtitle: Text(detail.libelleCotisation),
                       ),
                     ),
                     Card(
-                      color: Colors.white,
+                      color: CouleursTheme.carte(context),
                       margin: const EdgeInsets.only(bottom: 16),
                       child: Padding(
                         padding: const EdgeInsets.all(16),
