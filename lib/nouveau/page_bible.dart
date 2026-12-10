@@ -1444,6 +1444,187 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
     );
   }
 
+  /// Sélecteurs Livre et Chapitre en haut de la vue lecture,
+  /// 9 déc. 2026 : deux champs côte à côte, Livre à gauche,
+  /// Chapitre à droite, styles de l'application, carte et
+  /// bordure bleu nuit. Hénoch garde sa lecture sans eux.
+  Widget _selecteursLecture() {
+    final livre = _livre ?? 0;
+    final chapitre = _chapitre ?? 1;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: _boutonSelecteur(
+              libelle: tr('Livre'),
+              valeur: _nomLivre(livre),
+              onTap: _choisirLivre,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _boutonSelecteur(
+              libelle: tr('Chapitre'),
+              valeur: '$chapitre',
+              onTap: _choisirChapitre,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _boutonSelecteur({
+    required String libelle,
+    required String valeur,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+        decoration: BoxDecoration(
+          color: CouleursTheme.carte(context),
+          border: Border.all(color: PaletteNouvelle.bleuNuit),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    libelle,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: CouleursTheme.doux(context),
+                    ),
+                  ),
+                  Text(
+                    valeur,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: CouleursTheme.encre(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(LucideIcons.chevronDown,
+                color: CouleursTheme.encre(context)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Feuille des 66 livres, dans l'ordre canonique, coche sur
+  /// le livre en cours. Choisir un livre repart au chapitre 1.
+  Future<void> _choisirLivre() async {
+    final livre = _livre ?? 0;
+    final choix = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(ctx).height * 0.7,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    tr('Livre'),
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: CouleursTheme.encre(ctx),
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: _livres.length,
+                  itemBuilder: (ctx, i) => ListTile(
+                    title: Text(_nomLivre(i)),
+                    trailing: i == livre
+                        ? Icon(Icons.check,
+                            color: CouleursTheme.encre(ctx))
+                        : null,
+                    onTap: () => Navigator.pop(ctx, i),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (choix == null || choix == livre) return;
+    _ouvrirLecture(choix, 1);
+  }
+
+  /// Feuille des chapitres du livre en cours, coche sur le
+  /// chapitre en cours.
+  Future<void> _choisirChapitre() async {
+    final chapitre = _chapitre ?? 1;
+    final total = _totalChapitresLecture;
+    if (total <= 0) return;
+    final choix = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(ctx).height * 0.7,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    tr('Chapitre'),
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: CouleursTheme.encre(ctx),
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: total,
+                  itemBuilder: (ctx, i) {
+                    final numero = i + 1;
+                    return ListTile(
+                      title: Text('${tr('Chapitre')} $numero'),
+                      trailing: numero == chapitre
+                          ? Icon(Icons.check,
+                              color: CouleursTheme.encre(ctx))
+                          : null,
+                      onTap: () => Navigator.pop(ctx, numero),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (choix == null || choix == chapitre) return;
+    _allerChapitre(choix);
+  }
+
   Widget _lecture() {
     final livre = _livre ?? 0;
     final chapitre = _chapitre ?? 1;
@@ -1470,6 +1651,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
               : '${_nomLivre(livre)} $chapitre',
           onRetour: _retourAccueil,
         ),
+        if (!_enoch) _selecteursLecture(),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: Row(
