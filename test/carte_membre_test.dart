@@ -1,10 +1,13 @@
-// Tests de la carte officielle de membre, 6 déc. 2026.
-// Le membre ci-dessous est un membre de test, jamais un
-// vrai membre : Jean Test, matricule CP-JT-0001. La carte
-// montre le nom entier et le matricule entier, jamais
-// tronqués, les champs absents en points, le QR du verso
-// encode l'adresse de vérification, le toucher retourne
-// la carte, recto puis verso.
+// Tests de la carte officielle de membre ISO ID-1,
+// 9 déc. 2026. Le membre ci-dessous est un membre de
+// test, jamais un vrai membre : Jean Test, matricule
+// CP-JT-0001. La carte montre le nom entier et le
+// matricule entier, jamais tronqués, les champs absents
+// en points, le QR du recto encode l'adresse de
+// vérification, le toucher retourne la carte, recto puis
+// verso. Le verso porte six cellules, Création,
+// Expiration, Durée, Accès, Groupe sanguin et Membre
+// depuis, la ligne Accès tient sur une seule ligne.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,7 +26,7 @@ Member _membreTest({
   String etab = 'Abidjan',
   String fonction = 'Trésorier',
   String telephone = '+225 07 11 22 33',
-  bool sansNaissance = false,
+  String groupeSanguin = '',
 }) =>
     Member(
       nom,
@@ -32,10 +35,9 @@ Member _membreTest({
       DateTime(2024, 1, 10),
       fonction: fonction,
       telephone: telephone,
-      dateNaissance:
-          sansNaissance ? null : DateTime(1988, 3, 15),
       anneeAdhesion: 2024,
       statutAdhesion: 'validee',
+      groupeSanguin: groupeSanguin,
     );
 
 class _FauxServiceCarte implements ServiceProfil {
@@ -129,37 +131,63 @@ void main() {
     );
     expect(find.text('Jean Emmanuel Koffi Test'), findsOneWidget);
     expect(find.text('CP-JT-0001'), findsOneWidget);
-    // Titre deux tons, RichText : CONNEXION bleu nuit,
-    // PROPHÉTIQUE or, une seule ligne.
-    expect(
-        find.textContaining('CONNEXION PROPHÉTIQUE', findRichText: true),
-        findsOneWidget);
-    expect(find.text('CARTE OFFICIELLE DE MEMBRE'), findsOneWidget);
-    expect(find.text('NOM & PRÉNOMS'), findsOneWidget);
-    expect(find.text('NAISSANCE'), findsOneWidget);
-    expect(find.text('FONCTION'), findsOneWidget);
-    expect(find.text('STRUCTURE'), findsOneWidget);
-    expect(find.text('MATRICULE'), findsOneWidget);
-    expect(find.text('15/3/1988'), findsOneWidget);
+    expect(find.text('Connexion Prophétique'), findsOneWidget);
+    expect(find.text('Carte officielle de membre'), findsOneWidget);
+    expect(find.text('Cotisation à jour'), findsOneWidget);
+    expect(find.text('1. N° MEMBRE'), findsOneWidget);
+    expect(find.text('2. NOM COMPLET'), findsOneWidget);
+    expect(find.text('3. FONCTION'), findsOneWidget);
+    expect(find.text('4. ÉTABLISSEMENT'), findsOneWidget);
     expect(find.text('Trésorier'), findsOneWidget);
     expect(find.text('Abidjan'), findsOneWidget);
+    expect(find.text('ÉMIS :'), findsOneWidget);
+    expect(find.text('01/2024'), findsOneWidget);
+    expect(find.text('EXP. :'), findsOneWidget);
+    expect(find.text('01/2025'), findsOneWidget);
+    expect(find.text('Touchez pour le verso ↻'), findsOneWidget);
+    // QR de vérification au recto, pas au verso.
+    expect(find.byType(QrImageView), findsOneWidget);
+    expect(
+      tester.getSemantics(find.byType(QrImageView)).label,
+      contains('https://connexionprophetique.com/verify/CP-JT-0001'),
+    );
   });
 
   testWidgets(
-      'recto : matricule en police de l’ancienne carte, or, 22, gras 800',
+      'recto : matricule en police par défaut, or, gras 800, sans espacement',
       (tester) async {
     await _pomperCarte(
       tester,
       CartePremium(membre: _membreTest()),
     );
     final texte = tester.widget<Text>(find.text('CP-JT-0001'));
-    // Ancienne carte, modèle web du 27 oct. 2026 : police
-    // par défaut, sans famille explicite, or, 22, gras 800.
+    // Décision du 9 déc. 2026, taille de la maquette ISO ID-1 :
+    // police par défaut, sans famille explicite, or, gras 800,
+    // 15 à l'échelle 1, sans espacement.
     expect(texte.style?.fontFamily, isNull);
     expect(texte.style?.color, PaletteNouvelle.or);
-    expect(texte.style?.fontSize, 22);
+    expect(texte.style?.fontSize, 15);
     expect(texte.style?.fontWeight, FontWeight.w800);
     expect(texte.style?.letterSpacing, isNull);
+  });
+
+  testWidgets('recto : pastille de cotisation selon l’état', (tester) async {
+    await _pomperCarte(
+      tester,
+      CartePremium(
+        membre: _membreTest(),
+        etat: EtatCarte.verrouillee,
+      ),
+    );
+    expect(find.text('Non payée'), findsOneWidget);
+    await _pomperCarte(
+      tester,
+      CartePremium(
+        membre: _membreTest(),
+        etat: EtatCarte.enAttente,
+      ),
+    );
+    expect(find.text('En attente'), findsOneWidget);
   });
 
   testWidgets('recto : champs absents en points', (tester) async {
@@ -169,40 +197,52 @@ void main() {
         membre: _membreTest(
           etab: '',
           fonction: '',
-          sansNaissance: true,
         ),
       ),
     );
     expect(find.text('Jean Test'), findsOneWidget);
     expect(find.text('CP-JT-0001'), findsOneWidget);
-    expect(find.text('...'), findsNWidgets(3));
+    expect(find.text('...'), findsNWidgets(2));
   });
 
-  testWidgets('verso : QR de vérification, contact, groupe sanguin en points',
+  testWidgets('verso : six cellules, groupe sanguin en points',
       (tester) async {
     await _pomperCarte(
       tester,
       CartePremium(membre: _membreTest(), verso: true),
     );
     expect(find.byKey(const ValueKey('versoCarte')), findsOneWidget);
-    expect(find.text('Vérification'), findsOneWidget);
-    expect(find.text('MATRICULE'), findsOneWidget);
-    expect(find.text('CP-JT-0001'), findsOneWidget);
-    expect(find.text('NOM'), findsOneWidget);
-    expect(find.text('Jean Test'), findsOneWidget);
-    expect(find.text('CONTACT'), findsOneWidget);
-    expect(find.text('+225 07 11 22 33'), findsOneWidget);
+    expect(find.text('Détails de validité & cotisation'), findsOneWidget);
+    expect(find.text('CRÉATION'), findsOneWidget);
+    expect(find.text('01/2024'), findsOneWidget);
+    expect(find.text('EXPIRATION'), findsOneWidget);
+    expect(find.text('01/2025'), findsOneWidget);
+    expect(find.text('DURÉE'), findsOneWidget);
+    expect(find.text('12 mois'), findsNWidgets(2));
+    expect(find.text('ACCÈS'), findsOneWidget);
+    expect(find.text('Cultes, camps & retraites'), findsOneWidget);
     expect(find.text('GROUPE SANGUIN'), findsOneWidget);
     expect(find.text('...'), findsNWidgets(1));
     expect(find.text('MEMBRE DEPUIS'), findsOneWidget);
     expect(find.text('2024'), findsOneWidget);
-    expect(find.text('Scannez le code pour vérifier la carte.'),
-        findsOneWidget);
-    expect(find.byType(QrImageView), findsOneWidget);
-    expect(
-      tester.getSemantics(find.byType(QrImageView)).label,
-      contains('https://connexionprophetique.com/verify/CP-JT-0001'),
+    expect(find.text('CP-JT-0001'), findsOneWidget);
+    expect(find.text('Touchez pour le recto ↺'), findsOneWidget);
+    // Le nom n'est plus au verso, le QR est au recto.
+    expect(find.text('Jean Test'), findsNothing);
+    expect(find.byType(QrImageView), findsNothing);
+  });
+
+  testWidgets('verso : groupe sanguin renseigné', (tester) async {
+    await _pomperCarte(
+      tester,
+      CartePremium(
+        membre: _membreTest(groupeSanguin: 'O+'),
+        verso: true,
+      ),
     );
+    expect(find.text('GROUPE SANGUIN'), findsOneWidget);
+    expect(find.text('O+'), findsOneWidget);
+    expect(find.text('...'), findsNothing);
   });
 
   testWidgets('recto étroit : 320 px de large, sans débordement',
@@ -220,6 +260,23 @@ void main() {
     );
     expect(find.text('Jean Emmanuel Koffi Test'), findsOneWidget);
     expect(find.text('CP-JT-0001'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('verso étroit : 320 px de large, sans débordement',
+      (tester) async {
+    await _pomperCarte(
+      tester,
+      Center(
+        child: SizedBox(
+          width: 320,
+          child: CartePremium(membre: _membreTest(), verso: true),
+        ),
+      ),
+    );
+    expect(find.text('Cultes, camps & retraites'), findsOneWidget);
+    expect(find.text('CP-JT-0001'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('page : toucher puis clavier retournent la carte',
@@ -231,10 +288,10 @@ void main() {
     expect(find.text('Jean Test'), findsOneWidget);
     await tester.tap(find.byType(CartePremium));
     await tester.pumpAndSettle();
-    // Verso, maquette : le nom s'y affiche aussi, dans le
-    // panneau Matricule, Nom, Contact, Groupe sanguin.
+    // Verso : le nom ne s'y affiche plus, le matricule oui.
     expect(find.byKey(const ValueKey('versoCarte')), findsOneWidget);
-    expect(find.text('Jean Test'), findsOneWidget);
+    expect(find.text('Jean Test'), findsNothing);
+    expect(find.text('CP-JT-0001'), findsOneWidget);
     expect(find.text('GROUPE SANGUIN'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();

@@ -158,12 +158,12 @@ void main() {
     await _pomperCarte(tester, service,
         onCreerCarte: () => cree = true);
     expect(find.text('Ma carte'), findsOneWidget);
-    expect(find.text('Non payée'), findsNWidgets(2));
+    expect(find.text('Non payée'), findsNWidgets(3));
     expect(find.text('Axel Test'), findsOneWidget);
     expect(find.text('CP-AA-2526'), findsOneWidget);
     expect(find.text('CP-AA-252...'), findsNothing);
-    expect(find.text('CARTE OFFICIELLE DE MEMBRE'), findsOneWidget);
-    expect(find.text('MATRICULE'), findsOneWidget);
+    expect(find.text('Carte officielle de membre'), findsOneWidget);
+    expect(find.text('1. N° MEMBRE'), findsOneWidget);
     expect(find.text('Créer ma carte • 1 000 FCFA'), findsOneWidget);
     expect(find.text('En attente de validation'), findsNothing);
     expect(find.text('Touchez la carte pour voir le verso'),
@@ -175,12 +175,14 @@ void main() {
     expect(cree, isTrue);
     await tester.tap(find.byType(CartePremium));
     await tester.pumpAndSettle();
-    // Verso, maquette : le nom s'y affiche aussi, dans le
-    // panneau Matricule, Nom, Contact, Groupe sanguin.
+    // Verso ISO ID-1, 9 déc. 2026 : pas de nom ni de contact, six
+    // cellules de validité, Création, Expiration, Durée, Accès,
+    // Groupe sanguin, Membre depuis.
     expect(find.byKey(const ValueKey('versoCarte')), findsOneWidget);
-    expect(find.text('Axel Test'), findsOneWidget);
-    expect(find.text('CONTACT'), findsOneWidget);
+    expect(find.text('Axel Test'), findsNothing);
+    expect(find.text('CONTACT'), findsNothing);
     expect(find.text('GROUPE SANGUIN'), findsOneWidget);
+    expect(find.text('MEMBRE DEPUIS'), findsOneWidget);
     expect(find.text('Touchez la carte pour voir le recto'),
         findsOneWidget);
     expect(find.text('Voir le recto'), findsOneWidget);
@@ -193,7 +195,7 @@ void main() {
       (tester) async {
     final service = _FauxServiceCarte(carteEnAttente: true);
     await _pomperCarte(tester, service);
-    expect(find.text('Non payée'), findsNWidgets(2));
+    expect(find.text('Non payée'), findsNWidgets(3));
     expect(find.text('Axel Test'), findsOneWidget);
     expect(find.text('Création en attente'), findsOneWidget);
     expect(find.text('Créer ma carte • 1 000 FCFA'), findsNothing);
@@ -205,7 +207,7 @@ void main() {
     var paiements = false;
     await _pomperCarte(tester, service,
         onVoirPaiements: () => paiements = true);
-    expect(find.text('En attente'), findsNWidgets(2));
+    expect(find.text('En attente'), findsNWidgets(3));
     expect(find.text('Axel Test'), findsOneWidget);
     expect(find.text('CP-AA-2526'), findsOneWidget);
     expect(find.text('CP-AA-252...'), findsNothing);
@@ -220,11 +222,11 @@ void main() {
     expect(paiements, isTrue);
     await tester.tap(find.byType(CartePremium));
     await tester.pumpAndSettle();
-    // Verso, maquette : le nom s'y affiche aussi, dans le
-    // panneau Matricule, Nom, Contact, Groupe sanguin.
+    // Verso ISO ID-1, 9 déc. 2026 : pas de nom ni de contact, six
+    // cellules de validité.
     expect(find.byKey(const ValueKey('versoCarte')), findsOneWidget);
-    expect(find.text('Axel Test'), findsOneWidget);
-    expect(find.text('CONTACT'), findsOneWidget);
+    expect(find.text('Axel Test'), findsNothing);
+    expect(find.text('CONTACT'), findsNothing);
   });
 
   testWidgets('page validée : toucher de la carte retourne le verso',
@@ -240,10 +242,10 @@ void main() {
     expect(find.text('Partager mon identifiant membre'), findsOneWidget);
     await tester.tap(find.byType(CartePremium));
     await tester.pumpAndSettle();
-    // Verso, maquette : le nom s'y affiche aussi, dans le
-    // panneau Matricule, Nom, Contact, Groupe sanguin.
+    // Verso ISO ID-1, 9 déc. 2026 : pas de nom, six cellules de
+    // validité.
     expect(find.byKey(const ValueKey('versoCarte')), findsOneWidget);
-    expect(find.text('Axel Test'), findsOneWidget);
+    expect(find.text('Axel Test'), findsNothing);
     expect(find.text('GROUPE SANGUIN'), findsOneWidget);
     await tester.tap(find.byType(CartePremium));
     await tester.pumpAndSettle();

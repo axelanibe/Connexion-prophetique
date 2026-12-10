@@ -1,10 +1,12 @@
 // Nouvelle page Ma carte, tranche T8, 26 nov. 2026, visuel
 // refait 6 déc. 2026 d'après la maquette officielle validée
-// par Axel : carte blanche horizontale, ratio 1,586, bleu
-// nuit et or, monogramme CP, carré des initiales, champs
-// NOM, DATE DE NAISSANCE, FONCTION, STRUCTURE, bandeau
-// MATRICULE, verso avec le QR de vérification, Contact et
-// Groupe sanguin, retournement au toucher, au clic et au
+// par Axel, puis design ISO ID-1 du 9 déc. 2026 : carte
+// bleu nuit et or, ratio 1,586, sigle CP, mention officielle
+// centrée, filet or champagne, portrait 3:4, quatre
+// rubriques numérotées, QR de vérification au recto, pied
+// Émis et Exp., verso avec le QR remplacé par six cellules,
+// Création, Expiration, Durée, Accès, Groupe sanguin et
+// Membre depuis, retournement au toucher, au clic et au
 // clavier. Nom entier et matricule entier, jamais tronqués,
 // champ absent en points, jamais inventé. Visuel seul, le
 // toucher ne mène à aucune modification, Mon profil reste
@@ -21,7 +23,6 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../app_models.dart';
 import 'avatar_membre.dart';
-import 'modeles_profil.dart';
 import 'modeles_t15.dart';
 import 'palette.dart';
 import 'service_profil.dart';
@@ -205,23 +206,26 @@ class ControleSegmenteEtat extends StatelessWidget {
 /// lignes diagonales croisées, or et bleu nuit à très
 /// faible opacité, et circuits fins dans les coins avec
 /// de petits nœuds.
+/// Mois et année, MM/AAAA, pour les dates Émis et Exp.
+/// de la carte ISO ID-1 : 01/2024, jamais 1/2024.
+String _moisAnnee(DateTime d) =>
+    '${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+/// Guilloché subtil sur bleu nuit, maquette ISO ID-1 :
+/// diagonales or très pâles et circuits dorés aux coins,
+/// comme sur une carte d'identité.
 class _PeintreMotifCarte extends CustomPainter {
   const _PeintreMotifCarte();
 
   @override
   void paint(Canvas canvas, Size size) {
     final traitOr = Paint()
-      ..color = PaletteNouvelle.or.withValues(alpha: 0.05)
-      ..strokeWidth = 0.7;
-    final traitNuit = Paint()
-      ..color = PaletteNouvelle.bleuNuit.withValues(alpha: 0.04)
+      ..color = PaletteNouvelle.or.withValues(alpha: 0.06)
       ..strokeWidth = 0.7;
     const pas = 26.0;
     for (var x = -size.height; x < size.width + size.height; x += pas) {
       canvas.drawLine(
           Offset(x, 0), Offset(x + size.height, size.height), traitOr);
-      canvas.drawLine(
-          Offset(x + size.height, 0), Offset(x, size.height), traitNuit);
     }
     final circuit = Paint()
       ..color = PaletteNouvelle.or.withValues(alpha: 0.30)
@@ -252,79 +256,27 @@ class _PeintreMotifCarte extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// Une ligne de champ de la carte : libellé à gauche,
-/// valeur à droite, valeur entière, jamais tronquée, le
-/// texte se réduit au besoin au lieu d'être coupé.
-/// Plus Jakarta Sans partout, libellés or #B47B17 en 700,
-/// valeurs bleu nuit en 800. Le libellé du matricule est
-/// gris #64748B.
-class _ChampCarte extends StatelessWidget {
-  const _ChampCarte({
+/// Champ numéroté de la carte ISO ID-1 : libellé gris
+/// ardoise au-dessus de la valeur blanche, comme sur la
+/// maquette. La valeur entière, jamais tronquée, se réduit
+/// au besoin au lieu d'être coupée. Le libellé passe en
+/// majuscules au rendu, la clé reste en casse normale
+/// pour la traduction.
+class _ChampIso extends StatelessWidget {
+  const _ChampIso({
     required this.libelle,
     required this.valeur,
     required this.echelle,
-    this.couleurLibelle = const Color(0xFFB47B17),
+    this.couleurValeur = Colors.white,
+    this.tailleValeur = 13,
+    this.poidsValeur = FontWeight.w700,
   });
   final String libelle;
   final String valeur;
   final double echelle;
-  final Color couleurLibelle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        SizedBox(
-          width: 150 * echelle,
-          child: Text(
-            libelle,
-            maxLines: 1,
-            style: TextStyle(
-              fontFamily: 'Plus Jakarta Sans',
-              color: couleurLibelle,
-              fontSize: 13.5 * echelle,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-        SizedBox(width: 6 * echelle),
-        Expanded(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              valeur,
-              maxLines: 1,
-              style: TextStyle(
-                fontFamily: 'Plus Jakarta Sans',
-                color: PaletteNouvelle.bleuNuit,
-                fontSize: 18 * echelle,
-                fontWeight: FontWeight.w800,
-                height: 1.35,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Champ de carte en colonne, libellé au-dessus de la
-/// valeur, pour deux champs côte à côte sur le recto,
-/// Naissance et Fonction, maquette du 8 déc. 2026.
-/// Même style que [_ChampCarte], libellé or et valeur
-/// bleu nuit, la valeur se réduit pour ne pas déborder.
-class _ChampCarteColonne extends StatelessWidget {
-  const _ChampCarteColonne({
-    required this.libelle,
-    required this.valeur,
-    required this.echelle,
-  });
-  final String libelle;
-  final String valeur;
-  final double echelle;
+  final Color couleurValeur;
+  final double tailleValeur;
+  final FontWeight poidsValeur;
 
   @override
   Widget build(BuildContext context) {
@@ -332,13 +284,14 @@ class _ChampCarteColonne extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          libelle,
+          libelle.toUpperCase(),
           maxLines: 1,
           style: TextStyle(
             fontFamily: 'Plus Jakarta Sans',
-            color: const Color(0xFFB47B17),
-            fontSize: 13.5 * echelle,
-            fontWeight: FontWeight.w700,
+            color: const Color(0xFF94A3B8),
+            fontSize: 10 * echelle,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.5,
           ),
         ),
         SizedBox(height: 2 * echelle),
@@ -349,11 +302,12 @@ class _ChampCarteColonne extends StatelessWidget {
             valeur,
             maxLines: 1,
             style: TextStyle(
-              fontFamily: 'Plus Jakarta Sans',
-              color: PaletteNouvelle.bleuNuit,
-              fontSize: 18 * echelle,
-              fontWeight: FontWeight.w800,
-              height: 1.35,
+              // Pas de famille : police par défaut, comme
+              // l'ancienne carte pour le matricule.
+              color: couleurValeur,
+              fontSize: tailleValeur * echelle,
+              fontWeight: poidsValeur,
+              height: 1.2,
             ),
           ),
         ),
@@ -363,11 +317,10 @@ class _ChampCarteColonne extends StatelessWidget {
 }
 
 /// Pastille Groupe sanguin non renseigné, verso de la
-/// carte, maquette du 8 déc. 2026 : libellé or comme un
-/// champ, puis une pastille ambre cliquable, Non renseigné
-/// avec un crayon, qui ouvre Mon profil pour compléter.
-/// Le toucher de la pastille ne retourne pas la carte,
-/// le détecteur interne gagne le geste.
+/// carte, maquette ISO ID-1 : pastille or cliquable, Non
+/// renseigné avec un crayon, qui ouvre Mon profil pour
+/// compléter. Le toucher de la pastille ne retourne pas
+/// la carte, le détecteur interne gagne le geste.
 class _PastilleGroupeSanguin extends StatelessWidget {
   const _PastilleGroupeSanguin({
     required this.onTap,
@@ -378,67 +331,111 @@ class _PastilleGroupeSanguin extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        SizedBox(
-          width: 150 * echelle,
-          child: Text(
-            'GROUPE SANGUIN',
-            maxLines: 1,
-            style: TextStyle(
-              fontFamily: 'Plus Jakarta Sans',
-              color: const Color(0xFFB47B17),
-              fontSize: 13.5 * echelle,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: 8 * echelle,
+          vertical: 3 * echelle,
         ),
-        SizedBox(width: 6 * echelle),
-        GestureDetector(
-          onTap: onTap,
-          child: Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: 8 * echelle,
-              vertical: 3 * echelle,
-            ),
-            decoration: BoxDecoration(
-              color: PaletteNouvelle.or.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(8 * echelle),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  tr('Non renseigné'),
-                  style: TextStyle(
-                    fontFamily: 'Plus Jakarta Sans',
-                    color: PaletteNouvelle.orFonce,
-                    fontSize: 13.5 * echelle,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                SizedBox(width: 4 * echelle),
-                Icon(
-                  Icons.edit,
-                  size: 13 * echelle,
-                  color: PaletteNouvelle.orFonce,
-                ),
-              ],
-            ),
-          ),
+        decoration: BoxDecoration(
+          color: PaletteNouvelle.or.withValues(alpha: 0.20),
+          borderRadius: BorderRadius.circular(8 * echelle),
         ),
-      ],
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              tr('Non renseigné'),
+              style: TextStyle(
+                fontFamily: 'Plus Jakarta Sans',
+                color: const Color(0xFFF7D47A),
+                fontSize: 12 * echelle,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            SizedBox(width: 4 * echelle),
+            Icon(
+              Icons.edit,
+              size: 12 * echelle,
+              color: const Color(0xFFF7D47A),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
 
-/// Carte officielle de membre, d'après la maquette
-/// validée par Axel : fond blanc, bleu nuit et or, ratio
-/// 1,586, recto et verso, retournement au toucher, au
-/// clic et au clavier, une seule face à la fois. Visuel
-/// seul, le toucher est géré par la page, jamais une
-/// modification.
+/// Pastille de cotisation en haut du recto, maquette ISO
+/// ID-1 : Cotisation à jour en vert quand la carte est
+/// validée, En attente en ambre, Non payée en ardoise.
+class _PastilleCotisation extends StatelessWidget {
+  const _PastilleCotisation({required this.etat, required this.echelle});
+  final EtatCarte etat;
+  final double echelle;
+
+  @override
+  Widget build(BuildContext context) {
+    final (libelle, couleur, fond) = switch (etat) {
+      EtatCarte.validee => (
+          tr('Cotisation à jour'),
+          const Color(0xFF34D399),
+          const Color(0xFF10B981).withValues(alpha: 0.15),
+        ),
+      EtatCarte.enAttente => (
+          tr('En attente'),
+          const Color(0xFFFBBF24),
+          const Color(0xFFF59E0B).withValues(alpha: 0.15),
+        ),
+      EtatCarte.verrouillee => (
+          tr('Non payée'),
+          const Color(0xFF94A3B8),
+          Colors.white.withValues(alpha: 0.08),
+        ),
+    };
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: 10 * echelle,
+        vertical: 4 * echelle,
+      ),
+      decoration: BoxDecoration(
+        color: fond,
+        borderRadius: BorderRadius.circular(20 * echelle),
+        border: Border.all(color: couleur.withValues(alpha: 0.40)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6 * echelle,
+            height: 6 * echelle,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: couleur,
+            ),
+          ),
+          SizedBox(width: 6 * echelle),
+          Text(
+            libelle,
+            style: TextStyle(
+              fontFamily: 'Plus Jakarta Sans',
+              color: couleur,
+              fontSize: 10 * echelle,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Carte officielle de membre, maquette ISO ID-1 du
+/// 9 déc. 2026 : fond bleu nuit et or, ratio 1,586, recto
+/// et verso, retournement au toucher, au clic et au clavier,
+/// une seule face à la fois. Visuel seul, le toucher est
+/// géré par la page, jamais une modification.
 class CartePremium extends StatefulWidget {
   const CartePremium({
     super.key,
@@ -446,6 +443,7 @@ class CartePremium extends StatefulWidget {
     this.verso = false,
     this.onTap,
     this.onOuvrirProfil,
+    this.etat = EtatCarte.validee,
   });
   final Member membre;
   final bool verso;
@@ -456,6 +454,12 @@ class CartePremium extends StatefulWidget {
   /// maquette du 8 déc. 2026. Null : la pastille
   /// Non renseigné ne s'affiche pas comme cliquable.
   final VoidCallback? onOuvrirProfil;
+
+  /// État de la carte, pour la pastille de cotisation du
+  /// recto : validée montre Cotisation à jour, en attente
+  /// et verrouillée montrent leur état. Défaut validée,
+  /// pour les usages sans état connu.
+  final EtatCarte etat;
 
   @override
   State<CartePremium> createState() => _CartePremiumState();
@@ -539,7 +543,10 @@ class _CartePremiumState extends State<CartePremium>
                             onOuvrirProfil: widget.onOuvrirProfil,
                           ),
                         )
-                      : _RectoCarte(membre: widget.membre),
+                      : _RectoCarte(
+                          membre: widget.membre,
+                          etat: widget.etat,
+                        ),
                 );
               },
             ),
@@ -550,13 +557,18 @@ class _CartePremiumState extends State<CartePremium>
   }
 }
 
-/// Recto : monogramme CP, nom de la structure, titre
-/// centré, carré des initiales et champs à droite, puis
-/// le bandeau MATRICULE en bas. Tailles de la maquette,
-/// adaptées à la largeur réelle par l'échelle.
+/// Recto ISO ID-1, maquette du 9 déc. 2026 : fond bleu nuit
+/// en dégradé, sigle CP, nom de la structure, mention
+/// officielle centrée, filet or champagne, portrait 3:4,
+/// quatre rubriques numérotées, QR de vérification en bas
+/// à droite, pied Émis et Exp. Tailles de la maquette,
+/// adaptées à la largeur réelle par l'échelle. Le matricule
+/// suit la décision du 9 déc. 2026, police par défaut, or,
+/// gras 800, sans espacement, à la taille de la maquette.
 class _RectoCarte extends StatelessWidget {
-  const _RectoCarte({required this.membre});
+  const _RectoCarte({required this.membre, required this.etat});
   final Member membre;
+  final EtatCarte etat;
 
   @override
   Widget build(BuildContext context) {
@@ -567,17 +579,25 @@ class _RectoCarte extends StatelessWidget {
         final e = (largeur / 420).clamp(0.72, 1.0);
         final m = membre;
         final initiales = initialesDe(m.name);
+        final photo = memberPhotoProvider(m);
+        final adresse = m.matricule.trim().isEmpty
+            ? ''
+            : adresseVerificationCarte(m.matricule);
         return Container(
           key: const ValueKey('rectoCarte'),
           decoration: BoxDecoration(
-            color: Colors.white,
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF162136), PaletteNouvelle.bleuNuit],
+            ),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: PaletteNouvelle.or.withValues(alpha: 0.55),
+              color: PaletteNouvelle.or.withValues(alpha: 0.45),
             ),
             boxShadow: [
               BoxShadow(
-                color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.18),
+                color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.35),
                 blurRadius: 24,
                 offset: const Offset(0, 10),
               ),
@@ -590,11 +610,42 @@ class _RectoCarte extends StatelessWidget {
                 const Positioned.fill(
                   child: CustomPaint(painter: _PeintreMotifCarte()),
                 ),
+                // Filigrane CP pâle et incliné, maquette ISO ID-1.
+                Positioned(
+                  right: -14 * e,
+                  bottom: 8 * e,
+                  child: Transform.rotate(
+                    angle: -0.18,
+                    child: Text(
+                      'CP',
+                      style: TextStyle(
+                        fontFamily: 'Plus Jakarta Sans',
+                        color: PaletteNouvelle.or.withValues(alpha: 0.07),
+                        fontSize: 110 * e,
+                        fontWeight: FontWeight.w800,
+                        height: 1,
+                      ),
+                    ),
+                  ),
+                ),
+                // Liseré intérieur or très pâle, maquette.
+                Positioned.fill(
+                  child: Container(
+                    margin: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(
+                        color: PaletteNouvelle.or.withValues(alpha: 0.12),
+                      ),
+                    ),
+                  ),
+                ),
                 Positioned.fill(
                   child: Column(
                     children: [
                       Padding(
-                        padding: EdgeInsets.fromLTRB(14 * e, 12 * e, 14 * e, 0),
+                        padding:
+                            EdgeInsets.fromLTRB(14 * e, 10 * e, 14 * e, 0),
                         child: Column(
                           children: [
                             Row(
@@ -602,19 +653,24 @@ class _RectoCarte extends StatelessWidget {
                                 Container(
                                   width: 34 * e,
                                   height: 34 * e,
-                                  decoration: const BoxDecoration(
-                                    color: PaletteNouvelle.bleuNuit,
-                                    shape: BoxShape.circle,
+                                  decoration: BoxDecoration(
+                                    color: PaletteNouvelle.or
+                                        .withValues(alpha: 0.15),
+                                    borderRadius:
+                                        BorderRadius.circular(8 * e),
+                                    border: Border.all(
+                                      color: PaletteNouvelle.or
+                                          .withValues(alpha: 0.55),
+                                    ),
                                   ),
                                   child: Center(
                                     child: Text(
                                       'CP',
                                       style: TextStyle(
                                         fontFamily: 'Plus Jakarta Sans',
-                                        color: PaletteNouvelle.or,
+                                        color: const Color(0xFFF7D47A),
                                         fontSize: 13 * e,
                                         fontWeight: FontWeight.w800,
-                                        letterSpacing: 0.5,
                                       ),
                                     ),
                                   ),
@@ -624,138 +680,175 @@ class _RectoCarte extends StatelessWidget {
                                   child: FittedBox(
                                     fit: BoxFit.scaleDown,
                                     alignment: Alignment.centerLeft,
-                                    child: RichText(
+                                    child: Text(
+                                      'Connexion Prophétique',
                                       maxLines: 1,
-                                      text: TextSpan(
-                                        style: TextStyle(
-                                          fontFamily: 'Plus Jakarta Sans',
-                                          color: PaletteNouvelle.bleuNuit,
-                                          fontSize: 15 * e,
-                                          fontWeight: FontWeight.w800,
-                                          letterSpacing: 1.0,
-                                        ),
-                                        children: const [
-                                          TextSpan(text: 'CONNEXION '),
-                                          TextSpan(
-                                            text: 'PROPHÉTIQUE',
-                                            style: TextStyle(
-                                              color: Color(0xFFB47B17),
-                                            ),
-                                          ),
-                                        ],
+                                      style: TextStyle(
+                                        fontFamily: 'Plus Jakarta Sans',
+                                        color: Colors.white,
+                                        fontSize: 16 * e,
+                                        fontWeight: FontWeight.w800,
                                       ),
                                     ),
                                   ),
                                 ),
+                                SizedBox(width: 8 * e),
+                                _PastilleCotisation(etat: etat, echelle: e),
                               ],
                             ),
-                            SizedBox(height: 6 * e),
+                            SizedBox(height: 2 * e),
+                            // Mention officielle centrée, seule
+                            // ligne centrée de la carte, maquette.
                             Text(
-                              'CARTE OFFICIELLE DE MEMBRE',
+                              tr('Carte officielle de membre'),
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontFamily: 'Plus Jakarta Sans',
-                                color: PaletteNouvelle.or,
-                                fontSize: 11.5 * e,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 2.4,
+                                color: const Color(0xFFF7D47A),
+                                fontSize: 12 * e,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            SizedBox(height: 4 * e),
+                            // Filet or champagne sous l'en-tête.
+                            Container(
+                              height: 1.5,
+                              decoration: const BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [
+                                    PaletteNouvelle.or,
+                                    Color(0xFFF2CE6B),
+                                  ],
+                                ),
                               ),
                             ),
                             SizedBox(height: 8 * e),
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                // Photo du membre quand elle existe,
-                                // même cadre avec bordure or que le
-                                // carré des initiales, sinon le carré.
-                                // Même fournisseur que l'en-tête.
-                                if (memberPhotoProvider(m) != null)
-                                  Container(
-                                    width: 56 * e,
-                                    height: 56 * e,
-                                    decoration: BoxDecoration(
-                                      border: Border.all(
-                                        color: PaletteNouvelle.or,
-                                        width: 1.5,
-                                      ),
-                                      image: DecorationImage(
-                                        image: memberPhotoProvider(m)!,
-                                        fit: BoxFit.cover,
-                                      ),
+                                // Portrait 3:4, photo quand elle
+                                // existe, initiales sinon, même
+                                // fournisseur que l'en-tête.
+                                Container(
+                                  width: 64 * e,
+                                  height: 85 * e,
+                                  decoration: BoxDecoration(
+                                    borderRadius:
+                                        BorderRadius.circular(12 * e),
+                                    border: Border.all(
+                                      color: PaletteNouvelle.or,
+                                      width: 1.5,
                                     ),
-                                  )
-                                else
-                                  Container(
-                                    width: 56 * e,
-                                    height: 56 * e,
-                                    decoration: BoxDecoration(
-                                      color: PaletteNouvelle.bleuNuit,
-                                      border: Border.all(
-                                        color: PaletteNouvelle.or,
-                                        width: 1.5,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: PaletteNouvelle.or
+                                            .withValues(alpha: 0.20),
+                                        blurRadius: 10,
                                       ),
-                                    ),
-                                    child: Center(
-                                      child: Text(
-                                        initiales.isEmpty ? '...' : initiales,
-                                        style: TextStyle(
-                                          fontFamily: 'Plus Jakarta Sans',
-                                          color: PaletteNouvelle.or,
-                                          fontSize: 17 * e,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                    ),
+                                    ],
+                                    gradient: photo == null
+                                        ? RadialGradient(
+                                            center:
+                                                const Alignment(0, -0.3),
+                                            colors: [
+                                              PaletteNouvelle.or.withValues(
+                                                  alpha: 0.24),
+                                              PaletteNouvelle.or.withValues(
+                                                  alpha: 0.04),
+                                            ],
+                                          )
+                                        : null,
+                                    image: photo == null
+                                        ? null
+                                        : DecorationImage(
+                                            image: photo,
+                                            fit: BoxFit.cover,
+                                            alignment:
+                                                const Alignment(0, -0.6),
+                                          ),
                                   ),
+                                  child: photo == null
+                                      ? Center(
+                                          child: Text(
+                                            initiales.isEmpty
+                                                ? '...'
+                                                : initiales,
+                                            style: TextStyle(
+                                              fontFamily:
+                                                  'Plus Jakarta Sans',
+                                              color: PaletteNouvelle.or,
+                                              fontSize: 17 * e,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        )
+                                      : null,
+                                ),
                                 SizedBox(width: 12 * e),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      _ChampCarte(
-                                        libelle: 'NOM & PRÉNOMS',
+                                      _ChampIso(
+                                        libelle: '1. ${tr('N° membre')}',
+                                        valeur: _valeurOuPoints(m.matricule),
+                                        echelle: e,
+                                        couleurValeur: PaletteNouvelle.or,
+                                        tailleValeur: 15,
+                                        poidsValeur: FontWeight.w800,
+                                      ),
+                                      SizedBox(height: 5 * e),
+                                      _ChampIso(
+                                        libelle: '2. ${tr('Nom complet')}',
                                         valeur: _valeurOuPoints(m.name),
                                         echelle: e,
+                                        tailleValeur: 16,
+                                        poidsValeur: FontWeight.w800,
                                       ),
-                                      SizedBox(height: 7 * e),
-                                      Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Expanded(
-                                            child: _ChampCarteColonne(
-                                              libelle: 'NAISSANCE',
-                                              valeur:
-                                                  m.dateNaissance == null
-                                                      ? '...'
-                                                      : afficherDate(
-                                                          m.dateNaissance!),
-                                              echelle: e,
-                                            ),
-                                          ),
-                                          SizedBox(width: 12 * e),
-                                          Expanded(
-                                            child: _ChampCarteColonne(
-                                              libelle: 'FONCTION',
-                                              valeur: fonctionCarte(m),
-                                              echelle: e,
-                                            ),
-                                          ),
-                                        ],
+                                      SizedBox(height: 5 * e),
+                                      _ChampIso(
+                                        libelle: '3. ${tr('Fonction')}',
+                                        valeur: fonctionCarte(m),
+                                        echelle: e,
                                       ),
-                                      SizedBox(height: 7 * e),
-                                      _ChampCarte(
-                                        libelle: 'STRUCTURE',
+                                      SizedBox(height: 5 * e),
+                                      _ChampIso(
+                                        libelle: '4. ${tr('Établissement')}',
                                         valeur: _valeurOuPoints(m.etab),
                                         echelle: e,
                                       ),
                                     ],
                                   ),
                                 ),
+                                SizedBox(width: 12 * e),
+                                // QR de vérification en bas à droite.
+                                Column(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    Container(
+                                      width: 60 * e,
+                                      height: 60 * e,
+                                      padding: EdgeInsets.all(4 * e),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius:
+                                            BorderRadius.circular(10 * e),
+                                      ),
+                                      child: adresse.isEmpty
+                                          ? const Center(
+                                              child: Text('...'))
+                                          : QrImageView(
+                                              data: adresse,
+                                              size: 52 * e,
+                                              semanticsLabel: adresse,
+                                            ),
+                                    ),
+                                  ],
+                                ),
                               ],
                             ),
-                            SizedBox(height: 10 * e),
+                            SizedBox(height: 8 * e),
                           ],
                         ),
                       ),
@@ -764,28 +857,54 @@ class _RectoCarte extends StatelessWidget {
                         width: double.infinity,
                         padding: EdgeInsets.symmetric(
                           horizontal: 14 * e,
-                          vertical: 8 * e,
+                          vertical: 7 * e,
                         ),
                         decoration: BoxDecoration(
-                          color:
-                              PaletteNouvelle.or.withValues(alpha: 0.08),
                           border: Border(
                             top: BorderSide(
-                              color: PaletteNouvelle.or
-                                  .withValues(alpha: 0.35),
+                              color: Colors.white.withValues(alpha: 0.15),
                             ),
                           ),
                         ),
                         child: Row(
                           children: [
                             Text(
-                              'MATRICULE',
+                              tr('ÉMIS :'),
                               style: TextStyle(
                                 fontFamily: 'Plus Jakarta Sans',
-                                color: const Color(0xFF64748B),
-                                fontSize: 11.5 * e,
+                                color: const Color(0xFF94A3B8),
+                                fontSize: 11 * e,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            SizedBox(width: 4 * e),
+                            Text(
+                              _moisAnnee(m.since),
+                              style: TextStyle(
+                                fontFamily: 'Plus Jakarta Sans',
+                                color: Colors.white,
+                                fontSize: 11 * e,
                                 fontWeight: FontWeight.w800,
-                                letterSpacing: 2.0,
+                              ),
+                            ),
+                            SizedBox(width: 12 * e),
+                            Text(
+                              tr('EXP. :'),
+                              style: TextStyle(
+                                fontFamily: 'Plus Jakarta Sans',
+                                color: const Color(0xFF94A3B8),
+                                fontSize: 11 * e,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            SizedBox(width: 4 * e),
+                            Text(
+                              _moisAnnee(m.validUntil),
+                              style: TextStyle(
+                                fontFamily: 'Plus Jakarta Sans',
+                                color: const Color(0xFFF7D47A),
+                                fontSize: 11 * e,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
                             const Spacer(),
@@ -794,15 +913,12 @@ class _RectoCarte extends StatelessWidget {
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerRight,
                                 child: Text(
-                                  _valeurOuPoints(m.matricule),
-                                  maxLines: 1,
-                                  // Police de l'ancienne carte, modèle
-                                  // web du 27 oct. 2026 : police par
-                                  // défaut, or, 22, gras 800.
+                                  tr('Touchez pour le verso ↻'),
                                   style: TextStyle(
-                                    color: PaletteNouvelle.or,
-                                    fontSize: 22 * e,
-                                    fontWeight: FontWeight.w800,
+                                    fontFamily: 'Plus Jakarta Sans',
+                                    color: const Color(0xFFCBD5E1),
+                                    fontSize: 11 * e,
+                                    fontWeight: FontWeight.w500,
                                   ),
                                 ),
                               ),
@@ -822,12 +938,14 @@ class _RectoCarte extends StatelessWidget {
   }
 }
 
-/// Verso, maquette officielle : titre Vérification, QR de
-/// vérification à gauche, panneau Matricule, Nom, Contact
-/// et Groupe sanguin à droite, note de vérification, puis
-/// bandeau MEMBRE DEPUIS avec l'année d'adhésion. Le groupe
-/// sanguin vient du membre, servi par GET /moi, il s'affiche
-/// en points quand il n'est pas renseigné.
+/// Verso ISO ID-1, maquette du 9 déc. 2026 : en-tête
+/// Détails de validité et cotisation, grille de six
+/// cellules, Création, Expiration, Durée, Accès, Groupe
+/// sanguin et Membre depuis, puis pied avec le matricule.
+/// Le groupe sanguin vient du membre, servi par GET /moi,
+/// il s'affiche en points quand il n'est pas renseigné,
+/// avec une pastille cliquable vers Mon profil quand elle
+/// est branchée. La ligne Accès tient sur une seule ligne.
 class _VersoCarte extends StatelessWidget {
   const _VersoCarte({required this.membre, this.onOuvrirProfil});
   final Member membre;
@@ -837,6 +955,65 @@ class _VersoCarte extends StatelessWidget {
   /// 8 déc. 2026. Null : la pastille n'est pas cliquable.
   final VoidCallback? onOuvrirProfil;
 
+  Widget _cellule({
+    required String libelle,
+    required Widget valeur,
+    required double e,
+  }) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 10 * e, vertical: 7 * e),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(12 * e),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.10),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            libelle.toUpperCase(),
+            maxLines: 1,
+            style: TextStyle(
+              fontFamily: 'Plus Jakarta Sans',
+              color: const Color(0xFF94A3B8),
+              fontSize: 9 * e,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.5,
+            ),
+          ),
+          SizedBox(height: 2 * e),
+          valeur,
+        ],
+      ),
+    );
+  }
+
+  Widget _valeurCellule(
+    String valeur,
+    double e, {
+    Color couleur = Colors.white,
+    double taille = 13,
+  }) {
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(
+        valeur,
+        maxLines: 1,
+        style: TextStyle(
+          fontFamily: 'Plus Jakarta Sans',
+          color: couleur,
+          fontSize: taille * e,
+          fontWeight: FontWeight.w800,
+          height: 1.2,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -845,20 +1022,21 @@ class _VersoCarte extends StatelessWidget {
             contraintes.maxWidth.isFinite ? contraintes.maxWidth : 380;
         final e = (largeur / 420).clamp(0.72, 1.0);
         final m = membre;
-        final adresse = m.matricule.trim().isEmpty
-            ? ''
-            : adresseVerificationCarte(m.matricule);
         return Container(
           key: const ValueKey('versoCarte'),
           decoration: BoxDecoration(
-            color: Colors.white,
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF162136), PaletteNouvelle.bleuNuit],
+            ),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: PaletteNouvelle.or.withValues(alpha: 0.55),
+              color: PaletteNouvelle.or.withValues(alpha: 0.45),
             ),
             boxShadow: [
               BoxShadow(
-                color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.18),
+                color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.35),
                 blurRadius: 24,
                 offset: const Offset(0, 10),
               ),
@@ -871,112 +1049,181 @@ class _VersoCarte extends StatelessWidget {
                 const Positioned.fill(
                   child: CustomPaint(painter: _PeintreMotifCarte()),
                 ),
+                Positioned(
+                  right: -14 * e,
+                  bottom: 8 * e,
+                  child: Transform.rotate(
+                    angle: -0.18,
+                    child: Text(
+                      'CP',
+                      style: TextStyle(
+                        fontFamily: 'Plus Jakarta Sans',
+                        color: PaletteNouvelle.or.withValues(alpha: 0.07),
+                        fontSize: 110 * e,
+                        fontWeight: FontWeight.w800,
+                        height: 1,
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned.fill(
+                  child: Container(
+                    margin: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(
+                        color: PaletteNouvelle.or.withValues(alpha: 0.12),
+                      ),
+                    ),
+                  ),
+                ),
                 Positioned.fill(
                   child: Column(
                     children: [
                       Padding(
                         padding:
-                            EdgeInsets.fromLTRB(14 * e, 12 * e, 14 * e, 0),
+                            EdgeInsets.fromLTRB(14 * e, 10 * e, 14 * e, 0),
                         child: Column(
                           children: [
-                            Text(
-                              'Vérification',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontFamily: 'Plus Jakarta Sans',
-                                color: PaletteNouvelle.bleuNuit,
-                                fontSize: 15 * e,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 1.0,
-                              ),
-                            ),
-                            SizedBox(height: 8 * e),
                             Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
                                 Container(
-                                  padding: EdgeInsets.all(4 * e),
+                                  width: 28 * e,
+                                  height: 28 * e,
                                   decoration: BoxDecoration(
-                                    color: Colors.white,
+                                    color: PaletteNouvelle.or
+                                        .withValues(alpha: 0.15),
+                                    borderRadius:
+                                        BorderRadius.circular(7 * e),
                                     border: Border.all(
                                       color: PaletteNouvelle.or
                                           .withValues(alpha: 0.55),
                                     ),
                                   ),
-                                  child: adresse.isEmpty
-                                      ? SizedBox(
-                                          width: 72 * e,
-                                          height: 72 * e,
-                                          child: const Center(
-                                            child: Text('...'),
-                                          ),
-                                        )
-                                      : QrImageView(
-                                          data: adresse,
-                                          size: 72 * e,
-                                          semanticsLabel: adresse,
-                                        ),
+                                  child: Center(
+                                    child: Text(
+                                      'CP',
+                                      style: TextStyle(
+                                        fontFamily: 'Plus Jakarta Sans',
+                                        color: const Color(0xFFF7D47A),
+                                        fontSize: 11 * e,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
                                 ),
-                                SizedBox(width: 14 * e),
+                                SizedBox(width: 8 * e),
                                 Expanded(
-                                  child: Column(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.center,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      _ChampCarte(
-                                        libelle: 'MATRICULE',
-                                        valeur:
-                                            _valeurOuPoints(m.matricule),
-                                        echelle: e,
-                                        couleurLibelle:
-                                            const Color(0xFF64748B),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      tr('Détails de validité & cotisation'),
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        fontFamily: 'Plus Jakarta Sans',
+                                        color: Colors.white,
+                                        fontSize: 15 * e,
+                                        fontWeight: FontWeight.w800,
                                       ),
-                                      SizedBox(height: 7 * e),
-                                      _ChampCarte(
-                                        libelle: 'NOM',
-                                        valeur: _valeurOuPoints(m.name),
-                                        echelle: e,
-                                      ),
-                                      SizedBox(height: 7 * e),
-                                      _ChampCarte(
-                                        libelle: 'CONTACT',
-                                        valeur:
-                                            _valeurOuPoints(m.telephone),
-                                        echelle: e,
-                                      ),
-                                      SizedBox(height: 7 * e),
-                                      if (m.groupeSanguin.isEmpty &&
-                                          onOuvrirProfil != null)
-                                        _PastilleGroupeSanguin(
-                                          onTap: onOuvrirProfil!,
-                                          echelle: e,
-                                        )
-                                      else
-                                        _ChampCarte(
-                                          libelle: 'GROUPE SANGUIN',
-                                          valeur: m.groupeSanguin.isEmpty
-                                              ? '...'
-                                              : m.groupeSanguin,
-                                          echelle: e,
-                                        ),
-                                    ],
+                                    ),
+                                  ),
+                                ),
+                                SizedBox(width: 8 * e),
+                                Container(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: 10 * e,
+                                    vertical: 4 * e,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: PaletteNouvelle.or
+                                        .withValues(alpha: 0.15),
+                                    borderRadius:
+                                        BorderRadius.circular(20 * e),
+                                    border: Border.all(
+                                      color: PaletteNouvelle.or
+                                          .withValues(alpha: 0.45),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    tr('12 mois'),
+                                    style: TextStyle(
+                                      fontFamily: 'Plus Jakarta Sans',
+                                      color: const Color(0xFFF7D47A),
+                                      fontSize: 10 * e,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
-                            SizedBox(height: 6 * e),
-                            Text(
-                              'Scannez le code pour vérifier la carte.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontFamily: 'Plus Jakarta Sans',
-                                color: Colors.grey,
-                                fontSize: 11 * e,
-                              ),
-                            ),
                             SizedBox(height: 8 * e),
+                            GridView.count(
+                              crossAxisCount: 2,
+                              shrinkWrap: true,
+                              physics:
+                                  const NeverScrollableScrollPhysics(),
+                              mainAxisSpacing: 8 * e,
+                              crossAxisSpacing: 8 * e,
+                              childAspectRatio: 3.6,
+                              children: [
+                                _cellule(
+                                  libelle: tr('Création'),
+                                  valeur: _valeurCellule(
+                                      _moisAnnee(m.since), e),
+                                  e: e,
+                                ),
+                                _cellule(
+                                  libelle: tr('Expiration'),
+                                  valeur: _valeurCellule(
+                                    _moisAnnee(m.validUntil),
+                                    e,
+                                    couleur: const Color(0xFFF7D47A),
+                                  ),
+                                  e: e,
+                                ),
+                                _cellule(
+                                  libelle: tr('Durée'),
+                                  valeur: _valeurCellule(
+                                    tr('12 mois'),
+                                    e,
+                                    couleur: const Color(0xFF34D399),
+                                  ),
+                                  e: e,
+                                ),
+                                _cellule(
+                                  libelle: tr('Accès'),
+                                  valeur: _valeurCellule(
+                                    tr('Cultes, camps & retraites'),
+                                    e,
+                                    taille: 11,
+                                  ),
+                                  e: e,
+                                ),
+                                _cellule(
+                                  libelle: tr('Groupe sanguin'),
+                                  valeur: m.groupeSanguin.isEmpty &&
+                                          onOuvrirProfil != null
+                                      ? _PastilleGroupeSanguin(
+                                          onTap: onOuvrirProfil!,
+                                          echelle: e,
+                                        )
+                                      : _valeurCellule(
+                                          m.groupeSanguin.isEmpty
+                                              ? '...'
+                                              : m.groupeSanguin,
+                                          e,
+                                        ),
+                                  e: e,
+                                ),
+                                _cellule(
+                                  libelle: tr('Membre depuis'),
+                                  valeur: _valeurCellule(
+                                      '${m.anneeAffichee}', e),
+                                  e: e,
+                                ),
+                              ],
+                            ),
                           ],
                         ),
                       ),
@@ -985,39 +1232,48 @@ class _VersoCarte extends StatelessWidget {
                         width: double.infinity,
                         padding: EdgeInsets.symmetric(
                           horizontal: 14 * e,
-                          vertical: 8 * e,
+                          vertical: 7 * e,
                         ),
                         decoration: BoxDecoration(
-                          color:
-                              PaletteNouvelle.or.withValues(alpha: 0.08),
                           border: Border(
                             top: BorderSide(
-                              color: PaletteNouvelle.or
-                                  .withValues(alpha: 0.35),
+                              color: Colors.white.withValues(alpha: 0.15),
                             ),
                           ),
                         ),
                         child: Row(
                           children: [
-                            Text(
-                              'MEMBRE DEPUIS',
-                              style: TextStyle(
-                                fontFamily: 'Plus Jakarta Sans',
-                                color: const Color(0xFFB47B17),
-                                fontSize: 11.5 * e,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 2.0,
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  _valeurOuPoints(m.matricule),
+                                  maxLines: 1,
+                                  // Police de l'ancienne carte :
+                                  // police par défaut, or, gras 800.
+                                  style: TextStyle(
+                                    color: PaletteNouvelle.or,
+                                    fontSize: 13 * e,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
                               ),
                             ),
                             const Spacer(),
-                            Text(
-                              '${m.anneeAffichee}',
-                              style: TextStyle(
-                                fontFamily: 'Plus Jakarta Sans',
-                                color: PaletteNouvelle.bleuNuit,
-                                fontSize: 14.5 * e,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 1.0,
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  tr('Touchez pour le recto ↺'),
+                                  style: TextStyle(
+                                    fontFamily: 'Plus Jakarta Sans',
+                                    color: const Color(0xFFCBD5E1),
+                                    fontSize: 11 * e,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
                               ),
                             ),
                           ],
@@ -1316,6 +1572,7 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
             verso: _verso,
             onTap: _basculerVerso,
             onOuvrirProfil: widget.onOuvrirProfil,
+            etat: etat,
           ),
           const SizedBox(height: 10),
           Text(
