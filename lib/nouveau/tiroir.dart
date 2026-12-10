@@ -314,7 +314,10 @@ class _CarteMembre extends StatelessWidget {
                         children: [
                           Text(
                             m?.name ?? '',
-                            maxLines: 1,
+                            // Lot 7, diagnostic 10 déc. 2026 : tiroir
+                            // de 224 px, nom tronqué à 320 px. Deux
+                            // lignes au maximum, avec ellipsis.
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 16,
@@ -337,7 +340,10 @@ class _CarteMembre extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.all(4),
                         color: Colors.white,
-                        child: QrImageView(data: m.matricule, size: 56),
+                        // Lot 7, diagnostic 10 déc. 2026 : QR de
+                        // 56 px, colonne du nom de 68 px seulement
+                        // à 320 px. QR réduit à 44 px.
+                        child: QrImageView(data: m.matricule, size: 44),
                       ),
                   ],
                 ),
