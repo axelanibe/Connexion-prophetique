@@ -167,6 +167,22 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('tuiles resserrées : hauteur 48, icône 32, glyphe 18',
+        (tester) async {
+      await _pomperAccueil(tester);
+      final grille = tester.widget<GridView>(find.byType(GridView));
+      final delegate =
+          grille.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+      expect(delegate.mainAxisExtent, 48);
+      final tuile = find.ancestor(
+          of: find.text('Structure'), matching: find.byType(InkWell));
+      expect(tester.getSize(tuile.first).height, 48);
+      final icone = tester.widget<Icon>(find.descendant(
+          of: tuile.first, matching: find.byType(Icon)));
+      expect(icone.size, 18);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('cotisation à régler : plus de carte sur l’accueil',
         (tester) async {
       await _pomperAccueil(tester);
@@ -295,7 +311,8 @@ void main() {
       expect(find.text('Camp de test'), findsOneWidget);
       expect(find.text('Retraites en cours'), findsOneWidget);
       expect(find.text('Retraite de test'), findsOneWidget);
-      expect(find.text('S’inscrire'), findsOneWidget);
+      // Camp et retraite ouvrent chacun directement leur formulaire.
+      expect(find.text('S’inscrire'), findsNWidgets(2));
       expect(tester.takeException(), isNull);
     });
 
@@ -353,7 +370,8 @@ void main() {
       await tester.tap(find.text('Camp de test'));
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('Badge disponible après le paiement complet'),
+        find.textContaining(
+            'Badge disponible après la validation complète du paiement.'),
         findsOneWidget,
       );
       expect(find.textContaining('Payer le versement n°2'), findsOneWidget);

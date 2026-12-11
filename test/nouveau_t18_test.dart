@@ -1503,18 +1503,22 @@ void main() {
       expect(find.text('Programme à venir'), findsOneWidget);
     });
 
-    testWidgets('états vides quand le serveur ne renvoie rien', (tester) async {
+    testWidgets('sans textes explicatifs quand le serveur ne renvoie rien',
+        (tester) async {
       await pomperFiche(tester);
+      expect(find.text('Actualités'), findsOneWidget);
       expect(find.text('Activités'), findsOneWidget);
-      expect(
-        find.text('Aucune activité pour cet établissement.'),
-        findsOneWidget,
-      );
       expect(find.text('Enseignement du jour'), findsOneWidget);
+      expect(find.text('Responsables'), findsOneWidget);
+      expect(find.text('Mes attestations'), findsOneWidget);
       expect(
-        find.text("Aucun enseignement aujourd'hui."),
-        findsOneWidget,
-      );
+          find.text('Aucune actualité pour cet établissement.'), findsNothing);
+      expect(
+          find.text('Aucune activité pour cet établissement.'), findsNothing);
+      expect(find.text("Aucun enseignement aujourd'hui."), findsNothing);
+      expect(find.text('Aucun responsable pour cet établissement.'),
+          findsNothing);
+      expect(find.text('Aucune attestation.'), findsNothing);
     });
   });
 

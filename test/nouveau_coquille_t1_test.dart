@@ -204,6 +204,39 @@ void main() {
     // 9 déc. 2026, décision d'Axel : l'entrée « Ma carte »
     // du tiroir ouvre la carte de membre. Ici la coquille
     // n'a pas de page carte, la page neutre porte son titre.
+    testWidgets('Discussions : un seul retour, celui de la page',
+        (tester) async {
+      var retours = 0;
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpWidget(MaterialApp(
+        home: NouvelleCoquille(
+          membre: _membreTest,
+          messagerie: Scaffold(
+            body: Row(children: [
+              IconButton(
+                tooltip: 'Retour',
+                icon: const Icon(LucideIcons.chevronLeft),
+                onPressed: () => retours++,
+              ),
+              const Text('Discussions'),
+            ]),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Messagerie'));
+      await tester.pumpAndSettle();
+      expect(find.text('Discussions'), findsOneWidget);
+      expect(find.byIcon(LucideIcons.chevronLeft), findsOneWidget);
+      expect(find.byIcon(LucideIcons.menu), findsOneWidget);
+      await tester.tap(find.byIcon(LucideIcons.chevronLeft));
+      await tester.pumpAndSettle();
+      expect(retours, 1);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('tiroir : entrée Ma carte ouvre la carte', (tester) async {
       await _pomper(tester);
       await _ouvrirTiroir(tester);

@@ -291,7 +291,7 @@ class _Champ extends StatelessWidget {
         labelText: label,
         labelStyle: const TextStyle(color: Color(0xFF54626F)),
         filled: true,
-        fillColor: const Color(0xFFF5F6FA),
+        fillColor: const Color(0xFFFFFFFF),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
         ),

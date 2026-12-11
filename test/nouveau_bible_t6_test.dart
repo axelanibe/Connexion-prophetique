@@ -343,7 +343,8 @@ void main() {
     await tester.pumpAndSettle();
     for (final action in [
       'Surligner',
-      'Note',
+      // Lot 5, 11 déc. 2026 : note privée sur le compte.
+      'Ajouter une note',
       'Étiquette',
       'Lien',
       'Partager',

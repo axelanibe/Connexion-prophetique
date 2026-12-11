@@ -147,6 +147,7 @@ class PageAPropos extends StatelessWidget {
                       color: CouleursTheme.carte(context),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
+                        side: BorderSide(color: CouleursTheme.ligne(context)),
                       ),
                       child: Padding(
                         padding: const EdgeInsets.all(12),
@@ -200,6 +201,7 @@ class PageAPropos extends StatelessWidget {
           color: CouleursTheme.carte(context),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: CouleursTheme.ligne(context)),
           ),
           child: Column(
             children: [
@@ -273,6 +275,7 @@ class _CarteAxe extends StatelessWidget {
       color: CouleursTheme.carte(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: CouleursTheme.ligne(context)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),

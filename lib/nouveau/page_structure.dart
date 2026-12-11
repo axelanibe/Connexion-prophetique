@@ -11,6 +11,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app_models.dart';
 import '../i18n.dart';
@@ -1656,24 +1657,28 @@ class _PageGererMembresState extends State<PageGererMembres> {
   var _rotation = 0;
   _ApercuMembres? _apercu;
 
-  /// Angles de l'arc, 8 déc. 2026 au soir : 90, 140, 164 et
-  /// 186 degrés, rayon 126, 0 degré à droite, 90 degrés en
-  /// haut. Les anciens angles 84, 120, 156 et 192 laissaient
-  /// 16 px entre les deux nœuds du haut pour des lignes de
-  /// 40 px, les libellés se chevauchaient. Les nouveaux
-  /// écarts verticaux, 45, 46 et 48 px, dépassent la hauteur
-  /// de ligne, les libellés ne se couvrent plus.
-  static const _anglesRoue = [90.0, 140.0, 164.0, 186.0];
+  /// Centre du bouton de la roue, en fractions de la taille
+  /// de la page, déplacé au doigt et persisté en local.
+  /// Null au premier usage : centre par défaut, à 41 px du
+  /// bord droit et 47 px du bas.
+  Offset? _centreRoueFraction;
+
+  static const _cleRoueX = 'roue_membres_x';
+  static const _cleRoueY = 'roue_membres_y';
+
+  /// Angles de l'arc : 90, 140 et 186 degrés, rayon 126,
+  /// 0 degré à droite, 90 degrés en haut. Écarts verticaux
+  /// de 81 et 94 px, très au-delà de la hauteur des
+  /// pastilles, aucun chevauchement à 320, 360 ou 390 px.
+  static const _anglesRoue = [90.0, 140.0, 186.0];
   static const _rayonRoue = 126.0;
 
-  /// Les 4 actions de la roue, dans l'ordre du prototype.
-  /// Icônes Lucide pour la rotation et la liste, 8 déc. 2026
-  /// au soir : les icônes Material refresh et table_chart ne
-  /// s'affichaient pas sur le téléphone d'Axel, cercles vides.
+  /// Les 3 actions de la roue : Toutes les cartes, Exporter
+  /// les fiches, Imprimer la liste. Fiches imprimables est
+  /// retirée de la roue, sa fonction reste dans le code.
   static const _actionsRoue = <(_ApercuMembres, IconData)>[
     (_ApercuMembres.cartes, Icons.badge_outlined),
     (_ApercuMembres.csv, Icons.file_download_outlined),
-    (_ApercuMembres.fiches, Icons.description_outlined),
     (_ApercuMembres.liste, LucideIcons.table),
   ];
 
@@ -1681,6 +1686,56 @@ class _PageGererMembresState extends State<PageGererMembres> {
   void initState() {
     super.initState();
     _charger();
+    _chargerPositionRoue();
+  }
+
+  Future<void> _chargerPositionRoue() async {
+    final prefs = await SharedPreferences.getInstance();
+    final x = prefs.getDouble(_cleRoueX);
+    final y = prefs.getDouble(_cleRoueY);
+    if (!mounted || x == null || y == null) return;
+    setState(() => _centreRoueFraction = Offset(x, y));
+  }
+
+  /// Centre borné pour que la roue ouverte tienne à
+  /// l'écran : pastilles à gauche du nœud à 186 degrés,
+  /// nœud du haut à 126 px au-dessus du centre.
+  Offset _bornerCentreRoue(Offset centre, double largeur, double hauteur) {
+    final xMin = math.min(273.0, largeur - 33);
+    final xMax = math.max(xMin, largeur - 33);
+    final yMin = math.min(154.0, hauteur - 41);
+    final yMax = math.max(yMin, hauteur - 41);
+    return Offset(
+      centre.dx.clamp(xMin, xMax).toDouble(),
+      centre.dy.clamp(yMin, yMax).toDouble(),
+    );
+  }
+
+  Offset _centreRoue(double largeur, double hauteur) {
+    final fraction = _centreRoueFraction;
+    final brut = fraction == null
+        ? Offset(largeur - 41, hauteur - 47)
+        : Offset(fraction.dx * largeur, fraction.dy * hauteur);
+    return _bornerCentreRoue(brut, largeur, hauteur);
+  }
+
+  void _deplacerRoue(Offset delta, double largeur, double hauteur) {
+    final borne = _bornerCentreRoue(
+      _centreRoue(largeur, hauteur) + delta,
+      largeur,
+      hauteur,
+    );
+    setState(() {
+      _centreRoueFraction = Offset(borne.dx / largeur, borne.dy / hauteur);
+    });
+  }
+
+  Future<void> _persisterPositionRoue() async {
+    final fraction = _centreRoueFraction;
+    if (fraction == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble(_cleRoueX, fraction.dx);
+    await prefs.setDouble(_cleRoueY, fraction.dy);
   }
 
   @override
@@ -1795,7 +1850,8 @@ class _PageGererMembresState extends State<PageGererMembres> {
   void _basculerRoue() => setState(() => _roueOuverte = !_roueOuverte);
 
   /// Rotation de la roue, un cran de 90 degrés à chaque toucher.
-  void _tournerRoue() => setState(() => _rotation = (_rotation + 1) % 4);
+  void _tournerRoue() =>
+      setState(() => _rotation = (_rotation + 1) % _actionsRoue.length);
 
   Future<void> _ouvrirApercu(_ApercuMembres apercu) async {
     if (!_charge) await _charger();
@@ -1891,10 +1947,12 @@ class _PageGererMembresState extends State<PageGererMembres> {
         builder: (context, contraintes) {
           final largeur = contraintes.maxWidth;
           final hauteur = contraintes.maxHeight;
-          // Centre du bouton flottant, 50 par 50,
-          // à 22 du bas et 16 de la droite, prototype.
-          final ancrageX = largeur - 16 - 25;
-          final ancrageY = hauteur - 22 - 25;
+          // Centre du bouton, 50 par 50. Défaut : 41 px du
+          // bord droit, 47 px du bas. Déplaçable au doigt,
+          // position persistée.
+          final centre = _centreRoue(largeur, hauteur);
+          final ancrageX = centre.dx;
+          final ancrageY = centre.dy;
           return Stack(
             children: [
               PageAdmin(
@@ -1913,7 +1971,7 @@ class _PageGererMembresState extends State<PageGererMembres> {
                 // Bouton de rotation après les nœuds, comme le
                 // prototype, z-index 65, il reste au-dessus.
                 _boutonRotation(ancrageX, ancrageY),
-                _boutonFlottant(),
+                _boutonFlottant(ancrageX, ancrageY, largeur, hauteur),
               ],
             ],
           );
@@ -2044,7 +2102,7 @@ class _PageGererMembresState extends State<PageGererMembres> {
   Widget _noeudRoue(int index, double ancrageX, double ancrageY,
       double largeur) {
     final (apercu, icone) = _actionsRoue[index];
-    final emplacement = (index + _rotation) % 4;
+    final emplacement = (index + _rotation) % _actionsRoue.length;
     final angle = _anglesRoue[emplacement] * math.pi / 180;
     final centreX =
         _roueOuverte ? ancrageX + _rayonRoue * math.cos(angle) : ancrageX;
@@ -2074,10 +2132,14 @@ class _PageGererMembresState extends State<PageGererMembres> {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.95),
+                      // Sombre dans les deux modes : #0B152B,
+                      // bordure or fine, titre blanc,
+                      // sous-titre #D4A72C.
+                      color: PaletteNouvelle.bleuNuit,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: PaletteNouvelle.or.withValues(alpha: 0.4),
+                        color: PaletteNouvelle.or,
+                        width: 1,
                       ),
                     ),
                     child: Column(
@@ -2146,15 +2208,24 @@ class _PageGererMembresState extends State<PageGererMembres> {
     );
   }
 
-  /// Bouton flottant bleu nuit à bordure or, en bas à droite.
+  /// Bouton principal, 50 px, bleu nuit à bordure or 2 px.
+  /// Toucher ouvre ou ferme la roue, glisser le déplace au
+  /// doigt, la position est persistée à la fin du glisser.
   /// Point vert au repos, compteur or quand un filtre est actif.
-  Widget _boutonFlottant() {
+  Widget _boutonFlottant(
+      double ancrageX, double ancrageY, double largeur, double hauteur) {
     final filtreActif = _filtreActif;
     final compteur = _visibles.length;
     return Positioned(
-      right: 16,
-      bottom: 22,
-      child: SizedBox(
+      left: ancrageX - 25,
+      top: ancrageY - 25,
+      child: GestureDetector(
+        key: const ValueKey('boutonRoueMembres'),
+        behavior: HitTestBehavior.opaque,
+        onPanUpdate: (details) =>
+            _deplacerRoue(details.delta, largeur, hauteur),
+        onPanEnd: (_) => _persisterPositionRoue(),
+        child: SizedBox(
         width: 50,
         height: 50,
         child: Stack(
@@ -2163,8 +2234,8 @@ class _PageGererMembresState extends State<PageGererMembres> {
             Material(
               color: PaletteNouvelle.bleuNuit,
               shape: CircleBorder(
-                side: BorderSide(
-                  color: PaletteNouvelle.or.withValues(alpha: 0.8),
+                side: const BorderSide(
+                  color: PaletteNouvelle.or,
                   width: 2,
                 ),
               ),
@@ -2218,11 +2289,12 @@ class _PageGererMembresState extends State<PageGererMembres> {
             ),
           ],
         ),
+        ),
       ),
     );
   }
 
-  /// Icône de la roue, 4 points autour d'un anneau central.
+  /// Icône de la roue, 3 points autour d'un anneau central.
   Widget _iconeRoue() {
     const point = PaletteNouvelle.or;
     return SizedBox(
@@ -2256,19 +2328,7 @@ class _PageGererMembresState extends State<PageGererMembres> {
           ),
           Positioned(
             left: 18.5,
-            top: 9.25,
-            child: Container(
-              width: 3.5,
-              height: 3.5,
-              decoration: const BoxDecoration(
-                color: point,
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-          Positioned(
-            left: 9.25,
-            top: 18.5,
+            top: 15,
             child: Container(
               width: 3.5,
               height: 3.5,
@@ -2280,7 +2340,7 @@ class _PageGererMembresState extends State<PageGererMembres> {
           ),
           Positioned(
             left: 0,
-            top: 9.25,
+            top: 15,
             child: Container(
               width: 3.5,
               height: 3.5,

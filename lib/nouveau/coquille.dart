@@ -573,7 +573,11 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                 backgroundColor:
                     sombre ? PaletteNouvelle.fondSombre : Colors.white,
                 elevation: 1,
-                leading: surPage
+                // Discussions porte son propre retour dans sa
+                // bande : la coquille ne montre pas un second
+                // chevron, le hamburger reste à la place.
+                leading: surPage &&
+                        _destination != DestinationNouvelle.messagerie
                     ? IconButton(
                         icon: Icon(LucideIcons.chevronLeft,
                             color: sombre

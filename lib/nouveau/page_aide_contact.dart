@@ -31,6 +31,7 @@ class PageAideContact extends StatelessWidget {
           color: CouleursTheme.carte(context),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: CouleursTheme.ligne(context)),
           ),
           child: Column(
             children: [

@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:connexion_prophetique/nouveau/modeles_t14.dart';
 import 'package:connexion_prophetique/nouveau/page_cotisations.dart';
@@ -279,10 +280,9 @@ void main() {
       expect(find.text('Membre Test A'), findsNothing);
     });
 
-    testWidgets('les quatre actions vivent dans la roue radiale',
+    testWidgets('les trois actions vivent dans la roue radiale',
         (tester) async {
-      // 8 déc. 2026 : les quatre boutons en haut de page sont
-      // remplacés par une roue radiale, ouverte par un bouton
+      // Trois actions dans la roue radiale, ouverte par un bouton
       // flottant bleu nuit à bordure or, en bas à droite.
       // Les pastilles de la roue sont dans l'arbre même
       // fermée, opacité 0, elles deviennent visibles à
@@ -311,13 +311,13 @@ void main() {
       );
       expect(opaciteNoeud('Toutes les cartes'), 0);
       expect(opaciteNoeud('Exporter les fiches'), 0);
-      expect(opaciteNoeud('Fiches imprimables'), 0);
+      expect(find.text('Fiches imprimables'), findsNothing);
       expect(opaciteNoeud('Imprimer la liste'), 0);
       await tester.tap(boutonFlottant());
       await tester.pumpAndSettle();
       expect(opaciteNoeud('Toutes les cartes'), 1);
       expect(opaciteNoeud('Exporter les fiches'), 1);
-      expect(opaciteNoeud('Fiches imprimables'), 1);
+      expect(find.text('Fiches imprimables'), findsNothing);
       expect(opaciteNoeud('Imprimer la liste'), 1);
     });
 
@@ -341,7 +341,6 @@ void main() {
       const libelles = [
         'Toutes les cartes',
         'Exporter les fiches',
-        'Fiches imprimables',
         'Imprimer la liste',
       ];
       final rects = <Rect>[];
@@ -412,7 +411,6 @@ void main() {
       const libelles = [
         'Toutes les cartes',
         'Exporter les fiches',
-        'Fiches imprimables',
         'Imprimer la liste',
       ];
       final rects = <Rect>[];
@@ -446,6 +444,79 @@ void main() {
         ),
         findsOneWidget,
       );
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('T14, roue déplaçable', () {
+    Future<void> pomperRoue(WidgetTester tester, double largeur) async {
+      tester.view.physicalSize = Size(largeur, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(MaterialApp(
+        home: PageGererMembres(
+          serviceT14: _FauxServiceT14(),
+          serviceT18: FauxServiceT18(),
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('320, 360, 390 : 3 actions, aucun chevauchement',
+        (tester) async {
+      for (final largeur in [320.0, 360.0, 390.0]) {
+        SharedPreferences.setMockInitialValues({});
+        await pomperRoue(tester, largeur);
+        final centre =
+            tester.getCenter(find.byKey(const ValueKey('boutonRoueMembres')));
+        expect(centre.dx, largeur - 41);
+        expect(centre.dy, 844 - 47);
+        await tester.tap(find.byKey(const ValueKey('boutonRoueMembres')));
+        await tester.pumpAndSettle();
+        final libelles = [
+          'Toutes les cartes',
+          largeur < 360 ? 'Exporter fiches' : 'Exporter les fiches',
+          'Imprimer la liste',
+        ];
+        final rects = [for (final l in libelles) tester.getRect(find.text(l))];
+        for (var i = 0; i < rects.length; i++) {
+          for (var j = i + 1; j < rects.length; j++) {
+            expect(rects[i].overlaps(rects[j]), isFalse,
+                reason: '$largeur px : ${libelles[i]} / ${libelles[j]}');
+          }
+        }
+        expect(find.text('Fiches imprimables'), findsNothing);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      }
+    });
+
+    testWidgets('glisser déplace le bouton et persiste la position',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await pomperRoue(tester, 390);
+      final avant =
+          tester.getCenter(find.byKey(const ValueKey('boutonRoueMembres')));
+      await tester.drag(
+          find.byKey(const ValueKey('boutonRoueMembres')),
+          const Offset(-30, -200));
+      await tester.pumpAndSettle();
+      final apres =
+          tester.getCenter(find.byKey(const ValueKey('boutonRoueMembres')));
+      expect(apres.dx, lessThan(avant.dx));
+      expect(apres.dy, lessThan(avant.dy - 150));
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getDouble('roue_membres_x'), isNotNull);
+      expect(prefs.getDouble('roue_membres_y'), isNotNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      await pomperRoue(tester, 390);
+      final relu =
+          tester.getCenter(find.byKey(const ValueKey('boutonRoueMembres')));
+      expect(relu.dx, closeTo(apres.dx, 1));
+      expect(relu.dy, closeTo(apres.dy, 1));
       expect(tester.takeException(), isNull);
     });
   });

@@ -541,13 +541,7 @@ class _PageFicheEtablissementState extends State<PageFicheEtablissement> {
                 children: [
                   _TitreSectionFiche(tr('Actualités')),
                   const SizedBox(height: 10),
-                  if (fiche == null || fiche.actualites.isEmpty)
-                    Text(
-                      tr('Aucune actualité pour cet établissement.'),
-                      style: TextStyle(
-                          fontSize: 14, color: CouleursTheme.doux(context)),
-                    )
-                  else
+                  if (fiche != null && fiche.actualites.isNotEmpty)
                     for (final actu in fiche.actualites)
                       _LigneFiche(
                         titre: actu.titre,
@@ -556,13 +550,7 @@ class _PageFicheEtablissementState extends State<PageFicheEtablissement> {
                   const SizedBox(height: 24),
                   _TitreSectionFiche(tr('Activités')),
                   const SizedBox(height: 10),
-                  if (fiche == null || fiche.activites.isEmpty)
-                    Text(
-                      tr('Aucune activité pour cet établissement.'),
-                      style: TextStyle(
-                          fontSize: 14, color: CouleursTheme.doux(context)),
-                    )
-                  else
+                  if (fiche != null && fiche.activites.isNotEmpty)
                     for (final activite in fiche.activites)
                       _LigneFiche(
                         titre: activite.titre,
@@ -597,13 +585,7 @@ class _PageFicheEtablissementState extends State<PageFicheEtablissement> {
                   const SizedBox(height: 24),
                   _TitreSectionFiche(tr('Enseignement du jour')),
                   const SizedBox(height: 10),
-                  if (widget.service.enseignementDuJour == null)
-                    Text(
-                      tr("Aucun enseignement aujourd'hui."),
-                      style: TextStyle(
-                          fontSize: 14, color: CouleursTheme.doux(context)),
-                    )
-                  else
+                  if (widget.service.enseignementDuJour != null)
                     _LigneFiche(
                       titre: (widget.service.enseignementDuJour!['titre'] ?? '')
                           .toString(),
@@ -631,14 +613,9 @@ class _PageFicheEtablissementState extends State<PageFicheEtablissement> {
                   const SizedBox(height: 24),
                   _TitreSectionFiche(tr('Responsables')),
                   const SizedBox(height: 10),
-                  if (fiche == null ||
-                      (fiche.bureau.isEmpty && fiche.nominations.isEmpty))
-                    Text(
-                      tr('Aucun responsable pour cet établissement.'),
-                      style: TextStyle(
-                          fontSize: 14, color: CouleursTheme.doux(context)),
-                    )
-                  else ...[
+                  if (fiche != null &&
+                      (fiche.bureau.isNotEmpty ||
+                          fiche.nominations.isNotEmpty)) ...[
                     for (final m in fiche.bureau)
                       _LigneFiche(
                         titre: (m['nom'] ?? '').toString(),
@@ -661,13 +638,7 @@ class _PageFicheEtablissementState extends State<PageFicheEtablissement> {
                   const SizedBox(height: 24),
                   _TitreSectionFiche(tr('Mes attestations')),
                   const SizedBox(height: 10),
-                  if (fiche == null || fiche.mesAttestations.isEmpty)
-                    Text(
-                      tr('Aucune attestation.'),
-                      style: TextStyle(
-                          fontSize: 14, color: CouleursTheme.doux(context)),
-                    )
-                  else
+                  if (fiche != null && fiche.mesAttestations.isNotEmpty)
                     for (final a in fiche.mesAttestations)
                       _LigneFiche(
                         titre: a.type,
@@ -769,6 +740,7 @@ class _LigneFiche extends StatelessWidget {
       color: CouleursTheme.carte(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: CouleursTheme.ligne(context)),
       ),
       child: ListTile(
         title: Text(

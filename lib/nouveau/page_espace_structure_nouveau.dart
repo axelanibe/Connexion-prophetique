@@ -29,7 +29,7 @@ abstract final class PaletteEspaceStructure {
   static const bronze = Color(0xFF755A14);
   static const or = Color(0xFFE2C044);
   static const creme = Color(0xFFFAF5E6);
-  static const fond = Color(0xFFF4F6F9);
+  static const fond = Color(0xFFFFFFFF);
   static const ligne = Color(0xFFE2E8F0);
   static const encre = Color(0xFF1E293B);
   static const doux = Color(0xFF64748B);

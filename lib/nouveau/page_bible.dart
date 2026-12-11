@@ -27,6 +27,7 @@ import '../bible.dart';
 import '../dictionary.dart';
 import '../i18n.dart';
 import '../littre.dart';
+import '../notes_bible.dart';
 import '../parcours_bible.dart';
 import 'audio_bible.dart';
 import 'donnees_enoch.dart';
@@ -47,6 +48,7 @@ enum _Vue {
   recherche,
   dictionnaire,
   favoris,
+  notes,
   plan,
   reglages,
   personnages,
@@ -58,11 +60,16 @@ class PageBibleNouvelle extends StatefulWidget {
   const PageBibleNouvelle({
     super.key,
     this.service,
+    this.serviceNotes,
     this.lang = 'fr',
     this.livreInitial,
     this.chapitreInitial,
   });
   final ServiceBible? service;
+
+  /// Notes personnelles sur le compte, lot 5. Injectable
+  /// pour les tests, réel par défaut.
+  final ServiceNotesBible? serviceNotes;
   final String lang;
 
   /// Ouverture directe d'un chapitre, depuis la Prière du
@@ -85,6 +92,13 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   List<BibleBook> _livres = const [];
   List<BibleHit> _resultats = const [];
   List<BibleVerseRef> _favoris = const [];
+  // Notes personnelles sur le compte, lot 5, 11 déc. 2026 :
+  // privées, tous appareils, repère doré sur le verset noté.
+  late final ServiceNotesBible _notesSvc;
+  List<NoteBible> _notes = const [];
+  bool _notesEnCours = false;
+  bool _notesErreur = false;
+  final _rechercheNotesCtrl = TextEditingController();
   Set<int> _joursLus = {};
   Set<int> _surlignes = {};
   bool _favoriSelectionne = false;
@@ -158,7 +172,9 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   void initState() {
     super.initState();
     _service = widget.service ?? ServiceBibleReel();
+    _notesSvc = widget.serviceNotes ?? ServiceNotesBibleReel();
     _charger();
+    _chargerNotes();
     _chargerVersion();
     _chargerTaille();
     _chargerSus();
@@ -308,6 +324,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
     _dictCtrl.dispose();
     _recherchePersoCtrl.dispose();
     _rechercheVersetCtrl.dispose();
+    _rechercheNotesCtrl.dispose();
     _sujetScrollCtrl.dispose();
     _lectureScrollCtrl.dispose();
     _svc.arreterAudio();
@@ -1021,6 +1038,287 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
     if (mounted) setState(() => _favoris = liste);
   }
 
+  /// Charge mes notes depuis le compte. Silencieux hors
+  /// connexion, l'écran Mes notes dit alors quoi faire.
+  /// Un échec réseau garde la liste déjà affichée.
+  Future<void> _chargerNotes() async {
+    if (!_notesSvc.connecte || _notesEnCours) return;
+    setState(() {
+      _notesEnCours = true;
+      _notesErreur = false;
+    });
+    try {
+      final notes = await _notesSvc.mesNotes();
+      if (mounted) setState(() => _notes = notes);
+    } catch (_) {
+      if (mounted) setState(() => _notesErreur = true);
+    } finally {
+      if (mounted) setState(() => _notesEnCours = false);
+    }
+  }
+
+  /// Ma note pour ce verset et cette langue, si elle existe.
+  NoteBible? _notePour(int livre, int chapitre, int verset, String langue) {
+    for (final note in _notes) {
+      if (note.livre == livre &&
+          note.chapitre == chapitre &&
+          note.verset == verset &&
+          note.langue == langue) {
+        return note;
+      }
+    }
+    return null;
+  }
+
+  /// Versets notés du chapitre en lecture, repère doré.
+  Set<int> get _versetsNotes {
+    if (_enoch || _livre == null || _chapitre == null) return const {};
+    return {
+      for (final note in _notes)
+        if (note.livre == _livre &&
+            note.chapitre == _chapitre &&
+            note.langue == _lang)
+          note.verset,
+    };
+  }
+
+  void _messageNotes(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// Feuille de note, maquette validée : verset cité exact
+  /// selon la langue, mention notes privées, enregistrer,
+  /// supprimer avec confirmation quand la note existe.
+  /// L'ancienne note locale préremplit la feuille, puis
+  /// part sur le compte à l'enregistrement, sans perte.
+  Future<void> _ouvrirFeuilleNote({
+    required int livre,
+    required int chapitre,
+    required int verset,
+    required String langue,
+  }) async {
+    if (!_notesSvc.connecte) {
+      _messageNotes(tr(
+          'Connectez-vous pour ajouter une note. Vos notes sont privées, sur votre compte.'));
+      return;
+    }
+    final existante = _notePour(livre, chapitre, verset, langue);
+    final ref = BibleVerseRef(livre, chapitre, verset,
+        _svc.texteVerset(langue, livre, chapitre, verset) ?? '');
+    var initiale = existante?.texte ?? '';
+    if (existante == null) {
+      initiale = await _svc.note(langue, ref) ?? '';
+    }
+    if (!mounted) return;
+    final ctrl = TextEditingController(text: initiale);
+    final reference = '${_svc.nomLivre(langue, livre)} $chapitre:$verset';
+    final version =
+        langue == 'en' ? 'King James Version' : 'Version Louis Segond 1910';
+    var enCours = false;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: CouleursTheme.carte(context),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+                16, 16, 16, 16 + MediaQuery.viewInsetsOf(ctx).bottom),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  existante == null
+                      ? tr('Ajouter une note')
+                      : tr('Ma note'),
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: CouleursTheme.encre(ctx),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text('$reference · $version',
+                    style: TextStyle(color: CouleursTheme.doux(ctx))),
+                if (ref.text.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: PaletteNouvelle.or.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                          color: PaletteNouvelle.or.withValues(alpha: 0.5)),
+                    ),
+                    child: Text(
+                      ref.text,
+                      style: TextStyle(
+                        fontStyle: FontStyle.italic,
+                        color: CouleursTheme.encre(ctx),
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Icon(LucideIcons.lock,
+                        size: 16, color: CouleursTheme.orIcone(ctx)),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        tr('Vos notes sont privées. Vous seul pouvez les voir, sur tous vos appareils.'),
+                        style: TextStyle(
+                            fontSize: 13, color: CouleursTheme.doux(ctx)),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: ctrl,
+                  maxLines: 5,
+                  maxLength: longueurMaxNoteBible,
+                  style: TextStyle(color: CouleursTheme.encre(ctx)),
+                  decoration: InputDecoration(
+                    hintText: tr('Écrire une note…'),
+                    border: const OutlineInputBorder(),
+                    filled: true,
+                    fillColor: CouleursTheme.fond(ctx),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    if (existante != null)
+                      TextButton.icon(
+                        onPressed: enCours
+                            ? null
+                            : () async {
+                                final confirme =
+                                    await _confirmerSuppressionNote(ctx);
+                                if (!confirme || !ctx.mounted) return;
+                                setSheetState(() => enCours = true);
+                                try {
+                                  await _notesSvc.supprimer(existante.id);
+                                  if (!mounted) return;
+                                  setState(() => _notes = [
+                                        for (final n in _notes)
+                                          if (n.id != existante.id) n,
+                                      ]);
+                                  if (ctx.mounted) Navigator.pop(ctx);
+                                  _messageNotes(tr('Note supprimée.'));
+                                } catch (_) {
+                                  if (ctx.mounted) {
+                                    setSheetState(() => enCours = false);
+                                  }
+                                  _messageNotes(tr(
+                                      'Suppression impossible, vérifiez votre connexion.'));
+                                }
+                              },
+                        icon: const Icon(LucideIcons.trash2),
+                        label: Text(tr('Supprimer')),
+                      ),
+                    const Spacer(),
+                    TextButton(
+                      onPressed:
+                          enCours ? null : () => Navigator.pop(ctx),
+                      child: Text(tr('Annuler')),
+                    ),
+                    FilledButton(
+                      onPressed: enCours
+                          ? null
+                          : () async {
+                              final texte = ctrl.text.trim();
+                              if (texte.isEmpty) {
+                                _messageNotes(
+                                    tr('Écrivez votre note avant d’enregistrer.'));
+                                return;
+                              }
+                              setSheetState(() => enCours = true);
+                              try {
+                                final note = await _notesSvc.enregistrer(
+                                  livre: livre,
+                                  chapitre: chapitre,
+                                  verset: verset,
+                                  langue: langue,
+                                  texte: texte,
+                                );
+                                // L'ancienne note locale a rejoint
+                                // le compte, elle ne reste pas en
+                                // double sur cet appareil.
+                                await _svc.enregistrerNote(langue, ref, '');
+                                if (!mounted) return;
+                                setState(() => _notes = [
+                                      note,
+                                      for (final n in _notes)
+                                        if (n.id != note.id) n,
+                                    ]);
+                                if (ctx.mounted) Navigator.pop(ctx);
+                                _messageNotes(tr('Votre note est enregistrée.'));
+                              } catch (_) {
+                                if (ctx.mounted) {
+                                  setSheetState(() => enCours = false);
+                                }
+                                _messageNotes(tr(
+                                    'Enregistrement impossible, vérifiez votre connexion.'));
+                              }
+                            },
+                      child: Text(tr('Enregistrer')),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    // Libération différée : la feuille se ferme en animation
+    // après la fin du futur, le champ vit encore un instant.
+    unawaited(Future<void>.delayed(
+        const Duration(milliseconds: 500), ctrl.dispose));
+  }
+
+  /// Confirmation avant suppression définitive d'une note.
+  Future<bool> _confirmerSuppressionNote(BuildContext ctx) async {
+    final choix = await showDialog<bool>(
+      context: ctx,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(tr('Supprimer cette note ?')),
+        content: Text(tr(
+            'La note sera supprimée de votre compte, sur tous vos appareils.')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: Text(tr('Annuler')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            child: Text(tr('Supprimer')),
+          ),
+        ],
+      ),
+    );
+    return choix ?? false;
+  }
+
+  /// Toucher une note rouvre son verset, dans sa langue.
+  Future<void> _ouvrirNote(NoteBible note) async {
+    if (note.langue != _lang) {
+      setState(() => _version = note.langue);
+      await _charger();
+      if (!mounted) return;
+    }
+    _ouvrirLecture(note.livre, note.chapitre);
+    await _selectionnerVerset(note.verset);
+  }
+
   Future<void> _chargerPlan() async {
     final lus = await _svc.joursLusPlan();
     if (mounted) setState(() => _joursLus = lus);
@@ -1035,6 +1333,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
       _Vue.recherche => _recherche(),
       _Vue.dictionnaire => _dictionnaire(),
       _Vue.favoris => _favorisVue(),
+      _Vue.notes => _notesVue(),
       _Vue.plan => _plan(),
       _Vue.reglages => _reglages(),
       _Vue.personnages => _personnages(),
@@ -1140,7 +1439,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
             crossAxisSpacing: Grille.tuile,
             mainAxisExtent: Grille.hauteurTuileLigne,
           ),
-          itemCount: 8,
+          itemCount: 9,
           itemBuilder: (context, index) => switch (index) {
             0 => _tuileGrille(LucideIcons.search, tr('Recherche'), _Vue.recherche,
                   onOuvrir: null),
@@ -1162,11 +1461,15 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                   _Vue.versets,
                   pastille: tousVersetsMemoriser.length - _sus.length,
                   onOuvrir: null),
-            _ => _tuileGrille(
+            7 => _tuileGrille(
                   LucideIcons.listOrdered, tr('Chapitres'), _Vue.chapitres,
                   onOuvrir: () {
                 if (_reprise != null) _livre = _reprise!.book;
               }),
+            _ => _tuileGrille(
+                  LucideIcons.stickyNote, tr('Mes notes'), _Vue.notes,
+                  pastille: _notes.length,
+                  onOuvrir: () => _chargerNotes()),
           },
         ),
       ],
@@ -1936,6 +2239,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
               final numero = i + 1;
               final selectionne = _versetSelectionne == numero;
               final surligne = _surlignes.contains(numero);
+              final note = _versetsNotes.contains(numero);
               return GestureDetector(
                 key: ValueKey('verset_$numero'),
                 onTap: _enoch ? null : () => _selectionnerVerset(numero),
@@ -1964,6 +2268,20 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                             color: CouleursTheme.orTexte(context),
                           ),
                         ),
+                        // Repère doré du verset noté, lot 5.
+                        if (note)
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: Padding(
+                              padding: const EdgeInsets.only(right: 4),
+                              child: Icon(
+                                LucideIcons.stickyNote,
+                                key: ValueKey('repere_note_$numero'),
+                                size: 14,
+                                color: CouleursTheme.orIcone(context),
+                              ),
+                            ),
+                          ),
                         ..._spansMot(versets[i]),
                       ],
                     ),
@@ -2014,12 +2332,17 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                   await _svc.basculerSurlignage(_lang, ref);
                   await _chargerSurlignes();
                 }),
-                _actionVerset(Icons.note_outlined, tr('Note'), () {
-                  _demanderTexte(
-                    titre: tr('Note'),
-                    indication: tr('Écrire une note…'),
-                    valeurInitiale: _svc.note(_lang, ref),
-                    enregistrer: (v) => _svc.enregistrerNote(_lang, ref, v),
+                _actionVerset(
+                    Icons.note_outlined,
+                    _notePour(ref.book, ref.chapter, ref.verse, _lang) ==
+                            null
+                        ? tr('Ajouter une note')
+                        : tr('Ma note'), () {
+                  _ouvrirFeuilleNote(
+                    livre: ref.book,
+                    chapitre: ref.chapter,
+                    verset: ref.verse,
+                    langue: _lang,
                   );
                 }),
                 _actionVerset(Icons.label_outlined, tr('Étiquette'), () {
@@ -2891,6 +3214,180 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                   },
                 ),
         ),
+      ],
+    );
+  }
+
+  /// Mes notes, lot 5, maquette validée : recherche, toucher
+  /// une note rouvre son verset, modifier et supprimer avec
+  /// confirmation, mention notes privées.
+  Widget _notesVue() {
+    final affichees = filtrerNotesBible(
+      _notes,
+      _rechercheNotesCtrl.text,
+      (note) => _svc.nomLivre(note.langue, note.livre),
+    );
+    return Column(
+      children: [
+        _entete(titre: tr('Mes notes'), onRetour: _retourAccueil),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Row(
+            children: [
+              Icon(LucideIcons.lock,
+                  size: 16, color: CouleursTheme.orIcone(context)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  tr('Vos notes sont privées. Vous seul pouvez les voir, sur tous vos appareils.'),
+                  style: TextStyle(
+                      fontSize: 13, color: CouleursTheme.doux(context)),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (!_notesSvc.connecte)
+          Expanded(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  tr('Connectez-vous pour retrouver vos notes privées sur tous vos appareils.'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: CouleursTheme.encre(context)),
+                ),
+              ),
+            ),
+          )
+        else ...[
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: TextField(
+              controller: _rechercheNotesCtrl,
+              style: TextStyle(color: CouleursTheme.encre(context)),
+              decoration: InputDecoration(
+                hintText: tr('Rechercher dans mes notes…'),
+                prefixIcon: const Icon(LucideIcons.search),
+                border: const OutlineInputBorder(),
+                filled: true,
+                fillColor: CouleursTheme.carte(context),
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+          Expanded(
+            child: _notesEnCours && _notes.isEmpty
+                ? const Center(child: CircularProgressIndicator())
+                : _notesErreur && _notes.isEmpty
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              tr('Notes inaccessibles, vérifiez votre connexion.'),
+                              style: TextStyle(
+                                  color: CouleursTheme.encre(context)),
+                            ),
+                            const SizedBox(height: 12),
+                            OutlinedButton(
+                              onPressed: _chargerNotes,
+                              child: Text(tr('Réessayer')),
+                            ),
+                          ],
+                        ),
+                      )
+                    : affichees.isEmpty
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Text(
+                                _notes.isEmpty
+                                    ? tr('Aucune note pour l’instant. Touchez un verset, puis Ajouter une note.')
+                                    : tr('Aucune note ne correspond à cette recherche.'),
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                    color: CouleursTheme.encre(context)),
+                              ),
+                            ),
+                          )
+                        : ListView.builder(
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 16),
+                            itemCount: affichees.length,
+                            itemBuilder: (context, i) {
+                              final note = affichees[i];
+                              final reference =
+                                  '${_svc.nomLivre(note.langue, note.livre)} ${note.chapitre}:${note.verset}';
+                              return Card(
+                                color: CouleursTheme.carte(context),
+                                child: ListTile(
+                                  leading: Icon(LucideIcons.stickyNote,
+                                      color:
+                                          CouleursTheme.orIcone(context)),
+                                  title: Text(
+                                    reference,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w700),
+                                  ),
+                                  subtitle: Text(
+                                    note.texte,
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        color:
+                                            CouleursTheme.encre(context)),
+                                  ),
+                                  trailing: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        icon: Icon(LucideIcons.pencil,
+                                            color: CouleursTheme.encre(
+                                                context)),
+                                        tooltip: tr('Modifier'),
+                                        onPressed: () => _ouvrirFeuilleNote(
+                                          livre: note.livre,
+                                          chapitre: note.chapitre,
+                                          verset: note.verset,
+                                          langue: note.langue,
+                                        ),
+                                      ),
+                                      IconButton(
+                                        icon: Icon(LucideIcons.trash2,
+                                            color: CouleursTheme.encre(
+                                                context)),
+                                        tooltip: tr('Supprimer'),
+                                        onPressed: () async {
+                                          final confirme =
+                                              await _confirmerSuppressionNote(
+                                                  context);
+                                          if (!confirme || !mounted) return;
+                                          try {
+                                            await _notesSvc
+                                                .supprimer(note.id);
+                                            if (!mounted) return;
+                                            setState(() => _notes = [
+                                                  for (final n in _notes)
+                                                    if (n.id != note.id) n,
+                                                ]);
+                                            _messageNotes(
+                                                tr('Note supprimée.'));
+                                          } catch (_) {
+                                            _messageNotes(tr(
+                                                'Suppression impossible, vérifiez votre connexion.'));
+                                          }
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                  onTap: () => _ouvrirNote(note),
+                                ),
+                              );
+                            },
+                          ),
+          ),
+        ],
       ],
     );
   }

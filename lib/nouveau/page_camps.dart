@@ -4,7 +4,16 @@
 // téléchargement, sans passer par la Galerie. L'inscription
 // passe par POST /evenements/:id/inscription ; pour un camp
 // payant, le pass reste masqué tant que la totalité n'est
-// pas payée, et la page propose alors le versement suivant.
+// pas validée, et la page propose alors le versement suivant.
+// Lot 6, 11 déc. 2026 : la carte d'un camp ou d'une retraite
+// ouvre le détail, dates, lieu, tarif, onglets Détail et
+// Programme. Le bouton S'inscrire ouvre directement le
+// formulaire, sans intermédiaire. Le programme est le
+// tableau par jour du chronogramme, visible par le campeur
+// inscrit et son parent, garde serveur inchangée. Une
+// inscription pour plusieurs personnes se paie en six
+// échéances du plan, aucun paiement en une fois, aucun
+// montant montré payé sans validation du serveur.
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -34,6 +43,8 @@ class PageCamps extends StatefulWidget {
     this.campsEstAdmin = false,
     this.onModifierCamp,
     this.onGererProgramme,
+    this.chargerProgramme,
+    this.chargerPlan,
   });
 
   /// Camps et retraites de l'accueil, avec leurs identifiants
@@ -63,6 +74,13 @@ class PageCamps extends StatefulWidget {
   /// nulle part, le bouton manquait dans le détail.
   final ValueChanged<ActiviteAVenir>? onGererProgramme;
 
+  /// Chargements injectables pour les tests. Par défaut,
+  /// lecture serveur du programme et du plan en échéances.
+  final Future<Map<String, dynamic>> Function(String evenementId)?
+      chargerProgramme;
+  final Future<Map<String, dynamic>> Function(String evenementId)?
+      chargerPlan;
+
   @override
   State<PageCamps> createState() => _PageCampsState();
 }
@@ -71,6 +89,7 @@ class _PageCampsState extends State<PageCamps> {
   ActiviteAVenir? _selection;
   var _charge = false;
   var _occupe = false;
+  var _versionDetail = 0;
 
   /// Ouverture directe d'un événement, à l'arrivée comme
   /// quand l'identifiant change alors que la page est déjà
@@ -120,13 +139,18 @@ class _PageCampsState extends State<PageCamps> {
     );
   }
 
-  /// Inscription au camp, 9 points, point 5 : le bouton
-  /// ouvre le formulaire en 3 étapes au lieu du POST
-  /// direct. Offrir ce camp reste un dialogue à part.
-  Future<void> _sinscrire(ActiviteAVenir activite) async {
+  /// Inscription au camp ou à la retraite, lot 6 : le bouton
+  /// S'inscrire ouvre directement le formulaire en 3 étapes,
+  /// sans passer par le détail. Offrir ce camp ouvre le même
+  /// formulaire à deux personnes, soi plus un bénéficiaire.
+  /// Membre connecté requis, le serveur le vérifie aussi.
+  Future<void> _sinscrire(
+    ActiviteAVenir activite, {
+    int nombrePersonnesInitial = 1,
+  }) async {
     if (_occupe) return;
     if (!api.isConnected) {
-      _dire(tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez.'));
+      _dire(tr('Connectez-vous comme membre pour vous inscrire.'));
       return;
     }
     if (activite.evenementId.isEmpty) {
@@ -137,13 +161,14 @@ class _PageCampsState extends State<PageCamps> {
       MaterialPageRoute(
         builder: (_) => PageInscriptionCamp(
           activite: activite,
+          nombrePersonnesInitial: nombrePersonnesInitial,
           onInscrit: () => widget.service.chargerGalerie(),
         ),
       ),
     );
     if (!mounted) return;
     await widget.service.chargerGalerie();
-    setState(() {});
+    setState(() => _versionDetail++);
   }
 
   /// Paiement d'un versement de camp, même circuit que la
@@ -226,29 +251,64 @@ class _PageCampsState extends State<PageCamps> {
     }
   }
 
-  /// Paiement du camp en une fois, 8 déc. 2026 : le solde
-  /// complet, tarif moins montant déjà payé, par
-  /// POST /paiements/camp/total. Même circuit que le
-  /// versement : moyens du serveur, prestataire, puis page
-  /// de vérification. Une demande en attente pour le solde
-  /// est renvoyée telle quelle par le serveur, sans doublon.
-  Future<void> _payerTotalCamp(
-    ActiviteAVenir activite,
-    InscriptionBadge inscription,
-  ) async {
+  /// Payer une demande déjà créée par le serveur, moyen déjà
+  /// choisi : prestataire, puis page de vérification. La
+  /// demande reste en attente tant que le serveur n'a pas
+  /// confirmé, aucun montant n'est montré payé avant.
+  Future<void> _payerDemande({
+    required String reference,
+    required int montant,
+    required String moyen,
+  }) async {
+    final paye = await api.payerPaiement(reference, moyen);
+    final url = (paye['url'] ?? '').toString();
+    if (url.isNotEmpty) {
+      final ok = await ouvrirUrlPaiement(url);
+      if (!ok && mounted) {
+        _dire(
+            tr('Impossible d’ouvrir la page de paiement. Vérifiez votre connexion.'));
+      }
+    } else if (moyen == 'mtn' && mounted) {
+      _dire(tr('Validez le paiement sur votre téléphone MTN MoMo.'));
+    }
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PageVerificationPaiement(
+          reference: reference,
+          montant: montant,
+          moyen: moyen,
+        ),
+      ),
+    );
+  }
+
+  /// Échéance du plan pour plusieurs personnes, lot 6 : le
+  /// serveur crée ou reprend les demandes de la prochaine
+  /// échéance, une par personne, montants calculés par lui.
+  /// Le moyen est choisi une fois pour le total de
+  /// l'échéance, puis chaque demande suit le circuit
+  /// existant, prestataire et vérification. Un arrêt en
+  /// cours de route laisse les demandes en attente, le
+  /// prochain appel les reprend sans doublon.
+  Future<void> _payerEcheancePlan(ActiviteAVenir activite) async {
     if (_occupe) return;
     if (!api.isConnected) {
-      _dire(tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez.'));
+      _dire(tr('Connectez-vous comme membre pour payer une échéance.'));
       return;
     }
     setState(() => _occupe = true);
-    var montant = inscription.tarifFcfa - inscription.montantPaye;
     try {
-      final cree = await api.createPaiementTotalCamp(activite.evenementId);
-      final reference = (cree['reference'] ?? '').toString();
-      final m = cree['montant_fcfa'];
-      if (m is num) montant = m.toInt();
-      if (reference.isEmpty || montant <= 0) {
+      final cree = await api.createEcheancePlanCamp(activite.evenementId);
+      final numero = (cree['echeance_numero'] as num?)?.toInt() ?? 0;
+      final demandes = <Map<String, dynamic>>[
+        if (cree['paiements'] is List)
+          for (final p in cree['paiements'] as List)
+            if (p is Map<String, dynamic>) p,
+      ];
+      final montantTotal =
+          (cree['montant_total'] as num?)?.toInt() ?? 0;
+      if (demandes.isEmpty || montantTotal <= 0) {
         if (mounted) {
           setState(() => _occupe = false);
           _dire(tr('Paiement impossible pour le moment. Réessaie plus tard.'));
@@ -259,181 +319,42 @@ class _PageCampsState extends State<PageCamps> {
         context,
         nomMembre: widget.service.membre?.name ?? '',
         titreProduit: activite.titre,
-        sousTitre: tr('Payer la totalité en une fois'),
-        montantFcfa: montant,
+        sousTitre:
+            '${tr('Échéance')} n°$numero ${tr('sur 6')} · ${demandes.length} ${tr('demande(s), une par personne')}',
+        montantFcfa: montantTotal,
         moyens: null,
       );
       if (method == null) {
-        if (mounted) setState(() => _occupe = false);
-        return;
-      }
-      final paye = await api.payerPaiement(reference, method);
-      final url = (paye['url'] ?? '').toString();
-      if (url.isNotEmpty) {
-        final ok = await ouvrirUrlPaiement(url);
-        if (!ok && mounted) {
-          _dire(
-              tr('Impossible d’ouvrir la page de paiement. Vérifiez votre connexion.'));
-        }
-      } else if (method == 'mtn' && mounted) {
-        _dire(tr('Validez le paiement sur votre téléphone MTN MoMo.'));
-      }
-      if (!mounted) return;
-      setState(() => _occupe = false);
-      await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => PageVerificationPaiement(
-            reference: reference,
-            montant: montant,
-            moyen: method,
-          ),
-        ),
-      );
-      await widget.service.chargerGalerie();
-      if (mounted) setState(() {});
-    } catch (_) {
-      if (mounted) {
-        setState(() => _occupe = false);
-        _dire(tr('Paiement impossible pour le moment. Réessaie plus tard.'));
-      }
-    }
-  }
-
-  /// Don de camp, 31 oct. 2026 : formulaire nom, numéro ou
-  /// e-mail, message facultatif. Le serveur résout le
-  /// bénéficiaire et renvoie le montant exact, puis le paiement
-  /// suit le même circuit que le versement.
-  Future<void> _offrirCamp(ActiviteAVenir activite) async {
-    if (_occupe) return;
-    if (!api.isConnected) {
-      _dire(tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez.'));
-      return;
-    }
-    final nomCtrl = TextEditingController();
-    final contactCtrl = TextEditingController();
-    final messageCtrl = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(tr('Offrir ce camp')),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Tarif : ${fcfa(activite.tarifFcfa)}',
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 8),
-              Text(tr('Si la personne est déjà inscrite, le don couvre son reste à payer.'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: nomCtrl,
-                decoration: InputDecoration(
-                  labelText: tr('Nom du bénéficiaire'),
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: contactCtrl,
-                keyboardType: TextInputType.phone,
-                decoration: InputDecoration(
-                  labelText: tr('Numéro ou e-mail du bénéficiaire'),
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: messageCtrl,
-                maxLines: 3,
-                decoration: InputDecoration(
-                  labelText: tr('Message pour le bénéficiaire (facultatif)'),
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(tr('Le bénéficiaire recevra son pass dès que la structure aura validé votre paiement.'),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(tr('Annuler')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(tr('Continuer vers le paiement')),
-          ),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
-    final nom = nomCtrl.text.trim();
-    final contact = contactCtrl.text.trim();
-    if (nom.length < 2 || contact.length < 6) {
-      _dire(tr('Indiquez le nom et le numéro ou l’e-mail du bénéficiaire.'));
-      return;
-    }
-    setState(() => _occupe = true);
-    try {
-      final cree = await api.createDonCamp(
-        activite.evenementId,
-        nom,
-        contact,
-        messageCtrl.text.trim(),
-      );
-      final reference = (cree['reference'] ?? '').toString();
-      final m = cree['montant_fcfa'];
-      final montant = m is num ? m.toInt() : activite.tarifFcfa;
-      if (reference.isEmpty || montant <= 0) {
         if (mounted) {
           setState(() => _occupe = false);
-          _dire(tr('Don impossible pour le moment. Réessaie plus tard.'));
+          _dire(tr('Demandes en attente gardées. Reprenez cette échéance quand vous voulez, sans doublon.'));
         }
         return;
       }
-      final method = await choisirMoyenPaiementFeuille(
-        context,
-        nomMembre: widget.service.membre?.name ?? '',
-        titreProduit: activite.titre,
-        sousTitre: tr('Offrir ce camp'),
-        montantFcfa: montant,
-        moyens: null,
-      );
-      if (method == null) {
-        if (mounted) setState(() => _occupe = false);
-        return;
+      for (final demande in demandes) {
+        if (!mounted) return;
+        final reference = (demande['reference'] ?? '').toString();
+        final montant = (demande['montant_fcfa'] as num?)?.toInt() ?? 0;
+        if (reference.isEmpty || montant <= 0) continue;
+        final beneficiaire = (demande['beneficiaire_nom'] ?? '').toString();
+        _dire(
+          beneficiaire.isEmpty
+              ? '${tr('Échéance')} n°$numero, ${tr('pour vous')} : ${fcfa(montant)}'
+              : '${tr('Échéance')} n°$numero, ${tr('pour')} $beneficiaire : ${fcfa(montant)}',
+        );
+        await _payerDemande(
+          reference: reference,
+          montant: montant,
+          moyen: method,
+        );
       }
-      final paye = await api.payerPaiement(reference, method);
-      final url = (paye['url'] ?? '').toString();
-      if (url.isNotEmpty) {
-        final ouvert = await ouvrirUrlPaiement(url);
-        if (!ouvert && mounted) {
-          _dire(
-            tr('Impossible d’ouvrir la page de paiement. Vérifiez votre connexion.'),
-          );
-        }
-      } else if (method == 'mtn' && mounted) {
-        _dire(tr('Validez le paiement sur votre téléphone MTN MoMo.'));
-      }
-      if (!mounted) return;
-      setState(() => _occupe = false);
-      await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => PageVerificationPaiement(
-            reference: reference,
-            montant: montant,
-            moyen: method,
-          ),
-        ),
-      );
       await widget.service.chargerGalerie();
-      if (mounted) setState(() {});
+      if (mounted) {
+        setState(() {
+          _occupe = false;
+          _versionDetail++;
+        });
+      }
     } on ApiException catch (e) {
       if (mounted) {
         setState(() => _occupe = false);
@@ -442,7 +363,7 @@ class _PageCampsState extends State<PageCamps> {
     } catch (_) {
       if (mounted) {
         setState(() => _occupe = false);
-        _dire(tr('Serveur injoignable. Don non enregistré.'));
+        _dire(tr('Paiement impossible pour le moment. Réessaie plus tard.'));
       }
     }
   }
@@ -461,17 +382,12 @@ class _PageCampsState extends State<PageCamps> {
         onSinscrire: () => _sinscrire(selection),
         onPayerVersement: (inscription) =>
             _payerVersement(selection, inscription),
-        onPayerTotal: (inscription) =>
-            _payerTotalCamp(selection, inscription),
-        onOffrir: () => _offrirCamp(selection),
-        onVoirProgramme: () => Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => PageChronogrammeLecture(
-              evenementId: selection.evenementId,
-              titre: selection.titre,
-            ),
-          ),
-        ),
+        onPayerEcheance: () => _payerEcheancePlan(selection),
+        onOffrir: () =>
+            _sinscrire(selection, nombrePersonnesInitial: 2),
+        chargerProgramme: widget.chargerProgramme,
+        chargerPlan: widget.chargerPlan,
+        versionDetail: _versionDetail,
         estAdmin: widget.campsEstAdmin,
         onGererProgramme: widget.onGererProgramme,
       );
@@ -522,6 +438,7 @@ class _PageCampsState extends State<PageCamps> {
             _CarteCamp(
               activite: camp,
               onTap: () => setState(() => _selection = camp),
+              onSinscrire: () => _sinscrire(camp),
               estAdmin: widget.campsEstAdmin,
               onModifierCamp: widget.onModifierCamp,
             ),
@@ -535,6 +452,7 @@ class _PageCampsState extends State<PageCamps> {
               _CarteRetraite(
                 activite: retraites[i],
                 onTap: () => setState(() => _selection = retraites[i]),
+                onSinscrire: () => _sinscrire(retraites[i]),
               ),
             ],
           ],
@@ -576,17 +494,21 @@ class _TitreSection extends StatelessWidget {
   }
 }
 
-/// Carte d'un camp, maquette : nom, dates et lieu, bouton
-/// « S'inscrire » en or. Le toucher ouvre le détail.
+/// Carte d'un camp, maquette : nom, dates, lieu et tarif,
+/// bouton « S'inscrire » en or. Lot 6 : le toucher de la
+/// carte ouvre le détail, le bouton ouvre directement le
+/// formulaire d'inscription, sans intermédiaire.
 class _CarteCamp extends StatelessWidget {
   const _CarteCamp({
     required this.activite,
     this.onTap,
+    this.onSinscrire,
     this.estAdmin = false,
     this.onModifierCamp,
   });
   final ActiviteAVenir activite;
   final VoidCallback? onTap;
+  final VoidCallback? onSinscrire;
 
   /// Crayon de modification, administrateurs seulement.
   final bool estAdmin;
@@ -646,11 +568,22 @@ class _CarteCamp extends StatelessWidget {
               _ligneDatesLieu(activite),
               style: TextStyle(color: CouleursTheme.doux(context), fontSize: 14),
             ),
+            if (activite.tarifFcfa > 0) ...[
+              const SizedBox(height: 4),
+              Text(
+                '${tr('Tarif')} : ${fcfa(activite.tarifFcfa)}',
+                style: TextStyle(
+                  color: CouleursTheme.encre(context),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerRight,
               child: FilledButton.icon(
-                onPressed: onTap,
+                onPressed: onSinscrire,
                 style: FilledButton.styleFrom(
                   backgroundColor: PaletteNouvelle.or,
                   foregroundColor: PaletteNouvelle.bleuNuit,
@@ -667,10 +600,17 @@ class _CarteCamp extends StatelessWidget {
 }
 
 /// Carte d'une retraite, comme sur l'accueil : bleu nuit.
+/// Lot 6 : même chemin que le camp, carte vers le détail,
+/// bouton S'inscrire direct vers le formulaire.
 class _CarteRetraite extends StatelessWidget {
-  const _CarteRetraite({required this.activite, this.onTap});
+  const _CarteRetraite({
+    required this.activite,
+    this.onTap,
+    this.onSinscrire,
+  });
   final ActiviteAVenir activite;
   final VoidCallback? onTap;
+  final VoidCallback? onSinscrire;
 
   @override
   Widget build(BuildContext context) {
@@ -709,6 +649,30 @@ class _CarteRetraite extends StatelessWidget {
               _ligneDatesLieu(activite),
               style: const TextStyle(color: Colors.white70, fontSize: 14),
             ),
+            if (activite.tarifFcfa > 0) ...[
+              const SizedBox(height: 4),
+              Text(
+                '${tr('Tarif')} : ${fcfa(activite.tarifFcfa)}',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                onPressed: onSinscrire,
+                style: FilledButton.styleFrom(
+                  backgroundColor: PaletteNouvelle.or,
+                  foregroundColor: PaletteNouvelle.bleuNuit,
+                ),
+                icon: const Icon(LucideIcons.arrowRight, size: 16),
+                label: Text(tr('S’inscrire')),
+              ),
+            ),
           ],
         ),
       ),
@@ -718,7 +682,12 @@ class _CarteRetraite extends StatelessWidget {
 
 String _ligneDatesLieu(ActiviteAVenir a) {
   final debut = a.dateDebut;
-  final dates = debut == null ? tr('Dates à confirmer') : _dateCourte(debut);
+  final fin = a.dateFin;
+  final dates = debut == null
+      ? tr('Dates à confirmer')
+      : fin == null || fin == debut
+          ? _dateCourte(debut)
+          : '${_dateCourte(debut)} ${tr('au')} ${_dateCourte(fin)}';
   final lieu = a.lieu.isEmpty ? tr('Lieu à confirmer') : a.lieu;
   return '$dates · $lieu';
 }
@@ -741,11 +710,18 @@ String _dateCourte(DateTime d) {
   return '${d.day} ${mois[d.month - 1]} ${d.year}';
 }
 
-/// Détail d'un camp ou d'une retraite : dates, lieu,
-/// description, tarif, inscrits, et l'action selon l'état
-/// de l'inscription. Quand le paiement est complet, le badge
-/// du camp s'affiche ici, recto et verso, avec téléchargement.
-class _DetailCamp extends StatelessWidget {
+/// Détail d'un camp ou d'une retraite, lot 6, 11 déc. 2026 :
+/// dates, lieu, description, tarif, inscrits, puis deux
+/// onglets, Détail et Programme. Le programme est le tableau
+/// par jour du chronogramme, visible par le campeur inscrit
+/// et son parent, garde serveur. L'édition du programme par
+/// la structure reste le bouton Gérer le programme, inchangé.
+/// Quand le paiement est complet, le badge du camp s'affiche
+/// dans l'onglet Détail, recto et verso, avec téléchargement.
+/// Une inscription pour plusieurs personnes montre son plan,
+/// total, confirmé, reste et prochaine échéance, montants du
+/// serveur. Aucun montant en attente n'est montré payé.
+class _DetailCamp extends StatefulWidget {
   const _DetailCamp({
     required this.activite,
     required this.inscription,
@@ -755,9 +731,11 @@ class _DetailCamp extends StatelessWidget {
     this.onRetour,
     this.onSinscrire,
     this.onPayerVersement,
-    this.onPayerTotal,
+    this.onPayerEcheance,
     this.onOffrir,
-    this.onVoirProgramme,
+    this.chargerProgramme,
+    this.chargerPlan,
+    this.versionDetail = 0,
     this.estAdmin = false,
     this.onGererProgramme,
   });
@@ -769,28 +747,223 @@ class _DetailCamp extends StatelessWidget {
   final VoidCallback? onRetour;
   final VoidCallback? onSinscrire;
   final ValueChanged<InscriptionBadge>? onPayerVersement;
-  final ValueChanged<InscriptionBadge>? onPayerTotal;
+  final VoidCallback? onPayerEcheance;
   final VoidCallback? onOffrir;
-  final VoidCallback? onVoirProgramme;
+  final Future<Map<String, dynamic>> Function(String evenementId)?
+      chargerProgramme;
+  final Future<Map<String, dynamic>> Function(String evenementId)?
+      chargerPlan;
+  final int versionDetail;
   final bool estAdmin;
   final ValueChanged<ActiviteAVenir>? onGererProgramme;
 
   @override
+  State<_DetailCamp> createState() => _DetailCampState();
+}
+
+class _DetailCampState extends State<_DetailCamp> {
+  var _ongletProgramme = false;
+  var _programmeOuvert = false;
+  Map<String, dynamic>? _plan;
+  var _planCharge = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _chargerPlan();
+  }
+
+  @override
+  void didUpdateWidget(_DetailCamp ancien) {
+    super.didUpdateWidget(ancien);
+    if (ancien.activite.evenementId != widget.activite.evenementId ||
+        ancien.versionDetail != widget.versionDetail ||
+        (ancien.inscription == null && widget.inscription != null)) {
+      _chargerPlan();
+    }
+  }
+
+  Future<void> _chargerPlan() async {
+    if (widget.inscription == null ||
+        widget.activite.evenementId.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _plan = null;
+          _planCharge = true;
+        });
+      }
+      return;
+    }
+    try {
+      final charger = widget.chargerPlan ?? api.fetchPlanCamp;
+      final data = await charger(widget.activite.evenementId);
+      if (!mounted) return;
+      final plan = data['plan'];
+      setState(() {
+        _plan = plan is Map<String, dynamic> ? plan : null;
+        _planCharge = true;
+      });
+    } catch (_) {
+      // Hors ligne ou ancien serveur : le versement seul
+      // existant reste proposé, sans plan inventé.
+      if (mounted) {
+        setState(() {
+          _plan = null;
+          _planCharge = true;
+        });
+      }
+    }
+  }
+
+  int _entier(Map<String, dynamic> map, String cle) =>
+      (map[cle] as num?)?.toInt() ?? 0;
+
+  Widget _onglets(BuildContext context) {
+    Widget onglet(String libelle, bool actif, VoidCallback onTap) {
+      return Expanded(
+        child: FilledButton(
+          onPressed: onTap,
+          style: FilledButton.styleFrom(
+            backgroundColor: actif
+                ? PaletteNouvelle.or
+                : CouleursTheme.carte(context),
+            foregroundColor: actif
+                ? PaletteNouvelle.bleuNuit
+                : CouleursTheme.encre(context),
+            side: BorderSide(color: CouleursTheme.ligne(context)),
+          ),
+          child: Text(libelle),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        onglet(tr('Détail'), !_ongletProgramme, () {
+          setState(() => _ongletProgramme = false);
+        }),
+        const SizedBox(width: 8),
+        onglet(tr('Programme'), _ongletProgramme, () {
+          setState(() {
+            _ongletProgramme = true;
+            _programmeOuvert = true;
+          });
+        }),
+      ],
+    );
+  }
+
+  Widget _sectionPlan(BuildContext context) {
+    final plan = _plan!;
+    final prochaine = (plan['prochaine_echeance'] as num?)?.toInt();
+    final montantProchaine = _entier(plan, 'montant_prochaine_echeance');
+    final lignes = <Map<String, dynamic>>[
+      if (plan['lignes'] is List)
+        for (final l in plan['lignes'] as List)
+          if (l is Map<String, dynamic>) l,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _TitreSection(
+          '${tr('Plan pour')} ${_entier(plan, 'nombre_personnes')} ${tr('personnes')}',
+        ),
+        const SizedBox(height: 12),
+        Card(
+          color: CouleursTheme.carte(context),
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${tr('Total du plan')} : ${fcfa(_entier(plan, 'total_fcfa'))}',
+                  style: TextStyle(
+                    color: CouleursTheme.encre(context),
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${tr('Confirmé')} : ${fcfa(_entier(plan, 'paye_confirme_fcfa'))}'
+                  ' · ${tr('Reste à valider')} : ${fcfa(_entier(plan, 'reste_fcfa'))}',
+                  style: TextStyle(color: CouleursTheme.doux(context)),
+                ),
+                for (final ligne in lignes) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    '${(ligne['nom'] ?? '').toString()}'
+                    '${ligne['est_soi'] == true ? ' (${tr('vous')})' : ''}'
+                    ' · ${tr('reste')} ${fcfa(_entier(ligne, 'reste'))}'
+                    '${ligne['attache'] == true || ligne['est_soi'] == true ? '' : ' · ${tr('don en attente de compte')}'}',
+                    style: TextStyle(color: CouleursTheme.encre(context)),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                Text(
+                  tr('Chaque pass sera disponible après la validation complète. Une demande en attente n’est pas un paiement payé.'),
+                  style: TextStyle(color: CouleursTheme.doux(context)),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (prochaine != null && montantProchaine > 0)
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: widget.occupe ? null : widget.onPayerEcheance,
+              style: FilledButton.styleFrom(
+                backgroundColor: PaletteNouvelle.or,
+                foregroundColor: PaletteNouvelle.bleuNuit,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(LucideIcons.wallet, size: 18),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      '${tr('Payer l’échéance')} n°$prochaine ${tr('sur 6')} : ${fcfa(montantProchaine)}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+        else
+          Text(
+            tr('Les six échéances sont validées.'),
+            style: TextStyle(
+              color: CouleursTheme.encre(context),
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+      ],
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final a = activite;
-    final inscrite = inscription;
+    final a = widget.activite;
+    final inscrite = widget.inscription;
     final dejaInscrit = inscrite != null;
     final badgeVisible = inscrite?.passVisible ?? false;
-    final versementEnAttente = (inscrite?.versementEnAttenteMontant ?? 0) > 0;
-    final reste =
-        (inscrite?.tarifFcfa ?? 0) - (inscrite?.montantPaye ?? 0);
+    final versementEnAttente =
+        (inscrite?.versementEnAttenteMontant ?? 0) > 0;
     return ListView(
-      padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(
+          16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
       children: [
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
-            onPressed: onRetour,
+            onPressed: widget.onRetour,
             icon: const Icon(LucideIcons.chevronLeft, size: 18),
             label: Text(tr('Retour aux camps')),
           ),
@@ -826,9 +999,9 @@ class _DetailCamp extends StatelessWidget {
         if (a.tarifFcfa > 0) ...[
           const SizedBox(height: 12),
           Text(
-            'Tarif : ${fcfa(a.tarifFcfa)}',
-            style: const TextStyle(
-              color: PaletteNouvelle.bleuNuit,
+            '${tr('Tarif')} : ${fcfa(a.tarifFcfa)}',
+            style: TextStyle(
+              color: CouleursTheme.encre(context),
               fontSize: 15,
               fontWeight: FontWeight.w700,
             ),
@@ -837,165 +1010,122 @@ class _DetailCamp extends StatelessWidget {
         if (a.nombrePlaces > 0) ...[
           const SizedBox(height: 4),
           Text(
-            '${a.inscrits} inscrits · ${a.nombrePlaces} places',
+            '${a.inscrits} ${tr('inscrits')} · ${a.nombrePlaces} ${tr('places')}',
             style: TextStyle(color: CouleursTheme.doux(context), fontSize: 14),
           ),
         ],
-        const SizedBox(height: 20),
-        if (!charge)
-          const Center(child: CircularProgressIndicator())
-        else if (!dejaInscrit)
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: FilledButton.icon(
-              onPressed: occupe ? null : onSinscrire,
-              style: FilledButton.styleFrom(
-                backgroundColor: PaletteNouvelle.or,
-                foregroundColor: PaletteNouvelle.bleuNuit,
-              ),
-              icon: const Icon(LucideIcons.arrowRight, size: 18),
-              label: Text(tr('S’inscrire')),
+        const SizedBox(height: 16),
+        _onglets(context),
+        const SizedBox(height: 16),
+        if (_ongletProgramme) ...[
+          if (_programmeOuvert)
+            ProgrammeCampLecture(
+              evenementId: a.evenementId,
+              chargerProgramme: widget.chargerProgramme,
             ),
-          )
-        else if (badgeVisible) ...[
-          _TitreSection(tr('Mon badge')),
-          const SizedBox(height: 12),
-          BadgeCamp(inscription: inscrite, membre: membre),
-        ]
-        else ...[
-          Card(
-            color: CouleursTheme.carte(context),
-            margin: EdgeInsets.zero,
-            child: ListTile(
-              title: Text(tr('Inscription notée.')),
-              subtitle: Text(
-                tr('Badge disponible après le paiement complet.'),
+        ] else ...[
+          if (!widget.charge)
+            const Center(child: CircularProgressIndicator())
+          else if (!dejaInscrit)
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: FilledButton.icon(
+                onPressed: widget.occupe ? null : widget.onSinscrire,
+                style: FilledButton.styleFrom(
+                  backgroundColor: PaletteNouvelle.or,
+                  foregroundColor: PaletteNouvelle.bleuNuit,
+                ),
+                icon: const Icon(LucideIcons.arrowRight, size: 18),
+                label: Text(tr('S’inscrire')),
+              ),
+            )
+          else if (badgeVisible) ...[
+            _TitreSection(tr('Mon badge')),
+            const SizedBox(height: 12),
+            BadgeCamp(inscription: inscrite, membre: widget.membre),
+          ] else ...[
+            Card(
+              color: CouleursTheme.carte(context),
+              margin: EdgeInsets.zero,
+              child: ListTile(
+                title: Text(tr('Inscription notée.')),
+                subtitle: Text(
+                  tr('Badge disponible après la validation complète du paiement.'),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            // Lot 7, diagnostic 10 déc. 2026 : « Payer le versement
-            // n°X : 25 000 FCFA » déborde à 320 px. Le libellé
-            // complet est gardé, il passe sur deux lignes avec
-            // ellipsis au lieu de déborder. Hauteur libre, le
-            // bouton grandit quand le libellé tient sur deux lignes.
-            child: FilledButton(
-              onPressed: occupe ? null : () => onPayerVersement?.call(inscrite),
-              style: FilledButton.styleFrom(
-                backgroundColor: PaletteNouvelle.orFonce,
-                foregroundColor: Colors.white,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(LucideIcons.wallet, size: 18),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      versementEnAttente
-                          ? 'Payer le versement n°${inscrite.versementEnAttenteNumero} : ${fcfa(inscrite.versementEnAttenteMontant)}'
-                          : tr('Payer le versement suivant'),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                    ),
+            if (_planCharge && _plan == null) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                // Lot 7, diagnostic 10 déc. 2026 : libellé long
+                // gardé, deux lignes avec ellipsis à 320 px.
+                child: FilledButton(
+                  onPressed: widget.occupe
+                      ? null
+                      : () => widget.onPayerVersement?.call(inscrite),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: PaletteNouvelle.orFonce,
+                    foregroundColor: Colors.white,
                   ),
-                ],
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(LucideIcons.wallet, size: 18),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          versementEnAttente
+                              ? 'Payer le versement n°${inscrite.versementEnAttenteNumero} : ${fcfa(inscrite.versementEnAttenteMontant)}'
+                              : tr('Payer le versement suivant'),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ),
-          if (reste > 0) ...[
+            ],
+          ],
+          if (dejaInscrit && _plan != null) ...[
+            const SizedBox(height: 20),
+            _sectionPlan(context),
+          ],
+          if (a.evenementId.isNotEmpty && a.tarifFcfa > 0) ...[
             const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
-              // Lot 7, diagnostic 10 déc. 2026 : « Payer la
-              // totalité en une fois · 50 000 FCFA » déborde à
-              // 320 px. Libellé complet gardé, deux lignes avec
-              // ellipsis, hauteur libre.
-              child: OutlinedButton(
-                onPressed:
-                    occupe ? null : () => onPayerTotal?.call(inscrite),
+              height: 52,
+              child: OutlinedButton.icon(
+                onPressed: widget.occupe ? null : widget.onOffrir,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: CouleursTheme.encre(context),
-                  side: const BorderSide(
-                    color: PaletteNouvelle.bleuNuit,
-                  ),
+                  side: BorderSide(color: CouleursTheme.ligne(context)),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(LucideIcons.badgeCheck, size: 18),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        '${tr('Payer la totalité en une fois')} · ${fcfa(reste)}',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ],
-                ),
+                icon: const Icon(LucideIcons.gift, size: 18),
+                label: Text(tr('Offrir ce camp')),
               ),
             ),
           ],
-        ],
-        if (a.evenementId.isNotEmpty && a.tarifFcfa > 0) ...[
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: OutlinedButton.icon(
-              onPressed: occupe ? null : onOffrir,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: CouleursTheme.encre(context),
-                side: const BorderSide(
-                  color: PaletteNouvelle.bleuNuit,
+          if (widget.estAdmin && widget.onGererProgramme != null) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: OutlinedButton.icon(
+                onPressed: () => widget.onGererProgramme!(a),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: CouleursTheme.encre(context),
+                  side: BorderSide(color: CouleursTheme.ligne(context)),
                 ),
+                icon: const Icon(LucideIcons.calendarCog, size: 18),
+                label: Text(tr('Gérer le programme')),
               ),
-              icon: const Icon(LucideIcons.gift, size: 18),
-              label: Text(tr('Offrir ce camp')),
             ),
-          ),
-        ],
-        if (dejaInscrit) ...[
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: OutlinedButton.icon(
-              onPressed: onVoirProgramme,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: CouleursTheme.encre(context),
-                side: const BorderSide(
-                  color: PaletteNouvelle.bleuNuit,
-                ),
-              ),
-              icon: const Icon(LucideIcons.calendarDays, size: 18),
-              label: Text(tr('Voir le programme')),
-            ),
-          ),
-        ],
-        if (estAdmin && onGererProgramme != null) ...[
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: OutlinedButton.icon(
-              onPressed: () => onGererProgramme!(a),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: CouleursTheme.encre(context),
-                side: const BorderSide(
-                  color: PaletteNouvelle.bleuNuit,
-                ),
-              ),
-              icon: const Icon(LucideIcons.calendarCog, size: 18),
-              label: Text(tr('Gérer le programme')),
-            ),
-          ),
+          ],
         ],
       ],
     );

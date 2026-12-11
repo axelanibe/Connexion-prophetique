@@ -33,7 +33,7 @@ const Map<String, dynamic> designConfigDefaults = {
   'bleuNuit': '#0B1F3A',
   'or': '#D4A72C',
   'orFonce': '#8A6A12',
-  'fond': '#F5F6FA',
+  'fond': '#FFFFFF',
   'titreVieSpirituelle': 'Ma vie spirituelle',
   'titreExplorer': 'Explorer',
   'titreDecouvrir': 'Découvrir',
@@ -70,6 +70,21 @@ String _hex(Color c) {
   return '#${part(c.r)}${part(c.g)}${part(c.b)}'.toUpperCase();
 }
 
+/// Fond clair, choix d'Axel, blanc pur #FFFFFF. Le serveur
+/// ne change sa valeur qu'après le déploiement : un ancien
+/// gris #F5F6FA ou #F4F6F9 encore servi, ou gardé en local,
+/// est lu comme blanc pur. Toute autre couleur serveur
+/// reste respectée telle quelle.
+Color _fondDepuisJson(Object? v, Color repli) {
+  if (v is String) {
+    final haut = v.toUpperCase();
+    if (haut == '#F5F6FA' || haut == '#F4F6F9') {
+      return const Color(0xFFFFFFFF);
+    }
+  }
+  return colorFromHex(v, repli);
+}
+
 class DesignConfig {
   const DesignConfig({
     required this.bleuNuit,
@@ -88,7 +103,7 @@ class DesignConfig {
         bleuNuit: const Color(0xFF0B152B),
         or: const Color(0xFFD4A72C),
         orFonce: const Color(0xFF8A6A12),
-        fond: const Color(0xFFF5F6FA),
+        fond: const Color(0xFFFFFFFF),
         titreVieSpirituelle: 'Ma vie spirituelle',
         titreExplorer: 'Explorer',
         titreDecouvrir: 'Découvrir',
@@ -104,7 +119,7 @@ class DesignConfig {
       bleuNuit: colorFromHex(json['bleuNuit'], defauts.bleuNuit),
       or: colorFromHex(json['or'], defauts.or),
       orFonce: colorFromHex(json['orFonce'], defauts.orFonce),
-      fond: colorFromHex(json['fond'], defauts.fond),
+      fond: _fondDepuisJson(json['fond'], defauts.fond),
       titreVieSpirituelle:
           _titreValide(json['titreVieSpirituelle']) ? json['titreVieSpirituelle'] as String : defauts.titreVieSpirituelle,
       titreExplorer: _titreValide(json['titreExplorer']) ? json['titreExplorer'] as String : defauts.titreExplorer,
