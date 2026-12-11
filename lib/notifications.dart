@@ -91,6 +91,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'bible.dart';
 import 'i18n.dart';
+import 'rappel_creneau_priere.dart';
 
 // Destination demandée par le toucher d'une notification locale,
 // 3 nov. 2026 : 'bible' pour le rappel Bible, 'priere' pour le
@@ -273,7 +274,10 @@ class DailyVerseNotifications {
       settings,
       onDidReceiveNotificationResponse: (response) {
         final payload = response.payload;
-        if (payload == 'bible' || payload == 'priere' || payload == 'meditation') {
+        if (payload == 'bible' ||
+            payload == 'priere' ||
+            payload == 'meditation' ||
+            payload == 'chaine-priere') {
           pendingNotifDestination.value = payload;
         }
       },
@@ -811,6 +815,99 @@ class DailyVerseNotifications {
         final now = DateTime.now();
         await _scheduleBibleReminderFrom(lang, DateTime(now.year, now.month, now.day, 20).add(const Duration(days: 1)));
       }
+    } catch (_) {}
+  }
+
+  // Rappel de créneau de prière, maquette validée par Axel le
+  // 11 déc. 2026 : 15 minutes avant le créneau du membre dans
+  // la chaîne 24 h, et invitation pour le prochain créneau
+  // libre. Identifiants 4300 à 4323 pour mes heures, 4330 pour
+  // l'invitation, distincts des autres rappels. Elle n'annule
+  // que ses propres identifiants, et elle doit être appelée
+  // après scheduleWeek, qui annule tout : la page de la chaîne
+  // la programme à chaque chargement, et
+  // reprogrammerRappelCreneauSiActif la reprend à chaque
+  // ouverture depuis l'instantané local. Téléphone seulement,
+  // l'appelant garde la plateforme, comme les autres rappels.
+  // Texte exact de la maquette, canal carillon approuvé.
+  static const int _creneauNotifPremierId = 4300;
+  static const int _creneauLibreNotifId = 4330;
+
+  Future<bool> scheduleRappelCreneauPriere(
+    String lang, {
+    required List<int> mesHeures,
+    required List<int> heuresLibres,
+  }) async {
+    try {
+      final actif = await rappelCreneauActif();
+      await garderInstantaneChaine(
+        mesHeures: mesHeures,
+        heuresLibres: heuresLibres,
+      );
+      await init();
+      for (var i = _creneauNotifPremierId;
+          i <= _creneauNotifPremierId + 23;
+          i++) {
+        await _plugin.cancel(i);
+      }
+      await _plugin.cancel(_creneauLibreNotifId);
+      if (!actif) return false;
+      if (!await permissionGranted()) return false;
+      final rappels = calculerRappelsCreneau(
+        mesHeures: mesHeures,
+        heuresLibres: heuresLibres,
+        maintenant: DateTime.now(),
+        actif: actif,
+      );
+      final mode = await _modeExactSiPossible();
+      for (final rappel in rappels) {
+        await _plugin.zonedSchedule(
+          rappel.libre
+              ? _creneauLibreNotifId
+              : _creneauNotifPremierId + rappel.heure,
+          titreRappelCreneau(rappel, lang),
+          corpsRappelCreneau(rappel, lang),
+          _tzAt(rappel.quand),
+          detailsCarillon,
+          androidScheduleMode: mode,
+          payload: 'chaine-priere',
+        );
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> cancelRappelCreneauPriere() async {
+    try {
+      await init();
+      for (var i = _creneauNotifPremierId;
+          i <= _creneauNotifPremierId + 23;
+          i++) {
+        await _plugin.cancel(i);
+      }
+      await _plugin.cancel(_creneauLibreNotifId);
+    } catch (_) {}
+  }
+
+  /// Reprend le rappel de créneau après scheduleWeek, à chaque
+  /// ouverture, depuis l'instantané local de la chaîne. Sans
+  /// instantané, rien n'est programmé, aucune heure inventée.
+  /// Coupé, les programmations sont annulées.
+  Future<void> reprogrammerRappelCreneauSiActif(String lang) async {
+    try {
+      if (!await rappelCreneauActif()) {
+        await cancelRappelCreneauPriere();
+        return;
+      }
+      final instantane = await instantaneChaine();
+      if (instantane == null) return;
+      await scheduleRappelCreneauPriere(
+        lang,
+        mesHeures: instantane.mesHeures,
+        heuresLibres: instantane.heuresLibres,
+      );
     } catch (_) {}
   }
 

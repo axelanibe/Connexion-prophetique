@@ -2085,6 +2085,53 @@ class ApiClient {
       _post('/admin/evenements/$evenementId/chronogramme/modele',
           {'dimanche': dimanche});
 
+  /// Créer un intervenant du camp, nom, rôle et couleur de
+  /// badge des listes fermées. La réponse porte l'intervenant
+  /// créé, avec son identifiant serveur.
+  Future<Map<String, dynamic>> creerIntervenantCamp(
+    String evenementId, {
+    required String nom,
+    required String role,
+    required String couleur,
+  }) =>
+      _post('/admin/evenements/$evenementId/chronogramme/intervenants', {
+        'nom': nom,
+        'role': role,
+        'couleur': couleur,
+      });
+
+  /// Modifier un intervenant du camp.
+  Future<Map<String, dynamic>> modifierIntervenantCamp(
+    String evenementId,
+    String intervenantId, {
+    required String nom,
+    required String role,
+    required String couleur,
+  }) =>
+      _put(
+        '/admin/evenements/$evenementId/chronogramme/intervenants/$intervenantId',
+        {'nom': nom, 'role': role, 'couleur': couleur},
+      );
+
+  /// Supprimer un intervenant du camp, ses assignations
+  /// partent avec lui côté serveur.
+  Future<Map<String, dynamic>> supprimerIntervenantCamp(
+          String evenementId, String intervenantId) =>
+      _delete(
+          '/admin/evenements/$evenementId/chronogramme/intervenants/$intervenantId');
+
+  /// Remplacer les intervenants assignés à un créneau, liste
+  /// complète, vide pour libérer le créneau de tout intervenant.
+  Future<Map<String, dynamic>> assignerIntervenantsCamp(
+    String evenementId,
+    String entreeId,
+    List<String> intervenantIds,
+  ) =>
+      _put(
+        '/admin/evenements/$evenementId/chronogramme/$entreeId/intervenants',
+        {'intervenant_ids': intervenantIds},
+      );
+
   /// Cellules d'un établissement pour une semaine, lundi
   /// AAAA-MM-JJ, semaine courante sinon. Chaque cellule porte
   /// son occurrence de la semaine et ses assignations.

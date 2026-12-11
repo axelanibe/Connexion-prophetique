@@ -49,6 +49,7 @@ import 'stockage_auth.dart';
 import 'text_size.dart';
 import 'ux_global.dart';
 import 'verification_auth.dart';
+import 'visite_guidee.dart';
 import 'web_assets.dart';
 import 'appels_screens.dart' deferred as appels;
 import 'mot_de_passe_force.dart' deferred as motDePasseForce;
@@ -80,6 +81,7 @@ Future<void> effacerSessionRestaureeSiPremierLancement() async {
       'wave_number',
       kPresentationApresInscriptionFlag,
       kPresentationPremiereInstallationFlag,
+      kVisiteGuideeFlag,
       'permissions_bienvenue_vues',
       'ouverture_vue',
     ];
@@ -446,6 +448,11 @@ Future<void> scheduleRappelsIfEnabled() async {
     // que le défi est en cours, après scheduleWeek comme les
     // autres rappels, sinon scheduleWeek l'aurait annulé.
     await DailyVerseNotifications.instance.reprogrammerDefiSiActif(app.lang);
+    // Rappel de créneau de prière, 11 déc. 2026 : repris depuis
+    // l'instantané local de la chaîne, après scheduleWeek comme
+    // les autres rappels, sinon il aurait été annulé.
+    await DailyVerseNotifications.instance
+        .reprogrammerRappelCreneauSiActif(app.lang);
   } catch (_) {}
 }
 
@@ -1144,22 +1151,13 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     // ouverture, connexion.
     if (presentationActive(isWeb: kIsWeb, dejaVue: await presentationDejaVue())) {
       next = const PresentationApresInscriptionPage(premiereInstallation: true);
-      if (mounted) {
-        Navigator.of(context).pushReplacement(PageRouteBuilder(
-          transitionDuration: Duration.zero,
-          pageBuilder: (_, __, ___) => next,
-          transitionsBuilder: (_, __, ___, child) => child,
-        ));
-      }
-      return;
-    }
-    // Écran de bienvenue des autorisations, 29 oct. 2026 : téléphone
-    // seulement, premier lancement seulement. iOS ajouté le 7 nov.
-    // 2026. Ni Android ni iOS ne permettent de demander les
-    // autorisations pendant l'installation elle-même, c'est donc
-    // le premier lancement qui les porte. Sur le web, jamais affiché.
-    // L'écran d'ouverture reste réservé à Android (APK), jamais sur iOS.
-    if (!kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS)) {
+    } else if (!kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS)) {
+      // Écran de bienvenue des autorisations, 29 oct. 2026 : téléphone
+      // seulement, premier lancement seulement. iOS ajouté le 7 nov.
+      // 2026. Ni Android ni iOS ne permettent de demander les
+      // autorisations pendant l'installation elle-même, c'est donc
+      // le premier lancement qui les porte. Sur le web, jamais affiché.
+      // L'écran d'ouverture reste réservé à Android (APK), jamais sur iOS.
       try {
         final prefs = await SharedPreferences.getInstance();
         if (prefs.getBool('permissions_bienvenue_vues') != true) {
@@ -1173,6 +1171,15 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
           next = const ProfilePage(initialRegister: false);
         }
       } catch (_) {}
+    }
+    // Visite guidée, maquette validée le 10 déc. 2026 : une seule
+    // fois, à la première ouverture, puis elle est terminée.
+    // Aucune relance manuelle, pas d'option Revoir. Le drapeau est
+    // local, en SharedPreferences. La visite se place avant la
+    // suite normale du démarrage, calculée ci-dessus sans aucun
+    // changement, et elle la rend telle quelle à sa fin.
+    if (!await visiteGuideeDejaVue()) {
+      next = VisiteGuideePage(suite: next);
     }
     if (!mounted) return;
     Navigator.of(context).pushReplacement(PageRouteBuilder(
