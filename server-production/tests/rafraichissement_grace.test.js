@@ -21,7 +21,7 @@ const JWT_SECRET = process.env.JWT_SECRET || 'secret-test-32-caracteres-minimum-
 
 if (!DATABASE_URL) {
   console.error('TEST_DATABASE_URL manquant: <redacted>');
-  process.exit(0);
+  process.exit(process.env.REQUIRE_TEST_DB === '1' ? 1 : 0);
 }
 
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
