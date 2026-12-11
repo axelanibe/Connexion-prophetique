@@ -205,7 +205,9 @@ void main() {
   group('Badge de camp, onglet Camps', () {
     testWidgets('paiement complet : badge affiché dans le détail',
         (tester) async {
-      tester.view.physicalSize = const Size(390, 844);
+      // Fenêtre haute : le détail porte les onglets Détail et
+      // Programme depuis le lot 6, le badge est plus bas.
+      tester.view.physicalSize = const Size(390, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       await tester.pumpWidget(MaterialApp(
@@ -230,7 +232,7 @@ void main() {
 
     testWidgets('paiement incomplet : pas de badge, versement proposé',
         (tester) async {
-      tester.view.physicalSize = const Size(390, 844);
+      tester.view.physicalSize = const Size(390, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       final incomplete = InscriptionBadge(
@@ -261,7 +263,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Mon badge'), findsNothing);
       expect(
-        find.text('Badge disponible après le paiement complet.'),
+        find.text('Badge disponible après la validation complète du paiement.'),
         findsOneWidget,
       );
       expect(find.textContaining('Payer le versement n°2'), findsOneWidget);

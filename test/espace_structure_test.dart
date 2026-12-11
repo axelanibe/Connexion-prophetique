@@ -112,13 +112,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Enseignement du jour'), findsOneWidget);
       expect(find.text('Activités'), findsOneWidget);
+      // Fiche sans textes explicatifs d'état vide.
       expect(
         find.text('Aucune activité pour cet établissement.'),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         find.text("Aucun enseignement aujourd'hui."),
-        findsOneWidget,
+        findsNothing,
       );
       expect(find.text('Programme à venir'), findsOneWidget);
       expect(find.text('À confirmer'), findsOneWidget);

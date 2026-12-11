@@ -148,11 +148,22 @@ void main() {
     expect(defauts.bleuNuit, const Color(0xFF0B152B));
     expect(defauts.or, const Color(0xFFD4A72C));
     expect(defauts.orFonce, const Color(0xFF8A6A12));
-    expect(defauts.fond, const Color(0xFFF5F6FA));
+    expect(defauts.fond, const Color(0xFFFFFFFF));
     expect(PaletteNouvelle.bleuNuit, const Color(0xFF0B152B));
     expect(PaletteNouvelle.or, const Color(0xFFD4A72C));
     expect(PaletteNouvelle.orFonce, const Color(0xFF8A6A12));
-    expect(PaletteNouvelle.papier, const Color(0xFFF5F6FA));
+    expect(PaletteNouvelle.papier, const Color(0xFFFFFFFF));
+  });
+
+  test('fond blanc pur, ancien gris serveur lu comme blanc', () {
+    expect(DesignConfig.fromJson({'fond': '#FFFFFF'}).fond,
+        const Color(0xFFFFFFFF));
+    expect(DesignConfig.fromJson({'fond': '#F5F6FA'}).fond,
+        const Color(0xFFFFFFFF));
+    expect(DesignConfig.fromJson({'fond': '#F4F6F9'}).fond,
+        const Color(0xFFFFFFFF));
+    expect(designConfigDefaults['fond'], '#FFFFFF');
+    expect(PaletteNouvelle.fondSombre, const Color(0xFF0A141F));
   });
 
   test('icônes exactes : les chemins de la maquette, au trait près', () {

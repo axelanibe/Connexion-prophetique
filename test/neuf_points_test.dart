@@ -237,6 +237,24 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('3').last);
       await tester.pumpAndSettle();
+      // Lot 6 : chaque personne supplémentaire est un
+      // bénéficiaire offert, nom et contact obligatoires.
+      await tester.enterText(
+        champ('Nom du bénéficiaire').first,
+        'Premier Bénéficiaire',
+      );
+      await tester.enterText(
+        champ('Numéro ou e-mail du bénéficiaire').first,
+        '0102030405',
+      );
+      await tester.enterText(
+        champ('Nom du bénéficiaire').last,
+        'Deuxième Bénéficiaire',
+      );
+      await tester.enterText(
+        champ('Numéro ou e-mail du bénéficiaire').last,
+        'deuxieme@example.com',
+      );
       await continuer(tester);
       await tester.enterText(
         champ('Contact d’urgence, nom'),
