@@ -96,6 +96,14 @@ class _PageConversationMessagerieState
     extends State<PageConversationMessagerie> {
   final _texte = TextEditingController();
   List<MessageMessagerie> _messages = [];
+
+  /// Dernières lectures des participants actifs, 10 déc. 2026,
+  /// reçus de lecture niveau 1 : identifiant du membre vers sa
+  /// dernière lecture, pour les coches des messages propres.
+  /// Rechargées à chaque chargement, silencieux ou non, pour que
+  /// les coches se mettent à jour quand l'autre lit pendant que
+  /// le fil est ouvert.
+  Map<String, DateTime?> _lectures = {};
   bool _chargement = true;
   bool _envoiEnCours = false;
   bool _enLigne = false;
@@ -166,6 +174,8 @@ class _PageConversationMessagerieState
     try {
       final messages =
           await widget.service.chargerMessages(widget.conversation.id);
+      final lectures =
+          await widget.service.chargerLectures(widget.conversation.id);
       var enLigne = false;
       if (widget.conversation.type == 'directe') {
         final presence = await widget.service
@@ -176,6 +186,7 @@ class _PageConversationMessagerieState
       if (!mounted) return;
       setState(() {
         _messages = messages;
+        _lectures = lectures;
         _enLigne = enLigne;
         _chargement = false;
         _erreur = null;
@@ -614,11 +625,18 @@ class _PageConversationMessagerieState
                               padding: const EdgeInsets.fromLTRB(
                                   12, 12, 12, 12),
                               itemCount: _messages.length,
-                              itemBuilder: (_, i) =>
-                                  _BulleMessage(
-                                message: _messages[i],
-                                monMembreId: widget.monMembreId,
-                              ),
+                              itemBuilder: (_, i) {
+                                final message = _messages[i];
+                                return _BulleMessage(
+                                  message: message,
+                                  monMembreId: widget.monMembreId,
+                                  lu: messageLuParTous(
+                                    creeLe: message.createdAt,
+                                    lectures: _lectures,
+                                    monMembreId: widget.monMembreId,
+                                  ),
+                                );
+                              },
                             ),
             ),
             if (conversation.reponsesDesactivees)
@@ -670,9 +688,20 @@ class _PageConversationMessagerieState
 }
 
 class _BulleMessage extends StatelessWidget {
-  const _BulleMessage({required this.message, required this.monMembreId});
+  const _BulleMessage({
+    required this.message,
+    required this.monMembreId,
+    this.lu = false,
+  });
   final MessageMessagerie message;
   final String? monMembreId;
+
+  /// Vrai quand le message est lu par tous les autres
+  /// participants, 10 déc. 2026, reçus de lecture niveau 1 :
+  /// deux coches bleues, sinon une coche grise. Seulement sur
+  /// mes messages, jamais sur ceux des autres, jamais sur un
+  /// message supprimé.
+  final bool lu;
 
   @override
   Widget build(BuildContext context) {
@@ -700,6 +729,48 @@ class _BulleMessage extends StatelessWidget {
     final estVocal = message.type == 'audio';
     final estFichier =
         message.type == 'image' || message.type == 'file';
+    final contenu = estVocal
+        ? (message.audioUrl != null && message.audioUrl!.isNotEmpty
+            ? LecteurAudio(
+                chargerSource: () async =>
+                    AudioSource.uri(Uri.parse(message.audioUrl!)),
+                duree: Duration(seconds: message.dureeSecondes ?? 0),
+                couleur: mien
+                    ? Colors.white
+                    : PaletteNouvelle.bleuNuit,
+                couleurTexte: mien
+                    ? Colors.white
+                    : PaletteNouvelle.bleuNuit,
+              )
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(LucideIcons.mic,
+                      size: 18,
+                      color: mien
+                          ? Colors.white
+                          : PaletteNouvelle.bleuNuit),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      message.content.isNotEmpty
+                          ? message.content
+                          : tr('Message vocal'),
+                      style: TextStyle(
+                          color: mien
+                              ? Colors.white
+                              : PaletteNouvelle.bleuNuit),
+                    ),
+                  ),
+                ],
+              ))
+        : estFichier
+            ? _ContenuFichier(message: message, mien: mien)
+            : Text(
+                message.content,
+                style: TextStyle(
+                    color: mien ? Colors.white : PaletteNouvelle.bleuNuit),
+              );
     return Align(
       alignment: mien ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -715,48 +786,27 @@ class _BulleMessage extends StatelessWidget {
               ? null
               : Border.all(color: const Color(0xFFE3E7EE)),
         ),
-        child: estVocal
-            ? (message.audioUrl != null && message.audioUrl!.isNotEmpty
-                ? LecteurAudio(
-                    chargerSource: () async =>
-                        AudioSource.uri(Uri.parse(message.audioUrl!)),
-                    duree: Duration(seconds: message.dureeSecondes ?? 0),
-                    couleur: mien
-                        ? Colors.white
-                        : PaletteNouvelle.bleuNuit,
-                    couleurTexte: mien
-                        ? Colors.white
-                        : PaletteNouvelle.bleuNuit,
-                  )
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(LucideIcons.mic,
-                          size: 18,
-                          color: mien
-                              ? Colors.white
-                              : PaletteNouvelle.bleuNuit),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          message.content.isNotEmpty
-                              ? message.content
-                              : tr('Message vocal'),
-                          style: TextStyle(
-                              color: mien
-                                  ? Colors.white
-                                  : PaletteNouvelle.bleuNuit),
-                        ),
-                      ),
-                    ],
-                  ))
-            : estFichier
-                ? _ContenuFichier(message: message, mien: mien)
-                : Text(
-                    message.content,
-                    style: TextStyle(
-                        color: mien ? Colors.white : PaletteNouvelle.bleuNuit),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            contenu,
+            if (mien && !message.supprime)
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Icon(
+                    lu ? Icons.done_all : Icons.done,
+                    size: 14,
+                    color: lu
+                        ? const Color(0xFF53BDEB)
+                        : const Color(0xFF9AA5B1),
                   ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
