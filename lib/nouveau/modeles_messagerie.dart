@@ -133,6 +133,13 @@ abstract class ServiceMessagerie {
     required String nomFichier,
   });
   Future<void> marquerLue(String conversationId);
+
+  /// Dernières lectures des participants actifs, 10 déc. 2026,
+  /// reçus de lecture niveau 1 : identifiant du membre vers sa
+  /// dernière lecture, null quand jamais lu. Vide sans serveur,
+  /// les coches restent alors grises.
+  Future<Map<String, DateTime?>> chargerLectures(String conversationId);
+
   Future<List<MembreMessagerie>> rechercherMembres(String q);
   Future<ConversationMessagerie> creerConversationDirecte(String membreId);
   /// Lance un appel et renvoie la création serveur, qui devient

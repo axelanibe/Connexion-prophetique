@@ -195,6 +195,33 @@ class ServiceMessagerieApi implements ServiceMessagerie {
   @override
   Future<void> marquerLue(String conversationId) async {
     await MessagerieLectureService.instance.marquerLu(conversationId);
+    // Reçus de lecture niveau 1, 10 déc. 2026 : la lecture est
+    // aussi posée côté serveur, à l'ouverture seulement. Un échec
+    // ne bloque jamais l'écran, la lecture locale est déjà posée
+    // et la coche se mettra à jour à la prochaine ouverture.
+    try {
+      await _api.marquerConversationLue(conversationId);
+    } catch (_) {}
+  }
+
+  @override
+  Future<Map<String, DateTime?>> chargerLectures(
+      String conversationId) async {
+    try {
+      final data = await _api.fetchConversationMessagerie(conversationId);
+      final participants = data['participants'];
+      if (participants is! List) return {};
+      final lectures = <String, DateTime?>{};
+      for (final ligne in participants.whereType<Map<String, dynamic>>()) {
+        final participant = ParticipantConversation.fromJson(ligne);
+        if (participant.memberId.isNotEmpty) {
+          lectures[participant.memberId] = participant.lastReadAt;
+        }
+      }
+      return lectures;
+    } catch (_) {
+      return {};
+    }
   }
 
   @override

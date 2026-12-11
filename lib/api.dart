@@ -5756,6 +5756,25 @@ class ApiClient {
     return data as Map<String, dynamic>;
   }
 
+  /// Marque une conversation comme lue, 10 déc. 2026, reçus de
+  /// lecture niveau 1 : pose le last_read_at de l'appelant à
+  /// maintenant. Appelé à l'ouverture de la conversation
+  /// seulement, jamais en continu.
+  Future<Map<String, dynamic>> marquerConversationLue(
+    String conversationId,
+  ) =>
+      _post('/messagerie/conversations/$conversationId/lu', {});
+
+  /// Détail d'une conversation avec ses participants, 10 déc.
+  /// 2026, reçus de lecture niveau 1 : les participants portent
+  /// leur dernière lecture, pour les coches des messages propres.
+  Future<Map<String, dynamic>> fetchConversationMessagerie(
+    String conversationId,
+  ) async {
+    final data = await _get('/messagerie/conversations/$conversationId');
+    return data as Map<String, dynamic>;
+  }
+
   /// Un appel, avec le nom de l'appelant.
   Future<Map<String, dynamic>> fetchAppel(String appelId) async {
     final data = await _get('/messagerie/appels/$appelId');

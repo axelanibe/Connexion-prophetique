@@ -592,6 +592,53 @@ class MessageMessagerie {
   };
 }
 
+/// Un participant d'une conversation, tel que renvoyé par le
+/// détail de la conversation, 10 déc. 2026, reçus de lecture
+/// niveau 1 : identifiant et dernière lecture, null quand jamais
+/// lu. Seuls ces deux champs servent aux coches, le nom et le
+/// matricule restent dans le détail pour l'en-tête.
+class ParticipantConversation {
+  final String memberId;
+  final DateTime? lastReadAt;
+
+  const ParticipantConversation({
+    required this.memberId,
+    this.lastReadAt,
+  });
+
+  factory ParticipantConversation.fromJson(Map<String, dynamic> json) {
+    DateTime? lireDate(Object? valeur) {
+      if (valeur == null) return null;
+      return DateTime.tryParse(valeur.toString());
+    }
+
+    return ParticipantConversation(
+      memberId: (json['member_id'] ?? '').toString(),
+      lastReadAt: lireDate(json['last_read_at']),
+    );
+  }
+}
+
+/// Vrai quand le message est lu par tous les autres
+/// participants, 10 déc. 2026, reçus de lecture niveau 1 :
+/// chaque autre participant actif a une dernière lecture
+/// postérieure ou égale à la création du message. L'expéditeur
+/// ne compte pas, il a écrit le message. Sans autre participant,
+/// faux : personne ne peut avoir lu. Sans date de création, faux.
+bool messageLuParTous({
+  required DateTime? creeLe,
+  required Map<String, DateTime?> lectures,
+  required String? monMembreId,
+}) {
+  if (creeLe == null) return false;
+  final autres =
+      lectures.entries.where((e) => e.key != monMembreId).toList();
+  if (autres.isEmpty) return false;
+  return autres.every(
+    (e) => e.value != null && !e.value!.isBefore(creeLe),
+  );
+}
+
 /// Un membre de la structure, tel que renvoyé par la route
 /// /messagerie/membres pour le choix des participants. Seuls le
 /// nom, le matricule et l'établissement servent à l'affichage ; le
@@ -870,14 +917,14 @@ String initialesNom(String nom) {
 
 /// Dernière lecture locale par conversation.
 ///
-/// Le serveur ne renvoie pas de nombre de non lus et n'expose pas
-/// de route pour marquer une conversation comme lue : le client
+/// Le serveur ne renvoie pas de nombre de non lus : le client
 /// persiste la date de sa dernière lecture sur l'appareil, dans
-/// les préférences partagées, et en déduit les non lus. Les dates
-/// de lecture ne sont pas un contenu sensible ; elles restent sur
-/// l'appareil, jamais envoyées au serveur. Un compteur serveur
-/// exact viendra avec la tranche serveur suivante ; en attendant,
-/// le badge ne compte que ce que le client a vu passer.
+/// les préférences partagées, et en déduit les non lus. Depuis le
+/// 10 déc. 2026, le serveur expose aussi POST
+/// /messagerie/conversations/:id/lu, appelé à l'ouverture de la
+/// conversation, et renvoie la dernière lecture des participants
+/// dans le détail : la date locale reste la référence du badge,
+/// la date serveur sert aux coches de lecture.
 ///
 /// Singleton : une seule carte en mémoire, partagée par la liste,
 /// la conversation et la tuile de Plus. Les lectures et écritures

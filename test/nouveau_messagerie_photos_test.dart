@@ -322,6 +322,11 @@ class _FauxServicePhotos implements ServiceMessagerie {
   Future<void> marquerLue(String conversationId) async {}
 
   @override
+  Future<Map<String, DateTime?>> chargerLectures(
+          String conversationId) async =>
+      {};
+
+  @override
   Future<List<MembreMessagerie>> rechercherMembres(String q) async =>
       const [];
 
@@ -391,6 +396,11 @@ class _FauxServiceDetail implements ServiceMessagerie {
 
   @override
   Future<void> marquerLue(String conversationId) async {}
+
+  @override
+  Future<Map<String, DateTime?>> chargerLectures(
+          String conversationId) async =>
+      {};
 
   @override
   Future<List<MembreMessagerie>> rechercherMembres(String q) async =>
