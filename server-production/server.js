@@ -79,7 +79,7 @@ import { lieuPays } from './src/pays_evenement.js';
 import { genererCertificatPdf } from './src/generer_certificat_pdf.js';
 import { genererCartePdf } from './src/generer_carte_pdf.js';
 import { signatureValide } from './src/certificats.js';
-import { SQL_CONVERSATIONS_LISTE, SQL_PARTICIPANTS_CONVERSATION, formaterConversationListe, TAILLE_MAX_MESSAGE_VOCAL_OCTETS, cleMessageVocal, validerMessageVocal, libelleMessageVocal, formaterMessageAudio, TAILLE_MAX_MESSAGE_FICHIER_OCTETS, cleMessageFichier, validerMessageFichier, formaterMessageFichier, estTypeEvenementGroupe, SQL_GROUPE_EVENEMENT, SQL_CREER_GROUPE_EVENEMENT, SQL_AJOUTER_INSCRITS_GROUPE, SQL_FAVORI_BASCULER, ephemereValide, conversationEphemereAutorisee, dateExpirationEphemere, notificationNouveauMessage, SQL_MESSAGES_EPHEMERES_EXPIRES, planifierPurgeMessagesEphemeres, peutModifierMessage, peutSupprimerMessage, masquerMessageSupprime, MOTIFS_AIDE, STATUTS_AIDE, motifAideValide, statutAideValide, titreDemandeAide, libelleStatutAide, peutEnvoyerDansAide, peutRouvrirAide, peutChangerStatutAide, formaterDemandeAide, parseIdsPhotos } from './src/messagerie.js';
+import { SQL_CONVERSATIONS_LISTE, SQL_PARTICIPANTS_CONVERSATION, formaterConversationListe, SQL_MARQUER_LUE, TAILLE_MAX_MESSAGE_VOCAL_OCTETS, cleMessageVocal, validerMessageVocal, libelleMessageVocal, formaterMessageAudio, TAILLE_MAX_MESSAGE_FICHIER_OCTETS, cleMessageFichier, validerMessageFichier, formaterMessageFichier, estTypeEvenementGroupe, SQL_GROUPE_EVENEMENT, SQL_CREER_GROUPE_EVENEMENT, SQL_AJOUTER_INSCRITS_GROUPE, SQL_FAVORI_BASCULER, ephemereValide, conversationEphemereAutorisee, dateExpirationEphemere, notificationNouveauMessage, SQL_MESSAGES_EPHEMERES_EXPIRES, planifierPurgeMessagesEphemeres, peutModifierMessage, peutSupprimerMessage, masquerMessageSupprime, MOTIFS_AIDE, STATUTS_AIDE, motifAideValide, statutAideValide, titreDemandeAide, libelleStatutAide, peutEnvoyerDansAide, peutRouvrirAide, peutChangerStatutAide, formaterDemandeAide, parseIdsPhotos } from './src/messagerie.js';
 import { TYPES_NOTE_DEVOIR, validerAbsenceScolaire, validerNoteDevoir } from './src/suivi_scolaire_absences_notes.js';
 import { registerCertificatRoutes } from './src/routes_certificats.js';
 import { registerComptaRoutes } from './src/compta.js';
@@ -13715,6 +13715,22 @@ app.post('/messagerie/conversations/:id/favori', { preHandler: membreG }, async 
   const r = (await q(SQL_FAVORI_BASCULER, [id, mid, b.favori])).rows[0];
   if (!r) return reply.code(404).send({ erreur: 'Conversation introuvable.' });
   return { favori: r.est_favori };
+});
+
+// ── POST /messagerie/conversations/:id/lu : marquer une
+// conversation comme lue, 10 déc. 2026, reçus de lecture niveau 1.
+// Pose le last_read_at de l'appelant à maintenant, renvoie la
+// date posée. 404 quand la conversation n'existe pas ou quand
+// l'appelant n'en est pas participant actif. Appelé à l'ouverture
+// de la conversation seulement, jamais en continu, décision
+// d'Axel, 10 déc. 2026.
+app.post('/messagerie/conversations/:id/lu', { preHandler: membreG }, async (req, reply) => {
+  const { id } = req.params;
+  if (!UUID_RE.test(id ?? '')) return reply.code(404).send({ erreur: 'Conversation introuvable.' });
+  const mid = membreMsgId(req);
+  const r = (await q(SQL_MARQUER_LUE, [id, mid])).rows[0];
+  if (!r) return reply.code(404).send({ erreur: 'Conversation introuvable.' });
+  return { last_read_at: r.last_read_at };
 });
 
 // ── PATCH /messagerie/conversations/:id/ephemere : régler les
