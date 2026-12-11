@@ -187,6 +187,8 @@ import {
   lundiDeLaSemaine,
   appliquerModeleChronogramme,
   validerEntreeChronogramme,
+  validerIntervenantCamp,
+  normaliserIdsIntervenantsCamp,
   validerCellule,
   validerAssignation,
   validerException,
@@ -3913,6 +3915,13 @@ app.get('/fichiers/:id', async (req, reply) => {
     if (!f || f.type_mime_reel !== 'application/pdf' || !compta) throw httpError(404, 'Fichier introuvable.');
   }
   reply.header('Cache-Control', 'private, max-age=86400');
+  // Parole Vivante, 11 déc. 2026 : le site www charge l'audio
+  // depuis l'origine de l'API, autre origine. Sans cet en-tête,
+  // le same-origin posé par helmet bloque la lecture dans le
+  // navigateur. Posé après les contrôles ci-dessus, qui ne
+  // changent pas : un fichier restreint reste refusé sans
+  // session du bon périmètre, l'en-tête ne l'ouvre pas.
+  reply.header('Cross-Origin-Resource-Policy', 'cross-origin');
   if (f.donnees) return sendBuffer(req, reply, f.donnees, f.type_mime_reel);
   return sendFile(req, reply, f.cle_stockage, f.type_mime_reel);
 });
@@ -11919,7 +11928,7 @@ async function peutVoirChronogramme(req, evenementId) {
   return !!parent;
 }
 
-function formaterEntreeChronogramme(row) {
+function formaterEntreeChronogramme(row, intervenantIds = []) {
   return {
     id: row.id,
     evenement_id: row.evenement_id,
@@ -11929,6 +11938,22 @@ function formaterEntreeChronogramme(row) {
     titre: row.titre,
     lieu: row.lieu ?? '',
     type: row.type ?? '',
+    intervenant_ids: intervenantIds,
+  };
+}
+
+// Intervenants du camp, 11 déc. 2026 : persistés par camp,
+// assignés aux créneaux. La lecture suit la même garde que le
+// programme, campeur inscrit, parent validé ou administrateur.
+// L'écriture suit les mêmes gardes que les créneaux, contenuG,
+// fonction éditeur ou responsable, nomination camp.inscriptions.
+function formaterIntervenantCamp(row) {
+  return {
+    id: row.id,
+    evenement_id: row.evenement_id,
+    nom: row.nom,
+    role: row.role,
+    couleur: row.couleur,
   };
 }
 
@@ -11941,7 +11966,29 @@ app.get('/evenements/:id/chronogramme', { preHandler: membreG }, async (req, rep
     `SELECT * FROM chronogramme_camp WHERE evenement_id = $1 ORDER BY jour ASC, heure_debut ASC, titre ASC`,
     [id],
   )).rows;
-  return { evenement, entrees: lignes.map(formaterEntreeChronogramme), types: TYPES_CRENEAU_MODELE };
+  const intervenants = (await q(
+    `SELECT * FROM intervenants_camp WHERE evenement_id = $1 ORDER BY cree_le ASC, nom ASC`,
+    [id],
+  )).rows;
+  const assignations = (await q(
+    `SELECT a.entree_id, a.intervenant_id
+     FROM chronogramme_intervenants a
+     JOIN intervenants_camp i ON i.id = a.intervenant_id
+     WHERE a.evenement_id = $1
+     ORDER BY i.cree_le ASC, i.nom ASC`,
+    [id],
+  )).rows;
+  const parEntree = new Map();
+  for (const a of assignations) {
+    if (!parEntree.has(a.entree_id)) parEntree.set(a.entree_id, []);
+    parEntree.get(a.entree_id).push(a.intervenant_id);
+  }
+  return {
+    evenement,
+    entrees: lignes.map((row) => formaterEntreeChronogramme(row, parEntree.get(row.id) ?? [])),
+    intervenants: intervenants.map(formaterIntervenantCamp),
+    types: TYPES_CRENEAU_MODELE,
+  };
 });
 
 app.post('/admin/evenements/:id/chronogramme', { preHandler: contenuG }, async (req, reply) => {
@@ -12019,6 +12066,80 @@ app.delete('/admin/evenements/:id/chronogramme/:entreeId', { preHandler: contenu
   const row = (await q('DELETE FROM chronogramme_camp WHERE id = $1 AND evenement_id = $2 RETURNING id', [entreeId, id])).rows[0];
   if (!row) throw httpError(404, 'Créneau introuvable.');
   return { ok: true };
+});
+
+app.post('/admin/evenements/:id/chronogramme/intervenants', { preHandler: contenuG }, async (req, reply) => {
+  exigerFonctionAdmin(req, 'editeur', 'responsable');
+  await exigerNomination(req, 'camp.inscriptions', { evenementId: req.params.id });
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  const evenement = (await q('SELECT id FROM evenements WHERE id = $1', [id])).rows[0];
+  if (!evenement) throw httpError(404, 'Camp introuvable.');
+  const refus = validerIntervenantCamp(req.body ?? {});
+  if (refus) throw httpError(refus.statut, refus.message);
+  const row = (await q(
+    `INSERT INTO intervenants_camp (evenement_id, nom, role, couleur)
+     VALUES ($1, $2, $3, $4) RETURNING *`,
+    [id, String(req.body.nom).trim(), req.body.role, req.body.couleur],
+  )).rows[0];
+  return reply.code(201).send(formaterIntervenantCamp(row));
+});
+
+app.put('/admin/evenements/:id/chronogramme/intervenants/:intervenantId', { preHandler: contenuG }, async (req) => {
+  exigerFonctionAdmin(req, 'editeur', 'responsable');
+  await exigerNomination(req, 'camp.inscriptions', { evenementId: req.params.id });
+  const { id, intervenantId } = z.object({ id: z.string().uuid(), intervenantId: z.string().uuid() }).parse(req.params);
+  const refus = validerIntervenantCamp(req.body ?? {});
+  if (refus) throw httpError(refus.statut, refus.message);
+  const row = (await q(
+    `UPDATE intervenants_camp SET nom = $3, role = $4, couleur = $5, modifie_le = now()
+     WHERE id = $1 AND evenement_id = $2 RETURNING *`,
+    [intervenantId, id, String(req.body.nom).trim(), req.body.role, req.body.couleur],
+  )).rows[0];
+  if (!row) throw httpError(404, 'Intervenant introuvable.');
+  return formaterIntervenantCamp(row);
+});
+
+app.delete('/admin/evenements/:id/chronogramme/intervenants/:intervenantId', { preHandler: contenuG }, async (req) => {
+  exigerFonctionAdmin(req, 'editeur', 'responsable');
+  await exigerNomination(req, 'camp.inscriptions', { evenementId: req.params.id });
+  const { id, intervenantId } = z.object({ id: z.string().uuid(), intervenantId: z.string().uuid() }).parse(req.params);
+  const row = (await q('DELETE FROM intervenants_camp WHERE id = $1 AND evenement_id = $2 RETURNING id', [intervenantId, id])).rows[0];
+  if (!row) throw httpError(404, 'Intervenant introuvable.');
+  return { ok: true };
+});
+
+// Remplacement des intervenants assignés à un créneau, en une
+// transaction : le créneau et chaque intervenant doivent
+// appartenir au même camp, vérifié en base. Un intervenant
+// d'un autre camp est refusé sans révéler son existence.
+app.put('/admin/evenements/:id/chronogramme/:entreeId/intervenants', { preHandler: contenuG }, async (req) => {
+  exigerFonctionAdmin(req, 'editeur', 'responsable');
+  await exigerNomination(req, 'camp.inscriptions', { evenementId: req.params.id });
+  const { id, entreeId } = z.object({ id: z.string().uuid(), entreeId: z.string().uuid() }).parse(req.params);
+  const ids = normaliserIdsIntervenantsCamp(req.body?.intervenant_ids);
+  if (ids == null) throw httpError(400, 'Intervenants invalides : une liste de 50 identifiants au plus.');
+  return tx(async (c) => {
+    const entree = (await c.query(
+      'SELECT id FROM chronogramme_camp WHERE id = $1 AND evenement_id = $2 FOR UPDATE',
+      [entreeId, id],
+    )).rows[0];
+    if (!entree) throw httpError(404, 'Créneau introuvable.');
+    if (ids.length > 0) {
+      const trouves = (await c.query(
+        'SELECT id FROM intervenants_camp WHERE evenement_id = $1 AND id = ANY($2::uuid[])',
+        [id, ids],
+      )).rows;
+      if (trouves.length !== ids.length) throw httpError(400, 'Intervenant introuvable pour ce camp.');
+    }
+    await c.query('DELETE FROM chronogramme_intervenants WHERE entree_id = $1 AND evenement_id = $2', [entreeId, id]);
+    for (const intervenantId of ids) {
+      await c.query(
+        'INSERT INTO chronogramme_intervenants (evenement_id, entree_id, intervenant_id) VALUES ($1, $2, $3)',
+        [id, entreeId, intervenantId],
+      );
+    }
+    return { ok: true, entree_id: entreeId, intervenant_ids: ids };
+  });
 });
 
 // Cellules d'un établissement, semaine demandée ou semaine
@@ -16103,6 +16224,38 @@ try {
   )`);
   await q(`CREATE INDEX IF NOT EXISTS ix_cellule_exceptions_semaine ON cellule_exceptions (cellule_id, semaine)`);
 } catch (e) { app.log.warn({ err: e, migration: 'CREATE TABLE IF NOT EXISTS chronogramme_camp' }, 'Échec de migration — poursuite du démarrage'); }
+
+// Intervenants du camp, 11 déc. 2026 : un intervenant appartient
+// à un camp, nom, rôle et couleur de badge des listes fermées
+// de la maquette. L'assignation porte le camp et ses deux clés
+// composées interdisent en base d'assigner l'intervenant d'un
+// camp au créneau d'un autre. Supprimer un créneau ou un
+// intervenant supprime ses assignations, en cascade.
+try {
+  await q(`CREATE TABLE IF NOT EXISTS intervenants_camp (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    evenement_id uuid NOT NULL REFERENCES evenements(id) ON DELETE CASCADE,
+    nom text NOT NULL CHECK (char_length(btrim(nom)) >= 1 AND char_length(btrim(nom)) <= 200),
+    role text NOT NULL CHECK (role IN ('Pasteur', 'Prophète', 'Orateur invité', 'Responsable', 'PCO', 'Intervenant')),
+    couleur text NOT NULL CHECK (couleur IN ('royal', 'or', 'emeraude', 'indigo', 'rubis', 'azur')),
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    modifie_le timestamptz NOT NULL DEFAULT now()
+  )`);
+  await q(`CREATE UNIQUE INDEX IF NOT EXISTS uq_intervenants_camp_id_evenement ON intervenants_camp (id, evenement_id)`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_intervenants_camp_evenement ON intervenants_camp (evenement_id, cree_le)`);
+  await q(`CREATE UNIQUE INDEX IF NOT EXISTS uq_chronogramme_camp_id_evenement ON chronogramme_camp (id, evenement_id)`);
+  await q(`CREATE TABLE IF NOT EXISTS chronogramme_intervenants (
+    evenement_id uuid NOT NULL,
+    entree_id uuid NOT NULL,
+    intervenant_id uuid NOT NULL,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (entree_id, intervenant_id),
+    FOREIGN KEY (entree_id, evenement_id) REFERENCES chronogramme_camp (id, evenement_id) ON DELETE CASCADE,
+    FOREIGN KEY (intervenant_id, evenement_id) REFERENCES intervenants_camp (id, evenement_id) ON DELETE CASCADE
+  )`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_chronogramme_intervenants_intervenant ON chronogramme_intervenants (intervenant_id)`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_chronogramme_intervenants_evenement ON chronogramme_intervenants (evenement_id)`);
+} catch (e) { app.log.warn({ err: e, migration: 'CREATE TABLE IF NOT EXISTS intervenants_camp' }, 'Échec de migration — poursuite du démarrage'); }
 
 // Défis de prière 7 jours, 21 nov. 2026, tranches 1 à 3 de
 // l'audit du 17 nov. : un défi dure 7 jours à partir de sa

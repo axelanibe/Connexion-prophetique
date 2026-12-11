@@ -583,6 +583,7 @@ class FauxServiceT18 implements ServiceT18 {
             titre: titre,
             lieu: lieu ?? '',
             type: type ?? '',
+            intervenantIds: e.intervenantIds,
           )
         else
           e,
@@ -608,6 +609,88 @@ class FauxServiceT18 implements ServiceT18 {
     String dimanche,
   ) async =>
       true;
+
+  @override
+  List<IntervenantCamp> intervenantsCamp = [];
+
+  @override
+  Future<IntervenantCamp?> creerIntervenantCamp(
+    String evenementId, {
+    required String nom,
+    required String role,
+    required String couleur,
+  }) async {
+    final cree = IntervenantCamp(
+      id: 'intervenant-test-${intervenantsCamp.length + 1}',
+      nom: nom,
+      role: role,
+      couleur: couleur,
+    );
+    intervenantsCamp = [...intervenantsCamp, cree];
+    return cree;
+  }
+
+  @override
+  Future<bool> modifierIntervenantCamp(
+    String evenementId,
+    String intervenantId, {
+    required String nom,
+    required String role,
+    required String couleur,
+  }) async {
+    intervenantsCamp = [
+      for (final sp in intervenantsCamp)
+        if (sp.id == intervenantId)
+          IntervenantCamp(id: sp.id, nom: nom, role: role, couleur: couleur)
+        else
+          sp,
+    ];
+    return true;
+  }
+
+  EntreeChronogramme _avecIds(EntreeChronogramme e, List<String> ids) =>
+      EntreeChronogramme(
+        id: e.id,
+        jour: e.jour,
+        heureDebut: e.heureDebut,
+        heureFin: e.heureFin,
+        titre: e.titre,
+        lieu: e.lieu,
+        type: e.type,
+        intervenantIds: ids,
+      );
+
+  @override
+  Future<bool> supprimerIntervenantCamp(
+    String evenementId,
+    String intervenantId,
+  ) async {
+    intervenantsCamp = [
+      for (final sp in intervenantsCamp)
+        if (sp.id != intervenantId) sp,
+    ];
+    chronogramme = [
+      for (final e in chronogramme)
+        _avecIds(e, [
+          for (final id in e.intervenantIds)
+            if (id != intervenantId) id,
+        ]),
+    ];
+    return true;
+  }
+
+  @override
+  Future<bool> assignerIntervenantsCamp(
+    String evenementId,
+    String entreeId,
+    List<String> intervenantIds,
+  ) async {
+    chronogramme = [
+      for (final e in chronogramme)
+        if (e.id == entreeId) _avecIds(e, [...intervenantIds]) else e,
+    ];
+    return true;
+  }
 
   String? dernierFichierTeleverse;
   String? dernierExport;
@@ -2241,6 +2324,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Créneau modifié.'), findsOneWidget);
       expect(find.text('PASTEUR JEAN TEST'), findsNWidgets(2));
+      // Persistance : l'intervenant et son assignation sont
+      // passés par le service, avec l'identifiant serveur.
+      expect(service.intervenantsCamp.length, 1);
+      expect(service.intervenantsCamp.single.id, 'intervenant-test-1');
+      expect(
+        service.chronogramme.first.intervenantIds,
+        ['intervenant-test-1'],
+      );
       await tester.ensureVisible(find.text('Jour'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Jour'));
@@ -2256,6 +2347,102 @@ void main() {
       await tester.tap(find.text('PASTEUR JEAN TEST'));
       await tester.pumpAndSettle();
       expect(find.text('2 séances'), findsOneWidget);
+    });
+
+    testWidgets('intervenants servis : lecture et rechargement',
+        (tester) async {
+      await telephone(tester);
+      // Données telles que servies par GET chronogramme après
+      // un rechargement : intervenant et assignation reviennent
+      // du serveur, rien ne vit dans l'état de la page.
+      const entrees = [
+        EntreeChronogramme(
+          id: 'c1',
+          jour: '2026-07-12',
+          heureDebut: '05:00',
+          heureFin: '06:00',
+          titre: 'Prière du matin',
+          type: 'Prière',
+          intervenantIds: ['intervenant-serveur-1'],
+        ),
+        EntreeChronogramme(
+          id: 'c2',
+          jour: '2026-07-12',
+          heureDebut: '08:00',
+          heureFin: '09:30',
+          titre: 'Enseignement',
+          type: 'Enseignement',
+        ),
+      ];
+      const intervenants = [
+        IntervenantCamp(
+          id: 'intervenant-serveur-1',
+          nom: 'RESPONSABLE TEST',
+          role: 'Responsable',
+          couleur: 'or',
+        ),
+      ];
+      Future<void> pomper() async {
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: Scaffold(
+              body: TableauChronogramme(
+                entrees: entrees,
+                intervenants: intervenants,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await pomper();
+      expect(find.text('2 séances'), findsOneWidget);
+      // Panneau des intervenants et pastille du créneau assigné.
+      expect(find.text('RESPONSABLE TEST'), findsOneWidget);
+      expect(find.text('RESPONSABLE TEST • Responsable'), findsOneWidget);
+      // En lecture, aucun bouton de gestion.
+      expect(find.text('+ Ajouter un intervenant'), findsNothing);
+      expect(find.text('Gérer la liste'), findsNothing);
+      await tester.ensureVisible(find.text('RESPONSABLE TEST').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('RESPONSABLE TEST').last);
+      await tester.pumpAndSettle();
+      expect(find.text('1 séance'), findsOneWidget);
+      // Rechargement complet de la page : mêmes données servies,
+      // l'intervenant assigné est toujours là.
+      await tester.pumpWidget(const SizedBox());
+      await pomper();
+      expect(find.text('RESPONSABLE TEST'), findsOneWidget);
+      expect(find.text('RESPONSABLE TEST • Responsable'), findsOneWidget);
+    });
+
+    test('modèles intervenant : lecture du JSON servi', () {
+      final sp = IntervenantCamp.depuisJson(const {
+        'id': 'intervenant-serveur-1',
+        'nom': 'RESPONSABLE TEST',
+        'role': 'Responsable',
+        'couleur': 'or',
+      });
+      expect(sp.id, 'intervenant-serveur-1');
+      expect(sp.role, 'Responsable');
+      final e = EntreeChronogramme.depuisJson(const {
+        'id': 'c1',
+        'jour': '2026-07-12',
+        'heure_debut': '05:00:00',
+        'heure_fin': '06:00:00',
+        'titre': 'Prière du matin',
+        'intervenant_ids': ['intervenant-serveur-1'],
+      });
+      expect(e.intervenantIds, ['intervenant-serveur-1']);
+      final sans = EntreeChronogramme.depuisJson(const {
+        'id': 'c2',
+        'jour': '2026-07-12',
+        'heure_debut': '08:00',
+        'heure_fin': '09:30',
+        'titre': 'Enseignement',
+      });
+      expect(sans.intervenantIds, isEmpty);
     });
   });
 

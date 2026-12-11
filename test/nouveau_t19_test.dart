@@ -29,8 +29,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byIcon(LucideIcons.home), findsOneWidget);
       expect(find.byIcon(LucideIcons.bookOpen), findsOneWidget);
+      // Camps au centre, tente et croix, maquette du
+      // 11 déc. 2026. Librairie quitte la barre pour Plus.
+      expect(find.byType(IconeCamps), findsOneWidget);
       expect(find.byIcon(LucideIcons.users), findsOneWidget);
-      expect(find.byIcon(LucideIcons.shoppingBag), findsOneWidget);
+      expect(find.byIcon(LucideIcons.shoppingBag), findsNothing);
       expect(find.byIcon(LucideIcons.ellipsis), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

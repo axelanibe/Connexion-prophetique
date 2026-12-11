@@ -53,9 +53,23 @@ void main() {
 
     testWidgets('barre du bas : 5 onglets, navigation entre eux', (tester) async {
       await _pomper(tester);
-      for (final label in ['Accueil', 'Bible', 'Connexion', 'Librairie', 'Plus']) {
+      // Maquette du 11 déc. 2026 : Accueil, Bible, Camps au
+      // centre, Connexion, Plus. Librairie n'est plus dans
+      // la barre, elle vit dans Plus.
+      for (final label in ['Accueil', 'Bible', 'Camps', 'Connexion', 'Plus']) {
         expect(find.text(label), findsWidgets);
       }
+      expect(find.text('Librairie'), findsNothing);
+      final centres = [
+        for (final label in ['Accueil', 'Bible', 'Camps', 'Connexion', 'Plus'])
+          tester.getCenter(find.text(label).last).dx,
+      ];
+      for (var i = 1; i < centres.length; i++) {
+        expect(centres[i], greaterThan(centres[i - 1]));
+      }
+      await tester.tap(find.byKey(const ValueKey('iconeCampsBarreBas')));
+      await tester.pumpAndSettle();
+      expect(find.text('Camps'), findsNWidgets(2));
       await tester.tap(find.byIcon(LucideIcons.bookOpen));
       await tester.pumpAndSettle();
       expect(find.text('Bible'), findsNWidgets(2));
@@ -101,16 +115,17 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('page Plus : 9 entrées en 3 sections, dans l’ordre de la maquette', (tester) async {
+    testWidgets('page Plus : 10 entrées en 3 sections, Librairie comprise', (tester) async {
       await _pomper(tester);
       // Plus est plus haut que 844 px depuis les 3 sections
       // du 8 déc. 2026, on grandit la fenêtre pour que les
-      // 9 entrées soient construites et ordonnées.
+      // 10 entrées soient construites et ordonnées.
       tester.view.physicalSize = const Size(390, 1400);
       await tester.tap(find.byIcon(LucideIcons.ellipsis));
       await tester.pumpAndSettle();
       const ordre = [
         'Croissance spirituelle',
+        'Librairie',
         'Jeux & Compétitions',
         'Mes fonctions',
         'Mes présences',
@@ -128,6 +143,14 @@ void main() {
       for (var i = 1; i < hauts.length; i++) {
         expect(hauts[i], greaterThan(hauts[i - 1]));
       }
+      // Une seule Librairie, dans Plus : elle ouvre sa page,
+      // ici la page neutre, la coquille de test n'a pas la
+      // vraie page Librairie.
+      expect(find.text('Librairie'), findsOneWidget);
+      await tester.tap(find.text('Librairie'));
+      await tester.pumpAndSettle();
+      expect(find.text('Librairie'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     // Le tiroir défile, Paramètres est sous la ligne de
@@ -199,12 +222,28 @@ void main() {
           .widget<BottomNavigationBar>(find.byType(BottomNavigationBar));
       expect(barreClaire.unselectedItemColor, const Color(0xFF64748B));
       expect(barreClaire.selectedItemColor, PaletteNouvelle.bleuNuit);
+      expect(barreClaire.backgroundColor, Colors.white);
+      // Pastille or sous l'onglet actif, en clair aussi.
+      expect(
+        find.descendant(
+          of: find.byType(BottomNavigationBar),
+          matching: find.byWidgetPredicate((w) =>
+              w is Container &&
+              w.decoration is BoxDecoration &&
+              (w.decoration as BoxDecoration).shape == BoxShape.circle &&
+              (w.decoration as BoxDecoration).color ==
+                  PaletteNouvelle.or),
+        ),
+        findsOneWidget,
+      );
       reglageTheme.mode.value = ThemeMode.dark;
       await tester.pumpAndSettle();
       final barreSombre = tester
           .widget<BottomNavigationBar>(find.byType(BottomNavigationBar));
       expect(barreSombre.selectedItemColor, PaletteNouvelle.or);
       expect(barreSombre.unselectedItemColor, PaletteNouvelle.douxSombre);
+      // Fond bleu nuit en sombre, maquette du 11 déc. 2026.
+      expect(barreSombre.backgroundColor, PaletteNouvelle.bleuNuit);
       expect(tester.takeException(), isNull);
     });
   });

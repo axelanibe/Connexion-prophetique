@@ -653,7 +653,10 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       MaterialPageRoute(
         builder: (_) => PageRechercheGlobale(
           serviceConnexion: _serviceConnexion,
-          onOuvrirLivre: (_) => _allerOnglet(3),
+          // Librairie vit dans Plus depuis le 11 déc. 2026,
+          // la recherche ouvre sa destination directement.
+          onOuvrirLivre: (_) =>
+              _ouvrirDestination(DestinationNouvelle.librairie),
           onOuvrirVerset: (livre, chapitre) {
             setState(() {
               _bibleLivre = livre;
@@ -661,7 +664,9 @@ class _RacineNouvelleState extends State<RacineNouvelle>
             });
             _allerOnglet(1);
           },
-          onOuvrirActualite: () => _allerOnglet(2),
+          // Connexion est le quatrième onglet depuis le
+          // 11 déc. 2026, Camps au centre.
+          onOuvrirActualite: () => _allerOnglet(3),
         ),
       ),
     );

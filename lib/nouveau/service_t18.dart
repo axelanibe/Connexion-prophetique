@@ -201,6 +201,33 @@ abstract class ServiceT18 {
     String dimanche,
   );
 
+  /// Intervenants du camp, persistés par camp, lus avec le
+  /// programme. Création rend l'intervenant créé, null en cas
+  /// d'échec, pour que la modale garde l'identifiant serveur.
+  List<IntervenantCamp> get intervenantsCamp;
+  Future<IntervenantCamp?> creerIntervenantCamp(
+    String evenementId, {
+    required String nom,
+    required String role,
+    required String couleur,
+  });
+  Future<bool> modifierIntervenantCamp(
+    String evenementId,
+    String intervenantId, {
+    required String nom,
+    required String role,
+    required String couleur,
+  });
+  Future<bool> supprimerIntervenantCamp(
+    String evenementId,
+    String intervenantId,
+  );
+  Future<bool> assignerIntervenantsCamp(
+    String evenementId,
+    String entreeId,
+    List<String> intervenantIds,
+  );
+
   List<PresenceLigne> get presences;
   Future<void> chargerPresences();
 
@@ -1029,6 +1056,12 @@ class ServiceT18Reel implements ServiceT18 {
           for (final l in lignes)
             if (l is Map<String, dynamic>) EntreeChronogramme.depuisJson(l),
       ];
+      final intervenants = data['intervenants'];
+      intervenantsCamp = [
+        if (intervenants is List)
+          for (final l in intervenants)
+            if (l is Map<String, dynamic>) IntervenantCamp.depuisJson(l),
+      ];
       final types = data['types'];
       chronogrammeTypes = [
         if (types is List)
@@ -1042,6 +1075,7 @@ class ServiceT18Reel implements ServiceT18 {
       return true;
     } catch (_) {
       chronogramme = const [];
+      intervenantsCamp = const [];
       chronogrammeTypes = const [];
       return false;
     }
@@ -1121,6 +1155,85 @@ class ServiceT18Reel implements ServiceT18 {
   ) async {
     try {
       await _api.appliquerModeleChronogramme(evenementId, dimanche);
+      return chargerChronogramme(evenementId);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  List<IntervenantCamp> intervenantsCamp = const [];
+
+  @override
+  Future<IntervenantCamp?> creerIntervenantCamp(
+    String evenementId, {
+    required String nom,
+    required String role,
+    required String couleur,
+  }) async {
+    try {
+      final data = await _api.creerIntervenantCamp(
+        evenementId,
+        nom: nom,
+        role: role,
+        couleur: couleur,
+      );
+      final cree = IntervenantCamp.depuisJson(data);
+      if (cree.id.isEmpty) return null;
+      intervenantsCamp = [...intervenantsCamp, cree];
+      return cree;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<bool> modifierIntervenantCamp(
+    String evenementId,
+    String intervenantId, {
+    required String nom,
+    required String role,
+    required String couleur,
+  }) async {
+    try {
+      await _api.modifierIntervenantCamp(
+        evenementId,
+        intervenantId,
+        nom: nom,
+        role: role,
+        couleur: couleur,
+      );
+      return chargerChronogramme(evenementId);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> supprimerIntervenantCamp(
+    String evenementId,
+    String intervenantId,
+  ) async {
+    try {
+      await _api.supprimerIntervenantCamp(evenementId, intervenantId);
+      return chargerChronogramme(evenementId);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> assignerIntervenantsCamp(
+    String evenementId,
+    String entreeId,
+    List<String> intervenantIds,
+  ) async {
+    try {
+      await _api.assignerIntervenantsCamp(
+        evenementId,
+        entreeId,
+        intervenantIds,
+      );
       return chargerChronogramme(evenementId);
     } catch (_) {
       return false;
@@ -1435,8 +1548,7 @@ class ServiceT18Reel implements ServiceT18 {
   }
 
   @override
-  Future<String?> televerserAnnexe(
-      List<int> octets, String nomFichier) async {
+  Future<String?> televerserAnnexe(List<int> octets, String nomFichier) async {
     try {
       return await _api.uploadDocument(bytes: octets, filename: nomFichier);
     } catch (_) {

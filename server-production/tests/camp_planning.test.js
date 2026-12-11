@@ -31,6 +31,10 @@ import {
   validerException,
   prochaineOccurrence,
   appliquerExceptionCellule,
+  ROLES_INTERVENANT_CAMP,
+  COULEURS_BADGE_INTERVENANT_CAMP,
+  validerIntervenantCamp,
+  normaliserIdsIntervenantsCamp,
 } from '../src/camp_planning.js';
 
 // ── Jours et rôles ───────────────────────────────────────────
@@ -239,4 +243,46 @@ test('appliquerExceptionCellule : annulation, heure et lieu', () => {
   assert.equal(deplacee.heure, '17:00');
   assert.equal(deplacee.lieu, 'Cocody');
   assert.equal(deplacee.note, 'Horaire avancé');
+});
+
+// ── Intervenants du camp ─────────────────────────────────────
+test('validerIntervenantCamp : nom, rôle et couleur des listes fermées', () => {
+  assert.deepEqual(ROLES_INTERVENANT_CAMP, [
+    'Pasteur',
+    'Prophète',
+    'Orateur invité',
+    'Responsable',
+    'PCO',
+    'Intervenant',
+  ]);
+  assert.deepEqual(COULEURS_BADGE_INTERVENANT_CAMP, [
+    'royal',
+    'or',
+    'emeraude',
+    'indigo',
+    'rubis',
+    'azur',
+  ]);
+  const bon = { nom: 'RESPONSABLE TEST', role: 'Responsable', couleur: 'or' };
+  assert.equal(validerIntervenantCamp(bon), null);
+  assert.equal(validerIntervenantCamp({ ...bon, nom: '  ' }).statut, 400);
+  assert.equal(validerIntervenantCamp({ ...bon, nom: 'x'.repeat(201) }).statut, 400);
+  assert.equal(validerIntervenantCamp({ ...bon, role: 'Chantre' }).statut, 400);
+  assert.equal(validerIntervenantCamp({ ...bon, couleur: 'rose' }).statut, 400);
+  assert.equal(validerIntervenantCamp(null).statut, 400);
+});
+
+test('normaliserIdsIntervenantsCamp : uuid, déduplication, borne', () => {
+  const a = '11111111-1111-4111-8111-111111111111';
+  const b = '22222222-2222-4222-8222-222222222222';
+  assert.deepEqual(normaliserIdsIntervenantsCamp([]), []);
+  assert.deepEqual(normaliserIdsIntervenantsCamp([a, b, a]), [a, b]);
+  assert.equal(normaliserIdsIntervenantsCamp('pas-un-tableau'), null);
+  assert.equal(normaliserIdsIntervenantsCamp([a, 'local-123']), null);
+  assert.equal(normaliserIdsIntervenantsCamp([42]), null);
+  assert.equal(normaliserIdsIntervenantsCamp(null), null);
+  assert.equal(
+    normaliserIdsIntervenantsCamp(Array.from({ length: 51 }, () => a)),
+    null,
+  );
 });

@@ -3,7 +3,9 @@
 // CP bleu nuit et nom CONNEXION PROPHÉTIQUE en Cinzel sur une
 // seule ligne, messagerie avec le vrai nombre de non lus en
 // pastille rouge, cloche, photo vers Mon profil. Barre du bas,
-// 5 onglets : Accueil, Bible, Connexion, Librairie, Plus.
+// 5 onglets, maquette validée le 11 déc. 2026 : Accueil,
+// Bible, Camps au centre, Connexion, Plus. Librairie vit
+// dans le menu Plus, une seule fois.
 // Branchée dans lib/main.dart à la bascule T11, par la racine
 // lib/nouveau/racine.dart, qui fournit toutes les pages.
 import 'dart:async';
@@ -116,7 +118,8 @@ class NouvelleCoquille extends StatefulWidget {
   final Widget? bible;
 
   /// Page Librairie fournie par l'application, tranche T7.
-  /// Sans elle, l'onglet Librairie reste en état neutre.
+  /// Ouverte depuis le menu Plus depuis le 11 déc. 2026.
+  /// Sans elle, la destination reste en état neutre.
   final Widget? librairie;
 
   /// Page Mon profil fournie par l'application, tranche T8.
@@ -232,8 +235,8 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
     });
   }
 
-  /// Ouverture d'un onglet, 0 Accueil, 1 Bible, 2 Connexion,
-  /// 3 Librairie, 4 Plus. La Bible se reconstruit à chaque arrivée.
+  /// Ouverture d'un onglet, 0 Accueil, 1 Bible, 2 Camps,
+  /// 3 Connexion, 4 Plus. La Bible se reconstruit à chaque arrivée.
   void allerOnglet(int index) {
     setState(() {
       _onglet = index;
@@ -323,16 +326,19 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
   static const _onglets = [
     DestinationNouvelle.accueil,
     DestinationNouvelle.bible,
+    DestinationNouvelle.camps,
     DestinationNouvelle.connexion,
-    DestinationNouvelle.librairie,
     DestinationNouvelle.plus,
   ];
 
-  static const _iconesOnglets = [
+  // Icônes des onglets, null pour Camps : tente et croix en
+  // trait fin, dessinée par IconeCamps, aucune icône Lucide
+  // ne porte les deux.
+  static const _iconesOnglets = <IconData?>[
     LucideIcons.home,
     LucideIcons.bookOpen,
+    null,
     LucideIcons.users,
-    LucideIcons.shoppingBag,
     LucideIcons.ellipsis,
   ];
 
@@ -408,6 +414,8 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
       DestinationNouvelle.competitions when widget.competitions != null =>
         widget.competitions!,
       DestinationNouvelle.camps when widget.camps != null => widget.camps!,
+      DestinationNouvelle.librairie when widget.librairie != null =>
+        widget.librairie!,
       DestinationNouvelle.donEntraide when widget.donEntraide != null =>
         widget.donEntraide!,
       DestinationNouvelle.demarche when widget.demarche != null =>
@@ -437,8 +445,8 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
     if (onglet == DestinationNouvelle.connexion && widget.connexion != null) {
       return widget.connexion!;
     }
-    if (onglet == DestinationNouvelle.librairie && widget.librairie != null) {
-      return widget.librairie!;
+    if (onglet == DestinationNouvelle.camps && widget.camps != null) {
+      return widget.camps!;
     }
     return PageNeutre(tr(onglet.titre));
   }
@@ -491,6 +499,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
           destination == DestinationNouvelle.documents ||
           destination == DestinationNouvelle.competitions ||
           destination == DestinationNouvelle.camps ||
+          destination == DestinationNouvelle.librairie ||
           destination == DestinationNouvelle.profil ||
           destination == DestinationNouvelle.carte ||
           destination == DestinationNouvelle.journal ||
@@ -512,8 +521,8 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
     final onglet = _onglets[_onglet];
     return onglet == DestinationNouvelle.accueil ||
         onglet == DestinationNouvelle.bible ||
+        onglet == DestinationNouvelle.camps ||
         onglet == DestinationNouvelle.connexion ||
-        onglet == DestinationNouvelle.librairie ||
         onglet == DestinationNouvelle.plus;
   }
 
@@ -724,8 +733,12 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                 currentIndex: _onglet,
                 onTap: _choisirOnglet,
                 type: BottomNavigationBarType.fixed,
+                // Maquette du 11 déc. 2026 : en sombre, fond
+                // bleu nuit #0B152B, actif or, inactives
+                // lisibles. En clair, fond blanc, actif bleu
+                // nuit, inactives gris ardoise #64748B.
                 backgroundColor:
-                    sombre ? PaletteNouvelle.fondSombre : Colors.white,
+                    sombre ? PaletteNouvelle.bleuNuit : Colors.white,
                 selectedItemColor: sombre
                     ? PaletteNouvelle.or
                     : PaletteNouvelle.bleuNuit,
@@ -744,16 +757,21 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                       icon: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(_iconesOnglets[i]),
+                          if (_iconesOnglets[i] == null)
+                            const IconeCamps(
+                                key: ValueKey('iconeCampsBarreBas'))
+                          else
+                            Icon(_iconesOnglets[i]),
                           const SizedBox(height: 2),
+                          // Pastille or sous l'onglet actif,
+                          // clair et sombre, maquette du
+                          // 11 déc. 2026.
                           Container(
                             width: 4,
                             height: 4,
                             decoration: BoxDecoration(
                               color: i == _onglet
-                                  ? (sombre
-                                      ? PaletteNouvelle.or
-                                      : PaletteNouvelle.bleuNuit)
+                                  ? PaletteNouvelle.or
                                   : Colors.transparent,
                               shape: BoxShape.circle,
                             ),
@@ -769,6 +787,62 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
       ),
     );
   }
+}
+
+/// Icône Camps de la barre du bas, maquette validée le
+/// 11 déc. 2026 : tente et croix, trait fin cohérent avec
+/// les icônes Lucide voisines. La couleur vient du thème
+/// d'icônes de la barre, actif ou inactif, clair ou sombre,
+/// comme les autres onglets.
+class IconeCamps extends StatelessWidget {
+  const IconeCamps({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = IconTheme.of(context);
+    return CustomPaint(
+      size: Size.square(theme.size ?? 24),
+      painter: _PeintreIconeCamps(theme.color ?? PaletteNouvelle.bleuNuit),
+    );
+  }
+}
+
+class _PeintreIconeCamps extends CustomPainter {
+  const _PeintreIconeCamps(this.couleur);
+  final Color couleur;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final echelle = size.width / 24;
+    final trait = Paint()
+      ..color = couleur
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.7 * echelle
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    Offset point(double x, double y) => Offset(x * echelle, y * echelle);
+    // Croix au sommet.
+    canvas.drawLine(point(12, 2.5), point(12, 8), trait);
+    canvas.drawLine(point(9.5, 5), point(14.5, 5), trait);
+    // Toit de la tente et sol.
+    final tente = Path()
+      ..moveTo(12 * echelle, 9 * echelle)
+      ..lineTo(3 * echelle, 20.5 * echelle)
+      ..lineTo(21 * echelle, 20.5 * echelle)
+      ..close();
+    canvas.drawPath(tente, trait);
+    // Porte de la tente.
+    final porte = Path()
+      ..moveTo(12 * echelle, 14.5 * echelle)
+      ..lineTo(8.8 * echelle, 20.5 * echelle)
+      ..moveTo(12 * echelle, 14.5 * echelle)
+      ..lineTo(15.2 * echelle, 20.5 * echelle);
+    canvas.drawPath(porte, trait);
+  }
+
+  @override
+  bool shouldRepaint(_PeintreIconeCamps ancien) =>
+      ancien.couleur != couleur;
 }
 
 /// Bulle Messenger exacte de la maquette, correctif global
