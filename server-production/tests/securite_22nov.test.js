@@ -174,9 +174,13 @@ test('2FA : base32 aller-retour, code valide, code faux rejeté', () => {
   assert.deepEqual(decoderBase32(encoderBase32(Buffer.from('test-secret'))), Buffer.from('test-secret'));
   const code = genererCodeTotp(secret);
   assert.match(code, /^\d{6}$/);
-  assert.equal(verifierCodeTotp(secret, code), true);
-  assert.equal(verifierCodeTotp(secret, '000000'), code === '000000');
-  assert.equal(verifierCodeTotp(secret, '12345'), false);
+  // Audit point 1, 4 déc. 2026 : verifierCodeTotp renvoie le pas
+  // accepté, ou nul si le code est refusé.
+  const pas = verifierCodeTotp(secret, code);
+  assert.equal(typeof pas, 'number');
+  assert.equal(genererCodeTotp(secret, pas * 30000), code);
+  assert.equal(verifierCodeTotp(secret, '000000') != null, code === '000000');
+  assert.equal(verifierCodeTotp(secret, '12345'), null);
 });
 
 test('2FA : secret chiffré puis déchiffré', () => {
@@ -285,7 +289,14 @@ test('2FA : confirmer active, connexion exige le second pas', async () => {
   assert.equal(s2, 200);
   assert.equal(data.double_authentification_requise, true);
   assert.equal(data.access, undefined);
-  const { statut: s3, data: d3 } = await post('/auth/connexion-2fa', { identifiant: `ag2fa-sec-${SUFFIXE}@test.ci`, code: genererCodeTotp(secret2fa) });
+  // Audit point 1, 4 déc. 2026 : la connexion renvoie un défi à
+  // usage unique, plus l'identifiant ; le second pas exige ce
+  // défi. La confirmation vient de mémoriser le pas courant, le
+  // code du second pas est pris au pas suivant, sinon l'anti-rejeu
+  // le refuserait.
+  assert.match(data.defi, /^[0-9a-f]{64}$/);
+  assert.equal(data.identifiant, undefined);
+  const { statut: s3, data: d3 } = await post('/auth/connexion-2fa', { defi: data.defi, code: genererCodeTotp(secret2fa, Date.now() + 31000) });
   assert.equal(s3, 200);
   assert.equal(typeof d3.access, 'string');
   assert.equal(d3.refresh?.length, 64);

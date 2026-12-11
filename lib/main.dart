@@ -3276,15 +3276,16 @@ class _ProfilePageState extends State<ProfilePage> {
         if (erreurSaisie != null) throw ApiException(tr(erreurSaisie));
         final ident = normalizePhone(saisie, _dialCode);
         final logged = await api.login(ident, password, rememberMe: _rememberMe);
-        // MO-25, 22 nov. 2026 : double authentification, le serveur
-        // renvoie double_authentification_requise avec un identifiant,
-        // sans jetons. L'écran de saisie du code s'ouvre, et sans code
-        // validé on reste sur le formulaire.
+        // Audit point 1, 4 déc. 2026 : double authentification,
+        // le serveur renvoie double_authentification_requise avec
+        // un défi à usage unique, sans jetons. L'écran de saisie
+        // du code s'ouvre avec ce défi, et sans code validé on
+        // reste sur le formulaire.
         if (logged['double_authentification_requise'] == true) {
           final confirme = await Navigator.of(context).push<bool>(
             MaterialPageRoute(
               builder: (_) => Connexion2faPage(
-                identifiant: (logged['identifiant'] ?? ident).toString(),
+                defi: (logged['defi'] ?? '').toString(),
               ),
             ),
           );

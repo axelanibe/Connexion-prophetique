@@ -73,15 +73,21 @@ export function genererCodeTotp(secret, maintenantMs = Date.now()) {
 }
 
 // Vérifie un code à 6 chiffres, fenêtre d'un pas de chaque côté.
+// Renvoie le pas accepté (nombre), ou nul si le code est refusé.
+// Le pas sert d'anti-rejeu : un pas déjà utilisé, ou plus ancien
+// que le dernier pas accepté, est refusé par l'appelant, qui le
+// mémorise en base dans la même transaction que l'émission des
+// jetons. Le pas le plus récent est cherché d'abord, pour qu'un
+// code valable sur deux pas voisins retienne le plus récent.
 // Comparaison à temps constant entre chaînes de même longueur.
 export function verifierCodeTotp(secret, code, maintenantMs = Date.now()) {
-  if (typeof code !== 'string' || !/^\d{6}$/.test(code)) return false;
+  if (typeof code !== 'string' || !/^\d{6}$/.test(code)) return null;
   const compteur = Math.floor(maintenantMs / 30000);
-  for (let d = -1; d <= 1; d++) {
+  for (const d of [1, 0, -1]) {
     const attendu = codeTotpPourCompteur(secret, compteur + d);
-    if (attendu && attendu.length === code.length && crypto.timingSafeEqual(Buffer.from(attendu), Buffer.from(code))) return true;
+    if (attendu && attendu.length === code.length && crypto.timingSafeEqual(Buffer.from(attendu), Buffer.from(code))) return compteur + d;
   }
-  return false;
+  return null;
 }
 
 // Chiffrement du secret 2FA en base : AES-256-GCM, même mise en

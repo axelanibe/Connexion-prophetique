@@ -1235,11 +1235,25 @@ app.post('/auth/connexion', authLimit, async (req, reply) => {
   if (u.email && u.email_verifie === false) {
     return reply.code(403).send({ erreur: 'Adresse e-mail non vérifiée.', verification_requise: true, email: u.email });
   }
-  // MO-25 (c), 22 nov. 2026 : un administrateur avec la double
-  // authentification active reçoit un identifiant de second pas,
-  // sans jeton ; les jetons arrivent par /auth/connexion-2fa.
+  // Audit point 1, 4 déc. 2026 : un administrateur avec la double
+  // authentification active reçoit un défi à usage unique, sans
+  // jeton ; les jetons arrivent par /auth/connexion-2fa, qui
+  // exige ce défi. Le défi est un jeton aléatoire de 32 octets,
+  // renvoyé en clair une seule fois, jamais stocké tel quel :
+  // seule son empreinte SHA-256 est gardée en base, il expire
+  // après 5 minutes, et tout défi encore actif du même
+  // utilisateur est invalidé à l'émission du nouveau.
   if ((u.role === 'admin_general' || u.role === 'admin_etablissement') && u.double_authentification_active) {
-    return reply.code(200).send({ double_authentification_requise: true, identifiant });
+    const defi = await tx(async (c) => {
+      await c.query('UPDATE defis_2fa SET utilise = true WHERE utilisateur_id = $1 AND NOT utilise', [u.id]);
+      const jeton = crypto.randomBytes(32).toString('hex');
+      await c.query(
+        "INSERT INTO defis_2fa (utilisateur_id, empreinte, expire_le) VALUES ($1, $2, now() + interval '5 minutes')",
+        [u.id, sha256(jeton)],
+      );
+      return jeton;
+    });
+    return reply.code(200).send({ double_authentification_requise: true, defi });
   }
   const tokens = await tx((c) => issueTokens(c, u));
   return { ...tokens, mot_de_passe_temporaire: temporaireActif, ...(suppressionDemandee ? { suppression_demandee: true, supprime_le: u.supprime_le } : {}) };
@@ -1436,34 +1450,60 @@ app.post('/auth/renvoyer-code-verification', authLimit, async (req) => {
   return { ok: true };
 });
 
-// MO-25 (c), 22 nov. 2026 : second pas de la connexion d'un
+// Audit point 1, 4 déc. 2026 : second pas de la connexion d'un
 // administrateur avec double authentification active. Le mot de
-// passe a déjà été vérifié à /auth/connexion, qui a renvoyé
-// l'identifiant ; ici seul le code TOTP est contrôlé.
+// passe a déjà été vérifié à /auth/connexion, qui a émis un défi
+// à usage unique ; ici le défi ET le code TOTP sont contrôlés.
+// Sans défi, défi expiré, déjà utilisé ou d'un autre utilisateur
+// (le code ne correspond alors pas au secret du titulaire du
+// défi) : 401. Le défi est consommé et le pas TOTP accepté est
+// mémorisé dans la même transaction que l'émission des jetons,
+// pour qu'un rejeu, même simultané, n'émette pas de jetons.
 app.post('/auth/connexion-2fa', authLimit, async (req) => {
-  const b = z.object({ identifiant: z.string().trim().min(3), code: z.string().regex(/^\d{6}$/) }).parse(req.body);
-  const identifiant = b.identifiant;
-  const variantesIdentifiant = identifiant.includes('@') ? [identifiant] : phoneVariantsServer(identifiant);
-  const u = (
-    await q(
-      'SELECT id, role, etablissement_admin_id, fonction_admin, actif, supprime_le, mot_de_passe_temporaire_expire_le, secret_2fa_chiffre, double_authentification_active FROM utilisateurs WHERE (lower(email) = lower($1) OR telephone = $2 OR telephone = $3)',
-      [identifiant, variantesIdentifiant[0], variantesIdentifiant[1] ?? variantesIdentifiant[0]],
-    )
-  ).rows[0];
-  if (!u || !u.double_authentification_active || !u.secret_2fa_chiffre) throw httpError(401, 'Identifiants incorrects.');
-  if (!u.actif) throw httpError(401, 'Identifiants incorrects.');
-  if (u.mot_de_passe_temporaire_expire_le && new Date(u.mot_de_passe_temporaire_expire_le) <= new Date()) {
-    throw httpError(401, 'Identifiants incorrects.');
-  }
+  const b = z.object({ defi: z.string().max(128).optional(), code: z.string().regex(/^\d{6}$/) }).parse(req.body);
+  if (!b.defi) throw httpError(401, 'Identifiants incorrects.');
+  const sortie = await tx(async (c) => {
+    // Verrou sur la ligne du défi : deux présentations
+    // simultanées du même défi se sérialisent, une seule tourne.
+    const defi = (
+      await c.query(
+        `SELECT id, utilisateur_id FROM defis_2fa WHERE empreinte = $1 AND NOT utilise AND expire_le > now() FOR UPDATE`,
+        [sha256(b.defi)],
+      )
+    ).rows[0];
+    if (!defi) throw httpError(401, 'Identifiants incorrects.');
+    // Verrou sur l'utilisateur : deux validations simultanées
+    // avec le même code se sérialisent, une seule émet.
+    const u = (
+      await c.query(
+        'SELECT id, role, etablissement_admin_id, fonction_admin, actif, supprime_le, mot_de_passe_temporaire_expire_le, secret_2fa_chiffre, double_authentification_active, dernier_pas_totp FROM utilisateurs WHERE id = $1 FOR UPDATE',
+        [defi.utilisateur_id],
+      )
+    ).rows[0];
+    if (!u || !u.double_authentification_active || !u.secret_2fa_chiffre) throw httpError(401, 'Identifiants incorrects.');
+    if (!u.actif) throw httpError(401, 'Identifiants incorrects.');
+    if (u.mot_de_passe_temporaire_expire_le && new Date(u.mot_de_passe_temporaire_expire_le) <= new Date()) {
+      throw httpError(401, 'Identifiants incorrects.');
+    }
   let secret;
   try {
     secret = dechiffrerSecret2fa(u.secret_2fa_chiffre, _cle2fa);
   } catch (_) {
     throw httpError(401, 'Identifiants incorrects.');
   }
-  if (!verifierCodeTotp(secret, b.code)) throw httpError(401, 'Identifiants incorrects.');
-  const tokens = await tx((c) => issueTokens(c, u));
-  return { ...tokens, mot_de_passe_temporaire: u.mot_de_passe_temporaire_expire_le != null };
+    // Anti-rejeu TOTP : le pas accepté doit être strictement
+    // plus récent que le dernier pas mémorisé ; le même code,
+    // donc le même pas, ne passe jamais deux fois.
+    const pas = verifierCodeTotp(secret, b.code);
+    if (pas == null || (u.dernier_pas_totp != null && pas <= Number(u.dernier_pas_totp))) {
+      throw httpError(401, 'Identifiants incorrects.');
+    }
+    await c.query('UPDATE defis_2fa SET utilise = true WHERE id = $1', [defi.id]);
+    await c.query('UPDATE utilisateurs SET dernier_pas_totp = $2 WHERE id = $1', [u.id, pas]);
+    const tokens = await issueTokens(c, u);
+    return { ...tokens, mot_de_passe_temporaire: u.mot_de_passe_temporaire_expire_le != null };
+  });
+  return sortie;
 });
 
 // Connexion Google, 5 déc. 2026 : POST /auth/google.
@@ -1611,7 +1651,11 @@ app.post('/auth/double-authentification/activer', { preHandler: guard('admin_gen
     if (secret) return { secret, otpauth_url: urlOtpAuth(secret, u.email ?? '') };
   }
   const secret = genererSecret2fa();
-  await q('UPDATE utilisateurs SET secret_2fa_chiffre = $2, double_authentification_active = false WHERE id = $1', [u.id, chiffrerSecret2fa(secret, _cle2fa)]);
+  // Audit point 1, 4 déc. 2026 : un nouveau secret rend caduc
+  // le dernier pas mémorisé sous l'ancien secret, sinon la
+  // confirmation immédiate, dans le même pas de 30 secondes,
+  // serait rejetée comme rejeu.
+  await q('UPDATE utilisateurs SET secret_2fa_chiffre = $2, double_authentification_active = false, dernier_pas_totp = NULL WHERE id = $1', [u.id, chiffrerSecret2fa(secret, _cle2fa)]);
   return { secret, otpauth_url: urlOtpAuth(secret, u.email ?? '') };
 });
 
@@ -1626,7 +1670,7 @@ app.get('/auth/double-authentification/etat', { preHandler: guard('admin_general
 
 app.post('/auth/double-authentification/confirmer', { preHandler: guard('admin_general', 'admin_etablissement') }, async (req) => {
   const { code } = z.object({ code: z.string().regex(/^\d{6}$/) }).parse(req.body);
-  const u = (await q('SELECT secret_2fa_chiffre FROM utilisateurs WHERE id = $1', [req.user.sub])).rows[0];
+  const u = (await q('SELECT secret_2fa_chiffre, dernier_pas_totp FROM utilisateurs WHERE id = $1', [req.user.sub])).rows[0];
   if (!u?.secret_2fa_chiffre) throw httpError(400, 'Active d’abord la double authentification.');
   let secret;
   try {
@@ -1634,14 +1678,17 @@ app.post('/auth/double-authentification/confirmer', { preHandler: guard('admin_g
   } catch (_) {
     throw httpError(400, 'Active d’abord la double authentification.');
   }
-  if (!verifierCodeTotp(secret, code)) throw httpError(400, 'Code invalide ou expiré.');
-  await q('UPDATE utilisateurs SET double_authentification_active = true WHERE id = $1', [req.user.sub]);
+  // Audit point 1, 4 déc. 2026 : anti-rejeu, même règle qu'à
+  // /auth/connexion-2fa, mémorisé avec l'activation.
+  const pas = verifierCodeTotp(secret, code);
+  if (pas == null || (u.dernier_pas_totp != null && pas <= Number(u.dernier_pas_totp))) throw httpError(400, 'Code invalide ou expiré.');
+  await q('UPDATE utilisateurs SET double_authentification_active = true, dernier_pas_totp = $2 WHERE id = $1', [req.user.sub, pas]);
   return { ok: true, double_authentification_active: true };
 });
 
 app.post('/auth/double-authentification/desactiver', { preHandler: guard('admin_general', 'admin_etablissement') }, async (req) => {
   const { code } = z.object({ code: z.string().regex(/^\d{6}$/) }).parse(req.body);
-  const u = (await q('SELECT secret_2fa_chiffre FROM utilisateurs WHERE id = $1', [req.user.sub])).rows[0];
+  const u = (await q('SELECT secret_2fa_chiffre, dernier_pas_totp FROM utilisateurs WHERE id = $1', [req.user.sub])).rows[0];
   if (!u?.secret_2fa_chiffre) throw httpError(400, 'La double authentification n’est pas activée.');
   let secret;
   try {
@@ -1649,8 +1696,11 @@ app.post('/auth/double-authentification/desactiver', { preHandler: guard('admin_
   } catch (_) {
     throw httpError(400, 'La double authentification n’est pas activée.');
   }
-  if (!verifierCodeTotp(secret, code)) throw httpError(400, 'Code invalide ou expiré.');
-  await q('UPDATE utilisateurs SET secret_2fa_chiffre = NULL, double_authentification_active = false WHERE id = $1', [req.user.sub]);
+  // Audit point 1, 4 déc. 2026 : anti-rejeu, même règle qu'à
+  // /auth/connexion-2fa ; le pas est effacé avec le secret.
+  const pas = verifierCodeTotp(secret, code);
+  if (pas == null || (u.dernier_pas_totp != null && pas <= Number(u.dernier_pas_totp))) throw httpError(400, 'Code invalide ou expiré.');
+  await q('UPDATE utilisateurs SET secret_2fa_chiffre = NULL, double_authentification_active = false, dernier_pas_totp = NULL WHERE id = $1', [req.user.sub]);
   return { ok: true, double_authentification_active: false };
 });
 
@@ -18027,6 +18077,27 @@ try {
   await q(`ALTER TABLE paypal_commandes ADD COLUMN IF NOT EXISTS utilisateur_id uuid REFERENCES utilisateurs(id) ON DELETE SET NULL`);
   await q(`ALTER TABLE paypal_commandes ADD COLUMN IF NOT EXISTS retour_secret_hash char(64)`);
 } catch (e) { app.log.warn({ err: e, migration: 'securite 22 nov. 2026' }, 'Échec de migration — poursuite du démarrage'); }
+
+// Audit point 1, 4 déc. 2026 : défi 2FA à usage unique et
+// anti-rejeu TOTP. Le défi n'est jamais stocké en clair, seule
+// son empreinte SHA-256 est gardée ; il expire après 5 minutes.
+// dernier_pas_totp mémorise le dernier pas TOTP accepté, pour
+// refuser tout rejeu du même code. Même DDL que la migration
+// 20261204_defis_2fa.sql, appliqué ici au démarrage comme les
+// autres tables de sécurité. Jamais de modification de schema.sql.
+try {
+  await q(`CREATE TABLE IF NOT EXISTS defis_2fa (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    utilisateur_id uuid NOT NULL REFERENCES utilisateurs(id) ON DELETE CASCADE,
+    empreinte char(64) NOT NULL,
+    expire_le timestamptz NOT NULL,
+    utilise boolean NOT NULL DEFAULT false,
+    cree_le timestamptz NOT NULL DEFAULT now()
+  )`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_defis_2fa_empreinte ON defis_2fa (empreinte)`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_defis_2fa_utilisateur ON defis_2fa (utilisateur_id, cree_le DESC)`);
+  await q(`ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS dernier_pas_totp bigint`);
+} catch (e) { app.log.warn({ err: e, migration: 'defis 2fa 4 dec. 2026' }, 'Échec de migration — poursuite du démarrage'); }
 
 // Correctif préexistant, 22 nov. 2026 : les trois nouveaux motifs
 // de signalement décidés par Axel le 16 nov. 2026 (erreur

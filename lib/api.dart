@@ -1229,15 +1229,17 @@ class ApiClient {
     await _postAuth('/auth/renvoyer-code-verification', {'email': email});
   }
 
-  /// Double authentification à la connexion, MO-25, 22 nov. 2026 :
-  /// quand POST /auth/connexion renvoie 200 avec
-  /// double_authentification_requise et un identifiant, l'écran
-  /// de saisie du code appelle ici. Les jetons renvoyés sont
-  /// enregistrés comme après login().
+  /// Double authentification à la connexion, audit point 1,
+  /// 4 déc. 2026 : quand POST /auth/connexion renvoie 200 avec
+  /// double_authentification_requise et un défi à usage unique,
+  /// l'écran de saisie du code appelle ici avec ce défi et le
+  /// code. Les jetons renvoyés sont enregistrés comme après
+  /// login(). L'identifiant ne suffit plus : sans défi valide,
+  /// le serveur refuse en 401.
   Future<Map<String, dynamic>> connexion2fa(
-      {required String identifiant, required String code}) async {
+      {required String defi, required String code}) async {
     final data = await _postAuth(
-        '/auth/connexion-2fa', {'identifiant': identifiant, 'code': code});
+        '/auth/connexion-2fa', {'defi': defi, 'code': code});
     if (data['access'] is String) await saveToken(data['access'] as String);
     if (data['refresh'] is String)
       await _saveRefresh(data['refresh'] as String);
