@@ -37,8 +37,11 @@ export const SQL_CONVERSATIONS_LISTE = `SELECT c.id, c.type, c.title, c.created_
  ORDER BY c.last_message_at DESC NULLS LAST, c.created_at DESC`;
 
 /// Requête des participants d'une conversation, route détail :
-/// nom complet, matricule et photo de chaque participant actif.
-export const SQL_PARTICIPANTS_CONVERSATION = `SELECT cp.member_id, cp.role, cp.joined_at, m.nom_complet, m.matricule, m.photo_donnees AS photo
+/// nom complet, matricule et photo de chaque participant actif,
+/// plus sa dernière lecture, 10 déc. 2026, reçus de lecture
+/// niveau 1 : l'expéditeur compare la date de chaque message à
+/// la dernière lecture de chaque autre participant.
+export const SQL_PARTICIPANTS_CONVERSATION = `SELECT cp.member_id, cp.role, cp.joined_at, cp.last_read_at, m.nom_complet, m.matricule, m.photo_donnees AS photo
    FROM conversation_participants cp JOIN membres m ON m.id = cp.member_id
   WHERE cp.conversation_id = $1 AND cp.is_active ORDER BY cp.joined_at`;
 
@@ -260,6 +263,23 @@ export const SQL_RETIRER_PARTICIPANT_GROUPE = `UPDATE conversation_participants 
 /// il est participant actif : renvoie le nouvel état, ou rien
 /// quand la participation n'existe pas.
 export const SQL_FAVORI_BASCULER = `UPDATE conversation_participants SET est_favori = $3 WHERE conversation_id = $1 AND member_id = $2 AND is_active RETURNING est_favori`;
+
+// ── Reçus de lecture, niveau 1, 10 déc. 2026 ────────────────
+// Une coche grise : le message est arrivé au serveur. Deux
+// coches bleues : tous les autres participants ont lu, c'est-à-
+// dire que leur last_read_at est postérieur ou égal au message.
+// La colonne existe depuis la migration 034 du 16 nov. 2026,
+// elle n'était branchée sur aucune route. La route POST
+// /messagerie/conversations/:id/lu la pose à maintenant pour
+// l'appelant, et le détail de la conversation l'expose pour les
+// autres participants. Marquage à l'ouverture seulement, jamais
+// en continu, décision d'Axel, 10 déc. 2026. Pas de suivi de
+// réception par appareil, niveau 2 exclu.
+
+/// Marque la conversation comme lue pour l'appelant : pose son
+/// last_read_at à maintenant, renvoie la date posée, ou rien
+/// quand la participation n'existe pas ou n'est plus active.
+export const SQL_MARQUER_LUE = `UPDATE conversation_participants SET last_read_at = NOW() WHERE conversation_id = $1 AND member_id = $2 AND is_active RETURNING last_read_at`;
 
 // ── Messages éphémères, 21 nov. 2026, carte 3 ───────────────
 // Privé seulement : directe et pastorale, jamais les groupes.
