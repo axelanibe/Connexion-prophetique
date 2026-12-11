@@ -1,6 +1,6 @@
 // Nouvel Accueil, tranche T2, 26 nov. 2026.
 // Recherche en pilule blanche, stories, Prière du jour
-// (Philippiens 4, 6), quiz, accès rapides, Activités à venir.
+// (verset du jour en rotation sur 26 versets), quiz, accès
 // Ni Mon parcours ni rubrique Actualités : elle vit dans
 // Connexion. La carte de membre d'exemple vit sur l'accueil,
 // après Accès rapides, décision d'Axel, 9 déc. 2026 : la
@@ -26,8 +26,9 @@ import 'palette.dart';
 
 /// Verset de la Prière du jour, fourni par l'application.
 /// Texte lu dans la Bible au moment de l'affichage, jamais
-/// recopié en dur. Référence fixe : Philippiens 4, 6
-/// (livre 49, chapitre 4, verset 6).
+/// recopié en dur. Le verset tourne sur 26 versets selon le
+/// jour de l'année, dans la langue de l'application ; livre,
+/// chapitre et verset sont ceux du verset du jour.
 class VersetPriere {
   const VersetPriere({
     required this.texte,
@@ -449,7 +450,7 @@ class _BoutonPublier extends StatelessWidget {
   }
 }
 
-/// Prière du jour, verset fixe Philippiens 4, 6.
+/// Prière du jour, verset du jour en rotation.
 /// Haut blanc, crème seulement en bas, après le trait, là où
 /// sont Écouter, Partager et Ouvrir dans la Bible.
 class _CartePriere extends StatelessWidget {
