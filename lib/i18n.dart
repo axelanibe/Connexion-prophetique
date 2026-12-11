@@ -1613,6 +1613,7 @@ const Map<String, String> _en = {
   'Toute la Bible en 1 an, quelques chapitres par jour, dans l’ordre. Touchez un jour pour lire, puis marquez-le comme lu.': 'The whole Bible in 1 year, a few chapters a day, in order. Tap a day to read, then mark it as read.',
   'Votre progression': 'Your progress',
   'Badges de lecture': 'Reading badges',
+  'Voir les 365 jours': 'See all 365 days',
   '7 jours': '7 days',
   '30 jours': '30 days',
   '100 jours': '100 days',
