@@ -9,12 +9,15 @@
 // cadran est son évolution, pas un doublon.
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../i18n.dart';
+import '../notifications.dart';
+import '../rappel_creneau_priere.dart';
 import 'avatar_membre.dart';
 import 'cadran_priere.dart';
 import 'modeles_t9.dart';
@@ -36,6 +39,9 @@ class _PageChainePriereState extends State<PageChainePriere> {
   var _maintenant = DateTime.now();
   int? _heureChoisie;
   var _adminVisible = false;
+  // Rappel de créneau, maquette du 11 déc. 2026 : interrupteur
+  // gardé sur l'appareil, activé par défaut.
+  var _rappelActif = true;
   Timer? _tic;
   final _sujet = TextEditingController();
   int _heureRequete = DateTime.now().hour;
@@ -61,12 +67,53 @@ class _PageChainePriereState extends State<PageChainePriere> {
     await widget.service.chargerChaine();
     await widget.service.chargerRequetes();
     if (mounted) setState(() => _charge = true);
+    unawaited(() async {
+      final actif = await rappelCreneauActif();
+      if (mounted) setState(() => _rappelActif = actif);
+      await _programmerRappel();
+    }());
   }
 
   Future<void> _recharger() async {
     await widget.service.chargerChaine();
     await widget.service.chargerRequetes();
+    unawaited(_programmerRappel());
     if (mounted) setState(() {});
+  }
+
+  // Rappel de créneau, 11 déc. 2026 : programmé sur l'appareil
+  // depuis la chaîne connue, 15 minutes avant mes heures et
+  // invitation pour le prochain créneau libre. Téléphone
+  // seulement, comme les autres rappels. Chaîne incomplète ou
+  // hors ligne, rien n'est programmé, aucune heure inventée.
+  Future<void> _programmerRappel() async {
+    if (kIsWeb) return;
+    if (defaultTargetPlatform != TargetPlatform.android &&
+        defaultTargetPlatform != TargetPlatform.iOS) {
+      return;
+    }
+    final creneaux = widget.service.creneaux;
+    if (creneaux.length != 24) return;
+    await DailyVerseNotifications.instance.scheduleRappelCreneauPriere(
+      currentLang,
+      mesHeures: widget.service.mesHeures,
+      heuresLibres: [
+        for (final c in creneaux)
+          if (c.estLibre) c.heure,
+      ],
+    );
+  }
+
+  Future<void> _basculerRappel(bool actif) async {
+    setState(() => _rappelActif = actif);
+    await definirRappelCreneauActif(actif);
+    if (actif) {
+      await _programmerRappel();
+    } else if (!kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS)) {
+      await DailyVerseNotifications.instance.cancelRappelCreneauPriere();
+    }
   }
 
   void _message(String texte) {
@@ -509,6 +556,14 @@ class _PageChainePriereState extends State<PageChainePriere> {
           color: CouleursTheme.carte(context),
           child: Padding(
             padding: const EdgeInsets.all(16),
+            child: _carteRappel(),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          color: CouleursTheme.carte(context),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -605,6 +660,125 @@ class _PageChainePriereState extends State<PageChainePriere> {
             ),
           ),
         ),
+      ],
+    );
+  }
+
+  // Carte du rappel de créneau, maquette du 11 déc. 2026 :
+  // cloche or sur bleu nuit, interrupteur, texte exact de la
+  // maquette, prochain rappel calculé depuis la chaîne connue.
+  Widget _carteRappel() {
+    final s = widget.service;
+    final rappels = calculerRappelsCreneau(
+      mesHeures: s.mesHeures,
+      heuresLibres: [
+        for (final c in s.creneaux)
+          if (c.estLibre) c.heure,
+      ],
+      maintenant: _maintenant,
+      actif: _rappelActif,
+    );
+    final mien = rappels.where((r) => !r.libre).firstOrNull;
+    final libre = rappels.where((r) => r.libre).firstOrNull;
+    String heureMinute(DateTime d) =>
+        '${d.hour.toString().padLeft(2, '0')} h ${d.minute.toString().padLeft(2, '0')}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: const BoxDecoration(
+                color: PaletteNouvelle.bleuNuit,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                LucideIcons.bell,
+                size: 22,
+                color: PaletteNouvelle.or,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                tr('Rappel de mon créneau'),
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: CouleursTheme.encre(context),
+                ),
+              ),
+            ),
+            Text(
+              _rappelActif ? tr('Activé') : tr('Coupé'),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: CouleursTheme.doux(context),
+              ),
+            ),
+            Switch(
+              value: _rappelActif,
+              onChanged: _basculerRappel,
+              activeColor: PaletteNouvelle.or,
+              activeTrackColor: PaletteNouvelle.bleuNuit,
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          tr('Une notification arrive 15 minutes avant le début de ton créneau. Coupé, aucune notification n’est envoyée.'),
+          style: TextStyle(
+            fontSize: 13,
+            color: CouleursTheme.doux(context),
+          ),
+        ),
+        const SizedBox(height: 6),
+        if (!_rappelActif)
+          Text(
+            tr('Rappel coupé. Aucune notification ne sera envoyée, ni pour ton créneau, ni pour un créneau libre.'),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: CouleursTheme.orTexte(context),
+            ),
+          )
+        else ...[
+          if (mien != null)
+            Text(
+              '${tr('Ton créneau')} ${plageRappelTexte(mien.heure)}. '
+              '${tr('Rappel à')} ${heureMinute(mien.quand)}, '
+              '${tr('15 minutes avant')}.',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: CouleursTheme.orTexte(context),
+              ),
+            )
+          else
+            Text(
+              tr('Choisis une heure dans le cadran pour recevoir ton rappel.'),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: CouleursTheme.orTexte(context),
+              ),
+            ),
+          if (libre != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              '${tr('Créneau libre')} ${plageRappelTexte(libre.heure)}. '
+              '${tr('Invitation à')} ${heureMinute(libre.quand)} '
+              '${tr('s’il n’est toujours pas pris')}.',
+              style: TextStyle(
+                fontSize: 13,
+                color: CouleursTheme.doux(context),
+              ),
+            ),
+          ],
+        ],
       ],
     );
   }

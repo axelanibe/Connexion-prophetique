@@ -477,8 +477,34 @@ class InscriptionCampAdmin {
       );
 }
 
+/// Un intervenant du camp, GET
+/// /evenements/:id/chronogramme, liste intervenants.
+/// Persisté par camp depuis le 11 déc. 2026, rôle et couleur
+/// de badge des listes fermées de la maquette.
+class IntervenantCamp {
+  const IntervenantCamp({
+    required this.id,
+    required this.nom,
+    required this.role,
+    required this.couleur,
+  });
+  final String id;
+  final String nom;
+  final String role;
+  final String couleur;
+
+  factory IntervenantCamp.depuisJson(Map<String, dynamic> j) =>
+      IntervenantCamp(
+        id: (j['id'] ?? '').toString(),
+        nom: (j['nom'] ?? '').toString(),
+        role: (j['role'] ?? '').toString(),
+        couleur: (j['couleur'] ?? '').toString(),
+      );
+}
+
 /// Une entrée du programme d'un camp, GET
 /// /evenements/:id/chronogramme. Jour AAAA-MM-JJ, heures HH:MM.
+/// intervenantIds porte les intervenants assignés au créneau.
 class EntreeChronogramme {
   const EntreeChronogramme({
     required this.id,
@@ -488,6 +514,7 @@ class EntreeChronogramme {
     required this.titre,
     this.lieu = '',
     this.type = '',
+    this.intervenantIds = const [],
   });
   final String id;
   final String jour;
@@ -496,6 +523,7 @@ class EntreeChronogramme {
   final String titre;
   final String lieu;
   final String type;
+  final List<String> intervenantIds;
 
   String get plage => '$heureDebut – $heureFin';
 
@@ -513,6 +541,10 @@ class EntreeChronogramme {
       titre: (j['titre'] ?? '').toString(),
       lieu: (j['lieu'] ?? '').toString(),
       type: (j['type'] ?? '').toString(),
+      intervenantIds: [
+        if (j['intervenant_ids'] is List)
+          for (final id in j['intervenant_ids'] as List) id.toString(),
+      ],
     );
   }
 }

@@ -34,6 +34,12 @@ final _sectionsPlus = [
     _EntreePlus('Croissance spirituelle', LucideIcons.sprout,
         DestinationNouvelle.croissance,
         sousTitre: 'Méditations, enseignements et suivi'),
+    // Librairie déplacée de la barre du bas vers Plus,
+    // maquette validée le 11 déc. 2026, Camps prend sa
+    // place au centre de la barre. Une seule entrée.
+    _EntreePlus('Librairie', LucideIcons.shoppingBag,
+        DestinationNouvelle.librairie,
+        sousTitre: 'Livres de prière & ouvrages'),
     _EntreePlus('Jeux & Compétitions', LucideIcons.trophy,
         DestinationNouvelle.competitions,
         sousTitre: 'Quiz bibliques et compétitions sportives'),

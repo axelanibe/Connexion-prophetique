@@ -29,7 +29,7 @@ class PageRechercheGlobale extends StatefulWidget {
   });
   final ServiceConnexion serviceConnexion;
 
-  /// Livre touché : la racine ouvre l'onglet Librairie.
+  /// Livre touché : la racine ouvre la Librairie, dans Plus.
   final void Function(Book livre)? onOuvrirLivre;
 
   /// Verset touché, livre 0..65 et chapitre : la racine ouvre

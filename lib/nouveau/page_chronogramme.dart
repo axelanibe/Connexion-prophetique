@@ -7,10 +7,11 @@
 // Maquette du camp, 8 déc. 2026 : tableau 7 jours dimanche à
 // samedi, 14 plages, 8 catégories aux couleurs de la maquette,
 // panneau des orateurs, modale de cellule et modale de gestion
-// des intervenants. Les intervenants n'existent pas côté
-// serveur : ni table, ni route, ni champ sur le créneau. Ils
-// vivent dans l'état local de cette page, le temps de la
-// visite, et leurs assignations avec eux.
+// des intervenants. Depuis le 11 déc. 2026, les intervenants
+// sont persistés côté serveur, par camp, avec leurs
+// assignations aux créneaux. Cette page les reçoit du
+// programme servi et renvoie chaque écriture au serveur.
+// Présentation inchangée, tableau conforme à la maquette.
 import 'package:flutter/material.dart';
 
 import '../api.dart';
@@ -301,8 +302,8 @@ CategorieCamp categorieDeType(String type) {
   return categoriesCamp.firstWhere((c) => c.cle == cle);
 }
 
-/// Intervenants, état local seulement : le serveur ne peut
-/// pas les persister aujourd'hui, voir l'en-tête du fichier.
+/// Rôles d'intervenant, liste fermée de la maquette, la même
+/// que celle acceptée par le serveur.
 const List<String> rolesIntervenant = [
   'Pasteur',
   'Prophète',
@@ -378,19 +379,6 @@ CouleurBadgeIntervenant couleurBadgeDe(String cle) =>
       (c) => c.cle == cle,
       orElse: () => couleursBadgeIntervenant.first,
     );
-
-class IntervenantCamp {
-  const IntervenantCamp({
-    required this.id,
-    required this.nom,
-    required this.role,
-    required this.couleur,
-  });
-  final String id;
-  final String nom;
-  final String role;
-  final String couleur;
-}
 
 /// Couleurs de la pastille d'un intervenant, selon sa couleur
 /// de badge et le thème, maquette.
@@ -582,15 +570,25 @@ class TableauChronogramme extends StatefulWidget {
   const TableauChronogramme({
     super.key,
     required this.entrees,
+    this.intervenants = const [],
     this.surEnregistrerCellule,
     this.surRetrait,
+    this.surCreerIntervenant,
+    this.surModifierIntervenant,
+    this.surSupprimerIntervenant,
   });
   final List<EntreeChronogramme> entrees;
 
+  /// Intervenants du camp servis par le serveur, dans son
+  /// ordre. Vide en lecture sans intervenant enregistré.
+  final List<IntervenantCamp> intervenants;
+
   /// Enregistrement d'une cellule depuis sa modale : titre en
-  /// majuscules, catégorie parmi les 8 libellés. Le lieu de
+  /// majuscules, catégorie parmi les 8 libellés, intervenants
+  /// assignés par leurs identifiants serveur. Le lieu de
   /// l'entrée existante est gardé, le serveur l'effacerait
-  /// sinon. Vrai quand le serveur a enregistré.
+  /// sinon. Vrai quand le serveur a enregistré, assignations
+  /// comprises.
   final Future<bool> Function({
     EntreeChronogramme? existante,
     required String jour,
@@ -599,8 +597,21 @@ class TableauChronogramme extends StatefulWidget {
     required String titre,
     String? lieu,
     String? type,
+    required List<String> intervenantIds,
   })? surEnregistrerCellule;
   final Future<void> Function(EntreeChronogramme)? surRetrait;
+
+  /// Écritures des intervenants, gestion seulement. La
+  /// création rend l'intervenant créé avec son identifiant
+  /// serveur, null en cas d'échec. Sans ces rappels, aucune
+  /// écriture locale ne remplace le serveur.
+  final Future<IntervenantCamp?> Function({
+    required String nom,
+    required String role,
+    required String couleur,
+  })? surCreerIntervenant;
+  final Future<bool> Function(IntervenantCamp)? surModifierIntervenant;
+  final Future<bool> Function(IntervenantCamp)? surSupprimerIntervenant;
 
   @override
   State<TableauChronogramme> createState() => _TableauChronogrammeState();
@@ -627,15 +638,45 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
   String? _intervenantId;
   String? _jourChoisi;
 
-  /// Intervenants du camp, état local seulement, la liste
-  /// part vide : aucun nom de démonstration de la maquette
-  /// n'est recopié, les intervenants viennent des données
-  /// réelles saisies ici.
+  /// Intervenants du camp, reçus du serveur : aucun nom de
+  /// démonstration de la maquette n'est recopié, la liste
+  /// vient des données réelles du camp.
   var _intervenants = <IntervenantCamp>[];
 
-  /// Assignations locales, par id d'entrée : id d'entrée vers
-  /// ids des intervenants assignés à ce créneau.
-  final _assignations = <String, List<String>>{};
+  /// Assignations reçues du serveur, par id d'entrée : id
+  /// d'entrée vers ids des intervenants assignés au créneau.
+  var _assignations = <String, List<String>>{};
+
+  Map<String, List<String>> _assignationsDepuisEntrees(
+    List<EntreeChronogramme> entrees,
+  ) => {
+    for (final e in entrees)
+      if (e.intervenantIds.isNotEmpty) e.id: [...e.intervenantIds],
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _intervenants = [...widget.intervenants];
+    _assignations = _assignationsDepuisEntrees(widget.entrees);
+  }
+
+  /// Le serveur fait foi : quand le programme est rechargé,
+  /// intervenants et assignations suivent les données servies.
+  @override
+  void didUpdateWidget(TableauChronogramme ancien) {
+    super.didUpdateWidget(ancien);
+    if (!identical(ancien.intervenants, widget.intervenants)) {
+      _intervenants = [...widget.intervenants];
+      if (_intervenantId != null &&
+          !_intervenants.any((sp) => sp.id == _intervenantId)) {
+        _intervenantId = null;
+      }
+    }
+    if (!identical(ancien.entrees, widget.entrees)) {
+      _assignations = _assignationsDepuisEntrees(widget.entrees);
+    }
+  }
   _CelluleEnAttente? _retourCellule;
   String? _intervenantCreeId;
 
@@ -1974,6 +2015,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
       titre: titre,
       lieu: entree?.lieu,
       type: libelleCategorie,
+      intervenantIds: coches.toList(),
     );
     if (!mounted) return;
     if (!ok) {
@@ -2132,8 +2174,8 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
 
   /// Modale de gestion des intervenants, maquette : formulaire
   /// de création et de modification, puis liste des
-  /// intervenants enregistrés. État local seulement, le
-  /// serveur ne peut pas persister les intervenants.
+  /// intervenants enregistrés. Chaque écriture part au
+  /// serveur, la liste ne change qu'après son accord.
   Future<void> _ouvrirGestionIntervenants({bool focusNom = false}) async {
     final nomControleur = TextEditingController();
     var role = rolesIntervenant.first;
@@ -2152,7 +2194,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
             erreur = null;
           }
 
-          void soumettre() {
+          Future<void> soumettre() async {
             final nom = nomControleur.text.trim().toUpperCase();
             if (nom.isEmpty) {
               setEtat(
@@ -2161,8 +2203,23 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
               return;
             }
             final modifie = enModification;
-            setState(() {
-              if (modifie != null) {
+            if (modifie != null) {
+              final rappel = widget.surModifierIntervenant;
+              final ok = rappel != null &&
+                  await rappel(
+                    IntervenantCamp(
+                      id: modifie,
+                      nom: nom,
+                      role: role,
+                      couleur: couleur,
+                    ),
+                  );
+              if (!mounted || !context.mounted) return;
+              if (!ok) {
+                setEtat(() => erreur = tr('Enregistrement impossible.'));
+                return;
+              }
+              setState(() {
                 final i = _intervenants.indexWhere((s) => s.id == modifie);
                 if (i >= 0) {
                   _intervenants[i] = IntervenantCamp(
@@ -2172,27 +2229,40 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
                     couleur: couleur,
                   );
                 }
-              } else {
-                final id =
-                    'local-${DateTime.now().millisecondsSinceEpoch}-${_intervenants.length}';
-                _intervenants = [
-                  ..._intervenants,
-                  IntervenantCamp(
-                    id: id,
-                    nom: nom,
-                    role: role,
-                    couleur: couleur,
-                  ),
-                ];
-                if (_retourCellule != null) _intervenantCreeId = id;
+              });
+              setEtat(reinitialiserFormulaire);
+              return;
+            }
+            final rappel = widget.surCreerIntervenant;
+            final cree = rappel == null
+                ? null
+                : await rappel(nom: nom, role: role, couleur: couleur);
+            if (!mounted || !context.mounted) return;
+            if (cree == null) {
+              setEtat(() => erreur = tr('Enregistrement impossible.'));
+              return;
+            }
+            setState(() {
+              // Le rechargement du parent a pu déjà apporter
+              // l'intervenant créé, jamais en double.
+              if (!_intervenants.any((sp) => sp.id == cree.id)) {
+                _intervenants = [..._intervenants, cree];
               }
+              if (_retourCellule != null) _intervenantCreeId = cree.id;
             });
-            final fermer = modifie == null && _retourCellule != null;
+            final fermer = _retourCellule != null;
             setEtat(reinitialiserFormulaire);
             if (fermer) Navigator.of(context).pop();
           }
 
-          void supprimer(IntervenantCamp sp) {
+          Future<void> supprimer(IntervenantCamp sp) async {
+            final rappel = widget.surSupprimerIntervenant;
+            final ok = rappel != null && await rappel(sp);
+            if (!mounted || !context.mounted) return;
+            if (!ok) {
+              setEtat(() => erreur = tr('Enregistrement impossible.'));
+              return;
+            }
             setState(() {
               _intervenants = [
                 for (final s in _intervenants)
@@ -2630,6 +2700,7 @@ class _PageChronogrammeLectureState extends State<PageChronogrammeLecture> {
   var _charge = false;
   String? _erreur;
   var _entrees = <EntreeChronogramme>[];
+  var _intervenants = <IntervenantCamp>[];
 
   @override
   void initState() {
@@ -2641,12 +2712,18 @@ class _PageChronogrammeLectureState extends State<PageChronogrammeLecture> {
     try {
       final data = await api.fetchChronogramme(widget.evenementId);
       final lignes = data['entrees'];
+      final intervenants = data['intervenants'];
       if (!mounted) return;
       setState(() {
         _entrees = [
           if (lignes is List)
             for (final l in lignes)
               if (l is Map<String, dynamic>) EntreeChronogramme.depuisJson(l),
+        ];
+        _intervenants = [
+          if (intervenants is List)
+            for (final l in intervenants)
+              if (l is Map<String, dynamic>) IntervenantCamp.depuisJson(l),
         ];
         _charge = true;
       });
@@ -2677,7 +2754,10 @@ class _PageChronogrammeLectureState extends State<PageChronogrammeLecture> {
                   ? Center(
                       child: Text(tr('Aucun programme pour ce camp.')),
                     )
-                  : TableauChronogramme(entrees: _entrees),
+                  : TableauChronogramme(
+                      entrees: _entrees,
+                      intervenants: _intervenants,
+                    ),
     );
   }
 }
@@ -2864,6 +2944,7 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
     required String titre,
     String? lieu,
     String? type,
+    required List<String> intervenantIds,
   }) async {
     final fait = existante == null
         ? await widget.service.creerEntreeChronogramme(
@@ -2885,15 +2966,72 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
             lieu: lieu,
             type: type,
           );
-    if (!mounted) return fait;
-    if (fait) {
+    if (!fait) return false;
+    // Assignations après le créneau : une création n'a son
+    // identifiant serveur qu'après rechargement du programme.
+    var entreeId = existante?.id;
+    if (entreeId == null) {
+      for (final e in widget.service.chronogramme) {
+        if (e.jour == jour &&
+            e.heureDebut == heureDebut &&
+            e.heureFin == heureFin &&
+            e.titre == titre) {
+          entreeId = e.id;
+          break;
+        }
+      }
+    }
+    if (entreeId == null) return false;
+    final assigne = await widget.service.assignerIntervenantsCamp(
+      widget.evenementId,
+      entreeId,
+      intervenantIds,
+    );
+    if (!mounted) return assigne;
+    if (assigne) {
       _dire(
         context,
         existante == null ? tr('Créneau ajouté.') : tr('Créneau modifié.'),
       );
       setState(() {});
     }
-    return fait;
+    return assigne;
+  }
+
+  Future<IntervenantCamp?> _creerIntervenant({
+    required String nom,
+    required String role,
+    required String couleur,
+  }) async {
+    final cree = await widget.service.creerIntervenantCamp(
+      widget.evenementId,
+      nom: nom,
+      role: role,
+      couleur: couleur,
+    );
+    if (cree != null && mounted) setState(() {});
+    return cree;
+  }
+
+  Future<bool> _modifierIntervenant(IntervenantCamp sp) async {
+    final ok = await widget.service.modifierIntervenantCamp(
+      widget.evenementId,
+      sp.id,
+      nom: sp.nom,
+      role: sp.role,
+      couleur: sp.couleur,
+    );
+    if (ok && mounted) setState(() {});
+    return ok;
+  }
+
+  Future<bool> _supprimerIntervenant(IntervenantCamp sp) async {
+    final ok = await widget.service.supprimerIntervenantCamp(
+      widget.evenementId,
+      sp.id,
+    );
+    if (ok && mounted) setState(() {});
+    return ok;
   }
 
   Future<void> _formulaire({
@@ -3135,8 +3273,12 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
                         )
                       : TableauChronogramme(
                           entrees: service.chronogramme,
+                          intervenants: service.intervenantsCamp,
                           surEnregistrerCellule: _enregistrerCellule,
                           surRetrait: _supprimer,
+                          surCreerIntervenant: _creerIntervenant,
+                          surModifierIntervenant: _modifierIntervenant,
+                          surSupprimerIntervenant: _supprimerIntervenant,
                         ),
                 ),
               ],
