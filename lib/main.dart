@@ -220,7 +220,7 @@ class Cp {
   static const navy = Color(0xFF0B152B);
   static const gold = Color(0xFFD4A72C); // or, palette maquette, sur fond bleu nuit uniquement
   static const goldDeep = Color(0xFF8A6A12); // or foncé, palette maquette, textes or sur fond blanc
-  static const paper = Color(0xFFF5F6FA);
+  static const paper = Color(0xFFFFFFFF);
   static const card = Color(0xFFFFFFFF);
   static const ink = Color(0xFF0B152B);
   static const inkMuted = Color(0xFF5E687C);

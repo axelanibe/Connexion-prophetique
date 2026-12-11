@@ -2710,6 +2710,48 @@ class ApiClient {
   Future<Map<String, dynamic>> pushBibleSync(Map<String, dynamic> body) =>
       _post('/moi/bible-sync', body);
 
+  /// Notes personnelles sur les versets, lot 5, 11 déc. 2026,
+  /// maquette validée. Privées sur le compte, tous appareils,
+  /// distinctes des favoris : le serveur conserve la référence
+  /// du verset et le texte de la note, jamais le texte du
+  /// verset. Un membre ne reçoit que ses propres notes.
+  Future<List<Map<String, dynamic>>> fetchNotesBible() async {
+    final data = await _get('/moi/notes-bible');
+    if (data is Map && data['notes'] is List) {
+      return [
+        for (final n in data['notes'] as List)
+          if (n is Map) Map<String, dynamic>.from(n),
+      ];
+    }
+    return const [];
+  }
+
+  /// Crée la note d'un verset, ou remplace la mienne pour ce
+  /// verset et cette langue. Renvoie la note enregistrée.
+  Future<Map<String, dynamic>> enregistrerNoteBible({
+    required int livre,
+    required int chapitre,
+    required int verset,
+    required String langue,
+    required String texte,
+  }) =>
+      _post('/moi/notes-bible', {
+        'livre': livre,
+        'chapitre': chapitre,
+        'verset': verset,
+        'langue': langue,
+        'texte': texte,
+      });
+
+  /// Modifie le texte d'une de mes notes, par son identifiant.
+  Future<Map<String, dynamic>> modifierNoteBible(String id, String texte) =>
+      _put('/moi/notes-bible/${Uri.encodeComponent(id)}', {'texte': texte});
+
+  /// Supprime une de mes notes, définitivement.
+  Future<void> supprimerNoteBible(String id) async {
+    await _delete('/moi/notes-bible/${Uri.encodeComponent(id)}');
+  }
+
   /// Sujet de prière envoyé directement par le serveur, 31 oct. 2026 :
   /// le membre n’a plus besoin de sa propre messagerie. La route ne
   /// conserve rien, ni le sujet, ni le nom, ni le contact.
@@ -3636,6 +3678,24 @@ class ApiClient {
       'beneficiaire_contact': contact,
       'message': message
     });
+  }
+
+  // Plan camp pour plusieurs personnes, lot 6, 11 déc. 2026 :
+  // lecture du plan de l'offrant connecté, total, confirmé,
+  // reste et prochaine échéance calculés par le serveur.
+  // Plan null sans inscription pour plusieurs personnes.
+  Future<Map<String, dynamic>> fetchPlanCamp(String evenementId) async {
+    final data = await _get('/evenements/$evenementId/plan-camp');
+    if (data is Map<String, dynamic>) return data;
+    return const {};
+  }
+
+  // Créer ou reprendre la prochaine échéance du plan. Le
+  // serveur rend une demande par personne, en attente de
+  // validation, jamais payée à la création. Un second appel
+  // rend les mêmes demandes, sans doublon.
+  Future<Map<String, dynamic>> createEcheancePlanCamp(String evenementId) {
+    return _post('/evenements/$evenementId/plan-camp/echeance', {});
   }
 
   // Inscriptions du membre connecté, avec la progression des

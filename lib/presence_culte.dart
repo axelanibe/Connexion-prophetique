@@ -24,7 +24,7 @@ import 'i18n.dart';
 
 // Palette de l'application, mêmes valeurs que HomeWeb.
 const _nuit = Color(0xFF0B152B);
-const _fond = Color(0xFFF5F6FA);
+const _fond = Color(0xFFFFFFFF);
 const _grisTexte = Color(0xFF5E687C);
 const _or = Color(0xFFD4A72C);
 const _rouge = Color(0xFFE11D48);

@@ -1315,8 +1315,9 @@ class _FeuilleReponseAudioState extends State<_FeuilleReponseAudio> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF4F6F9),
+                  color: const Color(0xFFFFFFFF),
                   borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFDCE2E9)),
                 ),
                 child: LecteurAudio(
                   chargerSource: () async => AudioSource.uri(

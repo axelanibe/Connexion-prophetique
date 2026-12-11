@@ -29,7 +29,7 @@ class Ux {
   static const navy = Color(0xFF0B152B);
   static const gold = Color(0xFFD4A72C);
   static const goldDeep = Color(0xFF8A6A12);
-  static const paper = Color(0xFFF5F6FA);
+  static const paper = Color(0xFFFFFFFF);
   static const card = Color(0xFFFFFFFF);
   static const ink = Color(0xFF0B152B);
   static const inkMuted = Color(0xFF5E687C);
@@ -230,7 +230,7 @@ class UxShimmerList extends StatelessWidget {
   Widget build(BuildContext context) {
     return Shimmer.fromColors(
       baseColor: const Color(0xFFE4E7EF),
-      highlightColor: const Color(0xFFF5F6FA),
+      highlightColor: const Color(0xFFFFFFFF),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
