@@ -736,7 +736,7 @@ Future<void> _installerBibleTest() async {
     await tester.pumpAndSettle();
     // Maquette validée, 5 déc. 2026 : le Tableau de Bord
     // remplace les demandes à suivre, qui ne sont plus ici.
-    expect(find.text('Tableau de bord'), findsWidgets);
+    expect(find.text('Tableau de Bord'), findsWidgets);
     expect(find.text('Solde de la structure'), findsOneWidget);
     expect(find.text('Demandes de prière à suivre'), findsNothing);
     expect(find.text('Demande exemple'), findsNothing);

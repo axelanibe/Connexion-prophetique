@@ -1331,7 +1331,7 @@ void main() {
       await pomperEspace(tester);
       // Maquette validée, 5 déc. 2026 : Tableau de Bord, pas
       // En chiffres, puis Bureau, Finances, Scolarité.
-      expect(find.text('Tableau de bord'), findsWidgets);
+      expect(find.text('Tableau de Bord'), findsWidgets);
       expect(find.text('Solde de la structure'), findsOneWidget);
       expect(find.text('Établissements'), findsOneWidget);
       expect(find.text('Groupe Scolaire Test'), findsOneWidget);
@@ -1551,7 +1551,7 @@ void main() {
       await tester.tap(find.text('Ouvrir'));
       await tester.pumpAndSettle();
       expect(find.byType(BackButton), findsOneWidget);
-      expect(find.text('Tableau de bord'), findsWidgets);
+      expect(find.text('Tableau de Bord'), findsWidgets);
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       expect(find.text('Ouvrir'), findsOneWidget);
