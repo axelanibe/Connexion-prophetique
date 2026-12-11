@@ -3,13 +3,19 @@
 // jamais un vrai membre : matricule CP-AA-2526, Bureau
 // national, Membre depuis 2025. Les offres, les demandes et
 // les badges sont des exemples signalés comme tels.
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'faux_compta.dart';
 
 import 'package:connexion_prophetique/app_models.dart';
+import 'package:connexion_prophetique/bible.dart';
 import 'package:connexion_prophetique/i18n.dart';
 import 'package:connexion_prophetique/nouveau/modeles_encadrement.dart';
 import 'package:connexion_prophetique/nouveau/modeles_t18.dart';
@@ -564,6 +570,88 @@ void main() {
     await tester.tap(find.text('Marquer lu'));
     await tester.pumpAndSettle();
     expect(service.joursLus.contains(8), isTrue);
+  });
+
+/// Bible de test pour la liste des 365 jours, 10 déc. 2026 :
+/// même modèle que chatbox_intelligent_test, la vraie Bible
+/// de 8 Mo ne se charge pas dans un test d'écran, son futur
+/// reste bloqué dans la zone fictive. 66 livres de 3 chapitres,
+/// soit 198 chapitres : les jours 1 à 198 ont un chapitre.
+String _bibleTestJson() {
+  const noms = [
+    'Genèse', 'Exode', 'Lévitique', 'Nombres', 'Deutéronome',
+    'Josué', 'Juges', 'Ruth', '1 Samuel', '2 Samuel',
+    '1 Rois', '2 Rois', '1 Chroniques', '2 Chroniques', 'Esdras',
+    'Néhémie', 'Esther', 'Job', 'Psaumes', 'Proverbes',
+    'Ecclésiaste', 'Cantique des cantiques', 'Ésaïe', 'Jérémie', 'Lamentations',
+    'Ézéchiel', 'Daniel', 'Osée', 'Joël', 'Amos',
+    'Abdias', 'Jonas', 'Michée', 'Nahum', 'Habacuc',
+    'Sophonie', 'Aggée', 'Zacharie', 'Malachie', 'Matthieu',
+    'Marc', 'Luc', 'Jean', 'Actes', 'Romains',
+    '1 Corinthiens', '2 Corinthiens', 'Galates', 'Éphésiens', 'Philippiens',
+    'Colossiens', '1 Thessaloniciens', '2 Thessaloniciens', '1 Timothée', '2 Timothée',
+    'Tite', 'Philémon', 'Hébreux', 'Jacques', '1 Pierre',
+    '2 Pierre', '1 Jean', '2 Jean', '3 Jean', 'Jude',
+    'Apocalypse',
+  ];
+  final books = <Map<String, dynamic>>[];
+  for (var i = 0; i < 66; i++) {
+    final chapters = List.generate(
+      3,
+      (c) => List.generate(1, (v) => 'Parole de ${noms[i]} ${c + 1}:${v + 1}.'),
+    );
+    books.add({'name': noms[i], 'chapters': chapters});
+  }
+  return jsonEncode({'fr': {'books': books}, 'en': {'books': books}});
+}
+
+Future<void> _installerBibleTest() async {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  BibleService.instance.resetForTest();
+  rootBundle.evict('assets/bible.json');
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMessageHandler('flutter/assets', (ByteData? message) async {
+    if (message == null) return null;
+    final cle = utf8.decode(message.buffer.asUint8List());
+    if (cle == 'assets/bible.json') {
+      return ByteData.sublistView(utf8.encode(_bibleTestJson()));
+    }
+    final reel = File('build/unit_test_assets/$cle');
+    if (reel.existsSync()) {
+      return ByteData.sublistView(reel.readAsBytesSync());
+    }
+    return null;
+  });
+  await BibleService.instance.load();
+}
+
+  testWidgets('croissance, but du plan et liste des 365 jours',
+      (tester) async {
+    await _installerBibleTest();
+    final service = _FauxServiceT9();
+    (int, int)? chapitreOuvert;
+    await tester.pumpWidget(
+      MaterialApp(
+          home: Scaffold(
+              body: PageCroissance(
+        service: service,
+        onOuvrirChapitre: (livre, chapitre) =>
+            chapitreOuvert = (livre, chapitre),
+      ))),
+    );
+    await tester.pumpAndSettle();
+    expect(
+        find.text('Toute la Bible en 1 an, quelques chapitres par jour.'),
+        findsOneWidget);
+    expect(find.text('Voir les 365 jours'), findsOneWidget);
+    await tester.tap(find.text('Voir les 365 jours'));
+    await tester.pumpAndSettle();
+    expect(find.text('Parcours Bible 1 an'), findsOneWidget);
+    expect(find.text("Jour 8 · Aujourd'hui"), findsOneWidget);
+    await tester.tap(find.text("Jour 8 · Aujourd'hui"));
+    await tester.pumpAndSettle();
+    expect(chapitreOuvert, isNotNull);
+    expect(find.text('Voir les 365 jours'), findsOneWidget);
   });
 
   testWidgets('fonctions, responsabilités affectées', (tester) async {
