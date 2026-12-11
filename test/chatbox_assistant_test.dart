@@ -174,6 +174,11 @@ class _FauxServiceMessagerie implements ServiceMessagerie {
   }
 
   @override
+  Future<Map<String, DateTime?>> chargerLectures(
+          String conversationId) async =>
+      {};
+
+  @override
   Future<List<MembreMessagerie>> rechercherMembres(String q) async =>
       const [];
 
