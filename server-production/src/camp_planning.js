@@ -233,6 +233,62 @@ export function validerEntreeChronogramme(entree) {
   return null;
 }
 
+/// Rôles d'un intervenant du camp, liste de la maquette du
+/// 8 déc. 2026, reprise telle quelle dans l'application.
+export const ROLES_INTERVENANT_CAMP = [
+  'Pasteur',
+  'Prophète',
+  'Orateur invité',
+  'Responsable',
+  'PCO',
+  'Intervenant',
+];
+
+/// Couleurs de badge d'un intervenant du camp, clés de la
+/// maquette du 8 déc. 2026.
+export const COULEURS_BADGE_INTERVENANT_CAMP = [
+  'royal',
+  'or',
+  'emeraude',
+  'indigo',
+  'rubis',
+  'azur',
+];
+
+/// Refus d'un intervenant du camp, null quand tout est bon.
+/// Le nom est court, le rôle et la couleur viennent des listes
+/// fermées de la maquette, jamais d'un texte libre.
+export function validerIntervenantCamp(intervenant) {
+  const i = intervenant ?? {};
+  if (typeof i.nom !== 'string' || i.nom.trim() === '' || i.nom.trim().length > 200) {
+    return { statut: 400, message: 'Nom invalide : un nom de 1 à 200 caractères.' };
+  }
+  if (!ROLES_INTERVENANT_CAMP.includes(i.role)) {
+    return { statut: 400, message: 'Rôle invalide : un rôle de la liste des intervenants.' };
+  }
+  if (!COULEURS_BADGE_INTERVENANT_CAMP.includes(i.couleur)) {
+    return { statut: 400, message: 'Couleur invalide : une couleur de badge de la liste.' };
+  }
+  return null;
+}
+
+const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
+/// Identifiants d'intervenants assignés à un créneau, dédupliqués
+/// dans l'ordre reçu, ou null quand la liste est invalide :
+/// pas un tableau, plus de 50 identifiants, ou un identifiant
+/// qui n'est pas un uuid. L'appartenance au camp est vérifiée
+/// en base par la route, jamais ici.
+export function normaliserIdsIntervenantsCamp(ids) {
+  if (!Array.isArray(ids) || ids.length > 50) return null;
+  const uniques = [];
+  for (const id of ids) {
+    if (typeof id !== 'string' || !UUID_RE.test(id)) return null;
+    if (!uniques.includes(id)) uniques.push(id);
+  }
+  return uniques;
+}
+
 /// Refus d'une cellule, null quand tout est bon.
 export function validerCellule(cellule) {
   const c = cellule ?? {};
