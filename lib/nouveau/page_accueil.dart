@@ -649,13 +649,12 @@ class _CartePriere extends StatelessWidget {
   }
 }
 
-/// Accès rapides, T20, design exact de la maquette : grille
-/// 2 colonnes, chaque tuile est une carte blanche individuelle,
-/// bordure #e3e8f0, rayon 18 px, icône 40 px à gauche sur fond
-/// pastel, libellé 12,5 px gras à droite. Point 7, 8 déc.
-/// 2026 : tuiles compactes, hauteur fixe 64 px, écarts 6 px,
-/// jamais un ratio. La hauteur 104 px venait du sous-titre
-/// sur trois lignes, retiré le 5 déc. 2026.
+/// Accès rapides, T20, grille 2 colonnes, chaque tuile est
+/// une carte blanche individuelle à bordure, visible sur le
+/// fond blanc pur. Tuiles resserrées : hauteur 48 px, rayon
+/// 14 px, icône 32 px, glyphe 18 px, marges 8 px, écart
+/// icône et libellé 8 px, écarts de grille 6 px, jamais un
+/// ratio.
 class _AccesRapides extends StatelessWidget {
   const _AccesRapides({
     this.onStructure,
@@ -717,21 +716,21 @@ class _AccesRapides extends StatelessWidget {
         crossAxisCount: 2,
         mainAxisSpacing: 6,
         crossAxisSpacing: 6,
-        mainAxisExtent: 64,
+        mainAxisExtent: 48,
       ),
       itemCount: tuiles.length,
       itemBuilder: (context, i) {
         final tuile = tuiles[i];
         return Material(
           color: CouleursTheme.carte(context),
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(14),
           child: InkWell(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(14),
             onTap: rappels[i],
             child: Container(
-              padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+              padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: CouleursTheme.ligne(context)),
                 boxShadow: [
                   BoxShadow(
@@ -744,8 +743,8 @@ class _AccesRapides extends StatelessWidget {
               child: Row(
                 children: [
                   Container(
-                    width: 40,
-                    height: 40,
+                    width: 32,
+                    height: 32,
                     decoration: BoxDecoration(
                       color: tuile.fond,
                       borderRadius: BorderRadius.circular(12),
@@ -753,9 +752,9 @@ class _AccesRapides extends StatelessWidget {
                     child: tuile.icone == null
                         ? const SizedBox.shrink()
                         : Icon(tuile.icone!,
-                            color: tuile.couleurIcone, size: 20),
+                            color: tuile.couleurIcone, size: 18),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
                     // Titre seul, sans sous-titre depuis le 5 déc.
                     // 2026, règle du 24 nov. : pas d'explication.
@@ -763,8 +762,7 @@ class _AccesRapides extends StatelessWidget {
                     // hauteur de la tuile comme avant, sans débordement.
                     child: Text(
                       tuile.libelle,
-                      // Lot 7, diagnostic 10 déc. 2026 : hauteur
-                      // fixe 64 px, libellé sans garde à 320 px.
+                      // Hauteur fixe 48 px, libellé sans garde à 320 px.
                       // Deux lignes au maximum, avec ellipsis.
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,

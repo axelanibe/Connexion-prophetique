@@ -2681,22 +2681,33 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
   }
 }
 
-/// Lecture du programme, pour un campeur inscrit ou son parent.
-class PageChronogrammeLecture extends StatefulWidget {
-  const PageChronogrammeLecture({
+/// Lecture du programme, pour un campeur inscrit ou son
+/// parent. Lot 6, 11 déc. 2026 : le même tableau par jour
+/// sert dans l'onglet Programme du détail du camp et dans la
+/// page plein écran. Le serveur garde l'accès, campeur
+/// inscrit, parent validé ou administrateur. Un membre non
+/// inscrit reçoit le refus du serveur, jamais le tableau.
+/// L'édition par la structure reste PageChronogrammeAdmin,
+/// inchangée.
+class ProgrammeCampLecture extends StatefulWidget {
+  const ProgrammeCampLecture({
     super.key,
     required this.evenementId,
-    required this.titre,
+    this.chargerProgramme,
   });
   final String evenementId;
-  final String titre;
+
+  /// Chargement injectable pour les tests. Par défaut, la
+  /// lecture serveur du chronogramme.
+  final Future<Map<String, dynamic>> Function(String evenementId)?
+      chargerProgramme;
 
   @override
-  State<PageChronogrammeLecture> createState() =>
-      _PageChronogrammeLectureState();
+  State<ProgrammeCampLecture> createState() =>
+      _ProgrammeCampLectureState();
 }
 
-class _PageChronogrammeLectureState extends State<PageChronogrammeLecture> {
+class _ProgrammeCampLectureState extends State<ProgrammeCampLecture> {
   var _charge = false;
   String? _erreur;
   var _entrees = <EntreeChronogramme>[];
@@ -2710,7 +2721,8 @@ class _PageChronogrammeLectureState extends State<PageChronogrammeLecture> {
 
   Future<void> _charger() async {
     try {
-      final data = await api.fetchChronogramme(widget.evenementId);
+      final charger = widget.chargerProgramme ?? api.fetchChronogramme;
+      final data = await charger(widget.evenementId);
       final lignes = data['entrees'];
       final intervenants = data['intervenants'];
       if (!mounted) return;
@@ -2738,26 +2750,51 @@ class _PageChronogrammeLectureState extends State<PageChronogrammeLecture> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_charge) return const Center(child: CircularProgressIndicator());
+    if (_erreur != null) {
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text(
+          _erreur!,
+          style: TextStyle(color: CouleursTheme.doux(context)),
+        ),
+      );
+    }
+    if (_entrees.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text(tr('Aucun programme pour ce camp.')),
+      );
+    }
+    return TableauChronogramme(
+      entrees: _entrees,
+      intervenants: _intervenants,
+    );
+  }
+}
+
+/// Page plein écran du programme, même lecture que l'onglet
+/// Programme du détail du camp.
+class PageChronogrammeLecture extends StatelessWidget {
+  const PageChronogrammeLecture({
+    super.key,
+    required this.evenementId,
+    required this.titre,
+  });
+  final String evenementId;
+  final String titre;
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('Programme · ${widget.titre}'),
+        title: Text('Programme · $titre'),
         backgroundColor: CouleursTheme.fond(context),
         foregroundColor: CouleursTheme.encre(context),
         titleTextStyle:
             Ux.title(size: 18, color: CouleursTheme.encre(context)),
       ),
-      body: !_charge
-          ? const Center(child: CircularProgressIndicator())
-          : _erreur != null
-              ? Center(child: Text(_erreur!))
-              : _entrees.isEmpty
-                  ? Center(
-                      child: Text(tr('Aucun programme pour ce camp.')),
-                    )
-                  : TableauChronogramme(
-                      entrees: _entrees,
-                      intervenants: _intervenants,
-                    ),
+      body: ProgrammeCampLecture(evenementId: evenementId),
     );
   }
 }

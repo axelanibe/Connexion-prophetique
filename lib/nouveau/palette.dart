@@ -8,7 +8,7 @@ abstract final class PaletteNouvelle {
   static const bleuNuit = Color(0xFF0B152B);
   static const or = Color(0xFFD4A72C);
   static const orFonce = Color(0xFF8A6A12);
-  static const papier = Color(0xFFF5F6FA);
+  static const papier = Color(0xFFFFFFFF);
   static const rougeBadge = Color(0xFFD92D20);
 
   /// Mode sombre de la maquette design, 28 nov. 2026 : fond
