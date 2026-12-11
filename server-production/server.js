@@ -86,6 +86,8 @@ import { registerComptaRoutes } from './src/compta.js';
 import { registerCompetitionRoutes } from './src/routes_competitions.js';
 import { registerCampQuestionnaireRoutes } from './src/routes_camp_questionnaires.js';
 import { registerDictionnaireRoutes } from './src/routes_dictionnaire.js';
+import { registerNotesBibleRoutes } from './src/routes_notes_bible.js';
+import { MIGRATION_NOTES_BIBLE, MIGRATION_INDEX_NOTES_BIBLE } from './src/notes_bible.js';
 import { MIGRATION_DICTIONNAIRE, MIGRATION_PERSONNAGES, semerDictionnaireSiVide } from './src/dictionnaire.js';
 import { MOTS_SEED, PERSONNAGES_SEED } from './src/dictionnaire_seed.js';
 // Appels audio et vidéo, 16 nov. 2026 : constantes et aides pures,
@@ -195,6 +197,21 @@ import {
   prochaineOccurrence,
   appliquerExceptionCellule,
 } from './src/camp_planning.js';
+
+// Inscription au camp pour plusieurs personnes, lot 6,
+// 11 déc. 2026 : aides pures du plan en six échéances, une
+// ligne par personne, bénéficiaires distincts. Le mécanisme
+// du don de camp existant est réutilisé pour chaque ligne
+// offerte, jamais dupliqué.
+import {
+  NB_ECHEANCES_CAMP,
+  montantEcheanceCamp,
+  resteAPayerCamp,
+  normaliserContactBeneficiaire,
+  validerBeneficiairesCamp,
+  prochaineEcheanceCamp,
+  totalEcheanceCamp,
+} from './src/camp_inscription_offerte.js';
 
 // Défis de prière 7 jours, Carnet de Promesses et demandes de
 // prière avec suivi, 21 nov. 2026, tranches 1 à 3 de l'audit
@@ -995,6 +1012,11 @@ registerCampQuestionnaireRoutes(app, { z, q, tx, membreG, adminG, httpError, aud
 // Dictionnaire et personnages bibliques, 9 déc. 2026, maquette
 // validée : lecture membre, écriture structure avec audit.
 registerDictionnaireRoutes(app, { z, q, pool, membreG, contenuG, httpError, audit });
+
+// Notes personnelles sur les versets, lot 5, 11 déc. 2026,
+// maquette validée : privées sur le compte, garde membreG,
+// un membre ne voit que ses notes, jamais publiques.
+registerNotesBibleRoutes(app, { z, q, tx, membreG, httpError, audit });
 
 // ───────────────────────── Authentification ─────────────────────────
 const DUMMY_HASH = await argon2.hash('mot-de-passe-factice', { type: argon2.argon2id });
@@ -4193,16 +4215,52 @@ async function annoncerDon(paiement, beneficiaireId) {
     const donateur = (await q('SELECT nom_complet FROM membres WHERE id = $1', [paiement.membre_id])).rows[0];
     const nomDonateur = donateur?.nom_complet ?? 'Un membre';
     const messageDon = paiement.message_don ? ` Message de ${nomDonateur} : « ${paiement.message_don} »` : '';
-    await notifierMembre(
-      beneficiaireId,
-      'camp_rappel',
-      'Camp offert, entièrement payé',
-      `Bonjour {prenom}, ${nomDonateur} vous a offert le camp ${ev.nom}. Votre pass est maintenant disponible dans vos inscriptions.${messageDon}`,
-      'camp',
-      paiement.evenement_id,
-      'Camp offert, entièrement payé',
-      `${nomDonateur} vous a offert le camp ${ev.nom}. Votre pass est maintenant disponible dans vos inscriptions.${messageDon}`,
-    );
+    // Lot 6, 11 déc. 2026 : un camp offert dans une inscription
+    // pour plusieurs personnes se paie en six échéances. Le
+    // pass n'est annoncé disponible que quand le total
+    // confirmé atteint le tarif, jamais après une seule
+    // échéance. Aucun paiement n'est montré payé sans preuve.
+    const paye = (await q(
+      `SELECT COALESCE(SUM(montant_fcfa), 0)::int AS s FROM paiements
+       WHERE (CASE WHEN beneficiaire_contact IS NOT NULL THEN beneficiaire_id ELSE membre_id END) = $1
+         AND evenement_id = $2 AND type = 'camp' AND statut = 'confirme'`,
+      [beneficiaireId, paiement.evenement_id],
+    )).rows[0]?.s ?? 0;
+    const entierementPaye = (ev.tarif_fcfa ?? 0) <= 0 || paye >= ev.tarif_fcfa;
+    if (entierementPaye) {
+      await notifierMembre(
+        beneficiaireId,
+        'camp_rappel',
+        'Camp offert, entièrement payé',
+        `Bonjour {prenom}, ${nomDonateur} vous a offert le camp ${ev.nom}. Votre pass est maintenant disponible dans vos inscriptions.${messageDon}`,
+        'camp',
+        paiement.evenement_id,
+        'Camp offert, entièrement payé',
+        `${nomDonateur} vous a offert le camp ${ev.nom}. Votre pass est maintenant disponible dans vos inscriptions.${messageDon}`,
+      );
+    } else if (paiement.annonce_inscription_seule) {
+      await notifierMembre(
+        beneficiaireId,
+        'camp_rappel',
+        'Camp offert, inscription enregistrée',
+        `Bonjour {prenom}, ${nomDonateur} vous a inscrit au camp ${ev.nom} et paie en six échéances. Votre pass sera disponible après la validation complète du paiement.${messageDon}`,
+        'camp',
+        paiement.evenement_id,
+        'Camp offert, inscription enregistrée',
+        `${nomDonateur} vous a inscrit au camp ${ev.nom} et paie en six échéances. Votre pass sera disponible après la validation complète du paiement.${messageDon}`,
+      );
+    } else {
+      await notifierMembre(
+        beneficiaireId,
+        'camp_rappel',
+        'Camp offert, échéance validée',
+        `Bonjour {prenom}, ${nomDonateur} vous a inscrit au camp ${ev.nom} et paie en six échéances. Une échéance est validée, il reste ${fcfaTexte(Math.max(0, ev.tarif_fcfa - paye))} à valider. Votre pass sera disponible après la validation complète.${messageDon}`,
+        'camp',
+        paiement.evenement_id,
+        'Camp offert, échéance validée',
+        `${nomDonateur} vous a inscrit au camp ${ev.nom} et paie en six échéances. Une échéance est validée, il reste ${fcfaTexte(Math.max(0, ev.tarif_fcfa - paye))} à valider. Votre pass sera disponible après la validation complète.${messageDon}`,
+      );
+    }
   } catch (e) {
     app.log.error(e);
   }
@@ -4331,7 +4389,11 @@ async function lierBureauAInscription(membreId, { nomComplet, email, telephone, 
 
 async function attacherDonsEnAttente(membreId, email, telephone) {
   try {
-    const contacts = [email ?? null, ...(telephone && !telephone.includes('@') ? phoneVariantsServer(telephone) : [telephone])].filter((v) => v);
+    const contactsBruts = [email ?? null, ...(telephone && !telephone.includes('@') ? phoneVariantsServer(telephone) : [telephone])].filter((v) => v);
+    // Le contact stocké sur un don ou une ligne de plan est la
+    // forme normalisée, e-mail en minuscules ou téléphone sans
+    // séparateurs. Les variantes du numéro sont gardées aussi.
+    const contacts = [...new Set(contactsBruts.flatMap((c) => [c, normaliserContactBeneficiaire(c)]))];
     if (contacts.length === 0) return;
     const rows = (await q(
       `SELECT p.* FROM paiements p WHERE p.type = 'camp' AND p.statut = 'confirme'
@@ -4340,7 +4402,46 @@ async function attacherDonsEnAttente(membreId, email, telephone) {
     )).rows;
     for (const row of rows) {
       await q('UPDATE paiements SET beneficiaire_id = $1 WHERE id = $2 AND beneficiaire_id IS NULL', [membreId, row.id]);
-      await annoncerDon({ ...row, beneficiaire_id: membreId }, membreId);
+    }
+    // Lot 6, 11 déc. 2026 : les lignes de plan en attente sur
+    // ce contact s'attachent aussi, même sans échéance encore
+    // confirmée. L'inscription du bénéficiaire est créée à
+    // son nom, le pass attend la validation complète.
+    const lignesPlan = (await q(
+      `SELECT l.id, l.plan_id, l.nom, l.message, p.evenement_id, p.payeur_membre_id
+       FROM plans_camp_lignes l JOIN plans_camp p ON p.id = l.plan_id
+       WHERE l.membre_id IS NULL AND l.contact IS NOT NULL AND l.contact = ANY($1)`,
+      [contacts],
+    )).rows;
+    for (const ligne of lignesPlan) {
+      await q('UPDATE plans_camp_lignes SET membre_id = $1 WHERE id = $2 AND membre_id IS NULL', [membreId, ligne.id]);
+      await q(
+        `UPDATE paiements SET beneficiaire_id = $1
+         WHERE plan_ligne_id = $2 AND beneficiaire_id IS NULL`,
+        [membreId, ligne.id],
+      );
+    }
+    // Une seule annonce par camp, même si plusieurs échéances
+    // confirmées s'attachent en même temps.
+    const annonces = new Map();
+    for (const row of rows) {
+      if (!annonces.has(row.evenement_id)) {
+        annonces.set(row.evenement_id, { ...row, beneficiaire_id: membreId });
+      }
+    }
+    for (const ligne of lignesPlan) {
+      if (!annonces.has(ligne.evenement_id)) {
+        annonces.set(ligne.evenement_id, {
+          evenement_id: ligne.evenement_id,
+          membre_id: ligne.payeur_membre_id,
+          message_don: ligne.message,
+          beneficiaire_id: membreId,
+          annonce_inscription_seule: true,
+        });
+      }
+    }
+    for (const paiement of annonces.values()) {
+      await annoncerDon(paiement, membreId);
     }
   } catch (e) {
     app.log.error(e);
@@ -4477,7 +4578,13 @@ async function notifierPaiementValide(paiement) {
           );
         }
       } else {
-        const restants = 6 - prog.valides;
+        // Lot 6 : dans un plan, les échéances restantes se
+        // comptent depuis le numéro d'échéance validée, car un
+        // bénéficiaire peut avoir déjà payé des versements
+        // seul avant l'offre.
+        const restants = paiement.echeance_numero
+          ? Math.max(0, NB_ECHEANCES_CAMP - paiement.echeance_numero)
+          : Math.max(0, 6 - prog.valides);
         await notifierMembre(
           cible,
           'camp_rappel',
@@ -4538,6 +4645,139 @@ async function progressionCamp(membreId, evenementId) {
     valides, suivant,
     montant_suivant: suivant == null ? null : montantVersement(tarif, suivant),
     en_attente: enAttente ? { reference: enAttente.reference, montant_fcfa: enAttente.montant_fcfa, numero_versement: enAttente.numero_versement } : null,
+  };
+}
+
+// ───────────────────────── Plan camp plusieurs personnes ─────────────────────────
+// Lot 6, 11 déc. 2026. Un plan par offrant et par événement,
+// une ligne par personne. La première ligne est l'offrant,
+// chaque autre ligne est un bénéficiaire offert, réutilisant
+// les colonnes du don de camp sur chaque demande de paiement.
+// Six échéances seulement, aucun paiement en une fois dans ce
+// chemin. Les montants sont calculés ici, depuis le tarif et
+// les paiements déjà confirmés, jamais depuis l'application.
+// Une demande en attente n'est jamais un paiement payé.
+
+async function confirmeCampPourMembre(exec, membreId, evenementId) {
+  const row = (await exec.query(
+    `SELECT COALESCE(SUM(montant_fcfa), 0)::int AS s FROM paiements
+     WHERE (CASE WHEN beneficiaire_contact IS NOT NULL THEN beneficiaire_id ELSE membre_id END) = $1
+       AND evenement_id = $2 AND type = 'camp' AND statut = 'confirme'`,
+    [membreId, evenementId],
+  )).rows[0];
+  return row?.s ?? 0;
+}
+
+async function confirmeCampPourContact(exec, contact, evenementId) {
+  const variantes = contact.includes('@')
+    ? [normaliserContactBeneficiaire(contact)]
+    : [...new Set([normaliserContactBeneficiaire(contact), ...phoneVariantsServer(contact)])];
+  const row = (await exec.query(
+    `SELECT COALESCE(SUM(montant_fcfa), 0)::int AS s FROM paiements
+     WHERE beneficiaire_contact = ANY($1) AND evenement_id = $2
+       AND type = 'camp' AND statut = 'confirme'`,
+    [variantes, evenementId],
+  )).rows[0];
+  return row?.s ?? 0;
+}
+
+async function resoudreBeneficiaireTx(exec, contact) {
+  if (!contact) return null;
+  const normalise = normaliserContactBeneficiaire(contact);
+  const variantes = contact.includes('@') ? [normalise] : phoneVariantsServer(contact);
+  const row = (await exec.query(
+    `SELECT m.id FROM membres m JOIN utilisateurs u ON u.id = m.utilisateur_id
+     WHERE lower(u.email) = $1 OR u.telephone = $2 OR u.telephone = $3`,
+    [normalise, variantes[0], variantes[1] ?? variantes[0]],
+  )).rows[0];
+  return row?.id ?? null;
+}
+
+// Vrai quand cette personne est déjà dans un plan en
+// échéances pour cet événement, comme offrant ou comme
+// bénéficiaire. Les anciens chemins en une fois et le
+// versement seul refusent alors, pour éviter les doubles
+// paiements sur la même personne et le même camp.
+async function personneDansPlanCamp(exec, evenementId, membreId, contact) {
+  const variantes = contact
+    ? (contact.includes('@')
+      ? [normaliserContactBeneficiaire(contact)]
+      : [...new Set([normaliserContactBeneficiaire(contact), ...phoneVariantsServer(contact)])])
+    : [];
+  const row = (await exec.query(
+    `SELECT 1 FROM plans_camp_lignes l JOIN plans_camp p ON p.id = l.plan_id
+     WHERE p.evenement_id = $1
+       AND (($2::uuid IS NOT NULL AND l.membre_id = $2)
+         OR (l.contact IS NOT NULL AND l.contact = ANY($3)))
+     LIMIT 1`,
+    [evenementId, membreId ?? null, variantes],
+  )).rows[0];
+  return !!row;
+}
+
+async function resumePlanCamp(exec, plan) {
+  if (!plan) return null;
+  const lignes = (await exec.query(
+    'SELECT * FROM plans_camp_lignes WHERE plan_id = $1 ORDER BY ordre ASC, cree_le ASC',
+    [plan.id],
+  )).rows;
+  const paiements = (await exec.query(
+    `SELECT id, reference, montant_fcfa, statut, echeance_numero, plan_ligne_id,
+            beneficiaire_nom, beneficiaire_contact
+     FROM paiements WHERE plan_camp_id = $1 ORDER BY echeance_numero ASC, cree_le ASC`,
+    [plan.id],
+  )).rows;
+  const confirmes = new Set(
+    paiements
+      .filter((p) => p.statut === 'confirme')
+      .map((p) => `${p.plan_ligne_id}:${p.echeance_numero}`),
+  );
+  const prochaine = prochaineEcheanceCamp(lignes, confirmes);
+  const payeConfirme = paiements
+    .filter((p) => p.statut === 'confirme')
+    .reduce((s, p) => s + p.montant_fcfa, 0);
+  const total = lignes.reduce((s, l) => s + l.montant_du, 0);
+  const montantProchaine = prochaine == null
+    ? 0
+    : lignes
+      .filter((l) => !confirmes.has(`${l.id}:${prochaine}`))
+      .reduce((s, l) => s + montantEcheanceCamp(l.montant_du, prochaine), 0);
+  return {
+    id: plan.id,
+    evenement_id: plan.evenement_id,
+    nombre_personnes: lignes.length,
+    total_fcfa: total,
+    paye_confirme_fcfa: payeConfirme,
+    reste_fcfa: Math.max(0, total - payeConfirme),
+    nb_echeances: NB_ECHEANCES_CAMP,
+    prochaine_echeance: prochaine,
+    montant_prochaine_echeance: montantProchaine,
+    echeances: Array.from({ length: NB_ECHEANCES_CAMP }, (_, i) =>
+      totalEcheanceCamp(lignes, i + 1)),
+    lignes: lignes.map((l) => {
+      const payeLigne = paiements
+        .filter((p) => p.plan_ligne_id === l.id && p.statut === 'confirme')
+        .reduce((s, p) => s + p.montant_fcfa, 0);
+      return {
+        id: l.id,
+        nom: l.nom,
+        est_soi: l.contact == null,
+        attache: l.membre_id != null,
+        montant_du: l.montant_du,
+        paye_confirme: payeLigne,
+        reste: Math.max(0, l.montant_du - payeLigne),
+      };
+    }),
+    paiements_en_attente: paiements
+      .filter((p) => p.statut === 'en_attente')
+      .map((p) => ({
+        reference: p.reference,
+        montant_fcfa: p.montant_fcfa,
+        echeance_numero: p.echeance_numero,
+        beneficiaire_nom: p.beneficiaire_nom ?? null,
+        est_soi: p.beneficiaire_contact == null,
+        statut: p.statut,
+      })),
   };
 }
 
@@ -5207,16 +5447,35 @@ app.post('/contact', { config: { rateLimit: { max: 10, timeWindow: '1 minute', k
 
 app.post('/evenements/:id/inscription', { preHandler: membreG }, async (req, reply) => {
   const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  if (!req.user.mid) throw httpError(403, 'Connectez-vous comme membre pour vous inscrire.');
   const ev = (await q('SELECT id, nom, type, est_kairos, tarif_fcfa FROM evenements WHERE id = $1 AND publie', [id])).rows[0];
   if (!ev) throw httpError(404, 'Camp introuvable.');
   // Inscription du camp, 9 points, point 5, 28 nov. 2026 :
-  // formulaire en 3 étapes, 1 à 10 participants, hébergement,
-  // repas et transport, 5 sections KAIROS et consentement.
-  // Le formulaire envoie toujours consentement à vrai ; un
-  // appel sans formulaire, comme l'ancien bouton direct,
-  // reste accepté sans consentement.
+  // formulaire en 3 étapes, hébergement, repas et transport,
+  // 5 sections KAIROS et consentement. Le formulaire envoie
+  // toujours consentement à vrai ; un appel sans formulaire,
+  // comme l'ancien bouton direct, reste accepté sans
+  // consentement, pour une personne seulement.
+  // Lot 6, 11 déc. 2026 : nombre de personnes, défaut 1. La
+  // première personne est le membre connecté, au tarif de
+  // l'événement. Chaque personne supplémentaire est un
+  // bénéficiaire offert, nom, numéro ou e-mail, message
+  // facultatif, identification automatique par le contact.
+  // Son inscription est créée à son nom quand il est membre,
+  // sinon le don reste en attente sur son contact et s'attache
+  // à la création de son compte. Le total est recalculé ici,
+  // reste de chaque personne, en six échéances seulement.
+  // Exemple : tarif 15 000, trois personnes, total 45 000,
+  // six échéances de 7 500 FCFA. Les retraites passent par le
+  // même chemin, une retraite est un événement du catalogue.
   const formulaire = z.object({
     participants: z.number().int().min(1).max(10).optional(),
+    beneficiaires: z.array(z.object({
+      nom: z.string().trim().min(2).max(120),
+      contact: z.string().trim().min(6).max(120),
+      message: z.string().trim().max(500).optional().nullable(),
+    })).max(9).optional(),
+    cle_idempotence: z.string().trim().min(8).max(80).optional(),
     hebergement: z.enum(['sans', 'dortoir']).optional(),
     repas: z.enum(['sans', 'pension']).optional(),
     transport: z.enum(['propres_moyens', 'car']).optional(),
@@ -5238,82 +5497,416 @@ app.post('/evenements/:id/inscription', { preHandler: membreG }, async (req, rep
     contact_urgence_telephone: z.string().trim().max(40).optional().nullable(),
     observations: z.string().trim().max(1000).optional().nullable(),
   }).parse(req.body ?? {});
+  const beneficiaires = formulaire.beneficiaires ?? [];
+  const participants = formulaire.participants ?? (beneficiaires.length + 1);
+  const refusBeneficiaires = validerBeneficiairesCamp(beneficiaires, participants);
+  if (refusBeneficiaires) throw httpError(refusBeneficiaires.statut, refusBeneficiaires.message);
   const aUnChamp = Object.values(formulaire).some((v) => v !== undefined && v !== null);
   if (aUnChamp && formulaire.consentement !== true) throw httpError(400, 'Le consentement est requis.');
-  // Paiement du camp en 6 fois, 31 oct. 2026 : une inscription
-  // créée pour un camp au tarif supérieur à 0 exige les 6
-  // versements, et son pass reste masqué jusque-là. Une inscription
-  // créée avant ce déploiement garde versements_requis à faux,
-  // donc son pass reste visible comme avant, sans retrait.
-  const r = (
-    await q(
-      `WITH ins AS (
-         INSERT INTO inscriptions (evenement_id, membre_id, versements_requis) VALUES ($1,$2,$3)
-         ON CONFLICT (evenement_id, membre_id) DO NOTHING RETURNING code_pass, inscrit_le, versements_requis)
-       SELECT code_pass, inscrit_le, versements_requis, true AS nouveau FROM ins
-       UNION ALL SELECT code_pass, inscrit_le, versements_requis, false AS nouveau FROM inscriptions WHERE evenement_id = $1 AND membre_id = $2 LIMIT 1`,
-      [id, req.user.mid, (ev.tarif_fcfa ?? 0) > 0],
-    )
-  ).rows[0];
-  // Options et champs KAIROS sur l'inscription, nouvelle ou
-  // déjà existante : une nouvelle inscription du même membre
-  // met à jour ses choix au lieu de créer un doublon.
-  await q(
-    `UPDATE inscriptions SET
-       participants = COALESCE($3, participants),
-       hebergement = COALESCE($4, hebergement),
-       repas = COALESCE($5, repas),
-       transport = COALESCE($6, transport),
-       age = COALESCE($7, age), sexe = COALESCE($8, sexe),
-       telephone = COALESCE($9, telephone), email = COALESCE($10, email),
-       residence = COALESCE($11, residence),
-       niveau_etude = COALESCE($12, niveau_etude),
-       profession = COALESCE($13, profession),
-       structure_appartenance = COALESCE($14, structure_appartenance),
-       antecedents_medicaux = COALESCE($15, antecedents_medicaux),
-       precisions_medicales = COALESCE($16, precisions_medicales),
-       allergies = COALESCE($17, allergies),
-       besoins_medicaux = COALESCE($18, besoins_medicaux),
-       contact_urgence_nom = COALESCE($19, contact_urgence_nom),
-       contact_urgence_lien = COALESCE($20, contact_urgence_lien),
-       contact_urgence_telephone = COALESCE($21, contact_urgence_telephone),
-       observations = COALESCE($22, observations)
-     WHERE evenement_id = $1 AND membre_id = $2`,
-    [id, req.user.mid, formulaire.participants ?? null, formulaire.hebergement ?? null, formulaire.repas ?? null, formulaire.transport ?? null, formulaire.age ?? null, formulaire.sexe ?? null, formulaire.telephone ?? null, formulaire.email ?? null, formulaire.residence ?? null, formulaire.niveau_etude ?? null, formulaire.profession ?? null, formulaire.structure_appartenance ?? null, formulaire.antecedents_medicaux ?? null, formulaire.precisions_medicales ?? null, formulaire.allergies ?? null, formulaire.besoins_medicaux ?? null, formulaire.contact_urgence_nom ?? null, formulaire.contact_urgence_lien ?? null, formulaire.contact_urgence_telephone ?? null, formulaire.observations ?? null],
-  );
-  const inscriptionLue = (await q('SELECT participants FROM inscriptions WHERE evenement_id = $1 AND membre_id = $2', [id, req.user.mid])).rows[0];
-  const nbParticipants = inscriptionLue?.participants ?? 1;
-  // Groupe automatique de camp ou de retraite, 18 nov. 2026 :
-  // une nouvelle inscription ouvre le groupe de l'événement
-  // et y fait entrer la personne inscrite.
-  if (r.nouveau && estTypeEvenementGroupe(ev.type)) {
-    await assurerGroupeEvenement(id, ev.nom, req.user.mid);
+  const tarif = ev.tarif_fcfa ?? 0;
+  // Toute l'inscription pour plusieurs personnes tient dans
+  // une transaction : inscriptions, plan et lignes. Un refus
+  // sur un bénéficiaire ne laisse aucune écriture partielle.
+  // La clé d'idempotence du formulaire et l'unicité du plan
+  // par offrant et par événement empêchent les doubles
+  // inscriptions et les doubles plans en cas de nouvel envoi.
+  const resultat = await tx(async (c) => {
+    // Verrou par offrant et par événement, pour deux envois en
+    // même temps du même formulaire.
+    await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`plan-camp:${req.user.mid}:${id}`]);
+    const m = (await c.query('SELECT nom_complet, matricule FROM membres WHERE id = $1', [req.user.mid])).rows[0];
+    if (!m) throw httpError(404, 'Profil introuvable.');
+
+    // Résolution des bénéficiaires avant toute écriture :
+    // distincts entre eux, jamais l'offrant lui-même, même
+    // personne par e-mail et par téléphone refusée.
+    const resolus = [];
+    const membresVus = new Set();
+    for (const b of beneficiaires) {
+      const contact = normaliserContactBeneficiaire(b.contact);
+      const membreId = await resoudreBeneficiaireTx(c, b.contact);
+      if (membreId && membreId === req.user.mid) {
+        throw httpError(409, 'Vous ne pouvez pas vous offrir ce camp à vous-même. La première personne est déjà vous.');
+      }
+      if (membreId && membresVus.has(membreId)) {
+        throw httpError(409, 'Chaque bénéficiaire doit être une personne distincte.');
+      }
+      if (membreId) membresVus.add(membreId);
+      resolus.push({
+        nom: texteMajuscules(b.nom),
+        contact,
+        message: (b.message ?? '').trim() || null,
+        membreId,
+      });
+    }
+
+    // Inscription de l'offrant. Paiement du camp en 6 fois,
+    // 31 oct. 2026 : une inscription créée pour un camp au
+    // tarif supérieur à 0 exige les versements, et son pass
+    // reste masqué jusque-là. Une inscription créée avant ce
+    // déploiement garde versements_requis à faux.
+    const r = (
+      await c.query(
+        `WITH ins AS (
+           INSERT INTO inscriptions (evenement_id, membre_id, versements_requis) VALUES ($1,$2,$3)
+           ON CONFLICT (evenement_id, membre_id) DO NOTHING RETURNING code_pass, inscrit_le, versements_requis)
+         SELECT code_pass, inscrit_le, versements_requis, true AS nouveau FROM ins
+         UNION ALL SELECT code_pass, inscrit_le, versements_requis, false AS nouveau FROM inscriptions WHERE evenement_id = $1 AND membre_id = $2 LIMIT 1`,
+        [id, req.user.mid, tarif > 0],
+      )
+    ).rows[0];
+    // Options et champs KAIROS sur l'inscription de l'offrant.
+    // Son nombre de participants reste 1 : chaque bénéficiaire
+    // a sa propre inscription, sans double comptage des places.
+    await c.query(
+      `UPDATE inscriptions SET
+         participants = 1,
+         hebergement = COALESCE($3, hebergement),
+         repas = COALESCE($4, repas),
+         transport = COALESCE($5, transport),
+         age = COALESCE($6, age), sexe = COALESCE($7, sexe),
+         telephone = COALESCE($8, telephone), email = COALESCE($9, email),
+         residence = COALESCE($10, residence),
+         niveau_etude = COALESCE($11, niveau_etude),
+         profession = COALESCE($12, profession),
+         structure_appartenance = COALESCE($13, structure_appartenance),
+         antecedents_medicaux = COALESCE($14, antecedents_medicaux),
+         precisions_medicales = COALESCE($15, precisions_medicales),
+         allergies = COALESCE($16, allergies),
+         besoins_medicaux = COALESCE($17, besoins_medicaux),
+         contact_urgence_nom = COALESCE($18, contact_urgence_nom),
+         contact_urgence_lien = COALESCE($19, contact_urgence_lien),
+         contact_urgence_telephone = COALESCE($20, contact_urgence_telephone),
+         observations = COALESCE($21, observations)
+       WHERE evenement_id = $1 AND membre_id = $2`,
+      [id, req.user.mid, formulaire.hebergement ?? null, formulaire.repas ?? null, formulaire.transport ?? null, formulaire.age ?? null, formulaire.sexe ?? null, formulaire.telephone ?? null, formulaire.email ?? null, formulaire.residence ?? null, formulaire.niveau_etude ?? null, formulaire.profession ?? null, formulaire.structure_appartenance ?? null, formulaire.antecedents_medicaux ?? null, formulaire.precisions_medicales ?? null, formulaire.allergies ?? null, formulaire.besoins_medicaux ?? null, formulaire.contact_urgence_nom ?? null, formulaire.contact_urgence_lien ?? null, formulaire.contact_urgence_telephone ?? null, formulaire.observations ?? null],
+    );
+
+    let plan = null;
+    const nouvellesLignesBeneficiaires = [];
+    if (resolus.length === 0) {
+      // Renvoi du formulaire pour une personne alors qu'un
+      // plan existe déjà : le résumé du plan fait foi dans la
+      // réponse, jamais un total recalculé à côté.
+      plan = (await c.query(
+        'SELECT * FROM plans_camp WHERE payeur_membre_id = $1 AND evenement_id = $2',
+        [req.user.mid, id],
+      )).rows[0] ?? null;
+    }
+    if (resolus.length > 0) {
+      // Un versement déjà en attente pour l'offrant ou un
+      // bénéficiaire bloque la création du plan : le valider
+      // ou le refuser d'abord, sinon deux demandes viseraient
+      // le même reste.
+      const enAttenteSoi = (await c.query(
+        `SELECT 1 FROM paiements
+         WHERE (CASE WHEN beneficiaire_contact IS NOT NULL THEN beneficiaire_id ELSE membre_id END) = $1
+           AND evenement_id = $2 AND type = 'camp' AND statut = 'en_attente' AND plan_camp_id IS NULL
+         LIMIT 1`,
+        [req.user.mid, id],
+      )).rows[0];
+      if (enAttenteSoi) {
+        throw httpError(409, 'Un versement est déjà en attente de validation pour ce camp. Attendez sa validation avant d’inscrire d’autres personnes.');
+      }
+      plan = (await c.query(
+        'SELECT * FROM plans_camp WHERE payeur_membre_id = $1 AND evenement_id = $2 FOR UPDATE',
+        [req.user.mid, id],
+      )).rows[0] ?? null;
+      const planNouveau = !plan;
+      if (!plan) {
+        plan = (await c.query(
+          `INSERT INTO plans_camp (evenement_id, payeur_membre_id, cle_idempotence)
+           VALUES ($1,$2,$3) RETURNING *`,
+          [id, req.user.mid, formulaire.cle_idempotence ?? null],
+        )).rows[0];
+        // Ligne de l'offrant : son reste seulement, si son camp
+        // est déjà payé en partie ou en entier.
+        const payeSoi = await confirmeCampPourMembre(c, req.user.mid, id);
+        const duSoi = r.versements_requis ? resteAPayerCamp(tarif, payeSoi) : 0;
+        await c.query(
+          `INSERT INTO plans_camp_lignes (plan_id, membre_id, nom, contact, message, montant_du, ordre)
+           VALUES ($1,$2,$3,NULL,NULL,$4,0)`,
+          [plan.id, req.user.mid, m.nom_complet, duSoi],
+        );
+        await audit(c, req, 'camp.plan.cree', 'plans_camp', plan.id, { evenement_id: id, personnes: participants });
+      } else if (formulaire.cle_idempotence && !plan.cle_idempotence) {
+        await c.query('UPDATE plans_camp SET cle_idempotence = $2 WHERE id = $1', [plan.id, formulaire.cle_idempotence]);
+      }
+      const lignesExistantes = (await c.query(
+        'SELECT * FROM plans_camp_lignes WHERE plan_id = $1 ORDER BY ordre ASC',
+        [plan.id],
+      )).rows;
+      let ordreSuivant = lignesExistantes.reduce((mx, l) => Math.max(mx, l.ordre), 0) + 1;
+      for (const b of resolus) {
+        const deja = lignesExistantes.find((l) =>
+          (b.membreId && l.membre_id === b.membreId) || l.contact === b.contact);
+        if (deja) {
+          // Déjà offert par cet offrant dans ce plan : aucun
+          // doublon, la ligne existante fait foi. Si le
+          // bénéficiaire est devenu membre depuis, on l'attache.
+          if (b.membreId && !deja.membre_id) {
+            await c.query('UPDATE plans_camp_lignes SET membre_id = $2 WHERE id = $1', [deja.id, b.membreId]);
+          }
+          continue;
+        }
+        // Bénéficiaire déjà dans le plan d'un autre offrant :
+        // refus, pour ne jamais payer deux fois la même place.
+        if (await personneDansPlanCamp(c, id, b.membreId, b.contact)) {
+          throw httpError(409, `${b.nom} est déjà inscrit dans un plan en échéances pour ce camp.`);
+        }
+        let du;
+        if (b.membreId) {
+          const insc = (await c.query(
+            'SELECT versements_requis FROM inscriptions WHERE evenement_id = $1 AND membre_id = $2',
+            [id, b.membreId],
+          )).rows[0];
+          if (insc && !insc.versements_requis && tarif > 0) {
+            throw httpError(409, `${b.nom} a déjà accès à ce camp.`);
+          }
+          const paye = await confirmeCampPourMembre(c, b.membreId, id);
+          du = resteAPayerCamp(tarif, paye);
+          if (tarif > 0 && du <= 0) {
+            throw httpError(409, `Ce camp est déjà entièrement payé pour ${b.nom}.`);
+          }
+          // Inscription au nom du bénéficiaire, dès l'offre.
+          // Le pass reste masqué tant que le total confirmé
+          // n'atteint pas le tarif.
+          await c.query(
+            'INSERT INTO inscriptions (evenement_id, membre_id, versements_requis) VALUES ($1,$2,$3) ON CONFLICT (evenement_id, membre_id) DO NOTHING',
+            [id, b.membreId, tarif > 0],
+          );
+        } else {
+          // Non membre : don en attente sur le contact. Un don
+          // déjà confirmé sur ce contact réduit le reste.
+          const paye = await confirmeCampPourContact(c, b.contact, id);
+          du = resteAPayerCamp(tarif, paye);
+          if (tarif > 0 && du <= 0) {
+            throw httpError(409, `Ce camp est déjà entièrement payé pour ${b.nom}.`);
+          }
+        }
+        const enAttenteBenef = (await c.query(
+          `SELECT 1 FROM paiements
+           WHERE evenement_id = $1 AND type = 'camp' AND statut = 'en_attente' AND plan_camp_id IS NULL
+             AND (($2::uuid IS NOT NULL AND (CASE WHEN beneficiaire_contact IS NOT NULL THEN beneficiaire_id ELSE membre_id END) = $2)
+               OR beneficiaire_contact = $3)
+           LIMIT 1`,
+          [id, b.membreId, b.contact],
+        )).rows[0];
+        if (enAttenteBenef) {
+          throw httpError(409, `Un versement est déjà en attente de validation pour ${b.nom}. Attendez sa validation avant de l’inscrire dans ce plan.`);
+        }
+        const ligne = (await c.query(
+          `INSERT INTO plans_camp_lignes (plan_id, membre_id, nom, contact, message, montant_du, ordre)
+           VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+          [plan.id, b.membreId, b.nom, b.contact, b.message, du, ordreSuivant++],
+        )).rows[0];
+        lignesExistantes.push(ligne);
+        nouvellesLignesBeneficiaires.push({ ...b, ligneId: ligne.id });
+        await audit(c, req, 'camp.plan.ligne', 'plans_camp_lignes', ligne.id, {
+          plan_id: plan.id, evenement_id: id, montant_du: du, attache: !!b.membreId,
+        });
+      }
+      if (planNouveau && nouvellesLignesBeneficiaires.length === 0) {
+        throw httpError(409, 'Aucun bénéficiaire nouveau à inscrire dans ce plan.');
+      }
+    }
+    const resume = plan ? await resumePlanCamp(c, plan) : null;
+    return { r, m, plan, resume, nouvellesLignesBeneficiaires };
+  });
+
+  const { r, m, resume, nouvellesLignesBeneficiaires } = resultat;
+  // Groupe automatique de camp ou de retraite, 18 nov. 2026.
+  if (estTypeEvenementGroupe(ev.type)) {
+    if (r.nouveau) await assurerGroupeEvenement(id, ev.nom, req.user.mid);
+    for (const b of nouvellesLignesBeneficiaires) {
+      if (b.membreId) await assurerGroupeEvenement(id, ev.nom, b.membreId);
+    }
   }
-  const m = (await q('SELECT nom_complet, matricule FROM membres WHERE id = $1', [req.user.mid])).rows[0];
+  // Notification cloche au bénéficiaire membre, dès
+  // l'inscription à son nom. Le pass attend la validation
+  // complète, le texte ne dit jamais payé sans preuve.
+  for (const b of nouvellesLignesBeneficiaires) {
+    if (!b.membreId) continue;
+    const messageDon = b.message ? ` Message de ${m.nom_complet} : « ${b.message} »` : '';
+    await notifierMembre(
+      b.membreId,
+      'camp_rappel',
+      'Camp offert, inscription enregistrée',
+      `Bonjour {prenom}, ${m.nom_complet} vous a inscrit au camp ${ev.nom} et paie en six échéances. Votre pass sera disponible après la validation complète du paiement.${messageDon}`,
+      'camp',
+      id,
+      'Camp offert, inscription enregistrée',
+      `${m.nom_complet} vous a inscrit au camp ${ev.nom} et paie en six échéances. Votre pass sera disponible après la validation complète du paiement.${messageDon}`,
+    );
+  }
   let versements = null;
   if (r.versements_requis) {
     const prog = await progressionCamp(req.user.mid, id);
     versements = { ...prog, requis: true };
-    // Plan rappelé dans la cloche à l'inscription, puis après
-    // chaque versement validé, et chaque mois par l'entretien de
-    // la cloche tant que le solde reste (voir
-    // entretenirRappelsCamp).
     if (r.nouveau) {
-      const tarif = (ev.tarif_fcfa ?? 0) * nbParticipants;
+      const total = resume ? resume.total_fcfa : tarif;
+      const echeance = resume
+        ? (resume.echeances[0] ?? 0)
+        : montantVersement(tarif, 1);
       await notifierMembre(
         req.user.mid,
         'camp_rappel',
         'Paiement du camp en 6 fois',
-        `Bonjour {prenom}, votre inscription à ${ev.nom} est enregistrée. Votre pass sera généré quand les 6 versements seront payés, soit ${fcfaTexte(montantVersement(tarif, 1))} par versement, ${fcfaTexte(tarif)} au total. Il vous reste ${fcfaTexte(tarif)} à payer.`,
+        `Bonjour {prenom}, votre inscription à ${ev.nom} est enregistrée. Le total à valider est de ${fcfaTexte(total)}, en six échéances de ${fcfaTexte(echeance)}. Aucun montant n’est payé avant validation par la structure.`,
         'camp',
         id,
         'Paiement du camp en 6 fois',
-        `Votre inscription à ${ev.nom} est enregistrée. Votre pass sera généré quand les 6 versements seront payés, soit ${fcfaTexte(montantVersement(tarif, 1))} par versement, ${fcfaTexte(tarif)} au total. Il vous reste ${fcfaTexte(tarif)} à payer.`,
+        `Votre inscription à ${ev.nom} est enregistrée. Le total à valider est de ${fcfaTexte(total)}, en six échéances de ${fcfaTexte(echeance)}. Aucun montant n’est payé avant validation par la structure.`,
       );
     }
   }
   // Camp National Kairos : le pass est aussi le badge (nom, matricule, QR), visible tout de suite.
-  return reply.code(201).send({ evenement: ev.nom, badge: ev.est_kairos, code_pass: r.code_pass, inscrit_le: r.inscrit_le, versements, participants: nbParticipants, total_fcfa: (ev.tarif_fcfa ?? 0) * nbParticipants, ...m });
+  return reply.code(201).send({
+    evenement: ev.nom,
+    badge: ev.est_kairos,
+    code_pass: r.code_pass,
+    inscrit_le: r.inscrit_le,
+    versements,
+    participants,
+    total_fcfa: resume ? resume.total_fcfa : tarif,
+    plan: resume,
+    ...m,
+  });
+});
+
+// Plan camp de l'offrant connecté pour un événement, lot 6,
+// 11 déc. 2026 : lecture seule, total, confirmé, reste,
+// prochaine échéance. Null sans plan, le versement seul
+// existant reste alors le chemin de l'offrant.
+app.get('/evenements/:id/plan-camp', { preHandler: membreG }, async (req) => {
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  if (!req.user.mid) throw httpError(403, 'Connectez-vous comme membre.');
+  const plan = (await q(
+    'SELECT * FROM plans_camp WHERE payeur_membre_id = $1 AND evenement_id = $2',
+    [req.user.mid, id],
+  )).rows[0] ?? null;
+  return { plan: plan ? await resumePlanCamp(pool, plan) : null };
+});
+
+// Créer ou reprendre la prochaine échéance du plan, lot 6,
+// 11 déc. 2026. Une demande de paiement par personne et par
+// échéance, réutilisant le versement pour l'offrant et le
+// don pour chaque bénéficiaire. Transaction et verrou du
+// plan : deux appels en même temps rendent les mêmes
+// demandes en attente, jamais de doublon. Une échéance déjà
+// confirmée pour une personne n'est jamais recréée. Une
+// demande refusée peut être recréée. Aucune demande créée
+// ici n'est payée, elle attend la validation.
+app.post('/evenements/:id/plan-camp/echeance', { preHandler: membreG }, async (req, reply) => {
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  if (!req.user.mid) throw httpError(403, 'Connectez-vous comme membre pour payer une échéance.');
+  const ev = (await q('SELECT id, nom, tarif_fcfa FROM evenements WHERE id = $1 AND publie', [id])).rows[0];
+  if (!ev) throw httpError(404, 'Camp introuvable.');
+  const tarif = ev.tarif_fcfa ?? 0;
+  if (tarif <= 0) throw httpError(400, 'Ce camp ne demande pas d’échéances.');
+  const resultat = await tx(async (c) => {
+    const plan = (await c.query(
+      'SELECT * FROM plans_camp WHERE payeur_membre_id = $1 AND evenement_id = $2 FOR UPDATE',
+      [req.user.mid, id],
+    )).rows[0];
+    if (!plan) throw httpError(404, 'Aucun plan en échéances pour ce camp.');
+    const lignes = (await c.query(
+      'SELECT * FROM plans_camp_lignes WHERE plan_id = $1 ORDER BY ordre ASC, cree_le ASC',
+      [plan.id],
+    )).rows;
+    // Un bénéficiaire devenu membre depuis l'offre s'attache
+    // ici aussi, avec son inscription à son nom.
+    for (const ligne of lignes) {
+      if (ligne.contact && !ligne.membre_id) {
+        const membreId = await resoudreBeneficiaireTx(c, ligne.contact);
+        if (membreId) {
+          ligne.membre_id = membreId;
+          await c.query('UPDATE plans_camp_lignes SET membre_id = $2 WHERE id = $1', [ligne.id, membreId]);
+          await c.query(
+            'INSERT INTO inscriptions (evenement_id, membre_id, versements_requis) VALUES ($1,$2,true) ON CONFLICT (evenement_id, membre_id) DO NOTHING',
+            [id, membreId],
+          );
+        }
+      }
+    }
+    const paiementsPlan = (await c.query(
+      'SELECT * FROM paiements WHERE plan_camp_id = $1',
+      [plan.id],
+    )).rows;
+    const confirmes = new Set(
+      paiementsPlan
+        .filter((p) => p.statut === 'confirme')
+        .map((p) => `${p.plan_ligne_id}:${p.echeance_numero}`),
+    );
+    const numero = prochaineEcheanceCamp(lignes, confirmes);
+    if (numero == null) throw httpError(409, 'Les six échéances de ce plan sont déjà validées.');
+    const demandes = [];
+    let creees = 0;
+    for (const ligne of lignes) {
+      if (ligne.montant_du <= 0) continue;
+      if (confirmes.has(`${ligne.id}:${numero}`)) continue;
+      const enAttente = paiementsPlan.find((p) =>
+        p.plan_ligne_id === ligne.id
+        && p.echeance_numero === numero
+        && p.statut === 'en_attente');
+      if (enAttente) {
+        demandes.push(enAttente);
+        continue;
+      }
+      // Plafond au reste confirmé de la personne, si un
+      // paiement hors plan a réduit son reste entre-temps.
+      const payeConfirme = ligne.membre_id
+        ? await confirmeCampPourMembre(c, ligne.membre_id, id)
+        : await confirmeCampPourContact(c, ligne.contact, id);
+      const reste = resteAPayerCamp(tarif, payeConfirme);
+      const montant = Math.min(montantEcheanceCamp(ligne.montant_du, numero), reste);
+      if (montant <= 0) continue;
+      const base = plan.cree_le ? new Date(plan.cree_le) : new Date();
+      const cible = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + (numero - 1), 1));
+      const moisCible = Number.isNaN(cible.getTime()) ? null : cible.toISOString().slice(0, 10);
+      const estSoi = ligne.contact == null;
+      const row = (await c.query(
+        `INSERT INTO paiements
+           (reference, type, membre_id, montant_fcfa, evenement_id, numero_versement, mois_cible,
+            beneficiaire_id, beneficiaire_nom, beneficiaire_contact, message_don,
+            plan_camp_id, plan_ligne_id, echeance_numero)
+         VALUES ($1,'camp',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$5) RETURNING *`,
+        [
+          newRef('CAMP'), req.user.mid, montant, id, numero, moisCible,
+          estSoi ? null : ligne.membre_id,
+          estSoi ? null : ligne.nom,
+          estSoi ? null : ligne.contact,
+          estSoi ? null : ligne.message,
+          plan.id, ligne.id,
+        ],
+      )).rows[0];
+      await audit(c, req, 'camp.plan.echeance', 'paiements', row.id, {
+        plan_id: plan.id, evenement_id: id, echeance_numero: numero, montant,
+      });
+      demandes.push(row);
+      creees++;
+    }
+    if (demandes.length === 0) {
+      throw httpError(409, 'Cette échéance est déjà entièrement validée.');
+    }
+    const resume = await resumePlanCamp(c, plan);
+    return { numero, demandes, creees, resume };
+  });
+  return reply.code(resultat.creees > 0 ? 201 : 200).send({
+    evenement_id: id,
+    camp_nom: ev.nom,
+    echeance_numero: resultat.numero,
+    montant_total: resultat.demandes.reduce((s, p) => s + p.montant_fcfa, 0),
+    paiements: resultat.demandes.map((p) => ({
+      reference: p.reference,
+      montant_fcfa: p.montant_fcfa,
+      statut: p.statut,
+      echeance_numero: p.echeance_numero,
+      beneficiaire_nom: p.beneficiaire_nom ?? null,
+      est_soi: p.beneficiaire_contact == null,
+    })),
+    plan: resultat.resume,
+  });
 });
 
 app.get('/moi/inscriptions', { preHandler: membreG }, async (req) =>
@@ -5774,6 +6367,12 @@ app.post('/paiements/camp', { preHandler: membreG }, async (req, reply) => {
   if (tarif <= 0) throw httpError(400, 'Ce camp ne demande pas de versements.');
   const inscrit = (await q('SELECT inscrit_le FROM inscriptions WHERE evenement_id = $1 AND membre_id = $2', [b.evenement_id, req.user.mid])).rows[0];
   if (!inscrit) throw httpError(409, 'Inscrivez-vous d’abord à ce camp avant de payer un versement.');
+  // Lot 6, 11 déc. 2026 : dans un plan pour plusieurs
+  // personnes, seule l'échéance du plan se paie, jamais un
+  // versement seul à côté.
+  if (await personneDansPlanCamp(pool, b.evenement_id, req.user.mid, null)) {
+    throw httpError(409, 'Ce camp se paie par les échéances de votre plan pour plusieurs personnes.');
+  }
   const p = await tx(async (c) => {
     const valides = (await c.query(
       `SELECT COUNT(DISTINCT numero_versement)::int AS n FROM paiements WHERE (CASE WHEN beneficiaire_contact IS NOT NULL THEN beneficiaire_id ELSE membre_id END) = $1 AND evenement_id = $2 AND type = 'camp' AND statut = 'confirme'`,
@@ -5826,6 +6425,11 @@ app.post('/paiements/camp/total', { preHandler: membreG }, async (req, reply) =>
   const inscrit = (await q('SELECT inscrit_le, versements_requis FROM inscriptions WHERE evenement_id = $1 AND membre_id = $2', [b.evenement_id, req.user.mid])).rows[0];
   if (!inscrit) throw httpError(409, 'Inscrivez-vous d’abord à ce camp avant de payer.');
   if (!inscrit.versements_requis) throw httpError(409, 'Ce camp est déjà accessible sans paiement.');
+  // Lot 6, 11 déc. 2026 : paiement en une fois exclu dans un
+  // plan pour plusieurs personnes, échelonné seulement.
+  if (await personneDansPlanCamp(pool, b.evenement_id, req.user.mid, null)) {
+    throw httpError(409, 'Ce camp se paie en six échéances dans votre plan pour plusieurs personnes, pas en une fois.');
+  }
   const p = await tx(async (c) => {
     const paye = (await c.query(
       `SELECT COALESCE(SUM(montant_fcfa), 0)::int AS s FROM paiements WHERE (CASE WHEN beneficiaire_contact IS NOT NULL THEN beneficiaire_id ELSE membre_id END) = $1 AND evenement_id = $2 AND type = 'camp' AND statut = 'confirme'`,
@@ -5876,7 +6480,16 @@ app.post('/dons/camp', { preHandler: membreG }, async (req, reply) => {
   if (tarif <= 0) throw httpError(400, 'Ce camp ne peut pas être offert, son tarif n’est pas fixé.');
   const contact = b.beneficiaire_contact.includes('@') ? b.beneficiaire_contact.trim().toLowerCase() : normalizePhoneServer(b.beneficiaire_contact);
   const beneficiaireId = await resoudreBeneficiaire(b.beneficiaire_contact);
-  if (beneficiaireId && beneficiaireId === req.user.mid) throw httpError(409, 'Vous ne pouvez pas vous offrir un camp à vous-même, utilisez le paiement en une fois.');
+  if (beneficiaireId && beneficiaireId === req.user.mid) throw httpError(409, 'Vous ne pouvez pas vous offrir un camp à vous-même.');
+  // Lot 6, 11 déc. 2026 : le don en une fois ne double jamais
+  // un plan en échéances, ni pour le bénéficiaire ni pour
+  // l'offrant qui a déjà un plan sur ce camp. Le chemin
+  // actuel est le formulaire d'inscription, nombre de
+  // personnes supérieur à 1.
+  if (await personneDansPlanCamp(pool, b.evenement_id, beneficiaireId, contact)
+    || await personneDansPlanCamp(pool, b.evenement_id, req.user.mid, null)) {
+    throw httpError(409, 'Ce camp est déjà dans un plan en six échéances. Passez par le formulaire d’inscription pour inscrire d’autres personnes.');
+  }
   const p = await tx(async (c) => {
     let paye = 0;
     if (beneficiaireId) {
@@ -6018,14 +6631,42 @@ async function confirmPayment(c, id, mode, byUser, txId, moyen) {
   // peut jamais être validé deux fois, quel que soit le chemin de
   // confirmation (validation structure, webhook ou rapprochement).
   const cible = (await c.query(
-    'SELECT type, membre_id, beneficiaire_id, beneficiaire_contact, evenement_id, numero_versement FROM paiements WHERE id = $1 AND statut = $2',
+    'SELECT type, membre_id, montant_fcfa, beneficiaire_id, beneficiaire_contact, evenement_id, numero_versement, plan_ligne_id, echeance_numero FROM paiements WHERE id = $1 AND statut = $2',
     [id, 'en_attente'],
   )).rows[0];
   if (!cible) return null;
-  if (cible.type === 'camp' && cible.evenement_id && cible.numero_versement) {
+  // Lot 6, 11 déc. 2026 : dans un plan pour plusieurs
+  // personnes, l'offrant paie la même échéance pour lui et
+  // pour chaque bénéficiaire. Le doublon se juge donc par
+  // personne bénéficiaire et par ligne de plan, jamais par
+  // le seul payeur, sinon la deuxième personne de l'échéance
+  // ne pourrait jamais être validée.
+  if (cible.type === 'camp' && cible.evenement_id && cible.plan_ligne_id) {
+    const doublonPlan = (await c.query(
+      `SELECT 1 FROM paiements WHERE plan_ligne_id = $1 AND echeance_numero = $2 AND statut = 'confirme' AND id <> $3`,
+      [cible.plan_ligne_id, cible.echeance_numero, id],
+    )).rows[0];
+    if (doublonPlan) return null;
+    // Plafond au tarif de la personne : une échéance ne
+    // confirme jamais au-delà du reste, même si un paiement
+    // hors plan a été validé entre-temps.
+    const ev = (await c.query('SELECT tarif_fcfa FROM evenements WHERE id = $1', [cible.evenement_id])).rows[0];
+    const tarif = ev?.tarif_fcfa ?? 0;
+    if (tarif > 0) {
+      const cibleBenef = cible.beneficiaire_contact ? cible.beneficiaire_id : cible.membre_id;
+      const paye = cibleBenef
+        ? await confirmeCampPourMembre(c, cibleBenef, cible.evenement_id)
+        : await confirmeCampPourContact(c, cible.beneficiaire_contact, cible.evenement_id);
+      if (paye + cible.montant_fcfa > tarif) return null;
+    }
+  } else if (cible.type === 'camp' && cible.evenement_id && cible.numero_versement) {
+    const cibleBenef = cible.beneficiaire_contact ? cible.beneficiaire_id : cible.membre_id;
     const doublon = (await c.query(
-      `SELECT 1 FROM paiements WHERE membre_id = $1 AND evenement_id = $2 AND numero_versement = $3 AND statut = 'confirme' AND id <> $4`,
-      [cible.membre_id, cible.evenement_id, cible.numero_versement, id],
+      `SELECT 1 FROM paiements
+       WHERE (CASE WHEN beneficiaire_contact IS NOT NULL THEN beneficiaire_id ELSE membre_id END) = $1
+         AND evenement_id = $2 AND numero_versement = $3 AND statut = 'confirme'
+         AND plan_ligne_id IS NULL AND id <> $4`,
+      [cibleBenef, cible.evenement_id, cible.numero_versement, id],
     )).rows[0];
     if (doublon) return null;
   }
@@ -6037,7 +6678,7 @@ async function confirmPayment(c, id, mode, byUser, txId, moyen) {
     const cibleBenef = cible.beneficiaire_contact ? cible.beneficiaire_id : cible.membre_id;
     if (cibleBenef) {
       const doublonTotal = (await c.query(
-        `SELECT 1 FROM paiements WHERE (CASE WHEN beneficiaire_contact IS NOT NULL THEN beneficiaire_id ELSE membre_id END) = $1 AND evenement_id = $2 AND numero_versement IS NULL AND statut = 'confirme' AND id <> $3`,
+        `SELECT 1 FROM paiements WHERE (CASE WHEN beneficiaire_contact IS NOT NULL THEN beneficiaire_id ELSE membre_id END) = $1 AND evenement_id = $2 AND numero_versement IS NULL AND statut = 'confirme' AND plan_ligne_id IS NULL AND id <> $3`,
         [cibleBenef, cible.evenement_id, id],
       )).rows[0];
       if (doublonTotal) return null;
@@ -15826,6 +16467,48 @@ try {
   await q(`ALTER TABLE paiements ADD COLUMN IF NOT EXISTS message_don text`);
 } catch (e) { app.log.warn({ err: e, migration: 'ALTER TABLE paiements ADD COLUMN IF NOT EXISTS message_don text' }, 'Échec de migration — poursuite du démarrage'); }
 
+// Plan camp pour plusieurs personnes, lot 6, 11 déc. 2026 :
+// un plan par offrant et par événement, une ligne par
+// personne, la première est l'offrant, les autres sont les
+// bénéficiaires offerts. Chaque demande de paiement d'une
+// échéance porte son plan, sa ligne et son numéro
+// d'échéance, en plus des colonnes du don existant. Unicité
+// en base : une seule demande en attente ou confirmée par
+// ligne et par échéance, une demande refusée peut être
+// recréée. Jamais de modification de schema.sql.
+try {
+  await q(`CREATE TABLE IF NOT EXISTS plans_camp (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    evenement_id uuid NOT NULL REFERENCES evenements(id) ON DELETE CASCADE,
+    payeur_membre_id uuid NOT NULL REFERENCES membres(id) ON DELETE CASCADE,
+    cle_idempotence text,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (payeur_membre_id, evenement_id)
+  )`);
+  await q(`CREATE UNIQUE INDEX IF NOT EXISTS uq_plans_camp_cle ON plans_camp (payeur_membre_id, cle_idempotence) WHERE cle_idempotence IS NOT NULL`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_plans_camp_evenement ON plans_camp (evenement_id)`);
+  await q(`CREATE TABLE IF NOT EXISTS plans_camp_lignes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    plan_id uuid NOT NULL REFERENCES plans_camp(id) ON DELETE CASCADE,
+    membre_id uuid REFERENCES membres(id) ON DELETE SET NULL,
+    nom text NOT NULL,
+    contact text,
+    message text,
+    montant_du integer NOT NULL DEFAULT 0 CHECK (montant_du >= 0),
+    ordre integer NOT NULL DEFAULT 0,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (plan_id, ordre)
+  )`);
+  await q(`CREATE UNIQUE INDEX IF NOT EXISTS uq_plans_camp_lignes_contact ON plans_camp_lignes (plan_id, contact) WHERE contact IS NOT NULL`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_plans_camp_lignes_membre ON plans_camp_lignes (membre_id)`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_plans_camp_lignes_contact ON plans_camp_lignes (contact) WHERE contact IS NOT NULL`);
+  await q(`ALTER TABLE paiements ADD COLUMN IF NOT EXISTS plan_camp_id uuid REFERENCES plans_camp(id) ON DELETE SET NULL`);
+  await q(`ALTER TABLE paiements ADD COLUMN IF NOT EXISTS plan_ligne_id uuid REFERENCES plans_camp_lignes(id) ON DELETE SET NULL`);
+  await q(`ALTER TABLE paiements ADD COLUMN IF NOT EXISTS echeance_numero smallint CHECK (echeance_numero BETWEEN 1 AND 6)`);
+  await q(`CREATE UNIQUE INDEX IF NOT EXISTS uq_paiements_plan_echeance ON paiements (plan_ligne_id, echeance_numero) WHERE plan_ligne_id IS NOT NULL AND statut IN ('en_attente', 'confirme')`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_paiements_plan_camp ON paiements (plan_camp_id) WHERE plan_camp_id IS NOT NULL`);
+} catch (e) { app.log.warn({ err: e, migration: 'CREATE TABLE IF NOT EXISTS plans_camp' }, 'Échec de migration — poursuite du démarrage'); }
+
 // Défi quiz hebdomadaire entre établissements, 31 oct. 2026 : une
 // seule participation comptée par membre et par semaine, sans
 // toucher à schema.sql.
@@ -17096,6 +17779,17 @@ try {
     modifie_le timestamptz NOT NULL DEFAULT now()
   )`);
 } catch (e) { app.log.warn({ err: e, migration: 'CREATE TABLE IF NOT EXISTS membre_preferences (' }, 'Échec de migration — poursuite du démarrage'); }
+
+// Notes personnelles sur les versets, lot 5, 11 déc. 2026 :
+// table dédiée, distincte des favoris et surlignages. Le
+// serveur conserve la référence du verset et le texte de la
+// note du membre, jamais le texte du verset. Une note par
+// verset et par langue, données effacées avec le compte
+// (CASCADE). Aucune route administrateur, notes privées.
+try {
+  await q(MIGRATION_NOTES_BIBLE);
+  await q(MIGRATION_INDEX_NOTES_BIBLE);
+} catch (e) { app.log.warn({ err: e, migration: 'CREATE TABLE IF NOT EXISTS bible_notes (' }, 'Échec de migration — poursuite du démarrage'); }
 
 
 // Jauge d'objectif de don, 31 oct. 2026, lot 1 chantier 6 sur 6 : la
