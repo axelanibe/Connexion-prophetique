@@ -1186,9 +1186,13 @@ class _SegmentTaille extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 14.1,
                       fontWeight: FontWeight.w700,
+                      // Lot 5, 11 déc. 2026 : segment inactif
+                      // lisible en sombre, encre claire sur la
+                      // pastille sombre, au lieu du gris fixe
+                      // #54626F à 2,55 pour 1.
                       color: niveau == i
                           ? PaletteNouvelle.bleuNuit
-                          : const Color(0xFF54626F),
+                          : CouleursTheme.doux(context),
                     ),
                   ),
                 ),
