@@ -129,6 +129,7 @@ class ParcoursBiblePage extends StatefulWidget {
     required this.joursLus,
     required this.onBasculerJour,
     required this.onOuvrirChapitre,
+    this.jourCourant,
     this.chapitresParLivre,
     this.nomsLivres,
   });
@@ -145,6 +146,10 @@ class ParcoursBiblePage extends StatefulWidget {
   /// Ouvrir un chapitre dans la Bible, livre 0 à 65.
   final void Function(int livre, int chapitre) onOuvrirChapitre;
 
+  /// Jour à mettre en évidence et vers lequel défiler, 1 à 365,
+  /// null quand la page est ouverte sans jour courant.
+  final int? jourCourant;
+
   /// Structure injectée pour les tests seulement : nombre de
   /// chapitres par livre et noms des livres.
   final List<int>? chapitresParLivre;
@@ -158,6 +163,9 @@ class _ParcoursBiblePageState extends State<ParcoursBiblePage> {
   late Set<int> _lus;
   List<List<(int, int)>>? _jours;
   List<String> _noms = const [];
+  final _controleur = ScrollController();
+  final _cleJourCourant = GlobalKey();
+  var _tentativesDefilement = 0;
 
   @override
   void initState() {
@@ -166,6 +174,7 @@ class _ParcoursBiblePageState extends State<ParcoursBiblePage> {
     if (widget.chapitresParLivre != null) {
       _jours = joursPlanAnnuel(widget.chapitresParLivre!);
       _noms = widget.nomsLivres ?? const [];
+      _defilerApresCadre();
     } else {
       BibleService.instance.load().then((_) {
         if (!mounted) return;
@@ -175,8 +184,44 @@ class _ParcoursBiblePageState extends State<ParcoursBiblePage> {
               joursPlanAnnuel(livres.map((b) => b.chapters.length).toList());
           _noms = livres.map((b) => b.name).toList();
         });
+        _defilerApresCadre();
       });
     }
+  }
+
+  void _defilerApresCadre() {
+    if (widget.jourCourant == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _defilerVersJourCourant());
+  }
+
+  /// Fait défiler la liste jusqu'au jour courant, mis en
+  /// évidence. La liste construit ses tuiles à la demande :
+  /// si la tuile n'existe pas encore, on saute près du jour
+  /// puis on réessaie, au plus quelques fois.
+  void _defilerVersJourCourant() {
+    final jour = widget.jourCourant;
+    if (jour == null || !mounted || !_controleur.hasClients) return;
+    final contexte = _cleJourCourant.currentContext;
+    if (contexte != null) {
+      Scrollable.ensureVisible(
+        contexte,
+        alignment: 0.15,
+        duration: const Duration(milliseconds: 300),
+      );
+      return;
+    }
+    if (_tentativesDefilement >= 5) return;
+    _tentativesDefilement++;
+    final estime = (jour - 1) * 76.0;
+    final max = _controleur.position.maxScrollExtent;
+    _controleur.jumpTo(estime.clamp(0.0, max));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _defilerVersJourCourant());
+  }
+
+  @override
+  void dispose() {
+    _controleur.dispose();
+    super.dispose();
   }
 
   @override
@@ -291,14 +336,19 @@ class _ParcoursBiblePageState extends State<ParcoursBiblePage> {
               ),
               Expanded(
                 child: ListView.builder(
+                  controller: _controleur,
                   itemCount: nbJoursPlanAnnuel,
                   itemBuilder: (context, index) {
                     final jour = index + 1;
                     final chapitres = jours[index];
                     final lu = _lus.contains(jour);
                     final libelle = libelleJourPlanAnnuel(chapitres, _noms);
-                    return ListTile(
-                      title: Text('${tr('Jour')} $jour',
+                    final estCourant = widget.jourCourant == jour;
+                    final tuile = ListTile(
+                      title: Text(
+                          estCourant
+                              ? '${tr('Jour')} $jour · ${tr("Aujourd'hui")}'
+                              : '${tr('Jour')} $jour',
                           style: const TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: libelle.isEmpty
                           ? null
@@ -321,6 +371,16 @@ class _ParcoursBiblePageState extends State<ParcoursBiblePage> {
                           ? null
                           : () => widget.onOuvrirChapitre(
                               chapitres.first.$1, chapitres.first.$2),
+                    );
+                    if (!estCourant) return tuile;
+                    return Container(
+                      key: _cleJourCourant,
+                      decoration: BoxDecoration(
+                        color: _or.withValues(alpha: 0.14),
+                        border: Border.all(color: _or, width: 1.5),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: tuile,
                     );
                   },
                 ),

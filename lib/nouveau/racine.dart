@@ -176,6 +176,10 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     _quizCourant = _sessionDuJour();
     _chargerQuizJourFait();
     _chargerVersetPriere();
+    // La langue change sans redémarrage : le verset du jour
+    // est rechargé dans la nouvelle langue, au lieu de rester
+    // dans l'ancienne.
+    langueNotifier.addListener(_chargerVersetPriere);
     _chargerActivites();
     _chargerEtatCarte();
     _chargerQuizAjoutes();
@@ -203,6 +207,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    langueNotifier.removeListener(_chargerVersetPriere);
     _abonnementAppelEntrant?.cancel();
     _minuteurAppelsEntrants?.cancel();
     VeilleReseau.partage.retirerReprise(_chargerActivites);
@@ -400,15 +405,22 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     await _chargerPaiements();
   }
 
-  /// Verset fixe de la Prière du jour, Philippiens 4, 6, lu dans
-  /// les données Bible locales, jamais recopié en dur.
+  /// Verset du jour de la Prière du jour, en rotation sur 26
+  /// versets selon le jour de l'année, dans la langue de
+  /// l'application, lu dans les données Bible locales, jamais
+  /// recopié en dur. Le même verset que la notification de 7 h.
   Future<void> _chargerVersetPriere() async {
     await BibleService.instance.load();
-    final texte = BibleService.instance.verseText('fr', 49, 4, 6);
-    if (texte == null || texte.isEmpty || !mounted) return;
+    final lang = currentLang;
+    final ref = BibleService.instance.dailyVerse(lang);
+    if (ref.text.isEmpty || !mounted) return;
     setState(() => _versetPriere = VersetPriere(
-          texte: texte,
-          reference: 'Philippiens 4, 6',
+          texte: ref.text,
+          reference:
+              BibleService.instance.label(lang, ref.book, ref.chapter, ref.verse),
+          livre: ref.book,
+          chapitre: ref.chapter,
+          verset: ref.verse,
         ));
   }
 
@@ -546,7 +558,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       if (mounted) setState(() => _enEcoute = false);
       return;
     }
-    final ok = await verseTts.speak(verset.texte, 'fr');
+    final ok = await verseTts.speak(verset.texte, currentLang);
     if (!mounted) return;
     setState(() => _enEcoute = ok && verseTts.speaking);
     if (!ok) {
@@ -713,9 +725,11 @@ class _RacineNouvelleState extends State<RacineNouvelle>
         onPartager: _partagerPriere,
         onVoirCarte: _ouvrirCarteVerset,
         onOuvrirBible: () {
+          final verset = _versetPriere;
+          if (verset == null) return;
           setState(() {
-            _bibleLivre = 49;
-            _bibleChapitre = 4;
+            _bibleLivre = verset.livre;
+            _bibleChapitre = verset.chapitre;
           });
           _allerOnglet(1);
         },
@@ -844,7 +858,16 @@ class _RacineNouvelleState extends State<RacineNouvelle>
         service: _serviceT9,
         onVoirCarte: () => _ouvrirDestination(DestinationNouvelle.carte),
       ),
-      croissance: PageCroissance(service: _serviceT9),
+      croissance: PageCroissance(
+        service: _serviceT9,
+        onOuvrirChapitre: (livre, chapitre) {
+          setState(() {
+            _bibleLivre = livre;
+            _bibleChapitre = chapitre;
+          });
+          _allerOnglet(1);
+        },
+      ),
       journal: const PageJournal(),
       meditation: PageMeditation(
         serviceBible: _serviceBible,

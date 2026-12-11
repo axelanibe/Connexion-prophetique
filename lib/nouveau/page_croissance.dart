@@ -11,8 +11,12 @@ import 'service_t9.dart';
 import '../i18n.dart';
 
 class PageCroissance extends StatefulWidget {
-  const PageCroissance({super.key, required this.service});
+  const PageCroissance({super.key, required this.service, this.onOuvrirChapitre});
   final ServiceT9 service;
+
+  /// Ouvrir un chapitre dans la Bible, livre 0 à 65, depuis
+  /// la liste des 365 jours.
+  final void Function(int livre, int chapitre)? onOuvrirChapitre;
 
   @override
   State<PageCroissance> createState() => _PageCroissanceState();
@@ -34,6 +38,30 @@ class _PageCroissanceState extends State<PageCroissance> {
 
   Future<void> _basculer() async {
     await widget.service.basculerJour(widget.service.jourPlanAujourdhui);
+    if (mounted) setState(() {});
+  }
+
+  /// Liste complète des 365 jours : le jour courant y est mis
+  /// en évidence. Au retour, la progression est relue.
+  Future<void> _ouvrirParcours() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ParcoursBiblePage(
+          lang: currentLang,
+          joursLus: widget.service.joursLus,
+          jourCourant: widget.service.jourPlanAujourdhui,
+          onBasculerJour: (jour) {
+            widget.service.basculerJour(jour).then((_) {
+              if (mounted) setState(() {});
+            });
+          },
+          onOuvrirChapitre: (livre, chapitre) {
+            Navigator.of(context).pop();
+            widget.onOuvrirChapitre?.call(livre, chapitre);
+          },
+        ),
+      ),
+    );
     if (mounted) setState(() {});
   }
 
@@ -76,6 +104,11 @@ class _PageCroissanceState extends State<PageCroissance> {
                   value: lus / nbJoursPlanAnnuel,
                   backgroundColor: Colors.white24,
                   color: PaletteNouvelle.or,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  tr('Toute la Bible en 1 an, quelques chapitres par jour.'),
+                  style: const TextStyle(color: Colors.white70, fontSize: 13),
                 ),
               ],
             ),
@@ -123,6 +156,15 @@ class _PageCroissanceState extends State<PageCroissance> {
               ),
             ),
           ),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: _ouvrirParcours,
+            icon: const Icon(Icons.list_alt_outlined),
+            label: Text(tr('Voir les 365 jours')),
+          ),
+        ),
         const SizedBox(height: 16),
         Text(
           'Badges',
