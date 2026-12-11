@@ -1,28 +1,105 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:connexion_prophetique/visite_guidee.dart';
 
 void main() {
-  test('visite guidee membre : 10 etapes, de l accueil au tiroir', () {
-    final etapes = etapesVisiteGuidee(admin: false);
-    expect(etapes.length, 10);
-    expect(etapes.first.tab, 0);
-    expect(etapes.first.titre, 'Accueil');
-    expect(etapes.last.titre, 'Fonctions cachées');
-    expect(etapes.any((e) => e.titre == 'Comptabilité'), isFalse);
-    expect(etapes.any((e) => e.titre == 'Plus'), isFalse);
+  test('visite guidee : bienvenue puis 6 etapes, dans l ordre de la maquette', () {
+    final etapes = etapesVisiteGuidee();
+    expect(etapes.length, 7);
+    expect(
+      etapes.map((e) => e.titre).toList(),
+      [
+        'Bienvenue',
+        'Accueil',
+        'Bible',
+        'Chaîne de prière',
+        'Camps',
+        'Carte de membre',
+        'Assistant CP',
+      ],
+    );
     for (final e in etapes) {
       expect(e.titre.isNotEmpty, isTrue);
       expect(e.texte.isNotEmpty, isTrue);
-      expect(e.tab >= 0 && e.tab <= 4, isTrue);
     }
   });
 
-  test('visite guidee admin : 11 etapes, comptabilite avant les fonctions cachees', () {
-    final etapes = etapesVisiteGuidee(admin: true);
-    expect(etapes.length, 11);
-    expect(etapes[etapes.length - 2].titre, 'Comptabilité');
-    expect(etapes[etapes.length - 2].tab, 3);
-    expect(etapes.last.titre, 'Fonctions cachées');
+  test('visite guidee : drapeau local, une seule fois', () async {
+    SharedPreferences.setMockInitialValues({});
+    expect(await visiteGuideeDejaVue(), isFalse);
+    await marquerVisiteGuideeVue();
+    expect(await visiteGuideeDejaVue(), isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(kVisiteGuideeFlag), isTrue);
+  });
+
+  testWidgets('visite guidee : etape 1 sur 7, passer sur chaque ecran, suite rendue', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: VisiteGuideePage(
+          suite: Scaffold(body: Center(child: Text('Suite normale'))),
+        ),
+      ),
+    );
+    expect(find.text('Étape 1 sur 7'), findsOneWidget);
+    expect(find.text('Bienvenue'), findsOneWidget);
+    expect(find.text('Passer la visite'), findsOneWidget);
+    expect(find.text('Ne plus afficher'), findsOneWidget);
+    expect(find.text('Commencer'), findsOneWidget);
+
+    await tester.tap(find.text('Commencer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Étape 2 sur 7'), findsOneWidget);
+    expect(find.text('Accueil'), findsOneWidget);
+    expect(find.text('Passer la visite'), findsOneWidget);
+    expect(find.text('Ne plus afficher'), findsNothing);
+
+    await tester.tap(find.text('Passer la visite'));
+    await tester.pumpAndSettle();
+    expect(find.text('Suite normale'), findsOneWidget);
+    expect(await visiteGuideeDejaVue(), isTrue);
+  });
+
+  testWidgets('visite guidee : ne plus afficher termine et marque le drapeau', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: VisiteGuideePage(
+          suite: Scaffold(body: Center(child: Text('Suite normale'))),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Ne plus afficher'));
+    await tester.pumpAndSettle();
+    expect(find.text('Suite normale'), findsOneWidget);
+    expect(await visiteGuideeDejaVue(), isTrue);
+  });
+
+  testWidgets('visite guidee : dernier ecran, terminer rend la suite', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: VisiteGuideePage(
+          suite: Scaffold(body: Center(child: Text('Suite normale'))),
+        ),
+      ),
+    );
+    // Bienvenue, puis Suivant jusqu'au dernier écran.
+    await tester.tap(find.text('Commencer'));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 5; i++) {
+      await tester.tap(find.text('Suivant'));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Étape 7 sur 7'), findsOneWidget);
+    expect(find.text('Assistant CP'), findsOneWidget);
+    expect(find.text('Passer la visite'), findsOneWidget);
+    await tester.tap(find.text('Terminer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Suite normale'), findsOneWidget);
+    expect(await visiteGuideeDejaVue(), isTrue);
   });
 }

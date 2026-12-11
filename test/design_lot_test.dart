@@ -290,9 +290,10 @@ void main() {
       ),
       12,
     );
+    // 10 entrées depuis le 11 déc. 2026, Librairie dans Plus.
     expect(
       await nombrePastillesSombres(PagePlus(onNaviguer: (_) {})),
-      9,
+      10,
     );
   });
 
