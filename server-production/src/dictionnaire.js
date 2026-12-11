@@ -212,32 +212,31 @@ export function filtrerDepuis(lignes, depuis) {
   });
 }
 
-// Seed idempotent, une seule fois : quand la table est vide,
-// les lignes migrées sont insérées, ON CONFLICT DO NOTHING
-// en ceinture. Une table non vide n'est jamais réensemencée :
-// une suppression par la structure n'est pas annulée au
-// redémarrage suivant. Une table vidée entièrement retrouve
-// le contenu migré au prochain démarrage.
+// Seed additif et idempotent : chaque ligne du seed est
+// proposée à chaque démarrage, ON CONFLICT DO NOTHING par
+// clé unique, (mot, strong) pour les mots et (nom) pour les
+// personnages. Les nouveautés entrent donc même quand les
+// tables contiennent déjà des lignes, sans doublon et sans
+// écraser une modification faite par la structure. Le
+// retour compte les lignes réellement insérées.
 export async function semerDictionnaireSiVide(q, mots, personnages) {
-  const nbMots = Number((await q('SELECT COUNT(*)::int AS n FROM dictionnaire_mots')).rows[0]?.n ?? 0);
-  if (nbMots === 0) {
-    for (const mot of mots ?? []) {
-      await q(
-        `INSERT INTO dictionnaire_mots (mot, langue_origine, translitteration, ecriture_originale, definition, reference, strong, livre, source)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (mot, strong) DO NOTHING`,
-        [mot.mot, mot.langue_origine, mot.translitteration, mot.ecriture_originale, mot.definition, mot.reference, mot.strong, mot.livre, mot.source],
-      );
-    }
+  let motsInseres = 0;
+  for (const mot of mots ?? []) {
+    const resultat = await q(
+      `INSERT INTO dictionnaire_mots (mot, langue_origine, translitteration, ecriture_originale, definition, reference, strong, livre, source)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (mot, strong) DO NOTHING`,
+      [mot.mot, mot.langue_origine, mot.translitteration, mot.ecriture_originale, mot.definition, mot.reference, mot.strong, mot.livre, mot.source],
+    );
+    motsInseres += Number(resultat?.rowCount ?? 0);
   }
-  const nbPersonnages = Number((await q('SELECT COUNT(*)::int AS n FROM personnages_bibliques')).rows[0]?.n ?? 0);
-  if (nbPersonnages === 0) {
-    for (const personnage of personnages ?? []) {
-      await q(
-        `INSERT INTO personnages_bibliques (nom, periode, livre_principal, resume, lecon, detail, reference, ancien_testament, femme, source)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (nom) DO NOTHING`,
-        [personnage.nom, personnage.periode, personnage.livre_principal, personnage.resume, personnage.lecon, JSON.stringify(personnage.detail ?? {}), personnage.reference, personnage.ancien_testament, personnage.femme, personnage.source],
-      );
-    }
+  let personnagesInseres = 0;
+  for (const personnage of personnages ?? []) {
+    const resultat = await q(
+      `INSERT INTO personnages_bibliques (nom, periode, livre_principal, resume, lecon, detail, reference, ancien_testament, femme, source)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (nom) DO NOTHING`,
+      [personnage.nom, personnage.periode, personnage.livre_principal, personnage.resume, personnage.lecon, JSON.stringify(personnage.detail ?? {}), personnage.reference, personnage.ancien_testament, personnage.femme, personnage.source],
+    );
+    personnagesInseres += Number(resultat?.rowCount ?? 0);
   }
-  return { mots: nbMots === 0 ? (mots ?? []).length : 0, personnages: nbPersonnages === 0 ? (personnages ?? []).length : 0 };
+  return { mots: motsInseres, personnages: personnagesInseres };
 }

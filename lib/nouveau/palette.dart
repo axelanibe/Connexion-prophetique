@@ -69,7 +69,7 @@ abstract final class CouleursTheme {
   /// ici, jamais en dur, calibration des thèmes, 2 déc. 2026.
   static Color orIcone(BuildContext context) => estSombre(context)
       ? PaletteNouvelle.or
-      : const Color(0xFFB47B17);
+      : const Color(0xFF9A7414);
 
   /// Fond des pastilles gris bleu : clair de la maquette en
   /// clair, ligne sombre en sombre, calibration des thèmes,

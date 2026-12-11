@@ -1031,14 +1031,16 @@ class _PastilleIa extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: const Color(0xFFFBF3D9),
+        // Lot 4, 11 déc. 2026 : pastille gris bleu et or
+        // trait fin, plus de crème, clair et sombre.
+        color: CouleursTheme.pastille(context),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(0xFFEAD9A0)),
+        border: Border.all(color: CouleursTheme.ligne(context)),
       ),
-      child: const Text(
+      child: Text(
         'IA',
         style: TextStyle(
-          color: PaletteNouvelle.orFonce,
+          color: CouleursTheme.orIcone(context),
           fontSize: 10,
           fontWeight: FontWeight.w800,
         ),
@@ -1140,9 +1142,11 @@ class _GrilleSujets extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  // Lot 4, 11 déc. 2026 : carte suivant le
+                  // thème, plus de blanc codé en dur en sombre.
+                  color: CouleursTheme.carte(context),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFEAD9A0)),
+                  border: Border.all(color: CouleursTheme.ligne(context)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1152,12 +1156,16 @@ class _GrilleSujets extends StatelessWidget {
                       width: 28,
                       height: 28,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFBF3D9),
+                        // Lot 4, 11 déc. 2026 : pastille gris
+                        // bleu #EEF2F9 en clair, bleu nuit
+                        // relevé en sombre, icône or trait fin
+                        // #9A7414 en clair, or vif en sombre.
+                        color: CouleursTheme.pastille(context),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Icon(
                         sujet.icone,
-                        color: PaletteNouvelle.orFonce,
+                        color: CouleursTheme.orIcone(context),
                         size: 18,
                       ),
                     ),
@@ -1165,8 +1173,8 @@ class _GrilleSujets extends StatelessWidget {
                       sujet.titre,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: PaletteNouvelle.bleuNuit,
+                      style: TextStyle(
+                        color: CouleursTheme.encre(context),
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                       ),
@@ -1446,7 +1454,7 @@ class _ChoixClarification extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: Colors.white,
+      color: CouleursTheme.carte(context),
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: Wrap(
         spacing: 8,
@@ -1457,8 +1465,8 @@ class _ChoixClarification extends StatelessWidget {
               key: ValueKey('clarification-${sujet.id}'),
               onPressed: () => onChoisir(sujet),
               style: OutlinedButton.styleFrom(
-                foregroundColor: PaletteNouvelle.bleuNuit,
-                side: const BorderSide(color: Color(0xFFEAD9A0)),
+                foregroundColor: CouleursTheme.encre(context),
+                side: BorderSide(color: CouleursTheme.ligne(context)),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
                 ),

@@ -128,6 +128,10 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
     final afficherQuiz = _discipline != 'football';
     final afficherFootball = _discipline != 'quiz_biblique';
     return Scaffold(
+      // Lot 5, 11 déc. 2026 : corps converti au thème,
+      // fond, cartes, titres et textes lisibles en sombre
+      // comme en clair.
+      backgroundColor: CouleursTheme.fond(context),
       appBar: AppBar(
         title: Text(tr('Palmarès')),
         // Titre blanc du thème global sur fond blanc : illisible.
@@ -144,7 +148,7 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
           children: [
             Text(
               tr('Palmarès officiel des compétitions terminées et homologuées.'),
-              style: TextStyle(color: Colors.black54),
+              style: TextStyle(color: CouleursTheme.doux(context)),
             ),
             const SizedBox(height: 16),
             SegmentedButton<String>(
@@ -243,7 +247,7 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
               ),
             if (_erreur)
               Center(child: Column(children: [
-                Text(tr('Impossible de charger les classements.')),
+                Text(tr('Impossible de charger les classements.'), style: TextStyle(color: CouleursTheme.encre(context))),
                 TextButton(onPressed: _charger, child: Text(tr('Réessayer'))),
               ])),
             if (!_chargement && !_erreur) ...[
@@ -263,7 +267,7 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
             const SizedBox(height: 12),
             Text(
               tr('Les résultats non homologués ne sont pas publiés. Les disciplines possèdent des classements indépendants.'),
-              style: TextStyle(fontSize: 12, color: Colors.black54),
+              style: TextStyle(fontSize: 12, color: CouleursTheme.doux(context)),
             ),
           ],
         ),
@@ -273,15 +277,15 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
 
   Widget _titreDiscipline(String titre) => Padding(
     padding: const EdgeInsets.only(bottom: 10, top: 8),
-    child: Text(titre, style: const TextStyle(
+    child: Text(titre, style: TextStyle(
       fontSize: 19, fontWeight: FontWeight.w800,
-      color: PaletteNouvelle.bleuNuit,
+      color: CouleursTheme.encre(context),
     )),
   );
 
   Widget _vide(String texte) => Padding(
     padding: const EdgeInsets.only(bottom: 14),
-    child: Text(texte, style: const TextStyle(color: Colors.black54)),
+    child: Text(texte, style: TextStyle(color: CouleursTheme.doux(context))),
   );
 
   /// En-tête d'épreuve : titre, saison et délégation, plus
@@ -290,8 +294,8 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(epreuve['titre']?.toString() ?? 'Compétition',
-        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700,
-          color: PaletteNouvelle.bleuNuit)),
+        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700,
+          color: CouleursTheme.encre(context))),
       const SizedBox(height: 4),
       Text([
         if ((epreuve['saison'] ?? '').toString().isNotEmpty)
@@ -299,7 +303,7 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
         if ((epreuve['delegation'] ?? '').toString().isNotEmpty)
           epreuve['delegation'].toString(),
         '$participants participant(s)',
-      ].join(' · '), style: const TextStyle(fontSize: 12, color: Colors.black54)),
+      ].join(' · '), style: TextStyle(fontSize: 12, color: CouleursTheme.doux(context))),
     ],
   );
 
@@ -308,17 +312,18 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       elevation: 0,
+      color: CouleursTheme.carte(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: Color(0xFFE5E9F0)),
+        side: BorderSide(color: CouleursTheme.ligne(context)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _enteteEpreuve(epreuve, lignes.length),
-          const Divider(height: 22),
+          Divider(height: 22, color: CouleursTheme.ligne(context)),
           if (lignes.isEmpty)
-            Text(tr('Aucun résultat enregistré.'))
+            Text(tr('Aucun résultat enregistré.'), style: TextStyle(color: CouleursTheme.doux(context)))
           else
             for (final ligne in lignes)
               ListTile(
@@ -326,13 +331,17 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
                 contentPadding: EdgeInsets.zero,
                 leading: CircleAvatar(
                   radius: 16,
+                  backgroundColor: CouleursTheme.pastille(context),
+                  foregroundColor: CouleursTheme.encre(context),
                   child: Text('${ligne['rang'] ?? '-'}',
                     style: const TextStyle(fontSize: 12)),
                 ),
-                title: Text(ligne['nom_complet']?.toString() ?? 'Participant'),
+                title: Text(ligne['nom_complet']?.toString() ?? 'Participant',
+                    style: TextStyle(color: CouleursTheme.encre(context))),
                 trailing: Text(
                   '${ligne['score'] ?? 0} / ${ligne['total'] ?? 0}',
-                  style: const TextStyle(fontWeight: FontWeight.w800),
+                  style: TextStyle(fontWeight: FontWeight.w800,
+                      color: CouleursTheme.encre(context)),
                 ),
               ),
         ]),
@@ -345,17 +354,18 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       elevation: 0,
+      color: CouleursTheme.carte(context),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: Color(0xFFE5E9F0)),
+        side: BorderSide(color: CouleursTheme.ligne(context)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _enteteEpreuve(epreuve, lignes.length),
-          const Divider(height: 22),
+          Divider(height: 22, color: CouleursTheme.ligne(context)),
           if (lignes.isEmpty)
-            Text(tr('Aucun résultat homologué enregistré.'))
+            Text(tr('Aucun résultat homologué enregistré.'), style: TextStyle(color: CouleursTheme.doux(context)))
           else
             for (final ligne in lignes)
               Padding(
@@ -363,16 +373,20 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
                 child: Row(children: [
                   CircleAvatar(
                     radius: 15,
+                    backgroundColor: CouleursTheme.pastille(context),
+                    foregroundColor: CouleursTheme.encre(context),
                     child: Text('${ligne['rang'] ?? '-'}',
                       style: const TextStyle(fontSize: 12)),
                   ),
                   const SizedBox(width: 10),
                   Expanded(child: Text(
                     ligne['nom']?.toString() ?? 'Équipe',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+                    style: TextStyle(fontWeight: FontWeight.w600,
+                        color: CouleursTheme.encre(context)),
                   )),
                   Text('${ligne['points'] ?? 0} pts',
-                    style: const TextStyle(fontWeight: FontWeight.w800)),
+                    style: TextStyle(fontWeight: FontWeight.w800,
+                        color: CouleursTheme.encre(context))),
                 ]),
               ),
         ]),

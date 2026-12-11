@@ -208,7 +208,7 @@ void main() {
     }
 
     const orVif = ColorFilter.mode(Color(0xFFD4A72C), BlendMode.srcIn);
-    const bronze = ColorFilter.mode(Color(0xFFB47B17), BlendMode.srcIn);
+    const bronze = ColorFilter.mode(Color(0xFF9A7414), BlendMode.srcIn);
     expect(
       await filtre(const IconeLoupeHorloge(taille: 18), Brightness.dark),
       orVif,

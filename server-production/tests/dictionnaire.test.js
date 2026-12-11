@@ -163,10 +163,10 @@ test('filtrerDepuis : après la borne seulement, repli complet sinon', () => {
 });
 
 // ── Seed ────────────────────────────────────────────────────────
-test('seed mots : 106 lignes, clé (mot, strong) unique, langues fermées', () => {
-  assert.equal(MOTS_SEED.length, 106);
+test('seed mots : 116 lignes, clé (mot, strong) unique, langues fermées', () => {
+  assert.equal(MOTS_SEED.length, 116);
   const cles = new Set(MOTS_SEED.map((m) => `${m.mot}\u0000${m.strong}`));
-  assert.equal(cles.size, 106);
+  assert.equal(cles.size, 116);
   for (const mot of MOTS_SEED) {
     assert.ok(mot.mot && mot.definition && mot.strong, mot.mot);
     assert.ok(LANGUES_ORIGINE.includes(mot.langue_origine), mot.mot);
@@ -187,9 +187,9 @@ test('seed mots : aucun exemple de la maquette recopié', () => {
   assert.equal(MOTS_SEED.filter((m) => m.definition.includes('Faveur imméritée. Don reçu sans l’avoir mérité')).length, 0);
 });
 
-test('seed personnages : 98 fiches, noms uniques, leçon jamais inventée', () => {
-  assert.equal(PERSONNAGES_SEED.length, 98);
-  assert.equal(new Set(PERSONNAGES_SEED.map((p) => p.nom)).size, 98);
+test('seed personnages : 103 fiches, noms uniques, leçon jamais inventée', () => {
+  assert.equal(PERSONNAGES_SEED.length, 103);
+  assert.equal(new Set(PERSONNAGES_SEED.map((p) => p.nom)).size, 103);
   for (const personnage of PERSONNAGES_SEED) {
     assert.ok(personnage.nom && personnage.resume && personnage.livre_principal, personnage.nom);
     assert.equal(personnage.periode, '');
@@ -216,31 +216,35 @@ test('seed personnages : les fiches réelles ne reprennent pas les exemples', ()
 });
 
 // ── Seed idempotent ─────────────────────────────────────────────
-function simulerBase({ mots = 0, personnages = 0 } = {}) {
+function simulerBase({ existants = false } = {}) {
   const appels = [];
   const q = async (sql, params) => {
     appels.push({ sql, params });
-    if (sql.includes('FROM dictionnaire_mots')) return { rows: [{ n: mots }] };
-    if (sql.includes('FROM personnages_bibliques')) return { rows: [{ n: personnages }] };
+    if (sql.includes('INSERT INTO')) return { rows: [], rowCount: existants ? 0 : 1 };
     return { rows: [] };
   };
   return { q, appels };
 }
 
-test('seed idempotent : insère quand les tables sont vides, rien ensuite', async () => {
+test('seed additif : propose tout, insère les nouveautés, ne réécrit rien', async () => {
   const vide = simulerBase();
   const premier = await semerDictionnaireSiVide(vide.q, MOTS_SEED, PERSONNAGES_SEED);
-  assert.equal(premier.mots, 106);
-  assert.equal(premier.personnages, 98);
+  assert.equal(premier.mots, 116);
+  assert.equal(premier.personnages, 103);
   const insertions = vide.appels.filter((a) => a.sql.includes('INSERT INTO'));
-  assert.equal(insertions.length, 106 + 98);
-  assert.ok(insertions.every((a) => a.sql.includes('ON CONFLICT')));
+  assert.equal(insertions.length, 116 + 103);
+  assert.ok(insertions.every((a) => a.sql.includes('ON CONFLICT') && a.sql.includes('DO NOTHING')));
+  assert.ok(!vide.appels.some((a) => a.sql.includes('COUNT(*)')));
 
-  const pleine = simulerBase({ mots: 106, personnages: 98 });
+  // Tables déjà remplies : le seed est quand même proposé par
+  // clé unique, pour que les nouveautés entrent. Les lignes
+  // existantes, modifiées par la structure, ne sont pas
+  // écrasées, DO NOTHING, et rien n'est compté comme inséré.
+  const pleine = simulerBase({ existants: true });
   const second = await semerDictionnaireSiVide(pleine.q, MOTS_SEED, PERSONNAGES_SEED);
   assert.equal(second.mots, 0);
   assert.equal(second.personnages, 0);
-  assert.equal(pleine.appels.filter((a) => a.sql.includes('INSERT INTO')).length, 0);
+  assert.equal(pleine.appels.filter((a) => a.sql.includes('INSERT INTO')).length, 116 + 103);
 });
 
 // ── Routes, base simulée ────────────────────────────────────────

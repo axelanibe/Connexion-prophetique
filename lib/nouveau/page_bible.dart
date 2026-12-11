@@ -37,6 +37,7 @@ import 'donnees_versets_sujets.dart';
 import 'modeles_bible.dart';
 import 'palette.dart';
 import 'service_bible.dart';
+import 'themes_jeux.dart';
 import 'grille.dart';
 
 enum _Vue {
@@ -2589,6 +2590,9 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   /// la maquette. Les rubriques vides sont masquées.
   Future<void> _ouvrirFichePersonnageServeur(
       PersonnageBiblique personnage) {
+    // Lot 1, 11 déc. 2026 : la consultation nourrit les
+    // suggestions des jeux, état local seulement.
+    ServiceThemesJeux().enregistrerPersonnageConsulte(personnage.nom);
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -3304,6 +3308,9 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   /// Feuille plafonnée à 92 % de la hauteur : le titre
   /// reste visible, le contenu défile en dessous.
   Future<void> _ouvrirFiche(FichePersonnage fiche) {
+    // Lot 1, 11 déc. 2026 : la consultation nourrit les
+    // suggestions des jeux, état local seulement.
+    ServiceThemesJeux().enregistrerPersonnageConsulte(fiche.nom);
     // Lot 3, diagnostic 10 déc. 2026 : le fond suit le thème
     // de l'appelant, et le contenu aussi. showModalBottomSheet
     // reprend les thèmes de l'appelant dans la feuille, le

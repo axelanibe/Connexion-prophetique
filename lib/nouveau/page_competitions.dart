@@ -1963,7 +1963,12 @@ class _PageListeCompetitionsState extends State<PageListeCompetitions> {
           CouleursTheme.estSombre(context)
               ? PaletteNouvelle.fondDouxSombre
               : PaletteNouvelle.or.withValues(alpha: 0.25),
-          CouleursTheme.orTexte(context),
+          // Lot 5, 11 déc. 2026 : or plus foncé en clair,
+          // contraste de la pastille En cours corrigé,
+          // environ 5,4 pour 1 au lieu de 4,35.
+          CouleursTheme.estSombre(context)
+              ? PaletteNouvelle.or
+              : const Color(0xFF75590D),
           tr('En cours'),
         ),
       _ => (

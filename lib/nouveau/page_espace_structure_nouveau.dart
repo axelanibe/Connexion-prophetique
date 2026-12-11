@@ -1508,13 +1508,36 @@ class _PageEspaceStructureNouveauState
         note: lignes.isEmpty ? tr('Aucune opération enregistrée.') : null,
       ),
       const SizedBox(height: 12),
-      Text(
-        tr('Établissements'),
-        style: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
-          color: CouleursTheme.encre(context),
-        ),
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              tr('Établissements'),
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: CouleursTheme.encre(context),
+              ),
+            ),
+          ),
+          // Lot 6, 11 déc. 2026 : bouton en haut à droite du
+          // titre, Tableau de Bord seulement, doublon Bureau
+          // et bouton du bas retirés.
+          FilledButton(
+            onPressed: _creerEtablissement,
+            style: FilledButton.styleFrom(
+              backgroundColor: PaletteNouvelle.or,
+              foregroundColor: PaletteNouvelle.bleuNuit,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              textStyle: const TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w700),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(999),
+              ),
+            ),
+            child: Text(tr('+ Nouvel établissement')),
+          ),
+        ],
       ),
       const SizedBox(height: 8),
       if (serviceT18 == null || serviceT18.etablissements.isEmpty)
@@ -1542,21 +1565,6 @@ class _PageEspaceStructureNouveauState
           ),
           const SizedBox(height: 8),
         ],
-      SizedBox(
-        width: double.infinity,
-        child: OutlinedButton(
-          onPressed: _creerEtablissement,
-          style: OutlinedButton.styleFrom(
-            foregroundColor: CouleursTheme.encre(context),
-            side: BorderSide(color: CouleursTheme.encre(context)),
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-          child: Text(tr('+ Nouvel établissement')),
-        ),
-      ),
     ];
   }
 
@@ -1612,21 +1620,6 @@ class _PageEspaceStructureNouveauState
         ),
         const SizedBox(height: 10),
       ],
-      SizedBox(
-        width: double.infinity,
-        child: OutlinedButton(
-          onPressed: _creerEtablissement,
-          style: OutlinedButton.styleFrom(
-            foregroundColor: CouleursTheme.encre(context),
-            side: BorderSide(color: CouleursTheme.encre(context)),
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-          child: Text(tr('+ Nouvel établissement')),
-        ),
-      ),
     ];
   }
 
@@ -2730,7 +2723,7 @@ class _PastillesOnglets extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const libelles = [
-      'Tableau de bord',
+      'Tableau de Bord',
       'Bureau',
       'Finances',
       'Scolarité',

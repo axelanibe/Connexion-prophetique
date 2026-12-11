@@ -81,7 +81,7 @@ void main() {
     testWidgets('Tableau de Bord en première vue, solde et établissements',
         (tester) async {
       await pomper(tester);
-      expect(find.text('Tableau de bord'), findsWidgets);
+      expect(find.text('Tableau de Bord'), findsWidgets);
       expect(find.text('Solde de la structure'), findsOneWidget);
       expect(find.text('•••'), findsWidgets);
       expect(find.text('Aucune opération enregistrée.'), findsOneWidget);
@@ -100,7 +100,7 @@ void main() {
       await pomper(tester);
       await allerOnglet(tester, 'Finances');
       expect(find.text('Entrées par origine'), findsOneWidget);
-      await allerOnglet(tester, 'Tableau de bord');
+      await allerOnglet(tester, 'Tableau de Bord');
       await allerOnglet(tester, 'Scolarité');
       expect(find.text('Vue Parents'), findsOneWidget);
     });
@@ -144,7 +144,9 @@ void main() {
       expect(find.text('Affichage des téléphones'), findsNothing);
       expect(find.text('Pôles et Équipes'), findsNothing);
       expect(find.text('Liaison'), findsNothing);
-      expect(find.text('+ Nouvel établissement'), findsOneWidget);
+      // Lot 6, 11 déc. 2026 : plus de bouton dans Bureau,
+      // Tableau de Bord seulement, en haut à droite.
+      expect(find.text('+ Nouvel établissement'), findsNothing);
       await tester.enterText(
         find.byWidgetPredicate(
           (w) =>
@@ -519,7 +521,7 @@ void main() {
       await tester.tap(find.text('Ouvrir'));
       await tester.pumpAndSettle();
       expect(find.byType(BackButton), findsOneWidget);
-      expect(find.text('Tableau de bord'), findsWidgets);
+      expect(find.text('Tableau de Bord'), findsWidgets);
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       expect(find.text('Ouvrir'), findsOneWidget);
@@ -805,7 +807,7 @@ void main() {
       // non plus le littéral #64748B de la maquette.
       expect(barre.unselectedLabelColor, const Color(0xFF54626F));
       final indicateur = barre.indicator as BoxDecoration;
-      expect(indicateur.color, const Color(0xFFB47B17));
+      expect(indicateur.color, const Color(0xFF9A7414));
       expect(indicateur.borderRadius, BorderRadius.circular(999));
     });
 
