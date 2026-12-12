@@ -126,7 +126,7 @@ void main() {
       const ordre = [
         'Croissance spirituelle',
         'Librairie',
-        'Jeux & Compétitions',
+        'Jeux bibliques',
         'Mes fonctions',
         'Mes présences',
         'Mes documents',
