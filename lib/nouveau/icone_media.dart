@@ -60,11 +60,13 @@ class _PeintreMediaChretien extends CustomPainter {
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );
+    // C or, ouverture à droite. Départ bas droite,
+    // parcours bas, gauche, haut, arrivée haut droite.
     canvas.drawArc(
       Rect.fromCircle(
-          center: Offset(43 * e, 34 * e), radius: 11 * e),
-      -0.9,
-      4.1,
+          center: Offset(44 * e, 32.5 * e), radius: 10.5 * e),
+      0.85,
+      4.58,
       false,
       Paint()
         ..color = const Color(0xFFD4A72C)

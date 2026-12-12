@@ -20,19 +20,21 @@ void main() {
         ),
         home: const Scaffold(
           body: Row(children: [
+            IconeMediaChretien(taille: 24),
             IconeMediaChretien(taille: 32),
+            IconeMediaChretien(taille: 48),
             IconeScanAccueil(taille: 20),
           ]),
         ),
       ));
       await tester.pump();
-      expect(find.byType(IconeMediaChretien), findsOneWidget);
+      expect(find.byType(IconeMediaChretien), findsNWidgets(3));
       expect(find.byType(IconeScanAccueil), findsOneWidget);
       expect(
           find.descendant(
               of: find.byType(Row),
               matching: find.byType(CustomPaint)),
-          findsNWidgets(2));
+          findsNWidgets(4));
       expect(tester.takeException(), isNull);
     }
   });
