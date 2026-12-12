@@ -89,6 +89,29 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Redirection site vers application, 12 déc. 2026 :
+                 App Links, liens du domaine ouverts dans
+                 l'application, destination gardée. Vérification
+                 par assetlinks.json sur le domaine, empreinte
+                 du certificat de signature à renseigner,
+                 voir docs/redirection-application.md. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https"
+                    android:host="connexionprophetique.com" />
+                <data android:scheme="https"
+                    android:host="www.connexionprophetique.com" />
+                <data android:pathPrefix="/camp" />
+                <data android:pathPrefix="/camps" />
+                <data android:pathPrefix="/direct" />
+                <data android:pathPrefix="/media" />
+                <data android:pathPrefix="/carte" />
+                <data android:pathPrefix="/verify" />
+                <data android:pathPrefix="/verset" />
+                <data android:pathPrefix="/bible" />
+            </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

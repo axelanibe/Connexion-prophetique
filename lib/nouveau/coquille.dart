@@ -25,6 +25,7 @@ import 'page_parametres.dart';
 import 'page_plus.dart';
 import 'roles_acces.dart';
 import 'palette.dart';
+import 'redirection_app.dart';
 import 'reglage_theme.dart';
 import 'theme_sombre.dart';
 import 'tiroir.dart';
@@ -223,6 +224,37 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
   /// navigation ou interaction.
   Timer? _minuteurTheme;
 
+  /// Redirection site vers application, 12 déc. 2026.
+  /// Web mobile seulement, ordinateur libre. La bannière
+  /// disparaît si Rester sur le site a été mémorisé, le
+  /// bouton doré de l'en-tête reste.
+  final _plateformeRedirection = plateformeRedirection();
+  LienProfond? get _lienRedirection =>
+      analyserLienProfond(Uri.base.path) ??
+      const LienProfond(DestinationNouvelle.accueil, chemin: '/');
+  bool _banniereRedirectionVisible = false;
+
+  bool get _redirectionMobile =>
+      _plateformeRedirection != PlateformeRedirection.ordinateur;
+
+  Future<void> _chargerRedirection() async {
+    if (!_redirectionMobile) return;
+    final rester = await resterSurSiteMemorise();
+    if (mounted && !rester) {
+      setState(() => _banniereRedirectionVisible = true);
+    }
+  }
+
+  void _ouvrirApplicationRedirection() {
+    final lien = _lienRedirection;
+    if (lien != null) ouvrirApplication(_plateformeRedirection, lien);
+  }
+
+  void _resterSurSite() {
+    setState(() => _banniereRedirectionVisible = false);
+    memoriserResterSurSite();
+  }
+
   void _programmerBasculeTheme() {
     _minuteurTheme?.cancel();
     if (reglageTheme.mode.value != ThemeMode.system) return;
@@ -281,6 +313,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
     WidgetsBinding.instance.addObserver(this);
     reglageTheme.mode.addListener(_programmerBasculeTheme);
     _programmerBasculeTheme();
+    _chargerRedirection();
   }
 
   @override
@@ -593,6 +626,13 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
               : _corps;
           final corps = Column(
             children: [
+              if (_banniereRedirectionVisible && _lienRedirection != null)
+                BanniereRedirectionApp(
+                  lien: _lienRedirection!,
+                  sombre: sombre,
+                  onOuvrir: _ouvrirApplicationRedirection,
+                  onRester: _resterSurSite,
+                ),
               BandeauHorsLigne(veille: _veille),
               Expanded(child: corpsBrut),
             ],
@@ -688,6 +728,14 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                   ),
                 ),
                 actions: [
+                  // Redirection, 12 déc. 2026 : bouton doré
+                  // web mobile, masqué à 320 px où la bannière
+                  // suffit, titre et icônes gardent leur place.
+                  if (_redirectionMobile &&
+                      MediaQuery.sizeOf(context).width >= 360)
+                    BoutonOuvrirAppEntete(
+                      onOuvrir: _ouvrirApplicationRedirection,
+                    ),
                   // Lot C : ni messagerie ni cloche pour le
                   // visiteur, aucune notification de membre.
                   if (!_role.estVisiteur)
