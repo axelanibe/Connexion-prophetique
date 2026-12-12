@@ -27,6 +27,13 @@ class _FauxServiceCours implements ServiceCoursBibliques {
   Future<Set<String>> leconsTerminees() async => terminees;
 
   @override
+  Future<List<Map<String, dynamic>>> coursPublies() async => [
+        {'id': 'decouvrir-bible', 'type': 'interne', 'etat': 'publie'},
+        {'id': 'priere', 'type': 'interne', 'etat': 'publie'},
+        {'id': 'confiance', 'type': 'interne', 'etat': 'publie'},
+      ];
+
+  @override
   Future<void> validerLecon(String leconId, int bonnesReponses) async {
     validees.add((leconId, bonnesReponses));
     terminees = {...terminees, leconId};

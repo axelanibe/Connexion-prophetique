@@ -42,8 +42,12 @@ void main() {
       find.widgetWithText(TextField, 'Mot de passe'),
       'MotDePasse123',
     );
-    // Fonction Plateforme, par la carte « Devenir partenaire » :
-    // aucun établissement exigé, l'inscription peut partir.
+    // Fonction Plateforme, repliée dans le facultatif, par
+    // la carte « Devenir partenaire » : aucun établissement
+    // exigé, l'inscription peut partir.
+    await tester.ensureVisible(find.text('Plus d’informations (facultatif)'));
+    await tester.tap(find.text('Plus d’informations (facultatif)'));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Devenir partenaire'));
     await tester.tap(find.text('Devenir partenaire'));
     await tester.pump();
@@ -62,6 +66,10 @@ void main() {
     await tester.ensureVisible(
       find.widgetWithText(FilledButton, 'Créer mon compte'),
     );
+    await tester.pumpAndSettle();
+    await tester.drag(
+        find.byType(SingleChildScrollView), const Offset(0, -300));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Créer mon compte'));
     await tester.pumpAndSettle();
     expect(find.text('Renseignez votre e-mail.'), findsOneWidget);
@@ -86,12 +94,23 @@ void main() {
     );
     await _remplir(tester);
     await tester.enterText(
-      find.widgetWithText(TextField, 'E-mail (obligatoire)'),
+      find.widgetWithText(TextField, 'E-mail ou numéro'),
       'jean@test.ci',
+    );
+    await tester.pump();
+    // Lettre tapée : mode e-mail, indicatif masqué.
+    expect(find.widgetWithText(TextField, 'E-mail'), findsOneWidget);
+    expect(
+      tester.widgetList<Visibility>(find.byType(Visibility)).first.visible,
+      isFalse,
     );
     await tester.ensureVisible(
       find.widgetWithText(FilledButton, 'Créer mon compte'),
     );
+    await tester.pumpAndSettle();
+    await tester.drag(
+        find.byType(SingleChildScrollView), const Offset(0, -300));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Créer mon compte'));
     await tester.pumpAndSettle();
     expect(corps['email'], 'jean@test.ci');

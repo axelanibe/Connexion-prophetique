@@ -44,10 +44,21 @@ Future<void> _ouvrirTiroir(WidgetTester tester) async {
 
 void main() {
   group('T1, nouvelle coquille', () {
-    testWidgets('en-tête : nom sur une ligne à 390 px, sans débordement', (tester) async {
+    testWidgets('en-tête allégé : CP seul à 390 px, nom dès 430 px',
+        (tester) async {
       await _pomper(tester);
-      expect(find.text('CONNEXION PROPHÉTIQUE'), findsOneWidget);
+      // Lot D, 12 déc. 2026 : en mobile le nom long laisse
+      // la place aux actions et à Ouvrir l'app.
+      expect(find.text('CONNEXION PROPHÉTIQUE'), findsNothing);
       expect(find.text('CP'), findsOneWidget);
+      expect(
+        tester.getSize(find.byKey(const ValueKey('avatarEntete'))),
+        const Size(48, 48),
+      );
+      expect(tester.takeException(), isNull);
+      tester.view.physicalSize = const Size(430, 844);
+      await tester.pumpAndSettle();
+      expect(find.text('CONNEXION PROPHÉTIQUE'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
