@@ -111,25 +111,49 @@ void main() {
     langueNotifier.value = 'fr';
   });
 
-  testWidgets('QR carte noir blanc marge fine tuile remplie', (tester) async {
-    await tester.pumpWidget(
-      _app(const Center(child: QrCarteSigne(matricule: 'CP-AA-2526', taille: 200))),
-    );
-    final boite = tester.widget<ClipRRect>(
-      find.byKey(const ValueKey('qrCarteNoirBlanc')),
-    );
-    expect(boite.borderRadius, BorderRadius.circular(16));
-    final qr = tester.widget<QrImageView>(find.byType(QrImageView));
-    expect(qr.size, 184);
-    expect(qr.padding, EdgeInsets.zero);
-    final modules = qr.size! - qr.padding.horizontal;
-    expect(modules / 200, greaterThanOrEqualTo(0.88));
-    expect(qr.backgroundColor, Colors.white);
-    expect(qr.eyeStyle.color, Colors.black);
-    expect(qr.dataModuleStyle.color, Colors.black);
-    expect(qr.gapless, isTrue);
-    expect(tester.getSize(find.byKey(const ValueKey('qrCarteNoirBlanc'))),
-        const Size(200, 200));
+  testWidgets('QR carte encastré noir blanc marge fine tuile remplie',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final luminosite in Brightness.values) {
+      await tester.pumpWidget(
+        _app(
+          const Center(
+            child: QrCarteSigne(matricule: 'CP-AA-2526', taille: 60),
+          ),
+          b: luminosite,
+        ),
+      );
+      final tuile = tester.widget<DecoratedBox>(
+        find.descendant(
+          of: find.byKey(const ValueKey('qrCarteNoirBlanc')),
+          matching: find.byType(DecoratedBox),
+        ),
+      );
+      final decoration = tuile.decoration as BoxDecoration;
+      expect(decoration.color, Colors.white);
+      expect(
+        (decoration.borderRadius! as BorderRadius).topLeft.x,
+        closeTo(7.2, 0.001),
+      );
+      expect(decoration.boxShadow, isNull);
+      final bordure = decoration.border! as Border;
+      expect(bordure.top.width, 0.75);
+      expect(bordure.top.color.a, closeTo(0.55, 0.01));
+      final qr = tester.widget<QrImageView>(find.byType(QrImageView));
+      expect(qr.size, closeTo(55.2, 0.001));
+      expect(qr.padding, EdgeInsets.zero);
+      final modules = qr.size! - qr.padding.horizontal;
+      expect(modules / 60, greaterThanOrEqualTo(0.88));
+      expect(qr.backgroundColor, Colors.white);
+      expect(qr.eyeStyle.color, Colors.black);
+      expect(qr.dataModuleStyle.color, Colors.black);
+      expect(qr.gapless, isTrue);
+      expect(tester.getSize(find.byKey(const ValueKey('qrCarteNoirBlanc'))),
+          const Size(60, 60));
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('scan Présences rôle accueil seulement, Plus sans scan', (
