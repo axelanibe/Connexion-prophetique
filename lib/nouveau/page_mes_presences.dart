@@ -8,6 +8,8 @@ import '../api.dart';
 import 'grille.dart';
 import 'modeles_profil.dart';
 import 'palette.dart';
+import 'icone_media.dart';
+import 'roles_acces.dart';
 import '../i18n.dart';
 
 /// Une présence du membre, ligne de GET /moi/presences.
@@ -57,9 +59,9 @@ class PresenceMembre {
       case 'scan':
         return tr('Scan');
       case 'manuel':
-        return 'Saisie';
+        return tr('Saisie');
       case 'confirmation':
-        return 'Confirmation';
+        return tr('Confirmation');
       default:
         return methode;
     }
@@ -67,7 +69,9 @@ class PresenceMembre {
 }
 
 class PageMesPresences extends StatefulWidget {
-  const PageMesPresences({super.key});
+  const PageMesPresences({super.key, this.role, this.onScanner});
+  final RoleCompte? role;
+  final VoidCallback? onScanner;
 
   @override
   State<PageMesPresences> createState() => _PageMesPresencesState();
@@ -129,6 +133,29 @@ class _PageMesPresencesState extends State<PageMesPresences> {
           tr('Mes présences aux activités, cultes et camps.'),
           style: TextStyle(color: CouleursTheme.doux(context)),
         ),
+        if ((widget.role ?? RoleCompte.membre).estAccueil &&
+            widget.onScanner != null) ...[
+          const SizedBox(height: Grille.section),
+          SizedBox(
+            width: double.infinity,
+            height: 52,
+            child: FilledButton.icon(
+              key: const ValueKey('scannerCartePresences'),
+              onPressed: widget.onScanner,
+              style: FilledButton.styleFrom(
+                backgroundColor: PaletteNouvelle.or,
+                foregroundColor: PaletteNouvelle.bleuNuit,
+              ),
+              icon: const IconeScanAccueil(taille: 24, couleur: PaletteNouvelle.bleuNuit),
+              label: Text(tr('Scanner une carte')),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            tr('Présences par carte, même sans connexion'),
+            style: TextStyle(color: CouleursTheme.doux(context)),
+          ),
+        ],
         const SizedBox(height: Grille.section),
         if (!_charge)
           const Center(child: CircularProgressIndicator())

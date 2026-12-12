@@ -11,6 +11,7 @@
 // aucun enseignement officiel inventé.
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../bible.dart';
 import '../i18n.dart';
@@ -45,6 +46,7 @@ class _PageCoursBibliquesState extends State<PageCoursBibliques> {
   var _charge = false;
   var _erreur = false;
   Set<String> _terminees = const {};
+  List<Map<String, dynamic>> _publies = const [];
 
   @override
   void initState() {
@@ -63,9 +65,11 @@ class _PageCoursBibliquesState extends State<PageCoursBibliques> {
     }
     try {
       final terminees = await _service.leconsTerminees();
+      final publies = await _service.coursPublies();
       if (!mounted) return;
       setState(() {
         _terminees = terminees;
+        _publies = publies;
         _charge = true;
       });
     } catch (_) {
@@ -164,7 +168,7 @@ class _PageCoursBibliquesState extends State<PageCoursBibliques> {
                     minHeight: 8,
                     borderRadius: BorderRadius.circular(4),
                   ),
-                  for (final theme in themesCoursBibliques) ...[
+                  for (final theme in themesCoursBibliques.where((t) => _publies.any((c) => c['id'] == t.id))) ...[
                     const SizedBox(height: 20),
                     _EnteteTheme(theme: theme, terminees: _terminees),
                     const SizedBox(height: 8),
@@ -177,6 +181,35 @@ class _PageCoursBibliquesState extends State<PageCoursBibliques> {
                             ? () => _ouvrirLecon(theme.lecons[i])
                             : null,
                       ),
+                  ],
+                  if (_publies.any((c) => c['type'] == 'externe')) ...[
+                    const SizedBox(height: 24),
+                    Text(tr('Cours externes'),
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: CouleursTheme.encre(context))),
+                    const SizedBox(height: 8),
+                    for (final cours in _publies.where((c) => c['type'] == 'externe'))
+                      Card(
+                        color: CouleursTheme.carte(context),
+                        margin: const EdgeInsets.only(bottom: 8),
+                        child: ListTile(
+                          leading: const Icon(LucideIcons.externalLink),
+                          title: Text('${cours['titre'] ?? ''}'),
+                          subtitle: Text('${cours['source'] ?? ''} · ${cours['format'] ?? ''}\n${tr('Droit')} : ${cours['droit'] ?? ''}\n${tr('Doctrine')} : ${cours['doctrine'] ?? ''}'),
+                          isThreeLine: true,
+                          trailing: const Icon(LucideIcons.chevronRight),
+                          onTap: () async {
+                            final lien = '${cours['lien'] ?? ''}';
+                            final uri = Uri.tryParse(lien);
+                            if (uri != null && uri.scheme == 'https') {
+                              await launchUrl(uri, mode: LaunchMode.externalApplication);
+                            }
+                          },
+                        ),
+                      ),
+                  ],
+                  if (_publies.isEmpty) ...[
+                    const SizedBox(height: 16),
+                    Text(tr('Aucun cours publié pour le moment. Le Bureau relit les cours avant publication.')),
                   ],
                 ],
               ],

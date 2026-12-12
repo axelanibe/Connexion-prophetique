@@ -64,6 +64,7 @@ import '../rappel_creneau_priere.dart';
 import '../sauvegarde_app.dart';
 import '../text_size.dart';
 import 'grille.dart';
+import 'page_fusion_comptes.dart';
 import 'palette.dart';
 import 'reglage_theme.dart';
 
@@ -186,6 +187,7 @@ class PageParametres extends StatefulWidget {
   const PageParametres({
     super.key,
     this.onSupprimerCompte,
+    this.onCompteFusionne,
     this.poussee = false,
   });
 
@@ -193,6 +195,10 @@ class PageParametres extends StatefulWidget {
   /// La maquette n'a pas de suppression de compte, le
   /// rappel n'est plus appelé par cet écran.
   final VoidCallback? onSupprimerCompte;
+
+  /// Après une fusion de comptes, lot C comptes : recharge
+  /// du profil du compte gardé par la racine.
+  final Future<void> Function(BuildContext context)? onCompteFusionne;
 
   /// Poussée depuis l'accueil admin : la page se donne son
   /// Scaffold et sa barre avec retour, sinon elle reste nue
@@ -1022,6 +1028,125 @@ class _PageParametresState extends State<PageParametres> {
     );
   }
 
+  /// Ajout ou changement d'e-mail, lot C comptes, 12 déc.
+  /// 2026 : code de vérification à la nouvelle adresse,
+  /// comme au Profil. Un ancien compte sans e-mail l'ajoute
+  /// ici au lieu de créer un second compte.
+  Future<void> _ajouterEmail() async {
+    final email = TextEditingController();
+    final code = TextEditingController();
+    var etape = 1;
+    var occupe = false;
+    String? message;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialog) => AlertDialog(
+          title: Text(tr('E-mail du compte')),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  etape == 1
+                      ? tr('Saisissez votre e-mail. Un code de vérification y sera envoyé.')
+                      : tr('Saisissez le code reçu par e-mail.'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: email,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  enabled: etape == 1 && !occupe,
+                  decoration: InputDecoration(
+                    labelText: tr('E-mail'),
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                if (etape == 2) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: code,
+                    keyboardType: TextInputType.number,
+                    maxLength: 6,
+                    decoration: InputDecoration(
+                      labelText: tr('Code à 6 chiffres'),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+                if (message != null) ...[
+                  const SizedBox(height: 8),
+                  Text(message!),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: occupe ? null : () => Navigator.pop(ctx),
+              child: Text(tr('Annuler')),
+            ),
+            FilledButton(
+              onPressed: occupe
+                  ? null
+                  : () async {
+                      setDialog(() {
+                        occupe = true;
+                        message = null;
+                      });
+                      if (etape == 1) {
+                        final ok = await api
+                            .demanderChangementEmail(email.text.trim());
+                        setDialog(() {
+                          occupe = false;
+                          if (ok) {
+                            etape = 2;
+                          } else {
+                            message = tr(
+                                'Envoi impossible. Vérifiez l’e-mail, il est peut-être déjà associé à un autre compte.');
+                          }
+                        });
+                      } else {
+                        final ok = await api.confirmerChangementEmail(
+                          email.text.trim(),
+                          code.text.trim(),
+                        );
+                        if (!ctx.mounted) return;
+                        if (ok) {
+                          Navigator.pop(ctx);
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(tr('E-mail ajouté à votre compte.')),
+                              ),
+                            );
+                          }
+                        } else {
+                          setDialog(() {
+                            occupe = false;
+                            message = tr('Code invalide ou expiré.');
+                          });
+                        }
+                      }
+                    },
+              child: Text(
+                occupe
+                    ? tr('En cours…')
+                    : (etape == 1
+                        ? tr('Envoyer le code')
+                        : tr('Confirmer')),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    email.dispose();
+    code.dispose();
+  }
+
   Widget _ongletSecurite() {
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
@@ -1062,6 +1187,34 @@ class _PageParametresState extends State<PageParametres> {
                     ),
                   ),
                 ],
+              ],
+            ),
+          ),
+          _TitreSection(tr('Mon compte')),
+          _CarteMaquette(
+            child: Column(
+              children: [
+                _LigneSecurite(
+                  icone: Icons.alternate_email_outlined,
+                  titre: tr('E-mail du compte'),
+                  sousTitre: tr('Ajouter ou changer, code de vérification envoyé'),
+                  fin: const Icon(Icons.chevron_right),
+                  onTap: _ajouterEmail,
+                ),
+                Divider(height: 1, color: _ligne(context)),
+                _LigneSecurite(
+                  icone: Icons.merge_outlined,
+                  titre: tr('Fusionner mes comptes'),
+                  sousTitre: tr('Ancien compte sans e-mail, réuni à ce compte'),
+                  fin: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => PageFusionComptes(
+                        onTermine: widget.onCompteFusionne,
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),

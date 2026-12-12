@@ -18,6 +18,7 @@ import 'modeles_t18.dart';
 import 'modeles_t9.dart';
 import 'page_espace_admin.dart';
 import 'panneau_structure_media.dart';
+import 'panneau_validation_cours.dart';
 import 'page_cellules.dart';
 import 'page_etablissements.dart';
 import 'palette.dart';
@@ -1475,6 +1476,7 @@ class _PageEspaceStructureNouveauState
           // Média Chrétien, 11 déc. 2026 : publication,
           // modération et calendrier côté structure seulement.
           if (_onglet == 4) const PanneauStructureMedia(),
+          if (_onglet == 5) const PanneauValidationCours(),
         ],
       );
     }
@@ -2915,6 +2917,7 @@ class _PastillesOnglets extends StatelessWidget {
       'Finances',
       'Scolarité',
       'Média',
+      'Cours',
     ];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,

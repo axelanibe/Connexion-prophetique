@@ -133,20 +133,15 @@ Future<void> ouvrirAssistant(
   );
 }
 
-/// Bouton flottant Assistant CP, pilule large à fond
-/// transparent, étincelle or, libellé CP assistant en bleu
-/// nuit, maquette validée 5 déc. 2026, défaut 3, 5 déc.
-/// 17 h 32. Le rond compact 34 px du lot A ne se voyait
-/// pas, la pilule se lit. Hauteur 52, pastille de
-/// connexion gardée. Fond transparent, 8 déc. 2026 : le
-/// bleu nuit est retiré, le texte passe en bleu nuit pour
-/// rester lisible sur le fond clair. La coquille le montre
+/// Bouton flottant Assistant CP, pastille ronde 52 px,
+/// étincelle or, sans libellé, lot D 12 déc. 2026. La
+/// grande pilule CP assistant prenait trop de place sur
+/// l'accueil. Le nom reste en infobulle et en sémantique.
+/// Pastille de connexion gardée. Verre dépoli, 8 déc.
+/// 2026 : fond translucide à 80 pour cent et flou, lisible
+/// sur les cartes claires et sombres. La coquille le montre
 /// que sur l'accueil, sans destination ouverte, et le
 /// masque au défilement, fondu 300 ms, comportement gardé.
-/// Verre dépoli, 8 déc. 2026 : le fond reste translucide
-/// mais le texte bleu nuit disparaissait sur les cartes
-/// sombres, Commencer du quiz, le flou et le fond clair
-/// à 80 pour cent le gardent lisible partout.
 const _svgAssistant =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>';
 
@@ -174,45 +169,31 @@ class BoutonFlottantAssistant extends StatelessWidget {
                 color: Colors.transparent,
                 child: InkWell(
                   onTap: onPressed,
-                  customBorder: const StadiumBorder(),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
+                  customBorder: const CircleBorder(),
+                  child: ClipOval(
                     child: BackdropFilter(
                       filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
                       child: Container(
                         key: const ValueKey('fabAssistant'),
-                        constraints: const BoxConstraints(minHeight: 52),
-                        padding: const EdgeInsets.fromLTRB(14, 10, 18, 10),
+                        width: 52,
+                        height: 52,
+                        alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: CouleursTheme.fond(context)
                               .withValues(alpha: 0.8),
-                          borderRadius: BorderRadius.circular(999),
+                          shape: BoxShape.circle,
                           border: Border.all(
                             color: CouleursTheme.ligne(context),
                           ),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            SvgPicture.string(
-                              _svgAssistant,
-                              width: 22,
-                              height: 22,
-                              colorFilter: const ColorFilter.mode(
-                                PaletteNouvelle.or,
-                                BlendMode.srcIn,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Text(
-                              tr('CP assistant'),
-                              style: TextStyle(
-                                color: CouleursTheme.encre(context),
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
+                        child: SvgPicture.string(
+                          _svgAssistant,
+                          width: 24,
+                          height: 24,
+                          colorFilter: const ColorFilter.mode(
+                            PaletteNouvelle.or,
+                            BlendMode.srcIn,
+                          ),
                         ),
                       ),
                     ),

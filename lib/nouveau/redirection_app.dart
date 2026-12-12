@@ -231,8 +231,10 @@ class BoutonOuvrirAppEntete extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Marge 4 px : le bouton de 48 px tient dans la barre
+    // de 56 px sans être coupé, lot D 12 déc. 2026.
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: FilledButton(
         key: const ValueKey('boutonOuvrirAppEntete'),
         onPressed: onOuvrir,

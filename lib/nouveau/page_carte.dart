@@ -92,10 +92,27 @@ class _QrCarteSigneState extends State<QrCarteSigne> {
   @override
   Widget build(BuildContext context) {
     final data = _qrSigne ?? adresseVerificationCarte(widget.matricule);
-    return QrImageView(
-      data: data,
-      size: widget.taille,
-      semanticsLabel: data,
+    return DecoratedBox(
+      key: const ValueKey('qrCarteNoirBlanc'),
+      decoration: const BoxDecoration(color: Colors.white),
+      child: Padding(
+        padding: EdgeInsets.all(widget.taille * 0.025),
+        child: QrImageView(
+          data: data,
+          size: widget.taille * 0.95,
+          backgroundColor: Colors.white,
+          eyeStyle: const QrEyeStyle(
+            eyeShape: QrEyeShape.square,
+            color: Colors.black,
+          ),
+          dataModuleStyle: const QrDataModuleStyle(
+            dataModuleShape: QrDataModuleShape.square,
+            color: Colors.black,
+          ),
+          gapless: true,
+          semanticsLabel: data,
+        ),
+      ),
     );
   }
 }
@@ -772,11 +789,11 @@ class _RectoCarte extends StatelessWidget {
       builder: (context, contraintes) {
         final largeur =
             contraintes.maxWidth.isFinite ? contraintes.maxWidth : 380;
-        // Lot 7, diagnostic 10 déc. 2026 : plancher 0,64 au
-        // lieu de 0,72. À 320 px, largeur 280 px, le contenu
-        // mesurait environ 179 px pour 177 px de haut et
-        // touchait le pied. À 0,64, il tient avec marge.
-        final e = (largeur / 420).clamp(0.64, 1.0);
+        // Échelle, lot D 12 déc. 2026 : à 320 px de page,
+        // carte 280 px, l'ancien diviseur 420 donnait 0,667
+        // et le recto débordait de 3,6 px. Diviseur 438,
+        // échelle 0,639 à 280 px, le contenu tient.
+        final e = (largeur / 438).clamp(0.58, 1.0);
         final m = membre;
         final initiales = initialesDe(m.name);
         final photo = memberPhotoProvider(m);
@@ -1024,7 +1041,7 @@ class _RectoCarte extends StatelessWidget {
                                     Container(
                                       width: 60 * e,
                                       height: 60 * e,
-                                      padding: EdgeInsets.all(4 * e),
+                                      padding: EdgeInsets.all(1.5 * e),
                                       decoration: BoxDecoration(
                                         color: Colors.white,
                                         borderRadius:
@@ -1034,7 +1051,7 @@ class _RectoCarte extends StatelessWidget {
                                           ? const Center(child: Text('...'))
                                           : QrCarteSigne(
                                               matricule: m.matricule,
-                                              taille: 52 * e,
+                                              taille: 57 * e,
                                             ),
                                     ),
                                   ],
@@ -1215,11 +1232,11 @@ class _VersoCarte extends StatelessWidget {
       builder: (context, contraintes) {
         final largeur =
             contraintes.maxWidth.isFinite ? contraintes.maxWidth : 380;
-        // Lot 7, diagnostic 10 déc. 2026 : plancher 0,64 au
-        // lieu de 0,72. À 320 px, largeur 280 px, le contenu
-        // mesurait environ 179 px pour 177 px de haut et
-        // touchait le pied. À 0,64, il tient avec marge.
-        final e = (largeur / 420).clamp(0.64, 1.0);
+        // Échelle, lot D 12 déc. 2026 : à 320 px de page,
+        // carte 280 px, l'ancien diviseur 420 donnait 0,667
+        // et le recto débordait de 3,6 px. Diviseur 438,
+        // échelle 0,639 à 280 px, le contenu tient.
+        final e = (largeur / 438).clamp(0.58, 1.0);
         final m = membre;
         return Container(
           key: const ValueKey('versoCarte'),
@@ -1360,7 +1377,7 @@ class _VersoCarte extends StatelessWidget {
                               physics: const NeverScrollableScrollPhysics(),
                               mainAxisSpacing: 8 * e,
                               crossAxisSpacing: 8 * e,
-                              childAspectRatio: 3.6,
+                              childAspectRatio: 4.15,
                               children: [
                                 _cellule(
                                   libelle: tr('Création'),
@@ -1455,6 +1472,12 @@ class _VersoCarte extends StatelessWidget {
                                 ),
                               ),
                             ),
+                            SizedBox(width: 10 * e),
+                            if (m.matricule.isNotEmpty)
+                              QrCarteSigne(
+                                matricule: m.matricule,
+                                taille: 38 * e,
+                              ),
                             SizedBox(width: 10 * e),
                             Expanded(
                               flex: 2,
@@ -1730,7 +1753,7 @@ class PagePresentationCarte extends StatelessWidget {
               const SizedBox(height: 24),
               Center(
                 child: Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(18),
@@ -1903,22 +1926,43 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Présenter ma carte pleine largeur, lot D 12 déc.
+        // 2026 : en demi-largeur à 320 px, le libellé était
+        // coupé. Les autres actions restent en grille.
+        OutlinedButton.icon(
+          key: const ValueKey('boutonPresenterCarte'),
+          onPressed: actions.first.$3,
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+          ),
+          icon: Icon(actions.first.$1, size: 18),
+          label: Text(
+            actions.first.$2,
+            maxLines: 1,
+            textAlign: TextAlign.center,
+          ),
+        ),
+        const SizedBox(height: 8),
         GridView.count(
           crossAxisCount: 2,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 8,
           crossAxisSpacing: 8,
-          childAspectRatio: 3.4,
+          childAspectRatio: 2.9,
           children: [
-            for (final action in actions)
+            for (final action in actions.skip(1))
               OutlinedButton.icon(
                 onPressed: action.$3,
-                icon: Icon(action.$1, size: 18),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  textStyle: const TextStyle(fontSize: 13),
+                ),
+                icon: Icon(action.$1, size: 16),
                 label: Text(
                   action.$2,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
                 ),
               ),
           ],
@@ -2030,17 +2074,29 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                tr('Ma carte'),
-                style: TextStyle(
-                  color: CouleursTheme.encre(context),
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
+              Expanded(
+                child: Text(
+                  tr('Ma carte'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: CouleursTheme.encre(context),
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
-              PastilleEtatCarte(etat: etat),
+              const SizedBox(width: 8),
+              // Pastille réductible à 320 px, lot D 12 déc.
+              // 2026 : la ligne débordait de 27 px.
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: PastilleEtatCarte(etat: etat),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 14),

@@ -49,6 +49,7 @@ class NouvelleCoquille extends StatefulWidget {
     this.onMessagerie,
     this.onDeconnexion,
     this.onSupprimerCompte,
+    this.onCompteFusionne,
     this.accueil,
     this.connexion,
     this.messagerie,
@@ -115,6 +116,10 @@ class NouvelleCoquille extends StatefulWidget {
   final VoidCallback? onMessagerie;
   final VoidCallback? onDeconnexion;
   final VoidCallback? onSupprimerCompte;
+
+  /// Après une fusion de comptes, lot C comptes : la racine
+  /// recharge le profil du compte gardé.
+  final Future<void> Function(BuildContext context)? onCompteFusionne;
 
   /// Page Accueil fournie par l'application, tranche T2.
   /// Sans elle, l'onglet Accueil reste en état neutre.
@@ -431,7 +436,10 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
   Widget _pagePour(DestinationNouvelle destination) {
     return switch (destination) {
       DestinationNouvelle.parametres =>
-        PageParametres(onSupprimerCompte: widget.onSupprimerCompte),
+        PageParametres(
+          onSupprimerCompte: widget.onSupprimerCompte,
+          onCompteFusionne: widget.onCompteFusionne,
+        ),
       DestinationNouvelle.plus =>
         PagePlus(onNaviguer: _ouvrir, role: _role),
       DestinationNouvelle.messagerie when widget.messagerie != null =>
@@ -657,6 +665,12 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                 backgroundColor:
                     sombre ? PaletteNouvelle.fondSombre : Colors.white,
                 elevation: 1,
+                // En-tête allégé, lot D 12 déc. 2026 : pas
+                // d'écart ajouté entre le hamburger et le
+                // monogramme, le nom long ne vit que dès
+                // 430 px. En mobile, CP seul, les actions et
+                // le bouton Ouvrir l'app gardent leur place.
+                titleSpacing: 0,
                 // Discussions porte son propre retour dans sa
                 // bande : la coquille ne montre pas un second
                 // chevron, le hamburger reste à la place.
@@ -678,53 +692,60 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                           onPressed: () => Scaffold.of(ctx).openDrawer(),
                         ),
                       ),
-                title: GestureDetector(
-                  onTap: _allerAccueil,
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 30,
-                        height: 30,
-                        alignment: Alignment.center,
-                        decoration: const BoxDecoration(
-                          color: PaletteNouvelle.bleuNuit,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Text(
-                          'CP',
-                          style: TextStyle(
-                            fontFamily: 'Cinzel',
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: PaletteNouvelle.or,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: FittedBox(
-                          alignment: Alignment.centerLeft,
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            // Lot 7, diagnostic 10 déc. 2026 :
-                            // FittedBox réduisait le titre à 10 px
-                            // à 320 px. Titre court sous 360 px.
-                            MediaQuery.sizeOf(context).width < 360
-                                ? 'CONNEXION'
-                                : 'CONNEXION PROPHÉTIQUE',
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontFamily: 'Cinzel',
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: sombre
-                                  ? PaletteNouvelle.encreSombre
-                                  : PaletteNouvelle.bleuNuit,
+                title: Semantics(
+                  button: true,
+                  label: 'CONNEXION PROPHÉTIQUE',
+                  child: GestureDetector(
+                    onTap: _allerAccueil,
+                    child: SizedBox(
+                      height: 48,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 30,
+                            height: 30,
+                            alignment: Alignment.center,
+                            decoration: const BoxDecoration(
+                              color: PaletteNouvelle.bleuNuit,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Text(
+                              'CP',
+                              style: TextStyle(
+                                fontFamily: 'Cinzel',
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: PaletteNouvelle.or,
+                              ),
                             ),
                           ),
-                        ),
+                          // Nom long dès 430 px seulement.
+                          // En dessous, il écrasait les
+                          // actions et le bouton Ouvrir
+                          // l'app, lot D 12 déc. 2026.
+                          if (MediaQuery.sizeOf(context).width >=
+                              430) ...[
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                'CONNEXION PROPHÉTIQUE',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'Cinzel',
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: sombre
+                                      ? PaletteNouvelle.encreSombre
+                                      : PaletteNouvelle.bleuNuit,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
                 actions: [
@@ -765,13 +786,16 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                         size: 22),
                     onPressed: () => _ouvrir(DestinationNouvelle.notifications),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8, left: 2),
-                    child: InkWell(
-                      key: const ValueKey('avatarEntete'),
-                      customBorder: const CircleBorder(),
-                      onTap: () => _ouvrir(DestinationNouvelle.profil),
-                      child: AvatarMembre(widget.membre),
+                  // Photo, cible 48 px, l'avatar visible
+                  // reste 30 px, lot D 12 déc. 2026.
+                  InkWell(
+                    key: const ValueKey('avatarEntete'),
+                    customBorder: const CircleBorder(),
+                    onTap: () => _ouvrir(DestinationNouvelle.profil),
+                    child: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Center(child: AvatarMembre(widget.membre)),
                     ),
                   ),
                 ],
