@@ -15,7 +15,7 @@ import 'palette.dart';
 
 class _EntreePlus {
   const _EntreePlus(this.titre, this.icone, this.destination,
-      {required this.sousTitre, this.iconeMedia = false});
+      {required this.sousTitre, this.iconeMedia = false, this.iconeScan = false});
   /// Clé française, traduite par tr() à l'affichage seulement,
   /// sinon la bascule de langue ne la retraduit pas.
   final String titre;
@@ -25,6 +25,7 @@ class _EntreePlus {
   /// Icône MC Média Chrétien à la place du glyphe, 11 déc.
   /// 2026. Le monogramme SVG porte sa propre tuile.
   final bool iconeMedia;
+  final bool iconeScan;
   /// Clé française du sous-titre, même règle que [titre].
   final String sousTitre;
 }
@@ -83,7 +84,8 @@ final _sectionsPlus = [
     // filtrée par destinationAutorisee comme le reste.
     _EntreePlus('Scan accueil', LucideIcons.scanLine,
         DestinationNouvelle.scanAccueil,
-        sousTitre: 'Présences par carte, même sans connexion'),
+        sousTitre: 'Présences par carte, même sans connexion',
+        iconeScan: true),
   ]),
 ];
 
@@ -205,8 +207,12 @@ class _LignePlus extends StatelessWidget {
                   border: Border.all(color: CouleursTheme.ligne(context)),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(entree.icone,
-                    color: CouleursTheme.orTexte(context), size: 18),
+                child: entree.iconeScan
+                    ? IconeScanAccueil(
+                        taille: 20,
+                        couleur: CouleursTheme.orTexte(context))
+                    : Icon(entree.icone,
+                        color: CouleursTheme.orTexte(context), size: 18),
               ),
             const SizedBox(width: 14),
             Expanded(
