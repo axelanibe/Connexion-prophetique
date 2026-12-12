@@ -21,5 +21,9 @@ export function etagPourContenu(contenu) {
 /// contenu complet, comme avant.
 export function etagCorrespond(req, etag) {
   const recu = (req?.headers?.['if-none-match'] ?? '').toString().trim();
-  return recu !== '' && recu !== '*' && recu === etag;
+  // Lot 11 : la variante compressée porte un suffixe, par
+  // exemple "abc-gzip". Le contenu est le même, la
+  // comparaison se fait sur l'ETag de base.
+  const base = recu.replace(/-(gzip|br)"$/, '"');
+  return recu !== '' && recu !== '*' && base === etag;
 }

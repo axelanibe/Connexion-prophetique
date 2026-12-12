@@ -183,3 +183,24 @@ export async function fcmSendOne(serviceAccount, accessToken, jeton, titre, mess
   }
   throw new Error(`FCM : envoi refusé, statut ${status || res.status}.`);
 }
+
+// Heures calmes, lot 9, 11 déc. 2026. Le membre envoie sa
+// plage locale et son décalage en minutes avec son jeton.
+// Le serveur calcule l'heure locale du membre et retient la
+// poussée pendant la plage, sauf un appel entrant. La cloche
+// interne n'est jamais touchée. Fonction pure, testée.
+export function dansHeuresCalmes(ligne, type, maintenant = new Date()) {
+  if (!ligne || ligne.heures_calmes_actives !== true) return false;
+  if (type === 'appel_entrant') return false;
+  const debut = Number(ligne.heures_calmes_debut);
+  const fin = Number(ligne.heures_calmes_fin);
+  const decalage = Number(ligne.decalage_minutes ?? 0);
+  if (!Number.isInteger(debut) || debut < 0 || debut > 23) return false;
+  if (!Number.isInteger(fin) || fin < 0 || fin > 23) return false;
+  if (!Number.isFinite(decalage) || decalage < -840 || decalage > 840) return false;
+  if (debut === fin) return false;
+  const locale = new Date(maintenant.getTime() + decalage * 60000);
+  const heure = locale.getUTCHours();
+  if (debut < fin) return heure >= debut && heure < fin;
+  return heure >= debut || heure < fin;
+}

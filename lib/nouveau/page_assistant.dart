@@ -25,6 +25,11 @@
 // d'action sous la réponse (Régler, Voir, Voir ma carte).
 // Rien d'inventé, rien n'est envoyé dehors, sauf la demande
 // de prière privée, comme avant.
+//
+// Lot 4, 11 déc. 2026 nuit, maquette validée : douze sujets
+// fréquents, actions vers les écrans existants, Camps, Mon
+// profil, Mes paiements, Bible, et réponse inconnue honnête
+// avec Parler à la structure et Sujets fréquents.
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
@@ -41,9 +46,15 @@ import 'grille.dart';
 import 'modeles_assistant.dart';
 import 'modeles_messagerie.dart';
 import 'page_accueil.dart' show ActiviteAVenir;
+import 'page_bible.dart';
+import 'page_camps.dart';
+import 'page_cotisations.dart';
+import 'page_profil.dart';
 import 'page_conversation_messagerie.dart';
 import 'palette.dart';
 import 'service_assistant.dart';
+import 'service_t14.dart';
+import 'service_t9.dart';
 import 'service_messagerie.dart';
 import 'veille_reseau.dart';
 
@@ -471,7 +482,9 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
   }
 
   void _ajouterMessage(String texte, bool estUtilisateur,
-      {bool persistant = true, ActionAssistant? action}) {
+      {bool persistant = true,
+      ActionAssistant? action,
+      List<ActionAssistant> actions = const []}) {
     setState(() {
       _messages.add(MessageAssistant(
         texte: texte,
@@ -479,6 +492,7 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
         creeLe: DateTime.now(),
         persistant: persistant,
         action: action,
+        actions: actions,
       ));
     });
     _defilerBas();
@@ -491,13 +505,15 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
     setState(() => _sujetsVisibles = false);
   }
 
-  Future<void> _repondre(String texte, {ActionAssistant? action}) async {
+  Future<void> _repondre(String texte,
+      {ActionAssistant? action,
+      List<ActionAssistant> actions = const []}) async {
     setState(() => _enTrainDEcrire = true);
     _defilerBas();
     await Future<void>.delayed(widget.delaiReponse);
     if (!mounted) return;
     setState(() => _enTrainDEcrire = false);
-    _ajouterMessage(texte, false, action: action);
+    _ajouterMessage(texte, false, action: action, actions: actions);
   }
 
   /// Verset par référence, 3 déc. 2026 : texte exact de la
@@ -551,7 +567,8 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
     _retirerSujets();
     if (sujet.id == 'priere') _attendSujetPriere = true;
     final reponse = reponseSujet(sujet, _donnees);
-    await _repondre(reponse.texte, action: reponse.action);
+    await _repondre(reponse.texte,
+        action: reponse.action, actions: reponse.actions);
   }
 
   /// Choix d'une pastille de clarification : comme le choix
@@ -699,7 +716,8 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
       setState(() => _dernierSujet = sujet);
     }
     if (sujet?.id == 'priere') _attendSujetPriere = true;
-    await _repondre(resultat.texte, action: resultat.action);
+    await _repondre(resultat.texte,
+        action: resultat.action, actions: resultat.actions);
   }
 
   /// Une action sous une réponse : le bouton disparaît dès
@@ -713,6 +731,9 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
         estUtilisateur: message.estUtilisateur,
         creeLe: message.creeLe,
         persistant: message.persistant,
+        action: message.action?.type == action.type ? null : message.action,
+        actions:
+            message.actions.where((a) => a.type != action.type).toList(),
       );
     });
     switch (action.type) {
@@ -724,8 +745,48 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
       case TypeActionAssistant.voirCarte:
         widget.onVoirCarte?.call();
       case TypeActionAssistant.filAide:
-        break;
+        final structure =
+            sujetsFrequentsAssistant.firstWhere((s) => s.id == 'structure');
+        _ouvrirFilAide(structure);
+      case TypeActionAssistant.sujetsFrequents:
+        setState(() {
+          _sujetsVisibles = true;
+          _sujetsRetires = false;
+        });
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (_defilement.hasClients) {
+            _defilement.animateTo(0,
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeOut);
+          }
+        });
+      case TypeActionAssistant.voirCamps:
+        _pousserEcran(
+          tr('Camps'),
+          PageCamps(activites: widget.activites, service: ServiceT9Reel()),
+        );
+      case TypeActionAssistant.voirProfil:
+        _pousserEcran(tr('Mon profil'), const PageMonProfilNouvelle());
+      case TypeActionAssistant.voirPaiements:
+        _pousserEcran(
+            tr('Mes paiements'), PageCotisations(service: ServiceT14Reel()));
+      case TypeActionAssistant.voirBible:
+        _pousserEcran(tr('Bible'), PageBibleNouvelle(lang: currentLang));
     }
+  }
+
+  /// Écran existant poussé par-dessus la feuille, lot 4 :
+  /// les pages destinations sont des corps de liste, la
+  /// coquille leur donne normalement leur titre.
+  void _pousserEcran(String titre, Widget corps) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: Text(titre)),
+          body: corps,
+        ),
+      ),
+    );
   }
 
   bool _actionDisponible(ActionAssistant action) {
@@ -738,7 +799,12 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
       case TypeActionAssistant.voirCarte:
         return widget.onVoirCarte != null;
       case TypeActionAssistant.filAide:
-        return false;
+      case TypeActionAssistant.sujetsFrequents:
+      case TypeActionAssistant.voirCamps:
+      case TypeActionAssistant.voirProfil:
+      case TypeActionAssistant.voirPaiements:
+      case TypeActionAssistant.voirBible:
+        return true;
     }
   }
 
@@ -886,13 +952,26 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
                   _BulleUtilisateur(texte: _messages[i].texte)
                 else
                   _BulleAssistant(texte: _messages[i].texte),
-                if (_messages[i].action != null &&
-                    _actionDisponible(_messages[i].action!)) ...[
+                if (_messages[i]
+                    .toutesActions
+                    .where(_actionDisponible)
+                    .isNotEmpty) ...[
                   const SizedBox(height: 8),
-                  _LigneAction(
-                    action: _messages[i].action!,
-                    onExecuter: () =>
-                        _executerAction(i, _messages[i].action!),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 38),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final action in _messages[i]
+                            .toutesActions
+                            .where(_actionDisponible))
+                          _LigneAction(
+                            action: action,
+                            onExecuter: () => _executerAction(i, action),
+                          ),
+                      ],
+                    ),
                   ),
                 ],
               ],
@@ -1415,28 +1494,23 @@ class _LigneAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        const SizedBox(width: 38),
-        FilledButton(
-          key: ValueKey('actionAssistant-${action.type.name}'),
-          onPressed: onExecuter,
-          style: FilledButton.styleFrom(
-            backgroundColor: PaletteNouvelle.bleuNuit,
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-          child: Text(
-            action.libelle,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+    return FilledButton(
+      key: ValueKey('actionAssistant-${action.type.name}'),
+      onPressed: onExecuter,
+      style: FilledButton.styleFrom(
+        backgroundColor: PaletteNouvelle.bleuNuit,
+        foregroundColor: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
         ),
-      ],
+      ),
+      child: Text(
+        action.libelle,
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     );
   }
 }

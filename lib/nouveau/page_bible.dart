@@ -31,11 +31,14 @@ import '../notes_bible.dart';
 import '../parcours_bible.dart';
 import 'audio_bible.dart';
 import 'donnees_enoch.dart';
+import 'etat_vide.dart';
+import 'etats_ux.dart';
 import 'donnees_enoch_fr.dart';
 import 'donnees_personnages.dart';
 import 'donnees_personnages_78.dart';
 import 'donnees_versets_sujets.dart';
 import 'modeles_bible.dart';
+import 'page_cours_bibliques.dart';
 import 'palette.dart';
 import 'service_bible.dart';
 import 'themes_jeux.dart';
@@ -97,6 +100,9 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   late final ServiceNotesBible _notesSvc;
   List<NoteBible> _notes = const [];
   bool _notesEnCours = false;
+  // Lot 8, 11 déc. 2026 : suppression de note ou de favori
+  // différée de 5 secondes, annulable pendant ce délai.
+  final _suppressionDifferee = SuppressionDifferee();
   bool _notesErreur = false;
   final _rechercheNotesCtrl = TextEditingController();
   Set<int> _joursLus = {};
@@ -143,6 +149,8 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   String _dictOnglet = 'mots';
   double _tailleTexte = 16;
   final _rechercheCtrl = TextEditingController();
+  Timer? _delaiRecherche;
+  var _numeroRecherche = 0;
   final _dictCtrl = TextEditingController();
   // Personnages et versets à mémoriser, 5 déc. 2026 : filtres
   // et recherche locaux, progression en SharedPreferences,
@@ -320,6 +328,9 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
 
   @override
   void dispose() {
+    // Une suppression en attente part avant la fermeture.
+    _suppressionDifferee.confirmerMaintenant();
+    _delaiRecherche?.cancel();
     _rechercheCtrl.dispose();
     _dictCtrl.dispose();
     _recherchePersoCtrl.dispose();
@@ -1088,6 +1099,73 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
+  /// Suppression de note annulable, lot 8. La note sort de
+  /// la liste tout de suite. Le serveur ne la perd qu'après
+  /// 5 secondes sans annulation.
+  void _supprimerNoteAvecAnnulation(NoteBible note) {
+    final index = _notes.indexWhere((n) => n.id == note.id);
+    setState(() => _notes = [
+          for (final n in _notes)
+            if (n.id != note.id) n,
+        ]);
+    _suppressionDifferee.programmer(() async {
+      try {
+        await _notesSvc.supprimer(note.id);
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          final liste = [..._notes];
+          liste.insert(index.clamp(0, liste.length), note);
+          _notes = liste;
+        });
+        _messageNotes(messageErreurHumain(e));
+      }
+    });
+    montrerAnnulationSuppression(
+      context,
+      message: tr('Note supprimée.'),
+      onAnnuler: () {
+        _suppressionDifferee.annuler();
+        if (!mounted) return;
+        setState(() {
+          final liste = [..._notes];
+          if (!liste.any((n) => n.id == note.id)) {
+            liste.insert(index.clamp(0, liste.length), note);
+          }
+          _notes = liste;
+        });
+      },
+    );
+  }
+
+  /// Retrait de favori annulable, lot 8, même délai.
+  void _retirerFavoriAvecAnnulation(BibleVerseRef ref) {
+    final index = _favoris.indexOf(ref);
+    setState(() => _favoris = [
+          for (final f in _favoris)
+            if (f != ref) f,
+        ]);
+    _suppressionDifferee.programmer(() async {
+      await _svc.basculerFavori(_lang, ref);
+      await _chargerFavoris();
+    });
+    montrerAnnulationSuppression(
+      context,
+      message: tr('Favori retiré.'),
+      onAnnuler: () {
+        _suppressionDifferee.annuler();
+        if (!mounted) return;
+        setState(() {
+          final liste = [..._favoris];
+          if (!liste.contains(ref)) {
+            liste.insert(index.clamp(0, liste.length), ref);
+          }
+          _favoris = liste;
+        });
+      },
+    );
+  }
+
   /// Feuille de note, maquette validée : verset cité exact
   /// selon la langue, mention notes privées, enregistrer,
   /// supprimer avec confirmation quand la note existe.
@@ -1142,7 +1220,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                 ),
                 const SizedBox(height: 4),
                 Text('$reference · $version',
-                    style: TextStyle(color: CouleursTheme.doux(ctx))),
+                    style: TextStyle(color: CouleursTheme.encreSecondaire(ctx))),
                 if (ref.text.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   Container(
@@ -1174,7 +1252,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                       child: Text(
                         tr('Vos notes sont privées. Vous seul pouvez les voir, sur tous vos appareils.'),
                         style: TextStyle(
-                            fontSize: 13, color: CouleursTheme.doux(ctx)),
+                            fontSize: 13, color: CouleursTheme.encreSecondaire(ctx)),
                       ),
                     ),
                   ],
@@ -1388,7 +1466,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
           child: Text(
             _libelleVersion,
             style: TextStyle(
-                fontSize: 14, color: CouleursTheme.doux(context)),
+                fontSize: 14, color: CouleursTheme.encreSecondaire(context)),
           ),
         ),
         const SizedBox(height: 16),
@@ -1439,7 +1517,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
             crossAxisSpacing: Grille.tuile,
             mainAxisExtent: Grille.hauteurTuileLigne,
           ),
-          itemCount: 9,
+          itemCount: 10,
           itemBuilder: (context, index) => switch (index) {
             0 => _tuileGrille(LucideIcons.search, tr('Recherche'), _Vue.recherche,
                   onOuvrir: null),
@@ -1466,10 +1544,22 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                   onOuvrir: () {
                 if (_reprise != null) _livre = _reprise!.book;
               }),
-            _ => _tuileGrille(
+            8 => _tuileGrille(
                   LucideIcons.stickyNote, tr('Mes notes'), _Vue.notes,
                   pastille: _notes.length,
                   onOuvrir: () => _chargerNotes()),
+            // Cours bibliques, lot 5, 11 déc. 2026 nuit :
+            // page poussée depuis la grille Bible, sans
+            // doublon avec le plan de lecture.
+            _ => _tuileGrille(
+                  LucideIcons.graduationCap, tr('Cours bibliques'),
+                  _Vue.accueil,
+                  onOuvrir: null,
+                  onTapPersonnalise: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const PageCoursBibliques(),
+                    ),
+                  )),
           },
         ),
       ],
@@ -1689,12 +1779,18 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   }
 
   Widget _tuileGrille(IconData icone, String titre, _Vue vue,
-      {VoidCallback? onOuvrir, int? pastille}) {
+      {VoidCallback? onOuvrir,
+      int? pastille,
+      VoidCallback? onTapPersonnalise}) {
     return Card(
       color: CouleursTheme.carte(context),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: () {
+          if (onTapPersonnalise != null) {
+            onTapPersonnalise();
+            return;
+          }
           onOuvrir?.call();
           setState(() => _vue = vue);
         },
@@ -1851,7 +1947,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                     libelle,
                     style: TextStyle(
                       fontSize: 12,
-                      color: CouleursTheme.doux(context),
+                      color: CouleursTheme.encreSecondaire(context),
                     ),
                   ),
                   Text(
@@ -2102,7 +2198,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                 style: TextStyle(
                   fontSize: 13,
                   fontStyle: FontStyle.italic,
-                  color: CouleursTheme.doux(context),
+                  color: CouleursTheme.encreSecondaire(context),
                 ),
               ),
             ),
@@ -2120,7 +2216,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: CouleursTheme.doux(context),
+                    color: CouleursTheme.encreSecondaire(context),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -2160,7 +2256,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: CouleursTheme.doux(context),
+                  color: CouleursTheme.encreSecondaire(context),
                 ),
               ),
             ),
@@ -2424,7 +2520,14 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
               fillColor: CouleursTheme.carte(context),
             ),
             onChanged: (v) {
-              setState(() => _resultats = _svc.rechercher(_lang, v));
+              // Lot 11 : 350 ms, résultat périmé écarté.
+              _delaiRecherche?.cancel();
+              final numero = ++_numeroRecherche;
+              _delaiRecherche =
+                  Timer(const Duration(milliseconds: 350), () {
+                if (!mounted || numero != _numeroRecherche) return;
+                setState(() => _resultats = _svc.rechercher(_lang, v));
+              });
             },
           ),
         ),
@@ -2517,12 +2620,12 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                     const SizedBox(height: 4),
                     Text(texteSynchro,
                         style: TextStyle(
-                            color: CouleursTheme.doux(context))),
+                            color: CouleursTheme.encreSecondaire(context))),
                     const SizedBox(height: 4),
                     Text(
                       '${tr('Copie locale sur l’appareil')} : ${mots.length} ${tr('mots')} ${tr('et')} ${personnages.length} ${tr('personnages')}.',
                       style: TextStyle(
-                          color: CouleursTheme.doux(context))),
+                          color: CouleursTheme.encreSecondaire(context))),
                     const SizedBox(height: 12),
                     FilledButton(
                       onPressed: _dictSynchroEnCours
@@ -2579,7 +2682,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                 decoration: InputDecoration(
                   hintText: tr('Rechercher un mot ou un personnage'),
                   prefixIcon: Icon(LucideIcons.search,
-                      color: CouleursTheme.doux(context)),
+                      color: CouleursTheme.encreSecondaire(context)),
                   border: const OutlineInputBorder(),
                   filled: true,
                   fillColor: CouleursTheme.carte(context),
@@ -2703,7 +2806,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
             Text(mot.definition,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: CouleursTheme.doux(context))),
+                style: TextStyle(color: CouleursTheme.encreSecondaire(context))),
             if (mot.reference.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -2716,7 +2819,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
           ],
         ),
         trailing: Icon(LucideIcons.chevronRight,
-            color: CouleursTheme.doux(context)),
+            color: CouleursTheme.encreSecondaire(context)),
         onTap: () => _ouvrirFicheMot(mot),
       ),
     );
@@ -2761,11 +2864,11 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
             Text(personnage.resume,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: CouleursTheme.doux(context))),
+                style: TextStyle(color: CouleursTheme.encreSecondaire(context))),
           ],
         ),
         trailing: Icon(LucideIcons.chevronRight,
-            color: CouleursTheme.doux(context)),
+            color: CouleursTheme.encreSecondaire(context)),
         onTap: () => _ouvrirFichePersonnageServeur(personnage),
       ),
     );
@@ -2839,7 +2942,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                   _blocFiche(ctx, tr('Définition'), [
                     Text(mot.definition,
                         style:
-                            TextStyle(color: CouleursTheme.doux(ctx))),
+                            TextStyle(color: CouleursTheme.encreSecondaire(ctx))),
                   ]),
                   _blocFiche(ctx, tr('Étude du mot'), [
                     if (mot.ecritureOriginale.isNotEmpty)
@@ -2861,20 +2964,20 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                         padding: const EdgeInsets.only(top: 4),
                         child: Text('${tr('Livre')} : ${mot.livre}',
                             style: TextStyle(
-                                color: CouleursTheme.doux(ctx))),
+                                color: CouleursTheme.encreSecondaire(ctx))),
                       ),
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(mot.definition,
                           style: TextStyle(
-                              color: CouleursTheme.doux(ctx))),
+                              color: CouleursTheme.encreSecondaire(ctx))),
                     ),
                   ]),
                   if (mot.reference.isNotEmpty)
                     _blocFiche(ctx, tr('Référence biblique'), [
                       Text(mot.reference,
                           style: TextStyle(
-                              color: CouleursTheme.doux(ctx))),
+                              color: CouleursTheme.encreSecondaire(ctx))),
                     ]),
                 ],
               ),
@@ -2901,7 +3004,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                     fontWeight: FontWeight.w800,
                     color: CouleursTheme.encre(ctx))),
           Text(texte,
-              style: TextStyle(color: CouleursTheme.doux(ctx))),
+              style: TextStyle(color: CouleursTheme.encreSecondaire(ctx))),
           if (reference.isNotEmpty) _referenceTexte(ctx, reference),
         ],
       ),
@@ -2991,7 +3094,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                   _blocFiche(ctx, tr('Résumé'), [
                     Text(personnage.resume,
                         style:
-                            TextStyle(color: CouleursTheme.doux(ctx))),
+                            TextStyle(color: CouleursTheme.encreSecondaire(ctx))),
                   ]),
                   if (personnage.significationNom.isNotEmpty ||
                       personnage.reperes.isNotEmpty)
@@ -3085,7 +3188,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                           padding: const EdgeInsets.only(bottom: 6),
                           child: Text('•  $question',
                               style: TextStyle(
-                                  color: CouleursTheme.doux(ctx))),
+                                  color: CouleursTheme.encreSecondaire(ctx))),
                         ),
                     ]),
                   if (personnage.planLecture.isNotEmpty)
@@ -3152,7 +3255,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                     _blocFiche(ctx, tr('Leçon principale'), [
                       Text(personnage.lecon,
                           style: TextStyle(
-                              color: CouleursTheme.doux(ctx))),
+                              color: CouleursTheme.encreSecondaire(ctx))),
                     ]),
                   if (personnage.livrePrincipal.isNotEmpty ||
                       personnage.reference.isNotEmpty)
@@ -3165,14 +3268,14 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                             personnage.reference,
                         ].join(' • '),
                         style:
-                            TextStyle(color: CouleursTheme.doux(ctx)),
+                            TextStyle(color: CouleursTheme.encreSecondaire(ctx)),
                       ),
                     ]),
                   if (personnage.priere.isNotEmpty)
                     _blocFiche(ctx, tr('Prière courte'), [
                       Text(personnage.priere,
                           style: TextStyle(
-                              color: CouleursTheme.doux(ctx))),
+                              color: CouleursTheme.encreSecondaire(ctx))),
                     ]),
                 ],
               ),
@@ -3190,7 +3293,15 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
         Expanded(
           child: _favoris.isEmpty
               ? Center(
-                  child: Text(tr('Aucun verset favori pour l’instant.')),
+                  child: EtatVide(
+                    icone: Icon(
+                      Icons.star_outline,
+                      color: CouleursTheme.orIcone(context),
+                    ),
+                    texte: tr('Aucun verset favori pour l’instant.'),
+                    actionLabel: tr('Lire la Bible'),
+                    onAction: _retourAccueil,
+                  ),
                 )
               : ListView.builder(
                   padding: const EdgeInsets.all(16),
@@ -3206,8 +3317,15 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                         ),
                         subtitle: Text(ref.text,
                             maxLines: 2, overflow: TextOverflow.ellipsis),
-                        trailing:
-                            const Icon(Icons.star, color: PaletteNouvelle.or),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.star,
+                              color: PaletteNouvelle.or),
+                          tooltip: tr('Retirer des favoris'),
+                          constraints: const BoxConstraints(
+                              minWidth: 48, minHeight: 48),
+                          onPressed: () =>
+                              _retirerFavoriAvecAnnulation(ref),
+                        ),
                         onTap: () => _ouvrirLecture(ref.book, ref.chapter),
                       ),
                     );
@@ -3241,7 +3359,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                 child: Text(
                   tr('Vos notes sont privées. Vous seul pouvez les voir, sur tous vos appareils.'),
                   style: TextStyle(
-                      fontSize: 13, color: CouleursTheme.doux(context)),
+                      fontSize: 13, color: CouleursTheme.encreSecondaire(context)),
                 ),
               ),
             ],
@@ -3278,37 +3396,35 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
           ),
           Expanded(
             child: _notesEnCours && _notes.isEmpty
-                ? const Center(child: CircularProgressIndicator())
+                ? const SingleChildScrollView(
+                    padding: EdgeInsets.all(16),
+                    child: EtatChargement(),
+                  )
                 : _notesErreur && _notes.isEmpty
                     ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              tr('Notes inaccessibles, vérifiez votre connexion.'),
-                              style: TextStyle(
-                                  color: CouleursTheme.encre(context)),
-                            ),
-                            const SizedBox(height: 12),
-                            OutlinedButton(
-                              onPressed: _chargerNotes,
-                              child: Text(tr('Réessayer')),
-                            ),
-                          ],
+                        child: EtatErreur(
+                          message: tr(
+                              'Vos notes ne peuvent pas être chargées. Vérifiez votre connexion, puis réessayez.'),
+                          onReessayer: _chargerNotes,
                         ),
                       )
                     : affichees.isEmpty
                         ? Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(24),
-                              child: Text(
-                                _notes.isEmpty
-                                    ? tr('Aucune note pour l’instant. Touchez un verset, puis Ajouter une note.')
-                                    : tr('Aucune note ne correspond à cette recherche.'),
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                    color: CouleursTheme.encre(context)),
+                            child: EtatVide(
+                              icone: Icon(
+                                LucideIcons.stickyNote,
+                                color: CouleursTheme.orIcone(context),
                               ),
+                              texte: _notes.isEmpty
+                                  ? tr('Aucune note pour l’instant. Touchez un verset, puis Ajouter une note.')
+                                  : tr('Aucune note ne correspond à cette recherche.'),
+                              actionLabel: _notes.isEmpty
+                                  ? tr('Lire la Bible')
+                                  : tr('Effacer la recherche'),
+                              onAction: _notes.isEmpty
+                                  ? _retourAccueil
+                                  : () => setState(
+                                      () => _rechercheNotesCtrl.clear()),
                             ),
                           )
                         : ListView.builder(
@@ -3342,6 +3458,8 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       IconButton(
+                                        constraints: const BoxConstraints(
+                                            minWidth: 48, minHeight: 48),
                                         icon: Icon(LucideIcons.pencil,
                                             color: CouleursTheme.encre(
                                                 context)),
@@ -3354,30 +3472,15 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                                         ),
                                       ),
                                       IconButton(
+                                        constraints: const BoxConstraints(
+                                            minWidth: 48, minHeight: 48),
                                         icon: Icon(LucideIcons.trash2,
                                             color: CouleursTheme.encre(
                                                 context)),
                                         tooltip: tr('Supprimer'),
-                                        onPressed: () async {
-                                          final confirme =
-                                              await _confirmerSuppressionNote(
-                                                  context);
-                                          if (!confirme || !mounted) return;
-                                          try {
-                                            await _notesSvc
-                                                .supprimer(note.id);
-                                            if (!mounted) return;
-                                            setState(() => _notes = [
-                                                  for (final n in _notes)
-                                                    if (n.id != note.id) n,
-                                                ]);
-                                            _messageNotes(
-                                                tr('Note supprimée.'));
-                                          } catch (_) {
-                                            _messageNotes(tr(
-                                                'Suppression impossible, vérifiez votre connexion.'));
-                                          }
-                                        },
+                                        onPressed: () =>
+                                            _supprimerNoteAvecAnnulation(
+                                                note),
                                       ),
                                     ],
                                   ),
@@ -3515,7 +3618,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
               Text(
                 tr('Favoris, notes, surlignages et progression du plan '
                     'restent sur cet appareil.'),
-                style: TextStyle(color: CouleursTheme.doux(context)),
+                style: TextStyle(color: CouleursTheme.encreSecondaire(context)),
               ),
             ],
           ),
@@ -3563,7 +3666,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                 tr('Connaître les personnes de la Bible aide à '
                     'comprendre le texte. Chaque fiche raconte une vie, '
                     'de la Genèse à l\u2019Apocalypse.'),
-                style: TextStyle(color: CouleursTheme.doux(context)),
+                style: TextStyle(color: CouleursTheme.encreSecondaire(context)),
               ),
               const SizedBox(height: 12),
               Row(
@@ -3581,7 +3684,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                 decoration: InputDecoration(
                   hintText: tr('Rechercher un personnage'),
                   prefixIcon: Icon(LucideIcons.search,
-                      color: CouleursTheme.doux(context)),
+                      color: CouleursTheme.encreSecondaire(context)),
                   border: const OutlineInputBorder(),
                   filled: true,
                   fillColor: CouleursTheme.carte(context),
@@ -3653,7 +3756,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                     'ne rapporte pas de chute, la fiche le dit simplement, '
                     'sans forcer une rubrique.'),
                 style: TextStyle(
-                    fontSize: 13, color: CouleursTheme.doux(context)),
+                    fontSize: 13, color: CouleursTheme.encreSecondaire(context)),
               ),
             ],
           ),
@@ -3683,7 +3786,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                 style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: CouleursTheme.doux(context))),
+                    color: CouleursTheme.encreSecondaire(context))),
           ],
         ),
       ),
@@ -3736,7 +3839,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                 style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: CouleursTheme.doux(context))),
+                    color: CouleursTheme.encreSecondaire(context))),
           ),
         ],
       ),
@@ -3765,7 +3868,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                     fontWeight: FontWeight.w700,
                     color: CouleursTheme.orTexte(context))),
             Text(fiche.resume,
-                style: TextStyle(color: CouleursTheme.doux(context))),
+                style: TextStyle(color: CouleursTheme.encreSecondaire(context))),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
@@ -3781,7 +3884,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
           ],
         ),
         trailing: Icon(LucideIcons.chevronRight,
-            color: CouleursTheme.doux(context)),
+            color: CouleursTheme.encreSecondaire(context)),
         onTap: () => _ouvrirFiche(fiche),
       ),
     );
@@ -3925,7 +4028,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                                   Text(fiche.histoire[i].texte,
                                       style: TextStyle(
                                           color:
-                                              CouleursTheme.doux(ctx))),
+                                              CouleursTheme.encreSecondaire(ctx))),
                                   if (fiche.histoire[i].reference
                                       .isNotEmpty)
                                     _referenceTexte(
@@ -3983,7 +4086,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                           padding: const EdgeInsets.only(bottom: 6),
                           child: Text('•  $question',
                               style: TextStyle(
-                                  color: CouleursTheme.doux(ctx))),
+                                  color: CouleursTheme.encreSecondaire(ctx))),
                         ),
                     ],
                   ),
@@ -4008,7 +4111,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                                   child: Text(jour.texte,
                                       style: TextStyle(
                                           color:
-                                              CouleursTheme.doux(ctx))),
+                                              CouleursTheme.encreSecondaire(ctx))),
                                 ),
                               ],
                             ),
@@ -4060,7 +4163,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                     [
                       Text(fiche.priere,
                           style:
-                              TextStyle(color: CouleursTheme.doux(ctx))),
+                              TextStyle(color: CouleursTheme.encreSecondaire(ctx))),
                     ],
                   ),
                 ],
@@ -4111,7 +4214,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                     fontWeight: FontWeight.w800,
                     color: CouleursTheme.encre(ctx))),
           Text(bloc.texte,
-              style: TextStyle(color: CouleursTheme.doux(ctx))),
+              style: TextStyle(color: CouleursTheme.encreSecondaire(ctx))),
           if (bloc.reference.isNotEmpty)
             _referenceTexte(ctx, bloc.reference),
         ],
@@ -4124,7 +4227,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
       padding: const EdgeInsets.only(top: 2),
       child: Text(reference,
           style: TextStyle(
-              fontSize: 13, color: CouleursTheme.doux(ctx))),
+              fontSize: 13, color: CouleursTheme.encreSecondaire(ctx))),
     );
   }
 
@@ -4271,7 +4374,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                 decoration: InputDecoration(
                   hintText: tr('Rechercher un sujet ou un verset'),
                   prefixIcon: Icon(LucideIcons.search,
-                      color: CouleursTheme.doux(context)),
+                      color: CouleursTheme.encreSecondaire(context)),
                   border: const OutlineInputBorder(),
                   filled: true,
                   fillColor: CouleursTheme.carte(context),
@@ -4285,7 +4388,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                 '${tr('de Genèse à Apocalypse')}',
                 style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    color: CouleursTheme.doux(context)),
+                    color: CouleursTheme.encreSecondaire(context)),
               ),
               const SizedBox(height: 4),
               if (vide)
@@ -4313,7 +4416,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                           Text(entree.section.parcours(en),
                               style: TextStyle(
                                   fontSize: 13,
-                                  color: CouleursTheme.doux(context))),
+                                  color: CouleursTheme.encreSecondaire(context))),
                         ],
                       ),
                     ),
@@ -4344,10 +4447,10 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text('${sujet.versets.length} ${tr('versets')}',
-                style: TextStyle(color: CouleursTheme.doux(context))),
+                style: TextStyle(color: CouleursTheme.encreSecondaire(context))),
             const SizedBox(width: 6),
             Icon(LucideIcons.chevronRight,
-                color: CouleursTheme.doux(context)),
+                color: CouleursTheme.encreSecondaire(context)),
           ],
         ),
         onTap: () => setState(() => _sujetVersetsOuvert = sujet),

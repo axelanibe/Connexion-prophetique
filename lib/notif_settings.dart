@@ -46,9 +46,54 @@ class NotifSettings extends ChangeNotifier {
     // Appels audio et vidéo, 16 nov. 2026 : notification d'appel
     // entrant, pour réveiller l'appelé.
     'appel_entrant',
+    // Lot 9, 11 déc. 2026 : rappels de la chaîne de prière,
+    // locaux sur l'appareil, même interrupteur que la page
+    // Chaîne de prière. Aucun sujet privé n'est poussé.
+    'chaine_priere',
   ];
 
   final Map<String, bool> _actifs = {};
+
+  // Heures calmes, lot 9, 11 déc. 2026. Coupées par défaut.
+  // Début 22 h, fin 7 h, heures locales du membre. Pendant
+  // la plage, aucune poussée, sauf un appel entrant. La
+  // cloche interne garde tout, rien n'est perdu.
+  bool heuresCalmesActives = false;
+  int heuresCalmesDebut = 22;
+  int heuresCalmesFin = 7;
+
+  bool dansHeuresCalmes(DateTime maintenant) {
+    if (!heuresCalmesActives) return false;
+    return heureDansPlageCalme(
+      maintenant.hour,
+      heuresCalmesDebut,
+      heuresCalmesFin,
+    );
+  }
+
+  Map<String, dynamic> heuresCalmesPayload() => {
+        'heures_calmes_actives': heuresCalmesActives,
+        'heures_calmes_debut': heuresCalmesDebut,
+        'heures_calmes_fin': heuresCalmesFin,
+        'decalage_minutes': DateTime.now().timeZoneOffset.inMinutes,
+      };
+
+  Future<void> setHeuresCalmes({
+    required bool actives,
+    required int debut,
+    required int fin,
+  }) async {
+    heuresCalmesActives = actives;
+    heuresCalmesDebut = debut.clamp(0, 23);
+    heuresCalmesFin = fin.clamp(0, 23);
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('notif_heures_calmes_actives', actives);
+      await prefs.setInt('notif_heures_calmes_debut', heuresCalmesDebut);
+      await prefs.setInt('notif_heures_calmes_fin', heuresCalmesFin);
+    } catch (_) {}
+  }
 
   String label(String type) {
     switch (type) {
@@ -90,6 +135,8 @@ class NotifSettings extends ChangeNotifier {
       // Appels audio et vidéo, 16 nov. 2026.
       case 'appel_entrant':
         return tr('Appels');
+      case 'chaine_priere':
+        return tr('Chaîne de prière');
       default:
         return type;
     }
@@ -109,6 +156,12 @@ class NotifSettings extends ChangeNotifier {
       for (final t in types) {
         _actifs[t] = prefs.getBool('notif_cat_$t') ?? true;
       }
+      heuresCalmesActives =
+          prefs.getBool('notif_heures_calmes_actives') ?? false;
+      heuresCalmesDebut =
+          (prefs.getInt('notif_heures_calmes_debut') ?? 22).clamp(0, 23);
+      heuresCalmesFin =
+          (prefs.getInt('notif_heures_calmes_fin') ?? 7).clamp(0, 23);
     } catch (_) {
       // Sans stockage local, les défauts s'appliquent en mémoire.
     }
@@ -128,3 +181,10 @@ class NotifSettings extends ChangeNotifier {
 }
 
 final notifSettings = NotifSettings();
+
+/// Plage calme pure, testée. La fin est exclue.
+bool heureDansPlageCalme(int heure, int debut, int fin) {
+  if (debut == fin) return false;
+  if (debut < fin) return heure >= debut && heure < fin;
+  return heure >= debut || heure < fin;
+}

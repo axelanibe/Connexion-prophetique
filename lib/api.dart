@@ -17,6 +17,7 @@ import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_session.dart';
+import 'design_config.dart';
 import 'nouveau/modeles_bible.dart';
 import 'stockage_auth.dart';
 
@@ -83,6 +84,13 @@ class ApiClient {
   // l'appareil, et la prochaine ouverture complète exige une
   // reconnexion. Le mot de passe lui-même n'est jamais stocké.
   bool _persistTokens = true;
+
+  // Lot 11, cache des listes publiques : mémoire 60
+  // secondes, ETag en revalidation, disque en repli hors
+  // ligne, 401 toujours remontée. Aucune donnée privée.
+  final Map<String, ({DateTime le, List<Map<String, dynamic>> liste})>
+      _cacheListesMemoire = {};
+  static const Duration _dureeCacheListe = Duration(seconds: 60);
 
   // Renouvellement de session, 21 nov. 2026 : un seul
   // renouvellement à la fois, tentatives limitées avec délai et
@@ -225,8 +233,12 @@ class ApiClient {
 
   Map<String, String> get _headers => _headersWith(_accessToken);
 
+  // Lot 11 : gzip annoncé. Brotli ne l'est pas, le client
+  // natif Dart ne le décode pas. Le navigateur annonce
+  // lui-même gzip et brotli.
   Map<String, String> _headersWith(String? access) => {
         'Content-Type': 'application/json',
+        'Accept-Encoding': 'gzip',
         if (access != null) 'Authorization': 'Bearer $access',
       };
 
@@ -371,8 +383,82 @@ class ApiClient {
     return const [];
   }
 
-  Future<List<Map<String, dynamic>>> fetchEtablissements() =>
-      _list('/etablissements');
+  String _cheminPage(String path, {int? limite, String? avant}) {
+    final params = <String, String>{
+      if (limite != null) 'limite': '${limite.clamp(1, 100)}',
+      if (avant != null && avant.isNotEmpty) 'avant': avant,
+    };
+    if (params.isEmpty) return path;
+    return '$path?${Uri(queryParameters: params).query}';
+  }
+
+  /// Liste publique en cache, lot 11. Première page gardée
+  /// en mémoire et sur disque avec ETag. Page suivante au
+  /// réseau, sans remplacer la copie de la première.
+  Future<List<Map<String, dynamic>>> _listPublique(
+    String path,
+    String cle, {
+    int? limite,
+    String? avant,
+  }) async {
+    final chemin = _cheminPage(path, limite: limite, avant: avant);
+    if (avant != null && avant.isNotEmpty) return _list(chemin);
+    final enMemoire = _cacheListesMemoire[chemin];
+    if (enMemoire != null &&
+        DateTime.now().difference(enMemoire.le) < _dureeCacheListe) {
+      return List.of(enMemoire.liste);
+    }
+    SharedPreferences? prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+    } catch (_) {}
+    List<Map<String, dynamic>> enDisque() {
+      try {
+        final raw = prefs?.getString('${cle}_cache_json');
+        if (raw == null || raw.isEmpty) return const [];
+        final data = jsonDecode(raw);
+        if (data is List) return data.cast<Map<String, dynamic>>();
+      } catch (_) {}
+      return const [];
+    }
+
+    try {
+      final reponse =
+          await _getSiModifie(chemin, prefs?.getString('${cle}_etag'));
+      if (reponse == null) {
+        final liste = enDisque();
+        _cacheListesMemoire[chemin] = (le: DateTime.now(), liste: liste);
+        return List.of(liste);
+      }
+      final donnees = reponse['data'];
+      final liste = donnees is List
+          ? donnees.cast<Map<String, dynamic>>()
+          : const <Map<String, dynamic>>[];
+      _cacheListesMemoire[chemin] = (le: DateTime.now(), liste: liste);
+      try {
+        await prefs?.setString('${cle}_cache_json', jsonEncode(liste));
+        final etag = reponse['etag'] as String?;
+        if (etag != null && etag.isNotEmpty) {
+          await prefs?.setString('${cle}_etag', etag);
+        }
+      } catch (_) {}
+      return List.of(liste);
+    } on ApiException catch (e) {
+      if (e.status == 401) rethrow;
+      final liste = enDisque();
+      if (liste.isNotEmpty) return liste;
+      rethrow;
+    } catch (_) {
+      final liste = enDisque();
+      if (liste.isNotEmpty) return liste;
+      rethrow;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> fetchEtablissements(
+          {int? limite, String? avant}) =>
+      _listPublique('/etablissements', 'etablissements',
+          limite: limite, avant: avant);
   Future<Map<String, dynamic>> fetchEtablissement(String id) async {
     final data = await _get('/etablissements/$id');
     return data as Map<String, dynamic>;
@@ -386,11 +472,18 @@ class ApiClient {
   /// hors ligne. Une 401 remonte toujours, pour ne pas masquer
   /// une session morte. Sans copie locale, l'erreur remonte
   /// comme avant.
-  Future<List<Map<String, dynamic>>> fetchActualites() async {
+  // Lot 11 : 20 par page par défaut, curseur avant.
+  // La copie locale ne garde que la première page.
+  Future<List<Map<String, dynamic>>> fetchActualites(
+      {int limite = 20, String? avant}) async {
+    if (avant != null && avant.isNotEmpty) {
+      return _list(_cheminPage('/actualites', limite: limite, avant: avant));
+    }
     final prefs = await SharedPreferences.getInstance();
     try {
       final reponse = await _getSiModifie(
-          '/actualites', prefs.getString('actualites_etag'));
+          _cheminPage('/actualites', limite: limite),
+          prefs.getString('actualites_etag'));
       if (reponse == null) return _listeActualitesEnCache(prefs);
       final donnees = reponse['data'];
       final liste = donnees is List
@@ -423,7 +516,10 @@ class ApiClient {
     return const [];
   }
 
-  Future<List<Map<String, dynamic>>> fetchEvenements() => _list('/evenements');
+  Future<List<Map<String, dynamic>>> fetchEvenements(
+          {int? limite, String? avant}) =>
+      _listPublique('/evenements', 'evenements',
+          limite: limite, avant: avant);
 
   /// Nom de salle Jitsi d'un événement, 22 nov. 2026 : route
   /// authentifiée, réservée aux inscrits. La liste publique
@@ -439,7 +535,9 @@ class ApiClient {
     return null;
   }
 
-  Future<List<Map<String, dynamic>>> fetchLivres() => _list('/livres');
+  Future<List<Map<String, dynamic>>> fetchLivres(
+          {int? limite, String? avant}) =>
+      _listPublique('/livres', 'livres', limite: limite, avant: avant);
 
   /// Mes livres achetés, GET /moi/achats, tranche T7 :
   /// la route existe côté serveur, elle renvoie id, titre,
@@ -447,13 +545,15 @@ class ApiClient {
   /// Sans elle, la pastille Mes achats ne peut pas se
   /// remplir sans relire les demandes locales.
   Future<List<Map<String, dynamic>>> fetchMesAchats() => _list('/moi/achats');
-  Future<List<Map<String, dynamic>>> fetchEnseignements() =>
-      _list('/enseignements');
+  Future<List<Map<String, dynamic>>> fetchEnseignements(
+          {int? limite, String? avant}) =>
+      _listPublique('/enseignements', 'enseignements',
+          limite: limite, avant: avant);
 
   /// Sélections audio de Parole vivante, GET /selections-audio,
   /// tranche T13 : catalogue public en lecture seule.
   Future<List<Map<String, dynamic>>> fetchSelectionsAudio() =>
-      _list('/selections-audio');
+      _listPublique('/selections-audio', 'selections_audio');
 
   /// Documents institutionnels, 1er nov. 2026, version 1 : liste
   /// filtrée côté serveur selon l'établissement du membre.
@@ -1137,6 +1237,29 @@ class ApiClient {
     } catch (_) {}
     return const {};
   }
+
+  /// Contrôle admin fond blanc, lot 2 du 11 déc. 2026.
+  /// Réservé côté serveur à l'administrateur général, route
+  /// PUT /admin/design existante. Lecture avant, envoi du
+  /// seul corps fondBlancDesignPayload, une seule clé fond,
+  /// puis relecture après pour vérification affichée. Aucune
+  /// autre clé ne part d'ici. Les erreurs remontent, rien
+  /// n'est avalé, la vérification ne peut pas être fausse.
+  Future<({Map<String, dynamic> avant, Map<String, dynamic> apres})>
+      appliquerFondBlancDesignServeur() async {
+    final avantBrut = await _get('/config/design');
+    final avant =
+        avantBrut is Map<String, dynamic> ? avantBrut : <String, dynamic>{};
+    await _put(
+      '/admin/design',
+      Map<String, dynamic>.from(fondBlancDesignPayload),
+    );
+    final apresBrut = await _get('/config/design');
+    final apres =
+        apresBrut is Map<String, dynamic> ? apresBrut : <String, dynamic>{};
+    return (avant: avant, apres: apres);
+  }
+
 
   /// Configuration de version pilotée par le serveur, 16 nov. 2026 :
   /// configVersion, minAppVersion et updateUrl, sur /api/config.
@@ -2710,6 +2833,17 @@ class ApiClient {
   Future<Map<String, dynamic>> pushBibleSync(Map<String, dynamic> body) =>
       _post('/moi/bible-sync', body);
 
+  /// Export des données personnelles, lot 7, 11 déc. 2026
+  /// nuit : un seul fichier JSON assemblé par le serveur,
+  /// profil, carte, cotisations, inscriptions, notes,
+  /// favoris et progression. Aucun mot de passe, aucun jeton.
+  Future<Map<String, dynamic>> exportDonnees() async {
+    final data = await _get('/moi/export-donnees');
+    if (data is Map<String, dynamic>) return data;
+    if (data is Map) return Map<String, dynamic>.from(data);
+    return const {};
+  }
+
   /// Notes personnelles sur les versets, lot 5, 11 déc. 2026,
   /// maquette validée. Privées sur le compte, tous appareils,
   /// distinctes des favoris : le serveur conserve la référence
@@ -2751,6 +2885,31 @@ class ApiClient {
   Future<void> supprimerNoteBible(String id) async {
     await _delete('/moi/notes-bible/${Uri.encodeComponent(id)}');
   }
+
+  /// Progression des cours bibliques, lot 5, 11 déc. 2026
+  /// nuit : leçons validées du membre connecté, sur son
+  /// compte. Le serveur borne chaque lecture par le jeton,
+  /// aucun identifiant de membre ne part du client.
+  Future<List<Map<String, dynamic>>> fetchProgressionCoursBibliques() async {
+    final data = await _get('/moi/cours-bibliques');
+    if (data is Map && data['progression'] is List) {
+      return [
+        for (final ligne in data['progression'] as List)
+          if (ligne is Map) Map<String, dynamic>.from(ligne),
+      ];
+    }
+    return const [];
+  }
+
+  /// Valide une leçon après son quiz : le serveur revérifie
+  /// le score, deux bonnes réponses au moins, et l'ordre des
+  /// leçons du thème avant d'écrire.
+  Future<Map<String, dynamic>> enregistrerProgressionCoursBibliques(
+          String leconId, int bonnesReponses) =>
+      _post('/moi/cours-bibliques/progression', {
+        'lecon_id': leconId,
+        'bonnes_reponses': bonnesReponses,
+      });
 
   /// Sujet de prière envoyé directement par le serveur, 31 oct. 2026 :
   /// le membre n’a plus besoin de sa propre messagerie. La route ne

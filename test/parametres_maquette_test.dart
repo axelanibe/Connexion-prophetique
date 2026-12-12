@@ -96,7 +96,12 @@ void main() {
     expect(find.text('Paiement validé ou refusé'), findsOneWidget);
     expect(find.text('ADMINISTRATION & DÉMARCHES'), findsOneWidget);
     expect(find.text('Nouvelle demande reçue'), findsOneWidget);
-    expect(find.byType(Switch), findsNWidgets(4));
+    // Lot 9 : prière, camps, cotisation et heures calmes
+    // ont leur interrupteur, 8 au total.
+    expect(find.text('Chaîne de prière'), findsOneWidget);
+    expect(find.text('Camps et retraites'), findsOneWidget);
+    expect(find.text('Rappel de cotisation'), findsOneWidget);
+    expect(find.byType(Switch), findsNWidgets(8));
     expect(find.text('Son des notifications'), findsNothing);
     expect(find.text('Vibration'), findsNothing);
     expect(find.text('Tout basculer'), findsNothing);
@@ -168,11 +173,13 @@ void main() {
     await tester.tap(find.text('Notifications'));
     await tester.pumpAndSettle();
     final interrupteurs = find.byType(Switch);
-    expect(interrupteurs, findsNWidgets(4));
-    expect(tester.widget<Switch>(interrupteurs.at(0)).value, isTrue);
-    expect(tester.widget<Switch>(interrupteurs.at(1)).value, isTrue);
-    expect(tester.widget<Switch>(interrupteurs.at(2)).value, isTrue);
-    expect(tester.widget<Switch>(interrupteurs.at(3)).value, isFalse);
+    expect(interrupteurs, findsNWidgets(8));
+    for (var i = 0; i < 6; i++) {
+      expect(tester.widget<Switch>(interrupteurs.at(i)).value, isTrue);
+    }
+    // Heures calmes et nouvelle demande, coupées par défaut.
+    expect(tester.widget<Switch>(interrupteurs.at(6)).value, isFalse);
+    expect(tester.widget<Switch>(interrupteurs.at(7)).value, isFalse);
   });
 
   testWidgets('paramètres maquette : la sauvegarde se déclenche depuis la ligne',

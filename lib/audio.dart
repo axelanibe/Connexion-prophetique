@@ -96,10 +96,14 @@ Future<void> playStreamingUrl(AudioPlayer player, String url,
     if (anonyme) {
       await player.setWebCrossOrigin(WebCrossOrigin.anonymous);
     }
-    await player.setUrl(url);
+    await player.setUrl(url, preload: false);
     return;
   }
-  await player.setAudioSource(LockCachingAudioSource(Uri.parse(url)));
+  // Lot 11 : flux progressif, aucun préchargement complet.
+  // Débit de la source gardé, aucun transcodage 64 kbps
+  // côté serveur, limite au rapport.
+  await player.setAudioSource(LockCachingAudioSource(Uri.parse(url)),
+      preload: false);
 }
 
 class HighQualityBibleAudio {

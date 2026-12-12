@@ -185,24 +185,30 @@ class UxNetworkImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (url.isEmpty) return const SizedBox.shrink();
+    // Lot 11 : décodage borné à l'affichage, plafond
+    // 1080 px. Le serveur ne redimensionne pas et ne sert
+    // pas de WebP, aucun paramètre inventé. Poids réseau
+    // inchangé, mémoire et décodage en baisse.
+    final ratio = MediaQuery.devicePixelRatioOf(context);
+    final largeurAffichee = width ?? MediaQuery.sizeOf(context).width;
+    final memLargeur = (largeurAffichee * ratio).round().clamp(1, 1080);
+    final memHauteur = (height * ratio).round().clamp(1, 1080);
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: CachedNetworkImage(
         imageUrl: url,
         height: height,
         width: width ?? double.infinity,
+        memCacheWidth: memLargeur,
+        memCacheHeight: memHauteur,
         fit: fit,
         // Carte 80, 7 nov. 2026 : HttpGet sur le web, jamais le
         // HtmlImage par defaut ; voir _campHomeImage, la balise
         // image sans CORS est bloquee par l'en-tete
         // cross-origin-resource-policy: same-origin du serveur.
         imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
-        // Carte 79, 7 nov. 2026 : CachedNetworkImage vaut
-        // FilterQuality.low par defaut, le filtre le plus faible,
-        // et aucune largeur de cache n'est fixee ici, pour garder
-        // le decodage pleine resolution : l'image serveur, servie
-        // telle quelle par /fichiers, sans redimensionnement,
-        // est reduite avec le meilleur filtre disponible.
+        // Carte 79 : meilleur filtre gardé. Lot 11 :
+        // résolution décodée bornée, voir ci-dessus.
         filterQuality: FilterQuality.high,
         placeholder: (context, _) => Container(
           height: height,

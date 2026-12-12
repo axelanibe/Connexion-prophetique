@@ -54,8 +54,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
+import '../bible_hors_ligne.dart';
+import '../bible_sync.dart';
+import '../export_donnees.dart';
 import '../i18n.dart';
 import '../notif_settings.dart';
+import '../push_notifications.dart';
+import '../rappel_creneau_priere.dart';
 import '../sauvegarde_app.dart';
 import '../text_size.dart';
 import 'grille.dart';
@@ -220,6 +225,12 @@ class _PageParametresState extends State<PageParametres> {
   var _sauvegardeEnCours = false;
   DateTime? _derniereSauvegarde;
 
+  /// Lots 6 et 7, 11 déc. 2026 nuit : Bible hors ligne par
+  /// version et export des données, section Mes données.
+  var _bibleFrActive = false;
+  var _bibleEnActive = false;
+  var _exportEnCours = false;
+
   bool get _estAdmin =>
       api.role == 'admin_general' || api.role == 'admin_etablissement';
 
@@ -248,11 +259,15 @@ class _PageParametresState extends State<PageParametres> {
       }
       if (!mounted) return;
       final derniereSauvegarde = await sauvegardeApp.derniereSauvegarde();
+      final bibleFr = await BibleHorsLigne.instance.estActive('fr');
+      final bibleEn = await BibleHorsLigne.instance.estActive('en');
       if (!mounted) return;
       setState(() {
         _actif2fa = actif2fa;
         _nouvelleDemande = nouvelleDemande;
         _derniereSauvegarde = derniereSauvegarde;
+        _bibleFrActive = bibleFr;
+        _bibleEnActive = bibleEn;
       });
     } catch (_) {
       // Sans stockage local, les deux interrupteurs restent
@@ -418,6 +433,24 @@ class _PageParametresState extends State<PageParametres> {
     for (final type in types) {
       await notifSettings.setCategory(type, valeur);
     }
+    // Lot 9 : la prière suit les rappels locaux de la chaîne.
+    if (types.contains('chaine_priere')) {
+      await definirRappelCreneauActif(valeur);
+    }
+    await PushNotifications.instance.syncCategories();
+  }
+
+  Future<void> _changerHeuresCalmes({
+    bool? actives,
+    int? debut,
+    int? fin,
+  }) async {
+    await notifSettings.setHeuresCalmes(
+      actives: actives ?? notifSettings.heuresCalmesActives,
+      debut: debut ?? notifSettings.heuresCalmesDebut,
+      fin: fin ?? notifSettings.heuresCalmesFin,
+    );
+    await PushNotifications.instance.syncCategories();
   }
 
   Future<void> _changerNouvelleDemande(bool valeur) async {
@@ -585,6 +618,88 @@ class _PageParametresState extends State<PageParametres> {
     } finally {
       if (mounted) setState(() => _viderCacheEnCours = false);
     }
+  }
+
+  String _sousTitreSync(EtatSyncCompte etat) => switch (etat) {
+        EtatSyncCompte.aJour => tr('À jour'),
+        EtatSyncCompte.enAttente => tr('En attente de connexion'),
+        EtatSyncCompte.synchronisation => tr('Synchronisation en cours…'),
+        EtatSyncCompte.erreur =>
+          tr('Échec, vos données restent sur cet appareil'),
+      };
+
+  Future<void> _basculerBibleHorsLigne(String lang, bool activer) async {
+    if (!activer) {
+      final confirme = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(tr('Désactiver cette version hors ligne ?')),
+          content: Text(tr(
+              'La marque locale est retirée. Le texte reste dans l’application et la lecture sans connexion reste possible.')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(tr('Annuler')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(tr('Désactiver')),
+            ),
+          ],
+        ),
+      );
+      if (confirme != true) return;
+      await BibleHorsLigne.instance.desactiver(lang);
+    } else {
+      final ok = await BibleHorsLigne.instance.activer(lang);
+      if (!ok) {
+        _dire(tr('Version Bible indisponible sur cet appareil.'));
+        return;
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      if (lang == 'fr') {
+        _bibleFrActive = activer;
+      } else {
+        _bibleEnActive = activer;
+      }
+    });
+  }
+
+  Future<void> _exporterDonnees() async {
+    if (_exportEnCours) return;
+    if (!api.isConnected) {
+      _dire(tr('Connectez-vous pour exporter vos données.'));
+      return;
+    }
+    setState(() => _exportEnCours = true);
+    try {
+      await partagerExportDonnees();
+    } catch (_) {
+      _dire(tr('Export impossible. Vérifiez votre connexion, puis réessayez.'));
+    } finally {
+      if (mounted) setState(() => _exportEnCours = false);
+    }
+  }
+
+  Widget _ligneBibleHorsLigne(String lang, bool active) {
+    final taille = tailleBibleLisible(
+      taillesBibleParLangue[lang] ?? 0,
+      anglais: currentLang == 'en',
+    );
+    return _LigneSecurite(
+      icone: Icons.menu_book_outlined,
+      titre: tr(lang == 'fr'
+          ? 'Bible hors ligne, Louis Segond 1910'
+          : 'Bible hors ligne, King James'),
+      sousTitre:
+          '${tr('Texte déjà dans l’application, aucun téléchargement')} · $taille · ${active ? tr('Prête hors ligne') : tr('Non activée sur cet appareil')}',
+      fin: _InterrupteurMaquette(
+        valeur: active,
+        onChanger: (v) => _basculerBibleHorsLigne(lang, v),
+      ),
+    );
   }
 
   @override
@@ -758,15 +873,26 @@ class _PageParametresState extends State<PageParametres> {
                     ),
                   ),
                   Divider(height: 1, color: _ligne(context)),
+                  Divider(height: 1, color: _ligne(context)),
+                  _LigneInterrupteurMaquette(
+                    titre: tr('Chaîne de prière'),
+                    valeur: _groupeActif(const ['chaine_priere']),
+                    onChanger: (v) =>
+                        _basculerGroupe(const ['chaine_priere'], v),
+                  ),
+                  Divider(height: 1, color: _ligne(context)),
+                  _LigneInterrupteurMaquette(
+                    titre: tr('Camps et retraites'),
+                    valeur: _groupeActif(const ['nouveau_camp']),
+                    onChanger: (v) =>
+                        _basculerGroupe(const ['nouveau_camp'], v),
+                  ),
+                  Divider(height: 1, color: _ligne(context)),
                   _LigneInterrupteurMaquette(
                     titre: tr("Rappels d'événements et veillées"),
-                    valeur: _groupeActif(
-                      const ['nouveau_camp', 'nouvelle_reunion'],
-                    ),
-                    onChanger: (v) => _basculerGroupe(
-                      const ['nouveau_camp', 'nouvelle_reunion'],
-                      v,
-                    ),
+                    valeur: _groupeActif(const ['nouvelle_reunion']),
+                    onChanger: (v) =>
+                        _basculerGroupe(const ['nouvelle_reunion'], v),
                   ),
                 ],
               ),
@@ -776,15 +902,110 @@ class _PageParametresState extends State<PageParametres> {
           ListenableBuilder(
             listenable: notifSettings,
             builder: (context, _) => _CarteMaquette(
-              child: _LigneInterrupteurMaquette(
-                titre: tr('Paiement validé ou refusé'),
-                valeur: _groupeActif(
-                  const ['paiement_valide', 'paiement_refuse'],
-                ),
-                onChanger: (v) => _basculerGroupe(
-                  const ['paiement_valide', 'paiement_refuse'],
-                  v,
-                ),
+              child: Column(
+                children: [
+                  _LigneInterrupteurMaquette(
+                    titre: tr('Paiement validé ou refusé'),
+                    valeur: _groupeActif(
+                      const ['paiement_valide', 'paiement_refuse'],
+                    ),
+                    onChanger: (v) => _basculerGroupe(
+                      const ['paiement_valide', 'paiement_refuse'],
+                      v,
+                    ),
+                  ),
+                  Divider(height: 1, color: _ligne(context)),
+                  _LigneInterrupteurMaquette(
+                    titre: tr('Rappel de cotisation'),
+                    valeur: _groupeActif(const ['cotisation_rappel']),
+                    onChanger: (v) =>
+                        _basculerGroupe(const ['cotisation_rappel'], v),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          _TitreSection(tr('Heures calmes'), gris: true),
+          ListenableBuilder(
+            listenable: notifSettings,
+            builder: (context, _) => _CarteMaquette(
+              child: Column(
+                children: [
+                  _LigneInterrupteurMaquette(
+                    titre: tr('Ne pas déranger la nuit'),
+                    valeur: notifSettings.heuresCalmesActives,
+                    onChanger: (v) => _changerHeuresCalmes(actives: v),
+                  ),
+                  if (notifSettings.heuresCalmesActives) ...[
+                    Divider(height: 1, color: _ligne(context)),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+                      child: Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        children: [
+                          Text(
+                            tr('De'),
+                            style: TextStyle(
+                              color: CouleursTheme.encre(context),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          DropdownButton<int>(
+                            value: notifSettings.heuresCalmesDebut,
+                            items: [
+                              for (var h = 0; h < 24; h++)
+                                DropdownMenuItem(
+                                  value: h,
+                                  child: Text(
+                                      '${h.toString().padLeft(2, '0')} h'),
+                                ),
+                            ],
+                            onChanged: (h) {
+                              if (h != null) {
+                                _changerHeuresCalmes(debut: h);
+                              }
+                            },
+                          ),
+                          Text(
+                            tr('à'),
+                            style: TextStyle(
+                              color: CouleursTheme.encre(context),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          DropdownButton<int>(
+                            value: notifSettings.heuresCalmesFin,
+                            items: [
+                              for (var h = 0; h < 24; h++)
+                                DropdownMenuItem(
+                                  value: h,
+                                  child: Text(
+                                      '${h.toString().padLeft(2, '0')} h'),
+                                ),
+                            ],
+                            onChanged: (h) {
+                              if (h != null) {
+                                _changerHeuresCalmes(fin: h);
+                              }
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                      child: Text(
+                        tr('Pendant ces heures, aucune notification poussée, sauf un appel. La cloche garde tout.'),
+                        style: TextStyle(
+                          color: CouleursTheme.doux(context),
+                          fontSize: 13,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
           ),
@@ -841,6 +1062,43 @@ class _PageParametresState extends State<PageParametres> {
                     ),
                   ),
                 ],
+              ],
+            ),
+          ),
+          _TitreSection(tr('Mes données')),
+          _CarteMaquette(
+            child: Column(
+              children: [
+                ValueListenableBuilder<EtatSyncCompte>(
+                  valueListenable: BibleSync.instance.etat,
+                  builder: (context, etat, _) => _LigneSecurite(
+                    icone: Icons.sync_outlined,
+                    titre: tr('Synchronisation du compte'),
+                    sousTitre:
+                        '${tr('Favoris, plan de lecture et dernier chapitre, tous appareils')} · ${_sousTitreSync(etat)}',
+                    fin: etat == EtatSyncCompte.erreur ||
+                            etat == EtatSyncCompte.enAttente
+                        ? TextButton(
+                            onPressed: () => BibleSync.instance.reessayer(),
+                            child: Text(tr('Réessayer')),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ),
+                Divider(height: 1, color: _ligne(context)),
+                _ligneBibleHorsLigne('fr', _bibleFrActive),
+                Divider(height: 1, color: _ligne(context)),
+                _ligneBibleHorsLigne('en', _bibleEnActive),
+                Divider(height: 1, color: _ligne(context)),
+                _LigneSecurite(
+                  icone: Icons.download_outlined,
+                  titre: tr('Exporter mes données'),
+                  sousTitre: _exportEnCours
+                      ? tr('Export en cours…')
+                      : tr('Un seul fichier, profil, carte, cotisations, inscriptions, notes, favoris et progression'),
+                  fin: const Icon(Icons.chevron_right),
+                  onTap: _exportEnCours ? null : _exporterDonnees,
+                ),
               ],
             ),
           ),
@@ -990,7 +1248,6 @@ class _InterrupteurMaquette extends StatelessWidget {
       inactiveTrackColor: CouleursTheme.estSombre(context)
           ? PaletteNouvelle.ligneSombre
           : const Color(0xFFCBD5E1),
-      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
   }
 }

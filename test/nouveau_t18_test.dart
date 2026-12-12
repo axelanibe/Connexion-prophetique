@@ -2139,7 +2139,7 @@ void main() {
       expect(find.text('SAMEDI'), findsNothing);
     });
 
-    testWidgets('bascule auto : Tableau par défaut dès 700 px',
+    testWidgets('bascule auto : Semaine par défaut dès 700 px',
         (tester) async {
       await bureau(tester);
       await tester.pumpWidget(
@@ -2240,7 +2240,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('1 séance'), findsOneWidget);
-      await tester.tap(find.text('Tableau'));
+      await tester.tap(find.text('Semaine'));
       await tester.pumpAndSettle();
       expect(find.text('SAMEDI'), findsOneWidget);
       tester.view.physicalSize = const Size(1200, 800);
@@ -2272,8 +2272,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       // 9 déc. 2026 : à 390 px la vue Jour s'ouvre par défaut,
-      // ce test exerce les cellules du Tableau.
-      await tester.tap(find.text('Tableau'));
+      // ce test exerce les cellules de la vue Semaine.
+      await tester.tap(find.text('Semaine'));
       await tester.pumpAndSettle();
       expect(
         find.text(

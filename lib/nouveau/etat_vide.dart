@@ -57,8 +57,10 @@ class EtatVide extends StatelessWidget {
                     : PaletteNouvelle.bleuNuit,
                 foregroundColor:
                     sombre ? PaletteNouvelle.bleuNuit : Colors.white,
+                minimumSize: const Size(48, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 20),
               ),
-              child: Text(actionLabel!),
+              child: Text(actionLabel!, textAlign: TextAlign.center),
             ),
           ],
         ],

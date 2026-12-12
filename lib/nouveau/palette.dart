@@ -9,6 +9,15 @@ abstract final class PaletteNouvelle {
   static const or = Color(0xFFD4A72C);
   static const orFonce = Color(0xFF8A6A12);
   static const papier = Color(0xFFFFFFFF);
+  /// Lot 10, règle 60-30-10 progressive, 11 déc. 2026.
+  /// Clair : 60 blanc pur, 30 bleu nuit et gris bleu,
+  /// 10 or au maximum. Sombre : 60 bleu nuit, 30 surfaces
+  /// et textes clairs, 10 or au maximum. L'or reste aux
+  /// actions principales et aux repères. Les bordures
+  /// ordinaires restent neutres. Rouge et vert restent
+  /// fonctionnels seulement, erreur et succès.
+  static const grisBleu = Color(0xFFEEF2F9);
+  static const encreSecondaire = Color(0xFF334155);
   static const rougeBadge = Color(0xFFD92D20);
 
   /// Mode sombre de la maquette design, 28 nov. 2026 : fond
@@ -76,10 +85,20 @@ abstract final class CouleursTheme {
   /// 2 déc. 2026.
   static Color pastille(BuildContext context) => estSombre(context)
       ? PaletteNouvelle.ligneSombre
-      : const Color(0xFFEEF2F9);
+      : PaletteNouvelle.grisBleu;
 
-  /// Fond doux doré, pastille de l'état vide et de Mon temps.
+  /// Texte secondaire Accueil, Bible et Camp, lot 10 :
+  /// encre #334155 en clair, 10,35 pour 1 sur blanc et
+  /// 9,22 pour 1 sur gris bleu. Blanc en sombre.
+  static Color encreSecondaire(BuildContext context) =>
+      estSombre(context)
+          ? PaletteNouvelle.douxSombre
+          : PaletteNouvelle.encreSecondaire;
+
+  /// Fond doux neutre en clair, lot 10 : gris bleu, plus
+  /// crème dorée sur de grandes surfaces. En sombre, le
+  /// fond doux existant reste le repère de sélection.
   static Color fondDoux(BuildContext context) => estSombre(context)
       ? PaletteNouvelle.fondDouxSombre
-      : const Color(0xFFFBF3D9);
+      : PaletteNouvelle.grisBleu;
 }

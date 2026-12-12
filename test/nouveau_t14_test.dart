@@ -250,14 +250,14 @@ void main() {
       expect(find.text('Confirmé'), findsOneWidget);
       expect(find.text('En attente'), findsOneWidget);
       expect(find.text('Refusé'), findsOneWidget);
-      expect(find.text('Facture'), findsOneWidget);
+      expect(find.text('Reçu'), findsOneWidget);
     });
 
     testWidgets('aucun paiement, état honnête', (tester) async {
       await _pomper(tester,
           PageCotisations(service: _FauxServiceT14(vide: true)));
       expect(find.text('Aucun paiement pour le moment.'), findsOneWidget);
-      expect(find.text('Facture'), findsNothing);
+      expect(find.text('Reçu'), findsNothing);
     });
   });
 

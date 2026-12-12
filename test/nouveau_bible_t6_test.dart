@@ -376,6 +376,8 @@ void main() {
     await tester.tap(find.text('Recherche'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'test');
+    // Lot 11 : recherche différée de 350 ms.
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(find.text('Livre test 1 1:1'), findsOneWidget);
     await tester.tap(find.byIcon(LucideIcons.chevronLeft));

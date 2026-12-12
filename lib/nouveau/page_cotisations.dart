@@ -5,6 +5,8 @@
 import 'package:flutter/material.dart';
 
 import '../print_doc.dart';
+import 'etat_vide.dart';
+import 'etats_ux.dart';
 import 'modeles_t14.dart';
 import 'paiement_carte.dart' show fcfa;
 import 'palette.dart';
@@ -12,8 +14,15 @@ import 'service_t14.dart';
 import '../i18n.dart';
 
 class PageCotisations extends StatefulWidget {
-  const PageCotisations({super.key, required this.service});
+  const PageCotisations({
+    super.key,
+    required this.service,
+    this.onReprendreCotisation,
+  });
   final ServiceT14 service;
+
+  /// Reprise du paiement de cotisation, circuit existant.
+  final VoidCallback? onReprendreCotisation;
 
   @override
   State<PageCotisations> createState() => _PageCotisationsState();
@@ -80,11 +89,28 @@ class _PageCotisationsState extends State<PageCotisations> {
     }
   }
 
+  bool get _cotisationMoisPayee {
+    final maintenant = DateTime.now();
+    for (final p in widget.service.paiements) {
+      if (p.type != 'cotisation' || p.statut != 'confirme') continue;
+      final cible = DateTime.tryParse(p.moisCible) ?? p.creeLe;
+      if (cible != null &&
+          cible.year == maintenant.year &&
+          cible.month == maintenant.month) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final paiements = widget.service.paiements;
     if (!_charge) {
-      return const Center(child: CircularProgressIndicator());
+      return const SingleChildScrollView(
+        padding: EdgeInsets.all(16),
+        child: EtatChargement(),
+      );
     }
     return ListView(
       padding: EdgeInsets.fromLTRB(
@@ -101,13 +127,53 @@ class _PageCotisationsState extends State<PageCotisations> {
             ),
           ),
         ),
-        if (paiements.isEmpty)
+        // Rappel doux, lot 9. Rien n'est bloqué.
+        if (!_cotisationMoisPayee) ...[
           Card(
-            color: CouleursTheme.carte(context),
+            color: CouleursTheme.fondDoux(context),
             margin: EdgeInsets.zero,
-            child: ListTile(
-              title: Text(tr('Aucun paiement pour le moment.')),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr('Cotisation du mois'),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: CouleursTheme.encre(context),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    tr('Elle n’est pas encore confirmée ce mois. Vous pouvez la payer quand vous voulez, rien n’est bloqué.'),
+                    style: TextStyle(color: CouleursTheme.encre(context)),
+                  ),
+                  if (widget.onReprendreCotisation != null) ...[
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: widget.onReprendreCotisation,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      child: Text(tr('Payer ma cotisation')),
+                    ),
+                  ],
+                ],
+              ),
             ),
+          ),
+          const SizedBox(height: 16),
+        ],
+        if (paiements.isEmpty)
+          EtatVide(
+            icone: Icon(
+              Icons.receipt_outlined,
+              color: CouleursTheme.orIcone(context),
+            ),
+            texte: tr('Aucun paiement pour le moment.'),
+            actionLabel: tr('Actualiser'),
+            onAction: _charger,
           )
         else
           for (final p in paiements)
@@ -173,6 +239,41 @@ class _PageCotisationsState extends State<PageCotisations> {
                         ),
                       ],
                     ),
+                    if (p.statut == 'refuse') ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        tr('Ce paiement n’a pas été confirmé par le prestataire. Aucun montant n’a été encaissé pour cette demande. Vous pouvez recommencer, sans doublon.'),
+                        style: TextStyle(
+                          color: CouleursTheme.encre(context),
+                          fontSize: 13,
+                          height: 1.4,
+                        ),
+                      ),
+                      if (p.type == 'cotisation' &&
+                          widget.onReprendreCotisation != null) ...[
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: FilledButton(
+                            onPressed: widget.onReprendreCotisation,
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(48, 48),
+                            ),
+                            child: Text(tr('Recommencer le paiement')),
+                          ),
+                        ),
+                      ],
+                    ],
+                    if (p.statut == 'confirme') ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        tr('Paiement confirmé. Votre reçu est disponible tout de suite.'),
+                        style: TextStyle(
+                          color: CouleursTheme.encre(context),
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
                     if (p.peutTelechargerFacture) ...[
                       const SizedBox(height: 4),
                       Align(
@@ -186,8 +287,11 @@ class _PageCotisationsState extends State<PageCotisations> {
                               )
                             : TextButton.icon(
                                 onPressed: () => _telecharger(p),
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(48, 48),
+                                ),
                                 icon: const Icon(Icons.receipt_outlined),
-                                label: Text(tr('Facture')),
+                                label: Text(tr('Reçu')),
                               ),
                       ),
                     ],

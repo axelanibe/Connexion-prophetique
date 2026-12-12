@@ -410,21 +410,22 @@ void main() {
     expect(find.text('Ma note'), findsOneWidget);
   });
 
-  testWidgets('Mes notes : supprimer demande confirmation', (tester) async {
+  testWidgets('Mes notes : supprimer annulable 5 secondes, lot 8', (tester) async {
     final notes = _FauxServiceNotes(notes: [_noteTest]);
     await _ouvrirBible(tester, notes: notes);
     await tester.ensureVisible(find.text('Mes notes'));
     await tester.tap(find.text('Mes notes'));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(LucideIcons.trash2));
-    await tester.pumpAndSettle();
-    expect(find.text('Supprimer cette note ?'), findsOneWidget);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Note supprimée.'), findsOneWidget);
     await tester.tap(find.text('Annuler'));
     await tester.pumpAndSettle();
     expect(notes.notes, hasLength(1));
     await tester.tap(find.byIcon(LucideIcons.trash2));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Supprimer'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
     expect(notes.notes, isEmpty);
     expect(find.textContaining('Aucune note pour l’instant'), findsOneWidget);

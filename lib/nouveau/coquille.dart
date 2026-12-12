@@ -18,6 +18,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../app_models.dart' show Member;
 import 'avatar_membre.dart';
 import 'destinations.dart';
+import 'etats_ux.dart';
 import 'modeles_t15.dart';
 import 'page_neutre.dart';
 import 'page_parametres.dart';
@@ -313,9 +314,9 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
   /// de bandeau, jamais sur 401 ou 429 : la veille ne lit que
   /// l'état du réseau, pas les réponses HTTP.
   void _surChangementLigne() {
-    if (!_veille.enLigne.value && mounted) {
-      VeilleReseau.toastHorsLigne(context);
-    }
+    // Lot 8, maquette validée : bandeau hors ligne
+    // persistant, à la place du toast transitoire.
+    if (mounted) setState(() {});
   }
 
   /// Clé de la page Bible, tranche T6 : chaque arrivée sur
@@ -551,9 +552,15 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
         builder: (context, _, __) {
           final sombre = reglageTheme.sombreEffectif;
           final sombrePage = sombre && _destinationConvertie;
-          final corps = sombrePage
+          final corpsBrut = sombrePage
               ? Theme(data: buildThemeSombre(), child: _corps)
               : _corps;
+          final corps = Column(
+            children: [
+              BandeauHorsLigne(veille: _veille),
+              Expanded(child: corpsBrut),
+            ],
+          );
           final tiroir = TiroirNouveau(
             membre: widget.membre,
             onNaviguer: _ouvrir,
@@ -661,9 +668,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                     tooltip: tr('Notifications'),
                     padding: const EdgeInsets.all(6),
                     constraints:
-                        const BoxConstraints(minWidth: 36, minHeight: 36),
-                    style: IconButton.styleFrom(
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                        const BoxConstraints(minWidth: 48, minHeight: 48),
                     icon: Icon(LucideIcons.bell,
                         color: sombre
                             ? PaletteNouvelle.encreSombre

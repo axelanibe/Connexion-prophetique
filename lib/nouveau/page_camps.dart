@@ -21,6 +21,8 @@ import '../api.dart';
 import '../app_models.dart' show Member;
 import 'activites_venir.dart' show AfficheActivite;
 import 'badge_camp.dart';
+import 'etat_vide.dart';
+import 'etats_ux.dart';
 import 'modeles_t9.dart';
 import 'page_accueil.dart' show ActiviteAVenir;
 import 'page_chronogramme.dart';
@@ -426,11 +428,17 @@ class _PageCampsState extends State<PageCamps> {
         ),
         const SizedBox(height: 12),
         if (camps.isEmpty && retraites.isEmpty)
-          Card(
-            color: CouleursTheme.carte(context),
-            margin: EdgeInsets.zero,
-            child: ListTile(
-              title: Text(tr('Aucun camp ni retraite pour le moment.')),
+          EtatVide(
+            icone: Icon(
+              LucideIcons.tent,
+              color: CouleursTheme.orIcone(context),
+            ),
+            texte: tr('Aucun camp ni retraite pour le moment.'),
+            actionLabel: tr('Lire le règlement du camp'),
+            onAction: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const PageReglementCamp(),
+              ),
             ),
           )
         else ...[
@@ -554,7 +562,7 @@ class _CarteCamp extends StatelessWidget {
                     onPressed: () => onModifierCamp!(activite),
                     icon: const Icon(Icons.edit_outlined, size: 20),
                     tooltip: tr('Modifier le camp'),
-                    color: CouleursTheme.doux(context),
+                    color: CouleursTheme.encreSecondaire(context),
                     padding: const EdgeInsets.all(4),
                     constraints: const BoxConstraints(
                       minWidth: 40,
@@ -566,7 +574,7 @@ class _CarteCamp extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               _ligneDatesLieu(activite),
-              style: TextStyle(color: CouleursTheme.doux(context), fontSize: 14),
+              style: TextStyle(color: CouleursTheme.encreSecondaire(context), fontSize: 14),
             ),
             if (activite.tarifFcfa > 0) ...[
               const SizedBox(height: 4),
@@ -888,7 +896,7 @@ class _DetailCampState extends State<_DetailCamp> {
                 Text(
                   '${tr('Confirmé')} : ${fcfa(_entier(plan, 'paye_confirme_fcfa'))}'
                   ' · ${tr('Reste à valider')} : ${fcfa(_entier(plan, 'reste_fcfa'))}',
-                  style: TextStyle(color: CouleursTheme.doux(context)),
+                  style: TextStyle(color: CouleursTheme.encreSecondaire(context)),
                 ),
                 for (final ligne in lignes) ...[
                   const SizedBox(height: 6),
@@ -903,7 +911,7 @@ class _DetailCampState extends State<_DetailCamp> {
                 const SizedBox(height: 8),
                 Text(
                   tr('Chaque pass sera disponible après la validation complète. Une demande en attente n’est pas un paiement payé.'),
-                  style: TextStyle(color: CouleursTheme.doux(context)),
+                  style: TextStyle(color: CouleursTheme.encreSecondaire(context)),
                 ),
               ],
             ),
@@ -983,7 +991,7 @@ class _DetailCampState extends State<_DetailCamp> {
         const SizedBox(height: 8),
         Text(
           _ligneDatesLieu(a),
-          style: TextStyle(color: CouleursTheme.doux(context), fontSize: 14),
+          style: TextStyle(color: CouleursTheme.encreSecondaire(context), fontSize: 14),
         ),
         if (a.description.isNotEmpty) ...[
           const SizedBox(height: 12),
@@ -1011,7 +1019,7 @@ class _DetailCampState extends State<_DetailCamp> {
           const SizedBox(height: 4),
           Text(
             '${a.inscrits} ${tr('inscrits')} · ${a.nombrePlaces} ${tr('places')}',
-            style: TextStyle(color: CouleursTheme.doux(context), fontSize: 14),
+            style: TextStyle(color: CouleursTheme.encreSecondaire(context), fontSize: 14),
           ),
         ],
         const SizedBox(height: 16),
@@ -1024,8 +1032,7 @@ class _DetailCampState extends State<_DetailCamp> {
               chargerProgramme: widget.chargerProgramme,
             ),
         ] else ...[
-          if (!widget.charge)
-            const Center(child: CircularProgressIndicator())
+          if (!widget.charge) const EtatChargement(lignes: 2)
           else if (!dejaInscrit)
             SizedBox(
               width: double.infinity,
