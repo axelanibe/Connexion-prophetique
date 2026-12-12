@@ -38,6 +38,7 @@ import 'nouveau/modeles_profil.dart';
 import 'nouveau/page_abonnement.dart';
 import 'nouveau/palette.dart';
 import 'nouveau/racine.dart';
+import 'nouveau/redirection_app.dart';
 import 'nouveau/reglages_appareil.dart';
 import 'nouveau/reglage_theme.dart';
 import 'nouveau/theme_sombre.dart';
@@ -865,7 +866,10 @@ const _cheminsConnus = {'', '/', '/index.html', '/bible', '/librairie', '/carte'
 bool cheminAppConnu(String chemin) {
   var c = chemin;
   if (c.length > 1 && c.endsWith('/')) c = c.substring(0, c.length - 1);
-  return _cheminsConnus.contains(c);
+  // Liens profonds redirection, 12 déc. 2026 : camp, direct,
+  // Média, carte, verset et verify ouvrent l'application
+  // web sur la destination demandée, pas la page non trouvée.
+  return _cheminsConnus.contains(c) || analyserLienProfond(c) != null;
 }
 
 void goAppels(BuildContext c, Widget Function() page) =>
