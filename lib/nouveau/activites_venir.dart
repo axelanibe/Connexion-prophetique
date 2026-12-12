@@ -173,6 +173,7 @@ class AfficheActivite extends StatefulWidget {
     this.dates = '',
     this.lieu = '',
     this.hauteurMax = 320,
+    this.assetSecours = '',
   });
   final String imageUrl;
 
@@ -187,6 +188,11 @@ class AfficheActivite extends StatefulWidget {
 
   /// Hauteur maximale du cadre, ratio affiche gardé.
   final double hauteurMax;
+
+  /// Affiche locale allégée, montrée pendant le chargement
+  /// et après échec réseau. KAIROS seulement, image serveur
+  /// identique vérifiée, jamais un cadre noir sur l'accueil.
+  final String assetSecours;
 
   static const double _ratio = 1122 / 1402;
 
@@ -218,13 +224,13 @@ class _AfficheActiviteState extends State<AfficheActivite> {
   String get _urlEffective {
     final url = widget.imageUrl;
     if (!url.contains('/fichiers/')) return url;
-    final version = _tentative == 0 ? 2 : 3;
+    final version = 4 + _tentative;
     final separateur = url.contains('?') ? '&' : '?';
     return '$url${separateur}affichage=$version';
   }
 
   void _planifierReprise(String url) {
-    if (_tentative != 0 || _reprisePlanifiee) return;
+    if (_tentative >= 2 || _reprisePlanifiee) return;
     _reprisePlanifiee = true;
     // Un premier échec réseau ne doit pas figer le repli.
     // Éviction du cache, puis une seule reprise versionnée.
@@ -232,7 +238,7 @@ class _AfficheActiviteState extends State<AfficheActivite> {
     _minuteurReprise = Timer(const Duration(milliseconds: 600), () {
       if (!mounted) return;
       setState(() {
-        _tentative = 1;
+        _tentative += 1;
         _reprisePlanifiee = false;
       });
     });
@@ -260,23 +266,26 @@ class _AfficheActiviteState extends State<AfficheActivite> {
                     ? PaletteNouvelle.bleuNuit
                     : PaletteNouvelle.papier,
                 child: widget.imageUrl.isEmpty
-                    ? _repli(context)
+                    ? _chargement(context)
                     : Image.network(
                         _urlEffective,
                         key:
                             ValueKey('afficheImage-$_urlEffective-$_tentative'),
                         width: largeur,
                         height: hauteur,
-                        cacheWidth:
-                            (largeur * MediaQuery.devicePixelRatioOf(context))
-                                .round()
-                                .clamp(1, 1080),
+                        // Pas de cacheWidth ici. Le décodage
+                        // redimensionné du PNG de 2,3 Mo peut
+                        // donner une texture noire sur Safari
+                        // téléphone. L'affiche locale allégée
+                        // couvre le chargement et l'échec.
                         fit: BoxFit.contain,
+                        filterQuality: FilterQuality.medium,
+                        gaplessPlayback: true,
                         frameBuilder: (context, enfant, cadre, _) =>
-                            cadre == null ? _squelette(context) : enfant,
+                            cadre == null ? _chargement(context) : enfant,
                         errorBuilder: (_, __, ___) {
                           _planifierReprise(_urlEffective);
-                          return _repli(context);
+                          return _chargement(context);
                         },
                       ),
               ),
@@ -285,6 +294,23 @@ class _AfficheActiviteState extends State<AfficheActivite> {
         );
       },
     );
+  }
+
+  /// Chargement ou échec, affiche locale si elle existe,
+  /// sinon squelette du thème. Jamais de zone noire.
+  Widget _chargement(BuildContext context) {
+    if (widget.assetSecours.isNotEmpty) {
+      return Image.asset(
+        widget.assetSecours,
+        key: const ValueKey('afficheActiviteSecoursLocal'),
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (_, __, ___) => _repli(context),
+      );
+    }
+    return widget.imageUrl.isEmpty || _tentative >= 2
+        ? _repli(context)
+        : _squelette(context);
   }
 
   /// Squelette de chargement, fond neutre du thème, titre,
@@ -309,19 +335,22 @@ class _AfficheActiviteState extends State<AfficheActivite> {
     );
   }
 
-  /// Repli d'erreur ou d'absence, bleu nuit, blanc et or,
-  /// dans les deux thèmes, titre, dates et lieu affichés.
+  /// Repli d'erreur ou d'absence, fond du thème, blanc pur
+  /// en clair, bleu nuit en sombre, jamais noir plein cadre.
   Widget _repli(BuildContext context) {
+    final sombre = CouleursTheme.estSombre(context);
     return DecoratedBox(
       key: const ValueKey('afficheActiviteRepli'),
-      decoration: const BoxDecoration(color: PaletteNouvelle.bleuNuit),
+      decoration: BoxDecoration(
+        color: sombre ? PaletteNouvelle.bleuNuit : PaletteNouvelle.papier,
+      ),
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: _contenuRepli(
           icone: LucideIcons.tent,
-          couleurIcone: PaletteNouvelle.or,
-          couleurTitre: Colors.white,
-          couleurDetail: Colors.white,
+          couleurIcone: CouleursTheme.orIcone(context),
+          couleurTitre: CouleursTheme.encre(context),
+          couleurDetail: CouleursTheme.encreSecondaire(context),
         ),
       ),
     );
@@ -420,6 +449,11 @@ class _CarteActivite extends StatelessWidget {
                 titre: a.titre,
                 dates: _ligneDates(a),
                 lieu: a.lieu,
+                assetSecours: a.estKairos &&
+                        a.imageId ==
+                            '0ebba1d6-5785-4a00-8024-41807083bb70'
+                    ? 'assets/affiche_kairos_2027.jpg'
+                    : '',
               ),
             ),
             Padding(
