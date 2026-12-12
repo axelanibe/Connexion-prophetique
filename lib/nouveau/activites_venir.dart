@@ -153,11 +153,10 @@ class ActivitesAVenir extends StatelessWidget {
 
 /// Affiche d'une activité, en entier : l'image garde son
 /// format, jamais rognée, fit contain. Le cadre garde le
-/// format de l'affiche KAIROS 2027, 1122x1402, mais sa
-/// hauteur est bornée, 320 px au maximum, et il est centré.
-/// Avant, le cadre prenait toute la largeur de la carte,
-/// plus de 450 px de haut sur un téléphone, et un échec de
-/// chargement laissait une immense zone bleu nuit vide.
+/// format de l'affiche KAIROS 2027, 1122x1402, et prend
+/// toute la largeur utile de la carte sur téléphone. Sur
+/// grand écran, largeur bornée à 560 px et centrée, pour
+/// éviter une affiche immense sur ordinateur.
 /// Chargement : squelette avec le titre. Erreur ou absence
 /// d'image : repli bleu nuit, blanc et or, avec le titre,
 /// les dates et le lieu. Jamais de grande zone vide.
@@ -172,7 +171,6 @@ class AfficheActivite extends StatefulWidget {
     this.titre = '',
     this.dates = '',
     this.lieu = '',
-    this.hauteurMax = 320,
     this.assetSecours = '',
   });
   final String imageUrl;
@@ -185,9 +183,6 @@ class AfficheActivite extends StatefulWidget {
   final String titre;
   final String dates;
   final String lieu;
-
-  /// Hauteur maximale du cadre, ratio affiche gardé.
-  final double hauteurMax;
 
   /// Affiche locale allégée, montrée pendant le chargement
   /// et après échec réseau. KAIROS seulement, image serveur
@@ -251,8 +246,7 @@ class _AfficheActiviteState extends State<AfficheActivite> {
         final largeurDispo = contraintes.maxWidth.isFinite
             ? contraintes.maxWidth
             : MediaQuery.sizeOf(context).width;
-        var largeur = widget.hauteurMax * AfficheActivite._ratio;
-        if (largeur > largeurDispo) largeur = largeurDispo;
+        final largeur = largeurDispo > 560 ? 560.0 : largeurDispo;
         final hauteur = largeur / AfficheActivite._ratio;
         return Center(
           child: SizedBox(
