@@ -4,7 +4,6 @@
 // Facebook intégré ou ouvrir jamais les deux, icône SVG
 // lisible 24, 32 et 48 px en clair et en sombre.
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:connexion_prophetique/i18n.dart';
@@ -303,7 +302,7 @@ void main() {
     expect(find.text('Ouvrir Facebook'), findsNothing);
   });
 
-  testWidgets('icône MC SVG 24, 32, 48 px, clair et sombre',
+  testWidgets('icône MC dessinée 24, 32, 48 px, clair et sombre',
       (tester) async {
     for (final sombre in [false, true]) {
       await tester.pumpWidget(MaterialApp(
@@ -321,10 +320,16 @@ void main() {
         ),
       ));
       await tester.pump();
-      expect(find.byType(SvgPicture), findsNWidgets(3));
+      expect(find.byType(IconeMediaChretien), findsNWidgets(3));
+      expect(
+          find.descendant(
+              of: find.byType(IconeMediaChretien),
+              matching: find.byType(CustomPaint)),
+          findsNWidgets(3));
       final tailles = tester
-          .widgetList<SvgPicture>(find.byType(SvgPicture))
-          .map((s) => s.width)
+          .widgetList<IconeMediaChretien>(
+              find.byType(IconeMediaChretien))
+          .map((s) => s.taille)
           .toList();
       expect(tailles, [24, 32, 48]);
       expect(tester.takeException(), isNull);
