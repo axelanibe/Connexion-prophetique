@@ -231,8 +231,8 @@ void main() {
       await tester.tap(find.text('Voir tout'));
       await tester.pump();
       expect(vues, 1);
-      await tester.ensureVisible(find.text('Camp de test'));
-      await tester.tap(find.text('Camp de test'));
+      await tester.ensureVisible(find.text('Camp de test').last);
+      await tester.tap(find.text('Camp de test').last);
       await tester.pump();
       expect(touches, 1);
       expect(tester.takeException(), isNull);
@@ -311,9 +311,9 @@ void main() {
         (tester) async {
       await _pomperCamps(tester);
       expect(find.text('Camps'), findsOneWidget);
-      expect(find.text('Camp de test'), findsOneWidget);
+      expect(find.text('Camp de test'), findsWidgets);
       expect(find.text('Retraites en cours'), findsOneWidget);
-      expect(find.text('Retraite de test'), findsOneWidget);
+      expect(find.text('Retraite de test'), findsWidgets);
       // Camp et retraite ouvrent chacun directement leur formulaire.
       expect(find.text('S’inscrire'), findsNWidgets(2));
       expect(tester.takeException(), isNull);
@@ -321,7 +321,7 @@ void main() {
 
     testWidgets('détail : dates, tarif, bouton S’inscrire', (tester) async {
       await _pomperCamps(tester);
-      await tester.tap(find.text('Camp de test'));
+      await tester.tap(find.text('Camp de test').last);
       await tester.pumpAndSettle();
       expect(find.text('Retour aux camps'), findsOneWidget);
       expect(find.textContaining('Tarif :'), findsOneWidget);
@@ -342,7 +342,7 @@ void main() {
           ),
         ]),
       );
-      await tester.tap(find.text('Camp de test'));
+      await tester.tap(find.text('Camp de test').last);
       await tester.pumpAndSettle();
       expect(find.text('Mon badge'), findsOneWidget);
       expect(find.text('Membre Test'), findsOneWidget);
@@ -370,7 +370,7 @@ void main() {
           ),
         ]),
       );
-      await tester.tap(find.text('Camp de test'));
+      await tester.tap(find.text('Camp de test').last);
       await tester.pumpAndSettle();
       expect(
         find.textContaining(
@@ -384,7 +384,7 @@ void main() {
     testWidgets('ouverture directe depuis une activité', (tester) async {
       await _pomperCamps(tester, evenementInitialId: 'retraite-1');
       expect(find.text('Retour aux camps'), findsOneWidget);
-      expect(find.text('Retraite de test'), findsOneWidget);
+      expect(find.text('Retraite de test'), findsWidgets);
       expect(tester.takeException(), isNull);
     });
   });

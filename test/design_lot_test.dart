@@ -301,12 +301,12 @@ void main() {
       ),
       12,
     );
-    // 11 entrées depuis le 11 déc. 2026, Librairie et Média
-    // Chrétien dans Plus. Scan accueil reste filtré pour un
-    // membre, rôle accueil et structure seulement.
+    // 11 entrées, Librairie et Média Chrétien dans Plus.
+    // Média porte son icône MC, sans pastille sombre.
+    // Scan accueil reste filtré pour un membre.
     expect(
       await nombrePastillesSombres(PagePlus(onNaviguer: (_) {})),
-      11,
+      10,
     );
   });
 

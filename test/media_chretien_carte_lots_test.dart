@@ -11,6 +11,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import 'package:connexion_prophetique/app_models.dart';
 import 'package:connexion_prophetique/i18n.dart';
+import 'package:connexion_prophetique/nouveau/icone_media.dart';
 import 'package:connexion_prophetique/nouveau/modeles_media.dart';
 import 'package:connexion_prophetique/nouveau/modeles_t15.dart';
 import 'package:connexion_prophetique/nouveau/page_carte.dart';
@@ -27,7 +28,41 @@ class _FauxServiceMedia implements ServiceMediaChretien {
   @override
   bool get estAdminGeneral => true;
   @override
-  String get lienFacebook => '';
+  String get lienFacebook => lienFacebookMediaDefaut;
+  @override
+  String get lienYoutube => lienYoutubeMediaDefaut;
+  @override
+  List<ContenuMedia> fluxEnseignements(
+    FiltreEnseignements filtre,
+    String recherche,
+  ) =>
+      [
+        for (final c in contenus(RubriqueMedia.actualites))
+          if (contenuMediaVisible(c, filtre, recherche)) c,
+      ];
+  @override
+  ContenuMedia? get aLaUne => null;
+  @override
+  List<ContenuMedia> get derniersEnseignements => const [];
+  @override
+  EtatDirectMedia? get etatDirect => null;
+  @override
+  List<MessageDirectMedia> get messagesDirect => const [];
+  @override
+  List<MessageDirectMedia> get messagesDirectModeration => const [];
+  @override
+  RepriseMedia? get reprise => null;
+  @override
+  Future<void> enregistrerReprise(ContenuMedia contenu) async {}
+  @override
+  Future<void> envoyerMessageDirect(String texte) async {}
+  @override
+  Future<void> modererMessageDirect(String id, bool masque) async {}
+  @override
+  Future<void> definirLiensDirect({
+    required String youtube,
+    required String facebook,
+  }) async {}
   @override
   List<ContenuMedia> contenus(RubriqueMedia rubrique) => switch (rubrique) {
         RubriqueMedia.actualites => const [
@@ -122,7 +157,7 @@ void main() {
     expect(direct.lien, 'https://exemple.test/replay');
   });
 
-  testWidgets('page Média : marque MC, tutelle, rubriques, structure',
+  testWidgets('page Média : icône MC, tutelle, trois entrées, membre',
       (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: PageMediaChretien(
@@ -132,24 +167,22 @@ void main() {
     ));
     await tester.pump();
     await tester.pump();
-    expect(find.text('MC'), findsOneWidget);
+    expect(find.byType(IconeMediaChretien), findsOneWidget);
     expect(find.text('Média Chrétien'), findsOneWidget);
     expect(
       find.text('Département sous tutelle de CONNEXION PROPHÉTIQUE'),
       findsOneWidget,
     );
+    // Trois entrées seulement. Actualités arrive en filtre
+    // dans Enseignements, plus en rubrique séparée.
     expect(find.text('Parole Vivante ★'), findsOneWidget);
+    expect(find.text('Directs'), findsOneWidget);
     expect(find.text('Actualité de test'), findsOneWidget);
     expect(find.text('Qualité de lecture'), findsOneWidget);
     expect(find.text('Économie'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Calendrier éditorial'),
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
-    expect(find.text('Publication de la structure'), findsOneWidget);
-    expect(find.text('Calendrier éditorial'), findsOneWidget);
-    expect(find.text('Enseignement programmé de test'), findsWidgets);
+    // Publication et calendrier côté structure seulement.
+    expect(find.text('Publication de la structure'), findsNothing);
+    expect(find.text('Calendrier éditorial'), findsNothing);
   });
 
   testWidgets('carte : nom premier, une ligne, recto et verso 320 px',

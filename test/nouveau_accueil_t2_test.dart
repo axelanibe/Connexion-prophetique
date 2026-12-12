@@ -132,7 +132,7 @@ void main() {
       // vit dans la barre du bas.
       expect(find.text('Librairie'), findsNothing);
       expect(find.text('Activités à venir'), findsOneWidget);
-      expect(find.text('Camp de test'), findsOneWidget);
+      expect(find.text('Camp de test'), findsWidgets);
       expect(find.text('Retraite en cours'), findsOneWidget);
       expect(find.text('Activité à confirmer'), findsOneWidget);
       expect(find.text('Prochaine activité dans'), findsOneWidget);

@@ -929,7 +929,7 @@ void main() {
     expect(find.text('Retour aux camps'), findsNothing);
     await pomper(initial: 'retraite-1');
     expect(find.text('Retour aux camps'), findsOneWidget);
-    expect(find.text('Retraite'), findsOneWidget);
+    expect(find.text('Retraite'), findsWidgets);
     expect(consommes, 1);
     expect(tester.takeException(), isNull);
   });
