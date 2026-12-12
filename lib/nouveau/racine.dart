@@ -59,7 +59,11 @@ import 'page_meditation.dart';
 import 'palette.dart';
 import 'page_messagerie.dart';
 import 'page_opportunite.dart';
+import 'page_media_chretien.dart';
+import 'modeles_media.dart';
 import 'page_parole.dart';
+import 'page_scan_accueil.dart';
+import 'roles_acces.dart';
 import 'premiers_pas.dart';
 import 'page_profil.dart';
 import 'page_election_membre.dart';
@@ -82,6 +86,7 @@ import 'service_connexion.dart';
 import 'service_encadrement.dart';
 import 'service_librairie.dart';
 import 'service_messagerie.dart';
+import 'service_media.dart';
 import 'service_parole.dart';
 import 'service_profil.dart';
 import 'service_t14.dart';
@@ -118,6 +123,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
   late final ServiceEncadrement _serviceEncadrement;
   late final ServiceAssistant _serviceAssistant;
   late final ServiceParoleVivante _serviceParole;
+  late final ServiceMediaChretien _serviceMedia;
   late final ServiceT14 _serviceT14;
   late final ServiceT18 _serviceT18;
   late final CacheContenus _cache;
@@ -150,6 +156,12 @@ class _RacineNouvelleState extends State<RacineNouvelle>
   /// Paiements chargés, pour l'état de la cotisation du mois.
   var _paiementsCharges = false;
 
+  /// Invitation douce du visiteur, lot C : fermable, elle
+  /// revient après 7 jours, jamais de blocage. Demande
+  /// d'adhésion en attente lue sur /moi, affichée telle quelle.
+  var _invitationVisible = false;
+  String? _demandeStatut;
+
   /// Appels entrants, T21 : abonnement au flux FCM et sondage
   /// global, miroir de l'ancien AppShell. La racine vit toute
   /// la session, l'abonné manquant du nouveau code.
@@ -171,6 +183,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     _serviceEncadrement = ServiceEncadrementReel();
     _serviceAssistant = ServiceAssistantApi(api);
     _serviceParole = ServiceParoleVivanteReel();
+    _serviceMedia = ServiceMediaChretienReel();
     _serviceT14 = ServiceT14Reel();
     _serviceT18 = ServiceT18Reel();
     _cache = CacheContenus(api);
@@ -182,10 +195,15 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     // dans l'ancienne.
     langueNotifier.addListener(_chargerVersetPriere);
     _chargerActivites();
-    _chargerEtatCarte();
     _chargerQuizAjoutes();
-    _chargerPaiements();
-    _chargerPremiersPas();
+    // Lot C : un visiteur ne charge ni carte, ni paiements,
+    // ni premiers pas membre, aucune cotisation en vue.
+    if (!api.estVisiteur) {
+      _chargerEtatCarte();
+      _chargerPaiements();
+      _chargerPremiersPas();
+    }
+    _chargerInvitationVisiteur();
     VeilleReseau.partage.ajouterReprise(_chargerActivites);
     // Appel entrant en avant-plan, T21 : la notification ouvre
     // l'écran d'appel entrant, sans attendre le toucher. Le
@@ -199,11 +217,15 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     // donc aucun appel ne signalait hors Messagerie. La racine
     // vit toute la session, c'est ici que l'enregistrement a
     // lieu, au démarrage comme après une connexion.
-    unawaited(PushNotifications.instance.registerIfMember());
-    // Premier tour aussitôt, pas dans 10 secondes : un appel
-    // arrivé juste après l'ouverture attendait sinon un tour
-    // entier.
-    unawaited(_verifierAppelsEntrants());
+    // Lot C : poussée et appels, membres seulement. Le
+    // visiteur ne reçoit aucune notification de membre.
+    if (!api.estVisiteur) {
+      unawaited(PushNotifications.instance.registerIfMember());
+      // Premier tour aussitôt, pas dans 10 secondes : un appel
+      // arrivé juste après l'ouverture attendait sinon un tour
+      // entier.
+      unawaited(_verifierAppelsEntrants());
+    }
   }
 
   @override
@@ -437,8 +459,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
           cle: 'chaine_priere',
           titre: tr('Prendre un créneau de prière'),
           fait: _serviceT9.mesHeures.isNotEmpty,
-          onOuvrir: () =>
-              _ouvrirDestination(DestinationNouvelle.chainePriere),
+          onOuvrir: () => _ouvrirDestination(DestinationNouvelle.chainePriere),
         ),
         EtapePremiersPas(
           cle: 'camp',
@@ -472,8 +493,8 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     if (ref.text.isEmpty || !mounted) return;
     setState(() => _versetPriere = VersetPriere(
           texte: ref.text,
-          reference:
-              BibleService.instance.label(lang, ref.book, ref.chapter, ref.verse),
+          reference: BibleService.instance
+              .label(lang, ref.book, ref.chapter, ref.verse),
           livre: ref.book,
           chapitre: ref.chapter,
           verset: ref.verse,
@@ -575,6 +596,157 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     );
   }
 
+  RoleCompte get _role => RoleCompte.depuis(api.role);
+
+  Future<void> _chargerInvitationVisiteur() async {
+    if (!_role.estVisiteur) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final fermeeLe = prefs.getInt('invitation_membre_fermee_le') ?? 0;
+      final semaine = const Duration(days: 7).inMilliseconds;
+      final moi = await api.fetchMoi();
+      final demande = moi['demande_adhesion'];
+      if (!mounted) return;
+      setState(() {
+        _demandeStatut = demande is Map
+            ? (demande['statut'] ?? '').toString()
+            : null;
+        _invitationVisible =
+            DateTime.now().millisecondsSinceEpoch - fermeeLe > semaine;
+      });
+    } catch (_) {
+      // Hors ligne : pas d'invitation forcée, le contenu
+      // public reste ouvert sans elle.
+    }
+  }
+
+  Future<void> _fermerInvitation() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('invitation_membre_fermee_le',
+        DateTime.now().millisecondsSinceEpoch);
+    if (mounted) setState(() => _invitationVisible = false);
+  }
+
+  /// Demande d'adhésion depuis l'invitation, même compte :
+  /// établissement choisi, Bureau valide, matricule ensuite.
+  /// Favoris, notes et progression de l'appareil ne bougent
+  /// pas, ils se synchroniseront après validation.
+  Future<void> _demanderAdhesion() async {
+    List<Map<String, dynamic>> etablissements;
+    try {
+      etablissements = await api.fetchEtablissements();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(tr(
+                'Serveur injoignable. Réessayez avec une connexion.'))));
+      }
+      return;
+    }
+    if (!mounted || etablissements.isEmpty) return;
+    String? choix = (etablissements.first['id'] ?? '').toString();
+    final confirme = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(tr('Devenir membre'),
+                    style: Theme.of(ctx).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                Text(tr(
+                    'Choisissez votre établissement. Le Bureau valide votre demande, votre matricule et votre carte arrivent après validation. Vos favoris et votre progression restent sur ce compte.')),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  value: choix,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: tr('Établissement'),
+                    border: const OutlineInputBorder(),
+                  ),
+                  items: [
+                    for (final e in etablissements)
+                      DropdownMenuItem(
+                        value: (e['id'] ?? '').toString(),
+                        child: Text((e['nom'] ?? '').toString()),
+                      ),
+                  ],
+                  onChanged: (v) => setS(() => choix = v),
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: Text(tr('Envoyer ma demande')),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: Text(tr('Plus tard')),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (confirme != true || choix == null || choix!.isEmpty) return;
+    try {
+      await api.demanderAdhesion(etablissementId: choix!);
+      if (!mounted) return;
+      setState(() => _demandeStatut = 'en_attente');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr(
+              'Demande envoyée. Le Bureau la valide, vous gardez l’accès public en attendant.'))));
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(tr(
+                'Serveur injoignable. Réessayez avec une connexion.'))));
+      }
+    }
+  }
+
+  /// Bandeau d'invitation sur l'accueil visiteur, fermable.
+  Widget _bandeauInvitation() {
+    final enAttente = _demandeStatut == 'en_attente';
+    return Card(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: ListTile(
+        leading: const Icon(Icons.favorite_outline),
+        title: Text(enAttente
+            ? tr('Demande en attente de validation')
+            : tr('Bienvenue, découvrez librement')),
+        subtitle: Text(enAttente
+            ? tr('Le Bureau valide votre demande. En attendant, tout le contenu public reste ouvert.')
+            : tr('Bible, Média Chrétien, camps et prière sont ouverts. Devenir membre ajoute la carte, les votes et l’encadrement.')),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!enAttente)
+              TextButton(
+                onPressed: _demanderAdhesion,
+                child: Text(tr('Devenir membre')),
+              ),
+            IconButton(
+              tooltip: tr('Fermer'),
+              icon: const Icon(Icons.close_outlined),
+              onPressed: _fermerInvitation,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _allerOnglet(int index) => _cleCoquille.currentState?.allerOnglet(index);
 
   void _ouvrirDestination(DestinationNouvelle d) =>
@@ -584,8 +756,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
   /// conversation directe avec le membre, créée si elle
   /// n'existe pas, puis pousse l'écran de conversation de
   /// la messagerie.
-  Future<void> _contacterDepuisEncadrement(
-      String membreId, String nom) async {
+  Future<void> _contacterDepuisEncadrement(String membreId, String nom) async {
     final conversation =
         await _serviceMessagerie.creerConversationDirecte(membreId);
     if (!mounted) return;
@@ -759,24 +930,17 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return NouvelleCoquille(
-      key: _cleCoquille,
-      membre: widget.membre,
-      nonLus: widget.nonLus,
-      onDeconnexion: widget.onDeconnexion,
-      onSupprimerCompte: widget.onSupprimerCompte,
-      boutonFlottant: BoutonFlottantAssistant(onPressed: _ouvrirAssistant),
-      etatCarte: _serviceProfil.etatCarte,
-      accueil: PageAccueil(
+  /// Page d'accueil partagée membre et visiteur, lot C :
+  /// mêmes actualités et activités, tuiles membre retirées
+  /// pour le visiteur, invitation douce au-dessus.
+  Widget _pageAccueil(BuildContext context) => PageAccueil(
+        visiteur: _role.estVisiteur,
         onSearch: _ouvrirRecherche,
         onPublier: api.role == 'admin_general' ||
                 api.role == 'admin_etablissement'
             ? () => Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) =>
-                        PagePublierActualite(service: _serviceT18),
+                    builder: (_) => PagePublierActualite(service: _serviceT18),
                   ),
                 )
             : null,
@@ -820,13 +984,13 @@ class _RacineNouvelleState extends State<RacineNouvelle>
         onCotisations: () =>
             _ouvrirDestination(DestinationNouvelle.cotisations),
         onParoleVivante: () =>
-            _ouvrirDestination(DestinationNouvelle.paroleVivante),
+            _ouvrirDestination(DestinationNouvelle.mediaChretien),
         onVoirCamps: () => _ouvrirDestination(DestinationNouvelle.camps),
         campsEstAdmin:
             api.role == 'admin_general' || api.role == 'admin_etablissement',
         onAjouterCamp: () => _ajouterCamp(context),
         onModifierCamp: (a) => _modifierCamp(context, a),
-        premiersPas: _cartePremiersPas(),
+        premiersPas: _role.estVisiteur ? null : _cartePremiersPas(),
         activites: [
           for (final a in _activites)
             a.avecTap(() {
@@ -834,7 +998,35 @@ class _RacineNouvelleState extends State<RacineNouvelle>
               _ouvrirDestination(DestinationNouvelle.camps);
             }),
         ],
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return NouvelleCoquille(
+      key: _cleCoquille,
+      membre: widget.membre,
+      roleCompte: api.role,
+      scanAccueil: PageScanAccueil(
+        agent: widget.membre?.matricule ?? widget.membre?.name ?? '',
       ),
+      onDestinationRefusee: (_) {
+        // Lot C : destination membre touchée par un visiteur,
+        // invitation douce, aucun blocage du contenu public.
+        if (_role.estVisiteur) _demanderAdhesion();
+      },
+      nonLus: widget.nonLus,
+      onDeconnexion: widget.onDeconnexion,
+      onSupprimerCompte: widget.onSupprimerCompte,
+      boutonFlottant: BoutonFlottantAssistant(onPressed: _ouvrirAssistant),
+      etatCarte: _serviceProfil.etatCarte,
+      accueil: _role.estVisiteur && _invitationVisible
+          ? Column(
+              children: [
+                _bandeauInvitation(),
+                Expanded(child: _pageAccueil(context)),
+              ],
+            )
+          : _pageAccueil(context),
       connexion: KeyedSubtree(
         key: ValueKey('connexion$_cleConnexion'),
         child: PageConnexion(
@@ -906,8 +1098,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
             payerCarte(context, nomMembre: widget.membre?.name ?? ''),
         onVoirPaiements: () =>
             _ouvrirDestination(DestinationNouvelle.cotisations),
-        onOuvrirProfil: () =>
-            _ouvrirDestination(DestinationNouvelle.profil),
+        onOuvrirProfil: () => _ouvrirDestination(DestinationNouvelle.profil),
       ),
       chainePriere: PageChainePriere(service: _serviceT9),
       suivi: PageEncadrement(
@@ -941,8 +1132,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
                 appBar: AppBar(
                   title: Text(
                     'Journal personnel',
-                    style:
-                        TextStyle(color: CouleursTheme.encre(context)),
+                    style: TextStyle(color: CouleursTheme.encre(context)),
                   ),
                   backgroundColor: CouleursTheme.carte(context),
                   foregroundColor: CouleursTheme.encre(context),
@@ -1013,9 +1203,26 @@ class _RacineNouvelleState extends State<RacineNouvelle>
         onQuizJourTermine: _quizJourTermine,
         activites: _activites,
       ),
-      paroleVivante: PageParoleVivante(
-        service: _serviceParole,
+      // Ancien accès Parole Vivante redirigé vers sa rubrique
+      // dans Média Chrétien, sans section séparée.
+      paroleVivante: PageMediaChretien(
+        service: _serviceMedia,
+        rubriqueInitiale: RubriqueMedia.paroleVivante,
         onRetour: _allerAccueil,
+        paroleVivante: PageParoleVivante(
+          service: _serviceParole,
+          onRetour: _allerAccueil,
+          embarque: true,
+        ),
+      ),
+      mediaChretien: PageMediaChretien(
+        service: _serviceMedia,
+        onRetour: _allerAccueil,
+        paroleVivante: PageParoleVivante(
+          service: _serviceParole,
+          onRetour: _allerAccueil,
+          embarque: true,
+        ),
       ),
       camps: PageCamps(
         activites: _activites,

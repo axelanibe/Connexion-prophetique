@@ -16,6 +16,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../i18n.dart';
 import 'icones_exactes.dart';
+import 'modeles_media.dart';
 import 'modeles_parole.dart';
 import 'page_lecteur_parole.dart';
 import 'palette.dart';
@@ -240,6 +241,7 @@ class PageParoleVivante extends StatefulWidget {
     required this.service,
     this.onRetour,
     this.onChoisirFichiers,
+    this.embarque = false,
   });
   final ServiceParoleVivante service;
 
@@ -249,6 +251,9 @@ class PageParoleVivante extends StatefulWidget {
   /// Choix de fichiers audio, injecté en test ; par défaut le
   /// sélecteur du téléphone, MP3, M4A, WAV, OGG, AAC et WEBM.
   final Future<List<FichierAudioChoisi>?> Function()? onChoisirFichiers;
+
+  /// Intégrée à la rubrique Parole Vivante de Média Chrétien.
+  final bool embarque;
 
   @override
   State<PageParoleVivante> createState() => _PageParoleVivanteState();
@@ -397,7 +402,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
       body: SafeArea(
         child: Column(
           children: [
-            _bande(),
+            if (!widget.embarque) _bande(),
             Expanded(
               child: _chargement
                   ? const Center(child: CircularProgressIndicator())
@@ -2211,6 +2216,12 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
         audio == null ? 'Enseignement' : categorieAudio(audio.categorie);
     var duree = audio?.dureeTexte ?? '';
     var description = audio?.description ?? '';
+    var rubrique = RubriqueMedia.depuisCode(audio?.rubrique);
+    if (rubrique != RubriqueMedia.paroleVivante &&
+        rubrique != RubriqueMedia.enseignements) {
+      rubrique = RubriqueMedia.paroleVivante;
+    }
+    var statut = StatutPublicationMedia.publie;
     List<int>? fichierBytes;
     String? fichierNom;
     var erreur = '';
@@ -2289,6 +2300,58 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                     onChanged: (v) => duree = v),
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
+                  child: DropdownButtonFormField<RubriqueMedia>(
+                    value: rubrique,
+                    style: TextStyle(color: CouleursTheme.encre(ctx)),
+                    decoration: InputDecoration(
+                      labelText: tr('Rubrique'),
+                      labelStyle: TextStyle(color: CouleursTheme.doux(ctx)),
+                      filled: true,
+                      fillColor: CouleursTheme.carte(ctx),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none),
+                    ),
+                    items: [
+                      for (final r in [
+                        RubriqueMedia.paroleVivante,
+                        RubriqueMedia.enseignements,
+                      ])
+                        DropdownMenuItem(
+                            value: r, child: Text(tr(r.libelle))),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) rubrique = v;
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: DropdownButtonFormField<StatutPublicationMedia>(
+                    value: statut,
+                    style: TextStyle(color: CouleursTheme.encre(ctx)),
+                    decoration: InputDecoration(
+                      labelText: tr('Statut'),
+                      labelStyle: TextStyle(color: CouleursTheme.doux(ctx)),
+                      filled: true,
+                      fillColor: CouleursTheme.carte(ctx),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none),
+                    ),
+                    items: [
+                      for (final st in StatutPublicationMedia.values.where(
+                          (st) => st != StatutPublicationMedia.refuse))
+                        DropdownMenuItem(
+                            value: st, child: Text(tr(st.libelle))),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) statut = v;
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
                   child: OutlinedButton.icon(
                     onPressed: () async {
                       final choix = await FilePicker.platform.pickFiles(
@@ -2347,6 +2410,8 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                             description: description.trim(),
                             fichierBytes: fichierBytes,
                             fichierNom: fichierNom,
+                            rubrique: rubrique.code,
+                            statutPublication: statut.code,
                           );
                         } else {
                           await _service.modifierAudio(
@@ -2358,6 +2423,8 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                             description: description.trim(),
                             fichierBytes: fichierBytes,
                             fichierNom: fichierNom,
+                            rubrique: rubrique.code,
+                            statutPublication: statut.code,
                           );
                         }
                         if (ctx.mounted) Navigator.pop(ctx, true);

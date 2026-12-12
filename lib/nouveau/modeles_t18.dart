@@ -353,10 +353,8 @@ class FicheCampEspeces {
         versementsValides: (j['versements_valides'] as num?)?.toInt() ?? 0,
         montantPaye: (j['paye'] as num?)?.toInt() ?? 0,
         montantRestant: (j['restant'] as num?)?.toInt() ?? 0,
-        prochainVersementNumero:
-            (j['prochain_numero'] as num?)?.toInt(),
-        prochainVersementMontant:
-            (j['prochain_montant'] as num?)?.toInt(),
+        prochainVersementNumero: (j['prochain_numero'] as num?)?.toInt(),
+        prochainVersementMontant: (j['prochain_montant'] as num?)?.toInt(),
         versementEnAttente: j['en_attente'] != null,
       );
 }
@@ -463,8 +461,7 @@ class InscriptionCampAdmin {
         residence: (j['residence'] ?? '').toString(),
         niveauEtude: (j['niveau_etude'] ?? '').toString(),
         profession: (j['profession'] ?? '').toString(),
-        structureAppartenance:
-            (j['structure_appartenance'] ?? '').toString(),
+        structureAppartenance: (j['structure_appartenance'] ?? '').toString(),
         antecedentsMedicaux: (j['antecedents_medicaux'] ?? '').toString(),
         precisionsMedicales: (j['precisions_medicales'] ?? '').toString(),
         allergies: (j['allergies'] ?? '').toString(),
@@ -493,8 +490,7 @@ class IntervenantCamp {
   final String role;
   final String couleur;
 
-  factory IntervenantCamp.depuisJson(Map<String, dynamic> j) =>
-      IntervenantCamp(
+  factory IntervenantCamp.depuisJson(Map<String, dynamic> j) => IntervenantCamp(
         id: (j['id'] ?? '').toString(),
         nom: (j['nom'] ?? '').toString(),
         role: (j['role'] ?? '').toString(),
@@ -759,7 +755,9 @@ class LigneAudit {
       );
 }
 
-/// Un établissement, GET /etablissements, avec ses compteurs.
+/// Un établissement, cellule de prière, lot E, GET
+/// /etablissements, avec lieu, adresse, contact, jours de
+/// prière, statut et code public de rattachement.
 class EtablissementAdmin {
   const EtablissementAdmin({
     required this.id,
@@ -769,6 +767,12 @@ class EtablissementAdmin {
     this.nbEvenements = 0,
     this.nbActualites = 0,
     this.estMien = false,
+    this.lieu = '',
+    this.adresse = '',
+    this.contact = '',
+    this.statut = 'actif',
+    this.codeCellule = '',
+    this.joursHeuresPriere = const [],
   });
   final String id;
   final String nom;
@@ -777,12 +781,33 @@ class EtablissementAdmin {
   final int nbEvenements;
   final int nbActualites;
   final bool estMien;
+  final String lieu;
+  final String adresse;
+  final String contact;
+  final String statut;
+  final String codeCellule;
+  final List<({int jour, String heure})> joursHeuresPriere;
 
   factory EtablissementAdmin.depuisJson(Map<String, dynamic> j) =>
       EtablissementAdmin(
         id: (j['id'] ?? '').toString(),
         nom: (j['nom'] ?? '').toString(),
         description: (j['description'] ?? '').toString(),
+        lieu: (j['lieu'] ?? '').toString(),
+        adresse: (j['adresse'] ?? '').toString(),
+        contact: (j['contact'] ?? '').toString(),
+        statut: (j['statut'] ?? 'actif').toString(),
+        codeCellule: (j['code_cellule'] ?? '').toString(),
+        joursHeuresPriere: [
+          for (final c in (j['jours_heures_priere'] as List?) ?? const [])
+            if (c is Map)
+              (
+                jour: (c['jour'] as num?)?.toInt() ?? 0,
+                heure: (c['heure'] ?? '').toString(),
+              ),
+        ]
+            .where((c) => c.jour >= 1 && c.jour <= 7 && c.heure.isNotEmpty)
+            .toList(),
       );
 
   EtablissementAdmin avecCompteurs({
@@ -799,6 +824,12 @@ class EtablissementAdmin {
         nbEvenements: evenements ?? nbEvenements,
         nbActualites: actualites ?? nbActualites,
         estMien: mien ?? estMien,
+        lieu: lieu,
+        adresse: adresse,
+        contact: contact,
+        statut: statut,
+        codeCellule: codeCellule,
+        joursHeuresPriere: joursHeuresPriere,
       );
 
   /// « X activité(s) · Y événements · Z actualités ».
@@ -806,6 +837,10 @@ class EtablissementAdmin {
       '$nbActivites activité${nbActivites > 1 ? 's' : ''} · '
       '$nbEvenements événement${nbEvenements > 1 ? 's' : ''} · '
       '$nbActualites actualité${nbActualites > 1 ? 's' : ''}';
+
+  /// Lieu et adresse en une ligne, vide sans donnée serveur.
+  String get lieuAdresse =>
+      [lieu, adresse].where((v) => v.trim().isNotEmpty).join(', ');
 }
 
 /// Une activité d'établissement, GET /etablissements/:id.
@@ -990,8 +1025,7 @@ class CandidatMembre {
   final String fonction;
   final int voix;
 
-  factory CandidatMembre.depuisJson(Map<String, dynamic> j) =>
-      CandidatMembre(
+  factory CandidatMembre.depuisJson(Map<String, dynamic> j) => CandidatMembre(
         id: (j['id'] ?? '').toString(),
         nom: (j['nom'] ?? '').toString(),
         fonction: (j['fonction'] ?? '').toString(),
@@ -1101,7 +1135,9 @@ class NominationAdmin {
   String get porteeLibelle {
     switch (portee) {
       case 'etablissement':
-        return etablissementNom.isEmpty ? tr('Établissement') : etablissementNom;
+        return etablissementNom.isEmpty
+            ? tr('Établissement')
+            : etablissementNom;
       case 'activite':
         return evenementNom.isEmpty ? tr('Activité') : evenementNom;
       default:
@@ -1221,8 +1257,7 @@ class SuiviScolaire {
       classe == 'Autre' && classeLibre.isNotEmpty ? classeLibre : classe;
 
   /// À accompagner : moyenne annuelle en dessous de 10 sur 20.
-  bool get aAccompagner =>
-      moyenneAnnuelle != null && moyenneAnnuelle! < 10;
+  bool get aAccompagner => moyenneAnnuelle != null && moyenneAnnuelle! < 10;
 
   factory SuiviScolaire.depuisJson(Map<String, dynamic> j) => SuiviScolaire(
         id: (j['id'] ?? '').toString(),
@@ -1347,8 +1382,7 @@ class MatiereScolaire {
   final double coefficient;
   final int? rang;
 
-  factory MatiereScolaire.depuisJson(Map<String, dynamic> j) =>
-      MatiereScolaire(
+  factory MatiereScolaire.depuisJson(Map<String, dynamic> j) => MatiereScolaire(
         id: (j['id'] ?? '').toString(),
         matiere: (j['matiere'] ?? '').toString(),
         moyenne: (j['moyenne'] as num?)?.toDouble() ?? 0,
@@ -1370,12 +1404,10 @@ class AbsenceScolaire {
   final String? motif;
   final bool justifiee;
 
-  factory AbsenceScolaire.depuisJson(Map<String, dynamic> j) =>
-      AbsenceScolaire(
+  factory AbsenceScolaire.depuisJson(Map<String, dynamic> j) => AbsenceScolaire(
         id: (j['id'] ?? '').toString(),
-        dateAbsence:
-            DateTime.tryParse((j['date_absence'] ?? '').toString()) ??
-                DateTime.now(),
+        dateAbsence: DateTime.tryParse((j['date_absence'] ?? '').toString()) ??
+            DateTime.now(),
         motif: (j['motif'] as String?)?.isEmpty == true
             ? null
             : j['motif'] as String?,

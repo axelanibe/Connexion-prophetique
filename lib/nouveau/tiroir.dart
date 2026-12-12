@@ -17,6 +17,7 @@ import 'destinations.dart';
 import 'icones_exactes.dart';
 import 'modeles_t15.dart';
 import 'palette.dart';
+import 'roles_acces.dart';
 
 /// Pastille dorée « En attente de validation », T15, sur la
 /// carte du tiroir.
@@ -110,7 +111,12 @@ class TiroirNouveau extends StatefulWidget {
     required this.onNaviguer,
     this.onDeconnexion,
     this.etatCarte,
+    this.role,
   });
+
+  /// Rôle du compte, lot C : entrées filtrées, visiteur
+  /// public seulement, aucune carte de membre affichée.
+  final RoleCompte? role;
   final Member? membre;
   final void Function(DestinationNouvelle destination) onNaviguer;
   final VoidCallback? onDeconnexion;
@@ -126,8 +132,16 @@ class TiroirNouveau extends StatefulWidget {
 class _TiroirNouveauState extends State<TiroirNouveau> {
   String _recherche = '';
 
+  RoleCompte get _role => widget.role ?? RoleCompte.membre;
+
+  List<_Entree> _autorisees(List<_Entree> entrees) => [
+        for (final e in entrees)
+          if (destinationAutorisee(_role, e.destination)) e,
+      ];
+
   List<_Entree> get _filtrees {
-    final toutes = [..._entreesMonEspace, ..._entreesQuotidien, ..._entreesBas];
+    final toutes = _autorisees(
+        [..._entreesMonEspace, ..._entreesQuotidien, ..._entreesBas]);
     final q = _recherche.trim().toLowerCase();
     if (q.isEmpty) return toutes;
     return toutes.where((e) => tr(e.titre).toLowerCase().contains(q)).toList();
@@ -151,11 +165,14 @@ class _TiroirNouveauState extends State<TiroirNouveau> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-          _CarteMembre(
-            membre: widget.membre,
-            onTap: () => _aller(DestinationNouvelle.carte),
-            etatCarte: widget.etatCarte,
-          ),
+          // Lot C : pas de carte de membre pour un visiteur,
+          // il n'en a pas. L'invitation vit sur l'accueil.
+          if (!_role.estVisiteur)
+            _CarteMembre(
+              membre: widget.membre,
+              onTap: () => _aller(DestinationNouvelle.carte),
+              etatCarte: widget.etatCarte,
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
             child: TextField(
@@ -177,12 +194,19 @@ class _TiroirNouveauState extends State<TiroirNouveau> {
           if (rechercheActive)
             ...filtrees.map((e) => _TuileEntree(e, onTap: () => _aller(e.destination)))
           else ...[
-            _TitreGroupe(tr('Mon espace')),
-            ..._entreesMonEspace.map((e) => _TuileEntree(e, onTap: () => _aller(e.destination))),
-            _TitreGroupe(tr('Au quotidien')),
-            ..._entreesQuotidien.map((e) => _TuileEntree(e, onTap: () => _aller(e.destination))),
+            if (_autorisees(_entreesMonEspace).isNotEmpty) ...[
+              _TitreGroupe(tr('Mon espace')),
+              ..._autorisees(_entreesMonEspace)
+                  .map((e) => _TuileEntree(e, onTap: () => _aller(e.destination))),
+            ],
+            if (_autorisees(_entreesQuotidien).isNotEmpty) ...[
+              _TitreGroupe(tr('Au quotidien')),
+              ..._autorisees(_entreesQuotidien)
+                  .map((e) => _TuileEntree(e, onTap: () => _aller(e.destination))),
+            ],
             const Divider(height: 1),
-            ..._entreesBas.map((e) => _TuileEntree(e, onTap: () => _aller(e.destination))),
+            ..._autorisees(_entreesBas)
+                .map((e) => _TuileEntree(e, onTap: () => _aller(e.destination))),
           ],
           const Divider(height: 1),
           ListTile(

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../i18n.dart';
 import 'modeles_profil.dart';
 import 'modeles_t18.dart';
+import 'page_cellules.dart';
 import 'palette.dart';
 import 'service_t18.dart';
 
@@ -213,7 +214,9 @@ class _PageEtablissementsState extends State<PageEtablissements> {
               for (final e in etablissements)
                 _LigneEtablissement(
                   nom: e.nom,
-                  sousTitre: e.compteurs,
+                  sousTitre: e.lieuAdresse.isEmpty
+                      ? e.compteurs
+                      : '${e.lieuAdresse} · ${e.compteurs}',
                   estMien: e.estMien,
                   onTap: () => _ouvrir(e),
                   onRenommer: () => _renommer(e),
@@ -225,6 +228,8 @@ class _PageEtablissementsState extends State<PageEtablissements> {
               ),
             ],
           ),
+          const SizedBox(height: 14),
+          SectionMaCellule(etablissements: widget.service.etablissements),
         ],
       ],
     );
@@ -232,14 +237,14 @@ class _PageEtablissementsState extends State<PageEtablissements> {
     return _themeBoutonsLot(
       context,
       Scaffold(
-        backgroundColor: PaletteNouvelle.papier,
+        backgroundColor: CouleursTheme.fond(context),
         appBar: AppBar(
           title: Text(
             tr('Nos établissements'),
-            style: const TextStyle(color: PaletteNouvelle.bleuNuit),
+            style: TextStyle(color: CouleursTheme.encre(context)),
           ),
-          backgroundColor: Colors.white,
-          foregroundColor: PaletteNouvelle.bleuNuit,
+          backgroundColor: CouleursTheme.fond(context),
+          foregroundColor: CouleursTheme.encre(context),
         ),
         body: contenu,
       ),
@@ -520,7 +525,7 @@ class _PageFicheEtablissementState extends State<PageFicheEtablissement> {
     return _themeBoutonsLot(
       context,
       Scaffold(
-        backgroundColor: PaletteNouvelle.papier,
+        backgroundColor: CouleursTheme.fond(context),
         appBar: AppBar(
           title: Text(
             widget.etablissement.nom,
@@ -528,10 +533,10 @@ class _PageFicheEtablissementState extends State<PageFicheEtablissement> {
             // ellipsis dans le titre de la fiche.
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: PaletteNouvelle.bleuNuit),
+            style: TextStyle(color: CouleursTheme.encre(context)),
           ),
-          backgroundColor: Colors.white,
-          foregroundColor: PaletteNouvelle.bleuNuit,
+          backgroundColor: CouleursTheme.fond(context),
+          foregroundColor: CouleursTheme.encre(context),
         ),
         body: !_charge
             ? const Center(child: CircularProgressIndicator())
@@ -539,6 +544,19 @@ class _PageFicheEtablissementState extends State<PageFicheEtablissement> {
                 padding: EdgeInsets.fromLTRB(
                     20, 20, 20, 32 + MediaQuery.paddingOf(context).bottom),
                 children: [
+                  if (widget.etablissement.lieuAdresse.isNotEmpty ||
+                      widget.etablissement.joursHeuresPriere.isNotEmpty) ...[
+                    _TitreSectionFiche(tr('Cellule de prière')),
+                    const SizedBox(height: 10),
+                    _LigneFiche(
+                      titre: widget.etablissement.lieuAdresse.isEmpty
+                          ? widget.etablissement.nom
+                          : widget.etablissement.lieuAdresse,
+                      sousTitre: formaterJoursHeuresPriere(
+                          widget.etablissement.joursHeuresPriere),
+                    ),
+                    const SizedBox(height: 24),
+                  ],
                   _TitreSectionFiche(tr('Actualités')),
                   const SizedBox(height: 10),
                   if (fiche != null && fiche.actualites.isNotEmpty)

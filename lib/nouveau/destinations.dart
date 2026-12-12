@@ -30,12 +30,16 @@ enum DestinationNouvelle {
   bureau('Le Bureau'),
   cotisations('Cotisations'),
   paroleVivante('Parole vivante'),
+  mediaChretien('Média Chrétien'),
   elections('Élections'),
   camps('Camps'),
   competitions('Jeux & Compétitions'),
   donEntraide('Don et entraide'),
   demarche('Démarche administrative'),
-  resultatsScolaires('Mes résultats scolaires');
+  resultatsScolaires('Mes résultats scolaires'),
+  // Lot D, 11 déc. 2026 : scan de carte hors ligne, rôle
+  // accueil seulement, entrée dans Plus pour ce rôle.
+  scanAccueil('Scan accueil');
 
   const DestinationNouvelle(this.titre);
   final String titre;

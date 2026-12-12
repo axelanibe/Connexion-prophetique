@@ -205,10 +205,18 @@ class ServiceProfilReel implements ServiceProfil {
     }
     final etabChoisi =
         modifs.etablissement == 'Autre' ? '' : modifs.etablissement.trim();
+    var demandeTransfert = false;
     if (etabChoisi != m.etab) {
-      final ok = await _api.updateMonEtablissement(
+      // Lot E : le serveur crée une demande de transfert,
+      // la cellule affichée ne change pas avant validation
+      // du Bureau national.
+      final reponse = await _api.demanderChangementEtablissement(
           modifs.etablissement == 'Autre' ? null : etabChoisi);
-      if (!ok) reussi = false;
+      if (reponse == null) {
+        reussi = false;
+      } else {
+        demandeTransfert = reponse['demande_transfert'] == true;
+      }
     }
     final naissanceChange =
         (modifs.dateNaissance == null) != (m.dateNaissance == null) ||
@@ -263,7 +271,8 @@ class ServiceProfilReel implements ServiceProfil {
         reussi = false;
       }
     }
-    if (etabChoisi != m.etab) _membre = _avec(etab: etabChoisi);
+    // Lot E : sans validation du Bureau, la cellule du
+    // membre affiché reste l'actuelle.
     if (modifs.fonction != m.fonction) {
       _membre = _avec(fonction: modifs.fonction);
     }
@@ -280,6 +289,7 @@ class ServiceProfilReel implements ServiceProfil {
     return EnregistrementProfil(
       reussi: reussi,
       gardeLocalSeulement: gardeLocal,
+      demandeTransfert: demandeTransfert,
     );
   }
 

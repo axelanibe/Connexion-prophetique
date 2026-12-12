@@ -282,6 +282,9 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
       setState(() {});
       if (!resultat.reussi) {
         _dire(tr('Certains champs n’ont pas pu être envoyés au serveur.'));
+      } else if (resultat.demandeTransfert) {
+        _dire(tr(
+            'Informations mises à jour. Demande de transfert de cellule envoyée au Bureau national.'));
       } else if (resultat.gardeLocalSeulement) {
         _dire(tr(
             'Informations mises à jour. Nom ou ville gardés sur cet appareil seulement.'));

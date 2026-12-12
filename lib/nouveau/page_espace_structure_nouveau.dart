@@ -17,6 +17,7 @@ import 'modeles_compta.dart';
 import 'modeles_t18.dart';
 import 'modeles_t9.dart';
 import 'page_espace_admin.dart';
+import 'page_cellules.dart';
 import 'page_etablissements.dart';
 import 'palette.dart';
 import 'service_compta.dart';
@@ -24,17 +25,27 @@ import 'service_t14.dart';
 import 'service_t18.dart';
 import 'service_t9.dart';
 
-/// Palette de l'Espace structure, gardée telle quelle,
-/// distincte du reste de l'application.
+/// Palette de l'Espace structure, alignée sur
+/// l'application, lot F, 11 déc. 2026, maquette
+/// espace-structure-quiz-affiche-camp validée. Règle
+/// 60-30-10 : blanc pur en clair, bleu nuit en sombre,
+/// cartes bordées neutres, or en accent seulement.
 abstract final class PaletteEspaceStructure {
-  static const bleuNuit = Color(0xFF0B192C);
-  static const bronze = Color(0xFF755A14);
-  static const or = Color(0xFFE2C044);
-  static const creme = Color(0xFFFAF5E6);
-  static const fond = Color(0xFFFFFFFF);
-  static const ligne = Color(0xFFE2E8F0);
-  static const encre = Color(0xFF1E293B);
-  static const doux = Color(0xFF64748B);
+  static const bleuNuit = PaletteNouvelle.bleuNuit;
+  static const bronze = PaletteNouvelle.orFonce;
+  static const or = PaletteNouvelle.or;
+  static const creme = PaletteNouvelle.grisBleu;
+  static const fond = PaletteNouvelle.papier;
+  static const ligne = Color(0xFFDCE2E9);
+  static const encre = PaletteNouvelle.bleuNuit;
+  static const doux = Color(0xFF54626F);
+
+  /// Fond de l'écran interne : blanc pur en clair, bleu
+  /// nuit en sombre.
+  static Color fondEcran(BuildContext context) =>
+      CouleursTheme.estSombre(context)
+          ? PaletteNouvelle.bleuNuit
+          : PaletteNouvelle.papier;
 }
 
 /// Origines de la ventilation des entrées.
@@ -401,18 +412,18 @@ class _PageEspaceStructureNouveauState
                       children: [
                         Text(
                           membre.nom,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: PaletteEspaceStructure.bleuNuit,
+                            color: CouleursTheme.encre(context),
                           ),
                         ),
                         if (membre.fonction.trim().isNotEmpty)
                           Text(
                             membre.fonction.trim().toUpperCase(),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: PaletteEspaceStructure.doux,
+                              color: CouleursTheme.doux(context),
                             ),
                           ),
                       ],
@@ -435,9 +446,9 @@ class _PageEspaceStructureNouveauState
                 const SizedBox(height: 4),
                 Text(
                   contact,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    color: PaletteEspaceStructure.bleuNuit,
+                    color: CouleursTheme.encre(context),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -471,9 +482,9 @@ class _PageEspaceStructureNouveauState
                 const SizedBox(height: 4),
                 Text(
                   formaterMoyenne(moyenneT2),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    color: PaletteEspaceStructure.bleuNuit,
+                    color: CouleursTheme.encre(context),
                   ),
                 ),
               ],
@@ -1463,7 +1474,11 @@ class _PageEspaceStructureNouveauState
         ],
       );
     }
-    if (!widget.poussee) return contenu;
+    final contenuFond = ColoredBox(
+      color: PaletteEspaceStructure.fondEcran(context),
+      child: contenu,
+    );
+    if (!widget.poussee) return contenuFond;
     // Un seul retour : la flèche de l'en-tête. Quand un
     // bureau est ouvert, elle referme le détail au lieu de
     // quitter la page. Même chose pour le retour système.
@@ -1475,16 +1490,16 @@ class _PageEspaceStructureNouveauState
         }
       },
       child: Scaffold(
-        backgroundColor: PaletteEspaceStructure.fond,
+        backgroundColor: PaletteEspaceStructure.fondEcran(context),
         appBar: AppBar(
           title: Text(
             tr('Espace structure'),
-            style: const TextStyle(color: PaletteEspaceStructure.bleuNuit),
+            style: TextStyle(color: CouleursTheme.encre(context)),
           ),
-          backgroundColor: Colors.white,
-          foregroundColor: PaletteEspaceStructure.bleuNuit,
+          backgroundColor: PaletteEspaceStructure.fondEcran(context),
+          foregroundColor: CouleursTheme.encre(context),
         ),
-        body: contenu,
+        body: contenuFond,
       ),
     );
   }
@@ -1516,6 +1531,8 @@ class _PageEspaceStructureNouveauState
       if (api.role == 'admin_general') ...[
         const SizedBox(height: 12),
         const CarteFondBlancAdmin(),
+        const SizedBox(height: 12),
+        const DemandesCellulesBureau(),
       ],
       const SizedBox(height: 12),
       Row(
@@ -1539,8 +1556,8 @@ class _PageEspaceStructureNouveauState
               backgroundColor: PaletteNouvelle.or,
               foregroundColor: PaletteNouvelle.bleuNuit,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              textStyle: const TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w700),
+              textStyle:
+                  const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(999),
               ),
@@ -3005,6 +3022,7 @@ class _CarteSolde extends StatelessWidget {
       decoration: BoxDecoration(
         color: PaletteEspaceStructure.bleuNuit,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: CouleursTheme.ligne(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

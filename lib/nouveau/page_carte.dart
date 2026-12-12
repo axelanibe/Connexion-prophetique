@@ -15,13 +15,24 @@
 // statut_adhesion : verrouillée, en attente de validation,
 // validée. Les onglets segmentés montrent l'état réel venu
 // du serveur, ils ne le changent pas.
+import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:image/image.dart' as img;
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../api.dart';
 import '../app_models.dart';
+import '../gallery_save.dart';
+import '../print_doc.dart';
+import '../telechargement_image.dart';
 import 'avatar_membre.dart';
 import 'modeles_t15.dart';
 import 'palette.dart';
@@ -33,6 +44,168 @@ import '../i18n.dart';
 /// publique en lecture seule, sans connexion.
 String adresseVerificationCarte(String matricule) =>
     'https://connexionprophetique.com/verify/$matricule';
+
+/// QR de carte, lot D, 11 déc. 2026 : le QR signé par le
+/// serveur, Ed25519, vérifiable hors ligne par l'accueil,
+/// remplace l'adresse de vérification dès qu'il est chargé.
+/// Il est gardé sur l'appareil, avec son matricule, pour
+/// rester présentable sans connexion. Sans QR signé, premier
+/// lancement hors ligne ou serveur ancien, l'adresse
+/// publique de vérification reste encodée, comme avant.
+class QrCarteSigne extends StatefulWidget {
+  const QrCarteSigne({super.key, required this.matricule, required this.taille});
+  final String matricule;
+  final double taille;
+
+  @override
+  State<QrCarteSigne> createState() => _QrCarteSigneState();
+}
+
+class _QrCarteSigneState extends State<QrCarteSigne> {
+  String? _qrSigne;
+
+  @override
+  void initState() {
+    super.initState();
+    _charger();
+  }
+
+  Future<void> _charger() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final garde = prefs.getString('carte_qr_signe') ?? '';
+      final matriculeGarde = prefs.getString('carte_qr_matricule') ?? '';
+      if (garde.startsWith('CP1.') && matriculeGarde == widget.matricule) {
+        if (mounted) setState(() => _qrSigne = garde);
+      }
+      final frais = await api.fetchCarteQr();
+      if (frais != null && frais.startsWith('CP1.')) {
+        await prefs.setString('carte_qr_signe', frais);
+        await prefs.setString('carte_qr_matricule', widget.matricule);
+        if (mounted) setState(() => _qrSigne = frais);
+      }
+    } catch (_) {
+      // Repli adresse publique, déjà affichée.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final data = _qrSigne ?? adresseVerificationCarte(widget.matricule);
+    return QrImageView(
+      data: data,
+      size: widget.taille,
+      semanticsLabel: data,
+    );
+  }
+}
+
+/// Jours avant expiration, négatif quand elle est passée.
+int joursAvantExpirationCarte(Member membre, {DateTime? maintenant}) {
+  final jour = maintenant ?? DateTime.now();
+  final debut = DateTime(jour.year, jour.month, jour.day);
+  final fin = DateTime(
+      membre.validUntil.year, membre.validUntil.month, membre.validUntil.day);
+  return fin.difference(debut).inDays;
+}
+
+/// Rappel doux d'expiration, 60 jours avant, jamais de blocage.
+bool rappelExpirationCarte(Member membre, {DateTime? maintenant}) =>
+    joursAvantExpirationCarte(membre, maintenant: maintenant) <= 60;
+
+/// PDF une page depuis le PNG recto et verso. Le JPEG est
+/// intégré tel quel, aucun service externe. Nom entier sur
+/// une ligne dans l'image, comme sur la carte.
+Uint8List? pdfDepuisPngCarte(Uint8List png) {
+  final image = img.decodePng(png);
+  if (image == null) return null;
+  final jpeg = img.encodeJpg(image, quality: 92);
+  const largeurPage = 842;
+  const hauteurPage = 595;
+  final contenu = 'q $largeurPage 0 0 $hauteurPage 0 0 cm /Im1 Do Q';
+  final objets = <List<int>>[];
+  void objet(String texte) => objets.add(utf8.encode(texte));
+  objet('<< /Type /Catalog /Pages 2 0 R >>');
+  objet('<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  objet(
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 $largeurPage $hauteurPage] /Resources << /XObject << /Im1 4 0 R >> >> /Contents 5 0 R >>');
+  objets.add([
+    ...utf8.encode(
+        '<< /Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n'),
+    ...jpeg,
+    ...utf8.encode('\nendstream'),
+  ]);
+  objet('<< /Length ${contenu.length} >>\nstream\n$contenu\nendstream');
+  final sortie = BytesBuilder();
+  sortie.add(utf8.encode('%PDF-1.4\n'));
+  final positions = <int>[];
+  for (var i = 0; i < objets.length; i++) {
+    positions.add(sortie.length);
+    sortie.add(utf8.encode('${i + 1} 0 obj\n'));
+    sortie.add(objets[i]);
+    sortie.add(utf8.encode('\nendobj\n'));
+  }
+  final xref = sortie.length;
+  sortie.add(utf8.encode('xref\n0 ${objets.length + 1}\n'));
+  sortie.add(utf8.encode('0000000000 65535 f \n'));
+  for (final position in positions) {
+    sortie
+        .add(utf8.encode('${position.toString().padLeft(10, '0')} 00000 n \n'));
+  }
+  sortie.add(utf8.encode(
+      'trailer\n<< /Size ${objets.length + 1} /Root 1 0 R >>\nstartxref\n$xref\n%%EOF'));
+  return sortie.toBytes();
+}
+
+/// PNG recto et verso côte à côte, rendu hors écran comme le
+/// badge de camp. Nom toujours une ligne, jamais coupé.
+Future<Uint8List?> exporterCartePng(
+  BuildContext context, {
+  required Member membre,
+  required EtatCarte etat,
+}) async {
+  final cle = GlobalKey();
+  final entree = OverlayEntry(
+    builder: (_) => Positioned(
+      left: -10000,
+      top: 0,
+      child: RepaintBoundary(
+        key: cle,
+        child: Material(
+          color: Colors.white,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 420,
+                child: CartePremium(membre: membre, etat: etat),
+              ),
+              const SizedBox(width: 24),
+              SizedBox(
+                width: 420,
+                child: CartePremium(membre: membre, etat: etat, verso: true),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+  Overlay.of(context, rootOverlay: true).insert(entree);
+  try {
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    await WidgetsBinding.instance.endOfFrame;
+    final limite =
+        cle.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    final image = await limite?.toImage(pixelRatio: 2);
+    final octets = await image?.toByteData(format: ui.ImageByteFormat.png);
+    return octets?.buffer.asUint8List();
+  } catch (_) {
+    return null;
+  } finally {
+    entree.remove();
+  }
+}
 
 /// Valeur d'un champ, ou des points quand le profil ne
 /// le renseigne pas : rien n'est jamais inventé.
@@ -277,6 +450,7 @@ class _ChampIso extends StatelessWidget {
     this.couleurValeur = Colors.white,
     this.tailleValeur = 13,
     this.poidsValeur = FontWeight.w700,
+    this.onTap,
   });
   final String libelle;
   final String valeur;
@@ -284,10 +458,11 @@ class _ChampIso extends StatelessWidget {
   final Color couleurValeur;
   final double tailleValeur;
   final FontWeight poidsValeur;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final champ = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
@@ -319,6 +494,12 @@ class _ChampIso extends StatelessWidget {
           ),
         ),
       ],
+    );
+    if (onTap == null) return champ;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: champ,
     );
   }
 }
@@ -450,6 +631,7 @@ class CartePremium extends StatefulWidget {
     this.verso = false,
     this.onTap,
     this.onOuvrirProfil,
+    this.onCopierMatricule,
     this.etat = EtatCarte.validee,
   });
   final Member membre;
@@ -461,6 +643,9 @@ class CartePremium extends StatefulWidget {
   /// maquette du 8 déc. 2026. Null : la pastille
   /// Non renseigné ne s'affiche pas comme cliquable.
   final VoidCallback? onOuvrirProfil;
+
+  /// Copie du matricule au toucher, sans retourner la carte.
+  final VoidCallback? onCopierMatricule;
 
   /// État de la carte, pour la pastille de cotisation du
   /// recto : validée montre Cotisation à jour, en attente
@@ -548,11 +733,13 @@ class _CartePremiumState extends State<CartePremium>
                           child: _VersoCarte(
                             membre: widget.membre,
                             onOuvrirProfil: widget.onOuvrirProfil,
+                            onCopierMatricule: widget.onCopierMatricule,
                           ),
                         )
                       : _RectoCarte(
                           membre: widget.membre,
                           etat: widget.etat,
+                          onCopierMatricule: widget.onCopierMatricule,
                         ),
                 );
               },
@@ -573,9 +760,11 @@ class _CartePremiumState extends State<CartePremium>
 /// suit la décision du 9 déc. 2026, police par défaut, or,
 /// gras 800, sans espacement, à la taille de la maquette.
 class _RectoCarte extends StatelessWidget {
-  const _RectoCarte({required this.membre, required this.etat});
+  const _RectoCarte(
+      {required this.membre, required this.etat, this.onCopierMatricule});
   final Member membre;
   final EtatCarte etat;
+  final VoidCallback? onCopierMatricule;
 
   @override
   Widget build(BuildContext context) {
@@ -796,20 +985,21 @@ class _RectoCarte extends StatelessWidget {
                                         CrossAxisAlignment.start,
                                     children: [
                                       _ChampIso(
-                                        libelle: '1. ${tr('N° membre')}',
+                                        libelle: '1. ${tr('Nom complet')}',
+                                        valeur: _valeurOuPoints(m.name),
+                                        echelle: e,
+                                        tailleValeur: 17,
+                                        poidsValeur: FontWeight.w800,
+                                      ),
+                                      SizedBox(height: 5 * e),
+                                      _ChampIso(
+                                        libelle: '2. ${tr('N° membre')}',
                                         valeur: _valeurOuPoints(m.matricule),
                                         echelle: e,
                                         couleurValeur: PaletteNouvelle.or,
                                         tailleValeur: 15,
                                         poidsValeur: FontWeight.w800,
-                                      ),
-                                      SizedBox(height: 5 * e),
-                                      _ChampIso(
-                                        libelle: '2. ${tr('Nom complet')}',
-                                        valeur: _valeurOuPoints(m.name),
-                                        echelle: e,
-                                        tailleValeur: 16,
-                                        poidsValeur: FontWeight.w800,
+                                        onTap: onCopierMatricule,
                                       ),
                                       SizedBox(height: 5 * e),
                                       _ChampIso(
@@ -842,10 +1032,9 @@ class _RectoCarte extends StatelessWidget {
                                       ),
                                       child: adresse.isEmpty
                                           ? const Center(child: Text('...'))
-                                          : QrImageView(
-                                              data: adresse,
-                                              size: 52 * e,
-                                              semanticsLabel: adresse,
+                                          : QrCarteSigne(
+                                              matricule: m.matricule,
+                                              taille: 52 * e,
                                             ),
                                     ),
                                   ],
@@ -951,8 +1140,10 @@ class _RectoCarte extends StatelessWidget {
 /// avec une pastille cliquable vers Mon profil quand elle
 /// est branchée. La ligne Accès tient sur une seule ligne.
 class _VersoCarte extends StatelessWidget {
-  const _VersoCarte({required this.membre, this.onOuvrirProfil});
+  const _VersoCarte(
+      {required this.membre, this.onOuvrirProfil, this.onCopierMatricule});
   final Member membre;
+  final VoidCallback? onCopierMatricule;
 
   /// Ouvre Mon profil, pour compléter le groupe sanguin
   /// depuis la pastille Non renseigné, maquette du
@@ -1247,35 +1438,40 @@ class _VersoCarte extends StatelessWidget {
                         ),
                         child: Row(
                           children: [
-                            Flexible(
+                            Expanded(
+                              flex: 3,
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerLeft,
                                 child: Text(
-                                  _valeurOuPoints(m.matricule),
+                                  _valeurOuPoints(m.name),
                                   maxLines: 1,
-                                  // Police de l'ancienne carte :
-                                  // police par défaut, or, gras 800.
                                   style: TextStyle(
-                                    color: PaletteNouvelle.or,
+                                    fontFamily: 'Plus Jakarta Sans',
+                                    color: Colors.white,
                                     fontSize: 13 * e,
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),
                               ),
                             ),
-                            const Spacer(),
-                            Flexible(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerRight,
-                                child: Text(
-                                  tr('Touchez pour le recto ↺'),
-                                  style: TextStyle(
-                                    fontFamily: 'Plus Jakarta Sans',
-                                    color: const Color(0xFFCBD5E1),
-                                    fontSize: 11 * e,
-                                    fontWeight: FontWeight.w500,
+                            SizedBox(width: 10 * e),
+                            Expanded(
+                              flex: 2,
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: onCopierMatricule,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerRight,
+                                  child: Text(
+                                    _valeurOuPoints(m.matricule),
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      color: PaletteNouvelle.or,
+                                      fontSize: 13 * e,
+                                      fontWeight: FontWeight.w800,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1458,6 +1654,111 @@ class _BoutonOr extends StatelessWidget {
   }
 }
 
+/// Présenter ma carte, plein écran blanc, QR grand pour
+/// l'accueil. Le QR encode l'adresse de vérification et se
+/// présente sans connexion. La luminosité du téléphone reste
+/// réglée par le membre, aucun réglage forcé sans permission.
+class PagePresentationCarte extends StatelessWidget {
+  const PagePresentationCarte({
+    super.key,
+    required this.membre,
+    required this.etat,
+  });
+  final Member membre;
+  final EtatCarte etat;
+
+  @override
+  Widget build(BuildContext context) {
+    final adresse = membre.matricule.trim().isEmpty
+        ? ''
+        : adresseVerificationCarte(membre.matricule);
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      tr('Présenter ma carte'),
+                      style: const TextStyle(
+                        color: PaletteNouvelle.bleuNuit,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close,
+                        color: PaletteNouvelle.bleuNuit),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  _valeurOuPoints(membre.name),
+                  maxLines: 1,
+                  style: const TextStyle(
+                    color: PaletteNouvelle.bleuNuit,
+                    fontSize: 28,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  _valeurOuPoints(membre.matricule),
+                  maxLines: 1,
+                  style: const TextStyle(
+                    color: PaletteNouvelle.orFonce,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Center(child: PastilleEtatCarte(etat: etat)),
+              const SizedBox(height: 24),
+              Center(
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: PaletteNouvelle.or, width: 2),
+                  ),
+                  child: adresse.isEmpty
+                      ? const Text('...')
+                      : QrCarteSigne(
+                          matricule: membre.matricule,
+                          taille: 260,
+                        ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                tr('Vérification hors ligne : présentez ce QR même sans connexion. Augmentez la luminosité si le QR se scanne mal.'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Color(0xFF54626F), fontSize: 13),
+              ),
+              const SizedBox(height: 24),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class PageCarteNouvelle extends StatefulWidget {
   const PageCarteNouvelle({
     super.key,
@@ -1523,6 +1824,166 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
     }
   }
 
+  Future<void> _presenter(Member m, EtatCarte etat) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PagePresentationCarte(membre: m, etat: etat),
+      ),
+    );
+  }
+
+  Future<void> _exporter(Member m, EtatCarte etat, String format) async {
+    final png = await exporterCartePng(context, membre: m, etat: etat);
+    if (!mounted) return;
+    if (png == null || png.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Export de la carte impossible.'))),
+      );
+      return;
+    }
+    final base =
+        'carte-membre-${m.matricule.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-')}';
+    try {
+      if (format == 'pdf') {
+        final pdf = pdfDepuisPngCarte(png);
+        if (pdf == null) throw StateError('pdf');
+        await downloadBytesFile('$base.pdf', pdf, 'application/pdf');
+      } else if (format == 'partage') {
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [
+              XFile.fromData(png, name: '$base.png', mimeType: 'image/png')
+            ],
+            text: '${tr('Carte de membre')} ${m.matricule}',
+          ),
+        );
+        return;
+      } else if (!await saveToGallery(png, base)) {
+        await telechargerImage(png, '$base.png', 'image/png');
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('Carte exportée.'))),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('Export de la carte impossible.'))),
+        );
+      }
+    }
+  }
+
+  Widget _actionsCarte(Member m, EtatCarte etat) {
+    final actions = <(IconData, String, VoidCallback?)>[
+      (Icons.qr_code_2, tr('Présenter ma carte'), () => _presenter(m, etat)),
+      (
+        Icons.image_outlined,
+        tr('Télécharger PNG'),
+        () => _exporter(m, etat, 'png')
+      ),
+      (
+        Icons.picture_as_pdf_outlined,
+        tr('Télécharger PDF'),
+        () => _exporter(m, etat, 'pdf')
+      ),
+      (
+        Icons.share_outlined,
+        tr('Partager'),
+        () => _exporter(m, etat, 'partage')
+      ),
+      (
+        Icons.receipt_long_outlined,
+        tr('Reçus et historique'),
+        widget.onVoirPaiements
+      ),
+      (Icons.account_balance_wallet_outlined, tr('Wallet'), null),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          childAspectRatio: 3.4,
+          children: [
+            for (final action in actions)
+              OutlinedButton.icon(
+                onPressed: action.$3,
+                icon: Icon(action.$1, size: 18),
+                label: Text(
+                  action.$2,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          tr('Apple Wallet et Google Wallet ne sont pas disponibles. Ils exigent un service signé payant. Le PNG et le PDF restent utilisables.'),
+          textAlign: TextAlign.center,
+          style: TextStyle(color: CouleursTheme.doux(context), fontSize: 11),
+        ),
+      ],
+    );
+  }
+
+  Widget _banniere(String texte, IconData icone) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: PaletteNouvelle.or.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: PaletteNouvelle.or),
+      ),
+      child: Row(
+        children: [
+          Icon(icone, color: CouleursTheme.orTexte(context)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              texte,
+              style:
+                  TextStyle(color: CouleursTheme.encre(context), fontSize: 12),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _aideCarte(Member m) {
+    return ExpansionTile(
+      title: Text(tr('Aide carte')),
+      children: [
+        ListTile(
+          leading: const Icon(Icons.phonelink_erase_outlined),
+          title: Text(tr('Carte perdue ou téléphone volé')),
+          subtitle: Text(tr(
+              'Prévenez la structure pour bloquer l’ancien QR. Votre matricule reste le même.')),
+        ),
+        ListTile(
+          leading: const Icon(Icons.photo_camera_outlined),
+          title: Text(tr('Changer ma photo')),
+          subtitle: Text(tr('La photo se change dans Mon profil.')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: widget.onOuvrirProfil,
+        ),
+        ListTile(
+          leading: const Icon(Icons.qr_code_scanner),
+          title: Text(tr('Le QR ne se scanne pas')),
+          subtitle: Text(tr(
+              'Ouvrez Présenter ma carte, augmentez la luminosité, ou donnez le matricule.')),
+        ),
+      ],
+    );
+  }
+
   Widget _boutonPrincipal(EtatCarte etat, Member m) {
     return switch (etat) {
       EtatCarte.verrouillee => _service.carteEnAttente
@@ -1585,11 +2046,29 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
           const SizedBox(height: 14),
           ControleSegmenteEtat(etat: etat),
           const SizedBox(height: 20),
+          if (etat == EtatCarte.enAttente) ...[
+            _banniere(
+              tr('Carte provisoire, en attente de validation par la structure.'),
+              Icons.hourglass_top,
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (rappelExpirationCarte(m)) ...[
+            _banniere(
+              joursAvantExpirationCarte(m) < 0
+                  ? tr(
+                      'Carte expirée. Renouvelez en un geste. Aucun blocage pour cotisation impayée.')
+                  : '${tr('Expiration proche')} : ${_moisAnnee(m.validUntil)}. ${tr('Renouvelez en un geste. Aucun blocage pour cotisation impayée.')}',
+              Icons.event_busy_outlined,
+            ),
+            const SizedBox(height: 12),
+          ],
           CartePremium(
             membre: m,
             verso: _verso,
             onTap: _basculerVerso,
             onOuvrirProfil: widget.onOuvrirProfil,
+            onCopierMatricule: () => _partagerIdentifiant(m.matricule),
             etat: etat,
           ),
           const SizedBox(height: 10),
@@ -1612,6 +2091,18 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
           ),
           const SizedBox(height: 16),
           _boutonPrincipal(etat, m),
+          if (rappelExpirationCarte(m) && etat != EtatCarte.verrouillee) ...[
+            const SizedBox(height: 10),
+            _BoutonOr(
+              label: tr('Renouveler ma carte'),
+              icone: Icons.autorenew,
+              onPressed: widget.onCreerCarte,
+            ),
+          ],
+          const SizedBox(height: 14),
+          _actionsCarte(m, etat),
+          const SizedBox(height: 8),
+          _aideCarte(m),
           const SizedBox(height: 12),
           Text(
             tr('Visuel seul, la carte ne se modifie pas ici. Pour changer vos informations, ouvrez Mon profil depuis l’en-tête.'),

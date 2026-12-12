@@ -84,9 +84,14 @@ class EnregistrementProfil {
   const EnregistrementProfil({
     required this.reussi,
     required this.gardeLocalSeulement,
+    this.demandeTransfert = false,
   });
   final bool reussi;
   final bool gardeLocalSeulement;
+
+  /// Lot E : le changement de cellule est une demande en
+  /// attente du Bureau national, pas un déplacement direct.
+  final bool demandeTransfert;
 }
 
 /// Membre venu de GET /moi, avec le nom local quand sa

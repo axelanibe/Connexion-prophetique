@@ -543,9 +543,9 @@ class _PageStructureState extends State<PageStructure> {
   }
 }
 
-/// Onglet visible de la page Structure, correctif global
-/// 27 nov. 2026 : l'onglet actif est marqué, bleu nuit plein,
-/// les autres sont blancs avec le texte bleu nuit.
+/// Onglet visible de la page Structure, lot F : actif or
+/// et bleu nuit en sombre, bleu nuit et blanc en clair,
+/// inactif carte bordée neutre du thème.
 class _OngletStructure extends StatelessWidget {
   const _OngletStructure({
     required this.libelle,
@@ -561,8 +561,17 @@ class _OngletStructure extends StatelessWidget {
     return FilledButton(
       onPressed: onTap,
       style: FilledButton.styleFrom(
-        backgroundColor: actif ? PaletteNouvelle.bleuNuit : Colors.white,
-        foregroundColor: actif ? Colors.white : PaletteNouvelle.bleuNuit,
+        backgroundColor: actif
+            ? (CouleursTheme.estSombre(context)
+                ? PaletteNouvelle.or
+                : PaletteNouvelle.bleuNuit)
+            : CouleursTheme.carte(context),
+        foregroundColor: actif
+            ? (CouleursTheme.estSombre(context)
+                ? PaletteNouvelle.bleuNuit
+                : Colors.white)
+            : CouleursTheme.encre(context),
+        side: BorderSide(color: CouleursTheme.ligne(context)),
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
@@ -1252,20 +1261,24 @@ class _PageEspaceStructureState extends State<PageEspaceStructure> {
         ],
       );
     }
-    if (!widget.poussee) return _themeBoutonsLot(context, contenu);
+    final fondEcran = CouleursTheme.estSombre(context)
+        ? PaletteNouvelle.bleuNuit
+        : PaletteNouvelle.papier;
+    final contenuFond = ColoredBox(color: fondEcran, child: contenu);
+    if (!widget.poussee) return _themeBoutonsLot(context, contenuFond);
     return _themeBoutonsLot(
       context,
       Scaffold(
-        backgroundColor: PaletteNouvelle.papier,
+        backgroundColor: fondEcran,
         appBar: AppBar(
           title: Text(
             tr('Espace structure'),
-            style: TextStyle(color: PaletteNouvelle.bleuNuit),
+            style: TextStyle(color: CouleursTheme.encre(context)),
           ),
-          backgroundColor: Colors.white,
-          foregroundColor: PaletteNouvelle.bleuNuit,
+          backgroundColor: fondEcran,
+          foregroundColor: CouleursTheme.encre(context),
         ),
-        body: contenu,
+        body: contenuFond,
       ),
     );
   }

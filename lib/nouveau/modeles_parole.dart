@@ -65,6 +65,7 @@ class AudioParoleVivante {
     this.lienAudio,
     this.publieLe,
     this.estLocal = false,
+    this.rubrique = 'parole_vivante',
     this.extensionFichier,
     this.tailleOctets,
   });
@@ -79,6 +80,7 @@ class AudioParoleVivante {
   final String? lienAudio;
   final DateTime? publieLe;
   final bool estLocal;
+  final String rubrique;
   final String? extensionFichier;
   final int? tailleOctets;
 
@@ -105,6 +107,7 @@ class AudioParoleVivante {
         lienAudio: lienAudio,
         publieLe: publieLe,
         estLocal: estLocal,
+        rubrique: rubrique,
         extensionFichier: extensionFichier,
         tailleOctets: tailleOctets,
       );
@@ -131,6 +134,7 @@ AudioParoleVivante audioDepuisServeur(Map<String, dynamic> ligne) {
         ? null
         : (ligne['lien_audio'] ?? '').toString(),
     publieLe: publieLe == null ? null : DateTime.tryParse(publieLe),
+    rubrique: (ligne['rubrique'] ?? 'parole_vivante').toString(),
   );
 }
 

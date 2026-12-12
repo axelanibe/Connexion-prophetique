@@ -574,6 +574,8 @@ class _CarteCamp extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               _ligneDatesLieu(activite),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(color: CouleursTheme.encreSecondaire(context), fontSize: 14),
             ),
             if (activite.tarifFcfa > 0) ...[
@@ -655,6 +657,8 @@ class _CarteRetraite extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               _ligneDatesLieu(activite),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: Colors.white70, fontSize: 14),
             ),
             if (activite.tarifFcfa > 0) ...[
@@ -991,6 +995,8 @@ class _DetailCampState extends State<_DetailCamp> {
         const SizedBox(height: 8),
         Text(
           _ligneDatesLieu(a),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(color: CouleursTheme.encreSecondaire(context), fontSize: 14),
         ),
         if (a.description.isNotEmpty) ...[
