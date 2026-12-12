@@ -1251,6 +1251,52 @@ class ApiClient {
     return const {};
   }
 
+  /// Direct automatique Média Chrétien, 11 déc. 2026 : état
+  /// détecté côté serveur avec cache, liens YouTube et
+  /// Facebook, prochain direct programmé, rediffusions.
+  Future<Map<String, dynamic>> fetchDirectsMedia() async {
+    final data = await _get('/media-chretien/directs');
+    if (data is Map<String, dynamic>) return data;
+    return const {};
+  }
+
+  /// Liens YouTube et Facebook de Média Chrétien, champs de
+  /// configuration serveur renseignés par défaut. Réservé à
+  /// l'administrateur général. Vide rétablit le défaut.
+  Future<Map<String, dynamic>> definirLiensMedia({
+    required String youtube,
+    required String facebook,
+  }) =>
+      _put('/admin/config', {
+        'media_youtube_url': youtube.trim(),
+        'media_facebook_url': facebook.trim(),
+      });
+
+  /// Chat du direct, lecture membres. La vue modération,
+  /// messages masqués compris, est réservée à la structure
+  /// côté serveur.
+  Future<Map<String, dynamic>> fetchMessagesDirectMedia({
+    bool moderation = false,
+  }) async {
+    final data = await _get(
+      '/media-chretien/directs/messages${moderation ? '?moderation=1' : ''}',
+    );
+    if (data is Map<String, dynamic>) return data;
+    return const {};
+  }
+
+  /// Envoi au chat du direct, membre connecté.
+  Future<Map<String, dynamic>> envoyerMessageDirectMedia(String texte) =>
+      _post('/media-chretien/directs/messages', {'texte': texte.trim()});
+
+  /// Masquer ou restaurer un message du chat, structure
+  /// seulement, route admin.
+  Future<Map<String, dynamic>> modererMessageDirectMedia(
+    String id,
+    bool masque,
+  ) =>
+      _patch('/admin/media-chretien/directs/messages/$id', {'masque': masque});
+
   /// Configuration design pilotée par le serveur, carte 47, 6 nov.
   /// 2026 : couleurs, titres d'accueil et ordre de la barre du bas.
   /// En cas d'erreur, on renvoie un objet vide : l'appelant garde
