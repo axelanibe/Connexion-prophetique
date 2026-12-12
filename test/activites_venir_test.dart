@@ -298,11 +298,12 @@ void main() {
       final image = tester.widget<Image>(find.byType(Image));
       expect(image.fit, BoxFit.contain);
       expect(image.height, isNotNull);
-      expect(image.height, lessThanOrEqualTo(320));
+      expect(image.height, greaterThan(320));
       final cadre = tester.getSize(
           find.byKey(const ValueKey('afficheActiviteCadre')));
-      expect(cadre.height, lessThanOrEqualTo(320));
-      expect(cadre.width, lessThan(390));
+      // Pleine largeur utile de la carte, ratio original.
+      expect(cadre.width, closeTo(364, 1));
+      expect(cadre.height, closeTo(364 * 1402 / 1122, 1));
       expect(find.text('Prochaine activité dans'), findsOneWidget);
       // Lot F : dates et lieu en une seule ligne.
       expect(find.textContaining('dim. 22 août – sam. 28 août'), findsWidgets);
@@ -343,7 +344,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('sans image, repli borné avec titre', (tester) async {
+    testWidgets('sans image, repli pleine largeur avec titre', (tester) async {
       tester.view.physicalSize = const Size(320, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -368,12 +369,13 @@ void main() {
       expect(find.textContaining('Bonoua'), findsWidgets);
       final cadre = tester.getSize(
           find.byKey(const ValueKey('afficheActiviteCadre')));
-      expect(cadre.height, lessThanOrEqualTo(320));
+      expect(cadre.width, closeTo(294, 1));
+      expect(cadre.height, closeTo(294 * 1402 / 1122, 1));
       expect(tester.takeException(), isNull);
     });
   });
 
-  group('Affiche bornée, repli et palette camp', () {
+  group('Affiche pleine largeur, repli et palette camp', () {
     Future<void> pomperCarte(
       WidgetTester tester, {
       required Brightness mode,
@@ -409,7 +411,7 @@ void main() {
 
     for (final mode in [Brightness.light, Brightness.dark]) {
       testWidgets(
-          'KAIROS 320 px, image en erreur, repli borné, $mode',
+          'KAIROS 320 px, image en erreur, repli pleine largeur, $mode',
           (tester) async {
         HttpOverrides.global = _HttpErreur();
         debugNetworkImageHttpClientProvider = () => _ClientHttpErreur();
@@ -429,8 +431,8 @@ void main() {
         expect(find.textContaining('Bonoua'), findsWidgets);
         final cadre = tester.getSize(
             find.byKey(const ValueKey('afficheActiviteCadre')));
-        expect(cadre.height, lessThanOrEqualTo(320));
-        expect(cadre.width, lessThanOrEqualTo(320));
+        expect(cadre.width, closeTo(294, 1));
+        expect(cadre.height, closeTo(294 * 1402 / 1122, 1));
         // Dates et lieu en une ligne, bouton or de 52 px.
         expect(find.textContaining('dim. 22 août'), findsWidgets);
         expect(tester.getSize(find.byType(FilledButton)).height, 52);
@@ -454,7 +456,8 @@ void main() {
         expect(find.text('KAIROS 2027'), findsWidgets);
         final cadre = tester.getSize(
             find.byKey(const ValueKey('afficheActiviteCadre')));
-        expect(cadre.height, lessThanOrEqualTo(320));
+        expect(cadre.width, closeTo(294, 1));
+        expect(cadre.height, closeTo(294 * 1402 / 1122, 1));
         debugNetworkImageHttpClientProvider = null;
         expect(tester.takeException(), isNull);
       });
