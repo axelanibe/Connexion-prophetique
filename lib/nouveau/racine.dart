@@ -67,7 +67,7 @@ import 'roles_acces.dart';
 import 'premiers_pas.dart';
 import 'page_profil.dart';
 import 'page_election_membre.dart';
-import 'page_competitions.dart';
+import 'page_jeux_bibliques.dart';
 import 'page_espace_admin.dart';
 import 'page_etablissements.dart';
 import 'page_espace_structure_nouveau.dart';
@@ -844,6 +844,8 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       totalQuiz: 1,
       reponseChoisie: _reponseChoisie,
       bonneReponse: _reponseChoisie == null ? null : question.correctIndex,
+      referenceVerset: question.verseReference,
+      explication: question.explanation,
       estDerniere: _indexQuestion + 1 >= quiz.questions.length,
       termine: _termine,
       scoreFinal: _score,
@@ -1197,11 +1199,10 @@ class _RacineNouvelleState extends State<RacineNouvelle>
         onReprendreCotisation: _payerCotisation,
       ),
       elections: PageElectionMembre(service: _serviceT18),
-      competitions: PageCompetitions(
+      competitions: PageJeuxBibliques(
         quizJour: _quizCourant,
         quizJourFait: _quizJourFait,
         onQuizJourTermine: _quizJourTermine,
-        activites: _activites,
       ),
       // Ancien accès Parole Vivante redirigé vers sa rubrique
       // dans Média Chrétien, sans section séparée.

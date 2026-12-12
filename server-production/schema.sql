@@ -693,3 +693,152 @@ CREATE TABLE IF NOT EXISTS paypal_commandes (
   statut text NOT NULL DEFAULT 'creee',
   cree_le timestamptz NOT NULL DEFAULT now()
 );
+
+-- Jeux bibliques, 11 déc. 2026 : banque de questions, duels,
+-- défi cellule, paliers, aides, progression. Mêmes définitions
+-- que les migrations de démarrage dans src/jeux_bibliques.js.
+CREATE TABLE IF NOT EXISTS jeux_questions (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    langue text NOT NULL CHECK (langue IN ('fr', 'en')),
+    theme text NOT NULL,
+    niveau text NOT NULL CHECK (niveau IN ('débutant', 'moyen', 'avancé')),
+    enonce text NOT NULL,
+    choix jsonb NOT NULL,
+    bonne_reponse int NOT NULL CHECK (bonne_reponse BETWEEN 0 AND 3),
+    reference text NOT NULL,
+    explication text NOT NULL DEFAULT '',
+    validee boolean NOT NULL DEFAULT false,
+    cree_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT uq_jeux_questions_langue_enonce UNIQUE (langue, enonce)
+  );
+CREATE INDEX IF NOT EXISTS ix_jeux_questions_filtre ON jeux_questions (langue, niveau, theme);
+CREATE TABLE IF NOT EXISTS jeux_duels (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    code text NOT NULL UNIQUE,
+    langue text NOT NULL CHECK (langue IN ('fr', 'en')),
+    statut text NOT NULL DEFAULT 'invite'
+      CHECK (statut IN ('invite', 'en_cours', 'termine', 'refuse', 'expire', 'abandonne')),
+    createur_id uuid NOT NULL REFERENCES membres(id) ON DELETE CASCADE,
+    adversaire_id uuid REFERENCES membres(id) ON DELETE CASCADE,
+    question_ids jsonb NOT NULL DEFAULT '[]'::jsonb,
+    ordre_createur jsonb NOT NULL DEFAULT '[]'::jsonb,
+    ordre_adversaire jsonb NOT NULL DEFAULT '[]'::jsonb,
+    score_createur int NOT NULL DEFAULT 0,
+    score_adversaire int NOT NULL DEFAULT 0,
+    temps_createur_ms bigint NOT NULL DEFAULT 0,
+    temps_adversaire_ms bigint NOT NULL DEFAULT 0,
+    termine_createur boolean NOT NULL DEFAULT false,
+    termine_adversaire boolean NOT NULL DEFAULT false,
+    gagnant_id uuid REFERENCES membres(id) ON DELETE SET NULL,
+    egalite boolean NOT NULL DEFAULT false,
+    abandon_par uuid REFERENCES membres(id) ON DELETE SET NULL,
+    expire_le timestamptz NOT NULL,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    termine_le timestamptz
+  );
+CREATE INDEX IF NOT EXISTS ix_jeux_duels_createur ON jeux_duels (createur_id, cree_le DESC);
+CREATE INDEX IF NOT EXISTS ix_jeux_duels_adversaire ON jeux_duels (adversaire_id, cree_le DESC);
+CREATE TABLE IF NOT EXISTS jeux_duel_reponses (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    duel_id uuid NOT NULL REFERENCES jeux_duels(id) ON DELETE CASCADE,
+    membre_id uuid NOT NULL REFERENCES membres(id) ON DELETE CASCADE,
+    question_id uuid NOT NULL REFERENCES jeux_questions(id) ON DELETE CASCADE,
+    choix int NOT NULL CHECK (choix BETWEEN 0 AND 3),
+    bonne boolean NOT NULL,
+    temps_ms int NOT NULL,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT uq_jeux_duel_reponse UNIQUE (duel_id, membre_id, question_id)
+  );
+CREATE TABLE IF NOT EXISTS jeux_blocages (
+    bloqueur_id uuid NOT NULL REFERENCES membres(id) ON DELETE CASCADE,
+    bloque_id uuid NOT NULL REFERENCES membres(id) ON DELETE CASCADE,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (bloqueur_id, bloque_id)
+  );
+CREATE TABLE IF NOT EXISTS jeux_signalements (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    signaleur_id uuid NOT NULL REFERENCES membres(id) ON DELETE CASCADE,
+    membre_id uuid NOT NULL REFERENCES membres(id) ON DELETE CASCADE,
+    motif text NOT NULL CHECK (motif IN ('triche', 'propos', 'harcelement', 'autre')),
+    cree_le timestamptz NOT NULL DEFAULT now()
+  );
+CREATE TABLE IF NOT EXISTS jeux_defis_cellule (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    etablissement_id uuid NOT NULL REFERENCES etablissements(id) ON DELETE CASCADE,
+    etablissement_adverse_id uuid NOT NULL REFERENCES etablissements(id) ON DELETE CASCADE,
+    langue text NOT NULL CHECK (langue IN ('fr', 'en')),
+    statut text NOT NULL DEFAULT 'invite'
+      CHECK (statut IN ('invite', 'en_cours', 'termine', 'refuse', 'expire')),
+    question_ids jsonb NOT NULL DEFAULT '[]'::jsonb,
+    cree_par uuid NOT NULL REFERENCES membres(id) ON DELETE CASCADE,
+    debut_le timestamptz NOT NULL DEFAULT now(),
+    fin_le timestamptz NOT NULL,
+    cree_le timestamptz NOT NULL DEFAULT now()
+  );
+CREATE TABLE IF NOT EXISTS jeux_defi_participations (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    defi_id uuid NOT NULL REFERENCES jeux_defis_cellule(id) ON DELETE CASCADE,
+    membre_id uuid NOT NULL REFERENCES membres(id) ON DELETE CASCADE,
+    etablissement_id uuid NOT NULL REFERENCES etablissements(id) ON DELETE CASCADE,
+    score int NOT NULL DEFAULT 0,
+    temps_ms bigint NOT NULL DEFAULT 0,
+    reponses jsonb NOT NULL DEFAULT '[]'::jsonb,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT uq_jeux_defi_participation UNIQUE (defi_id, membre_id)
+  );
+CREATE TABLE IF NOT EXISTS jeux_paliers (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    membre_id uuid NOT NULL REFERENCES membres(id) ON DELETE CASCADE,
+    langue text NOT NULL CHECK (langue IN ('fr', 'en')),
+    statut text NOT NULL DEFAULT 'en_cours'
+      CHECK (statut IN ('en_cours', 'termine', 'abandonne')),
+    question_ids jsonb NOT NULL DEFAULT '[]'::jsonb,
+    reussies int NOT NULL DEFAULT 0,
+    niveau_atteint int NOT NULL DEFAULT 0,
+    joker_cinquante_utilise boolean NOT NULL DEFAULT false,
+    joker_public_utilise boolean NOT NULL DEFAULT false,
+    joker_cellule_utilise boolean NOT NULL DEFAULT false,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    termine_le timestamptz
+  );
+CREATE INDEX IF NOT EXISTS ix_jeux_paliers_membre ON jeux_paliers (membre_id, cree_le DESC);
+CREATE TABLE IF NOT EXISTS jeux_palier_reponses (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    palier_id uuid NOT NULL REFERENCES jeux_paliers(id) ON DELETE CASCADE,
+    question_id uuid NOT NULL REFERENCES jeux_questions(id) ON DELETE CASCADE,
+    rang int NOT NULL,
+    choix int NOT NULL CHECK (choix BETWEEN 0 AND 3),
+    bonne boolean NOT NULL,
+    temps_ms int NOT NULL,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT uq_jeux_palier_reponse UNIQUE (palier_id, question_id)
+  );
+CREATE TABLE IF NOT EXISTS jeux_aides_cellule (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    palier_id uuid NOT NULL REFERENCES jeux_paliers(id) ON DELETE CASCADE,
+    demandeur_id uuid NOT NULL REFERENCES membres(id) ON DELETE CASCADE,
+    etablissement_id uuid REFERENCES etablissements(id) ON DELETE SET NULL,
+    question_id uuid NOT NULL REFERENCES jeux_questions(id) ON DELETE CASCADE,
+    statut text NOT NULL DEFAULT 'en_attente'
+      CHECK (statut IN ('en_attente', 'expire', 'termine')),
+    joker_rendu boolean NOT NULL DEFAULT false,
+    expire_le timestamptz NOT NULL,
+    cree_le timestamptz NOT NULL DEFAULT now()
+  );
+CREATE TABLE IF NOT EXISTS jeux_aide_reponses (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    aide_id uuid NOT NULL REFERENCES jeux_aides_cellule(id) ON DELETE CASCADE,
+    membre_id uuid NOT NULL REFERENCES membres(id) ON DELETE CASCADE,
+    choix int NOT NULL CHECK (choix BETWEEN 0 AND 3),
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT uq_jeux_aide_reponse UNIQUE (aide_id, membre_id)
+  );
+CREATE TABLE IF NOT EXISTS jeux_progression (
+    membre_id uuid PRIMARY KEY REFERENCES membres(id) ON DELETE CASCADE,
+    points int NOT NULL DEFAULT 0,
+    classement_opt_in boolean NOT NULL DEFAULT false,
+    serie_jours int NOT NULL DEFAULT 0,
+    derniere_activite date,
+    modifie_le timestamptz NOT NULL DEFAULT now()
+  );

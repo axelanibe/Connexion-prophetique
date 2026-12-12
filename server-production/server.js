@@ -106,6 +106,8 @@ import { MIGRATION_NOTES_BIBLE, MIGRATION_INDEX_NOTES_BIBLE } from './src/notes_
 import { schemaBibleSync, doitAppliquerSync, detailsAuditSync, assemblerExportDonnees, MIGRATION_PLAN_LECTURE, MIGRATION_DERNIER_CHAPITRE } from './src/sync_compte.js';
 import { MIGRATION_DICTIONNAIRE, MIGRATION_PERSONNAGES, semerDictionnaireSiVide } from './src/dictionnaire.js';
 import { MOTS_SEED, PERSONNAGES_SEED } from './src/dictionnaire_seed.js';
+import { registerJeuxBibliquesRoutes, MIGRATIONS_JEUX, semerQuestionsJeuxSiVide } from './src/jeux_bibliques.js';
+import { QUESTIONS_JEUX_SEED } from './src/jeux_questions_seed.js';
 // Appels audio et vidéo, 16 nov. 2026 : constantes et aides pures,
 // registre des sockets de signalisation.
 import {
@@ -1060,6 +1062,13 @@ registerCampQuestionnaireRoutes(app, { z, q, tx, membreG, adminG, httpError, aud
 // Dictionnaire et personnages bibliques, 9 déc. 2026, maquette
 // validée : lecture membre, écriture structure avec audit.
 registerDictionnaireRoutes(app, { z, q, pool, membreG, contenuG, httpError, audit });
+
+// Jeux bibliques, 11 déc. 2026 : banque, duels, défi cellule,
+// paliers, progression. Garde membreG, visiteur refusé.
+registerJeuxBibliquesRoutes(app, {
+  z, q, tx, membreG, contenuG, httpError, audit,
+  notifierMembre, notifierClocheSeule,
+});
 
 // Notes personnelles sur les versets, lot 5, 11 déc. 2026,
 // maquette validée : privées sur le compte, garde membreG,
@@ -19012,6 +19021,18 @@ try {
   await q(`CREATE INDEX IF NOT EXISTS ix_personnages_cree_le ON personnages_bibliques (cree_le)`);
   await semerDictionnaireSiVide(q, MOTS_SEED, PERSONNAGES_SEED);
 } catch (e) { app.log.warn({ err: e, migration: 'dictionnaire_mots et personnages_bibliques' }, 'Échec de migration — poursuite du démarrage'); }
+
+// Jeux bibliques, 11 déc. 2026 : tables jeux_*, migrations
+// idempotentes une par une, seed de la banque si table vide,
+// 172 questions reprises de lib/quiz_bank.dart.
+for (const migrationJeux of MIGRATIONS_JEUX) {
+  try {
+    await q(migrationJeux);
+  } catch (e) { app.log.warn({ err: e, migration: migrationJeux.slice(0, 60) }, 'Échec de migration — poursuite du démarrage'); }
+}
+try {
+  await semerQuestionsJeuxSiVide(q, QUESTIONS_JEUX_SEED);
+} catch (e) { app.log.warn({ err: e, migration: 'seed jeux_questions' }, 'Échec de migration — poursuite du démarrage'); }
 
 // Attestations, 2 nov. 2026, tranche 3 : une ligne par délivrance,
 // jamais de suppression, une erreur se corrige par une nouvelle

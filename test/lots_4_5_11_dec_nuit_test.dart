@@ -277,14 +277,21 @@ void main() {
       for (var i = 0; i < 3; i++) {
         final choix = find.byKey(
             ValueKey('choixQuiz-${i + 1}-${lecon.questions[i].bonneReponse}'));
-        await tester.scrollUntilVisible(choix, 200);
+        await tester.scrollUntilVisible(choix, 200,
+            scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);
+        await tester.ensureVisible(choix);
+        await tester.pumpAndSettle();
         await tester.tap(choix);
         await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+            find.byKey(ValueKey('retourQuiz-${i + 1}')), 200,
+            scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);
         expect(find.byKey(ValueKey('retourQuiz-${i + 1}')), findsOneWidget);
         expect(find.textContaining('Bonne réponse. Genèse 1:1'), findsWidgets);
       }
       await tester.scrollUntilVisible(
-          find.byKey(const ValueKey('scoreQuizCours')), 200);
+          find.byKey(const ValueKey('scoreQuizCours')), 200,
+          scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);
       expect(find.textContaining('3 / 3'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('validerLeconCours')));
       await tester.pumpAndSettle();
@@ -309,12 +316,16 @@ void main() {
         final mauvais = (lecon.questions[i].bonneReponse + 1) %
             lecon.questions[i].choix.length;
         final choix = find.byKey(ValueKey('choixQuiz-${i + 1}-$mauvais'));
-        await tester.scrollUntilVisible(choix, 200);
+        await tester.scrollUntilVisible(choix, 200,
+            scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);
+        await tester.ensureVisible(choix);
+        await tester.pumpAndSettle();
         await tester.tap(choix);
         await tester.pumpAndSettle();
       }
       await tester.scrollUntilVisible(
-          find.byKey(const ValueKey('recommencerQuizCours')), 200);
+          find.byKey(const ValueKey('recommencerQuizCours')), 200,
+          scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);
       expect(find.byKey(const ValueKey('validerLeconCours')), findsNothing);
       expect(service.validees, isEmpty);
     });

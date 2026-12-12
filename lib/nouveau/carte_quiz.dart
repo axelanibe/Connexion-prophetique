@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'palette.dart';
+import 'verset_exact_quiz.dart';
 import '../i18n.dart';
 
 /// Question de quiz de l'accueil, mêmes champs que l'ancien
@@ -28,6 +29,8 @@ class QuizAccueil {
     this.termine = false,
     this.scoreFinal = 0,
     this.totalFinal = 0,
+    this.referenceVerset = '',
+    this.explication = '',
   });
   final String personnage, question;
   final int indexQuestion, nombreQuestions, score;
@@ -37,6 +40,11 @@ class QuizAccueil {
   final bool estDerniere;
   final bool termine;
   final int scoreFinal, totalFinal;
+
+  /// Référence et explication de la question en cours, pour le
+  /// verset exact après la réponse. La racine les remplit
+  /// depuis QuizQuestion.verseReference et explanation.
+  final String referenceVerset, explication;
 }
 
 class CarteQuizAccueil extends StatefulWidget {
@@ -275,6 +283,13 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
                   ),
                   if (i < quiz.choix.length - 1) const SizedBox(height: 10),
                 ],
+                if (repondu && quiz.referenceVerset.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  VersetExactQuiz(
+                    reference: quiz.referenceVerset,
+                    explication: quiz.explication,
+                  ),
+                ],
                 if (repondu && widget.onQuestionSuivante != null) ...[
                   const SizedBox(height: 16),
                   SizedBox(
@@ -411,6 +426,7 @@ class _Choix extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         onTap: onTap,
         child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           decoration: BoxDecoration(
             color: fond,

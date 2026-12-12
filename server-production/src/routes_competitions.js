@@ -1,7 +1,6 @@
 import { creerAidesRoutesCompetition } from './competition_route_helpers.js';
 import { registerCompetitionCoreRoutes } from './routes_competitions_core.js';
 import { registerCompetitionQuizRoutes } from './routes_competitions_quiz.js';
-import { registerCompetitionFootballRoutes } from './routes_competitions_football.js';
 import { registerCompetitionMatchRoutes } from './routes_competitions_matchs.js';
 
 
@@ -9,6 +8,10 @@ import { registerCompetitionMatchRoutes } from './routes_competitions_matchs.js'
  * Routes API initiales de Jeux & Compétitions.
  * Les permissions et périmètres sont évalués par les nominations serveur.
  * L'homologation nationale reste réservée à l'administrateur général.
+ * Football retiré le 11 déc. 2026, décision Jeux bibliques :
+ * ses routes ne sont plus enregistrées et la discipline
+ * football est refusée à la création. Les anciennes données
+ * football restent lisibles par les routes du noyau.
  */
 export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, httpError, audit, exigerNomination }) {
   const idSchema = z.object({ id: z.string().uuid() });
@@ -21,7 +24,7 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     saison_id: z.string().uuid(),
     titre: z.string().trim().min(3).max(160),
     description: z.string().max(10000).optional(),
-    discipline: z.enum(['quiz_biblique', 'football', 'autre']),
+    discipline: z.enum(['quiz_biblique', 'autre']),
     mode_football: z.enum(['recreatif', 'competitif']).optional().nullable(),
     statut: z.enum(['brouillon', 'ouverte']).default('brouillon'),
     portee: z.enum(['structure', 'etablissement', 'activite']).default('structure'),
@@ -46,9 +49,9 @@ export function registerCompetitionRoutes(app, { z, q, tx, membreG, adminG, http
     exigerPerimetre,
   };
 
-  // Enregistrement explicite du noyau, du quiz, du football et des matchs.
+  // Enregistrement explicite du noyau, du quiz et des matchs.
+  // Football non enregistré depuis le 11 déc. 2026.
   registerCompetitionCoreRoutes(app, context);
   registerCompetitionQuizRoutes(app, context);
-  registerCompetitionFootballRoutes(app, context);
   registerCompetitionMatchRoutes(app, context);
 }

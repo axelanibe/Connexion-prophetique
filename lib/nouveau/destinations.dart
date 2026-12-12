@@ -33,7 +33,7 @@ enum DestinationNouvelle {
   mediaChretien('Média Chrétien'),
   elections('Élections'),
   camps('Camps'),
-  competitions('Jeux & Compétitions'),
+  competitions('Jeux bibliques'),
   donEntraide('Don et entraide'),
   demarche('Démarche administrative'),
   resultatsScolaires('Mes résultats scolaires'),

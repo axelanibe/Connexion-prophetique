@@ -286,10 +286,16 @@ void main() {
       await tester.pump();
       expect(find.text('Bonne réponse.'), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 1300));
+      expect(find.text('Question 1 sur 2'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Suivant'), 120);
+      await tester.tap(find.text('Suivant'));
+      await tester.pump();
       expect(find.text('Question 2 sur 2'), findsOneWidget);
       await tester.tap(find.text('B. David'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 1300));
+      await tester.scrollUntilVisible(find.text('Voir le résultat'), 120);
+      await tester.tap(find.text('Voir le résultat'));
+      await tester.pump();
       expect(find.text('2 / 2'), findsOneWidget);
       expect(find.text('Excellent !'), findsOneWidget);
       expect(find.text('Rejouer demain'), findsOneWidget);
@@ -334,7 +340,9 @@ void main() {
       await tester.tap(find.text('B. Aaron'));
       await tester.pump();
       expect(find.text('La bonne réponse est en vert.'), findsOneWidget);
-      await tester.pump(const Duration(milliseconds: 1300));
+      await tester.scrollUntilVisible(find.text('Voir le résultat'), 120);
+      await tester.tap(find.text('Voir le résultat'));
+      await tester.pump();
       expect(find.text('0 / 2'), findsOneWidget);
       expect(niveauFinal, 0);
     });
