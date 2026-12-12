@@ -594,6 +594,11 @@ class PushNotifications {
         final data = _data(message);
         // Filtre client en avant-plan, en plus du filtre serveur.
         if (!notifSettings.enabled(_categorie(data))) return;
+        // Heures calmes, lot 9, sauf un appel entrant.
+        if (data['type'] != 'appel_entrant' &&
+            notifSettings.dansHeuresCalmes(DateTime.now())) {
+          return;
+        }
         if (!_onForegroundController.isClosed) _onForegroundController.add(null);
         // Appel entrant, 16 nov. 2026 : la page d'accueil ouvre
         // l'écran d'appel entrant, en plus de la cloche.
@@ -706,6 +711,7 @@ class PushNotifications {
         'jeton': token,
         'plateforme': 'android',
         'categories': notifSettings.enabledCategories(),
+        ...notifSettings.heuresCalmesPayload(),
       });
       // C-2, 22 nov. 2026 : le jeton FCM vit dans le coffre du
       // système, plus en clair dans les préférences partagées.

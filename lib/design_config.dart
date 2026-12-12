@@ -196,3 +196,84 @@ List<int> designNavOrder() {
   }
   return indices;
 }
+
+/// Corps exact du contrôle admin fond blanc, lot 2 du
+/// 11 déc. 2026 : une seule clé, fond, en blanc pur. Aucune
+/// autre clé ne peut partir par ce contrôle, le serveur
+/// fusionne et garde les autres clés telles quelles.
+const Map<String, dynamic> fondBlancDesignPayload = {'fond': '#FFFFFF'};
+
+/// Clés connues de la configuration design, même liste que
+/// le serveur, design.js.
+const List<String> designKnownKeys = [
+  'bleuNuit',
+  'or',
+  'orFonce',
+  'fond',
+  'titreVieSpirituelle',
+  'titreExplorer',
+  'titreDecouvrir',
+  'titreRendezVous',
+  'titreActualites',
+  'ordreSections',
+];
+
+bool _valeurEgale(Object? a, Object? b) {
+  if (a is List && b is List) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!_valeurEgale(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  return a == b;
+}
+
+/// Résultat de la vérification après envoi du fond blanc :
+/// fond lu blanc pur, autres clés inchangées entre la
+/// lecture d'avant et celle d'après, ordre des sections
+/// avec temoignages et sans carte.
+class VerificationFondBlanc {
+  const VerificationFondBlanc({
+    required this.fondLu,
+    required this.fondBlanc,
+    required this.clesModifiees,
+    required this.ordreSections,
+    required this.ordreTemoignagesSansCarte,
+  });
+  final String fondLu;
+  final bool fondBlanc;
+
+  /// Clés connues autres que fond dont la valeur a changé
+  /// entre avant et après. Vide quand rien d'autre n'a bougé.
+  final List<String> clesModifiees;
+  final List<String> ordreSections;
+  final bool ordreTemoignagesSansCarte;
+
+  bool get autresInchangees => clesModifiees.isEmpty;
+  bool get ok => fondBlanc && autresInchangees && ordreTemoignagesSansCarte;
+}
+
+/// Vérification pure, testable sans serveur.
+VerificationFondBlanc verifierFondBlancDesign(
+  Map<String, dynamic> avant,
+  Map<String, dynamic> apres,
+) {
+  final fondLu = (apres['fond'] ?? '').toString();
+  final modifiees = <String>[
+    for (final cle in designKnownKeys)
+      if (cle != 'fond' && !_valeurEgale(avant[cle], apres[cle])) cle,
+  ];
+  final ordreBrut = apres['ordreSections'];
+  final ordre = ordreBrut is List
+      ? [for (final e in ordreBrut) e.toString()]
+      : const <String>[];
+  return VerificationFondBlanc(
+    fondLu: fondLu,
+    fondBlanc: fondLu.toUpperCase() == '#FFFFFF',
+    clesModifiees: modifiees,
+    ordreSections: ordre,
+    ordreTemoignagesSansCarte:
+        ordre.contains('temoignages') && !ordre.contains('carte'),
+  );
+}

@@ -443,6 +443,8 @@ class _CercleStory extends StatelessWidget {
                           )
                         : CachedNetworkImage(
                         imageUrl: story.url,
+                        memCacheWidth: 192,
+                        memCacheHeight: 192,
                         fit: BoxFit.cover,
                         placeholder: (_, __) => Container(color: _nuit),
                         errorWidget: (_, __, ___) => Container(
