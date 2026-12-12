@@ -361,25 +361,35 @@ class _CarteMembre extends StatelessWidget {
                     if (m != null &&
                         m.matricule.isNotEmpty &&
                         etat != EtatCarte.verrouillee)
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
-                        child: Container(
-                          padding: const EdgeInsets.all(2),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
                           color: Colors.white,
-                          child: QrImageView(
-                            data: m.matricule,
-                            size: 44,
-                            padding: EdgeInsets.zero,
-                          backgroundColor: Colors.white,
-                          eyeStyle: const QrEyeStyle(
-                            eyeShape: QrEyeShape.square,
-                            color: Colors.black,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color:
+                                PaletteNouvelle.or.withValues(alpha: 0.55),
+                            width: 0.75,
                           ),
-                          dataModuleStyle: const QrDataModuleStyle(
-                            dataModuleShape: QrDataModuleShape.square,
-                            color: Colors.black,
-                          ),
-                            gapless: true,
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: Padding(
+                            padding: const EdgeInsets.all(2),
+                            child: QrImageView(
+                              data: m.matricule,
+                              size: 44,
+                              padding: EdgeInsets.zero,
+                              backgroundColor: Colors.white,
+                              eyeStyle: const QrEyeStyle(
+                                eyeShape: QrEyeShape.square,
+                                color: Colors.black,
+                              ),
+                              dataModuleStyle: const QrDataModuleStyle(
+                                dataModuleShape: QrDataModuleShape.square,
+                                color: Colors.black,
+                              ),
+                              gapless: true,
+                            ),
                           ),
                         ),
                       ),
