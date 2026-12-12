@@ -88,14 +88,15 @@ void main() {
     await tester.pumpWidget(_hote(Brightness.light));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
-    expect(find.byKey(const ValueKey('afficheActiviteRepli')), findsOneWidget);
-    expect(_Client.urls.first, contains('affichage=2'));
+    expect(find.byKey(const ValueKey('afficheActiviteChargement')),
+        findsOneWidget);
+    expect(_Client.urls.first, contains('affichage=4'));
 
     await tester.pump(const Duration(milliseconds: 700));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(_Client.appels, 2);
-    expect(_Client.urls.last, contains('affichage=3'));
+    expect(_Client.urls.last, contains('affichage=5'));
     expect(find.byKey(const ValueKey('afficheActiviteRepli')), findsNothing);
     expect(tester.takeException(), isNull);
     debugNetworkImageHttpClientProvider = null;
@@ -112,6 +113,54 @@ void main() {
     expect(_Client.appels, 2);
     expect(find.byKey(const ValueKey('afficheActiviteRepli')), findsNothing);
     expect(tester.takeException(), isNull);
+    debugNetworkImageHttpClientProvider = null;
+  });
+  testWidgets('secours local KAIROS visible si réseau en échec, 320 px',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: AfficheActivite(
+          imageUrl: 'https://exemple.test/fichiers/abc',
+          titre: 'KAIROS 2027',
+          assetSecours: 'assets/affiche_kairos_2027.jpg',
+        ),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byKey(const ValueKey('afficheActiviteSecoursLocal')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('afficheActiviteRepli')), findsNothing);
+    expect(tester.takeException(), isNull);
+    debugNetworkImageHttpClientProvider = null;
+  });
+
+  testWidgets('repli clair blanc pur, sombre bleu nuit, jamais noir',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final mode in Brightness.values) {
+      await tester.pumpWidget(MaterialApp(
+        key: ValueKey(mode),
+        theme: ThemeData(brightness: mode),
+        home: const Scaffold(
+          body: AfficheActivite(imageUrl: '', titre: 'KAIROS 2027'),
+        ),
+      ));
+      await tester.pump();
+      final boite = tester.widget<DecoratedBox>(
+          find.byKey(const ValueKey('afficheActiviteRepli')));
+      final couleur = (boite.decoration as BoxDecoration).color;
+      expect(
+          couleur,
+          mode == Brightness.dark
+              ? const Color(0xFF0B152B)
+              : const Color(0xFFFFFFFF));
+      expect(couleur, isNot(Colors.black));
+    }
     debugNetworkImageHttpClientProvider = null;
   });
 }

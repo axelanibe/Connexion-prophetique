@@ -986,6 +986,10 @@ class _DetailCampState extends State<_DetailCamp> {
           imageUrl: a.imageUrl,
           titre: a.titre,
           dates: _ligneDatesLieu(a),
+          assetSecours: a.estKairos &&
+                  a.imageId == '0ebba1d6-5785-4a00-8024-41807083bb70'
+              ? 'assets/affiche_kairos_2027.jpg'
+              : '',
         ),
         const SizedBox(height: 12),
         Text(

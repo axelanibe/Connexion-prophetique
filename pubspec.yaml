@@ -231,6 +231,9 @@ flutter:
     # Icône Média Chrétien, monogramme MC bleu nuit blanc or,
     # 11 déc. 2026. SVG rendu par flutter_svg, déjà présent.
     - assets/media_chretien_mc.svg
+    # Affiche KAIROS 2027 allégée, secours local accueil si le
+    # réseau téléphone échoue, jamais de cadre noir, 12 déc. 2026.
+    - assets/affiche_kairos_2027.jpg
     # Logo CP d'en-tête de la version web, recadré depuis la
     # capture web, restauré à la construction depuis ses parties
     # base64, voir tools/build_bible.py.
