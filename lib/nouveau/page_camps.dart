@@ -80,8 +80,7 @@ class PageCamps extends StatefulWidget {
   /// lecture serveur du programme et du plan en échéances.
   final Future<Map<String, dynamic>> Function(String evenementId)?
       chargerProgramme;
-  final Future<Map<String, dynamic>> Function(String evenementId)?
-      chargerPlan;
+  final Future<Map<String, dynamic>> Function(String evenementId)? chargerPlan;
 
   @override
   State<PageCamps> createState() => _PageCampsState();
@@ -184,7 +183,8 @@ class _PageCampsState extends State<PageCamps> {
   ) async {
     if (_occupe) return;
     if (!api.isConnected) {
-      _dire(tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez.'));
+      _dire(
+          tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez.'));
       return;
     }
     setState(() => _occupe = true);
@@ -226,8 +226,8 @@ class _PageCampsState extends State<PageCamps> {
       if (url.isNotEmpty) {
         final ok = await ouvrirUrlPaiement(url);
         if (!ok && mounted) {
-          _dire(
-              tr('Impossible d’ouvrir la page de paiement. Vérifiez votre connexion.'));
+          _dire(tr(
+              'Impossible d’ouvrir la page de paiement. Vérifiez votre connexion.'));
         }
       } else if (method == 'mtn' && mounted) {
         _dire(tr('Validez le paiement sur votre téléphone MTN MoMo.'));
@@ -267,8 +267,8 @@ class _PageCampsState extends State<PageCamps> {
     if (url.isNotEmpty) {
       final ok = await ouvrirUrlPaiement(url);
       if (!ok && mounted) {
-        _dire(
-            tr('Impossible d’ouvrir la page de paiement. Vérifiez votre connexion.'));
+        _dire(tr(
+            'Impossible d’ouvrir la page de paiement. Vérifiez votre connexion.'));
       }
     } else if (moyen == 'mtn' && mounted) {
       _dire(tr('Validez le paiement sur votre téléphone MTN MoMo.'));
@@ -308,8 +308,7 @@ class _PageCampsState extends State<PageCamps> {
           for (final p in cree['paiements'] as List)
             if (p is Map<String, dynamic>) p,
       ];
-      final montantTotal =
-          (cree['montant_total'] as num?)?.toInt() ?? 0;
+      final montantTotal = (cree['montant_total'] as num?)?.toInt() ?? 0;
       if (demandes.isEmpty || montantTotal <= 0) {
         if (mounted) {
           setState(() => _occupe = false);
@@ -329,7 +328,8 @@ class _PageCampsState extends State<PageCamps> {
       if (method == null) {
         if (mounted) {
           setState(() => _occupe = false);
-          _dire(tr('Demandes en attente gardées. Reprenez cette échéance quand vous voulez, sans doublon.'));
+          _dire(tr(
+              'Demandes en attente gardées. Reprenez cette échéance quand vous voulez, sans doublon.'));
         }
         return;
       }
@@ -385,8 +385,7 @@ class _PageCampsState extends State<PageCamps> {
         onPayerVersement: (inscription) =>
             _payerVersement(selection, inscription),
         onPayerEcheance: () => _payerEcheancePlan(selection),
-        onOffrir: () =>
-            _sinscrire(selection, nombrePersonnesInitial: 2),
+        onOffrir: () => _sinscrire(selection, nombrePersonnesInitial: 2),
         chargerProgramme: widget.chargerProgramme,
         chargerPlan: widget.chargerPlan,
         versionDetail: _versionDetail,
@@ -397,7 +396,8 @@ class _PageCampsState extends State<PageCamps> {
     final retraites =
         widget.activites.where((a) => a.type == 'retraite').toList();
     return ListView(
-      padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(
+          16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
       children: [
         Text(
           'Camps',
@@ -576,7 +576,8 @@ class _CarteCamp extends StatelessWidget {
               _ligneDatesLieu(activite),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: CouleursTheme.encreSecondaire(context), fontSize: 14),
+              style: TextStyle(
+                  color: CouleursTheme.encreSecondaire(context), fontSize: 14),
             ),
             if (activite.tarifFcfa > 0) ...[
               const SizedBox(height: 4),
@@ -590,8 +591,9 @@ class _CarteCamp extends StatelessWidget {
               ),
             ],
             const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerRight,
+            SizedBox(
+              width: double.infinity,
+              height: 52,
               child: FilledButton.icon(
                 onPressed: onSinscrire,
                 style: FilledButton.styleFrom(
@@ -630,7 +632,7 @@ class _CarteRetraite extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: const Color(0xFF081627),
+          color: PaletteNouvelle.bleuNuit,
           borderRadius: BorderRadius.circular(20),
         ),
         child: Column(
@@ -659,7 +661,7 @@ class _CarteRetraite extends StatelessWidget {
               _ligneDatesLieu(activite),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white70, fontSize: 14),
+              style: const TextStyle(color: Colors.white, fontSize: 14),
             ),
             if (activite.tarifFcfa > 0) ...[
               const SizedBox(height: 4),
@@ -673,8 +675,9 @@ class _CarteRetraite extends StatelessWidget {
               ),
             ],
             const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerRight,
+            SizedBox(
+              width: double.infinity,
+              height: 52,
               child: FilledButton.icon(
                 onPressed: onSinscrire,
                 style: FilledButton.styleFrom(
@@ -763,8 +766,7 @@ class _DetailCamp extends StatefulWidget {
   final VoidCallback? onOffrir;
   final Future<Map<String, dynamic>> Function(String evenementId)?
       chargerProgramme;
-  final Future<Map<String, dynamic>> Function(String evenementId)?
-      chargerPlan;
+  final Future<Map<String, dynamic>> Function(String evenementId)? chargerPlan;
   final int versionDetail;
   final bool estAdmin;
   final ValueChanged<ActiviteAVenir>? onGererProgramme;
@@ -796,8 +798,7 @@ class _DetailCampState extends State<_DetailCamp> {
   }
 
   Future<void> _chargerPlan() async {
-    if (widget.inscription == null ||
-        widget.activite.evenementId.isEmpty) {
+    if (widget.inscription == null || widget.activite.evenementId.isEmpty) {
       if (mounted) {
         setState(() {
           _plan = null;
@@ -836,12 +837,10 @@ class _DetailCampState extends State<_DetailCamp> {
         child: FilledButton(
           onPressed: onTap,
           style: FilledButton.styleFrom(
-            backgroundColor: actif
-                ? PaletteNouvelle.or
-                : CouleursTheme.carte(context),
-            foregroundColor: actif
-                ? PaletteNouvelle.bleuNuit
-                : CouleursTheme.encre(context),
+            backgroundColor:
+                actif ? PaletteNouvelle.or : CouleursTheme.carte(context),
+            foregroundColor:
+                actif ? PaletteNouvelle.bleuNuit : CouleursTheme.encre(context),
             side: BorderSide(color: CouleursTheme.ligne(context)),
           ),
           child: Text(libelle),
@@ -900,7 +899,8 @@ class _DetailCampState extends State<_DetailCamp> {
                 Text(
                   '${tr('Confirmé')} : ${fcfa(_entier(plan, 'paye_confirme_fcfa'))}'
                   ' · ${tr('Reste à valider')} : ${fcfa(_entier(plan, 'reste_fcfa'))}',
-                  style: TextStyle(color: CouleursTheme.encreSecondaire(context)),
+                  style:
+                      TextStyle(color: CouleursTheme.encreSecondaire(context)),
                 ),
                 for (final ligne in lignes) ...[
                   const SizedBox(height: 6),
@@ -915,7 +915,8 @@ class _DetailCampState extends State<_DetailCamp> {
                 const SizedBox(height: 8),
                 Text(
                   tr('Chaque pass sera disponible après la validation complète. Une demande en attente n’est pas un paiement payé.'),
-                  style: TextStyle(color: CouleursTheme.encreSecondaire(context)),
+                  style:
+                      TextStyle(color: CouleursTheme.encreSecondaire(context)),
                 ),
               ],
             ),
@@ -930,6 +931,7 @@ class _DetailCampState extends State<_DetailCamp> {
               style: FilledButton.styleFrom(
                 backgroundColor: PaletteNouvelle.or,
                 foregroundColor: PaletteNouvelle.bleuNuit,
+                minimumSize: const Size.fromHeight(52),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -966,8 +968,7 @@ class _DetailCampState extends State<_DetailCamp> {
     final inscrite = widget.inscription;
     final dejaInscrit = inscrite != null;
     final badgeVisible = inscrite?.passVisible ?? false;
-    final versementEnAttente =
-        (inscrite?.versementEnAttenteMontant ?? 0) > 0;
+    final versementEnAttente = (inscrite?.versementEnAttenteMontant ?? 0) > 0;
     return ListView(
       padding: EdgeInsets.fromLTRB(
           16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
@@ -980,10 +981,12 @@ class _DetailCampState extends State<_DetailCamp> {
             label: Text(tr('Retour aux camps')),
           ),
         ),
-        if (a.imageUrl.isNotEmpty) ...[
-          AfficheActivite(imageUrl: a.imageUrl),
-          const SizedBox(height: 12),
-        ],
+        AfficheActivite(
+          imageUrl: a.imageUrl,
+          titre: a.titre,
+          dates: _ligneDatesLieu(a),
+        ),
+        const SizedBox(height: 12),
         Text(
           a.titre,
           style: TextStyle(
@@ -997,7 +1000,8 @@ class _DetailCampState extends State<_DetailCamp> {
           _ligneDatesLieu(a),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: CouleursTheme.encreSecondaire(context), fontSize: 14),
+          style: TextStyle(
+              color: CouleursTheme.encreSecondaire(context), fontSize: 14),
         ),
         if (a.description.isNotEmpty) ...[
           const SizedBox(height: 12),
@@ -1025,7 +1029,8 @@ class _DetailCampState extends State<_DetailCamp> {
           const SizedBox(height: 4),
           Text(
             '${a.inscrits} ${tr('inscrits')} · ${a.nombrePlaces} ${tr('places')}',
-            style: TextStyle(color: CouleursTheme.encreSecondaire(context), fontSize: 14),
+            style: TextStyle(
+                color: CouleursTheme.encreSecondaire(context), fontSize: 14),
           ),
         ],
         const SizedBox(height: 16),
@@ -1038,7 +1043,8 @@ class _DetailCampState extends State<_DetailCamp> {
               chargerProgramme: widget.chargerProgramme,
             ),
         ] else ...[
-          if (!widget.charge) const EtatChargement(lignes: 2)
+          if (!widget.charge)
+            const EtatChargement(lignes: 2)
           else if (!dejaInscrit)
             SizedBox(
               width: double.infinity,
@@ -1079,8 +1085,9 @@ class _DetailCampState extends State<_DetailCamp> {
                       ? null
                       : () => widget.onPayerVersement?.call(inscrite),
                   style: FilledButton.styleFrom(
-                    backgroundColor: PaletteNouvelle.orFonce,
-                    foregroundColor: Colors.white,
+                    backgroundColor: PaletteNouvelle.or,
+                    foregroundColor: PaletteNouvelle.bleuNuit,
+                    minimumSize: const Size.fromHeight(52),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,

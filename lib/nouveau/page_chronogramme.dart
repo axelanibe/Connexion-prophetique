@@ -5,7 +5,8 @@
 // n'est ni inscrit, ni parent validé, ni administrateur.
 //
 // Maquette du camp, 8 déc. 2026 : tableau 7 jours dimanche à
-// samedi, 14 plages, 8 catégories aux couleurs de la maquette,
+// samedi, 14 plages, 8 catégories ramenées à 3 accents, bleu nuit,
+// blanc pur et or, neutres gris bleu et encre douce admis,
 // panneau des orateurs, modale de cellule et modale de gestion
 // des intervenants. Depuis le 11 déc. 2026, les intervenants
 // sont persistés côté serveur, par camp, avec leurs
@@ -24,28 +25,28 @@ import 'palette.dart';
 import 'service_t18.dart';
 
 List<String> get _joursSemaine => [
-  tr('lundi'),
-  tr('mardi'),
-  tr('mercredi'),
-  tr('jeudi'),
-  tr('vendredi'),
-  tr('samedi'),
-  tr('dimanche'),
-];
+      tr('lundi'),
+      tr('mardi'),
+      tr('mercredi'),
+      tr('jeudi'),
+      tr('vendredi'),
+      tr('samedi'),
+      tr('dimanche'),
+    ];
 List<String> get _mois => [
-  tr('janvier'),
-  tr('février'),
-  tr('mars'),
-  tr('avril'),
-  tr('mai'),
-  tr('juin'),
-  tr('juillet'),
-  tr('août'),
-  tr('septembre'),
-  tr('octobre'),
-  tr('novembre'),
-  tr('décembre'),
-];
+      tr('janvier'),
+      tr('février'),
+      tr('mars'),
+      tr('avril'),
+      tr('mai'),
+      tr('juin'),
+      tr('juillet'),
+      tr('août'),
+      tr('septembre'),
+      tr('octobre'),
+      tr('novembre'),
+      tr('décembre'),
+    ];
 
 String jourLong(String iso) {
   final d = DateTime.tryParse(iso);
@@ -100,16 +101,19 @@ bool _heureValide(String s) => RegExp(r'^([01]\d|2[0-3]):[0-5]\d$').hasMatch(s);
 bool _jourValide(String s) =>
     RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(s) && DateTime.tryParse(s) != null;
 
-/// Palette de la maquette du camp fournie par Axel.
+/// Palette du camp, 11 déc. 2026 : bleu nuit #0B152B,
+/// blanc pur et or #D4A72C seulement, neutres gris bleu
+/// et encre douce admis. Violet royal, aubergine, prune
+/// et ambre retirés partout, programme compris.
 abstract final class CouleursCamp {
-  static const royal = Color(0xFF2A0059);
-  static const aubergine = Color(0xFF190036);
-  static const prune = Color(0xFF3C096C);
-  static const or = Color(0xFFE8B820);
-  static const ambre = Color(0xFFF5D042);
-  static const fondClair = Color(0xFFFFFFFF);
-  static const fondSombre = Color(0xFF14002B);
-  static const carteSombre = Color(0xFF1E063B);
+  static const bleuNuit = PaletteNouvelle.bleuNuit;
+  static const blanc = Colors.white;
+  static const or = PaletteNouvelle.or;
+  static const grisBleu = Color(0xFF94A3B8);
+  static const encreDouce = PaletteNouvelle.encreSecondaire;
+  static const fondClair = Colors.white;
+  static const fondSombre = PaletteNouvelle.bleuNuit;
+  static const carteSombre = PaletteNouvelle.carteSombre;
 }
 
 /// Une catégorie de la maquette, avec ses couleurs en clair et
@@ -140,113 +144,116 @@ class CategorieCamp {
 
   Color bordure(BuildContext context) =>
       CouleursTheme.estSombre(context) ? bordureSombre : bordureClair;
-  Color pastilleFond(BuildContext context) => CouleursTheme.estSombre(context)
-      ? pastilleFondSombre
-      : pastilleFondClair;
-  Color pastilleTexte(BuildContext context) =>
-      CouleursTheme.estSombre(context)
-          ? pastilleTexteSombre
-          : pastilleTexteClair;
+  Color pastilleFond(BuildContext context) =>
+      CouleursTheme.estSombre(context) ? pastilleFondSombre : pastilleFondClair;
+  Color pastilleTexte(BuildContext context) => CouleursTheme.estSombre(context)
+      ? pastilleTexteSombre
+      : pastilleTexteClair;
   Color fond(BuildContext context) =>
       CouleursTheme.estSombre(context) ? fondSombre : fondClair;
 }
 
-/// Les 8 catégories de la maquette, dans son ordre. Les hex
-/// Tailwind sont convertis en hex standard.
+/// Les 8 catégories, dans leur ordre, ramenées à 3
+/// accents seulement : bleu nuit pour Enseignement, Prière
+/// et Évangélisation, or pour Atelier et Culte / Soirée,
+/// gris bleu et encre douce pour Activité, Repas / Repos
+/// et Quotidien. Fonds blanc pur ou gris bleu en clair,
+/// bleu nuit ou neutre sombre en sombre. Pastilles
+/// lisibles dans les deux thèmes.
 const List<CategorieCamp> categoriesCamp = [
   CategorieCamp(
     cle: 'teaching',
     libelle: 'Enseignement',
-    bordureClair: Color(0xFF2A0059),
-    bordureSombre: Color(0xFFE8B820),
-    pastilleFondClair: Color(0xFF2A0059),
+    bordureClair: Color(0xFF0B152B),
+    bordureSombre: Color(0xFFFFFFFF),
+    pastilleFondClair: Color(0xFF0B152B),
     pastilleTexteClair: Colors.white,
-    pastilleFondSombre: Color(0xFFE8B820),
-    pastilleTexteSombre: Color(0xFF190036),
-    fondClair: Color(0xFFFAF5FF),
-    fondSombre: Color(0xFF3B0764),
+    pastilleFondSombre: Color(0xFFFFFFFF),
+    pastilleTexteSombre: Color(0xFF0B152B),
+    fondClair: Color(0xFFFFFFFF),
+    fondSombre: Color(0xFF122335),
   ),
   CategorieCamp(
     cle: 'workshop',
     libelle: 'Atelier',
-    bordureClair: Color(0xFFE8B820),
-    bordureSombre: Color(0xFFE8B820),
-    pastilleFondClair: Color(0xFFE8B820),
-    pastilleTexteClair: Color(0xFF190036),
-    pastilleFondSombre: Color(0xFFE8B820),
-    pastilleTexteSombre: Color(0xFF190036),
-    fondClair: Color(0xFFFFFBEB),
-    fondSombre: Color(0xFF451A03),
+    bordureClair: Color(0xFFD4A72C),
+    bordureSombre: Color(0xFFD4A72C),
+    pastilleFondClair: Color(0xFFD4A72C),
+    pastilleTexteClair: Color(0xFF0B152B),
+    pastilleFondSombre: Color(0xFFD4A72C),
+    pastilleTexteSombre: Color(0xFF0B152B),
+    fondClair: Color(0xFFEEF2F9),
+    fondSombre: Color(0xFF0B152B),
   ),
   CategorieCamp(
     cle: 'prayer',
     libelle: 'Prière',
-    bordureClair: Color(0xFF4F46E5),
-    bordureSombre: Color(0xFF818CF8),
-    pastilleFondClair: Color(0xFF4338CA),
+    bordureClair: Color(0xFF0B152B),
+    bordureSombre: Color(0xFFFFFFFF),
+    pastilleFondClair: Color(0xFF0B152B),
     pastilleTexteClair: Colors.white,
-    pastilleFondSombre: Color(0xFF818CF8),
-    pastilleTexteSombre: Color(0xFF1E1B4B),
-    fondClair: Color(0xFFEEF2FF),
-    fondSombre: Color(0xFF1E1B4B),
+    pastilleFondSombre: Color(0xFFFFFFFF),
+    pastilleTexteSombre: Color(0xFF0B152B),
+    fondClair: Color(0xFFFFFFFF),
+    fondSombre: Color(0xFF122335),
   ),
   CategorieCamp(
     cle: 'worship',
     libelle: 'Culte / Soirée',
-    bordureClair: Color(0xFF3C096C),
-    bordureSombre: Color(0xFFF5D042),
-    pastilleFondClair: Color(0xFF3C096C),
-    pastilleTexteClair: Color(0xFFF5D042),
-    pastilleFondSombre: Color(0xFF3C096C),
-    pastilleTexteSombre: Color(0xFFF5D042),
-    fondClair: Color(0xFFFDF4FF),
-    fondSombre: Color(0xFF4A044E),
+    bordureClair: Color(0xFFD4A72C),
+    bordureSombre: Color(0xFFD4A72C),
+    pastilleFondClair: Color(0xFFD4A72C),
+    pastilleTexteClair: Color(0xFF0B152B),
+    pastilleFondSombre: Color(0xFFD4A72C),
+    pastilleTexteSombre: Color(0xFF0B152B),
+    fondClair: Color(0xFFEEF2F9),
+    fondSombre: Color(0xFF0B152B),
   ),
   CategorieCamp(
     cle: 'outreach',
     libelle: 'Évangélisation',
-    bordureClair: Color(0xFF059669),
-    bordureSombre: Color(0xFF34D399),
-    pastilleFondClair: Color(0xFF047857),
+    bordureClair: Color(0xFF0B152B),
+    bordureSombre: Color(0xFFFFFFFF),
+    pastilleFondClair: Color(0xFF0B152B),
     pastilleTexteClair: Colors.white,
-    pastilleFondSombre: Color(0xFF34D399),
-    pastilleTexteSombre: Color(0xFF022C22),
-    fondClair: Color(0xFFECFDF5),
-    fondSombre: Color(0xFF022C22),
+    pastilleFondSombre: Color(0xFFFFFFFF),
+    pastilleTexteSombre: Color(0xFF0B152B),
+    fondClair: Color(0xFFFFFFFF),
+    fondSombre: Color(0xFF122335),
   ),
   CategorieCamp(
     cle: 'activity',
     libelle: 'Activité',
-    bordureClair: Color(0xFF0284C7),
-    bordureSombre: Color(0xFF38BDF8),
-    pastilleFondClair: Color(0xFF0369A1),
-    pastilleTexteClair: Colors.white,
-    pastilleFondSombre: Color(0xFF38BDF8),
-    pastilleTexteSombre: Color(0xFF082F49),
-    fondClair: Color(0xFFF0F9FF),
-    fondSombre: Color(0xFF082F49),
+    bordureClair: Color(0xFF334155),
+    bordureSombre: Color(0xFF94A3B8),
+    pastilleFondClair: Color(0xFFEEF2F9),
+    pastilleTexteClair: Color(0xFF0B152B),
+    pastilleFondSombre: Color(0xFF334155),
+    pastilleTexteSombre: Colors.white,
+    fondClair: Color(0xFFF8FAFC),
+    fondSombre: Color(0xFF0F172A),
   ),
   CategorieCamp(
     cle: 'meal_rest',
     libelle: 'Repas / Repos',
-    bordureClair: Color(0xFFFB923C),
-    bordureSombre: Color(0xFFFB923C),
-    pastilleFondClair: Color(0xFFFED7AA),
-    pastilleTexteClair: Color(0xFF431407),
-    pastilleFondSombre: Color(0xCC7C2D12),
-    pastilleTexteSombre: Color(0xFFFFEDD5),
-    fondClair: Color(0xFFFFF7ED),
-    fondSombre: Color(0xFF431407),
+    bordureClair: Color(0xFF334155),
+    bordureSombre: Color(0xFF94A3B8),
+    pastilleFondClair: Color(0xFFEEF2F9),
+    pastilleTexteClair: Color(0xFF0B152B),
+    pastilleFondSombre: Color(0xFF334155),
+    pastilleTexteSombre: Colors.white,
+    fondClair: Color(0xFFF8FAFC),
+    fondSombre: Color(0xFF0F172A),
   ),
   CategorieCamp(
     cle: 'daily',
     libelle: 'Quotidien',
-    bordureClair: Color(0xFF94A3B8),
+    bordureClair: Color(0xFF334155),
     bordureSombre: Color(0xFF94A3B8),
-    pastilleFondClair: Color(0xFFE2E8F0),
-    pastilleTexteClair: Color(0xFF1E293B),
+    pastilleFondClair: Color(0xFFEEF2F9),
+    pastilleTexteClair: Color(0xFF0B152B),
     pastilleFondSombre: Color(0xFF334155),
-    pastilleTexteSombre: Color(0xFFF1F5F9),
+    pastilleTexteSombre: Colors.white,
     fondClair: Color(0xFFF8FAFC),
     fondSombre: Color(0xFF0F172A),
   ),
@@ -345,49 +352,53 @@ class CouleurBadgeIntervenant {
   final Color avatarTexte;
 }
 
-/// Les 6 couleurs de badge de la maquette, dans son ordre.
+/// Couleurs de badge des intervenants. Les clés servies
+/// par le serveur sont gardées, royal, or, emeraude,
+/// indigo, rubis et azur, pour ne casser aucune donnée
+/// enregistrée. Le rendu suit la palette du camp, bleu
+/// nuit, or, blanc et neutres gris bleu seulement.
 const List<CouleurBadgeIntervenant> couleursBadgeIntervenant = [
   CouleurBadgeIntervenant(
     cle: 'royal',
-    libelle: 'Violet Royal',
-    couleur: Color(0xFF2A0059),
-    avatarFond: Color(0xFF2A0059),
-    avatarTexte: Color(0xFFF5D042),
+    libelle: 'Bleu nuit',
+    couleur: Color(0xFF0B152B),
+    avatarFond: Color(0xFF0B152B),
+    avatarTexte: Color(0xFFD4A72C),
   ),
   CouleurBadgeIntervenant(
     cle: 'or',
-    libelle: 'Or Prophétique',
-    couleur: Color(0xFFE8B820),
-    avatarFond: Color(0xFFE8B820),
-    avatarTexte: Color(0xFF190036),
+    libelle: 'Or',
+    couleur: Color(0xFFD4A72C),
+    avatarFond: Color(0xFFD4A72C),
+    avatarTexte: Color(0xFF0B152B),
   ),
   CouleurBadgeIntervenant(
     cle: 'emeraude',
-    libelle: 'Émeraude',
-    couleur: Color(0xFF059669),
-    avatarFond: Color(0xFF059669),
-    avatarTexte: Colors.white,
+    libelle: 'Gris bleu',
+    couleur: Color(0xFF94A3B8),
+    avatarFond: Color(0xFF94A3B8),
+    avatarTexte: Color(0xFF0B152B),
   ),
   CouleurBadgeIntervenant(
     cle: 'indigo',
-    libelle: 'Indigo Profond',
-    couleur: Color(0xFF4F46E5),
-    avatarFond: Color(0xFF4F46E5),
+    libelle: 'Encre douce',
+    couleur: Color(0xFF334155),
+    avatarFond: Color(0xFF334155),
     avatarTexte: Colors.white,
   ),
   CouleurBadgeIntervenant(
     cle: 'rubis',
-    libelle: 'Rubis',
-    couleur: Color(0xFFE11D48),
-    avatarFond: Color(0xFFE11D48),
-    avatarTexte: Colors.white,
+    libelle: 'Blanc',
+    couleur: Colors.white,
+    avatarFond: Colors.white,
+    avatarTexte: Color(0xFF0B152B),
   ),
   CouleurBadgeIntervenant(
     cle: 'azur',
-    libelle: 'Azur',
-    couleur: Color(0xFF0284C7),
-    avatarFond: Color(0xFF0284C7),
-    avatarTexte: Colors.white,
+    libelle: 'Gris bleu clair',
+    couleur: Color(0xFFEEF2F9),
+    avatarFond: Color(0xFFEEF2F9),
+    avatarTexte: Color(0xFF0B152B),
   ),
 ];
 
@@ -397,8 +408,9 @@ CouleurBadgeIntervenant couleurBadgeDe(String cle) =>
       orElse: () => couleursBadgeIntervenant.first,
     );
 
-/// Couleurs de la pastille d'un intervenant, selon sa couleur
-/// de badge et le thème, maquette.
+/// Couleurs de la pastille d'un intervenant, selon sa clé
+/// de badge et le thème, ramenées aux 3 accents du camp :
+/// or, bleu nuit et blanc, gris bleu et encre douce.
 ({Color fond, Color texte}) couleursPastilleBadge(
   BuildContext context,
   String cle,
@@ -406,30 +418,19 @@ CouleurBadgeIntervenant couleurBadgeDe(String cle) =>
   final sombre = CouleursTheme.estSombre(context);
   switch (cle) {
     case 'or':
-      return sombre
-          ? (fond: const Color(0xFF78350F), texte: const Color(0xFFFDE68A))
-          : (fond: const Color(0xFFFEF3C7), texte: const Color(0xFF451A03));
+      return (fond: CouleursCamp.or, texte: CouleursCamp.bleuNuit);
     case 'emeraude':
-      return sombre
-          ? (fond: const Color(0xFF064E3B), texte: const Color(0xFFA7F3D0))
-          : (fond: const Color(0xFFD1FAE5), texte: const Color(0xFF022C22));
-    case 'indigo':
-      return sombre
-          ? (fond: const Color(0xFF312E81), texte: const Color(0xFFC7D2FE))
-          : (fond: const Color(0xFFE0E7FF), texte: const Color(0xFF1E1B4B));
+    case 'azur':
     case 'rubis':
       return sombre
-          ? (fond: const Color(0xFF4C0519), texte: const Color(0xFFFECDD3))
-          : (fond: const Color(0xFFFFE4E6), texte: const Color(0xFF4C0519));
-    case 'azur':
-      return sombre
-          ? (fond: const Color(0xFF0C4A6E), texte: const Color(0xFFBAE6FD))
-          : (fond: const Color(0xFFE0F2FE), texte: const Color(0xFF082F49));
+          ? (fond: CouleursCamp.encreDouce, texte: CouleursCamp.blanc)
+          : (fond: const Color(0xFFEEF2F9), texte: CouleursCamp.bleuNuit);
     case 'royal':
+    case 'indigo':
     default:
       return sombre
-          ? (fond: const Color(0xFF581C87), texte: const Color(0xFFF5D042))
-          : (fond: const Color(0xFFF3E8FF), texte: const Color(0xFF2A0059));
+          ? (fond: CouleursCamp.blanc, texte: CouleursCamp.bleuNuit)
+          : (fond: CouleursCamp.bleuNuit, texte: CouleursCamp.blanc);
   }
 }
 
@@ -438,15 +439,11 @@ CouleurBadgeIntervenant couleurBadgeDe(String cle) =>
 /// deux premiers mots restants.
 String initialesIntervenant(String nom) {
   const prefixes = {'pn', 'resp', 'pco', 'pasteur', 'prophete'};
-  final mots = nom
-      .trim()
-      .split(RegExp(r'\s+'))
-      .where((m) => m.isNotEmpty)
-      .toList();
+  final mots =
+      nom.trim().split(RegExp(r'\s+')).where((m) => m.isNotEmpty).toList();
   var debut = 0;
   while (debut < mots.length) {
-    final propre =
-        _sansAccents(mots[debut].toLowerCase()).replaceAll('.', '');
+    final propre = _sansAccents(mots[debut].toLowerCase()).replaceAll('.', '');
     if (prefixes.contains(propre)) {
       debut++;
     } else {
@@ -711,8 +708,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
     super.didChangeDependencies();
     if (_vueInitialeChoisie) return;
     _vueInitialeChoisie = true;
-    _vueTableau =
-        MediaQuery.sizeOf(context).width >= largeurBasculeTableauJour;
+    _vueTableau = MediaQuery.sizeOf(context).width >= largeurBasculeTableauJour;
   }
 
   String? _categorie;
@@ -750,10 +746,11 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
 
   Map<String, List<String>> _assignationsDepuisEntrees(
     List<EntreeChronogramme> entrees,
-  ) => {
-    for (final e in entrees)
-      if (e.intervenantIds.isNotEmpty) e.id: [...e.intervenantIds],
-  };
+  ) =>
+      {
+        for (final e in entrees)
+          if (e.intervenantIds.isNotEmpty) e.id: [...e.intervenantIds],
+      };
 
   @override
   void initState() {
@@ -789,6 +786,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
       _assignations = _assignationsDepuisEntrees(widget.entrees);
     }
   }
+
   _CelluleEnAttente? _retourCellule;
   String? _intervenantCreeId;
 
@@ -832,7 +830,8 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
     return cellules;
   }
 
-  List<EntreeChronogramme> _entreesCellule(String jour, (String, String) plage) =>
+  List<EntreeChronogramme> _entreesCellule(
+          String jour, (String, String) plage) =>
       _parCellule['$jour|${plage.$1}|${plage.$2}'] ?? const [];
 
   bool _estRepas(List<EntreeChronogramme> entrees) =>
@@ -853,8 +852,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
   /// Suite d'un REPAS fusionné : le créneau 12H30-14H00 ne
   /// s'affiche pas seul, il prolonge la cellule 12H15.
   bool _estSuiteFusion(String jour, (String, String) plage) =>
-      plage == ('12:30', '14:00') &&
-      _estFusionRepas(jour, ('12:15', '12:30'));
+      plage == ('12:30', '14:00') && _estFusionRepas(jour, ('12:15', '12:30'));
 
   /// Intervenants assignés à une entrée, dans l'ordre de la
   /// liste des intervenants.
@@ -933,8 +931,8 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
     }
     final colonnes = _colonnes;
     final jourActif = _jourActif;
-    // Fond clair du programme, blanc pur #FFFFFF. Le fond
-    // sombre violet de la maquette est gardé en mode sombre.
+    // Fond clair du programme, blanc pur #FFFFFF. Fond
+    // sombre bleu nuit #0B152B en mode sombre.
     return ColoredBox(
       color: CouleursTheme.estSombre(context)
           ? CouleursCamp.fondSombre
@@ -983,7 +981,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
   /// Bandeau repère, maquette : bordure or, pastille
   /// En direct, créneau en cours à Abidjan, prochain créneau
   /// annoncé dessous. Sans créneau en cours, seul le prochain
-  /// est annoncé. Palette violet et or du programme gardée.
+  /// est annoncé. Bandeau bleu nuit, bordure et repère or.
   Widget _bandeauRepere(BuildContext context) {
     final repere = _repere;
     final enDirect = repere.enDirect;
@@ -993,7 +991,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: CouleursCamp.royal,
+        color: CouleursCamp.bleuNuit,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: CouleursCamp.or, width: 2),
       ),
@@ -1031,7 +1029,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
             style: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
-              color: CouleursCamp.ambre,
+              color: CouleursCamp.or,
             ),
           ),
         ],
@@ -1112,18 +1110,16 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
       label: Text(libelle),
       selected: choisi,
       onSelected: (_) => setState(() => _categorie = valeur),
-      selectedColor: sombre ? CouleursCamp.or : CouleursCamp.royal,
+      selectedColor: sombre ? CouleursCamp.or : CouleursCamp.bleuNuit,
       labelStyle: TextStyle(
         fontWeight: FontWeight.w700,
         color: choisi
-            ? (sombre ? CouleursCamp.aubergine : CouleursCamp.ambre)
+            ? (sombre ? CouleursCamp.bleuNuit : CouleursCamp.or)
             : CouleursTheme.encre(context),
       ),
       backgroundColor: CouleursTheme.carte(context),
       side: BorderSide(
-        color: choisi
-            ? CouleursCamp.or
-            : CouleursTheme.ligne(context),
+        color: choisi ? CouleursCamp.or : CouleursTheme.ligne(context),
       ),
     );
   }
@@ -1153,7 +1149,8 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
           child: Column(
             children: [
               IntrinsicHeight(
-                child: _ligneEntete(context, colonnes, largeurHeure, largeurJour),
+                child:
+                    _ligneEntete(context, colonnes, largeurHeure, largeurJour),
               ),
               for (var i = 0; i < plages.length; i++)
                 IntrinsicHeight(
@@ -1185,7 +1182,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
       children: [
         Container(
           width: largeurHeure,
-          color: CouleursCamp.royal,
+          color: CouleursCamp.bleuNuit,
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
           child: Text(
             tr('HORAIRES'),
@@ -1218,7 +1215,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
       width: largeur,
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
       decoration: BoxDecoration(
-        color: aujourdhui ? CouleursCamp.or : CouleursCamp.royal,
+        color: aujourdhui ? CouleursCamp.or : CouleursCamp.bleuNuit,
         border: Border(
           left: BorderSide(color: ligne.withValues(alpha: 0.35)),
           bottom: BorderSide(color: ligne),
@@ -1233,7 +1230,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w800,
-              color: aujourdhui ? CouleursCamp.aubergine : Colors.white,
+              color: aujourdhui ? CouleursCamp.bleuNuit : Colors.white,
             ),
           ),
           if (date.isNotEmpty)
@@ -1243,7 +1240,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
               style: TextStyle(
                 fontSize: 10,
                 color: aujourdhui
-                    ? CouleursCamp.aubergine
+                    ? CouleursCamp.bleuNuit
                     : Colors.white.withValues(alpha: 0.75),
               ),
             ),
@@ -1284,8 +1281,8 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
                 color: CouleursTheme.estSombre(context)
-                    ? CouleursCamp.ambre
-                    : CouleursCamp.royal,
+                    ? CouleursCamp.or
+                    : CouleursCamp.bleuNuit,
               ),
             ),
           ),
@@ -1314,7 +1311,8 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
     final entrees = _entreesCellule(jour, plage);
     final fusion = _estFusionRepas(jour, plage);
     final suite = _estSuiteFusion(jour, plage);
-    final affichees = suite ? _entreesCellule(jour, ('12:15', '12:30')) : entrees;
+    final affichees =
+        suite ? _entreesCellule(jour, ('12:15', '12:30')) : entrees;
     final visible = affichees.isEmpty || _celluleCorrespond(affichees);
     final ligne = CouleursTheme.ligne(context);
     final bordureBas = bas && !fusion;
@@ -1503,7 +1501,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
               fontWeight: FontWeight.w800,
               color: CouleursTheme.estSombre(context)
                   ? Colors.white
-                  : CouleursCamp.aubergine,
+                  : CouleursCamp.bleuNuit,
             ),
           ),
           if (enDirect) ...[
@@ -1562,7 +1560,8 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
     );
   }
 
-  /// Pastille En direct, or sur violet gardé, point plein.
+  /// Pastille En direct, or seulement, jamais rouge, point
+  /// et texte bleu nuit sur fond or.
   Widget _pastilleEnDirect() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
@@ -1574,26 +1573,26 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerLeft,
         child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: const BoxDecoration(
-              color: CouleursCamp.aubergine,
-              shape: BoxShape.circle,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 6,
+              height: 6,
+              decoration: const BoxDecoration(
+                color: CouleursCamp.bleuNuit,
+                shape: BoxShape.circle,
+              ),
             ),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            tr('En direct'),
-            style: const TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.w800,
-              color: CouleursCamp.aubergine,
+            const SizedBox(width: 4),
+            Text(
+              tr('En direct'),
+              style: const TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w800,
+                color: CouleursCamp.bleuNuit,
+              ),
             ),
-          ),
-        ],
+          ],
         ),
       ),
     );
@@ -1626,8 +1625,13 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
   ) {
     final indice = _indiceJourSemaine(jourActif);
     final nomJour = indice >= 0 ? nomsJourCamp[indice] : '';
-    final lignes =
-        jourActif.isEmpty ? const <({EntreeChronogramme entree, (String, String) plage, bool fusion})>[] : _entreesDuJour(jourActif);
+    final lignes = jourActif.isEmpty
+        ? const <({
+            EntreeChronogramme entree,
+            (String, String) plage,
+            bool fusion
+          })>[]
+        : _entreesDuJour(jourActif);
     final nombre = lignes.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1702,11 +1706,11 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
       label: Text(code),
       selected: choisi,
       onSelected: (_) => setState(() => _jourChoisi = jour),
-      selectedColor: sombre ? CouleursCamp.or : CouleursCamp.royal,
+      selectedColor: sombre ? CouleursCamp.or : CouleursCamp.bleuNuit,
       labelStyle: TextStyle(
         fontWeight: FontWeight.w700,
         color: choisi
-            ? (sombre ? CouleursCamp.aubergine : CouleursCamp.ambre)
+            ? (sombre ? CouleursCamp.bleuNuit : CouleursCamp.or)
             : CouleursTheme.encre(context),
       ),
       backgroundColor: CouleursTheme.carte(context),
@@ -1724,8 +1728,9 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
     final cat = categorieDeEntree(e);
     final enDirect = _estEnDirect(e, fusion: ligne.fusion);
     final intervenants = _intervenantsAssignes(e);
-    final etiquette =
-        ligne.fusion ? '12H15-14H00' : etiquettePlage(ligne.plage.$1, ligne.plage.$2);
+    final etiquette = ligne.fusion
+        ? '12H15-14H00'
+        : etiquettePlage(ligne.plage.$1, ligne.plage.$2);
     final sombre = CouleursTheme.estSombre(context);
     return Card(
       color: cat.fond(context),
@@ -1769,8 +1774,8 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
                             color: sombre
-                                ? CouleursCamp.ambre
-                                : CouleursCamp.royal,
+                                ? CouleursCamp.or
+                                : CouleursCamp.bleuNuit,
                           ),
                         ),
                         _pastilleCategorie(context, cat),
@@ -1783,7 +1788,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
-                        color: sombre ? Colors.white : CouleursCamp.aubergine,
+                        color: sombre ? Colors.white : CouleursCamp.bleuNuit,
                       ),
                     ),
                     if (intervenants.isNotEmpty) ...[
@@ -1807,7 +1812,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: sombre ? CouleursCamp.ambre : CouleursCamp.royal,
+                    color: sombre ? CouleursCamp.or : CouleursCamp.bleuNuit,
                   ),
                 ),
               ],
@@ -1855,7 +1860,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.5,
-                color: sombre ? CouleursCamp.ambre : CouleursCamp.prune,
+                color: sombre ? CouleursCamp.or : CouleursCamp.bleuNuit,
               ),
             ),
             const SizedBox(height: 4),
@@ -1873,11 +1878,10 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
                 runSpacing: 8,
                 children: [
                   FilledButton(
-                    onPressed: () =>
-                        _ouvrirGestionIntervenants(focusNom: true),
+                    onPressed: () => _ouvrirGestionIntervenants(focusNom: true),
                     style: FilledButton.styleFrom(
-                      backgroundColor: CouleursCamp.royal,
-                      foregroundColor: CouleursCamp.ambre,
+                      backgroundColor: CouleursCamp.bleuNuit,
+                      foregroundColor: CouleursCamp.or,
                     ),
                     child: Text(tr('+ Ajouter un intervenant')),
                   ),
@@ -1925,9 +1929,8 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: choisi
-              ? CouleursCamp.royal
-              : CouleursTheme.pastille(context),
+          color:
+              choisi ? CouleursCamp.bleuNuit : CouleursTheme.pastille(context),
           border: Border.all(
             color: choisi ? CouleursCamp.or : CouleursTheme.ligne(context),
           ),
@@ -1938,11 +1941,9 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
           children: [
             CircleAvatar(
               radius: 11,
-              backgroundColor:
-                  choisi ? CouleursCamp.or : couleur.avatarFond,
-              foregroundColor: choisi
-                  ? CouleursCamp.aubergine
-                  : couleur.avatarTexte,
+              backgroundColor: choisi ? CouleursCamp.or : couleur.avatarFond,
+              foregroundColor:
+                  choisi ? CouleursCamp.bleuNuit : couleur.avatarTexte,
               child: Text(
                 initialesIntervenant(sp.nom),
                 style: const TextStyle(
@@ -1960,9 +1961,8 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: choisi
-                      ? CouleursCamp.ambre
-                      : CouleursTheme.encre(context),
+                  color:
+                      choisi ? CouleursCamp.or : CouleursTheme.encre(context),
                 ),
               ),
             ),
@@ -1980,9 +1980,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
                 style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
-                  color: choisi
-                      ? CouleursCamp.ambre
-                      : CouleursTheme.doux(context),
+                  color: choisi ? CouleursCamp.or : CouleursTheme.doux(context),
                 ),
               ),
             ),
@@ -1994,8 +1992,8 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
                 color: choisi
-                    ? CouleursCamp.ambre
-                    : (sombre ? CouleursCamp.ambre : CouleursCamp.royal),
+                    ? CouleursCamp.or
+                    : (sombre ? CouleursCamp.or : CouleursCamp.bleuNuit),
               ),
             ),
           ],
@@ -2022,8 +2020,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
     final titreControleur = TextEditingController(
       text: titreInitial ?? entree?.titre ?? '',
     );
-    var categorie =
-        categorieInitiale ??
+    var categorie = categorieInitiale ??
         (entree == null ? 'teaching' : categorieDeEntree(entree).cle);
     final coches = {
       ...(cochesInitiales ??
@@ -2048,8 +2045,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
                 children: [
                   _enteteModale(
                     context,
-                    surTitre:
-                        '$nomJour • ${etiquettePlage(debut, fin)}',
+                    surTitre: '$nomJour • ${etiquettePlage(debut, fin)}',
                     titre: entree == null
                         ? tr('Ajouter une activité')
                         : tr('Modifier la cellule'),
@@ -2063,7 +2059,8 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
                         TextField(
                           controller: titreControleur,
                           decoration: InputDecoration(
-                            labelText: tr('Intitulé de l’activité (laisser vide pour libérer le créneau)'),
+                            labelText: tr(
+                                'Intitulé de l’activité (laisser vide pour libérer le créneau)'),
                             hintText: tr('Ex. ENSEIGNEMENT 1'),
                             border: const OutlineInputBorder(),
                           ),
@@ -2109,8 +2106,8 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
                                   fontSize: 11,
                                   fontWeight: FontWeight.w800,
                                   color: CouleursTheme.estSombre(context)
-                                      ? CouleursCamp.ambre
-                                      : CouleursCamp.royal,
+                                      ? CouleursCamp.or
+                                      : CouleursCamp.bleuNuit,
                                 ),
                               ),
                             ),
@@ -2125,8 +2122,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
                           runSpacing: 8,
                           children: [
                             TextButton(
-                              onPressed: () =>
-                                  Navigator.of(context).pop(),
+                              onPressed: () => Navigator.of(context).pop(),
                               child: Text(tr('Annuler')),
                             ),
                             FilledButton(
@@ -2135,7 +2131,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
                               ),
                               style: FilledButton.styleFrom(
                                 backgroundColor: CouleursCamp.or,
-                                foregroundColor: CouleursCamp.aubergine,
+                                foregroundColor: CouleursCamp.bleuNuit,
                               ),
                               child: Text(tr('Enregistrer')),
                             ),
@@ -2199,9 +2195,8 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
       }
       return;
     }
-    final libelleCategorie = categoriesCamp
-        .firstWhere((c) => c.cle == categorie)
-        .libelle;
+    final libelleCategorie =
+        categoriesCamp.firstWhere((c) => c.cle == categorie).libelle;
     final ok = await widget.surEnregistrerCellule!(
       existante: entree,
       jour: jour,
@@ -2319,7 +2314,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
     );
   }
 
-  /// En-tête de modale, maquette : fond royal, sur-titre or,
+  /// En-tête de modale : fond bleu nuit, sur-titre or,
   /// titre blanc, fermeture en croix.
   Widget _enteteModale(
     BuildContext context, {
@@ -2327,7 +2322,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
     required String titre,
   }) {
     return Container(
-      color: CouleursCamp.royal,
+      color: CouleursCamp.bleuNuit,
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2343,7 +2338,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.5,
-                    color: CouleursCamp.ambre,
+                    color: CouleursCamp.or,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -2393,7 +2388,8 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
             final nom = nomControleur.text.trim().toUpperCase();
             if (nom.isEmpty) {
               setEtat(
-                () => erreur = tr('Veuillez saisir le nom de l’orateur ou intervenant.'),
+                () => erreur =
+                    tr('Veuillez saisir le nom de l’orateur ou intervenant.'),
               );
               return;
             }
@@ -2464,9 +2460,8 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
                   if (s.id != sp.id) s,
               ];
               for (final key in _assignations.keys.toList()) {
-                final liste = _assignations[key]!
-                    .where((id) => id != sp.id)
-                    .toList();
+                final liste =
+                    _assignations[key]!.where((id) => id != sp.id).toList();
                 if (liste.isEmpty) {
                   _assignations.remove(key);
                 } else {
@@ -2488,8 +2483,8 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
                   ? sp.role
                   : rolesIntervenant.first;
               couleur = couleursBadgeIntervenant.any(
-                    (c) => c.cle == sp.couleur,
-                  )
+                (c) => c.cle == sp.couleur,
+              )
                   ? sp.couleur
                   : couleursBadgeIntervenant.first.cle;
               erreur = null;
@@ -2499,8 +2494,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
           final sombre = CouleursTheme.estSombre(context);
           return Dialog(
             insetPadding: const EdgeInsets.all(16),
-            backgroundColor:
-                sombre ? CouleursCamp.carteSombre : Colors.white,
+            backgroundColor: sombre ? CouleursCamp.carteSombre : Colors.white,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
               child: SingleChildScrollView(
@@ -2548,8 +2542,8 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
                                           fontWeight: FontWeight.w800,
                                           letterSpacing: 0.5,
                                           color: sombre
-                                              ? CouleursCamp.ambre
-                                              : CouleursCamp.royal,
+                                              ? CouleursCamp.or
+                                              : CouleursCamp.bleuNuit,
                                         ),
                                       ),
                                     ),
@@ -2573,13 +2567,13 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
                                       TextCapitalization.characters,
                                   decoration: InputDecoration(
                                     labelText: tr('Nom complet *'),
-                                    hintText: tr('Ex. PASTEUR JEAN-MARC KOUADIO'),
+                                    hintText:
+                                        tr('Ex. PASTEUR JEAN-MARC KOUADIO'),
                                     border: const OutlineInputBorder(),
-                                    contentPadding:
-                                        const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 10,
-                                        ),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 10,
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(height: 10),
@@ -2589,11 +2583,10 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
                                   decoration: InputDecoration(
                                     labelText: tr('Titre / Rôle'),
                                     border: const OutlineInputBorder(),
-                                    contentPadding:
-                                        const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 10,
-                                        ),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 10,
+                                    ),
                                   ),
                                   items: [
                                     for (final r in rolesIntervenant)
@@ -2618,8 +2611,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
                                 const SizedBox(height: 6),
                                 Row(
                                   children: [
-                                    for (final c
-                                        in couleursBadgeIntervenant)
+                                    for (final c in couleursBadgeIntervenant)
                                       Padding(
                                         padding: const EdgeInsets.only(
                                           right: 8,
@@ -2630,29 +2622,30 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
                                             onTap: () => setEtat(
                                               () => couleur = c.cle,
                                             ),
-                                            customBorder:
-                                                const CircleBorder(),
+                                            customBorder: const CircleBorder(),
                                             child: Container(
                                               width: 28,
                                               height: 28,
                                               decoration: BoxDecoration(
                                                 shape: BoxShape.circle,
                                                 color: c.couleur,
-                                                border: couleur == c.cle
-                                                    ? Border.all(
-                                                        color: sombre
-                                                            ? CouleursCamp.or
-                                                            : CouleursCamp
-                                                                  .royal,
-                                                        width: 2,
-                                                      )
-                                                    : null,
+                                                border: Border.all(
+                                                  color: couleur == c.cle
+                                                      ? (sombre
+                                                          ? CouleursCamp.or
+                                                          : CouleursCamp
+                                                              .bleuNuit)
+                                                      : CouleursTheme.ligne(
+                                                          context),
+                                                  width:
+                                                      couleur == c.cle ? 2 : 1,
+                                                ),
                                               ),
                                               child: couleur == c.cle
-                                                  ? const Icon(
+                                                  ? Icon(
                                                       Icons.check,
                                                       size: 16,
-                                                      color: Colors.white,
+                                                      color: c.avatarTexte,
                                                     )
                                                   : null,
                                             ),
@@ -2679,8 +2672,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
                                     onPressed: soumettre,
                                     style: FilledButton.styleFrom(
                                       backgroundColor: CouleursCamp.or,
-                                      foregroundColor:
-                                          CouleursCamp.aubergine,
+                                      foregroundColor: CouleursCamp.bleuNuit,
                                     ),
                                     child: Text(
                                       enModification == null
@@ -2733,8 +2725,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
                           Align(
                             alignment: Alignment.centerRight,
                             child: TextButton(
-                              onPressed: () =>
-                                  Navigator.of(context).pop(),
+                              onPressed: () => Navigator.of(context).pop(),
                               child: Text(tr('Fermer')),
                             ),
                           ),
@@ -2898,8 +2889,7 @@ class ProgrammeCampLecture extends StatefulWidget {
       chargerProgramme;
 
   @override
-  State<ProgrammeCampLecture> createState() =>
-      _ProgrammeCampLectureState();
+  State<ProgrammeCampLecture> createState() => _ProgrammeCampLectureState();
 }
 
 class _ProgrammeCampLectureState extends State<ProgrammeCampLecture> {
@@ -2986,8 +2976,7 @@ class PageChronogrammeLecture extends StatelessWidget {
         title: Text('Programme · $titre'),
         backgroundColor: CouleursTheme.fond(context),
         foregroundColor: CouleursTheme.encre(context),
-        titleTextStyle:
-            Ux.title(size: 18, color: CouleursTheme.encre(context)),
+        titleTextStyle: Ux.title(size: 18, color: CouleursTheme.encre(context)),
       ),
       body: ProgrammeCampLecture(evenementId: evenementId),
     );
@@ -3002,37 +2991,37 @@ class PageChronogrammeLecture extends StatelessWidget {
 /// l'application. Les signataires du document ne sont pas
 /// des créneaux, ils ne figurent pas ici.
 List<(String, String, String)> get _apercuModeleChronogramme => [
-  ('05:00 – 05:30', tr('Réveil matinal'), 'lun. – ven.'),
-  ('05:30 – 06:30', tr('Dans sa présence'), 'lun. – ven.'),
-  ('06:30 – 07:30', tr('Ménage + toilette'), 'lun. – ven.'),
-  ('07:30 – 08:00', tr('Petit-déjeuner'), 'lun. – ven.'),
-  ('08:00 – 10:30', tr('Enseignement 1, 3, 5, 7, 9'), 'lun. – ven.'),
-  (
-    '10:30 – 12:15',
-    tr('Atelier 1 à 4, Évangélisation, Journée sportive'),
-    'lun. – sam.',
-  ),
-  ('12:15 – 12:30', tr('À cœur ouvert, Repas'), 'lun. – ven.'),
-  ('12:30 – 14:00', tr('Repos'), 'lun. – ven.'),
-  (
-    '14:00 – 16:00',
-    tr('Rassemblement, Enseignement 2, 4, 6, 8, Sortie'),
-    'dim. – ven.',
-  ),
-  (
-    '16:00 – 17:00',
-    tr('Départ, Éco-Évangile, Évangélisation, Jeux biblique'),
-    'dim. – ven.',
-  ),
-  ('17:00 – 18:00', tr('Toilette, Rupture + toilette'), 'dim. – ven.'),
-  ('18:00 – 19:30', tr('Réfectoire'), tr('tous les jours')),
-  (
-    '19:45 – 22:45',
-    tr('Culte d’ouverture, Soirée d’édification, Mise en place pour la veillée'),
-    'dim. – ven.',
-  ),
-  ('22:50 – 23:00', tr('Extinction des lumières'), 'lun. – jeu.'),
-];
+      ('05:00 – 05:30', tr('Réveil matinal'), 'lun. – ven.'),
+      ('05:30 – 06:30', tr('Dans sa présence'), 'lun. – ven.'),
+      ('06:30 – 07:30', tr('Ménage + toilette'), 'lun. – ven.'),
+      ('07:30 – 08:00', tr('Petit-déjeuner'), 'lun. – ven.'),
+      ('08:00 – 10:30', tr('Enseignement 1, 3, 5, 7, 9'), 'lun. – ven.'),
+      (
+        '10:30 – 12:15',
+        tr('Atelier 1 à 4, Évangélisation, Journée sportive'),
+        'lun. – sam.',
+      ),
+      ('12:15 – 12:30', tr('À cœur ouvert, Repas'), 'lun. – ven.'),
+      ('12:30 – 14:00', tr('Repos'), 'lun. – ven.'),
+      (
+        '14:00 – 16:00',
+        tr('Rassemblement, Enseignement 2, 4, 6, 8, Sortie'),
+        'dim. – ven.',
+      ),
+      (
+        '16:00 – 17:00',
+        tr('Départ, Éco-Évangile, Évangélisation, Jeux biblique'),
+        'dim. – ven.',
+      ),
+      ('17:00 – 18:00', tr('Toilette, Rupture + toilette'), 'dim. – ven.'),
+      ('18:00 – 19:30', tr('Réfectoire'), tr('tous les jours')),
+      (
+        '19:45 – 22:45',
+        tr('Culte d’ouverture, Soirée d’édification, Mise en place pour la veillée'),
+        'dim. – ven.',
+      ),
+      ('22:50 – 23:00', tr('Extinction des lumières'), 'lun. – jeu.'),
+    ];
 
 /// Gestion du programme, pour la structure.
 class PageChronogrammeAdmin extends StatefulWidget {
@@ -3080,12 +3069,15 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(tr('Chronogramme officiel, semaine type dimanche à samedi'),
+                Text(
+                  tr('Chronogramme officiel, semaine type dimanche à samedi'),
                   style: TextStyle(fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 4),
-                Text(tr('76 créneaux, 5 h à 23 h.'),
-                  style: TextStyle(color: CouleursTheme.doux(context), fontSize: 13),
+                Text(
+                  tr('76 créneaux, 5 h à 23 h.'),
+                  style: TextStyle(
+                      color: CouleursTheme.doux(context), fontSize: 13),
                 ),
                 const SizedBox(height: 12),
                 SizedBox(
@@ -3150,7 +3142,8 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
     if (ok != true) return;
     final valeur = dimanche.text.trim();
     if (!_jourValide(valeur)) {
-      if (mounted) _dire(context, tr('Dimanche invalide : un jour AAAA-MM-JJ.'));
+      if (mounted)
+        _dire(context, tr('Dimanche invalide : un jour AAAA-MM-JJ.'));
       return;
     }
     final applique = await widget.service.appliquerModeleChronogramme(
@@ -3293,7 +3286,9 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
       builder: (context) => StatefulBuilder(
         builder: (context, setEtat) => AlertDialog(
           title: Text(
-            existante == null ? tr('Ajouter un créneau') : tr('Modifier le créneau'),
+            existante == null
+                ? tr('Ajouter un créneau')
+                : tr('Modifier le créneau'),
           ),
           content: SingleChildScrollView(
             child: Column(
@@ -3382,7 +3377,8 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
             ),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: Text(existante == null ? tr('Ajouter') : tr('Enregistrer')),
+              child:
+                  Text(existante == null ? tr('Ajouter') : tr('Enregistrer')),
             ),
           ],
         ),
@@ -3471,8 +3467,7 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
         title: Text('Programme · ${widget.nomCamp}'),
         backgroundColor: CouleursTheme.fond(context),
         foregroundColor: CouleursTheme.encre(context),
-        titleTextStyle:
-            Ux.title(size: 18, color: CouleursTheme.encre(context)),
+        titleTextStyle: Ux.title(size: 18, color: CouleursTheme.encre(context)),
       ),
       body: !_charge
           ? const Center(child: CircularProgressIndicator())

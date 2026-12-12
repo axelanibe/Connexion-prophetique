@@ -17,7 +17,41 @@ abstract class ServiceMediaChretien {
   bool get estStructure;
   bool get estAdminGeneral;
   String get lienFacebook;
+  String get lienYoutube;
   List<ContenuMedia> contenus(RubriqueMedia rubrique);
+
+  /// Flux Enseignements restructuré. Enseignements, Parole
+  /// Vivante, actualités, témoignages et rediffusions, avec
+  /// filtre et recherche. Trié du plus récent au plus ancien.
+  List<ContenuMedia> fluxEnseignements(
+    FiltreEnseignements filtre,
+    String recherche,
+  );
+
+  /// Un seul contenu à la une, le plus récent de Parole
+  /// Vivante et Enseignements. Null sans contenu réel.
+  ContenuMedia? get aLaUne;
+
+  /// Derniers enseignements, trois au plus.
+  List<ContenuMedia> get derniersEnseignements;
+
+  /// État du direct détecté côté serveur, null tant que la
+  /// première lecture n'a pas répondu.
+  EtatDirectMedia? get etatDirect;
+  List<MessageDirectMedia> get messagesDirect;
+
+  /// Messages du chat avec les masqués, structure seulement.
+  List<MessageDirectMedia> get messagesDirectModeration;
+
+  /// Dernier contenu ouvert sur cet appareil, null si aucun.
+  RepriseMedia? get reprise;
+  Future<void> enregistrerReprise(ContenuMedia contenu);
+  Future<void> envoyerMessageDirect(String texte);
+  Future<void> modererMessageDirect(String id, bool masque);
+  Future<void> definirLiensDirect({
+    required String youtube,
+    required String facebook,
+  });
   List<ContenuMedia> get moderationTemoignages;
   List<ContenuMedia> get calendrier;
   QualiteLectureMedia get qualite;
@@ -44,11 +78,19 @@ class ServiceMediaChretienReel implements ServiceMediaChretien {
   var _moderation = <ContenuMedia>[];
   var _directs = <ContenuMedia>[];
   var _calendrier = <ContenuMedia>[];
-  var _lienFacebook = '';
+  var _lienFacebook = lienFacebookMediaDefaut;
+  var _lienYoutube = lienYoutubeMediaDefaut;
+  EtatDirectMedia? _etatDirect;
+  var _messagesDirect = <MessageDirectMedia>[];
+  var _messagesDirectModeration = <MessageDirectMedia>[];
+  RepriseMedia? _reprise;
   var _aEchoue = false;
   var _qualite = QualiteLectureMedia.economie;
 
   static const _cleQualite = 'media_qualite_lecture';
+  static const _cleRepriseTitre = 'media_reprise_titre';
+  static const _cleRepriseLien = 'media_reprise_lien';
+  static const _cleRepriseRubrique = 'media_reprise_rubrique';
 
   @override
   bool get aEchoue => _aEchoue;
@@ -62,6 +104,74 @@ class ServiceMediaChretienReel implements ServiceMediaChretien {
 
   @override
   String get lienFacebook => _lienFacebook;
+
+  @override
+  String get lienYoutube => _lienYoutube;
+
+  @override
+  EtatDirectMedia? get etatDirect => _etatDirect;
+
+  @override
+  List<MessageDirectMedia> get messagesDirect =>
+      List.unmodifiable(_messagesDirect);
+
+  @override
+  List<MessageDirectMedia> get messagesDirectModeration =>
+      List.unmodifiable(_messagesDirectModeration);
+
+  @override
+  RepriseMedia? get reprise => _reprise;
+
+  /// Rediffusions connues, depuis l'état du direct serveur
+  /// et les cultes terminés avec replay.
+  List<ContenuMedia> get _rediffusions {
+    final parId = <String, ContenuMedia>{};
+    for (final r in _etatDirect?.rediffusions ?? const <ContenuMedia>[]) {
+      parId[r.id] = r;
+    }
+    for (final d in _directs) {
+      if (d.statut == 'terminé' && d.lien.isNotEmpty && !parId.containsKey(d.id)) {
+        parId[d.id] = ContenuMedia(
+          id: d.id,
+          rubrique: RubriqueMedia.enseignements,
+          titre: d.titre,
+          texte: 'Rediffusion',
+          lien: d.lien,
+          date: d.date,
+          statut: d.statut,
+          source: 'directs',
+        );
+      }
+    }
+    return parId.values.toList();
+  }
+
+  @override
+  List<ContenuMedia> fluxEnseignements(
+    FiltreEnseignements filtre,
+    String recherche,
+  ) {
+    final flux = trierContenusMedia([
+      ..._enseignements,
+      ..._actualites,
+      ..._temoignages,
+      ..._rediffusions,
+    ]);
+    return [
+      for (final contenu in flux)
+        if (contenuMediaVisible(contenu, filtre, recherche)) contenu,
+    ];
+  }
+
+  @override
+  ContenuMedia? get aLaUne {
+    final candidats = trierContenusMedia(_enseignements);
+    return candidats.isEmpty ? null : candidats.first;
+  }
+
+  @override
+  List<ContenuMedia> get derniersEnseignements =>
+      trierContenusMedia(_enseignements).take(3).toList();
 
   @override
   QualiteLectureMedia get qualite => _qualite;
@@ -100,6 +210,16 @@ class ServiceMediaChretienReel implements ServiceMediaChretien {
   Future<void> charger() async {
     final prefs = await SharedPreferences.getInstance();
     _qualite = QualiteLectureMedia.depuisCode(prefs.getString(_cleQualite));
+    final repriseTitre = prefs.getString(_cleRepriseTitre) ?? '';
+    final repriseLien = prefs.getString(_cleRepriseLien) ?? '';
+    _reprise = repriseTitre.isEmpty || repriseLien.isEmpty
+        ? null
+        : RepriseMedia(
+            titre: repriseTitre,
+            lien: repriseLien,
+            rubrique:
+                RubriqueMedia.depuisCode(prefs.getString(_cleRepriseRubrique)),
+          );
     var reussites = 0;
     try {
       final lignes = await _api.fetchEnseignements();
@@ -137,7 +257,29 @@ class ServiceMediaChretienReel implements ServiceMediaChretien {
     } catch (_) {}
     try {
       final config = await _api.fetchConfig();
-      _lienFacebook = (config['media_facebook_url'] ?? '').toString().trim();
+      final facebook = (config['media_facebook_url'] ?? '').toString().trim();
+      final youtube = (config['media_youtube_url'] ?? '').toString().trim();
+      if (facebook.isNotEmpty) _lienFacebook = facebook;
+      if (youtube.isNotEmpty) _lienYoutube = youtube;
+    } catch (_) {}
+    try {
+      final donnees = await _api.fetchDirectsMedia();
+      if (donnees.isNotEmpty) {
+        _etatDirect = etatDirectMediaDepuisServeur(donnees);
+        if (_etatDirect!.youtube.urlChaine.isNotEmpty) {
+          _lienYoutube = _etatDirect!.youtube.urlChaine;
+        }
+        if (_etatDirect!.facebook.urlChaine.isNotEmpty) {
+          _lienFacebook = _etatDirect!.facebook.urlChaine;
+        }
+      }
+    } catch (_) {}
+    try {
+      final donnees = await _api.fetchMessagesDirectMedia();
+      _messagesDirect = [
+        for (final ligne in _lignes(donnees['messages']))
+          messageDirectMediaDepuisServeur(ligne),
+      ];
     } catch (_) {}
     if (estStructure) {
       try {
@@ -145,6 +287,14 @@ class ServiceMediaChretienReel implements ServiceMediaChretien {
         _calendrier = [
           for (final ligne in _lignes(donnees['elements']))
             contenuMediaDepuisCalendrier(ligne),
+        ];
+      } catch (_) {}
+      try {
+        final donnees =
+            await _api.fetchMessagesDirectMedia(moderation: true);
+        _messagesDirectModeration = [
+          for (final ligne in _lignes(donnees['messages']))
+            messageDirectMediaDepuisServeur(ligne),
         ];
       } catch (_) {}
     }
@@ -229,6 +379,49 @@ class ServiceMediaChretienReel implements ServiceMediaChretien {
   @override
   Future<void> definirLienFacebook(String lien) async {
     await _api.definirLienFacebookMedia(lien);
-    _lienFacebook = lien.trim();
+    _lienFacebook = lien.trim().isEmpty ? lienFacebookMediaDefaut : lien.trim();
+  }
+
+  @override
+  Future<void> definirLiensDirect({
+    required String youtube,
+    required String facebook,
+  }) async {
+    await _api.definirLiensMedia(youtube: youtube, facebook: facebook);
+    _lienYoutube =
+        youtube.trim().isEmpty ? lienYoutubeMediaDefaut : youtube.trim();
+    _lienFacebook =
+        facebook.trim().isEmpty ? lienFacebookMediaDefaut : facebook.trim();
+    await charger();
+  }
+
+  @override
+  Future<void> enregistrerReprise(ContenuMedia contenu) async {
+    if (contenu.lien.isEmpty || contenu.titre.isEmpty) return;
+    _reprise = RepriseMedia(
+      titre: contenu.titre,
+      lien: contenu.lien,
+      rubrique: contenu.rubrique,
+    );
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_cleRepriseTitre, contenu.titre);
+    await prefs.setString(_cleRepriseLien, contenu.lien);
+    await prefs.setString(_cleRepriseRubrique, contenu.rubrique.code);
+  }
+
+  @override
+  Future<void> envoyerMessageDirect(String texte) async {
+    await _api.envoyerMessageDirectMedia(texte);
+    final donnees = await _api.fetchMessagesDirectMedia();
+    _messagesDirect = [
+      for (final ligne in _lignes(donnees['messages']))
+        messageDirectMediaDepuisServeur(ligne),
+    ];
+  }
+
+  @override
+  Future<void> modererMessageDirect(String id, bool masque) async {
+    await _api.modererMessageDirectMedia(id, masque);
+    await charger();
   }
 }

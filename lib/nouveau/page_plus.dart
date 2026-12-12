@@ -9,17 +9,22 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'destinations.dart';
+import 'icone_media.dart';
 import 'roles_acces.dart';
 import 'palette.dart';
 
 class _EntreePlus {
   const _EntreePlus(this.titre, this.icone, this.destination,
-      {required this.sousTitre});
+      {required this.sousTitre, this.iconeMedia = false});
   /// Clé française, traduite par tr() à l'affichage seulement,
   /// sinon la bascule de langue ne la retraduit pas.
   final String titre;
   final IconData icone;
   final DestinationNouvelle destination;
+
+  /// Icône MC Média Chrétien à la place du glyphe, 11 déc.
+  /// 2026. Le monogramme SVG porte sa propre tuile.
+  final bool iconeMedia;
   /// Clé française du sous-titre, même règle que [titre].
   final String sousTitre;
 }
@@ -40,7 +45,8 @@ final _sectionsPlus = [
     // place au centre de la barre. Une seule entrée.
     _EntreePlus('Média Chrétien', LucideIcons.radio,
         DestinationNouvelle.mediaChretien,
-        sousTitre: 'Enseignements, actualités, témoignages et directs'),
+        sousTitre: 'Parole Vivante, enseignements et directs',
+        iconeMedia: true),
     _EntreePlus('Librairie', LucideIcons.shoppingBag,
         DestinationNouvelle.librairie,
         sousTitre: 'Livres de prière & ouvrages'),
@@ -187,18 +193,21 @@ class _LignePlus extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         child: Row(
           children: [
-            Container(
-              width: 36,
-              height: 36,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: CouleursTheme.pastille(context),
-                border: Border.all(color: CouleursTheme.ligne(context)),
-                borderRadius: BorderRadius.circular(10),
+            if (entree.iconeMedia)
+              const IconeMediaChretien(taille: 36)
+            else
+              Container(
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: CouleursTheme.pastille(context),
+                  border: Border.all(color: CouleursTheme.ligne(context)),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(entree.icone,
+                    color: CouleursTheme.orTexte(context), size: 18),
               ),
-              child: Icon(entree.icone,
-                  color: CouleursTheme.orTexte(context), size: 18),
-            ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(

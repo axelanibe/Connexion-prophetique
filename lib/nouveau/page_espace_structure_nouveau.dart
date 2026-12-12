@@ -17,6 +17,7 @@ import 'modeles_compta.dart';
 import 'modeles_t18.dart';
 import 'modeles_t9.dart';
 import 'page_espace_admin.dart';
+import 'panneau_structure_media.dart';
 import 'page_cellules.dart';
 import 'page_etablissements.dart';
 import 'palette.dart';
@@ -1471,6 +1472,9 @@ class _PageEspaceStructureNouveauState
           if (_onglet == 1) ..._bureau(),
           if (_onglet == 2) ..._finances(),
           if (_onglet == 3) ..._scolarite(),
+          // Média Chrétien, 11 déc. 2026 : publication,
+          // modération et calendrier côté structure seulement.
+          if (_onglet == 4) const PanneauStructureMedia(),
         ],
       );
     }
@@ -2910,6 +2914,7 @@ class _PastillesOnglets extends StatelessWidget {
       'Bureau',
       'Finances',
       'Scolarité',
+      'Média',
     ];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
