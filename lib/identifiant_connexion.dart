@@ -80,7 +80,7 @@ bool identifiantTelephoneValide(String saisie) {
 String? erreurIdentifiantConnexion(String saisie, ModeIdentifiant mode) {
   switch (mode) {
     case ModeIdentifiant.neutre:
-      return 'Renseignez votre téléphone ou votre e-mail.';
+      return 'Saisissez votre e-mail ou votre numéro.';
     case ModeIdentifiant.email:
       if (!identifiantEmailValide(saisie)) return 'Vérifiez l’e-mail saisi.';
       return null;
@@ -90,6 +90,31 @@ String? erreurIdentifiantConnexion(String saisie, ModeIdentifiant mode) {
       }
       return null;
   }
+}
+
+/// Erreur humaine, maquette du 12 déc. 2026 : aucun mot
+/// technique à l'écran. Un message serveur qui parle de
+/// jeton, de token ou de session devient une phrase simple
+/// avec la marche à suivre. Les autres messages passent
+/// tels quels, ils sont déjà écrits pour la personne.
+String messageErreurHumaineAuth(String message) {
+  final m = message.trim();
+  final bas = m.toLowerCase();
+  if (bas.contains('jeton') || bas.contains('token')) {
+    if (bas.contains('google')) {
+      return 'Google n’a pas pu confirmer votre compte. '
+          'Réessayez, ou continuez par e-mail.';
+    }
+    return 'Votre session a expiré. Connectez-vous de nouveau.';
+  }
+  if (bas.contains('session') &&
+      (bas.contains('expir') || bas.contains('invalide'))) {
+    return 'Votre session a expiré. Connectez-vous de nouveau.';
+  }
+  if (m.isEmpty) {
+    return 'Cela n’a pas marché. Vérifiez vos informations, puis réessayez.';
+  }
+  return m;
 }
 
 /// Pays de la carte SIM, Android téléphone seulement, null
@@ -160,7 +185,7 @@ Future<int?> choisirIndicatif(
   return showModalBottomSheet<int>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: const Color(0xFFFFFFFF),
+    backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF122335) : Colors.white,
     shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
     builder: (ctx) => StatefulBuilder(builder: (ctx, setS) {
@@ -174,14 +199,16 @@ Future<int?> choisirIndicatif(
             Text(tr('Indicatif'),
                 style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
-                    color: const Color(0xFF0B152B))),
+                    color: Theme.of(ctx).brightness == Brightness.dark
+                        ? Colors.white
+                        : const Color(0xFF0B152B))),
             const SizedBox(height: 8),
             TextField(
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.search_outlined),
                 hintText: tr('Rechercher un pays ou un indicatif'),
                 filled: true,
-                fillColor: Colors.white,
+                fillColor: Theme.of(ctx).brightness == Brightness.dark ? const Color(0xFF0A141F) : Colors.white,
                 border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14)),
               ),
@@ -195,14 +222,17 @@ Future<int?> choisirIndicatif(
                       for (final i in indices)
                         ListTile(
                           title: Text('${codes[i].$1} ${codes[i].$2}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFF0B152B),
+                                  color: Theme.of(ctx).brightness ==
+                                          Brightness.dark
+                                      ? Colors.white
+                                      : const Color(0xFF0B152B),
                                   letterSpacing: 0.2)),
                           trailing: i == actuel
                               ? const Icon(Icons.check,
-                                  color: Color(0xFF8A6A12))
+                                  color: Color(0xFFD4A72C))
                               : null,
                           onTap: () => Navigator.pop(ctx, i),
                         ),

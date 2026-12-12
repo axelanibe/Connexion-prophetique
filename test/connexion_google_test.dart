@@ -63,7 +63,7 @@ void main() {
         ),
       );
       expect(find.byKey(const ValueKey('boutonGoogle')), findsOneWidget);
-      expect(find.text('Se connecter avec Google'), findsOneWidget);
+      expect(find.text('Continuer avec Google'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('boutonGoogle')));
       expect(appele, isTrue);
     });

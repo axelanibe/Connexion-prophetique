@@ -30,16 +30,17 @@ import 'design_config.dart';
 import 'fuseau_membre.dart';
 import 'i18n.dart';
 import 'identifiant_connexion.dart';
-import 'indicatif_pays.dart';
 import 'messagerie.dart';
 import 'notif_settings.dart';
 import 'notifications.dart';
 import 'nouveau/cache_contenus.dart';
 import 'nouveau/modeles_profil.dart';
 import 'nouveau/page_abonnement.dart';
+import 'nouveau/palette.dart';
 import 'nouveau/racine.dart';
 import 'nouveau/reglages_appareil.dart';
 import 'nouveau/reglage_theme.dart';
+import 'nouveau/theme_sombre.dart';
 import 'nouveau/service_t9.dart';
 import 'push_notifications.dart';
 import 'responsive.dart';
@@ -966,21 +967,24 @@ Widget live(Widget Function(BuildContext) build) =>
 /// deux pages qui l'utilisaient encore, la bienvenue des
 /// autorisations et le formulaire de connexion et d'inscription.
 Widget basic(String title, List<Widget> children) {
-  return Scaffold(
-    backgroundColor: Cp.paper,
-    appBar: AppBar(
-      backgroundColor: Cp.navy,
-      foregroundColor: Colors.white,
-      title: Text(title),
-    ),
-    body: SingleChildScrollView(
-      padding: const EdgeInsets.all(Cp.s3),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: children,
+  return Builder(builder: (context) {
+    final sombre = CouleursTheme.estSombre(context);
+    return Scaffold(
+      backgroundColor: CouleursTheme.fond(context),
+      appBar: AppBar(
+        backgroundColor: sombre ? PaletteNouvelle.fondSombre : Cp.navy,
+        foregroundColor: Colors.white,
+        title: Text(title),
       ),
-    ),
-  );
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(Cp.s3),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
+      ),
+    );
+  });
 }
 
 /// Racine de la nouvelle coquille, tranche T11 : la coquille
@@ -2719,66 +2723,19 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void initState() {
     super.initState();
-    // Carte 86, 7 nov. 2026, corrigée carte 87 : l'indicatif
-    // s'affiche automatiquement selon le pays de l'appareil,
-    // langues préférées, fuseau IANA sur le web et fuseau,
-    // sans GPS, sans pays deviné par le serveur. Avant, il
-    // était figé à +225, et un membre au Canada devait chercher
-    // +1 dans toute la liste. Le pays détecté passe en tête de
-    // la liste des indicatifs, et le menu montre son indicatif.
-    // Le membre peut toujours le changer à la main dans le
-    // menu, comme avant.
-    final detection = indicatifDetecteAppareil();
-    _codesIndicatif = _ordonnerCodesIndicatif(detection);
-    _indicatifIndex = _indexIndicatif(detection);
-    _dialCode = _codesIndicatif[_indicatifIndex].$1;
+    // Maquette du 12 déc. 2026 : indicatif +225 par défaut,
+    // Côte d'Ivoire en tête de liste. +1, +33 et les autres
+    // restent en choix dans la feuille de recherche. Aucun
+    // indicatif étranger ne s'impose à l'ouverture.
+    _codesIndicatif = countryCodes();
+    _indicatifIndex = 0;
+    _dialCode = _codesIndicatif.first.$1;
     // Mode initial, 1er nov. 2026 : l'écran d'ouverture choisit
     // le mode (inscription ou connexion) ; les appels existants
     // sans paramètre ouvrent la connexion.
     _register = widget.initialRegister;
   }
 
-  /// Liste des indicatifs avec le pays détecté en tête, carte 87 :
-  /// quand un pays est détecté, son entrée passe en premier, pour
-  /// qu'on la voie sans chercher dans la liste. Sans pays détecté,
-  /// l'ordre reste celui de countryCodes(), Côte d'Ivoire en premier.
-  List<(String, String)> _ordonnerCodesIndicatif(DetectionIndicatif detection) {
-    final codes = countryCodes();
-    final codePays = detection.codePays;
-    if (codePays == null) return codes;
-    final libelle = switch (codePays) {
-      'CA' => tr('Canada'),
-      'US' => tr('États-Unis'),
-      _ => null,
-    };
-    final i = libelle == null
-        ? codes.indexWhere((c) => c.$1 == detection.indicatif)
-        : codes.indexWhere((c) => c.$2 == libelle);
-    if (i <= 0) return codes;
-    final entree = codes.removeAt(i);
-    return [entree, ...codes];
-  }
-
-  /// Index de l'entrée d'indicatif à sélectionner d'office,
-  /// carte 87 : l'entrée du pays détecté quand il est connu,
-  /// sinon la première entrée avec l'indicatif détecté, sinon
-  /// la première entrée, Côte d'Ivoire +225. Le Canada et les
-  /// États-Unis partagent +1, on les distingue par leur nom.
-  int _indexIndicatif(DetectionIndicatif detection) {
-    if (detection.codePays != null) {
-      final libelle = switch (detection.codePays) {
-        'CA' => tr('Canada'),
-        'US' => tr('États-Unis'),
-        _ => null,
-      };
-      if (libelle != null) {
-        final i = _codesIndicatif.indexWhere((c) => c.$2 == libelle);
-        if (i >= 0) return i;
-      }
-    }
-    final i = _codesIndicatif.indexWhere((c) => c.$1 == detection.indicatif);
-    return i >= 0 ? i : 0;
-  }
   // Inscription et connexion serveur, comme sur la version web :
   // le matricule vient du serveur, jamais d'un compteur local.
   // Fonction et ministère n'existent pas côté serveur : ils restent
@@ -2799,13 +2756,13 @@ class _ProfilePageState extends State<ProfilePage> {
   // et la prochaine ouverture complète exige une reconnexion.
   bool _rememberMe = true;
   bool _showPassword = false;
-  // Mode de connexion, 17 nov. 2026 : déduit de la saisie dans
-  // le champ unique, une lettre c'est un e-mail, un chiffre ou
-  // un + c'est un numéro, champ vidé c'est neutre. L'ancien
-  // choix manuel Numéro et E-mail est retiré, le champ
-  // intelligent prévient à chaque changement de mode, et le
-  // mode alimente l'envoi.
-  ModeIdentifiant _modeIdentifiant = ModeIdentifiant.neutre;
+  // Champs séparés, maquette du 12 déc. 2026 : e-mail d'un
+  // côté, téléphone de l'autre, en connexion comme en
+  // inscription. Le champ unique intelligent est retiré.
+  // Échec Google, maquette du 12 déc. 2026 : l'erreur montre
+  // Réessayer et Continuer par e-mail, sans mot technique.
+  bool _erreurGoogle = false;
+  final _focusEmail = FocusNode();
   String? _fonctionChoisie;
   // Pays de résidence, carte 64, 6 nov. 2026 : choisi par le
   // membre dans la liste fermée du modèle Bureau, jamais
@@ -2826,7 +2783,6 @@ class _ProfilePageState extends State<ProfilePage> {
   List<(String, String)> _codesIndicatif = countryCodes();
   int _indicatifIndex = 0;
   final _name = TextEditingController();
-  final _identifiant = TextEditingController();
   final _telephone = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
@@ -2868,7 +2824,7 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void dispose() {
     _name.dispose();
-    _identifiant.dispose();
+    _focusEmail.dispose();
     _telephone.dispose();
     _email.dispose();
     _password.dispose();
@@ -2878,7 +2834,7 @@ class _ProfilePageState extends State<ProfilePage> {
   InputDecoration _dec(String label) => InputDecoration(
         labelText: label,
         filled: true,
-        fillColor: Cp.card,
+        fillColor: reglageTheme.sombreEffectif ? PaletteNouvelle.carteSombre : Colors.white,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(Cp.radiusTile)),
       );
 
@@ -2966,6 +2922,7 @@ class _ProfilePageState extends State<ProfilePage> {
     setState(() {
       _googleEnCours = true;
       _error = null;
+      _erreurGoogle = false;
     });
     CompteGoogle? compteChoisi;
     try {
@@ -2988,11 +2945,17 @@ class _ProfilePageState extends State<ProfilePage> {
       } else if (e.status == 422 && compteChoisi != null) {
         await _demanderNomComplet(compteChoisi);
       } else {
-        setState(() => _error = e.message);
+        setState(() {
+          _error = tr(messageErreurHumaineAuth(e.message));
+          _erreurGoogle = true;
+        });
       }
     } catch (_) {
       if (mounted) {
-        setState(() => _error = tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez. Aucun compte local n’est créé.'));
+        setState(() {
+          _error = tr('Google n’a pas pu confirmer votre compte. Réessayez, ou continuez par e-mail.');
+          _erreurGoogle = true;
+        });
       }
     } finally {
       if (mounted) setState(() => _googleEnCours = false);
@@ -3133,7 +3096,7 @@ class _ProfilePageState extends State<ProfilePage> {
         );
         await _terminerConnexionGoogle(data, compte);
       } on ApiException catch (e) {
-        if (mounted) setState(() => _error = e.message);
+        if (mounted) setState(() => _error = tr(messageErreurHumaineAuth(e.message)));
       } catch (_) {
         if (mounted) {
           setState(() => _error = tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez. Aucun compte local n’est créé.'));
@@ -3181,7 +3144,7 @@ class _ProfilePageState extends State<ProfilePage> {
         );
         await _terminerConnexionGoogle(data, compte);
       } on ApiException catch (e) {
-        if (mounted) setState(() => _error = e.message);
+        if (mounted) setState(() => _error = tr(messageErreurHumaineAuth(e.message)));
       } catch (_) {
         if (mounted) {
           setState(() => _error = tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez. Aucun compte local n’est créé.'));
@@ -3194,10 +3157,18 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _submit() async {
     final password = _password.text;
-    if (password.length < 8) {
-      setState(() => _error = tr('Ajoutez un mot de passe d’au moins 8 caractères.'));
+    // Maquette du 12 déc. 2026 : la règle des 8 caractères
+    // ne vaut qu'à la création. En connexion, on demande
+    // seulement le mot de passe du compte.
+    if (_register && password.length < 8) {
+      setState(() => _error = tr('Choisissez au moins 8 caractères.'));
       return;
     }
+    if (!_register && password.isEmpty) {
+      setState(() => _error = tr('Entrez votre mot de passe.'));
+      return;
+    }
+    _erreurGoogle = false;
     String? etabId;
     String etabName = '';
     if (_etab != null) {
@@ -3294,19 +3265,25 @@ class _ProfilePageState extends State<ProfilePage> {
           }
         }
       } else {
-        // Connexion à champ unique, 17 nov. 2026 : le mode est
-        // déduit de la saisie, une lettre c'est un e-mail, un
-        // chiffre ou un + c'est un numéro. La frappe est
-        // vérifiée avant l'envoi, jamais un e-mail ou un numéro
-        // réel n'est refusé. Normalisation comme l'inscription,
-        // 27 oct. 2026 : taper 0749369433, +2250749369433 ou
-        // +225749369433 avec l'indicatif +225 retrouve le même
-        // compte, sans doublon. L'e-mail passe tel quel.
-        final saisie = _identifiant.text;
-        final erreurSaisie =
-            erreurIdentifiantConnexion(saisie, _modeIdentifiant);
-        if (erreurSaisie != null) throw ApiException(tr(erreurSaisie));
-        final ident = normalizePhone(saisie, _dialCode);
+        // Champs séparés, maquette du 12 déc. 2026 : e-mail
+        // d'un côté, téléphone de l'autre. Un seul suffit,
+        // l'e-mail passe en premier quand il est saisi.
+        final mailSaisi = _email.text.trim();
+        final telSaisi = _telephone.text.trim();
+        final String ident;
+        if (mailSaisi.isNotEmpty) {
+          if (!identifiantEmailValide(mailSaisi)) {
+            throw ApiException(tr('Vérifiez votre e-mail. Il semble incomplet.'));
+          }
+          ident = mailSaisi;
+        } else if (telSaisi.isNotEmpty) {
+          if (!identifiantTelephoneValide(telSaisi)) {
+            throw ApiException(tr('Vérifiez votre numéro. Il semble incomplet.'));
+          }
+          ident = normalizePhone(telSaisi, _dialCode);
+        } else {
+          throw ApiException(tr('Saisissez votre e-mail ou votre numéro.'));
+        }
         final logged = await api.login(ident, password, rememberMe: _rememberMe);
         // MO-25, 22 nov. 2026 : double authentification, le serveur
         // renvoie double_authentification_requise avec un identifiant,
@@ -3425,7 +3402,7 @@ class _ProfilePageState extends State<ProfilePage> {
         );
       }
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) setState(() => _error = tr(messageErreurHumaineAuth(e.message)));
     } catch (_) {
       if (mounted) {
         setState(() => _error = tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez. Aucun compte local n’est créé.'));
@@ -3476,52 +3453,151 @@ class _ProfilePageState extends State<ProfilePage> {
     return annulee == true;
   }
 
+  /// Champ téléphone séparé, maquette du 12 déc. 2026 :
+  /// indicatif +225 par défaut, +1 en choix, numéro local.
+  Widget _champTelephone() {
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SizedBox(
+        width: 108,
+        child: InkWell(
+          onTap: _pickIndicatif,
+          borderRadius: BorderRadius.circular(14),
+          child: InputDecorator(
+            decoration: _dec(tr('Indicatif')),
+            child: Row(children: [
+              Expanded(child: Text(_dialCode, overflow: TextOverflow.ellipsis)),
+              Icon(Icons.keyboard_arrow_down_outlined,
+                  size: 20, color: reglageTheme.sombreEffectif ? Colors.white : PaletteNouvelle.bleuNuit),
+            ]),
+          ),
+        ),
+      ),
+      const SizedBox(width: Cp.s1),
+      Expanded(
+        child: TextField(
+          controller: _telephone,
+          keyboardType: TextInputType.phone,
+          autofillHints: const [AutofillHints.telephoneNumber],
+          decoration: _dec(tr('Téléphone')),
+        ),
+      ),
+    ]);
+  }
+
+  /// Panneau court, confidentialité et conditions : une
+  /// ligne à l'écran, le détail ici, maquette du 12 déc.
+  void _panneauTexte(String titre, String texte) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: reglageTheme.sombreEffectif ? PaletteNouvelle.carteSombre : Colors.white,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(titre, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: CouleursTheme.encre(ctx))),
+            const SizedBox(height: Cp.s1),
+            Text(texte, style: TextStyle(color: CouleursTheme.encre(ctx))),
+            const SizedBox(height: Cp.s2),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Compris'))),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Clair et sombre, maquette du 12 déc. 2026 : l'écran
+    // suit le réglage de thème, comme la coquille.
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: reglageTheme.mode,
+      builder: (ctx, _, __) => reglageTheme.sombreEffectif
+          ? Theme(
+              data: buildThemeSombre(),
+              child: Builder(builder: _buildEcran),
+            )
+          : Builder(builder: _buildEcran),
+    );
+  }
+
+  Widget _buildEcran(BuildContext context) {
     // Le formulaire ne s'affiche que s'il n'y a aucun membre :
     // un membre connecté arrive ici par la coquille, jamais par
     // ce formulaire, dont la branche connectée a disparu en T11.
-    return basic(tr('Mon profil'), [
+    // Maquette du 12 déc. 2026 : Bienvenue, pas Mon profil,
+    // personne n'est connecté. Google premier bouton, puis
+    // ou par e-mail, visiteur ou membre, confidentialité
+    // courte en bas. Bleu nuit, blanc pur et or, 60-30-10.
+    return basic(tr('Bienvenue'), [
       Text(
           _register
               ? (_parcours == 'decouvrir'
-                  ? tr('Découvrir')
+                  ? tr('Découvrir en visiteur')
                   : tr('Devenir membre'))
-              : tr('Se connecter'),
-          style: Theme.of(context).textTheme.titleLarge),
+              : tr('Bon retour'),
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              color: CouleursTheme.encre(context))),
       const SizedBox(height: Cp.s1),
       Text(
         _register
             ? (_parcours == 'decouvrir'
-                ? tr('Compte visiteur gratuit, e-mail et code seulement. Bible, Média Chrétien, camps et prière ouverts, sans matricule, sans engagement.')
-                : tr('Demande d’adhésion avec votre établissement. Le Bureau valide, votre matricule et votre carte arrivent après validation.'))
-            : tr('Retrouvez votre carte et votre matricule, déjà créés sur le serveur.'),
-        style: Theme.of(context).textTheme.bodyMedium),
+                ? tr('Sans engagement. Bible, Média Chrétien, camps et prière ouverts, sans matricule.')
+                : tr('Quelques informations. Le Bureau valide, votre matricule et votre carte suivent.'))
+            : tr('Bible, prière et vie de la communauté, au même endroit.'),
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            color: CouleursTheme.encreSecondaire(context))),
+      const SizedBox(height: Cp.s3),
+      BoutonConnexionGoogle(
+        enCours: _googleEnCours,
+        onPressed: _googleEnCours ? null : _seConnecterGoogle,
+      ),
+      const SizedBox(height: Cp.s2),
+      Row(children: [
+        const Expanded(child: Divider()),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text(tr('ou par e-mail'),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: CouleursTheme.encreSecondaire(context))),
+        ),
+        const Expanded(child: Divider()),
+      ]),
       const SizedBox(height: Cp.s2),
       SegmentedButton<bool>(
         segments: [
-          ButtonSegment(value: true, label: Text(tr('Créer un compte'))),
-          ButtonSegment(value: false, label: Text(tr('Se connecter'))),
+          ButtonSegment(value: true, label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Créer un compte')))),
+          ButtonSegment(value: false, label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Se connecter')))),
         ],
         selected: {_register},
-        onSelectionChanged: (s) => setState(() {
-          _register = s.first;
+        onSelectionChanged: (sel) => setState(() {
+          _register = sel.first;
           _error = null;
+          _erreurGoogle = false;
         }),
       ),
       if (_register) ...[
         const SizedBox(height: Cp.s2),
-        // Lot C : deux parcours, choix clair avant le
-        // formulaire, Découvrir par défaut, sans pression.
         SegmentedButton<String>(
           segments: [
-            ButtonSegment(value: 'decouvrir', label: Text(tr('Découvrir'))),
             ButtonSegment(
-                value: 'membre', label: Text(tr('Devenir membre'))),
+                value: 'decouvrir',
+                label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(tr('Découvrir en visiteur')))),
+            ButtonSegment(
+                value: 'membre',
+                label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(tr('Devenir membre')))),
           ],
           selected: {_parcours},
-          onSelectionChanged: (s) => setState(() {
-            _parcours = s.first;
+          onSelectionChanged: (sel) => setState(() {
+            _parcours = sel.first;
             _error = null;
           }),
         ),
@@ -3537,49 +3613,24 @@ class _ProfilePageState extends State<ProfilePage> {
         // part à l'e-mail.
         TextField(
           controller: _name,
-          // Carte 125, 10 nov. 2026 : le clavier tape en
-          // majuscules, le nom est enregistré en majuscules.
           textCapitalization: TextCapitalization.characters,
+          autofillHints: const [AutofillHints.name],
           decoration: _dec(tr('Nom et prénom')),
         ),
         const SizedBox(height: Cp.s2),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(
-            width: 132,
-            // Indicatif avec recherche, 22 nov. 2026 : 60 entrées,
-            // la feuille de recherche remplace le menu déroulant
-            // nu, même patron que _pickFonction. La valeur gardée
-            // reste l'index de l'entrée, jamais l'indicatif, car
-            // le Canada et les États-Unis partagent +1 (carte 87).
-            child: InkWell(
-              onTap: _pickIndicatif,
-              borderRadius: BorderRadius.circular(14),
-              child: InputDecorator(
-                decoration: _dec(tr('Indicatif')),
-                child: Row(children: [
-                  Expanded(child: Text(_dialCode, overflow: TextOverflow.ellipsis)),
-                  const Icon(Icons.keyboard_arrow_down_outlined, size: 20, color: Cp.navy),
-                ]),
-              ),
-            ),
-          ),
-          const SizedBox(width: Cp.s1),
-          Expanded(
-            child: TextField(
-              controller: _telephone,
-              keyboardType: TextInputType.phone,
-              decoration: _dec(tr('Numéro')),
-            ),
-          ),
-        ]),
-        const SizedBox(height: Cp.s1),
-        Text(tr('Indicatif détecté automatiquement selon votre appareil. Touchez pour le changer, puis saisissez votre numéro local, sans indicatif.'), style: Theme.of(context).textTheme.bodyMedium),
-        const SizedBox(height: Cp.s2),
         TextField(
           controller: _email,
+          focusNode: _focusEmail,
           keyboardType: TextInputType.emailAddress,
+          autofillHints: const [AutofillHints.email],
           decoration: _dec(tr('E-mail (obligatoire)')),
         ),
+        const SizedBox(height: Cp.s2),
+        _champTelephone(),
+        const SizedBox(height: Cp.s1),
+        Text(tr('Indicatif +225 par défaut. Touchez pour choisir +1 ou un autre pays.'),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: CouleursTheme.encreSecondaire(context))),
         const SizedBox(height: Cp.s2),
         // Carte 83 : fonction Plateforme choisie, aucun
         // établissement n'est proposé, le champ disparaît.
@@ -3603,7 +3654,7 @@ class _ProfilePageState extends State<ProfilePage> {
         Card(
           child: ListTile(
             leading: const Icon(Icons.workspace_premium_outlined, color: const Color(0xFF8A6A12)),
-            title: Text(tr('Devenir partenaire'), style: TextStyle(fontWeight: _fonctionChoisie == 'Plateforme' ? FontWeight.w800 : FontWeight.w600, color: Cp.navy)),
+            title: Text(tr('Devenir partenaire'), style: TextStyle(fontWeight: _fonctionChoisie == 'Plateforme' ? FontWeight.w800 : FontWeight.w600, color: CouleursTheme.encre(context))),
             subtitle: Text(tr('Publier vos enseignements, 100 000 FCFA par an, validation par la structure.')),
             trailing: _fonctionChoisie == 'Plateforme' ? const Icon(Icons.check_circle_outlined, color: const Color(0xFF8A6A12)) : null,
             onTap: () => setState(() => _fonctionChoisie = _fonctionChoisie == 'Plateforme' ? null : 'Plateforme'),
@@ -3698,41 +3749,36 @@ class _ProfilePageState extends State<ProfilePage> {
         Text(tr('Photo facultative, pour votre carte de membre.'), style: Theme.of(context).textTheme.bodyMedium),
         ],
       ] else ...[
-        // Connexion à champ unique, 17 nov. 2026 : une lettre
-        // tapée, c'est un e-mail ; un chiffre ou un + tapé,
-        // c'est un numéro, avec le menu d'indicatif. L'ancien
-        // choix manuel Numéro et E-mail et ses deux champs
-        // séparés sont retirés, le champ intelligent les
-        // remplace. Le mode déduit alimente l'envoi, la
-        // normalisation renvoie l'e-mail tel quel.
-        ChampIdentifiantConnexion(
-          controller: _identifiant,
-          codes: _codesIndicatif,
-          indicatifIndex: _indicatifIndex,
-          onIndicatifChanged: (v) => setState(() {
-            _indicatifIndex = v;
-            _dialCode = _codesIndicatif[v].$1;
-          }),
-          onModeChanged: (mode) => setState(() => _modeIdentifiant = mode),
-          decoration: _dec,
+        TextField(
+          controller: _email,
+          focusNode: _focusEmail,
+          keyboardType: TextInputType.emailAddress,
+          autofillHints: const [AutofillHints.email],
+          decoration: _dec(tr('E-mail')),
         ),
+        const SizedBox(height: Cp.s2),
+        _champTelephone(),
         const SizedBox(height: Cp.s1),
-        Text(
-          switch (_modeIdentifiant) {
-            ModeIdentifiant.email => tr('Saisissez l’e-mail de votre compte.'),
-            ModeIdentifiant.telephone => tr('Indicatif détecté automatiquement selon votre appareil. Touchez pour le changer, puis saisissez votre numéro local, sans indicatif, ou votre numéro complet avec +.'),
-            ModeIdentifiant.neutre => tr('Saisissez votre e-mail ou votre numéro.'),
-          },
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
+        Text(tr('E-mail ou téléphone, un seul suffit. Indicatif +225 par défaut, +1 en choix.'),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: CouleursTheme.encreSecondaire(context))),
       ],
       const SizedBox(height: Cp.s2),
       TextField(
         controller: _password,
         obscureText: !_showPassword,
-        decoration: _dec(tr('Mot de passe (au moins 8 caractères)')).copyWith(
+        autofillHints: [
+          _register ? AutofillHints.newPassword : AutofillHints.password
+        ],
+        decoration: _dec(tr('Mot de passe')).copyWith(
+          helperText: _register ? tr('8 caractères minimum.') : null,
           suffixIcon: IconButton(
-            icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+            tooltip: _showPassword
+                ? tr('Masquer le mot de passe')
+                : tr('Afficher le mot de passe'),
+            icon: Icon(_showPassword
+                ? Icons.visibility_off_outlined
+                : Icons.visibility_outlined),
             onPressed: () => setState(() => _showPassword = !_showPassword),
           ),
         ),
@@ -3741,13 +3787,12 @@ class _ProfilePageState extends State<ProfilePage> {
       // seulement : cochée par défaut, comme aujourd'hui. Décochée,
       // la session n'est pas conservée sur l'appareil.
       if (!_register) ...[
-        CheckboxListTile(
+        SwitchListTile(
           value: _rememberMe,
-          onChanged: (v) => setState(() => _rememberMe = v ?? true),
+          onChanged: (v) => setState(() => _rememberMe = v),
           title: Text(tr('Rester connecté')),
-          subtitle: Text(tr('Rester connecté sur cet appareil, sans retaper ton mot de passe à chaque ouverture.')),
-          controlAffinity: ListTileControlAffinity.leading,
           contentPadding: EdgeInsets.zero,
+          dense: true,
         ),
       ],
       // Mot de passe oublié, 2 nov. 2026 : réinitialisation
@@ -3757,7 +3802,7 @@ class _ProfilePageState extends State<ProfilePage> {
       if (!_register) ...[
         const SizedBox(height: Cp.s1),
         Align(
-          alignment: Alignment.centerLeft,
+          alignment: Alignment.centerRight,
           child: TextButton(
             onPressed: () {
               final emailC = TextEditingController();
@@ -3957,13 +4002,57 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
       ],
       if (_error != null) ...[
-        const SizedBox(height: Cp.s1),
-        Text(_error!, style: const TextStyle(color: Cp.danger)),
+        const SizedBox(height: Cp.s2),
+        Container(
+          padding: const EdgeInsets.all(Cp.s2),
+          decoration: BoxDecoration(
+            color: CouleursTheme.carte(context),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Cp.danger),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Icon(Icons.error_outline, color: Cp.danger, size: 20),
+              const SizedBox(width: Cp.s1),
+              Expanded(child: Text(_error!,
+                  style: TextStyle(color: CouleursTheme.encre(context)))),
+            ]),
+            if (_erreurGoogle) ...[
+              const SizedBox(height: Cp.s1),
+              Wrap(spacing: 8, children: [
+                TextButton(
+                  onPressed: _googleEnCours ? null : _seConnecterGoogle,
+                  child: Text(tr('Réessayer')),
+                ),
+                TextButton(
+                  onPressed: () {
+                    setState(() {
+                      _error = null;
+                      _erreurGoogle = false;
+                    });
+                    _focusEmail.requestFocus();
+                  },
+                  child: Text(tr('Continuer par e-mail')),
+                ),
+              ]),
+            ],
+          ]),
+        ),
       ],
       const SizedBox(height: Cp.s3),
       SizedBox(
         height: 56,
         child: FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: CouleursTheme.estSombre(context)
+                ? PaletteNouvelle.or
+                : PaletteNouvelle.bleuNuit,
+            foregroundColor: CouleursTheme.estSombre(context)
+                ? PaletteNouvelle.bleuNuit
+                : Colors.white,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(28)),
+          ),
           onPressed: _busy ? null : _submit,
           child: Text(
             _busy
@@ -3973,30 +4062,46 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
         ),
       ),
-      // Connexion Google, 5 déc. 2026 : en connexion seulement,
-      // sous le bouton principal, séparée par « ou ».
-      if (!_register) ...[
-        const SizedBox(height: Cp.s2),
-        Row(
-          children: [
-            const Expanded(child: Divider()),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Text(tr('ou'), style: Theme.of(context).textTheme.bodyMedium),
+      const SizedBox(height: Cp.s2),
+      // Confidentialité courte, une ligne, détail en panneau.
+      Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(tr('Vos données restent privées.'),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: CouleursTheme.encreSecondaire(context))),
+          TextButton(
+            onPressed: () => _panneauTexte(
+              tr('Conditions'),
+              tr('En créant un compte, vous acceptez les conditions de CONNEXION PROPHÉTIQUE. Le compte visiteur reste sans engagement.'),
             ),
-            const Expanded(child: Divider()),
-          ],
+            child: Text(tr('Conditions')),
+          ),
+          Text('·',
+              style: TextStyle(
+                  color: CouleursTheme.encreSecondaire(context))),
+          TextButton(
+            onPressed: () => _panneauTexte(
+              tr('Confidentialité'),
+              tr('Google partage seulement votre nom et votre e-mail. Vos données servent à votre compte, votre carte et la vie de la communauté. Elles ne sont pas vendues.'),
+            ),
+            child: Text(tr('Confidentialité')),
+          ),
+        ],
+      ),
+      Center(
+        child: TextButton(
+          onPressed: () => setState(() {
+            _register = !_register;
+            if (_register) _parcours = 'membre';
+            _error = null;
+            _erreurGoogle = false;
+          }),
+          child: Text(_register
+              ? tr('Déjà membre ? Se connecter')
+              : tr('Pas encore de compte ? Devenir membre')),
         ),
-        const SizedBox(height: Cp.s2),
-        BoutonConnexionGoogle(
-          enCours: _googleEnCours,
-          onPressed: _googleEnCours ? null : _seConnecterGoogle,
-        ),
-      ],
-      const SizedBox(height: Cp.s1),
-      Text(
-        tr('En ligne seulement : sans connexion, aucun compte n’est créé et aucune reconnexion serveur n’est possible. Vos contenus déjà chargés restent consultables hors ligne.'),
-        style: Theme.of(context).textTheme.bodyMedium,
       ),
     ]);
   }

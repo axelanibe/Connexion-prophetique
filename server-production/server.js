@@ -51,7 +51,7 @@ import { listeMoyens, prestataireDisponible, idPrestataireValide, libellePrestat
 import { envoyerSujetPriere, envoyerCodeReinitialisation, envoyerCodeVerification, envoyerAnniversaire, envoyerCertificatParEmail, envoyerAttestationParEmail, envoyerRecuParEmail, envoyerCarteParEmail, envoyerMessageContact, smtpConfigure } from './src/email.js';
 import { ipClientCalculee, pairCloudflare, rafraichirPlagesCloudflare } from './src/ip_cloudflare.js';
 import { genererSecret2fa, urlOtpAuth, verifierCodeTotp, chiffrerSecret2fa, dechiffrerSecret2fa } from './src/double_authentification.js';
-import { verifierJetonGoogleInfo, nomCompletValide, deciderConnexionGoogle } from './src/connexion_google.js';
+import { verifierJetonGoogleInfo, nomCompletValide, deciderConnexionGoogle, audiencesGoogle } from './src/connexion_google.js';
 import { tauxChangePlausible } from './src/taux_paypal.js';
 import { validerMessageContact } from './src/contact.js';
 import { anniversaireReference, estAnniversaireAujourdhui, formaterDateIntegration } from './src/anniversaires.js';
@@ -390,7 +390,7 @@ const CFG = {
   // Sur Android, le client OAuth se crée dans Google Cloud
   // Console avec le paquet ci.connexionprophetique.app et
   // l'empreinte SHA-1 de la clé de signature de l'APK.
-  googleClientId: env.GOOGLE_CLIENT_ID || '',
+  googleClientIds: audiencesGoogle(env.GOOGLE_CLIENT_IDS, env.GOOGLE_CLIENT_ID),
   // Adresse publique de l'API, pour le retour PayPal après approbation.
   // Par défaut, l'adresse Render de production ; à surcharger si besoin.
   publicBaseUrl: env.PUBLIC_BASE_URL || 'https://connexion-prophetique.onrender.com',
@@ -1619,7 +1619,7 @@ app.post('/auth/google', authLimit, async (req, reply) => {
     choix: z.enum(['lier']).optional(),
     mot_de_passe: z.string().min(1).max(128).optional(),
   }).parse(req.body);
-  if (!CFG.googleClientId) {
+  if (!CFG.googleClientIds.length) {
     return reply.code(503).send({ erreur: 'Connexion Google non configurée.' });
   }
   let info;
@@ -1629,9 +1629,9 @@ app.post('/auth/google', authLimit, async (req, reply) => {
       { signal: AbortSignal.timeout(10000) },
     );
     if (!res.ok) throw new Error('Vérification Google refusée.');
-    info = verifierJetonGoogleInfo(await res.json(), CFG.googleClientId);
+    info = verifierJetonGoogleInfo(await res.json(), CFG.googleClientIds);
   } catch (e) {
-    if (e instanceof Error && e.message.startsWith('Jeton Google')) {
+    if (e instanceof Error && e.message.startsWith('Connexion Google') || e.message.startsWith('Compte Google') || e.message.startsWith('Adresse e-mail Google')) {
       throw httpError(401, e.message);
     }
     throw httpError(502, 'Vérification Google impossible pour le moment.');

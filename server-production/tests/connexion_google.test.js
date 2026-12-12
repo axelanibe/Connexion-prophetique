@@ -23,6 +23,7 @@ import {
   verifierJetonGoogleInfo,
   nomCompletValide,
   deciderConnexionGoogle,
+  audiencesGoogle,
 } from '../src/connexion_google.js';
 
 const CLIENT = 'test-client.apps.googleusercontent.com';
@@ -47,14 +48,14 @@ test('jeton Google : valide, e-mail en minuscules', () => {
 test('jeton Google : refusé pour une autre application', () => {
   assert.throws(
     () => verifierJetonGoogleInfo({ ...JETON_VALIDE, aud: 'autre' }, CLIENT),
-    /autre application/,
+    /Connexion Google impossible/,
   );
 });
 
 test('jeton Google : refusé quand l’émetteur est inconnu', () => {
   assert.throws(
     () => verifierJetonGoogleInfo({ ...JETON_VALIDE, iss: 'https://evil.example' }, CLIENT),
-    /émetteur inconnu/,
+    /Connexion Google impossible/,
   );
 });
 
@@ -65,7 +66,7 @@ test('jeton Google : refusé quand il est expiré', () => {
         { ...JETON_VALIDE, exp: Math.floor(Date.now() / 1000) - 10 },
         CLIENT,
       ),
-    /expiré/,
+    /expirée/,
   );
 });
 
@@ -79,7 +80,7 @@ test('jeton Google : refusé quand l’e-mail n’est pas vérifié', () => {
 test('jeton Google : refusé sans e-mail ni identifiant', () => {
   assert.throws(
     () => verifierJetonGoogleInfo({ ...JETON_VALIDE, email: '', sub: '' }, CLIENT),
-    /sans e-mail/,
+    /Compte Google incomplet/,
   );
 });
 
@@ -129,7 +130,7 @@ test('câblage : route POST /auth/google avec vérification tokeninfo', () => {
   assert.ok(serveur.includes('fusion_requise'), 'conflit sans fusion silencieuse');
   assert.ok(serveur.includes("code(409)"), '409 sur conflit');
   assert.ok(serveur.includes("code(422)"), '422 sur nom incomplet');
-  assert.ok(serveur.includes('GOOGLE_CLIENT_ID'), 'client par variable, jamais en dur');
+  assert.ok(serveur.includes('GOOGLE_CLIENT_IDS'), 'client par variable, jamais en dur');
 });
 
 test('câblage : le gestionnaire d’erreurs laisse passer le 502 Google', () => {
@@ -214,3 +215,9 @@ if (!DATABASE_URL) {
     assert.equal(statut, 400);
   });
 }
+
+test('audiences Google : liste web iOS Android et repli', () => {
+  assert.deepEqual(audiencesGoogle('web, ios android', 'repli'), ['web','ios','android']);
+  assert.deepEqual(audiencesGoogle('', 'repli'), ['repli']);
+  assert.equal(verifierJetonGoogleInfo({...JETON_VALIDE, aud:'ios'}, ['web','ios','android']).sub, 'google-sub-1');
+});

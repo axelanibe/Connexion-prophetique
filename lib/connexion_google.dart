@@ -13,15 +13,11 @@
 // compte existant, ou créer un compte séparé avec un autre
 // e-mail. Sans membre existant, un compte séparé est créé.
 //
-// Sur le web, l'identifiant client OAuth est celui déjà
-// saisi pour la sauvegarde Drive (SauvegardeDrive.clientIdWeb),
-// aucun nouvel identifiant en dur. Sur téléphone, le client
-// OAuth se crée dans Google Cloud Console avec le paquet
-// ci.connexionprophetique.app et l'empreinte SHA-1 de la clé
-// de signature de l'APK, sans rien saisir dans le code.
-// Tant que l'identifiant web n'est pas saisi, la connexion
-// Google affiche « À configurer » et rien ne casse.
-import 'package:flutter/foundation.dart';
+// Refonte 12 déc. 2026, maquette validée : le client web
+// public ci-dessous sert de serverClientId sur téléphone,
+// pour que Google émette l'identité pour la structure et
+// non pour une autre application. Sur le web, il sert
+// d'identifiant client. Ce n'est pas un secret.
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
@@ -71,18 +67,21 @@ IssueConnexionGoogle interpreterReponseGoogle(Map<String, dynamic> data) {
   return IssueConnexionGoogle.connecte;
 }
 
+/// Client web public de la structure, 12 déc. 2026.
+const String kGoogleServerClientId =
+    '699524469293-mvch5r5s9vbqda7uqgtsgedpijeirag7.apps.googleusercontent.com';
+
 class ConnexionGoogle {
   final GoogleSignIn _connexion = GoogleSignIn(
     scopes: const ['email'],
     clientId: SauvegardeDrive.clientIdWeb.isEmpty
-        ? null
+        ? kGoogleServerClientId
         : SauvegardeDrive.clientIdWeb,
+    serverClientId: kGoogleServerClientId,
   );
 
-  /// Vrai quand la connexion Google peut être proposée : sur
-  /// téléphone, le client OAuth se crée côté console sans rien
-  /// saisir ici ; sur le web, il faut l'identifiant ci-dessus.
-  bool get configuree => !kIsWeb || SauvegardeDrive.clientIdWeb.isNotEmpty;
+  /// Toujours proposée : l'identifiant web public est connu.
+  bool get configuree => true;
 
   /// Ouvre le choix de compte Google, renvoie le compte choisi,
   /// null quand le membre annule. Lève une exception quand le
@@ -94,7 +93,7 @@ class ConnexionGoogle {
     final jeton = auth.idToken;
     if (jeton == null || jeton.isEmpty) {
       await _connexion.signOut();
-      throw StateError('Jeton Google manquant.');
+      throw StateError(tr('Google n’a pas pu confirmer votre compte. Réessayez, ou continuez par e-mail.'));
     }
     return CompteGoogle(
       email: compte.email,
@@ -113,8 +112,11 @@ class ConnexionGoogle {
   }
 }
 
-/// Bouton « Se connecter avec Google », blanc à bordure, G
-/// bleu nuit en pastille, même hauteur que le bouton principal.
+/// Bouton « Continuer avec Google », premier bouton de
+/// l'écran Bienvenue, maquette du 12 déc. 2026. Clair :
+/// blanc pur, bordure et texte bleu nuit, G or foncé.
+/// Sombre : surface bleu nuit, texte blanc, G or. L'or
+/// reste sous les 10 pour cent, règle 60-30-10.
 class BoutonConnexionGoogle extends StatelessWidget {
   const BoutonConnexionGoogle({super.key, required this.enCours, this.onPressed});
   final bool enCours;
@@ -122,14 +124,22 @@ class BoutonConnexionGoogle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sombre = Theme.of(context).brightness == Brightness.dark;
+    final encre = sombre ? Colors.white : const Color(0xFF0B152B);
     return SizedBox(
       height: 56,
       width: double.infinity,
       child: OutlinedButton(
         key: const ValueKey('boutonGoogle'),
         style: OutlinedButton.styleFrom(
-          side: const BorderSide(color: Color(0xFF0B152B), width: 1.5),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+          backgroundColor:
+              sombre ? const Color(0xFF122335) : Colors.white,
+          foregroundColor: encre,
+          side: BorderSide(
+              color: sombre ? const Color(0xFFD4A72C) : encre,
+              width: 1.5),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         ),
         onPressed: enCours ? null : onPressed,
         child: Row(
@@ -146,16 +156,21 @@ class BoutonConnexionGoogle extends StatelessWidget {
               child: const Text(
                 'G',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: Color(0xFFD4A72C),
                   fontSize: 17,
                   fontWeight: FontWeight.w800,
                 ),
               ),
             ),
             const SizedBox(width: 10),
-            Text(
-              enCours ? tr('En cours…') : tr('Se connecter avec Google'),
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            Flexible(
+              child: Text(
+                enCours ? tr('En cours…') : tr('Continuer avec Google'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
             ),
           ],
         ),
