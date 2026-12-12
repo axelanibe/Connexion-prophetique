@@ -113,3 +113,51 @@ export function formaterProgressionCours(row) {
 export function detailsAuditCours(row) {
   return { lecon_id: row.lecon_id, bonnes_reponses: row.bonnes_reponses };
 }
+
+export const ETATS_VALIDATION_COURS = ['brouillon', 'relecture', 'valide', 'publie'];
+export const POINTS_VALIDATION_COURS = [
+  'titre_lecons', 'versets_exacts', 'questions_reponses',
+  'doctrine', 'francais', 'anglais',
+];
+export const CATALOGUE_VALIDATION_COURS = [
+  { id:'decouvrir-bible', titre:'Découvrir la Bible', type:'interne', source:'CONNEXION PROPHÉTIQUE', droit:'Contenu de la structure', doctrine:'À valider par le Bureau', langue:'fr-en', format:'Leçons et quiz', lien:null },
+  { id:'priere', titre:'Prière', type:'interne', source:'CONNEXION PROPHÉTIQUE', droit:'Contenu de la structure', doctrine:'À valider par le Bureau', langue:'fr-en', format:'Leçons et quiz', lien:null },
+  { id:'confiance', titre:'Confiance', type:'interne', source:'CONNEXION PROPHÉTIQUE', droit:'Contenu de la structure', doctrine:'À valider par le Bureau', langue:'fr-en', format:'Leçons et quiz', lien:null },
+  { id:'thirdmill-dieu', titre:'Nous croyons en Dieu', type:'externe', source:'Thirdmill', droit:'Téléchargement et copies à partager autorisés par la source', doctrine:'Réformée, à signaler', langue:'fr', format:'Vidéo, audio, manuscrit, guide', lien:'https://nexus.thirdmill.org/fr/explore' },
+  { id:'thirdmill-jesus', titre:'Nous croyons en Jésus', type:'externe', source:'Thirdmill', droit:'Téléchargement et copies à partager autorisés par la source', doctrine:'Réformée, à signaler', langue:'fr', format:'Vidéo, audio, manuscrit, guide', lien:'https://nexus.thirdmill.org/fr/explore' },
+  { id:'thirdmill-ancien', titre:'Ancien Testament', type:'externe', source:'Thirdmill', droit:'Téléchargement et copies à partager autorisés par la source', doctrine:'Réformée, à signaler', langue:'fr', format:'Vidéo, audio, manuscrit, guide', lien:'https://nexus.thirdmill.org/fr/explore' },
+  { id:'thirdmill-nouveau', titre:'Nouveau Testament', type:'externe', source:'Thirdmill', droit:'Téléchargement et copies à partager autorisés par la source', doctrine:'Réformée, à signaler', langue:'fr', format:'Vidéo, audio, manuscrit, guide', lien:'https://nexus.thirdmill.org/fr/explore' },
+  { id:'thirdmill-histoire', titre:'Histoire de l’Église', type:'externe', source:'Thirdmill', droit:'Téléchargement et copies à partager autorisés par la source', doctrine:'Réformée, à signaler', langue:'fr', format:'Vidéo, audio, manuscrit, guide', lien:'https://nexus.thirdmill.org/fr/explore' },
+  { id:'thirdmill-pratique', titre:'Théologie pratique', type:'externe', source:'Thirdmill', droit:'Téléchargement et copies à partager autorisés par la source', doctrine:'Réformée, à signaler', langue:'fr', format:'Vidéo, audio, manuscrit, guide', lien:'https://nexus.thirdmill.org/fr/explore' },
+  { id:'fun-theologie', titre:'La théologie à l’université', type:'externe', source:'FUN MOOC, Strasbourg et Genève', droit:'Lien externe seulement, aucune copie', doctrine:'Universitaire protestante', langue:'fr', format:'MOOC, six semaines', lien:'https://www.fun-mooc.fr/en/cours/la-theologie-a-luniversite-introduction-a-la-theologie-protestante/' },
+  { id:'yale-externe', titre:'Cours Yale', type:'externe', source:'Yale', droit:'Lien externe seulement, aucune copie', doctrine:'À vérifier par le Bureau', langue:'en', format:'Lien externe', lien:null },
+  { id:'mit-externe', titre:'Cours MIT', type:'externe', source:'MIT', droit:'Lien externe seulement, aucune copie', doctrine:'À vérifier par le Bureau', langue:'en', format:'Lien externe', lien:null },
+  { id:'dallas-externe', titre:'Cours Dallas Theological Seminary', type:'externe', source:'Dallas Theological Seminary', droit:'Lien externe seulement, aucune copie', doctrine:'À vérifier par le Bureau', langue:'en', format:'Lien externe', lien:null },
+  { id:'poythress-plus-tard', titre:'Vern Poythress, Westminster', type:'externe', source:'Westminster Theological Seminary', droit:'CC BY-SA 4.0 ou GNU FDL, attribution', doctrine:'Réformée, niveau avancé', langue:'en', format:'Plus tard, anglais', lien:null },
+  { id:'openlearn-plus-tard', titre:'OpenLearn, Open University', type:'externe', source:'Open University', droit:'Creative Commons non commercial, attribution', doctrine:'Religion, à vérifier', langue:'en', format:'Plus tard, anglais', lien:null },
+];
+export const MIGRATION_VALIDATION_COURS = `
+CREATE TABLE IF NOT EXISTS cours_validation (
+  cours_id text PRIMARY KEY,
+  etat text NOT NULL DEFAULT 'brouillon' CHECK (etat IN ('brouillon','relecture','valide','publie')),
+  points jsonb NOT NULL DEFAULT '[false,false,false,false,false,false]'::jsonb,
+  remarques text NOT NULL DEFAULT '',
+  lien_externe text,
+  maj_par uuid,
+  maj_le timestamptz NOT NULL DEFAULT now()
+)`;
+export function transitionCoursAutorisee(de, vers) {
+  const ok = {
+    brouillon:['brouillon','relecture'],
+    relecture:['relecture','brouillon','valide'],
+    valide:['valide','relecture','publie'],
+    publie:['publie','relecture'],
+  };
+  return (ok[de] ?? []).includes(vers);
+}
+export const schemaValidationCours = z.object({
+  etat: z.enum(ETATS_VALIDATION_COURS).optional(),
+  points: z.array(z.boolean()).length(6).optional(),
+  remarques: z.string().max(4000).optional(),
+  lien_externe: z.string().url().startsWith('https://').nullable().optional(),
+}).strict();
