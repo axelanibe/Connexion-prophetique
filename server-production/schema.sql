@@ -351,7 +351,8 @@ BEGIN
        NEW.statut <> 'confirme'
     OR NEW.montant_fcfa <> OLD.montant_fcfa
     OR NEW.reference <> OLD.reference
-    OR NEW.membre_id <> OLD.membre_id
+    OR (NEW.membre_id IS DISTINCT FROM OLD.membre_id
+        AND current_setting('cp.fusion_comptes', true) IS DISTINCT FROM '1')
     OR NEW.type <> OLD.type
   ) THEN
     RAISE EXCEPTION 'Paiement % confirmé : modification interdite', OLD.reference;
@@ -863,3 +864,25 @@ CREATE TABLE IF NOT EXISTS media_direct_messages (
     cree_le timestamptz NOT NULL DEFAULT now()
   );
 CREATE INDEX IF NOT EXISTS ix_media_direct_messages_date ON media_direct_messages (cree_le DESC);
+
+-- Fusion de comptes, lot C comptes, 12 déc. 2026 : demande de
+-- fusion d'un ancien compte sans e-mail vers un compte e-mail
+-- vérifié. Code haché en Argon2id, jeton de confirmation en
+-- empreinte sha256, jamais en clair. Aussi créée au démarrage.
+CREATE TABLE IF NOT EXISTS demandes_fusion_comptes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  demandeur_utilisateur_id uuid NOT NULL REFERENCES utilisateurs(id) ON DELETE CASCADE,
+  ancien_utilisateur_id uuid NOT NULL REFERENCES utilisateurs(id) ON DELETE CASCADE,
+  code_hash text NOT NULL,
+  expire_le timestamptz NOT NULL,
+  tentatives integer NOT NULL DEFAULT 0,
+  etat text NOT NULL DEFAULT 'code_envoye'
+    CHECK (etat IN ('code_envoye', 'code_verifie', 'terminee')),
+  confirmation_hash char(64),
+  confirmation_expire_le timestamptz,
+  cree_le timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_demandes_fusion_demandeur
+  ON demandes_fusion_comptes (demandeur_utilisateur_id, cree_le DESC);
+CREATE INDEX IF NOT EXISTS ix_demandes_fusion_ancien
+  ON demandes_fusion_comptes (ancien_utilisateur_id, cree_le DESC);
