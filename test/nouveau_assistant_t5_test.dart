@@ -63,7 +63,7 @@ Future<void> _ouvrirAssistant(WidgetTester tester,
 }
 
 void main() {
-  testWidgets('T5 : en-tête, accueil, six sujets, saisie blanche',
+  testWidgets('T5 : en-tête, accueil, sujets, saisie blanche',
       (tester) async {
     await _ouvrirAssistant(tester);
     expect(find.text('Assistant CP'), findsOneWidget);
@@ -244,8 +244,8 @@ void main() {
         findsOneWidget);
   });
 
-  test('T5 : six sujets, recherche sans accents', () {
-    expect(sujetsFrequentsAssistant.length, 6);
+  test('T5 : douze sujets depuis le lot 4, recherche sans accents', () {
+    expect(sujetsFrequentsAssistant.length, 12);
     expect(
       trouverSujetParTexte('Je veux faire une priere pour ma soeur')?.id,
       'priere',

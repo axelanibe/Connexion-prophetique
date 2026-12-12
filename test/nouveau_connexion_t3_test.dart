@@ -764,7 +764,7 @@ void main() {
     testWidgets('erreur de chargement : message et Réessayer', (tester) async {
       final service = _FauxService(enErreur: true);
       await _pomperConnexion(tester, service);
-      expect(find.text('Le fil ne peut pas être chargé pour le moment.'),
+      expect(find.text('Quelque chose n’a pas marché. Réessayez dans un moment.'),
           findsOneWidget);
       expect(find.text('Réessayer'), findsOneWidget);
       expect(tester.takeException(), isNull);

@@ -27,7 +27,7 @@ final _membreTest = Member(
 );
 
 const _texteToast =
-    'Hors ligne, les contenus affichés sont ceux déjà chargés.';
+    'Hors ligne. Les contenus affichés sont ceux déjà chargés.';
 
 class _FauxApi extends ApiClient {
   var echoue = false;
@@ -39,19 +39,19 @@ class _FauxApi extends ApiClient {
   ];
 
   @override
-  Future<List<Map<String, dynamic>>> fetchEvenements() async {
+  Future<List<Map<String, dynamic>>> fetchEvenements({String? avant, int? limite}) async {
     if (echoue) throw Exception('hors ligne');
     return evenements;
   }
 
   @override
-  Future<List<Map<String, dynamic>>> fetchEtablissements() async {
+  Future<List<Map<String, dynamic>>> fetchEtablissements({String? avant, int? limite}) async {
     if (echoue) throw Exception('hors ligne');
     return etablissements;
   }
 
   @override
-  Future<List<Map<String, dynamic>>> fetchActualites() async {
+  Future<List<Map<String, dynamic>>> fetchActualites({String? avant, int limite = 20}) async {
     if (echoue) throw Exception('hors ligne');
     return const [];
   }
@@ -182,22 +182,15 @@ void main() {
       expect(tester.takeException(), isNull);
     }
 
-    testWidgets('perte du réseau : toast transitoire, rien au retour',
+    testWidgets('perte du réseau : bandeau persistant, retiré au retour',
         (tester) async {
       await pomper(tester);
       controleur.add([ConnectivityResult.none]);
       await tester.pump();
       expect(find.text(_texteToast), findsOneWidget);
-      controleur.add([ConnectivityResult.wifi]);
-      await tester.pump();
-      // Le retour ne montre pas un second toast : le premier,
-      // transitoire, est toujours là, il s'efface seul après 3 s.
-      // Pompes incrémentées : le minuteur du SnackBar ne démarre
-      // qu'une fois son animation d'entrée terminée.
+      await tester.pump(const Duration(seconds: 5));
       expect(find.text(_texteToast), findsOneWidget);
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.pump(const Duration(seconds: 3));
-      await tester.pump(const Duration(milliseconds: 500));
+      controleur.add([ConnectivityResult.wifi]);
       await tester.pump();
       expect(find.text(_texteToast), findsNothing);
       expect(tester.takeException(), isNull);
