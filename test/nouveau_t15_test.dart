@@ -163,7 +163,9 @@ void main() {
     expect(find.text('CP-AA-2526'), findsOneWidget);
     expect(find.text('CP-AA-252...'), findsNothing);
     expect(find.text('Carte officielle de membre'), findsOneWidget);
-    expect(find.text('1. N° MEMBRE'), findsOneWidget);
+    // Lot B, 11 déc. 2026 : nom premier, matricule second.
+    expect(find.text('1. NOM COMPLET'), findsOneWidget);
+    expect(find.text('2. N° MEMBRE'), findsOneWidget);
     expect(find.text('Créer ma carte • 1 000 FCFA'), findsOneWidget);
     expect(find.text('En attente de validation'), findsNothing);
     expect(find.text('Touchez la carte pour voir le verso'),
@@ -173,13 +175,19 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Créer ma carte • 1 000 FCFA'));
     expect(cree, isTrue);
+    // Même règle que la page payée : remonter vers la carte,
+    // hors écran après le défilement vers le bouton créer.
+    await tester.ensureVisible(find.byType(CartePremium));
+    await tester.pumpAndSettle();
     await tester.tap(find.byType(CartePremium));
     await tester.pumpAndSettle();
-    // Verso ISO ID-1, 9 déc. 2026 : pas de nom ni de contact, six
-    // cellules de validité, Création, Expiration, Durée, Accès,
-    // Groupe sanguin, Membre depuis.
+    // Verso ISO ID-1, lot B 11 déc. 2026 : nom au pied du
+    // verso, une ligne, recto disparu, pas de contact, six
+    // cellules, Création, Expiration, Durée, Accès, Groupe
+    // sanguin, Membre depuis.
     expect(find.byKey(const ValueKey('versoCarte')), findsOneWidget);
-    expect(find.text('Axel Test'), findsNothing);
+    expect(find.byKey(const ValueKey('rectoCarte')), findsNothing);
+    expect(find.text('Axel Test'), findsOneWidget);
     expect(find.text('CONTACT'), findsNothing);
     expect(find.text('GROUPE SANGUIN'), findsOneWidget);
     expect(find.text('MEMBRE DEPUIS'), findsOneWidget);
@@ -220,12 +228,18 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Mes paiements'));
     expect(paiements, isTrue);
+    // La grille d'actions du lot B allonge la page. Après le
+    // défilement vers Mes paiements, la carte est hors écran.
+    // Le test remonte comme l'utilisateur avant de toucher.
+    await tester.ensureVisible(find.byType(CartePremium));
+    await tester.pumpAndSettle();
     await tester.tap(find.byType(CartePremium));
     await tester.pumpAndSettle();
-    // Verso ISO ID-1, 9 déc. 2026 : pas de nom ni de contact, six
-    // cellules de validité.
+    // Verso ISO ID-1, lot B 11 déc. 2026 : nom au pied du
+    // verso, recto disparu, pas de contact, six cellules.
     expect(find.byKey(const ValueKey('versoCarte')), findsOneWidget);
-    expect(find.text('Axel Test'), findsNothing);
+    expect(find.byKey(const ValueKey('rectoCarte')), findsNothing);
+    expect(find.text('Axel Test'), findsOneWidget);
     expect(find.text('CONTACT'), findsNothing);
   });
 
@@ -242,10 +256,11 @@ void main() {
     expect(find.text('Partager mon identifiant membre'), findsOneWidget);
     await tester.tap(find.byType(CartePremium));
     await tester.pumpAndSettle();
-    // Verso ISO ID-1, 9 déc. 2026 : pas de nom, six cellules de
-    // validité.
+    // Verso ISO ID-1, lot B 11 déc. 2026 : nom au pied du
+    // verso, recto disparu, six cellules de validité.
     expect(find.byKey(const ValueKey('versoCarte')), findsOneWidget);
-    expect(find.text('Axel Test'), findsNothing);
+    expect(find.byKey(const ValueKey('rectoCarte')), findsNothing);
+    expect(find.text('Axel Test'), findsOneWidget);
     expect(find.text('GROUPE SANGUIN'), findsOneWidget);
     await tester.tap(find.byType(CartePremium));
     await tester.pumpAndSettle();

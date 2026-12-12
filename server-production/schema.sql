@@ -29,7 +29,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 -- ───────────────────────── Types ─────────────────────────
-CREATE TYPE role_utilisateur AS ENUM ('membre', 'admin_etablissement', 'admin_general');
+CREATE TYPE role_utilisateur AS ENUM ('visiteur', 'membre', 'accueil', 'admin_etablissement', 'admin_general');
 CREATE TYPE type_paiement    AS ENUM ('don', 'achat', 'carte', 'cotisation');
 CREATE TYPE statut_paiement  AS ENUM ('en_attente', 'confirme', 'refuse', 'annule');
 CREATE TYPE mode_confirmation AS ENUM ('webhook', 'validation_structure', 'paypal');
@@ -57,11 +57,26 @@ CREATE TABLE fichiers (
 );
 
 -- ───────────────────── Établissements ─────────────────────
+-- Lot E, 11 déc. 2026 : chaque établissement est une
+-- cellule de prière, avec lieu, adresse, contact, jours et
+-- heures de prière. Statut actif par défaut, les cellules
+-- existantes ne changent pas. Code public unique pour le
+-- QR de rattachement, empreinte seule du code d'activation.
 CREATE TABLE etablissements (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   nom         text NOT NULL UNIQUE,
   description text,
   image_id    uuid REFERENCES fichiers(id) ON DELETE SET NULL,
+  lieu        text,
+  adresse     text,
+  contact     text,
+  jours_heures_priere jsonb NOT NULL DEFAULT '[]'::jsonb,
+  statut      text NOT NULL DEFAULT 'actif'
+              CHECK (statut IN ('actif', 'en_attente_activation', 'suspendu', 'archive')),
+  code_cellule text UNIQUE,
+  code_activation_empreinte text,
+  responsable_membre_id uuid,
+  active_le   timestamptz,
   cree_le     timestamptz NOT NULL DEFAULT now(),
   modifie_le  timestamptz NOT NULL DEFAULT now()
 );
@@ -81,11 +96,15 @@ CREATE TABLE activites_etablissement (
 CREATE INDEX ix_activites_etab ON activites_etablissement (etablissement_id);
 
 -- ───────────────────── Comptes et membres ─────────────────────
--- Le visiteur n'a pas de compte : il consulte seulement.
+-- Lot C, 11 déc. 2026 : le visiteur a un compte Découvrir,
+-- contenu public seulement, sans fiche membre ni matricule.
+-- Le membre naît à la validation du Bureau. Défaut membre,
+-- les comptes existants ne changent pas de rôle.
 CREATE TABLE utilisateurs (
   id                    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   email                 text,
   telephone             text,
+  nom_complet           text,              -- nom du compte, porté aussi par le visiteur sans fiche
   mot_de_passe_hash     text NOT NULL,              -- argon2id / bcrypt, jamais en clair
   role                  role_utilisateur NOT NULL DEFAULT 'membre',
   etablissement_admin_id uuid REFERENCES etablissements(id) ON DELETE SET NULL,
@@ -133,6 +152,83 @@ CREATE TABLE membres (
 );
 CREATE INDEX ix_membres_etab ON membres (etablissement_id);
 CREATE TRIGGER t_membres_maj BEFORE UPDATE ON membres FOR EACH ROW EXECUTE FUNCTION maj_modifie_le();
+
+-- Demande d'adhésion, lot C : en attente du Bureau, matricule
+-- créé à la validation seulement. Une demande par compte.
+CREATE TABLE demandes_adhesion (
+  id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  utilisateur_id   uuid NOT NULL UNIQUE REFERENCES utilisateurs(id) ON DELETE CASCADE,
+  etablissement_id uuid REFERENCES etablissements(id) ON DELETE SET NULL,
+  fonction         text NOT NULL DEFAULT '',
+  date_naissance   date,
+  pays_residence   text,
+  statut           text NOT NULL DEFAULT 'en_attente' CHECK (statut IN ('en_attente', 'validee', 'refusee')),
+  cree_le          timestamptz NOT NULL DEFAULT now(),
+  traite_le        timestamptz,
+  traite_par       uuid REFERENCES utilisateurs(id) ON DELETE SET NULL
+);
+CREATE INDEX ix_demandes_adhesion_statut ON demandes_adhesion (statut, cree_le);
+
+-- Présences d'accueil hors ligne, lot D : scan sur l'appareil
+-- de l'accueil, synchronisation au retour du réseau, heure de
+-- scan et heure de réception gardées toutes les deux.
+CREATE TABLE presences_accueil (
+  id_local            uuid PRIMARY KEY,
+  membre_id           uuid NOT NULL REFERENCES membres(id) ON DELETE CASCADE,
+  activite_id         uuid NOT NULL,
+  lieu                text NOT NULL DEFAULT '',
+  appareil            text NOT NULL DEFAULT '',
+  agent_utilisateur_id uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+  agent_matricule     text,
+  scanne_le           timestamptz NOT NULL,
+  recu_le             timestamptz NOT NULL DEFAULT now(),
+  etablissement_hote_id uuid REFERENCES etablissements(id) ON DELETE SET NULL,
+  visiteur            boolean NOT NULL DEFAULT false
+);
+CREATE INDEX ix_presences_accueil_activite ON presences_accueil (activite_id, scanne_le);
+
+-- Transfert de cellule, lot E : demande du membre ou du
+-- responsable, motif, validation du Bureau national, date
+-- d'effet, refus motivé. Jamais automatique au scan.
+CREATE TABLE demandes_transfert_cellule (
+  id                    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  membre_id             uuid NOT NULL REFERENCES membres(id) ON DELETE CASCADE,
+  de_etablissement_id   uuid REFERENCES etablissements(id) ON DELETE SET NULL,
+  vers_etablissement_id uuid NOT NULL REFERENCES etablissements(id) ON DELETE CASCADE,
+  demandeur_membre_id   uuid REFERENCES membres(id) ON DELETE SET NULL,
+  motif                 text NOT NULL,
+  date_effet            date,
+  statut                text NOT NULL DEFAULT 'en_attente' CHECK (statut IN ('en_attente', 'validee', 'refusee')),
+  motif_refus           text,
+  cree_le               timestamptz NOT NULL DEFAULT now(),
+  traite_le             timestamptz,
+  traite_par            uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+  applique_le           timestamptz
+);
+CREATE UNIQUE INDEX ux_transfert_membre_en_attente ON demandes_transfert_cellule (membre_id) WHERE statut = 'en_attente';
+CREATE INDEX ix_transfert_statut ON demandes_transfert_cellule (statut, cree_le);
+
+-- Enregistrement d'une cellule, lot E : demande du
+-- responsable, doublon bloqué côté serveur, validation du
+-- Bureau, activation par code ensuite.
+CREATE TABLE demandes_enregistrement_cellule (
+  id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  demandeur_membre_id uuid NOT NULL REFERENCES membres(id) ON DELETE CASCADE,
+  nom                 text NOT NULL,
+  lieu                text NOT NULL,
+  adresse             text NOT NULL,
+  contact             text NOT NULL,
+  jours_heures_priere jsonb NOT NULL DEFAULT '[]'::jsonb,
+  description         text,
+  statut              text NOT NULL DEFAULT 'en_attente' CHECK (statut IN ('en_attente', 'validee', 'refusee')),
+  motif_refus         text,
+  etablissement_id    uuid REFERENCES etablissements(id) ON DELETE SET NULL,
+  cree_le             timestamptz NOT NULL DEFAULT now(),
+  traite_le           timestamptz,
+  traite_par          uuid REFERENCES utilisateurs(id) ON DELETE SET NULL
+);
+CREATE UNIQUE INDEX ux_enregistrement_demandeur_en_attente ON demandes_enregistrement_cellule (demandeur_membre_id) WHERE statut = 'en_attente';
+CREATE INDEX ix_enregistrement_statut ON demandes_enregistrement_cellule (statut, cree_le);
 
 -- Cotisation mensuelle (1 000 FCFA par mois). Le statut affiché sur la carte
 -- se déduit de la dernière ligne. Mode d'encaissement : à confirmer avec la structure.

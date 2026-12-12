@@ -89,6 +89,8 @@ abstract class ServiceParoleVivante {
     String description = '',
     List<int>? fichierBytes,
     String? fichierNom,
+    String rubrique = 'parole_vivante',
+    String statutPublication = 'publie',
   });
   Future<void> modifierAudio(
     AudioParoleVivante audio, {
@@ -99,6 +101,8 @@ abstract class ServiceParoleVivante {
     String description = '',
     List<int>? fichierBytes,
     String? fichierNom,
+    String rubrique = 'parole_vivante',
+    String statutPublication = 'publie',
   });
   Future<void> retirerAudio(AudioParoleVivante audio);
   Future<void> publierSelection({
@@ -638,6 +642,8 @@ class ServiceParoleVivanteReel implements ServiceParoleVivante {
     String description = '',
     List<int>? fichierBytes,
     String? fichierNom,
+    String rubrique = 'parole_vivante',
+    String statutPublication = 'publie',
   }) async {
     String? audioId;
     if (fichierBytes != null && fichierNom != null) {
@@ -651,8 +657,12 @@ class ServiceParoleVivanteReel implements ServiceParoleVivante {
       categorie: categorie,
       duree: duree,
       description: description,
+      rubrique: rubrique,
+      statutPublication: statutPublication,
     );
-    _audios = [..._audios, audioDepuisServeur(cree)];
+    if (statutPublication == 'publie') {
+      _audios = [..._audios, audioDepuisServeur(cree)];
+    }
   }
 
   @override
@@ -665,6 +675,8 @@ class ServiceParoleVivanteReel implements ServiceParoleVivante {
     String description = '',
     List<int>? fichierBytes,
     String? fichierNom,
+    String rubrique = 'parole_vivante',
+    String statutPublication = 'publie',
   }) async {
     String? audioId;
     if (fichierBytes != null && fichierNom != null) {
@@ -680,6 +692,8 @@ class ServiceParoleVivanteReel implements ServiceParoleVivante {
         categorie: categorie,
         duree: duree,
         description: description,
+        rubrique: rubrique,
+        statutPublication: statutPublication,
       );
     }
     _audios = [
@@ -695,6 +709,7 @@ class ServiceParoleVivanteReel implements ServiceParoleVivante {
             audioId: audioId ?? a.audioId,
             lienAudio: a.lienAudio,
             publieLe: a.publieLe,
+            rubrique: rubrique,
           )
         else
           a,

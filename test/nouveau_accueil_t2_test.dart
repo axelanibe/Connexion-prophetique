@@ -118,7 +118,7 @@ void main() {
         'Structure',
         'Chaîne de prière',
         'Cotisations',
-        'Parole vivante',
+        'Média Chrétien',
       ]) {
         expect(find.text(tuile), findsOneWidget);
       }

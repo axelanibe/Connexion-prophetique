@@ -231,6 +231,18 @@ class ApiClient {
     }
   }
 
+  /// Lot C, 11 déc. 2026 : compte Découvrir, contenu public
+  /// seulement, aucune fiche membre. Lu dans le jeton, le
+  /// serveur reste la seule autorité des permissions.
+  bool get estVisiteur => role == 'visiteur';
+
+  /// Lot D : membre chargé de l'accueil, scan de carte hors
+  /// ligne. La structure garde le même droit en dépannage.
+  bool get estAccueil =>
+      role == 'accueil' ||
+      role == 'admin_general' ||
+      role == 'admin_etablissement';
+
   Map<String, String> get _headers => _headersWith(_accessToken);
 
   // Lot 11 : gzip annoncé. Brotli ne l'est pas, le client
@@ -1226,6 +1238,19 @@ class ApiClient {
     return const {};
   }
 
+  /// Média Chrétien, lot A : lien Facebook de la structure,
+  /// champ de configuration serveur, vide tant qu'il n'est
+  /// pas renseigné. Réservé à l'administrateur général.
+  Future<Map<String, dynamic>> definirLienFacebookMedia(String lien) =>
+      _put('/admin/config', {'media_facebook_url': lien.trim()});
+
+  /// Calendrier éditorial Média Chrétien, structure seulement.
+  Future<Map<String, dynamic>> fetchCalendrierMedia() async {
+    final data = await _get('/admin/media-chretien/calendrier');
+    if (data is Map<String, dynamic>) return data;
+    return const {};
+  }
+
   /// Configuration design pilotée par le serveur, carte 47, 6 nov.
   /// 2026 : couleurs, titres d'accueil et ordre de la barre du bas.
   /// En cas d'erreur, on renvoie un objet vide : l'appelant garde
@@ -1310,8 +1335,13 @@ class ApiClient {
     // quel, liste fermée kPaysResidence côté application. Le serveur
     // le stocke depuis la carte 127, en majuscules, carte 125.
     String? paysResidence,
+    // Lot C, 11 déc. 2026 : parcours explicite, decouvrir
+    // pour le compte visiteur sans matricule, membre pour la
+    // demande d'adhésion validée par le Bureau.
+    String? parcours,
   }) async {
     final data = await _postAuth('/auth/inscription', {
+      if (parcours != null && parcours.isNotEmpty) 'parcours': parcours,
       'nom_complet': nomComplet,
       'mot_de_passe': motDePasse,
       // E-mail obligatoire, 7 déc. 2026 : toujours envoyé, le
@@ -1560,6 +1590,21 @@ class ApiClient {
     }
   }
 
+  /// Lot E : même route, réponse complète. Le serveur crée
+  /// une demande de transfert, il ne déplace plus directement.
+  Future<Map<String, dynamic>?> demanderChangementEtablissement(
+      String? etablissement,
+      {String? motif}) async {
+    try {
+      return await _post('/moi/etablissement', {
+        'etablissement': etablissement,
+        if (motif != null && motif.isNotEmpty) 'motif': motif,
+      });
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Nom complet du membre, T11, 26 nov. 2026 : POST /moi/nom,
   /// même patron que la fonction. Renvoie faux si le serveur le
   /// refuse, sans jamais lever d'exception pour l'interface.
@@ -1624,6 +1669,49 @@ class ApiClient {
     final data = await _get('/moi');
     return data as Map<String, dynamic>;
   }
+
+  /// Lot C : conversion visiteur vers membre, même compte.
+  /// Demande d'adhésion avec établissement, validation du
+  /// Bureau, matricule après validation seulement.
+  Future<Map<String, dynamic>> demanderAdhesion({
+    required String etablissementId,
+    String? fonction,
+  }) =>
+      _post('/moi/demande-membre', {
+        'etablissement_id': etablissementId,
+        if (fonction != null && fonction.isNotEmpty) 'fonction': fonction,
+      });
+
+  /// Lot D : QR de carte signé par le serveur, Ed25519,
+  /// vérifiable hors ligne par l'application d'accueil.
+  Future<String?> fetchCarteQr() async {
+    try {
+      final data = await _get('/moi/carte-qr');
+      if (data is Map<String, dynamic>) {
+        final qr = (data['qr'] ?? '').toString();
+        return qr.isEmpty ? null : qr;
+      }
+    } catch (_) {
+      // Hors ligne ou serveur ancien : la carte garde son QR
+      // d'adresse de vérification, comme avant le lot D.
+    }
+    return null;
+  }
+
+  /// Lot D : cache d'accueil, clé publique, membres,
+  /// révocations, événements. Rôle accueil seulement, le
+  /// serveur refuse les autres comptes.
+  Future<Map<String, dynamic>> fetchCacheAccueil() async {
+    final data = await _get('/accueil/cache');
+    return data as Map<String, dynamic>;
+  }
+
+  /// Lot D : synchronisation des présences scannées hors
+  /// ligne. Le serveur rend les identifiants acceptés et son
+  /// heure de réception, la file locale retire les acceptés.
+  Future<Map<String, dynamic>> envoyerPresencesAccueil(
+          List<Map<String, dynamic>> presences) =>
+      _post('/accueil/presences', {'presences': presences});
 
   /// Stories de 24 heures, 17 nov. 2026 : liste des stories
   /// actives, avec leurs liens signés temporaires. Sans clés R2
@@ -3318,6 +3406,87 @@ class ApiClient {
     return _put('/admin/etablissements/$id', {'nom': nom});
   }
 
+  // Cellules de prière, lot E, 11 déc. 2026 : chaque
+  // établissement est une cellule, isolation serveur par
+  // rôle et cellule, transfert et enregistrement validés
+  // par le Bureau national, activation par code.
+  Future<Map<String, dynamic>> fetchMaCellule() async {
+    final data = await _get('/moi/cellule');
+    return data is Map<String, dynamic> ? data : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> demanderTransfertCellule({
+    String? versEtablissementId,
+    String? codeCellule,
+    required String motif,
+    String? dateEffet,
+  }) =>
+      _post('/moi/demande-transfert', {
+        if (versEtablissementId != null)
+          'vers_etablissement_id': versEtablissementId,
+        if (codeCellule != null && codeCellule.isNotEmpty)
+          'code_cellule': codeCellule,
+        'motif': motif,
+        if (dateEffet != null && dateEffet.isNotEmpty) 'date_effet': dateEffet,
+      });
+
+  Future<Map<String, dynamic>> demanderEnregistrementCellule({
+    required String nom,
+    required String lieu,
+    required String adresse,
+    required String contact,
+    required List<Map<String, dynamic>> joursHeuresPriere,
+  }) =>
+      _post('/cellules/demande-enregistrement', {
+        'nom': nom,
+        'lieu': lieu,
+        'adresse': adresse,
+        'contact': contact,
+        'jours_heures_priere': joursHeuresPriere,
+      });
+
+  Future<Map<String, dynamic>> activerCellule(String codeActivation) =>
+      _post('/cellules/activer', {'code_activation': codeActivation});
+
+  Future<Map<String, dynamic>> fetchCellulesAdmin() async {
+    final data = await _get('/admin/cellules');
+    return data is Map<String, dynamic> ? data : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> fetchDemandesTransfert() async {
+    final data = await _get('/admin/demandes-transfert');
+    return data is Map<String, dynamic> ? data : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> validerDemandeTransfert(String id,
+          {String? dateEffet}) =>
+      _post('/admin/demandes-transfert/$id/valider', {
+        if (dateEffet != null && dateEffet.isNotEmpty) 'date_effet': dateEffet,
+      });
+
+  Future<Map<String, dynamic>> refuserDemandeTransfert(
+          String id, String motif) =>
+      _post('/admin/demandes-transfert/$id/refuser', {'motif': motif});
+
+  Future<Map<String, dynamic>> fetchDemandesEnregistrement() async {
+    final data = await _get('/admin/demandes-enregistrement');
+    return data is Map<String, dynamic> ? data : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> validerDemandeEnregistrement(String id) =>
+      _post('/admin/demandes-enregistrement/$id/valider', {});
+
+  Future<Map<String, dynamic>> refuserDemandeEnregistrement(
+          String id, String motif) =>
+      _post('/admin/demandes-enregistrement/$id/refuser', {'motif': motif});
+
+  Future<Map<String, dynamic>> definirStatutCellule(String id, String statut,
+          {String? motif}) =>
+      _post('/admin/etablissements/$id/statut', {
+        'statut': statut,
+        if (motif != null && motif.isNotEmpty) 'motif': motif,
+      });
+
   /// Publication d'une activité d'établissement côté serveur.
   /// POST /admin/etablissements/:id/activites, réservé aux administrateurs.
   Future<Map<String, dynamic>> createActivite(
@@ -3345,7 +3514,10 @@ class ApiClient {
       String? format,
       String? categorie,
       String? duree,
-      String? dateTexte}) async {
+      String? dateTexte,
+      String? rubrique,
+      String? statutPublication,
+      DateTime? programmeeLe}) async {
     return _post('/admin/enseignements', {
       'titre': titre,
       if (orateur != null && orateur.isNotEmpty) 'orateur': orateur,
@@ -3358,6 +3530,10 @@ class ApiClient {
       if (categorie != null && categorie.isNotEmpty) 'categorie': categorie,
       if (duree != null && duree.isNotEmpty) 'duree': duree,
       if (dateTexte != null && dateTexte.isNotEmpty) 'date_texte': dateTexte,
+      if (rubrique != null && rubrique.isNotEmpty) 'rubrique': rubrique,
+      if (statutPublication != null && statutPublication.isNotEmpty)
+        'statut_publication': statutPublication,
+      if (programmeeLe != null) 'programmee_le': programmeeLe.toIso8601String(),
     });
   }
 
@@ -3526,6 +3702,8 @@ class ApiClient {
     String? lieuEvenement,
     bool? inscriptionEnLigne,
     bool? notifier,
+    String? rubrique,
+    String? statutPublication,
   }) async {
     return _post('/admin/actualites', {
       'titre': titre,
@@ -3544,6 +3722,9 @@ class ApiClient {
         'lieu_evenement': lieuEvenement,
       if (inscriptionEnLigne != null) 'inscription_en_ligne': inscriptionEnLigne,
       if (notifier != null) 'notifier': notifier,
+      if (rubrique != null && rubrique.isNotEmpty) 'rubrique': rubrique,
+      if (statutPublication != null && statutPublication.isNotEmpty)
+        'statut_publication': statutPublication,
     });
   }
 
@@ -3648,6 +3829,10 @@ class ApiClient {
     String? categorie,
     String? duree,
     String? dateTexte,
+    String? rubrique,
+    String? statutPublication,
+    DateTime? programmeeLe,
+    bool annulerProgrammation = false,
   }) async {
     return _put('/admin/enseignements/$id', {
       if (titre != null) 'titre': titre,
@@ -3661,6 +3846,13 @@ class ApiClient {
       if (categorie != null && categorie.isNotEmpty) 'categorie': categorie,
       if (duree != null && duree.isNotEmpty) 'duree': duree,
       if (dateTexte != null && dateTexte.isNotEmpty) 'date_texte': dateTexte,
+      if (rubrique != null && rubrique.isNotEmpty) 'rubrique': rubrique,
+      if (statutPublication != null && statutPublication.isNotEmpty)
+        'statut_publication': statutPublication,
+      if (annulerProgrammation)
+        'programmee_le': null
+      else if (programmeeLe != null)
+        'programmee_le': programmeeLe.toIso8601String(),
     });
   }
 
@@ -3728,7 +3920,9 @@ class ApiClient {
       String? audience,
       DateTime? dateEvenement,
       String? lieuEvenement,
-      bool? notifier}) async {
+      bool? notifier,
+      String? rubrique,
+      String? statutPublication}) async {
     await _put('/admin/actualites/$id', {
       if (titre != null) 'titre': titre,
       if (texte != null) 'texte': texte,
@@ -3746,6 +3940,9 @@ class ApiClient {
       if (lieuEvenement != null && lieuEvenement.isNotEmpty)
         'lieu_evenement': lieuEvenement,
       if (notifier != null) 'notifier': notifier,
+      if (rubrique != null && rubrique.isNotEmpty) 'rubrique': rubrique,
+      if (statutPublication != null && statutPublication.isNotEmpty)
+        'statut_publication': statutPublication,
     });
   }
 

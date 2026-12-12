@@ -91,6 +91,25 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
     return _question();
   }
 
+  /// Bouton principal du quiz, lot F, 11 déc. 2026 : en
+  /// sombre, or à texte bleu nuit gras, contraste 8,10
+  /// pour 1, hauteur 52. En clair, bleu nuit à texte blanc,
+  /// même hauteur, lisible dans les deux modes.
+  ButtonStyle _styleBoutonQuiz() {
+    final sombre = CouleursTheme.estSombre(context);
+    return FilledButton.styleFrom(
+      backgroundColor: sombre ? PaletteNouvelle.or : PaletteNouvelle.bleuNuit,
+      foregroundColor: sombre ? PaletteNouvelle.bleuNuit : Colors.white,
+      disabledBackgroundColor: sombre
+          ? PaletteNouvelle.or.withValues(alpha: 0.45)
+          : PaletteNouvelle.bleuNuit.withValues(alpha: 0.35),
+      disabledForegroundColor:
+          sombre ? PaletteNouvelle.bleuNuit : Colors.white,
+      textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+    );
+  }
+
   /// Carte d'appel, maquette : icône dorée et bouton
   /// Commencer en pilule bleu nuit. Déjà joué : le bouton
   /// devient « Reviens demain », sans rejouer aujourd'hui.
@@ -159,12 +178,9 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
           ],
           SizedBox(
             width: double.infinity,
-            height: 48,
+            height: 52,
             child: FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: PaletteNouvelle.bleuNuit,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-              ),
+              style: _styleBoutonQuiz(),
               onPressed: dejaJoue ? null : () => setState(() => _commence = true),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -265,10 +281,7 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
                     width: double.infinity,
                     height: 52,
                     child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: PaletteNouvelle.bleuNuit,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
-                      ),
+                      style: _styleBoutonQuiz(),
                       onPressed: widget.onQuestionSuivante,
                       child: Text(quiz.estDerniere ? tr('Voir mon score') : tr('Question suivante')),
                     ),
@@ -335,12 +348,9 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
           const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
-            height: 48,
+            height: 52,
             child: FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: PaletteNouvelle.bleuNuit,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-              ),
+              style: _styleBoutonQuiz(),
               onPressed: null,
               child: Text(tr('Rejouer demain'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
             ),

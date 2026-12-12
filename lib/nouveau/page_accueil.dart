@@ -168,7 +168,13 @@ class PageAccueil extends StatelessWidget {
     this.activites = const [],
     this.bandeStories,
     this.premiersPas,
+    this.visiteur = false,
   });
+
+  /// Lot C, 11 déc. 2026 : compte visiteur Découvrir. Les
+  /// tuiles Structure et Cotisations disparaissent, le reste
+  /// de l'accueil public ne change pas.
+  final bool visiteur;
 
   /// Ouvre la recherche globale existante.
   final VoidCallback? onSearch;
@@ -289,6 +295,7 @@ class PageAccueil extends StatelessWidget {
           _TitreSection(tr('Accès rapides')),
           const SizedBox(height: Grille.titreContenu),
           _AccesRapides(
+            visiteur: visiteur,
             onStructure: onStructure,
             onChainePriere: onChainePriere,
             onCotisations: onCotisations,
@@ -665,11 +672,13 @@ class _CartePriere extends StatelessWidget {
 /// ratio.
 class _AccesRapides extends StatelessWidget {
   const _AccesRapides({
+    this.visiteur = false,
     this.onStructure,
     this.onChainePriere,
     this.onCotisations,
     this.onParoleVivante,
   });
+  final bool visiteur;
   final VoidCallback? onStructure;
   final VoidCallback? onChainePriere;
   final VoidCallback? onCotisations;
@@ -699,8 +708,8 @@ class _AccesRapides extends StatelessWidget {
         CouleursTheme.orTexte(context),
       ),
       _TuileAcces(
-        LucideIcons.circlePlay,
-        tr('Parole vivante'),
+        LucideIcons.radio,
+        tr('Média Chrétien'),
         CouleursTheme.pastille(context),
         CouleursTheme.orTexte(context),
       ),
@@ -710,6 +719,13 @@ class _AccesRapides extends StatelessWidget {
       onChainePriere,
       onCotisations,
       onParoleVivante,
+    ];
+    // Lot C, 11 déc. 2026 : le visiteur ne reçoit ni
+    // Structure, tuile 0, ni Cotisations, tuile 2. Les autres
+    // comptes gardent les quatre tuiles, comme avant.
+    final visibles = [
+      for (var i = 0; i < tuiles.length; i++)
+        if (!visiteur || (i != 0 && i != 2)) i,
     ];
     return GridView.builder(
       shrinkWrap: true,
@@ -726,8 +742,9 @@ class _AccesRapides extends StatelessWidget {
         crossAxisSpacing: 6,
         mainAxisExtent: 48,
       ),
-      itemCount: tuiles.length,
-      itemBuilder: (context, i) {
+      itemCount: visibles.length,
+      itemBuilder: (context, index) {
+        final i = visibles[index];
         final tuile = tuiles[i];
         return Material(
           color: CouleursTheme.carte(context),

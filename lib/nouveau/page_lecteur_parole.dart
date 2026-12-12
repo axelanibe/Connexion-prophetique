@@ -7,9 +7,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'etat_vide.dart';
 import 'icones_exactes.dart';
+import 'modeles_media.dart';
 import 'modeles_parole.dart';
 import 'page_parole.dart';
 import 'palette.dart';
@@ -27,6 +30,8 @@ class PageLecteurParole extends StatefulWidget {
 class _PageLecteurParoleState extends State<PageLecteurParole> {
   StreamSubscription<AudioParoleVivante?>? _pisteEcoute;
   StreamSubscription<bool>? _lectureEcoute;
+  var _qualite = QualiteLectureMedia.economie;
+  var _telechargementEnCours = false;
 
   ServiceParoleVivante get _service => widget.service;
 
@@ -39,6 +44,20 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
     _lectureEcoute = _service.enLecture.listen((_) {
       if (mounted) setState(() {});
     });
+    _chargerQualite();
+  }
+
+  Future<void> _chargerQualite() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() => _qualite = QualiteLectureMedia.depuisCode(
+        prefs.getString('media_qualite_lecture')));
+  }
+
+  Future<void> _definirQualite(QualiteLectureMedia qualite) async {
+    setState(() => _qualite = qualite);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('media_qualite_lecture', qualite.code);
   }
 
   @override
@@ -95,7 +114,8 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                     piste.orateur,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                        fontSize: 14, color: Colors.white.withValues(alpha: 0.75)),
+                        fontSize: 14,
+                        color: Colors.white.withValues(alpha: 0.75)),
                   ),
                   if (piste.description.isNotEmpty) ...[
                     const SizedBox(height: 12),
@@ -138,7 +158,8 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                       ),
                       IconButton(
                         icon: Icon(Icons.add_circle_outline,
-                            color: Colors.white.withValues(alpha: 0.85), size: 26),
+                            color: Colors.white.withValues(alpha: 0.85),
+                            size: 26),
                         onPressed: () async {
                           await feuilleAjoutPlaylistParole(
                               context, _service, piste);
@@ -147,11 +168,94 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                       ),
                       IconButton(
                         icon: Icon(Icons.queue_music,
-                            color: Colors.white.withValues(alpha: 0.85), size: 26),
+                            color: Colors.white.withValues(alpha: 0.85),
+                            size: 26),
                         onPressed: () => _fileAttente(context),
+                      ),
+                      IconButton(
+                        tooltip: tr('Partager sur Facebook'),
+                        icon: Icon(Icons.facebook,
+                            color: Colors.white.withValues(alpha: 0.85),
+                            size: 26),
+                        onPressed: () => launchUrl(Uri.parse(
+                            adressePartageFacebook(piste.urlLecture ?? ''))),
                       ),
                     ],
                   ),
+                  const SizedBox(height: 18),
+                  Text(
+                    tr('Qualité de lecture'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.8),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                  Center(
+                    child: SegmentedButton<QualiteLectureMedia>(
+                      segments: [
+                        for (final qualite in QualiteLectureMedia.values)
+                          ButtonSegment(
+                            value: qualite,
+                            label: Text(tr(qualite.libelle)),
+                          ),
+                      ],
+                      selected: {_qualite},
+                      onSelectionChanged: (choix) =>
+                          _definirQualite(choix.first),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _qualite == QualiteLectureMedia.economie
+                        ? tr(
+                            'Économie : streaming léger pour les connexions faibles.')
+                        : tr(
+                            'Standard : lecture en continu du fichier de la structure.'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.7),
+                        fontSize: 12),
+                  ),
+                  if (!piste.estLocal && piste.audioId != null) ...[
+                    const SizedBox(height: 12),
+                    Center(
+                      child: OutlinedButton.icon(
+                        onPressed: _telechargementEnCours
+                            ? null
+                            : () async {
+                                if (_service.estTelecharge(piste)) {
+                                  await _service.retirerTelechargement(piste);
+                                } else {
+                                  setState(() => _telechargementEnCours = true);
+                                  try {
+                                    await _service.telecharger(piste);
+                                  } catch (_) {
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(SnackBar(
+                                              content: Text(tr(
+                                                  'Téléchargement impossible.'))));
+                                    }
+                                  } finally {
+                                    if (mounted) {
+                                      setState(
+                                          () => _telechargementEnCours = false);
+                                    }
+                                  }
+                                }
+                                if (mounted) setState(() {});
+                              },
+                        icon: Icon(_service.estTelecharge(piste)
+                            ? Icons.download_done
+                            : Icons.download),
+                        label: Text(_service.estTelecharge(piste)
+                            ? tr('Téléchargé, toucher pour retirer')
+                            : tr('Télécharger pour écouter hors ligne')),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -250,8 +354,7 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                 thumbColor: PaletteNouvelle.or,
                 overlayColor: PaletteNouvelle.or.withValues(alpha: 0.1),
                 trackHeight: 4,
-                thumbShape:
-                    const RoundSliderThumbShape(enabledThumbRadius: 7),
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
               ),
               child: Slider(
                 value: totale.inSeconds == 0
@@ -329,10 +432,8 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                 shape: BoxShape.circle,
               ),
               child: IconButton(
-                icon: Icon(
-                    enLecture ? Icons.pause : Icons.play_arrow,
-                    color: PaletteNouvelle.bleuNuit,
-                    size: etroit ? 30 : 36),
+                icon: Icon(enLecture ? Icons.pause : Icons.play_arrow,
+                    color: PaletteNouvelle.bleuNuit, size: etroit ? 30 : 36),
                 onPressed: () => _service.basculerLecture(),
               ),
             ),
@@ -398,7 +499,8 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                     // Lot 4, diagnostic 10 déc. 2026 : or vif
                     // sur blanc, 2,24 pour 1. Or foncé, 5,06
                     // pour 1. Feuille à fond blanc fixe.
-                    color: PaletteNouvelle.orFonce, size: 28),
+                    color: PaletteNouvelle.orFonce,
+                    size: 28),
                 texte: tr('File d’attente vide.'),
               )
             else
@@ -411,8 +513,7 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                     final actif = audio.id == courante?.id;
                     return ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: Icon(
-                          actif ? Icons.volume_up : Icons.music_note,
+                      leading: Icon(actif ? Icons.volume_up : Icons.music_note,
                           color: actif
                               // Lot 4, diagnostic 10 déc. 2026 :
                               // or vif sur blanc, 2,24 pour 1. Or
@@ -431,8 +532,8 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                           '${audio.orateur}${audio.dureeTexte == null ? '' : ' • ${audio.dureeTexte}'}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              color: PaletteNouvelle.bleuNuit)),
+                          style:
+                              const TextStyle(color: PaletteNouvelle.bleuNuit)),
                       onTap: () async {
                         await _service.jouer(audio, file: file);
                         if (ctx.mounted) Navigator.pop(ctx);

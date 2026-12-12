@@ -348,10 +348,13 @@ void main() {
     expect(find.text('Enregistrer'), findsNothing);
     await tester.tap(find.byType(CartePremium));
     await tester.pumpAndSettle();
-    // Verso ISO ID-1, 9 déc. 2026 : pas de nom ni de contact, six
-    // cellules de validité, Groupe sanguin et Membre depuis.
+    // Verso ISO ID-1, lot B 11 déc. 2026 : le nom reste au
+    // pied du verso, une ligne, avec le matricule. Le recto
+    // a disparu, le retournement est réel. Pas de contact,
+    // six cellules, Groupe sanguin et Membre depuis.
     expect(find.byKey(const ValueKey('versoCarte')), findsOneWidget);
-    expect(find.text('Axel Test'), findsNothing);
+    expect(find.byKey(const ValueKey('rectoCarte')), findsNothing);
+    expect(find.text('Axel Test'), findsOneWidget);
     expect(find.text('CONTACT'), findsNothing);
     expect(find.text('GROUPE SANGUIN'), findsOneWidget);
     expect(find.text('MEMBRE DEPUIS'), findsOneWidget);

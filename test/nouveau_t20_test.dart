@@ -151,7 +151,10 @@ void main() {
         'Structure',
         'Chaîne de prière',
         'Cotisations',
-        'Parole vivante',
+        // Lot A, 11 déc. 2026 : Média Chrétien remplace
+        // Parole vivante dans les Accès rapides. Parole
+        // vivante vit dans Média Chrétien, sans doublon.
+        'Média Chrétien',
       ]) {
         expect(find.text(tuile), findsOneWidget);
       }

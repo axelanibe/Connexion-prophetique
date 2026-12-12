@@ -201,6 +201,11 @@ void main() {
       await pomper(tester);
       await tester.tap(find.byIcon(LucideIcons.ellipsis));
       await tester.pumpAndSettle();
+      // Média Chrétien ajouté dans Plus le 11 déc. 2026 pousse
+      // Mes documents sous la barre du bas à 844 px. Le test
+      // défile comme l'utilisateur avant de toucher.
+      await tester.ensureVisible(find.text('Mes documents'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Mes documents'));
       await tester.pumpAndSettle();
       expect(find.byIcon(LucideIcons.chevronLeft), findsOneWidget);

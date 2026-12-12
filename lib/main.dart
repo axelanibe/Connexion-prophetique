@@ -646,6 +646,11 @@ class AppState extends ChangeNotifier {
   }
   Future<bool> syncServerProfile() async {
     if (!api.isConnected) return false;
+    // Lot C : un visiteur n'a pas de fiche membre. La synchro
+    // ne crée aucun membre local, favoris, notes et
+    // progression de l'appareil restent intacts pour la
+    // conversion sur le même compte.
+    if (api.estVisiteur) return true;
     try {
       final moi = await api.fetchMoi();
       final matricule = (moi['matricule'] ?? '').toString();
@@ -988,10 +993,15 @@ Widget _racineNouvelle() => RacineNouvelle(
       onSupprimerCompte: _supprimerCompteDepuisRacine,
     );
 
-/// Accueil ou connexion : la coquille quand un membre est
-/// connecté, le formulaire de connexion sinon.
+/// Compte connecté, membre ou visiteur Découvrir, lot C.
+bool get _compteConnecte => app.member != null || api.estVisiteur;
+
+/// Accueil ou connexion : la coquille quand un compte est
+/// connecté, membre ou visiteur, le formulaire sinon. Le
+/// visiteur voit le contenu public seulement, la coquille
+/// et le serveur ferment le reste.
 Widget _accueilOuConnexion() =>
-    app.member != null ? _racineNouvelle() : const ProfilePage(initialRegister: false);
+    _compteConnecte ? _racineNouvelle() : const ProfilePage(initialRegister: false);
 
 void _deconnecter() {
   app.logout();
@@ -1162,9 +1172,9 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
         final prefs = await SharedPreferences.getInstance();
         if (prefs.getBool('permissions_bienvenue_vues') != true) {
           next = const PermissionsWelcomePage();
-        } else if (defaultTargetPlatform == TargetPlatform.android && app.member == null && prefs.getBool('ouverture_vue') != true) {
+        } else if (defaultTargetPlatform == TargetPlatform.android && !_compteConnecte && prefs.getBool('ouverture_vue') != true) {
           next = const OuverturePage();
-        } else if (app.member == null) {
+        } else if (!_compteConnecte) {
           // Vitrine web seulement, 1er nov. 2026 : sur application,
           // sans membre et écran d'ouverture déjà vu, on arrive
           // directement sur la connexion, jamais sur la vitrine.
@@ -1495,7 +1505,7 @@ class _PermissionsWelcomePageState extends State<PermissionsWelcomePage> with Wi
       // au tout premier lancement, l'écran des autorisations est
       // suivi de l'écran d'ouverture quand aucun membre n'est
       // connecté et que l'écran n'a pas encore été vu.
-      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android && app.member == null && prefs.getBool('ouverture_vue') != true) {
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android && !_compteConnecte && prefs.getBool('ouverture_vue') != true) {
         next = const OuverturePage();
       }
     } catch (_) {}
@@ -1614,7 +1624,7 @@ class OuverturePage extends StatelessWidget {
     if (!context.mounted) return;
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfilePage(initialRegister: true)));
     if (!context.mounted) return;
-    if (app.member != null) {
+    if (_compteConnecte) {
       Navigator.of(context).pushReplacement(PageRouteBuilder(
         transitionDuration: Duration.zero,
         pageBuilder: (_, __, ___) => _racineNouvelle(),
@@ -1628,7 +1638,7 @@ class OuverturePage extends StatelessWidget {
     if (!context.mounted) return;
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfilePage(initialRegister: false)));
     if (!context.mounted) return;
-    if (app.member != null) {
+    if (_compteConnecte) {
       Navigator.of(context).pushReplacement(PageRouteBuilder(
         transitionDuration: Duration.zero,
         pageBuilder: (_, __, ___) => _racineNouvelle(),
@@ -2016,7 +2026,7 @@ class _PresentationApresInscriptionPageState extends State<PresentationApresInsc
   // connecté, l'accueil. iOS ajouté le 7 nov. 2026, sans l'écran
   // d'ouverture, réservé à l'APK.
   Future<Widget> _destinationApresPresentation() async {
-    if (app.member != null) return _racineNouvelle();
+    if (_compteConnecte) return _racineNouvelle();
     if (!kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS)) {
       try {
         final prefs = await SharedPreferences.getInstance();
@@ -2774,6 +2784,12 @@ class _ProfilePageState extends State<ProfilePage> {
   // Fonction et ministère n'existent pas côté serveur : ils restent
   // conservés sur cet appareil seulement.
   late bool _register;
+  // Lot C, 11 déc. 2026 : deux parcours d'inscription.
+  // Découvrir, compte visiteur, e-mail et code, sans
+  // matricule, sans établissement obligatoire. Devenir
+  // membre, demande avec établissement, validation du
+  // Bureau, matricule et carte après validation seulement.
+  String _parcours = 'decouvrir';
   bool _busy = false;
   // Connexion Google, 5 déc. 2026 : vrai pendant le choix du
   // compte Google et l'appel au serveur, le bouton est grisé.
@@ -3215,18 +3231,24 @@ class _ProfilePageState extends State<ProfilePage> {
         // ne suffit plus. Le téléphone reste facultatif.
         if (mail.isEmpty) throw ApiException(tr('Renseignez votre e-mail.'));
         if (!mail.contains('@')) throw ApiException(tr('Saisis un e-mail valide.'));
-        // Carte 83 : la fonction Plateforme est déterminante,
-        // aucun établissement n'est proposé dans ce cas, ni
-        // exigé. Toute autre fonction garde l'établissement
-        // obligatoire, comme avant.
-        if (_fonctionChoisie == 'Plateforme') {
+        // Lot C : Découvrir n'exige ni établissement ni
+        // fonction. Devenir membre garde les règles d'avant,
+        // établissement et fonction, Plateforme exceptée,
+        // carte 83.
+        if (_parcours == 'decouvrir') {
+          _etab = null;
+          etabId = null;
+          etabName = '';
+        } else if (_fonctionChoisie == 'Plateforme') {
           _etab = null;
           etabId = null;
           etabName = '';
         } else if (_etab == null) {
           throw ApiException(tr('Choisissez votre établissement.'));
         }
-        if (_fonctionChoisie == null) throw ApiException(tr('Choisissez une fonction dans la liste.'));
+        if (_parcours == 'membre' && _fonctionChoisie == null) {
+          throw ApiException(tr('Choisissez une fonction dans la liste.'));
+        }
         final created = await api.register(
           nomComplet: name,
           motDePasse: password,
@@ -3236,6 +3258,7 @@ class _ProfilePageState extends State<ProfilePage> {
           fonction: _fonctionChoisie,
           dateNaissance: _birthDate == null ? null : birthIso(_birthDate!),
           paysResidence: _paysResidence,
+          parcours: _parcours,
         );
         // MO-25, 22 nov. 2026 : vérification d'e-mail, le serveur
         // renvoie 202 avec verification_requise et l'e-mail, sans
@@ -3261,7 +3284,9 @@ class _ProfilePageState extends State<ProfilePage> {
         // par POST /moi/groupe-sanguin, facultatif. Le jeton est
         // déjà posé ici, vérification e-mail comprise. Un échec
         // ne bloque pas l'inscription, le Profil le propose.
-        if (_groupeSanguin != null && _groupeSanguin!.isNotEmpty) {
+        if (!api.estVisiteur &&
+            _groupeSanguin != null &&
+            _groupeSanguin!.isNotEmpty) {
           try {
             await api.updateGroupeSanguin(_groupeSanguin!);
           } catch (_) {
@@ -3325,6 +3350,27 @@ class _ProfilePageState extends State<ProfilePage> {
           }
           moi = await api.fetchMoi();
         }
+      }
+      // Lot C : compte visiteur, Découvrir ou demande en
+      // attente du Bureau. Aucune fiche membre locale, aucun
+      // matricule inventé, la racine publique s'ouvre, avec
+      // l'invitation douce. Favoris, notes et progression de
+      // l'appareil restent intacts sur le même compte.
+      if (api.estVisiteur &&
+          (moi['matricule'] ?? '').toString().isEmpty) {
+        unawaited(app.syncFromServer());
+        if (mounted) {
+          toast(
+              context,
+              _register && _parcours == 'membre'
+                  ? tr('Demande envoyée. Le Bureau la valide, vous gardez l’accès public en attendant.')
+                  : tr('Bienvenue. Le contenu public est ouvert, sans engagement.'));
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(builder: (_) => _racineNouvelle()),
+            (_) => false,
+          );
+        }
+        return;
       }
       await app.setServerMember(moi, fonction: _fonctionChoisie ?? '', photoPath: _photoPath);
       // Pays de résidence, cartes 64 et 127 : gardé en local après
@@ -3436,11 +3482,19 @@ class _ProfilePageState extends State<ProfilePage> {
     // un membre connecté arrive ici par la coquille, jamais par
     // ce formulaire, dont la branche connectée a disparu en T11.
     return basic(tr('Mon profil'), [
-      Text(_register ? tr('Devenir membre') : tr('Se connecter'), style: Theme.of(context).textTheme.titleLarge),
+      Text(
+          _register
+              ? (_parcours == 'decouvrir'
+                  ? tr('Découvrir')
+                  : tr('Devenir membre'))
+              : tr('Se connecter'),
+          style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: Cp.s1),
       Text(
         _register
-            ? tr('Votre matricule unique et votre carte avec QR sont créés par le serveur à l’inscription.')
+            ? (_parcours == 'decouvrir'
+                ? tr('Compte visiteur gratuit, e-mail et code seulement. Bible, Média Chrétien, camps et prière ouverts, sans matricule, sans engagement.')
+                : tr('Demande d’adhésion avec votre établissement. Le Bureau valide, votre matricule et votre carte arrivent après validation.'))
             : tr('Retrouvez votre carte et votre matricule, déjà créés sur le serveur.'),
         style: Theme.of(context).textTheme.bodyMedium),
       const SizedBox(height: Cp.s2),
@@ -3455,6 +3509,23 @@ class _ProfilePageState extends State<ProfilePage> {
           _error = null;
         }),
       ),
+      if (_register) ...[
+        const SizedBox(height: Cp.s2),
+        // Lot C : deux parcours, choix clair avant le
+        // formulaire, Découvrir par défaut, sans pression.
+        SegmentedButton<String>(
+          segments: [
+            ButtonSegment(value: 'decouvrir', label: Text(tr('Découvrir'))),
+            ButtonSegment(
+                value: 'membre', label: Text(tr('Devenir membre'))),
+          ],
+          selected: {_parcours},
+          onSelectionChanged: (s) => setState(() {
+            _parcours = s.first;
+            _error = null;
+          }),
+        ),
+      ],
       const SizedBox(height: Cp.s3),
       if (_register) ...[
         // Inscription simplifiée, 28 oct. 2026 : nom, numéro et
@@ -3513,7 +3584,7 @@ class _ProfilePageState extends State<ProfilePage> {
         // Carte 83 : fonction Plateforme choisie, aucun
         // établissement n'est proposé, le champ disparaît.
         // Toute autre fonction garde la liste, comme avant.
-        if (_fonctionChoisie != 'Plateforme') ...[
+        if (_parcours == 'membre' && _fonctionChoisie != 'Plateforme') ...[
           DropdownButtonFormField<String>(
             value: _etab,
             isExpanded: true,
@@ -3528,6 +3599,7 @@ class _ProfilePageState extends State<ProfilePage> {
         // Il choisit la fonction Plateforme, sans établissement.
         // Toucher de nouveau le retire, comme choisir une autre
         // fonction dans la liste retire aussi ce choix.
+        if (_parcours == 'membre') ...[
         Card(
           child: ListTile(
             leading: const Icon(Icons.workspace_premium_outlined, color: const Color(0xFF8A6A12)),
@@ -3550,6 +3622,7 @@ class _ProfilePageState extends State<ProfilePage> {
           const SizedBox(height: Cp.s1),
           Text(tr('Fonction Plateforme : aucun établissement ne vous sera proposé. Après votre inscription, vous souscrirez à l’abonnement Plateforme, 100 000 FCFA par an, pour mettre vos enseignements en ligne.'), style: Theme.of(context).textTheme.bodyMedium),
         ],
+        ],
         const SizedBox(height: Cp.s2),
         // Pays de résidence, carte 64, 6 nov. 2026 : liste
         // exacte du modèle Bureau, Côte d'Ivoire en premier.
@@ -3565,6 +3638,9 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
         const SizedBox(height: Cp.s1),
         Text(tr('Les offres d’emploi et de formation s’afficheront selon ce pays, avec un filtre Tous les pays pour voir les autres.'), style: Theme.of(context).textTheme.bodyMedium),
+        // Lot C : groupe sanguin, naissance et photo de carte,
+        // parcours membre seulement. Découvrir reste léger.
+        if (_parcours == 'membre') ...[
         const SizedBox(height: Cp.s2),
         // Groupe sanguin, 8 déc. 2026 : liste fermée, facultatif,
         // même liste que Mon profil. Il s'affiche sur le verso de
@@ -3620,6 +3696,7 @@ class _ProfilePageState extends State<ProfilePage> {
         ]),
         const SizedBox(height: Cp.s1),
         Text(tr('Photo facultative, pour votre carte de membre.'), style: Theme.of(context).textTheme.bodyMedium),
+        ],
       ] else ...[
         // Connexion à champ unique, 17 nov. 2026 : une lettre
         // tapée, c'est un e-mail ; un chiffre ou un + tapé,

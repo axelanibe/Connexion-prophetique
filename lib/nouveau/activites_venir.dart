@@ -168,9 +168,17 @@ class AfficheActivite extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (imageUrl.isEmpty) return const SizedBox.shrink();
+    // Lot F : affiche claire en clair, sans voile sombre,
+    // sombre gardée en sombre. Le fond du cadre suit le
+    // thème, blanc pur en clair, bleu nuit en sombre,
+    // aucun filtre ni voile sur l'image.
     return ClipRRect(
       borderRadius: BorderRadius.circular(rayon),
-      child: AspectRatio(
+      child: ColoredBox(
+        color: CouleursTheme.estSombre(context)
+            ? PaletteNouvelle.bleuNuit
+            : PaletteNouvelle.papier,
+        child: AspectRatio(
         aspectRatio: 1122 / 1402,
         child: Image.network(
           imageUrl,
@@ -181,6 +189,7 @@ class AfficheActivite extends StatelessWidget {
               .clamp(1, 1080),
           fit: BoxFit.contain,
           errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        ),
         ),
       ),
     );
@@ -258,6 +267,9 @@ class _CarteActivite extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 6),
+                  // Lot F : dates et lieu lisibles en une
+                  // ligne quand la place le permet, ellipsis
+                  // sinon, jamais deux lignes cassées.
                   Row(
                     children: [
                       Icon(Icons.event_outlined,
@@ -265,32 +277,18 @@ class _CarteActivite extends StatelessWidget {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          _ligneDates(a),
+                          a.lieu.isEmpty
+                              ? _ligneDates(a)
+                              : '${_ligneDates(a)} · ${a.lieu}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              color: CouleursTheme.doux(context),
+                              color: CouleursTheme.encreSecondaire(context),
                               fontSize: 14),
                         ),
                       ),
                     ],
                   ),
-                  if (a.lieu.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Icon(Icons.location_on_outlined,
-                            size: 16, color: CouleursTheme.orIcone(context)),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            a.lieu,
-                            style: TextStyle(
-                                color: CouleursTheme.doux(context),
-                                fontSize: 14),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
                   if (a.enCours) ...[
                     const SizedBox(height: 10),
                     _Pastille(tr('En cours')),

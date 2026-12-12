@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'destinations.dart';
+import 'roles_acces.dart';
 import 'palette.dart';
 
 class _EntreePlus {
@@ -37,6 +38,9 @@ final _sectionsPlus = [
     // Librairie déplacée de la barre du bas vers Plus,
     // maquette validée le 11 déc. 2026, Camps prend sa
     // place au centre de la barre. Une seule entrée.
+    _EntreePlus('Média Chrétien', LucideIcons.radio,
+        DestinationNouvelle.mediaChretien,
+        sousTitre: 'Enseignements, actualités, témoignages et directs'),
     _EntreePlus('Librairie', LucideIcons.shoppingBag,
         DestinationNouvelle.librairie,
         sousTitre: 'Livres de prière & ouvrages'),
@@ -68,12 +72,36 @@ final _sectionsPlus = [
     _EntreePlus('Aide et contact', LucideIcons.helpCircle,
         DestinationNouvelle.aide,
         sousTitre: 'FAQ et support technique'),
+    // Lot D, 11 déc. 2026 : scan de carte hors ligne, entrée
+    // visible pour le rôle accueil et la structure seulement,
+    // filtrée par destinationAutorisee comme le reste.
+    _EntreePlus('Scan accueil', LucideIcons.scanLine,
+        DestinationNouvelle.scanAccueil,
+        sousTitre: 'Présences par carte, même sans connexion'),
   ]),
 ];
 
 class PagePlus extends StatelessWidget {
-  const PagePlus({super.key, required this.onNaviguer});
+  const PagePlus({super.key, required this.onNaviguer, this.role});
   final void Function(DestinationNouvelle destination) onNaviguer;
+
+  /// Rôle du compte, lot C : les entrées fermées à ce rôle
+  /// disparaissent, visiteur public seulement, scan réservé
+  /// à l'accueil. Sans rôle, membre supposé, comme avant.
+  final RoleCompte? role;
+
+  List<_SectionPlus> get _sectionsVisibles {
+    final r = role ?? RoleCompte.membre;
+    return [
+      for (final section in _sectionsPlus)
+        if (section.entrees
+            .any((e) => destinationAutorisee(r, e.destination)))
+          _SectionPlus(section.titre, [
+            for (final e in section.entrees)
+              if (destinationAutorisee(r, e.destination)) e,
+          ]),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -99,7 +127,7 @@ class PagePlus extends StatelessWidget {
             style: TextStyle(fontSize: 12, color: CouleursTheme.doux(context)),
           ),
         ),
-        for (final section in _sectionsPlus) ...[
+        for (final section in _sectionsVisibles) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(17, 12, 16, 6),
             child: Text(

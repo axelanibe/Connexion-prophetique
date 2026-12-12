@@ -23,6 +23,7 @@ import 'modeles_t15.dart';
 import 'page_neutre.dart';
 import 'page_parametres.dart';
 import 'page_plus.dart';
+import 'roles_acces.dart';
 import 'palette.dart';
 import 'reglage_theme.dart';
 import 'theme_sombre.dart';
@@ -74,6 +75,7 @@ class NouvelleCoquille extends StatefulWidget {
     this.aide,
     this.cotisations,
     this.paroleVivante,
+    this.mediaChretien,
     this.elections,
     this.competitions,
     this.camps,
@@ -81,7 +83,24 @@ class NouvelleCoquille extends StatefulWidget {
     this.demarche,
     this.resultatsScolaires,
     this.etatCarte,
+    this.roleCompte,
+    this.scanAccueil,
+    this.onDestinationRefusee,
   });
+
+  /// Rôle du compte, lot C : visiteur, membre, accueil ou
+  /// structure, lu dans le jeton par la racine. Sans rôle,
+  /// comportement d'avant, membre supposé, comptes existants
+  /// jamais cassés. Le serveur reste la seule autorité.
+  final String? roleCompte;
+
+  /// Page Scan accueil, lot D, rôle accueil seulement.
+  final Widget? scanAccueil;
+
+  /// Destination fermée à ce rôle, lot C : la racine montre
+  /// l'invitation douce à devenir membre, sans blocage.
+  final void Function(DestinationNouvelle destination)?
+      onDestinationRefusee;
   final Member? membre;
 
   /// État de la carte, T15, pour la carte du tiroir. Sans
@@ -157,6 +176,7 @@ class NouvelleCoquille extends StatefulWidget {
   final Widget? aide;
   final Widget? cotisations;
   final Widget? paroleVivante;
+  final Widget? mediaChretien;
   final Widget? elections;
   final Widget? competitions;
 
@@ -240,7 +260,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
   /// 3 Connexion, 4 Plus. La Bible se reconstruit à chaque arrivée.
   void allerOnglet(int index) {
     setState(() {
-      _onglet = index;
+      _onglet = index.clamp(0, _onglets.length - 1);
       _destination = null;
       _montrerBouton();
       if (_onglets[index] == DestinationNouvelle.bible) _cleBible++;
@@ -324,24 +344,25 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
   /// actif, aucune liste, remise à zéro à chaque arrivée.
   int _cleBible = 0;
 
-  static const _onglets = [
-    DestinationNouvelle.accueil,
-    DestinationNouvelle.bible,
-    DestinationNouvelle.camps,
-    DestinationNouvelle.connexion,
-    DestinationNouvelle.plus,
-  ];
+  RoleCompte get _role => RoleCompte.depuis(widget.roleCompte);
+
+  /// Onglets selon le rôle, lot C : le visiteur n'a pas
+  /// l'onglet Connexion, mur des membres.
+  List<DestinationNouvelle> get _onglets => ongletsPourRole(_role);
 
   // Icônes des onglets, null pour Camps : tente et croix en
   // trait fin, dessinée par IconeCamps, aucune icône Lucide
   // ne porte les deux.
-  static const _iconesOnglets = <IconData?>[
-    LucideIcons.home,
-    LucideIcons.bookOpen,
-    null,
-    LucideIcons.users,
-    LucideIcons.ellipsis,
-  ];
+  static const _iconesParOnglet = <DestinationNouvelle, IconData?>{
+    DestinationNouvelle.accueil: LucideIcons.home,
+    DestinationNouvelle.bible: LucideIcons.bookOpen,
+    DestinationNouvelle.camps: null,
+    DestinationNouvelle.connexion: LucideIcons.users,
+    DestinationNouvelle.plus: LucideIcons.ellipsis,
+  };
+
+  List<IconData?> get _iconesOnglets =>
+      [for (final o in _onglets) _iconesParOnglet[o]];
 
   void _allerAccueil() {
     setState(() {
@@ -352,6 +373,13 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
   }
 
   void _ouvrir(DestinationNouvelle destination) {
+    // Lot C : destination fermée à ce rôle, jamais ouverte,
+    // la racine montre l'invitation douce. Le serveur refuse
+    // aussi, l'affichage ne fait que suivre.
+    if (!destinationAutorisee(_role, destination)) {
+      widget.onDestinationRefusee?.call(destination);
+      return;
+    }
     setState(() {
       _destination = destination;
       _montrerBouton();
@@ -371,7 +399,8 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
     return switch (destination) {
       DestinationNouvelle.parametres =>
         PageParametres(onSupprimerCompte: widget.onSupprimerCompte),
-      DestinationNouvelle.plus => PagePlus(onNaviguer: _ouvrir),
+      DestinationNouvelle.plus =>
+        PagePlus(onNaviguer: _ouvrir, role: _role),
       DestinationNouvelle.messagerie when widget.messagerie != null =>
         widget.messagerie!,
       DestinationNouvelle.profil when widget.profil != null => widget.profil!,
@@ -410,6 +439,8 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
         widget.cotisations!,
       DestinationNouvelle.paroleVivante when widget.paroleVivante != null =>
         widget.paroleVivante!,
+      DestinationNouvelle.mediaChretien when widget.mediaChretien != null =>
+        widget.mediaChretien!,
       DestinationNouvelle.elections when widget.elections != null =>
         widget.elections!,
       DestinationNouvelle.competitions when widget.competitions != null =>
@@ -424,6 +455,8 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
       DestinationNouvelle.resultatsScolaires
           when widget.resultatsScolaires != null =>
         widget.resultatsScolaires!,
+      DestinationNouvelle.scanAccueil when widget.scanAccueil != null =>
+        widget.scanAccueil!,
       _ => PageNeutre(tr(destination.titre)),
     };
   }
@@ -433,7 +466,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
     if (destination != null) return _pagePour(destination);
     final onglet = _onglets[_onglet];
     if (onglet == DestinationNouvelle.plus)
-      return PagePlus(onNaviguer: _ouvrir);
+      return PagePlus(onNaviguer: _ouvrir, role: _role);
     if (onglet == DestinationNouvelle.accueil && widget.accueil != null) {
       return widget.accueil!;
     }
@@ -463,8 +496,10 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
   /// Connexion, la page porte sa propre bande avec retour et
   /// sa propre barre d'onglets, plus le mini-lecteur flottant.
   bool get _pleinEcranParole =>
-      _destination == DestinationNouvelle.paroleVivante &&
-      widget.paroleVivante != null;
+      (_destination == DestinationNouvelle.paroleVivante &&
+          widget.paroleVivante != null) ||
+      (_destination == DestinationNouvelle.mediaChretien &&
+          widget.mediaChretien != null);
 
   /// Écrans convertis au mode sombre, lot design : l'accueil
   /// et les pages du lot, paramètres, chaîne de prière et
@@ -515,6 +550,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
           destination == DestinationNouvelle.bureau ||
           destination == DestinationNouvelle.cotisations ||
           destination == DestinationNouvelle.paroleVivante ||
+          destination == DestinationNouvelle.mediaChretien ||
           destination == DestinationNouvelle.elections ||
           destination == DestinationNouvelle.donEntraide ||
           destination == DestinationNouvelle.resultatsScolaires;
@@ -566,6 +602,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
             onNaviguer: _ouvrir,
             onDeconnexion: widget.onDeconnexion,
             etatCarte: widget.etatCarte,
+            role: _role,
           );
           return Scaffold(
             backgroundColor: sombrePage
@@ -651,6 +688,9 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                   ),
                 ),
                 actions: [
+                  // Lot C : ni messagerie ni cloche pour le
+                  // visiteur, aucune notification de membre.
+                  if (!_role.estVisiteur)
                   _BoutonMessagerie(
                     nonLus: widget.nonLus,
                     couleur: sombre
@@ -664,6 +704,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                       }
                     },
                   ),
+                  if (!_role.estVisiteur)
                   IconButton(
                     tooltip: tr('Notifications'),
                     padding: const EdgeInsets.all(6),
@@ -739,7 +780,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
         bottomNavigationBar: pleinEcran
             ? null
             : BottomNavigationBar(
-                currentIndex: _onglet,
+                currentIndex: _onglet.clamp(0, _onglets.length - 1),
                 onTap: _choisirOnglet,
                 type: BottomNavigationBarType.fixed,
                 // Maquette du 11 déc. 2026 : en sombre, fond
