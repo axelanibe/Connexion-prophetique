@@ -186,9 +186,11 @@ void main() {
         ),
       ),
     );
+    // Dates et lieu dans le repli d'affiche et dans la carte,
+    // la ligne de la carte est la dernière, une ligne.
     final ligne = find.textContaining('Bingerville');
-    expect(ligne, findsOneWidget);
-    final texte = tester.widget<Text>(ligne);
+    expect(ligne, findsWidgets);
+    final texte = tester.widget<Text>(ligne.last);
     expect(texte.maxLines, 1);
     expect(texte.overflow, TextOverflow.ellipsis);
     expect(tester.takeException(), isNull);

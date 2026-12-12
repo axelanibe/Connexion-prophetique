@@ -54,8 +54,7 @@ List<ActiviteAVenir> activitesDepuisEvenements(
       dateDebut: dateDebut,
       dateFin: dateFin,
       lieu: [lieu, pays].where((s) => s.isNotEmpty).join(', '),
-      imageUrl:
-          imageId.isEmpty ? '' : '$kApiBaseUrl/fichiers/$imageId',
+      imageUrl: imageId.isEmpty ? '' : '$kApiBaseUrl/fichiers/$imageId',
       estKairos: ligne['est_kairos'] == true,
       datesTexte: datesTexte,
       imageId: imageId,
@@ -153,45 +152,171 @@ class ActivitesAVenir extends StatelessWidget {
 }
 
 /// Affiche d'une activité, en entier : l'image garde son
-/// format, jamais rognée. L'affiche KAIROS 2027 fait
-/// 1122x1402, le cadre réserve ce format, une autre
-/// affiche s'y cale entière aussi. Échec de chargement :
-/// rien, comme la carte avant.
+/// format, jamais rognée, fit contain. Le cadre garde le
+/// format de l'affiche KAIROS 2027, 1122x1402, mais sa
+/// hauteur est bornée, 320 px au maximum, et il est centré.
+/// Avant, le cadre prenait toute la largeur de la carte,
+/// plus de 450 px de haut sur un téléphone, et un échec de
+/// chargement laissait une immense zone bleu nuit vide.
+/// Chargement : squelette avec le titre. Erreur ou absence
+/// d'image : repli bleu nuit, blanc et or, avec le titre,
+/// les dates et le lieu. Jamais de grande zone vide.
+/// Affiche claire en clair, sombre en sombre, sans voile :
+/// le fond du cadre suit le thème, blanc pur en clair,
+/// bleu nuit en sombre, aucun filtre sur l'image.
 class AfficheActivite extends StatelessWidget {
-  const AfficheActivite({super.key, required this.imageUrl, this.rayon = 12});
+  const AfficheActivite({
+    super.key,
+    required this.imageUrl,
+    this.rayon = 12,
+    this.titre = '',
+    this.dates = '',
+    this.lieu = '',
+    this.hauteurMax = 320,
+  });
   final String imageUrl;
 
-  /// Coins arrondis, 0 sur la carte d'accueil, la carte
-  /// rogne déjà à 20.
+  /// Coins arrondis du cadre centré.
   final double rayon;
+
+  /// Titre, dates et lieu, montrés pendant le chargement
+  /// et dans le repli, pour ne jamais laisser un cadre vide.
+  final String titre;
+  final String dates;
+  final String lieu;
+
+  /// Hauteur maximale du cadre, ratio affiche gardé.
+  final double hauteurMax;
+
+  static const double _ratio = 1122 / 1402;
 
   @override
   Widget build(BuildContext context) {
-    if (imageUrl.isEmpty) return const SizedBox.shrink();
-    // Lot F : affiche claire en clair, sans voile sombre,
-    // sombre gardée en sombre. Le fond du cadre suit le
-    // thème, blanc pur en clair, bleu nuit en sombre,
-    // aucun filtre ni voile sur l'image.
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(rayon),
-      child: ColoredBox(
-        color: CouleursTheme.estSombre(context)
-            ? PaletteNouvelle.bleuNuit
-            : PaletteNouvelle.papier,
-        child: AspectRatio(
-        aspectRatio: 1122 / 1402,
-        child: Image.network(
-          imageUrl,
-          width: double.infinity,
-          cacheWidth: (MediaQuery.sizeOf(context).width *
-                  MediaQuery.devicePixelRatioOf(context))
-              .round()
-              .clamp(1, 1080),
-          fit: BoxFit.contain,
-          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-        ),
+    return LayoutBuilder(
+      builder: (context, contraintes) {
+        final largeurDispo = contraintes.maxWidth.isFinite
+            ? contraintes.maxWidth
+            : MediaQuery.sizeOf(context).width;
+        var largeur = hauteurMax * _ratio;
+        if (largeur > largeurDispo) largeur = largeurDispo;
+        final hauteur = largeur / _ratio;
+        return Center(
+          child: SizedBox(
+            key: const ValueKey('afficheActiviteCadre'),
+            width: largeur,
+            height: hauteur,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(rayon),
+              child: ColoredBox(
+                color: CouleursTheme.estSombre(context)
+                    ? PaletteNouvelle.bleuNuit
+                    : PaletteNouvelle.papier,
+                child: imageUrl.isEmpty
+                    ? _repli(context)
+                    : Image.network(
+                        imageUrl,
+                        width: largeur,
+                        height: hauteur,
+                        cacheWidth:
+                            (largeur * MediaQuery.devicePixelRatioOf(context))
+                                .round()
+                                .clamp(1, 1080),
+                        fit: BoxFit.contain,
+                        frameBuilder: (context, enfant, cadre, _) =>
+                            cadre == null ? _squelette(context) : enfant,
+                        errorBuilder: (_, __, ___) => _repli(context),
+                      ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// Squelette de chargement, fond neutre du thème, titre,
+  /// dates et lieu lisibles, repère or. Même cadre borné
+  /// que l'affiche, aucun saut de hauteur à l'arrivée.
+  Widget _squelette(BuildContext context) {
+    final sombre = CouleursTheme.estSombre(context);
+    return DecoratedBox(
+      key: const ValueKey('afficheActiviteChargement'),
+      decoration: BoxDecoration(
+        color: sombre ? PaletteNouvelle.carteSombre : PaletteNouvelle.grisBleu,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: _contenuRepli(
+          icone: LucideIcons.image,
+          couleurIcone: CouleursTheme.orIcone(context),
+          couleurTitre: CouleursTheme.encre(context),
+          couleurDetail: CouleursTheme.encreSecondaire(context),
         ),
       ),
+    );
+  }
+
+  /// Repli d'erreur ou d'absence, bleu nuit, blanc et or,
+  /// dans les deux thèmes, titre, dates et lieu affichés.
+  Widget _repli(BuildContext context) {
+    return DecoratedBox(
+      key: const ValueKey('afficheActiviteRepli'),
+      decoration: const BoxDecoration(color: PaletteNouvelle.bleuNuit),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: _contenuRepli(
+          icone: LucideIcons.tent,
+          couleurIcone: PaletteNouvelle.or,
+          couleurTitre: Colors.white,
+          couleurDetail: Colors.white,
+        ),
+      ),
+    );
+  }
+
+  Widget _contenuRepli({
+    required IconData icone,
+    required Color couleurIcone,
+    required Color couleurTitre,
+    required Color couleurDetail,
+  }) {
+    final detail = [dates, lieu].where((t) => t.isNotEmpty).join(' · ');
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(icone, size: 36, color: couleurIcone),
+        const SizedBox(height: 12),
+        Container(
+          width: 28,
+          height: 3,
+          decoration: BoxDecoration(
+            color: PaletteNouvelle.or,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          titre.isEmpty ? tr('Affiche à venir') : titre,
+          textAlign: TextAlign.center,
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: couleurTitre,
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        if (detail.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(
+            detail,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: couleurDetail, fontSize: 14),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -233,8 +358,15 @@ class _CarteActivite extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (a.imageUrl.isNotEmpty)
-              AfficheActivite(imageUrl: a.imageUrl, rayon: 0),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+              child: AfficheActivite(
+                imageUrl: a.imageUrl,
+                titre: a.titre,
+                dates: _ligneDates(a),
+                lieu: a.lieu,
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -301,13 +433,12 @@ class _CarteActivite extends StatelessWidget {
                     const SizedBox(height: 12),
                     SizedBox(
                       width: double.infinity,
+                      height: 52,
                       child: FilledButton(
                         onPressed: a.onTap,
                         style: FilledButton.styleFrom(
-                          backgroundColor: PaletteNouvelle.bleuNuit,
-                          foregroundColor: Colors.white,
-                          padding:
-                              const EdgeInsets.symmetric(vertical: 12),
+                          backgroundColor: PaletteNouvelle.or,
+                          foregroundColor: PaletteNouvelle.bleuNuit,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -321,8 +452,7 @@ class _CarteActivite extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700),
+                                    fontSize: 14, fontWeight: FontWeight.w700),
                               ),
                             ),
                             const SizedBox(width: 6),
@@ -363,8 +493,29 @@ class _CarteActivite extends StatelessWidget {
 }
 
 String _dateCourte(DateTime d) {
-  final jours = [tr('dim.'), tr('lun.'), tr('mar.'), tr('mer.'), tr('jeu.'), tr('ven.'), tr('sam.')];
-  const mois = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  final jours = [
+    tr('dim.'),
+    tr('lun.'),
+    tr('mar.'),
+    tr('mer.'),
+    tr('jeu.'),
+    tr('ven.'),
+    tr('sam.')
+  ];
+  const mois = [
+    'janv.',
+    'févr.',
+    'mars',
+    'avr.',
+    'mai',
+    'juin',
+    'juil.',
+    'août',
+    'sept.',
+    'oct.',
+    'nov.',
+    'déc.'
+  ];
   return '${jours[d.weekday % 7]} ${d.day} ${mois[d.month - 1]}';
 }
 
@@ -385,7 +536,10 @@ class _Pastille extends StatelessWidget {
       ),
       child: Text(
         texte,
-        style: TextStyle(color: CouleursTheme.orTexte(context), fontSize: 12, fontWeight: FontWeight.w800),
+        style: TextStyle(
+            color: CouleursTheme.orTexte(context),
+            fontSize: 12,
+            fontWeight: FontWeight.w800),
       ),
     );
   }
@@ -449,13 +603,20 @@ class _CompteAReboursState extends State<_CompteARebours> {
         children: [
           Text(
             tr('Prochaine activité dans'),
-            style: TextStyle(color: CouleursTheme.orTexte(context), fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1),
+            style: TextStyle(
+                color: CouleursTheme.orTexte(context),
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1),
           ),
           const SizedBox(height: 4),
           Text(
             restant.isNegative ? tr('En cours') : _formatDuree(restant),
             key: const ValueKey('compteAReboursValeur'),
-            style: TextStyle(color: CouleursTheme.encre(context), fontSize: 18, fontWeight: FontWeight.w800),
+            style: TextStyle(
+                color: CouleursTheme.encre(context),
+                fontSize: 18,
+                fontWeight: FontWeight.w800),
           ),
         ],
       ),
@@ -468,5 +629,7 @@ String _formatDuree(Duration d) {
   final heures = (d.inHours % 24).toString().padLeft(2, '0');
   final minutes = (d.inMinutes % 60).toString().padLeft(2, '0');
   final secondes = (d.inSeconds % 60).toString().padLeft(2, '0');
-  return jours > 0 ? '$jours j $heures h $minutes min $secondes s' : '$heures h $minutes min $secondes s';
+  return jours > 0
+      ? '$jours j $heures h $minutes min $secondes s'
+      : '$heures h $minutes min $secondes s';
 }

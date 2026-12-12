@@ -228,6 +228,9 @@ flutter:
     # Logo officiel détouré de la structure, copié depuis les actifs
     # du prototype le 26 octobre 2026.
     - assets/logo.png
+    # Icône Média Chrétien, monogramme MC bleu nuit blanc or,
+    # 11 déc. 2026. SVG rendu par flutter_svg, déjà présent.
+    - assets/media_chretien_mc.svg
     # Logo CP d'en-tête de la version web, recadré depuis la
     # capture web, restauré à la construction depuis ses parties
     # base64, voir tools/build_bible.py.

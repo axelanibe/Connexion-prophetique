@@ -22,6 +22,7 @@ import '../stories.dart' show StoriesStrip;
 import 'activites_venir.dart';
 import 'carte_quiz.dart';
 import 'grille.dart';
+import 'icone_media.dart';
 import 'palette.dart';
 
 /// Verset de la Prière du jour, fourni par l'application.
@@ -708,10 +709,11 @@ class _AccesRapides extends StatelessWidget {
         CouleursTheme.orTexte(context),
       ),
       _TuileAcces(
-        LucideIcons.radio,
+        null,
         tr('Média Chrétien'),
         CouleursTheme.pastille(context),
         CouleursTheme.orTexte(context),
+        widget: const IconeMediaChretien(taille: 32),
       ),
     ];
     final rappels = <VoidCallback?>[
@@ -774,10 +776,11 @@ class _AccesRapides extends StatelessWidget {
                       color: tuile.fond,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: tuile.icone == null
-                        ? const SizedBox.shrink()
-                        : Icon(tuile.icone!,
-                            color: tuile.couleurIcone, size: 18),
+                    child: tuile.widget ??
+                        (tuile.icone == null
+                            ? const SizedBox.shrink()
+                            : Icon(tuile.icone!,
+                                color: tuile.couleurIcone, size: 18)),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -813,10 +816,12 @@ class _TuileAcces {
     this.icone,
     this.libelle,
     this.fond,
-    this.couleurIcone,
-  );
+    this.couleurIcone, {
+    this.widget,
+  });
   final IconData? icone;
   final String libelle;
   final Color fond;
   final Color couleurIcone;
+  final Widget? widget;
 }

@@ -13,6 +13,7 @@ import 'package:connexion_prophetique/nouveau/activites_venir.dart';
 import 'package:connexion_prophetique/nouveau/modeles_t9.dart';
 import 'package:connexion_prophetique/nouveau/page_accueil.dart';
 import 'package:connexion_prophetique/nouveau/page_camps.dart';
+import 'package:connexion_prophetique/nouveau/page_chronogramme.dart';
 import 'package:connexion_prophetique/nouveau/palette.dart';
 import 'package:connexion_prophetique/nouveau/service_t9.dart';
 
@@ -70,6 +71,77 @@ class _ClientHttpFaux implements HttpClient {
 
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+/// Image en erreur, comme l'affiche absente ou non chargée
+/// signalée par Axel le 11 déc. 2026 au soir.
+class _ClientHttpErreur implements HttpClient {
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async =>
+      throw const SocketException('affiche introuvable');
+
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class _HttpErreur extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) =>
+      _ClientHttpErreur();
+}
+
+/// Image qui ne répond jamais, chargement en cours.
+class _ReponseHttpBloquee extends Stream<List<int>>
+    implements HttpClientResponse {
+  @override
+  StreamSubscription<List<int>> listen(
+    void Function(List<int> event)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) =>
+      StreamController<List<int>>().stream.listen(
+        onData,
+        onError: onError,
+        onDone: onDone,
+        cancelOnError: cancelOnError,
+      );
+
+  @override
+  int get statusCode => 200;
+
+  @override
+  int get contentLength => -1;
+
+  @override
+  HttpClientResponseCompressionState get compressionState =>
+      HttpClientResponseCompressionState.notCompressed;
+
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class _RequeteHttpBloquee implements HttpClientRequest {
+  @override
+  Future<HttpClientResponse> close() async => _ReponseHttpBloquee();
+
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class _ClientHttpBloque implements HttpClient {
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async =>
+      _RequeteHttpBloquee();
+
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class _HttpBloque extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) =>
+      _ClientHttpBloque();
 }
 
 class _HttpFaux extends HttpOverrides {
@@ -225,10 +297,15 @@ void main() {
       expect(find.byType(AfficheActivite), findsOneWidget);
       final image = tester.widget<Image>(find.byType(Image));
       expect(image.fit, BoxFit.contain);
-      expect(image.height, isNull);
+      expect(image.height, isNotNull);
+      expect(image.height, lessThanOrEqualTo(320));
+      final cadre = tester.getSize(
+          find.byKey(const ValueKey('afficheActiviteCadre')));
+      expect(cadre.height, lessThanOrEqualTo(320));
+      expect(cadre.width, lessThan(390));
       expect(find.text('Prochaine activité dans'), findsOneWidget);
       // Lot F : dates et lieu en une seule ligne.
-      expect(find.textContaining('dim. 22 août – sam. 28 août'), findsOneWidget);
+      expect(find.textContaining('dim. 22 août – sam. 28 août'), findsWidgets);
       expect(find.text('À confirmer'), findsNothing);
       expect(tester.takeException(), isNull);
     });
@@ -250,29 +327,180 @@ void main() {
         ),
       ));
       await tester.pump();
-      final titre = tester.widget<Text>(find.text('KAIROS 2027'));
+      final titre = tester.widget<Text>(find.text('KAIROS 2027').last);
       expect(titre.style?.color, PaletteNouvelle.bleuNuit);
       expect(find.text("S'inscrire à l'événement"), findsOneWidget);
+      final bouton =
+          tester.widget<FilledButton>(find.byType(FilledButton));
+      expect(bouton.style?.backgroundColor?.resolve({}),
+          PaletteNouvelle.or);
+      expect(bouton.style?.foregroundColor?.resolve({}),
+          PaletteNouvelle.bleuNuit);
+      expect(tester.getSize(find.byType(FilledButton)).height, 52);
       await tester.tap(find.text("S'inscrire à l'événement"));
       await tester.pump();
       expect(touches, 1);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('sans image, pas d\u2019affiche', (tester) async {
+    testWidgets('sans image, repli borné avec titre', (tester) async {
+      tester.view.physicalSize = const Size(320, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
-          body: ActivitesAVenir(activites: [
-            ActiviteAVenir(
-              titre: 'Camp sans affiche',
-              dateDebut: DateTime.now().add(const Duration(days: 3)),
-            ),
-          ]),
+          body: SingleChildScrollView(
+            child: ActivitesAVenir(activites: [
+              ActiviteAVenir(
+                titre: 'Camp sans affiche',
+                dateDebut: DateTime.now().add(const Duration(days: 3)),
+                lieu: 'Bonoua',
+              ),
+            ]),
+          ),
         ),
       ));
       await tester.pump();
-      expect(find.byType(AfficheActivite), findsNothing);
+      expect(find.byType(AfficheActivite), findsOneWidget);
+      expect(find.byKey(const ValueKey('afficheActiviteRepli')),
+          findsOneWidget);
+      expect(find.text('Camp sans affiche'), findsWidgets);
+      expect(find.textContaining('Bonoua'), findsWidgets);
+      final cadre = tester.getSize(
+          find.byKey(const ValueKey('afficheActiviteCadre')));
+      expect(cadre.height, lessThanOrEqualTo(320));
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Affiche bornée, repli et palette camp', () {
+    Future<void> pomperCarte(
+      WidgetTester tester, {
+      required Brightness mode,
+      required String suffixe,
+    }) async {
+      tester.view.physicalSize = const Size(320, 1100);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      // URL unique par cas, sinon le cache image d'un test
+      // précédent masque erreur et chargement.
+      final activites = [
+        ActiviteAVenir(
+          titre: 'KAIROS 2027',
+          type: 'camp',
+          dateDebut: DateTime(2027, 8, 22),
+          dateFin: DateTime(2027, 8, 28),
+          lieu: "Bonoua, Côte d'Ivoire",
+          imageUrl: 'https://exemple.invalid/kairos-$suffixe.png',
+          onTap: () {},
+        ),
+      ];
+      await tester.pumpWidget(MaterialApp(
+        theme: ThemeData(brightness: mode),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ActivitesAVenir(activites: activites),
+          ),
+        ),
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    for (final mode in [Brightness.light, Brightness.dark]) {
+      testWidgets(
+          'KAIROS 320 px, image en erreur, repli borné, $mode',
+          (tester) async {
+        HttpOverrides.global = _HttpErreur();
+        debugNetworkImageHttpClientProvider = () => _ClientHttpErreur();
+        addTearDown(() {
+          HttpOverrides.global = _HttpFaux();
+          debugNetworkImageHttpClientProvider = null;
+        });
+        await pomperCarte(tester, mode: mode, suffixe: 'erreur-$mode');
+        expect(find.byKey(const ValueKey('afficheActiviteRepli')),
+            findsOneWidget);
+        expect(find.text('KAIROS 2027'), findsWidgets);
+        expect(find.textContaining('Bonoua'), findsWidgets);
+        final cadre = tester.getSize(
+            find.byKey(const ValueKey('afficheActiviteCadre')));
+        expect(cadre.height, lessThanOrEqualTo(320));
+        expect(cadre.width, lessThanOrEqualTo(320));
+        // Dates et lieu en une ligne, bouton or de 52 px.
+        expect(find.textContaining('dim. 22 août'), findsWidgets);
+        expect(tester.getSize(find.byType(FilledButton)).height, 52);
+        debugNetworkImageHttpClientProvider = null;
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets(
+          'KAIROS 320 px, chargement, squelette avec titre, $mode',
+          (tester) async {
+        HttpOverrides.global = _HttpBloque();
+        debugNetworkImageHttpClientProvider = () => _ClientHttpBloque();
+        addTearDown(() {
+          HttpOverrides.global = _HttpFaux();
+          debugNetworkImageHttpClientProvider = null;
+        });
+        await pomperCarte(tester, mode: mode, suffixe: 'chargement-$mode');
+        expect(
+            find.byKey(const ValueKey('afficheActiviteChargement')),
+            findsOneWidget);
+        expect(find.text('KAIROS 2027'), findsWidgets);
+        final cadre = tester.getSize(
+            find.byKey(const ValueKey('afficheActiviteCadre')));
+        expect(cadre.height, lessThanOrEqualTo(320));
+        debugNetworkImageHttpClientProvider = null;
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    test('palette camp, bleu nuit blanc or, 3 accents', () {
+      expect(CouleursCamp.bleuNuit, const Color(0xFF0B152B));
+      expect(CouleursCamp.blanc, Colors.white);
+      expect(CouleursCamp.or, const Color(0xFFD4A72C));
+      expect(CouleursCamp.fondClair, Colors.white);
+      expect(CouleursCamp.fondSombre, const Color(0xFF0B152B));
+      final anciennes = {
+        Color(0xFF2A0059),
+        Color(0xFF190036),
+        Color(0xFF3C096C),
+        Color(0xFFE8B820),
+        Color(0xFFF5D042),
+        Color(0xFF14002B),
+        Color(0xFF1E063B),
+      };
+      final bordures = <Color>{};
+      for (final c in categoriesCamp) {
+        bordures.add(c.bordureClair);
+        for (final couleur in [
+          c.bordureClair,
+          c.bordureSombre,
+          c.pastilleFondClair,
+          c.pastilleTexteClair,
+          c.pastilleFondSombre,
+          c.pastilleTexteSombre,
+          c.fondClair,
+          c.fondSombre,
+        ]) {
+          expect(anciennes.contains(couleur), isFalse,
+              reason: c.cle);
+        }
+      }
+      // 8 catégories, 3 accents de bordure en clair.
+      expect(categoriesCamp, hasLength(8));
+      expect(bordures, {
+        CouleursCamp.bleuNuit,
+        CouleursCamp.or,
+        CouleursCamp.encreDouce,
+      });
+      for (final b in couleursBadgeIntervenant) {
+        expect(anciennes.contains(b.couleur), isFalse, reason: b.cle);
+        expect(anciennes.contains(b.avatarFond), isFalse,
+            reason: b.cle);
+        expect(anciennes.contains(b.avatarTexte), isFalse,
+            reason: b.cle);
+      }
     });
   });
 

@@ -50,6 +50,10 @@ class NotifSettings extends ChangeNotifier {
     // locaux sur l'appareil, même interrupteur que la page
     // Chaîne de prière. Aucun sujet privé n'est poussé.
     'chaine_priere',
+    // Direct Média Chrétien, 11 déc. 2026 : transition vers
+    // en direct détectée côté serveur, une notification par
+    // direct. Sans ce type, la poussée serait filtrée.
+    'direct_media',
   ];
 
   final Map<String, bool> _actifs = {};
@@ -137,6 +141,8 @@ class NotifSettings extends ChangeNotifier {
         return tr('Appels');
       case 'chaine_priere':
         return tr('Chaîne de prière');
+      case 'direct_media':
+        return tr('Direct Média');
       default:
         return type;
     }

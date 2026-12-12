@@ -180,3 +180,230 @@ enum QualiteLectureMedia {
   static QualiteLectureMedia depuisCode(String? code) =>
       code == 'standard' ? standard : economie;
 }
+
+/// Liens officiels de la structure, donnés par Axel le
+/// 11 déc. 2026. Le serveur les sert en configuration, ces
+/// constantes ne sont qu'un repli si la configuration est
+/// injoignable.
+const lienYoutubeMediaDefaut = 'https://youtube.com/@connexionprophetique';
+const lienFacebookMediaDefaut = 'https://facebook.com/CILE2022';
+
+/// Trois entrées seulement côté membre, restructuration du
+/// 11 déc. 2026. Actualités et Témoignages vivent en filtres
+/// dans Enseignements. Les rubriques de données restent
+/// inchangées côté serveur.
+enum EntreeMedia {
+  paroleVivante('Parole Vivante'),
+  enseignements('Enseignements'),
+  directs('Directs');
+
+  const EntreeMedia(this.libelle);
+  final String libelle;
+}
+
+/// Filtres du flux Enseignements, recherche en plus.
+enum FiltreEnseignements {
+  tous('Tous'),
+  enseignements('Enseignements'),
+  actualites('Actualités'),
+  temoignages('Témoignages');
+
+  const FiltreEnseignements(this.libelle);
+  final String libelle;
+}
+
+/// Vrai quand le contenu passe le filtre et la recherche.
+/// Recherche simple, titre, texte et auteur, sans casse.
+bool contenuMediaVisible(
+  ContenuMedia contenu,
+  FiltreEnseignements filtre,
+  String recherche,
+) {
+  final passeFiltre = switch (filtre) {
+    FiltreEnseignements.tous => true,
+    FiltreEnseignements.enseignements =>
+      contenu.rubrique == RubriqueMedia.enseignements ||
+          contenu.rubrique == RubriqueMedia.paroleVivante ||
+          contenu.source == 'directs',
+    FiltreEnseignements.actualites =>
+      contenu.rubrique == RubriqueMedia.actualites,
+    FiltreEnseignements.temoignages =>
+      contenu.rubrique == RubriqueMedia.temoignages,
+  };
+  if (!passeFiltre) return false;
+  final mot = recherche.trim().toLowerCase();
+  if (mot.isEmpty) return true;
+  return contenu.titre.toLowerCase().contains(mot) ||
+      contenu.texte.toLowerCase().contains(mot) ||
+      contenu.auteur.toLowerCase().contains(mot);
+}
+
+/// Contenus triés du plus récent au plus ancien, sans date
+/// en dernier. Tri stable sur le titre à date égale.
+List<ContenuMedia> trierContenusMedia(List<ContenuMedia> contenus) {
+  final liste = [...contenus];
+  liste.sort((a, b) {
+    final da = a.date;
+    final db = b.date;
+    if (da == null && db == null) return a.titre.compareTo(b.titre);
+    if (da == null) return 1;
+    if (db == null) return -1;
+    final parDate = db.compareTo(da);
+    return parDate != 0 ? parDate : a.titre.compareTo(b.titre);
+  });
+  return liste;
+}
+
+/// État d'une source de direct, tel que détecté côté
+/// serveur. En direct seulement sur preuves serveur. Inconnu
+/// assumé quand la source ne peut pas être lue, Facebook
+/// sans jeton par exemple.
+class SourceDirectMedia {
+  const SourceDirectMedia({
+    required this.etat,
+    this.titre = '',
+    this.urlDirect = '',
+    this.urlIntegration = '',
+    this.urlChaine = '',
+    this.videoId = '',
+    this.source = '',
+  });
+
+  /// en_direct, hors_direct ou inconnu.
+  final String etat;
+  final String titre;
+  final String urlDirect;
+  final String urlIntegration;
+
+  /// Chaîne YouTube ou page Facebook, selon la source.
+  final String urlChaine;
+  final String videoId;
+
+  /// page_publique, api_officielle, cultes_direct ou aucune.
+  final String source;
+
+  bool get enDirect => etat == 'en_direct' && urlDirect.isNotEmpty;
+  bool get inconnu => etat == 'inconnu';
+}
+
+/// État complet du direct, forme de
+/// GET /media-chretien/directs.
+class EtatDirectMedia {
+  const EtatDirectMedia({
+    required this.youtube,
+    required this.facebook,
+    this.prochain,
+    this.rediffusions = const [],
+    this.verifieLe,
+  });
+
+  final SourceDirectMedia youtube;
+  final SourceDirectMedia facebook;
+
+  /// Prochain direct programmé depuis cultes_direct, date
+  /// seule, sans heure inventée.
+  final ContenuMedia? prochain;
+
+  /// Rediffusions connues, rangées dans Enseignements.
+  final List<ContenuMedia> rediffusions;
+  final DateTime? verifieLe;
+
+  bool get enDirect => youtube.enDirect || facebook.enDirect;
+}
+
+SourceDirectMedia _sourceDirect(dynamic valeur, String cleChaine) {
+  if (valeur is! Map<String, dynamic>) {
+    return const SourceDirectMedia(etat: 'inconnu');
+  }
+  return SourceDirectMedia(
+    etat: _texte(valeur['etat']).isEmpty ? 'inconnu' : _texte(valeur['etat']),
+    titre: _texte(valeur['titre']),
+    urlDirect: _texte(valeur['url_direct']),
+    urlIntegration: _texte(valeur['url_integration']),
+    urlChaine: _texte(valeur[cleChaine]),
+    videoId: _texte(valeur['video_id']),
+    source: _texte(valeur['source']),
+  );
+}
+
+EtatDirectMedia etatDirectMediaDepuisServeur(Map<String, dynamic> donnees) {
+  final prochain = donnees['prochain'];
+  final rediffusions = donnees['rediffusions'];
+  return EtatDirectMedia(
+    youtube: _sourceDirect(donnees['youtube'], 'url_chaine'),
+    facebook: _sourceDirect(donnees['facebook'], 'url_page'),
+    prochain: prochain is Map<String, dynamic>
+        ? contenuMediaDepuisDirect(prochain)
+        : null,
+    rediffusions: [
+      if (rediffusions is List)
+        for (final ligne in rediffusions)
+          if (ligne is Map<String, dynamic>)
+            contenuMediaDepuisRediffusion(ligne),
+    ],
+    verifieLe: _date(donnees['verifie_le']),
+  );
+}
+
+/// Rediffusion rangée dans Enseignements. La source reste
+/// directs, pour l'étiquette Rediffusion à l'affichage.
+ContenuMedia contenuMediaDepuisRediffusion(Map<String, dynamic> ligne) {
+  final direct = contenuMediaDepuisDirect(ligne);
+  return ContenuMedia(
+    id: direct.id,
+    rubrique: RubriqueMedia.enseignements,
+    titre: direct.titre,
+    texte: 'Rediffusion',
+    lien: _texte(ligne['url_replay']).isNotEmpty
+        ? _texte(ligne['url_replay'])
+        : direct.lien,
+    date: direct.date,
+    statut: direct.statut,
+    source: 'directs',
+  );
+}
+
+/// Un message du chat du direct. Masqué par la structure, il
+/// garde sa place sans texte côté membre.
+class MessageDirectMedia {
+  const MessageDirectMedia({
+    required this.id,
+    required this.auteur,
+    required this.texte,
+    this.masque = false,
+    this.date,
+  });
+
+  final String id;
+  final String auteur;
+  final String texte;
+  final bool masque;
+  final DateTime? date;
+}
+
+MessageDirectMedia messageDirectMediaDepuisServeur(
+  Map<String, dynamic> ligne,
+) {
+  return MessageDirectMedia(
+    id: _texte(ligne['id']),
+    auteur: _texte(ligne['auteur']),
+    texte: _texte(ligne['texte']),
+    masque: ligne['masque'] == true,
+    date: _date(ligne['cree_le']),
+  );
+}
+
+/// Reprise d'écoute réelle, dernier contenu ouvert par le
+/// membre sur cet appareil. Aucune position inventée, le
+/// lecteur Parole Vivante ne persiste pas de position.
+class RepriseMedia {
+  const RepriseMedia({
+    required this.titre,
+    required this.lien,
+    this.rubrique = RubriqueMedia.enseignements,
+  });
+
+  final String titre;
+  final String lien;
+  final RubriqueMedia rubrique;
+}
