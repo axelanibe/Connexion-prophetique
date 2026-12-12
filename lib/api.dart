@@ -4197,7 +4197,150 @@ class ApiClient {
     };
   }
 
-  // Jeux & Compétitions : client API typé sur les routes serveur.
+  // Jeux bibliques, lot du 11 déc. 2026 : duels, défi de
+  // cellule, mode Paliers, aide de la cellule, progression.
+  // Correction et anti-triche côté serveur, réponse verrouillée.
+  Future<Map<String, dynamic>> jeuxProgression() async {
+    final data = await _get('/jeux/progression');
+    return data is Map<String, dynamic> ? data : <String, dynamic>{};
+  }
+
+  Future<List<Map<String, dynamic>>> jeuxDuels() async {
+    final data = await _get('/jeux/duels');
+    if (data is Map && data['duels'] is List) {
+      return (data['duels'] as List).cast<Map<String, dynamic>>();
+    }
+    return const [];
+  }
+
+  Future<Map<String, dynamic>> jeuxCreerDuel({
+    String? adversaireId,
+    required String langue,
+  }) =>
+      _post('/jeux/duels', {
+        if (adversaireId != null && adversaireId.isNotEmpty)
+          'adversaire_id': adversaireId,
+        'langue': langue,
+      });
+
+  Future<Map<String, dynamic>> jeuxRejoindreDuel(String code) =>
+      _post('/jeux/duels/rejoindre', {'code': code});
+
+  Future<Map<String, dynamic>> jeuxDuel(String id) async {
+    final data = await _get('/jeux/duels/$id');
+    return data is Map<String, dynamic> ? data : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> jeuxDuelAction(String id, String action) =>
+      _post('/jeux/duels/$id/$action', {});
+
+  Future<Map<String, dynamic>> jeuxDuelRepondre(
+    String id, {
+    required String questionId,
+    required int choix,
+    required int tempsMs,
+  }) =>
+      _post('/jeux/duels/$id/repondre', {
+        'question_id': questionId,
+        'choix': choix,
+        'temps_ms': tempsMs,
+      });
+
+  Future<List<Map<String, dynamic>>> jeuxDefisCellule() async {
+    final data = await _get('/jeux/defis-cellule');
+    if (data is Map && data['defis'] is List) {
+      return (data['defis'] as List).cast<Map<String, dynamic>>();
+    }
+    return const [];
+  }
+
+  Future<Map<String, dynamic>> jeuxDefiCellule(String id) async {
+    final data = await _get('/jeux/defis-cellule/$id');
+    return data is Map<String, dynamic> ? data : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> jeuxCreerDefiCellule({
+    required String etablissementAdverseId,
+    required String langue,
+  }) =>
+      _post('/jeux/defis-cellule', {
+        'etablissement_adverse_id': etablissementAdverseId,
+        'langue': langue,
+      });
+
+  Future<Map<String, dynamic>> jeuxDefiCelluleAction(
+          String id, String action) =>
+      _post('/jeux/defis-cellule/$id/$action', {});
+
+  Future<Map<String, dynamic>> jeuxDefiCelluleParticiper(
+    String id,
+    List<Map<String, dynamic>> reponses,
+  ) =>
+      _post('/jeux/defis-cellule/$id/participer', {'reponses': reponses});
+
+  Future<Map<String, dynamic>> jeuxDemarrerPaliers(String langue) =>
+      _post('/jeux/paliers', {'langue': langue});
+
+  Future<Map<String, dynamic>> jeuxPaliersRepondre(
+    String id, {
+    required String questionId,
+    required int choix,
+    required int tempsMs,
+  }) =>
+      _post('/jeux/paliers/$id/repondre', {
+        'question_id': questionId,
+        'choix': choix,
+        'temps_ms': tempsMs,
+      });
+
+  Future<Map<String, dynamic>> jeuxPaliersAbandonner(String id) =>
+      _post('/jeux/paliers/$id/abandonner', {});
+
+  Future<Map<String, dynamic>> jeuxPaliersJoker(
+    String id, {
+    required String type,
+    required String questionId,
+  }) =>
+      _post('/jeux/paliers/$id/jokers', {
+        'type': type,
+        'question_id': questionId,
+      });
+
+  Future<List<Map<String, dynamic>>> jeuxAidesCelluleEnAttente() async {
+    final data = await _get('/jeux/aides-cellule/en-attente');
+    if (data is Map && data['aides'] is List) {
+      return (data['aides'] as List).cast<Map<String, dynamic>>();
+    }
+    return const [];
+  }
+
+  Future<Map<String, dynamic>> jeuxAideCellule(String id) async {
+    final data = await _get('/jeux/aides-cellule/$id');
+    return data is Map<String, dynamic> ? data : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> jeuxAideCelluleRepondre(
+          String id, int choix) =>
+      _post('/jeux/aides-cellule/$id/repondre', {'choix': choix});
+
+  Future<Map<String, dynamic>> jeuxClassement(String portee) async {
+    final data = await _get('/jeux/classement?portee=$portee');
+    return data is Map<String, dynamic> ? data : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> jeuxClassementOptIn(bool actif) =>
+      _post('/jeux/classement/opt-in', {'actif': actif});
+
+  Future<Map<String, dynamic>> jeuxBloquer(String membreId) =>
+      _post('/jeux/blocages', {'membre_id': membreId});
+
+  Future<Map<String, dynamic>> jeuxSignaler(
+          String membreId, String motif) =>
+      _post('/jeux/signalements', {'membre_id': membreId, 'motif': motif});
+
+  // Compétitions quiz de la structure : client API typé.
+  // Football retiré le 11 déc. 2026, anciennes données gardées
+  // côté serveur, aucune entrée dans l'application.
   // Les règles d'accès, les périmètres et l'homologation restent
   // exclusivement contrôlés par l'API ; le client ne calcule aucun score
   // national et ne peut pas homologuer une épreuve.
