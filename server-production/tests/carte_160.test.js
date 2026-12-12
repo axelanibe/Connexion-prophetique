@@ -78,11 +78,15 @@ test('GET /actualites : aucune écriture dans le gestionnaire', () => {
 
 test('GET /actualites : ETag, Cache-Control et 304', () => {
   const corps = extraireCorps(serveur, "app.get('/actualites'");
-  assert.ok(corps.includes('etagPourContenu'), 'ETag calculé sur le contenu');
-  assert.ok(corps.includes('etagCorrespond'), 'If-None-Match vérifié');
-  assert.ok(corps.includes("reply.code(304)"), '304 quand rien n a changé');
-  assert.ok(corps.includes("'ETag'"), 'en-tête ETag renvoyé');
-  assert.ok(corps.includes('Cache-Control'), 'en-tête Cache-Control renvoyé');
+  // Lot 11 : la politique ETag vit dans repondreListePublique,
+  // partagée par les listes publiques. La route l'appelle.
+  assert.ok(corps.includes('repondreListePublique'), 'réponse en cache partagée');
+  const aide = extraireCorps(serveur, 'function repondreListePublique');
+  assert.ok(aide.includes('etagPourContenu'), 'ETag calculé sur le contenu');
+  assert.ok(aide.includes('etagCorrespond'), 'If-None-Match vérifié');
+  assert.ok(aide.includes("reply.code(304)"), '304 quand rien n a changé');
+  assert.ok(aide.includes("'ETag'"), 'en-tête ETag renvoyé');
+  assert.ok(aide.includes('Cache-Control'), 'en-tête Cache-Control renvoyé');
 });
 
 // ── Tâche de fond de notification ─────────────────────────────
