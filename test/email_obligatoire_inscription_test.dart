@@ -30,6 +30,10 @@ void main() {
       const MaterialApp(home: ProfilePage(initialRegister: true)),
     );
     await tester.pumpAndSettle();
+    // Lot C, 11 déc. 2026 : deux parcours, Découvrir par
+    // défaut. Ce test suit le parcours membre, partenaire.
+    await tester.tap(find.text('Devenir membre'));
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextField, 'Nom et prénom'),
       'Jean Testeur',
@@ -91,6 +95,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Créer mon compte'));
     await tester.pumpAndSettle();
     expect(corps['email'], 'jean@test.ci');
+    expect(corps['parcours'], 'membre');
     expect(find.text('Vérifiez votre e-mail'), findsOneWidget);
     expect(find.text('Code de vérification'), findsOneWidget);
     expect(tester.takeException(), isNull);

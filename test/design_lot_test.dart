@@ -301,10 +301,12 @@ void main() {
       ),
       12,
     );
-    // 10 entrées depuis le 11 déc. 2026, Librairie dans Plus.
+    // 11 entrées depuis le 11 déc. 2026, Librairie et Média
+    // Chrétien dans Plus. Scan accueil reste filtré pour un
+    // membre, rôle accueil et structure seulement.
     expect(
       await nombrePastillesSombres(PagePlus(onNaviguer: (_) {})),
-      10,
+      11,
     );
   });
 

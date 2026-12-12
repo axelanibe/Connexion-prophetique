@@ -256,6 +256,8 @@ class _FauxServiceParole implements ServiceParoleVivante {
     String description = '',
     List<int>? fichierBytes,
     String? fichierNom,
+    String rubrique = 'parole_vivante',
+    String statutPublication = 'publie',
   }) async {
     _audios = [
       ..._audios,
@@ -281,6 +283,8 @@ class _FauxServiceParole implements ServiceParoleVivante {
     String description = '',
     List<int>? fichierBytes,
     String? fichierNom,
+    String rubrique = 'parole_vivante',
+    String statutPublication = 'publie',
   }) async {
     _audios = _audios
         .map((a) => a.id == audio.id

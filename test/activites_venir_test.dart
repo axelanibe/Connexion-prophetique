@@ -227,7 +227,8 @@ void main() {
       expect(image.fit, BoxFit.contain);
       expect(image.height, isNull);
       expect(find.text('Prochaine activité dans'), findsOneWidget);
-      expect(find.text('dim. 22 août – sam. 28 août'), findsOneWidget);
+      // Lot F : dates et lieu en une seule ligne.
+      expect(find.textContaining('dim. 22 août – sam. 28 août'), findsOneWidget);
       expect(find.text('À confirmer'), findsNothing);
       expect(tester.takeException(), isNull);
     });

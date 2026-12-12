@@ -134,8 +134,8 @@ void main() {
     expect(find.text('Connexion Prophétique'), findsOneWidget);
     expect(find.text('Carte officielle de membre'), findsOneWidget);
     expect(find.text('Cotisation à jour'), findsOneWidget);
-    expect(find.text('1. N° MEMBRE'), findsOneWidget);
-    expect(find.text('2. NOM COMPLET'), findsOneWidget);
+    expect(find.text('1. NOM COMPLET'), findsOneWidget);
+    expect(find.text('2. N° MEMBRE'), findsOneWidget);
     expect(find.text('3. FONCTION'), findsOneWidget);
     expect(find.text('4. ÉTABLISSEMENT'), findsOneWidget);
     expect(find.text('Trésorier'), findsOneWidget);
@@ -226,9 +226,8 @@ void main() {
     expect(find.text('MEMBRE DEPUIS'), findsOneWidget);
     expect(find.text('2024'), findsOneWidget);
     expect(find.text('CP-JT-0001'), findsOneWidget);
-    expect(find.text('Touchez pour le recto ↺'), findsOneWidget);
-    // Le nom n'est plus au verso, le QR est au recto.
-    expect(find.text('Jean Test'), findsNothing);
+    // Lot B : le nom reste au verso, une ligne, le QR au recto.
+    expect(find.text('Jean Test'), findsOneWidget);
     expect(find.byType(QrImageView), findsNothing);
   });
 
@@ -288,9 +287,9 @@ void main() {
     expect(find.text('Jean Test'), findsOneWidget);
     await tester.tap(find.byType(CartePremium));
     await tester.pumpAndSettle();
-    // Verso : le nom ne s'y affiche plus, le matricule oui.
+    // Verso : nom et matricule restent affichés, une ligne.
     expect(find.byKey(const ValueKey('versoCarte')), findsOneWidget);
-    expect(find.text('Jean Test'), findsNothing);
+    expect(find.text('Jean Test'), findsOneWidget);
     expect(find.text('CP-JT-0001'), findsOneWidget);
     expect(find.text('GROUPE SANGUIN'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
