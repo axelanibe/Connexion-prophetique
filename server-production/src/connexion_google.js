@@ -24,21 +24,29 @@ export const EMETTEURS_JETON_GOOGLE = [
 /// Valide la réponse tokeninfo de Google pour le client
 /// attendu. Renvoie { sub, email, nom }. Lève une erreur
 /// avec un message clair dans tous les autres cas.
+export function audiencesGoogle(liste, repli) {
+  const ids = String(liste ?? '').split(/[\s,;]+/).map(x=>x.trim()).filter(Boolean);
+  const unique=[...new Set(ids)];
+  if (unique.length) return unique;
+  const r=String(repli ?? '').trim();
+  return r ? [r] : [];
+}
 export function verifierJetonGoogleInfo(info, clientIdAttendu) {
+  const audiences = Array.isArray(clientIdAttendu) ? clientIdAttendu : audiencesGoogle(clientIdAttendu);
   if (!info || typeof info !== 'object') {
-    throw new Error('Jeton Google invalide.');
+    throw new Error('Connexion Google impossible. Réessaie ou continue par e-mail.');
   }
-  if (info.aud !== clientIdAttendu) {
-    throw new Error('Jeton Google émis pour une autre application.');
+  if (!audiences.includes(info.aud)) {
+    throw new Error('Connexion Google impossible sur cet appareil. Réessaie ou continue par e-mail.');
   }
   if (!EMETTEURS_JETON_GOOGLE.includes(info.iss)) {
-    throw new Error('Jeton Google émis par un émetteur inconnu.');
+    throw new Error('Connexion Google impossible. Réessaie ou continue par e-mail.');
   }
   if (typeof info.exp !== 'number' && typeof info.exp !== 'string') {
-    throw new Error('Jeton Google sans expiration.');
+    throw new Error('Connexion Google impossible. Réessaie ou continue par e-mail.');
   }
   if (Number(info.exp) * 1000 <= Date.now()) {
-    throw new Error('Jeton Google expiré.');
+    throw new Error('Connexion Google expirée. Réessaie ou continue par e-mail.');
   }
   if (info.email_verified !== 'true' && info.email_verified !== true) {
     throw new Error('Adresse e-mail Google non vérifiée.');
@@ -46,7 +54,7 @@ export function verifierJetonGoogleInfo(info, clientIdAttendu) {
   const email = String(info.email ?? '').trim().toLowerCase();
   const sub = String(info.sub ?? '').trim();
   if (!email.includes('@') || sub === '') {
-    throw new Error('Jeton Google sans e-mail ni identifiant.');
+    throw new Error('Compte Google incomplet. Continue par e-mail.');
   }
   return { sub, email, nom: String(info.name ?? '').trim() };
 }
