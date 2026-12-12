@@ -113,7 +113,7 @@ void main() {
     test('champ vide, neutre : renseigner', () {
       expect(
         erreurIdentifiantConnexion('', ModeIdentifiant.neutre),
-        'Renseignez votre téléphone ou votre e-mail.',
+        'Saisissez votre e-mail ou votre numéro.',
       );
     });
     test('e-mail complet, rien à signaler', () {
@@ -412,7 +412,7 @@ void main() {
       // Champ vide : l'envoi est refusé avant tout appel.
       expect(
         erreurIdentifiantConnexion(controleur.text, mode),
-        'Renseignez votre téléphone ou votre e-mail.',
+        'Saisissez votre e-mail ou votre numéro.',
       );
       // Une lettre : mode e-mail, l'e-mail complet part.
       await tester.enterText(find.byType(TextField), 'jean@exemple.com');

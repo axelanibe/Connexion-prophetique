@@ -39,7 +39,7 @@ void main() {
       'Jean Testeur',
     );
     await tester.enterText(
-      find.widgetWithText(TextField, 'Mot de passe (au moins 8 caractères)'),
+      find.widgetWithText(TextField, 'Mot de passe'),
       'MotDePasse123',
     );
     // Fonction Plateforme, par la carte « Devenir partenaire » :
