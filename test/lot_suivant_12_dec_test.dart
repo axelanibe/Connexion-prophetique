@@ -115,12 +115,15 @@ void main() {
     await tester.pumpWidget(
       _app(const Center(child: QrCarteSigne(matricule: 'CP-AA-2526', taille: 200))),
     );
-    final boite = tester.widget<DecoratedBox>(
+    final boite = tester.widget<ClipRRect>(
       find.byKey(const ValueKey('qrCarteNoirBlanc')),
     );
-    expect((boite.decoration as BoxDecoration).color, Colors.white);
+    expect(boite.borderRadius, BorderRadius.circular(16));
     final qr = tester.widget<QrImageView>(find.byType(QrImageView));
-    expect(qr.size, 190);
+    expect(qr.size, 184);
+    expect(qr.padding, EdgeInsets.zero);
+    final modules = qr.size! - qr.padding.horizontal;
+    expect(modules / 200, greaterThanOrEqualTo(0.88));
     expect(qr.backgroundColor, Colors.white);
     expect(qr.eyeStyle.color, Colors.black);
     expect(qr.dataModuleStyle.color, Colors.black);

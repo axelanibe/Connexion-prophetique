@@ -361,15 +361,15 @@ class _CarteMembre extends StatelessWidget {
                     if (m != null &&
                         m.matricule.isNotEmpty &&
                         etat != EtatCarte.verrouillee)
-                      Container(
-                        padding: const EdgeInsets.all(4),
-                        color: Colors.white,
-                        // Lot 7, diagnostic 10 déc. 2026 : QR de
-                        // 56 px, colonne du nom de 68 px seulement
-                        // à 320 px. QR réduit à 44 px.
-                        child: QrImageView(
-                          data: m.matricule,
-                          size: 44,
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: Container(
+                          padding: const EdgeInsets.all(2),
+                          color: Colors.white,
+                          child: QrImageView(
+                            data: m.matricule,
+                            size: 44,
+                            padding: EdgeInsets.zero,
                           backgroundColor: Colors.white,
                           eyeStyle: const QrEyeStyle(
                             eyeShape: QrEyeShape.square,
@@ -379,7 +379,8 @@ class _CarteMembre extends StatelessWidget {
                             dataModuleShape: QrDataModuleShape.square,
                             color: Colors.black,
                           ),
-                          gapless: true,
+                            gapless: true,
+                          ),
                         ),
                       ),
                   ],
