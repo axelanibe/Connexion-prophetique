@@ -63,9 +63,10 @@ import { genererDocumentPdf } from './src/generer_document_pdf.js';
 import { DEFAULT_DESIGN_CONFIG, mergeDesignConfig, migPaletteDesign, validateDesignPatch } from './src/design.js';
 import { VERSION_CONFIG } from './src/config_version.js';
 import { etagPourContenu, etagCorrespond } from './src/etag.js';
+import { enregistrerCompression, analyserPagination, LIMITE_PAGE_DEFAUT } from './src/performance.js';
 import { analyserBureauImport, mapperFonctionBureau, deciderLienBureau } from './src/bureau_import.js';
 import { analyserMembresImport } from './src/membres_import.js';
-import { fcmServiceAccount, fcmAccessToken, fcmSendOne, normaliserCategoriesPush } from './src/fcm.js';
+import { fcmServiceAccount, fcmAccessToken, fcmSendOne, normaliserCategoriesPush, dansHeuresCalmes } from './src/fcm.js';
 import { CATEGORIES_ACTUALITE, AUDIENCES_ACTUALITE, validerPublicationStudio } from './src/actualites_studio.js';
 import { electionStatut, electionEstOuverte, validerCreationElection, formaterElectionMembre } from './src/elections.js';
 import { PLATEFORME_MONTANT_ANNUEL, dateFinAbonnement, abonnementStatut, peutPublierPlateforme, validerCreationEnseignementPlateforme, formaterEnseignementPlateformeMembre } from './src/plateforme.js';
@@ -87,7 +88,10 @@ import { registerCompetitionRoutes } from './src/routes_competitions.js';
 import { registerCampQuestionnaireRoutes } from './src/routes_camp_questionnaires.js';
 import { registerDictionnaireRoutes } from './src/routes_dictionnaire.js';
 import { registerNotesBibleRoutes } from './src/routes_notes_bible.js';
+import { registerCoursBibliquesRoutes } from './src/routes_cours_bibliques.js';
+import { MIGRATION_COURS_BIBLIQUES, MIGRATION_INDEX_COURS_BIBLIQUES } from './src/cours_bibliques.js';
 import { MIGRATION_NOTES_BIBLE, MIGRATION_INDEX_NOTES_BIBLE } from './src/notes_bible.js';
+import { schemaBibleSync, doitAppliquerSync, detailsAuditSync, assemblerExportDonnees, MIGRATION_PLAN_LECTURE, MIGRATION_DERNIER_CHAPITRE } from './src/sync_compte.js';
 import { MIGRATION_DICTIONNAIRE, MIGRATION_PERSONNAGES, semerDictionnaireSiVide } from './src/dictionnaire.js';
 import { MOTS_SEED, PERSONNAGES_SEED } from './src/dictionnaire_seed.js';
 // Appels audio et vidéo, 16 nov. 2026 : constantes et aides pures,
@@ -686,6 +690,27 @@ app.addContentTypeParser('application/json', { parseAs: 'string' }, (req, body, 
 });
 
 await app.register(helmet);
+// Lot 11, 11 déc. 2026 : gzip et brotli sur les réponses
+// texte et JSON de 1 Ko et plus, selon Accept-Encoding.
+// Fastify est le serveur réel, pas Express. Aucune
+// dépendance ajoutée, zlib natif seulement.
+enregistrerCompression(app);
+
+// Liste publique en cache, lot 11 : ETag du contenu et
+// Cache-Control public 60 secondes, même politique que
+// /actualites depuis la carte 160. Le client revalide
+// ensuite avec If-None-Match et reçoit 304 sans corps.
+function repondreListePublique(req, reply, lignes) {
+  const etag = etagPourContenu(lignes);
+  if (etagCorrespond(req, etag)) return reply.code(304).send();
+  return reply.header('ETag', etag).header('Cache-Control', 'public, max-age=60').send(lignes);
+}
+
+function paginationOuErreur(query, options) {
+  const page = analyserPagination(query, options);
+  if (!page.avantValide) throw httpError(400, 'Curseur invalide.');
+  return page;
+}
 // Adresse réelle du client, 21 nov. 2026, corrigée le 22 nov.
 // 2026 (C-1) : CF-Connecting-IP, posée par Cloudflare avec
 // l'adresse vue sur la connexion, n'est crue que si la connexion
@@ -1017,6 +1042,11 @@ registerDictionnaireRoutes(app, { z, q, pool, membreG, contenuG, httpError, audi
 // maquette validée : privées sur le compte, garde membreG,
 // un membre ne voit que ses notes, jamais publiques.
 registerNotesBibleRoutes(app, { z, q, tx, membreG, httpError, audit });
+
+// Cours bibliques structurés, lot 5, 11 déc. 2026 nuit :
+// progression sur le compte, garde membreG, un membre ne
+// voit et ne valide que ses leçons, ordre revérifié.
+registerCoursBibliquesRoutes(app, { q, tx, membreG, httpError, audit });
 
 // ───────────────────────── Authentification ─────────────────────────
 const DUMMY_HASH = await argon2.hash('mot-de-passe-factice', { type: argon2.argon2id });
@@ -1985,7 +2015,20 @@ app.put('/admin/design', { preHandler: adminG }, async (req, reply) => {
   return reply.code(200).send({ version: 1, source: 'serveur', ...(await readDesignConfig()) });
 });
 
-app.get('/etablissements', async () => (await q('SELECT id, nom, description, image_id FROM etablissements ORDER BY nom')).rows);
+app.get('/etablissements', async (req, reply) => {
+  const { limite, avant } = paginationOuErreur(req.query);
+  const params = [];
+  let filtre = '';
+  if (avant) {
+    const curseur = (await q('SELECT nom, id FROM etablissements WHERE id = $1', [avant])).rows[0];
+    if (!curseur) throw httpError(400, 'Curseur invalide.');
+    params.push(curseur.nom, curseur.id);
+    filtre = 'WHERE (nom, id) > ($1, $2)';
+  }
+  let sql = `SELECT id, nom, description, image_id FROM etablissements ${filtre} ORDER BY nom, id`;
+  if (limite) { params.push(limite); sql += ` LIMIT $${params.length}`; }
+  return repondreListePublique(req, reply, (await q(sql, params)).rows);
+});
 
 app.get('/etablissements/:id', async (req) => {
   const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
@@ -2021,16 +2064,27 @@ app.get('/actualites', async (req, reply) => {
   // lecture. ETag, condensé du contenu renvoyé : quand le client
   // renvoie le même dans If-None-Match, 304 sans corps.
   const { etablissement_id } = z.object({ etablissement_id: z.string().uuid().optional() }).parse(req.query);
+  // Lot 11 : 20 par page par défaut, curseur avant sur
+  // l'identifiant de la dernière actualité reçue. limite
+  // reste acceptée jusqu'à 100 pour les anciens appels.
+  const { limite, avant } = paginationOuErreur(req.query, { limiteDefaut: LIMITE_PAGE_DEFAUT });
+  const params = [etablissement_id ?? null];
+  let curseurSql = '';
+  if (avant) {
+    const curseur = (await q('SELECT epingle, publiee_le, id FROM actualites WHERE id = $1', [avant])).rows[0];
+    if (!curseur) throw httpError(400, 'Curseur invalide.');
+    params.push(curseur.epingle ?? false, curseur.publiee_le, curseur.id);
+    curseurSql = 'AND (COALESCE(epingle, false), publiee_le, id) < ($2, $3, $4)';
+  }
+  params.push(limite);
   const lignes = (
     await q(
       `SELECT id, etablissement_id, titre, texte, image_id, categorie, epingle, audience, date_evenement, lieu_evenement, inscription_en_ligne, publiee_le FROM actualites
-       WHERE ($1::uuid IS NULL OR etablissement_id = $1) AND (programmee_le IS NULL OR programmee_le <= now()) AND COALESCE(brouillon, false) = false ORDER BY epingle DESC, publiee_le DESC LIMIT 100`,
-      [etablissement_id ?? null],
+       WHERE ($1::uuid IS NULL OR etablissement_id = $1) AND (programmee_le IS NULL OR programmee_le <= now()) AND COALESCE(brouillon, false) = false ${curseurSql} ORDER BY COALESCE(epingle, false) DESC, publiee_le DESC, id DESC LIMIT $${params.length}`,
+      params,
     )
   ).rows;
-  const etag = etagPourContenu(lignes);
-  if (etagCorrespond(req, etag)) return reply.code(304).send();
-  return reply.header('ETag', etag).header('Cache-Control', 'public, max-age=60').send(lignes);
+  return repondreListePublique(req, reply, lignes);
 });
 
 // Dates, lieu, tarif NULL = « À confirmer » côté application.
@@ -2038,12 +2092,20 @@ app.get('/actualites', async (req, reply) => {
 // route publique ne sert plus le nom de salle Jitsi. Il se
 // lit par la route authentifiée /evenements/:id/salle-visio,
 // pour les inscrits seulement.
-app.get('/evenements', async () =>
-  (
-    await q(
-      'SELECT evenements.id, evenements.type, evenements.nom, evenements.date_debut, evenements.date_fin, evenements.dates_texte, evenements.description, evenements.lieu, evenements.pays, evenements.tarif_fcfa, evenements.image_id, evenements.est_kairos, evenements.heure_debut, evenements.nombre_places, evenements.etablissement_id, e.nom AS etablissement_nom, (SELECT COUNT(*)::int FROM inscriptions i WHERE i.evenement_id = evenements.id) AS inscrits FROM evenements LEFT JOIN etablissements e ON e.id = evenements.etablissement_id WHERE evenements.publie ORDER BY date_debut NULLS LAST, nom',
-    )
-  ).rows);
+app.get('/evenements', async (req, reply) => {
+  const { limite, avant } = paginationOuErreur(req.query);
+  const params = [];
+  let curseurSql = '';
+  if (avant) {
+    const curseur = (await q("SELECT COALESCE(date_debut, '2100-01-01'::timestamptz) AS date_tri, nom, id FROM evenements WHERE id = $1 AND publie", [avant])).rows[0];
+    if (!curseur) throw httpError(400, 'Curseur invalide.');
+    params.push(curseur.date_tri, curseur.nom, curseur.id);
+    curseurSql = "AND (COALESCE(evenements.date_debut, '2100-01-01'::timestamptz), evenements.nom, evenements.id) > ($1, $2, $3)";
+  }
+  let sql = `SELECT evenements.id, evenements.type, evenements.nom, evenements.date_debut, evenements.date_fin, evenements.dates_texte, evenements.description, evenements.lieu, evenements.pays, evenements.tarif_fcfa, evenements.image_id, evenements.est_kairos, evenements.heure_debut, evenements.nombre_places, evenements.etablissement_id, e.nom AS etablissement_nom, (SELECT COUNT(*)::int FROM inscriptions i WHERE i.evenement_id = evenements.id) AS inscrits FROM evenements LEFT JOIN etablissements e ON e.id = evenements.etablissement_id WHERE evenements.publie ${curseurSql} ORDER BY COALESCE(evenements.date_debut, '2100-01-01'::timestamptz), evenements.nom, evenements.id`;
+  if (limite) { params.push(limite); sql += ` LIMIT $${params.length}`; }
+  return repondreListePublique(req, reply, (await q(sql, params)).rows);
+});
 
 // Nom de salle Jitsi d'un événement, 22 nov. 2026 : membre
 // inscrit ou parent validé d'un inscrit, jamais un visiteur.
@@ -2064,16 +2126,28 @@ app.get('/bureau', async (req) => {
   return (await q('SELECT b.nom, b.fonction, CASE WHEN b.contact_public THEN b.contact END AS contact, e.nom AS etablissement FROM bureau_membres b LEFT JOIN etablissements e ON e.id = b.etablissement_id WHERE ($1::uuid IS NULL OR b.etablissement_id = $1) ORDER BY b.ordre, b.nom', [etablissementId])).rows;
 });
 
-app.get('/enseignements', async () =>
-  (await q(`SELECT id, titre, orateur, description, thematique, format, categorie, duree, date_texte, audio_id, lien_audio, publie_le,
+app.get('/enseignements', async (req, reply) => {
+  const { limite, avant } = paginationOuErreur(req.query);
+  const params = [];
+  let curseurSql = '';
+  if (avant) {
+    const curseur = (await q("SELECT COALESCE(publie_le, '1970-01-01'::timestamptz) AS date_tri, id FROM enseignements WHERE id = $1 AND publie", [avant])).rows[0];
+    if (!curseur) throw httpError(400, 'Curseur invalide.');
+    params.push(curseur.date_tri, curseur.id);
+    curseurSql = "AND (COALESCE(publie_le, '1970-01-01'::timestamptz), id) < ($1, $2)";
+  }
+  let sql = `SELECT id, titre, orateur, description, thematique, format, categorie, duree, date_texte, audio_id, lien_audio, publie_le,
                    (SELECT COUNT(*) FROM amens WHERE cible_type = 'enseignement' AND cible_id = enseignements.id::text) AS amens
-            FROM enseignements WHERE publie ORDER BY publie_le DESC`)).rows);
+            FROM enseignements WHERE publie ${curseurSql} ORDER BY COALESCE(publie_le, '1970-01-01'::timestamptz) DESC, id DESC`;
+  if (limite) { params.push(limite); sql += ` LIMIT $${params.length}`; }
+  return repondreListePublique(req, reply, (await q(sql, params)).rows);
+});
 
 // Sélections audio de Parole vivante, T13, 26 nov. 2026 :
 // catalogue public en lecture seule, comme les enseignements.
 // Aucune écriture en base lors d'une lecture.
-app.get('/selections-audio', async () =>
-  (await q(`SELECT id, titre, description, audio_ids, ordre, cree_le FROM selections_audio ORDER BY ordre, cree_le`)).rows);
+app.get('/selections-audio', async (req, reply) =>
+  repondreListePublique(req, reply, (await q(`SELECT id, titre, description, audio_ids, ordre, cree_le FROM selections_audio ORDER BY ordre, cree_le`)).rows));
 
 // Annonces audio, 29 oct. 2026 : seules les annonces actives, les
 // plus récentes d'abord. L'état d'écoute d'un membre n'est jamais
@@ -2091,8 +2165,20 @@ app.get('/annonces-audio', { preHandler: membreG }, async (req) => {
 });
 
 // Catalogue : le fichier du livre n'apparaît JAMAIS ici.
-app.get('/livres', async () =>
-  (await q('SELECT id, titre, auteur, description, prix_fcfa, format, categorie, couverture_id, cree_le FROM livres WHERE publie ORDER BY titre')).rows);
+app.get('/livres', async (req, reply) => {
+  const { limite, avant } = paginationOuErreur(req.query);
+  const params = [];
+  let curseurSql = '';
+  if (avant) {
+    const curseur = (await q('SELECT titre, id FROM livres WHERE id = $1 AND publie', [avant])).rows[0];
+    if (!curseur) throw httpError(400, 'Curseur invalide.');
+    params.push(curseur.titre, curseur.id);
+    curseurSql = 'AND (titre, id) > ($1, $2)';
+  }
+  let sql = `SELECT id, titre, auteur, description, prix_fcfa, format, categorie, couverture_id, cree_le FROM livres WHERE publie ${curseurSql} ORDER BY titre, id`;
+  if (limite) { params.push(limite); sql += ` LIMIT $${params.length}`; }
+  return repondreListePublique(req, reply, (await q(sql, params)).rows);
+});
 
 // Documents institutionnels, 1er nov. 2026, version 1 : titre et lien
 // ou fichier téléversé par le mécanisme /admin/fichiers existant.
@@ -4094,6 +4180,11 @@ const TYPES_NOTIFICATIONS_CONNUS = [
   // naissance dans Mon profil. Cloche et poussée, comme les
   // autres rappels, jamais en masse.
   'date_naissance_manquante',
+  // Lot 9, 11 déc. 2026 : rappels de la chaîne de prière,
+  // locaux sur l'appareil. Le type est accepté dans les
+  // catégories du jeton, le serveur ne pousse jamais de
+  // sujet de prière, privé ou non.
+  'chaine_priere',
 ];
 
 // Texte générique pour une poussée à tous, sans prénom, à partir
@@ -4129,6 +4220,9 @@ async function envoyerPushJetons(jetons, type, titre, message, lienType, lienId,
       // stocké avec 'messagerie' reçoit les 'nouveau_message'.
       const cats = normaliserCategoriesPush(ligne?.categories);
       if (cats.length > 0 && !cats.includes(type)) continue;
+      // Heures calmes du membre, lot 9 : poussée retenue
+      // pendant sa plage locale, sauf un appel entrant.
+      if (dansHeuresCalmes(ligne, type)) continue;
       try {
         const res = await fcmSendOne(compte, acces, jeton, titre, message, {
           type,
@@ -4157,7 +4251,7 @@ async function envoyerPushMembres(membreIds, type, titre, message, lienType, lie
   try {
     const rows = (
       await q(
-        `SELECT jeton, categories FROM notification_tokens WHERE actif = true AND membre_id = ANY($1::uuid[])`,
+        `SELECT jeton, categories, heures_calmes_actives, heures_calmes_debut, heures_calmes_fin, decalage_minutes FROM notification_tokens WHERE actif = true AND membre_id = ANY($1::uuid[])`,
         [membreIds],
       )
     ).rows;
@@ -4170,7 +4264,7 @@ async function envoyerPushMembres(membreIds, type, titre, message, lienType, lie
 async function envoyerPushTous(type, titre, message, lienType, lienId, titreSansPrenom, messageSansPrenom) {
   try {
     const rows = (
-      await q(`SELECT jeton, categories FROM notification_tokens WHERE actif = true`)
+      await q(`SELECT jeton, categories, heures_calmes_actives, heures_calmes_debut, heures_calmes_fin, decalage_minutes FROM notification_tokens WHERE actif = true`)
     ).rows;
     await envoyerPushJetons(
       rows,
@@ -9474,31 +9568,55 @@ app.get('/presences/activite/:id/taux', { preHandler: contenuG }, async (req) =>
 // statut vaut null, comme une absence.
 // Dernier changement l'emporte, par élément : un élément plus récent
 // côté client remplace l'état serveur, et inversement à la lecture.
-const bibleRefSchema = z.object({
-  livre: z.number().int().min(0).max(65),
-  chapitre: z.number().int().min(1),
-  verset: z.number().int().min(1),
-  langue: z.enum(['fr', 'en']),
-  modifie_le: z.string().datetime(),
-  supprime: z.boolean().optional(),
-});
-const bibleSyncSchema = z.object({
-  favoris: z.array(bibleRefSchema).max(10000),
-  surlignages: z.array(bibleRefSchema).max(10000),
-  taille_texte: z.object({ niveau: z.number().int().min(0).max(2), modifie_le: z.string().datetime() }).nullable().optional(),
-});
-
+// Lots 6 et 7, 11 déc. 2026 nuit : favoris, surlignages,
+// progression du plan de lecture et dernier chapitre lu
+// suivent le compte. Propriété stricte par le jeton, aucun
+// identifiant de membre ne vient du client, schéma strict
+// dans src/sync_compte.js. Lecture GET sans aucune écriture.
+// Envoi POST idempotent, dernier changement l'emporte par
+// élément, audit en compteurs seulement.
 const fusionnerBible = async (c, table, membreId, items) => {
   for (const it of items) {
     const ex = (await c.query(
       `SELECT modifie_le FROM ${table} WHERE membre_id = $1 AND livre = $2 AND chapitre = $3 AND verset = $4 AND langue = $5`,
       [membreId, it.livre, it.chapitre, it.verset, it.langue],
     )).rows[0];
-    if (ex && new Date(it.modifie_le) <= new Date(ex.modifie_le)) continue;
+    if (ex && !doitAppliquerSync(ex.modifie_le.toISOString(), it.modifie_le)) continue;
     await c.query(
       `INSERT INTO ${table} (membre_id, livre, chapitre, verset, langue, modifie_le, supprime_le) VALUES ($1, $2, $3, $4, $5, $6, $7)
        ON CONFLICT (membre_id, livre, chapitre, verset, langue) DO UPDATE SET modifie_le = EXCLUDED.modifie_le, supprime_le = EXCLUDED.supprime_le`,
       [membreId, it.livre, it.chapitre, it.verset, it.langue, it.modifie_le, it.supprime ? it.modifie_le : null],
+    );
+  }
+};
+
+const fusionnerPlanLecture = async (c, membreId, items) => {
+  for (const it of items) {
+    const ex = (await c.query(
+      'SELECT modifie_le FROM bible_plan_lecture WHERE membre_id = $1 AND jour = $2',
+      [membreId, it.jour],
+    )).rows[0];
+    if (ex && !doitAppliquerSync(ex.modifie_le.toISOString(), it.modifie_le)) continue;
+    await c.query(
+      `INSERT INTO bible_plan_lecture (membre_id, jour, modifie_le, supprime_le) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (membre_id, jour) DO UPDATE SET modifie_le = EXCLUDED.modifie_le, supprime_le = EXCLUDED.supprime_le`,
+      [membreId, it.jour, it.modifie_le, it.supprime ? it.modifie_le : null],
+    );
+  }
+};
+
+const fusionnerDernierChapitre = async (c, membreId, items) => {
+  for (const it of items) {
+    if (it.supprime) continue;
+    const ex = (await c.query(
+      'SELECT modifie_le FROM bible_dernier_chapitre WHERE membre_id = $1 AND langue = $2',
+      [membreId, it.langue],
+    )).rows[0];
+    if (ex && !doitAppliquerSync(ex.modifie_le.toISOString(), it.modifie_le)) continue;
+    await c.query(
+      `INSERT INTO bible_dernier_chapitre (membre_id, langue, livre, chapitre, verset, modifie_le) VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (membre_id, langue) DO UPDATE SET livre = EXCLUDED.livre, chapitre = EXCLUDED.chapitre, verset = EXCLUDED.verset, modifie_le = EXCLUDED.modifie_le`,
+      [membreId, it.langue, it.livre, it.chapitre, it.verset, it.modifie_le],
     );
   }
 };
@@ -9509,9 +9627,19 @@ const lireBibleSync = async (membreId) => {
     [membreId],
   )).rows.map((r) => ({ livre: r.livre, chapitre: r.chapitre, verset: r.verset, langue: r.langue, modifie_le: r.modifie_le.toISOString(), supprime: r.supprime }));
   const pref = (await q(`SELECT taille_texte, modifie_le FROM membre_preferences WHERE membre_id = $1`, [membreId])).rows[0];
+  const plan = (await q(
+    'SELECT jour, modifie_le, (supprime_le IS NOT NULL) AS supprime FROM bible_plan_lecture WHERE membre_id = $1 ORDER BY jour',
+    [membreId],
+  )).rows.map((r) => ({ jour: r.jour, modifie_le: r.modifie_le.toISOString(), supprime: r.supprime }));
+  const dernier = (await q(
+    'SELECT livre, chapitre, verset, langue, modifie_le FROM bible_dernier_chapitre WHERE membre_id = $1 ORDER BY langue',
+    [membreId],
+  )).rows.map((r) => ({ livre: r.livre, chapitre: r.chapitre, verset: r.verset, langue: r.langue, modifie_le: r.modifie_le.toISOString(), supprime: false }));
   return {
     favoris: await lire('bible_favoris'),
     surlignages: await lire('bible_surlignages'),
+    plan_lecture: plan,
+    dernier_chapitre: dernier,
     taille_texte: pref ? { niveau: pref.taille_texte, modifie_le: pref.modifie_le.toISOString() } : null,
   };
 };
@@ -9519,10 +9647,12 @@ const lireBibleSync = async (membreId) => {
 app.get('/moi/bible-sync', { preHandler: membreG }, async (req) => lireBibleSync(req.user.mid));
 
 app.post('/moi/bible-sync', { preHandler: membreG }, async (req) => {
-  const corps = bibleSyncSchema.parse(req.body ?? {});
+  const corps = schemaBibleSync.parse(req.body ?? {});
   await tx(async (c) => {
     await fusionnerBible(c, 'bible_favoris', req.user.mid, corps.favoris);
     await fusionnerBible(c, 'bible_surlignages', req.user.mid, corps.surlignages);
+    await fusionnerPlanLecture(c, req.user.mid, corps.plan_lecture);
+    await fusionnerDernierChapitre(c, req.user.mid, corps.dernier_chapitre);
     if (corps.taille_texte) {
       await c.query(
         `INSERT INTO membre_preferences (membre_id, taille_texte, modifie_le) VALUES ($1, $2, $3)
@@ -9531,8 +9661,81 @@ app.post('/moi/bible-sync', { preHandler: membreG }, async (req) => {
         [req.user.mid, corps.taille_texte.niveau, corps.taille_texte.modifie_le],
       );
     }
+    await audit(c, req, 'bible_sync.mise_a_jour', 'membres', req.user.mid, detailsAuditSync(corps));
   });
   return lireBibleSync(req.user.mid);
+});
+
+// Export des données personnelles, lot 7, 11 déc. 2026
+// nuit : un seul fichier JSON, le membre connecté seul,
+// colonnes nommées une à une. Aucun mot de passe, aucun
+// jeton, aucun code de pass, aucune signature. Lecture
+// seule, audit sans contenu.
+app.get('/moi/export-donnees', { preHandler: membreG }, async (req, reply) => {
+  const mid = req.user.mid;
+  const profil = (await q(
+    `SELECT m.nom_complet, u.email, u.telephone, m.ville, m.pays_residence,
+            to_char(m.date_naissance, 'YYYY-MM-DD') AS date_naissance,
+            m.fonction, m.inscrit_le, m.photo_donnees AS photo_profil
+     FROM membres m JOIN utilisateurs u ON u.id = m.utilisateur_id
+     WHERE m.id = $1`,
+    [mid],
+  )).rows[0];
+  if (!profil) throw httpError(404, 'Profil introuvable.');
+  const carte = (await q(
+    `SELECT m.matricule, m.valide_jusqua, m.statut_adhesion, m.annee_adhesion,
+            m.groupe_sanguin, e.nom AS etablissement
+     FROM membres m LEFT JOIN etablissements e ON e.id = m.etablissement_id
+     WHERE m.id = $1`,
+    [mid],
+  )).rows[0];
+  const cotisations = (await q(
+    'SELECT mois, montant_fcfa, cree_le FROM cotisations WHERE membre_id = $1 ORDER BY mois',
+    [mid],
+  )).rows;
+  const inscriptions = (await q(
+    `SELECT ev.nom AS evenement, ev.type, ev.date_debut, ev.date_fin, ev.lieu, i.inscrit_le
+     FROM inscriptions i JOIN evenements ev ON ev.id = i.evenement_id
+     WHERE i.membre_id = $1 ORDER BY i.inscrit_le`,
+    [mid],
+  )).rows;
+  const notes = (await q(
+    'SELECT livre, chapitre, verset, langue, texte, cree_le, modifie_le FROM bible_notes WHERE membre_id = $1 ORDER BY modifie_le',
+    [mid],
+  )).rows;
+  const favoris = (await q(
+    `SELECT livre, chapitre, verset, langue, modifie_le FROM bible_favoris
+     WHERE membre_id = $1 AND supprime_le IS NULL ORDER BY langue, livre, chapitre, verset`,
+    [mid],
+  )).rows;
+  const plan = (await q(
+    'SELECT jour FROM bible_plan_lecture WHERE membre_id = $1 AND supprime_le IS NULL ORDER BY jour',
+    [mid],
+  )).rows.map((r) => r.jour);
+  const dernier = (await q(
+    'SELECT livre, chapitre, verset, langue, modifie_le FROM bible_dernier_chapitre WHERE membre_id = $1 ORDER BY langue',
+    [mid],
+  )).rows;
+  const cours = (await q(
+    'SELECT lecon_id, bonnes_reponses, termine_le FROM cours_bibliques_progression WHERE membre_id = $1 ORDER BY termine_le',
+    [mid],
+  )).rows;
+  await audit(pool, req, 'export_donnees.telecharge', 'membres', mid, {});
+  reply.header('Content-Disposition', 'attachment; filename="mes-donnees-connexion-prophetique.json"');
+  return assemblerExportDonnees({
+    profil,
+    carte,
+    cotisations,
+    inscriptions,
+    notes,
+    favoris,
+    progression: {
+      plan_lecture_jours_lus: plan,
+      dernier_chapitre: dernier,
+      cours_bibliques: cours,
+    },
+    exporteLe: new Date().toISOString(),
+  });
 });
 
 // Jauge d'objectif de don, 31 oct. 2026, lot 1 chantier 6 sur 6.
@@ -11058,6 +11261,11 @@ app.post('/moi/notification-token', { preHandler: membreG }, async (req) => {
     jeton: z.string().trim().min(1).max(1000),
     plateforme: z.enum(['android']),
     categories: z.array(z.string().trim().max(50)).max(20).optional().nullable(),
+    // Heures calmes, lot 9. Bornées, jamais devinées.
+    heures_calmes_actives: z.boolean().optional().nullable(),
+    heures_calmes_debut: z.number().int().min(0).max(23).optional().nullable(),
+    heures_calmes_fin: z.number().int().min(0).max(23).optional().nullable(),
+    decalage_minutes: z.number().int().min(-840).max(840).optional().nullable(),
   }).parse(req.body ?? {});
   // Carte 1, 21 nov. 2026 : 'messagerie' est accepté comme
   // alias de 'nouveau_message', pour les jetons déjà stockés
@@ -11069,11 +11277,13 @@ app.post('/moi/notification-token', { preHandler: membreG }, async (req) => {
   // unique sur une colonne nulle ne déduplique jamais. Le membre
   // est quand même mis à jour à chaque enregistrement, pour que
   // les poussées à un seul membre retrouvent son jeton.
+  // Propriété stricte : la ligne est celle de l'utilisateur
+  // connecté, req.user.sub, jamais celle d'un autre membre.
   await q(
-    `INSERT INTO notification_tokens (utilisateur_id, membre_id, jeton, plateforme, categories, actif)
-     VALUES ($1, $2, $3, $4, $5::jsonb, true)
-     ON CONFLICT (utilisateur_id, jeton) DO UPDATE SET membre_id = EXCLUDED.membre_id, plateforme = EXCLUDED.plateforme, categories = EXCLUDED.categories, actif = true, modifie_le = now()`,
-    [req.user.sub, req.user.mid ?? null, corps.jeton, corps.plateforme, JSON.stringify(categories)],
+    `INSERT INTO notification_tokens (utilisateur_id, membre_id, jeton, plateforme, categories, actif, heures_calmes_actives, heures_calmes_debut, heures_calmes_fin, decalage_minutes)
+     VALUES ($1, $2, $3, $4, $5::jsonb, true, $6, $7, $8, $9)
+     ON CONFLICT (utilisateur_id, jeton) DO UPDATE SET membre_id = EXCLUDED.membre_id, plateforme = EXCLUDED.plateforme, categories = EXCLUDED.categories, actif = true, heures_calmes_actives = EXCLUDED.heures_calmes_actives, heures_calmes_debut = EXCLUDED.heures_calmes_debut, heures_calmes_fin = EXCLUDED.heures_calmes_fin, decalage_minutes = EXCLUDED.decalage_minutes, modifie_le = now()`,
+    [req.user.sub, req.user.mid ?? null, corps.jeton, corps.plateforme, JSON.stringify(categories), corps.heures_calmes_actives ?? false, corps.heures_calmes_debut ?? 22, corps.heures_calmes_fin ?? 7, corps.decalage_minutes ?? 0],
   );
   return { ok: true };
 });
@@ -17217,6 +17427,11 @@ try {
   )`);
   await q(`CREATE UNIQUE INDEX IF NOT EXISTS ix_notification_tokens_utilisateur_jeton ON notification_tokens (utilisateur_id, jeton)`);
   await q(`CREATE INDEX IF NOT EXISTS ix_notification_tokens_membre_actif ON notification_tokens (membre_id, actif)`);
+  // Heures calmes, lot 9, 11 déc. 2026.
+  await q(`ALTER TABLE notification_tokens ADD COLUMN IF NOT EXISTS heures_calmes_actives boolean NOT NULL DEFAULT false`);
+  await q(`ALTER TABLE notification_tokens ADD COLUMN IF NOT EXISTS heures_calmes_debut int NOT NULL DEFAULT 22`);
+  await q(`ALTER TABLE notification_tokens ADD COLUMN IF NOT EXISTS heures_calmes_fin int NOT NULL DEFAULT 7`);
+  await q(`ALTER TABLE notification_tokens ADD COLUMN IF NOT EXISTS decalage_minutes int NOT NULL DEFAULT 0`);
 } catch (e) { app.log.warn({ err: e, migration: 'CREATE TABLE IF NOT EXISTS notification_tokens' }, 'Échec de migration — poursuite du démarrage'); }
 
 // Réinitialisation assistée du mot de passe, 29 oct. 2026 : une seule
@@ -17790,6 +18005,22 @@ try {
   await q(MIGRATION_NOTES_BIBLE);
   await q(MIGRATION_INDEX_NOTES_BIBLE);
 } catch (e) { app.log.warn({ err: e, migration: 'CREATE TABLE IF NOT EXISTS bible_notes (' }, 'Échec de migration — poursuite du démarrage'); }
+
+// Plan de lecture et dernier chapitre synchronisés au compte,
+// lot 6, 11 déc. 2026 nuit : références seulement, données
+// effacées avec le compte, aucune route administrateur.
+try {
+  await q(MIGRATION_PLAN_LECTURE);
+  await q(MIGRATION_DERNIER_CHAPITRE);
+} catch (e) { app.log.warn({ err: e, migration: 'bible_plan_lecture' }, 'Échec de migration — poursuite du démarrage'); }
+
+// Cours bibliques structurés, lot 5, 11 déc. 2026 nuit :
+// progression par membre et par leçon, données effacées
+// avec le compte (CASCADE), aucune route administrateur.
+try {
+  await q(MIGRATION_COURS_BIBLIQUES);
+  await q(MIGRATION_INDEX_COURS_BIBLIQUES);
+} catch (e) { app.log.warn({ err: e, migration: 'CREATE TABLE IF NOT EXISTS cours_bibliques_progression (' }, 'Échec de migration — poursuite du démarrage'); }
 
 
 // Jauge d'objectif de don, 31 oct. 2026, lot 1 chantier 6 sur 6 : la
