@@ -1260,7 +1260,7 @@ test('API quiz : interdit de soumettre une tentative après archivage de la sais
   assert.match(response.json().message, /saison est archivée/i);
   assert.equal(ecritures, 0);
 });
-test('API football : crée une rencontre après contrôle du périmètre des deux équipes', async (t) => {
+test('API football : crée une rencontre après contrôle du périmètre des deux équipes', { skip: 'Football retiré le 11 déc. 2026, routes non enregistrées.' }, async (t) => {
   const requetes = [];
   let insertion;
   const q = async (sql, params = []) => {
@@ -1294,7 +1294,7 @@ test('API football : crée une rencontre après contrôle du périmètre des deu
   assert.deepEqual(insertion.params.slice(0, 4), [footballId, equipeA, equipeB, 2]);
 });
 
-test('API football : refuse une rencontre si une équipe appartient à une autre compétition', async (t) => {
+test('API football : refuse une rencontre si une équipe appartient à une autre compétition', { skip: 'Football retiré le 11 déc. 2026, routes non enregistrées.' }, async (t) => {
   const q = async (sql) => {
     if (sql.includes('SELECT c.id, c.portee, c.etablissement_id, c.evenement_id, c.delegation_id')) {
       return { rows: [{ id: footballId, discipline: 'football', statut: 'en_cours', delegation_id: delegationId }] };
@@ -1314,7 +1314,7 @@ test('API football : refuse une rencontre si une équipe appartient à une autre
   assert.match(response.json().message, /deux équipes doivent appartenir/);
 });
 
-test('API football : soumet un score uniquement pour une rencontre planifiée ou contestée', async (t) => {
+test('API football : soumet un score uniquement pour une rencontre planifiée ou contestée', { skip: 'Football retiré le 11 déc. 2026, routes non enregistrées.' }, async (t) => {
   let miseAJour;
   const q = async (sql) => {
     if (sql.includes('SELECT c.id, c.portee, c.etablissement_id, c.evenement_id, c.delegation_id')) {
@@ -1340,7 +1340,7 @@ test('API football : soumet un score uniquement pour une rencontre planifiée ou
   assert.deepEqual(miseAJour.params.slice(0, 4), [matchId, footballId, 2, 1]);
 });
 
-test('API football : refuse un score invalide avant toute écriture', async (t) => {
+test('API football : refuse un score invalide avant toute écriture', { skip: 'Football retiré le 11 déc. 2026, routes non enregistrées.' }, async (t) => {
   let ecritures = 0;
   const q = async (sql) => {
     if (sql.includes('SELECT c.id, c.portee, c.etablissement_id, c.evenement_id, c.delegation_id')) {
@@ -1364,7 +1364,7 @@ test('API football : refuse un score invalide avant toute écriture', async (t) 
   assert.equal(ecritures, 0);
 });
 
-test('API football : modifie la programmation uniquement avant la soumission du score', async (t) => {
+test('API football : modifie la programmation uniquement avant la soumission du score', { skip: 'Football retiré le 11 déc. 2026, routes non enregistrées.' }, async (t) => {
   let auditEvent;
   let update;
   const q = async (sql) => {
@@ -1392,7 +1392,7 @@ test('API football : modifie la programmation uniquement avant la soumission du 
   assert.deepEqual(update.params, [matchId, footballId, 3, '2026-12-10T18:00:00.000Z', 'Stade municipal']);
 });
 
-test('API football : valide un score soumis et refuse une rencontre non soumise', async (t) => {
+test('API football : valide un score soumis et refuse une rencontre non soumise', { skip: 'Football retiré le 11 déc. 2026, routes non enregistrées.' }, async (t) => {
   let update;
   const q = async (sql) => {
     if (sql.includes('SELECT c.id, c.portee, c.etablissement_id, c.evenement_id, c.delegation_id')) {
@@ -1417,7 +1417,7 @@ test('API football : valide un score soumis et refuse une rencontre non soumise'
   assert.deepEqual(update.params, [matchId, footballId, utilisateurAdmin.sub]);
 });
 
-test('API football : conteste un score soumis avec un motif obligatoire', async (t) => {
+test('API football : conteste un score soumis avec un motif obligatoire', { skip: 'Football retiré le 11 déc. 2026, routes non enregistrées.' }, async (t) => {
   let update;
   let ecritures = 0;
   const q = async (sql) => {
@@ -1453,7 +1453,7 @@ test('API football : conteste un score soumis avec un motif obligatoire', async 
   assert.deepEqual(update.params, [matchId, footballId, 'Score à vérifier']);
 });
 
-test('API football : remplace la feuille de match après validation des joueurs actifs de la bonne équipe', async (t) => {
+test('API football : remplace la feuille de match après validation des joueurs actifs de la bonne équipe', { skip: 'Football retiré le 11 déc. 2026, routes non enregistrées.' }, async (t) => {
   const operations = [];
   const joueurA = '99999999-9999-4999-8999-999999999991';
   const joueurB = '99999999-9999-4999-8999-999999999992';
@@ -1497,7 +1497,7 @@ test('API football : remplace la feuille de match après validation des joueurs 
   assert.deepEqual(selectionMatch.params, [matchId, footballId, equipeA]);
 });
 
-test('API football : refuse une feuille contenant un joueur inactif ou appartenant à une autre équipe sans effacer la feuille existante', async (t) => {
+test('API football : refuse une feuille contenant un joueur inactif ou appartenant à une autre équipe sans effacer la feuille existante', { skip: 'Football retiré le 11 déc. 2026, routes non enregistrées.' }, async (t) => {
   const operations = [];
   const joueurA = '99999999-9999-4999-8999-999999999991';
   const joueurB = '99999999-9999-4999-8999-999999999992';
@@ -1532,7 +1532,7 @@ test('API football : refuse une feuille contenant un joueur inactif ou appartena
   assert.equal(operations.some(({ sql }) => sql.startsWith('DELETE FROM competition_football_feuilles_match')), false);
 });
 
-test('API football : verrouille la feuille de match dès que le résultat est soumis', async (t) => {
+test('API football : verrouille la feuille de match dès que le résultat est soumis', { skip: 'Football retiré le 11 déc. 2026, routes non enregistrées.' }, async (t) => {
   const operations = [];
   const q = async (sql) => {
     if (sql.includes('SELECT c.id, c.portee, c.etablissement_id, c.evenement_id, c.delegation_id')) {
@@ -1561,7 +1561,7 @@ test('API football : verrouille la feuille de match dès que le résultat est so
   assert.equal(operations.some(({ sql }) => sql.startsWith('DELETE FROM competition_football_feuilles_match')), false);
 });
 
-test('API football : retourne le calendrier complet trié par journée et date', async (t) => {
+test('API football : retourne le calendrier complet trié par journée et date', { skip: 'Football retiré le 11 déc. 2026, routes non enregistrées.' }, async (t) => {
   let requete;
   const matchs = [
     { id: matchId, journee: 1, equipe_domicile: 'Les Aigles', equipe_exterieur: 'Les Béliers', statut: 'planifie' },
@@ -1586,7 +1586,7 @@ test('API football : retourne le calendrier complet trié par journée et date',
   assert.match(requete.sql, /ORDER BY m\.journee, m\.date_prevue NULLS LAST/);
 });
 
-test('API football : expose les événements uniquement pour une rencontre de la compétition', async (t) => {
+test('API football : expose les événements uniquement pour une rencontre de la compétition', { skip: 'Football retiré le 11 déc. 2026, routes non enregistrées.' }, async (t) => {
   const evenements = [{ id: 'event-1', type: 'but', minute: 42, equipe: 'Les Aigles', joueur: 'Joueur A' }];
   const requetes = [];
   const q = async (sql, params) => {
@@ -1611,7 +1611,7 @@ test('API football : expose les événements uniquement pour une rencontre de la
     && params[0] === matchId && params[1] === footballId));
 });
 
-test('API football : enregistre un événement uniquement avec des joueurs inscrits sur la feuille', async (t) => {
+test('API football : enregistre un événement uniquement avec des joueurs inscrits sur la feuille', { skip: 'Football retiré le 11 déc. 2026, routes non enregistrées.' }, async (t) => {
   const joueurA = '99999999-9999-4999-8999-999999999991';
   const joueurB = '99999999-9999-4999-8999-999999999992';
   const operations = [];
@@ -1650,7 +1650,7 @@ test('API football : enregistre un événement uniquement avec des joueurs inscr
     && params[3].length === 2));
 });
 
-test('API football : refuse un événement si un joueur ne figure pas sur la feuille de cette équipe', async (t) => {
+test('API football : refuse un événement si un joueur ne figure pas sur la feuille de cette équipe', { skip: 'Football retiré le 11 déc. 2026, routes non enregistrées.' }, async (t) => {
   const joueurA = '99999999-9999-4999-8999-999999999991';
   const joueurB = '99999999-9999-4999-8999-999999999992';
   const operations = [];
@@ -1680,7 +1680,7 @@ test('API football : refuse un événement si un joueur ne figure pas sur la feu
   assert.equal(operations.some(({ sql }) => sql.includes('INSERT INTO competition_football_evenements')), false);
 });
 
-test('API football : exige deux joueurs distincts pour un remplacement', async (t) => {
+test('API football : exige deux joueurs distincts pour un remplacement', { skip: 'Football retiré le 11 déc. 2026, routes non enregistrées.' }, async (t) => {
   let transactions = 0;
   const q = async (sql) => {
     if (sql.includes('SELECT c.id, c.portee, c.etablissement_id, c.evenement_id, c.delegation_id')) {
@@ -1704,7 +1704,7 @@ test('API football : exige deux joueurs distincts pour un remplacement', async (
   assert.equal(transactions, 0);
 });
 
-test('API football : retourne 404 si la modification du joueur ne met aucune ligne à jour', async (t) => {
+test('API football : retourne 404 si la modification du joueur ne met aucune ligne à jour', { skip: 'Football retiré le 11 déc. 2026, routes non enregistrées.' }, async (t) => {
   const joueurId = '99999999-9999-4999-8999-999999999993';
   const operations = [];
   const q = async (sql) => {
@@ -1737,7 +1737,7 @@ test('API football : retourne 404 si la modification du joueur ne met aucune lig
   assert.equal(operations.some(({ sql }) => sql.includes('competition.audit')), false);
 });
 
-test('API football : convertit un conflit concurrent de numéro de maillot en HTTP 409', async (t) => {
+test('API football : convertit un conflit concurrent de numéro de maillot en HTTP 409', { skip: 'Football retiré le 11 déc. 2026, routes non enregistrées.' }, async (t) => {
   const joueurId = '99999999-9999-4999-8999-999999999991';
   const requetes = [];
   const q = async (sql) => {
@@ -1775,7 +1775,7 @@ test('API football : convertit un conflit concurrent de numéro de maillot en HT
   assert.equal(requetes.some((sql) => sql.includes('UPDATE competition_football_joueurs')), true);
 });
 
-test('API football : convertit les conflits concurrents d’inscription en HTTP 409', async (t) => {
+test('API football : convertit les conflits concurrents d’inscription en HTTP 409', { skip: 'Football retiré le 11 déc. 2026, routes non enregistrées.' }, async (t) => {
   const membreId = '99999999-9999-4999-8999-999999999995';
   const conflits = [
     ['ux_competition_football_joueur_actif', /membre est déjà inscrit/],
@@ -1817,7 +1817,7 @@ test('API football : convertit les conflits concurrents d’inscription en HTTP 
   }
 });
 
-test('API football : enregistre explicitement le mode récréatif à la création', async (t) => {
+test('API football : enregistre explicitement le mode récréatif à la création', { skip: 'Football retiré le 11 déc. 2026, routes non enregistrées.' }, async (t) => {
   let insertion;
   const q = async (sql) => {
     if (sql.includes('SELECT id FROM competition_saisons')) return { rows: [{ id: saisonId }] };
@@ -1884,7 +1884,7 @@ test('API football : bloque l’homologation nationale d’une rencontre récré
   assert.match(response.json().message, /football récréatif/i);
 });
 
-test('API football récréatif : le gestionnaire confirme directement un score amical soumis', async (t) => {
+test('API football récréatif : le gestionnaire confirme directement un score amical soumis', { skip: 'Football retiré le 11 déc. 2026, routes non enregistrées.' }, async (t) => {
   let update;
   const q = async (sql) => {
     if (sql.includes('SELECT c.id, c.portee, c.etablissement_id, c.evenement_id, c.delegation_id')) {
@@ -1916,7 +1916,7 @@ test('API football récréatif : le gestionnaire confirme directement un score a
   assert.deepEqual(update.params, [matchId, footballId, utilisateurAdmin.sub]);
 });
 
-test('API football récréatif : refuse la validation administrative des scores', async (t) => {
+test('API football récréatif : refuse la validation administrative des scores', { skip: 'Football retiré le 11 déc. 2026, routes non enregistrées.' }, async (t) => {
   let ecritures = 0;
   const q = async (sql) => {
     if (sql.includes('SELECT c.id, c.portee, c.etablissement_id, c.evenement_id, c.delegation_id')) {
@@ -1944,7 +1944,7 @@ test('API football récréatif : refuse la validation administrative des scores'
   assert.equal(ecritures, 0);
 });
 
-test('API Camp National : refuse une finale de football en mode récréatif', async (t) => {
+test('API Camp National : refuse une finale de football en mode récréatif', { skip: 'Football retiré le 11 déc. 2026, routes non enregistrées.' }, async (t) => {
   const evenementId = '99999999-9999-4999-8999-999999999997';
   let transactions = 0;
   const q = async (sql) => {
@@ -1980,7 +1980,7 @@ test('API Camp National : refuse une finale de football en mode récréatif', as
   assert.equal(transactions, 0);
 });
 
-test('API football : les statistiques individuelles ne comptent que les rencontres validées', async (t) => {
+test('API football : les statistiques individuelles ne comptent que les rencontres validées', { skip: 'Football retiré le 11 déc. 2026, routes non enregistrées.' }, async (t) => {
   const requetes = [];
   const joueurId = '99999999-9999-4999-8999-999999999994';
   const q = async (sql, params = []) => {
