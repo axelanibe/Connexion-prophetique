@@ -57,6 +57,7 @@ import 'page_journal.dart';
 import 'page_librairie.dart';
 import 'page_meditation.dart';
 import 'palette.dart';
+import 'redirection_app.dart';
 import 'page_messagerie.dart';
 import 'page_opportunite.dart';
 import 'page_media_chretien.dart';
@@ -204,6 +205,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       _chargerPremiersPas();
     }
     _chargerInvitationVisiteur();
+    _ouvrirLienProfondInitial();
     VeilleReseau.partage.ajouterReprise(_chargerActivites);
     // Appel entrant en avant-plan, T21 : la notification ouvre
     // l'écran d'appel entrant, sans attendre le toucher. Le
@@ -597,6 +599,38 @@ class _RacineNouvelleState extends State<RacineNouvelle>
   }
 
   RoleCompte get _role => RoleCompte.depuis(api.role);
+
+  /// Lien profond initial, 12 déc. 2026 : application ouverte
+  /// depuis le site, Android App Links ou iOS Universal
+  /// Links, la page demandée s'ouvre, pas seulement
+  /// l'accueil. Camp avec identifiant gardé. Sur le web,
+  /// la destination demandée s'ouvre aussi, bannière douce
+  /// en plus côté coquille.
+  void _ouvrirLienProfondInitial() {
+    final route = WidgetsBinding.instance.platformDispatcher.defaultRouteName;
+    final chemin = kIsWeb ? Uri.base.path : Uri.tryParse(route)?.path ?? route;
+    final lien = analyserLienProfond(chemin);
+    if (lien == null || lien.destination == DestinationNouvelle.accueil) {
+      return;
+    }
+    if (lien.destination == DestinationNouvelle.camps &&
+        lien.parametre != null) {
+      _campOuvertId = lien.parametre;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final coquille = _cleCoquille.currentState;
+      if (coquille == null) return;
+      switch (lien.destination) {
+        case DestinationNouvelle.bible:
+          coquille.allerOnglet(1);
+        case DestinationNouvelle.camps:
+          coquille.allerOnglet(2);
+        default:
+          coquille.ouvrirDestination(lien.destination);
+      }
+    });
+  }
 
   Future<void> _chargerInvitationVisiteur() async {
     if (!_role.estVisiteur) return;
