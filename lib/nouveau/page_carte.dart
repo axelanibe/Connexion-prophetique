@@ -92,30 +92,46 @@ class _QrCarteSigneState extends State<QrCarteSigne> {
   @override
   Widget build(BuildContext context) {
     final data = _qrSigne ?? adresseVerificationCarte(widget.matricule);
-    return ClipRRect(
+    final rayon = widget.taille * 0.12;
+    return SizedBox(
       key: const ValueKey('qrCarteNoirBlanc'),
-      borderRadius: BorderRadius.circular(widget.taille * 0.08),
+      width: widget.taille,
+      height: widget.taille,
       child: DecoratedBox(
-        decoration: const BoxDecoration(color: Colors.white),
-        child: Padding(
-          padding: EdgeInsets.all(widget.taille * 0.04),
-          child: QrImageView(
-            data: data,
-            size: widget.taille * 0.92,
-            // qr_flutter ajoute 10 px par côté par défaut.
-            // Sans ce zéro, les modules ne remplissent pas la tuile.
-            padding: EdgeInsets.zero,
-          backgroundColor: Colors.white,
-          eyeStyle: const QrEyeStyle(
-            eyeShape: QrEyeShape.square,
-            color: Colors.black,
+        // Tuile encastrée dans la carte, sans ombre ni effet
+        // autocollant. Le liseré or fin reprend le portrait et
+        // le filet de la carte. Le blanc reste réservé au QR,
+        // pour garder un scan net en clair comme en sombre.
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(rayon),
+          border: Border.all(
+            color: PaletteNouvelle.or.withValues(alpha: 0.55),
+            width: math.max(0.75, widget.taille * 0.012),
           ),
-          dataModuleStyle: const QrDataModuleStyle(
-            dataModuleShape: QrDataModuleShape.square,
-            color: Colors.black,
-          ),
-            gapless: true,
-            semanticsLabel: data,
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(rayon),
+          child: Padding(
+            padding: EdgeInsets.all(widget.taille * 0.04),
+            child: QrImageView(
+              data: data,
+              size: widget.taille * 0.92,
+              // qr_flutter ajoute 10 px par côté par défaut.
+              // Sans ce zéro, les modules ne remplissent pas la tuile.
+              padding: EdgeInsets.zero,
+              backgroundColor: Colors.white,
+              eyeStyle: const QrEyeStyle(
+                eyeShape: QrEyeShape.square,
+                color: Colors.black,
+              ),
+              dataModuleStyle: const QrDataModuleStyle(
+                dataModuleShape: QrDataModuleShape.square,
+                color: Colors.black,
+              ),
+              gapless: true,
+              semanticsLabel: data,
+            ),
           ),
         ),
       ),
@@ -1752,20 +1768,12 @@ class PagePresentationCarte extends StatelessWidget {
               Center(child: PastilleEtatCarte(etat: etat)),
               const SizedBox(height: 24),
               Center(
-                child: Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: PaletteNouvelle.or, width: 2),
-                  ),
-                  child: adresse.isEmpty
-                      ? const Text('...')
-                      : QrCarteSigne(
-                          matricule: membre.matricule,
-                          taille: 260,
-                        ),
-                ),
+                child: adresse.isEmpty
+                    ? const Text('...')
+                    : QrCarteSigne(
+                        matricule: membre.matricule,
+                        taille: 260,
+                      ),
               ),
               const SizedBox(height: 18),
               Text(
