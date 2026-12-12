@@ -17,6 +17,7 @@ import '../i18n.dart';
 import 'modeles_cours_bibliques.dart';
 import 'palette.dart';
 import 'service_cours_bibliques.dart';
+import 'verset_exact_quiz.dart';
 
 /// Texte et étiquette d'un verset, injectables pour les
 /// tests. Par défaut, la Bible embarquée, texte exact.
@@ -476,6 +477,9 @@ class _PageLeconCoursBibliqueState extends State<PageLeconCoursBiblique> {
               reponse: _reponses[i],
               etiquette:
                   _bibleChargee ? _etiquette(lecon.questions[i].reference) : '',
+              texteVerset:
+                  _bibleChargee ? _texte(lecon.questions[i].reference) : null,
+              bibleChargee: _bibleChargee,
               onRepondre: (choix) => setState(() => _reponses[i] = choix),
             ),
           ],
@@ -532,12 +536,19 @@ class _QuestionQuiz extends StatelessWidget {
     required this.reponse,
     required this.etiquette,
     required this.onRepondre,
+    this.texteVerset,
+    this.bibleChargee = true,
   });
   final int numero;
   final QuestionCours question;
   final int? reponse;
   final String etiquette;
   final ValueChanged<int> onRepondre;
+
+  /// Texte exact de la référence de la question, Bible
+  /// embarquée, montré après la réponse.
+  final String? texteVerset;
+  final bool bibleChargee;
 
   @override
   Widget build(BuildContext context) {
@@ -567,6 +578,7 @@ class _QuestionQuiz extends StatelessWidget {
                   onPressed: repondu ? null : () => onRepondre(i),
                   style: OutlinedButton.styleFrom(
                     alignment: Alignment.centerLeft,
+                    minimumSize: const Size(double.infinity, 48),
                     foregroundColor: CouleursTheme.encre(context),
                     side: BorderSide(
                       color: repondu && i == question.bonneReponse
@@ -580,7 +592,7 @@ class _QuestionQuiz extends StatelessWidget {
               ),
               const SizedBox(height: 6),
             ],
-            if (repondu)
+            if (repondu) ...[
               Text(
                 juste
                     ? '${tr('Bonne réponse.')} $etiquette'
@@ -594,6 +606,13 @@ class _QuestionQuiz extends StatelessWidget {
                       : CouleursTheme.doux(context),
                 ),
               ),
+              const SizedBox(height: 10),
+              VersetExactQuiz.direct(
+                etiquette: etiquette,
+                texteDirect: texteVerset,
+                chargementDirect: !bibleChargee,
+              ),
+            ],
           ],
         ),
       ),

@@ -44,9 +44,9 @@ final _sectionsPlus = [
     _EntreePlus('Librairie', LucideIcons.shoppingBag,
         DestinationNouvelle.librairie,
         sousTitre: 'Livres de prière & ouvrages'),
-    _EntreePlus('Jeux & Compétitions', LucideIcons.trophy,
+    _EntreePlus('Jeux bibliques', LucideIcons.trophy,
         DestinationNouvelle.competitions,
-        sousTitre: 'Quiz bibliques et compétitions sportives'),
+        sousTitre: 'Quiz, duels et défis de cellule'),
   ]),
   _SectionPlus('Mon parcours & ma structure', [
     _EntreePlus('Mes fonctions', LucideIcons.briefcase,
