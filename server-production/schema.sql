@@ -842,3 +842,24 @@ CREATE TABLE IF NOT EXISTS jeux_progression (
     derniere_activite date,
     modifie_le timestamptz NOT NULL DEFAULT now()
   );
+
+-- Direct automatique Média Chrétien, 11 déc. 2026 : mémoire
+-- de transition, notification une seule fois par direct, et
+-- chat du direct modéré par la structure. Idempotent, aussi
+-- créé au démarrage du serveur.
+CREATE TABLE IF NOT EXISTS media_direct_etat (
+    cle text PRIMARY KEY,
+    etat text NOT NULL DEFAULT 'inconnu' CHECK (etat IN ('en_direct', 'hors_direct', 'inconnu')),
+    reference text NOT NULL DEFAULT '',
+    notifie_le timestamptz,
+    modifie_le timestamptz NOT NULL DEFAULT now()
+  );
+CREATE TABLE IF NOT EXISTS media_direct_messages (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    auteur_membre_id uuid REFERENCES membres(id) ON DELETE SET NULL,
+    auteur_nom text NOT NULL DEFAULT 'Membre',
+    texte text NOT NULL CHECK (char_length(texte) BETWEEN 1 AND 500),
+    masque boolean NOT NULL DEFAULT false,
+    cree_le timestamptz NOT NULL DEFAULT now()
+  );
+CREATE INDEX IF NOT EXISTS ix_media_direct_messages_date ON media_direct_messages (cree_le DESC);

@@ -80,6 +80,7 @@ import { analyserMembresImport } from './src/membres_import.js';
 import { fcmServiceAccount, fcmAccessToken, fcmSendOne, normaliserCategoriesPush, dansHeuresCalmes } from './src/fcm.js';
 import { CATEGORIES_ACTUALITE, AUDIENCES_ACTUALITE, validerPublicationStudio } from './src/actualites_studio.js';
 import { RUBRIQUES_MEDIA, STATUTS_PUBLICATION_MEDIA, normaliserPublicationMedia, publicationMediaVisible, lienFacebookValide, formaterElementCalendrierMedia, trierCalendrierMedia } from './src/media_chretien.js';
+import { LIEN_YOUTUBE_DEFAUT, LIEN_FACEBOOK_DEFAUT, CACHE_DIRECT_MS, PERIODE_VERIFICATION_DIRECT_MS, lienYoutubeValide, urlLiveYoutube, handleYoutube, idChaineYoutube, idVideoYoutube, analyserPageLiveYoutube, analyserReponseApiYoutube, estUrlVideoFacebook, urlIntegrationFacebook, analyserReponseFacebook, prochainDirectProgramme, rediffusionsConnues, transitionDirectANotifier, validerMessageDirect, formaterMessageDirect } from './src/media_direct.js';
 import { electionStatut, electionEstOuverte, validerCreationElection, formaterElectionMembre } from './src/elections.js';
 import { PLATEFORME_MONTANT_ANNUEL, dateFinAbonnement, abonnementStatut, peutPublierPlateforme, validerCreationEnseignementPlateforme, formaterEnseignementPlateformeMembre } from './src/plateforme.js';
 import { validerSuppressionPropreCompte, validerAnnulationSuppression, dateEffacementDefinitif, suppressionAnnulable } from './src/suppression_compte.js';
@@ -1922,9 +1923,12 @@ const DEFAULT_CONFIG = {
   // téléversé sur le serveur, l'application l'utilise à la place,
   // sans nouvelle APK, avec repli local en cas d'échec ou hors ligne.
   logo_url: '',
-  // Page Facebook de Média Chrétien, vide tant que la structure
-  // ne la renseigne pas. Aucune adresse n'est inventée.
-  media_facebook_url: '',
+  // Chaîne YouTube et page Facebook de Média Chrétien, liens
+  // officiels donnés par Axel le 11 déc. 2026, renseignés par
+  // défaut. L'administrateur général peut les modifier. Une
+  // valeur vide en base rétablit le défaut, jamais un vide.
+  media_youtube_url: LIEN_YOUTUBE_DEFAUT,
+  media_facebook_url: LIEN_FACEBOOK_DEFAUT,
   sections: {
     vie_spirituelle: true,
     explorer: true,
@@ -1940,7 +1944,7 @@ const CONFIG_TEXT_KEYS = [
   'titre_rendez_vous', 'titre_actualites', 'message_visiteur',
   'message_hors_ligne', 'message_aucune_actualite', 'nav_accueil',
   'nav_bible', 'nav_carte', 'nav_communaute', 'nav_plus',
-  'logo_url', 'media_facebook_url',
+  'logo_url', 'media_youtube_url', 'media_facebook_url',
 ];
 const CONFIG_SECTION_KEYS = [
   'vie_spirituelle', 'explorer', 'verset_du_jour', 'quiz',
@@ -1951,7 +1955,13 @@ async function readConfig() {
   try {
     const rows = (await q('SELECT cle, valeur FROM config_app')).rows;
     for (const r of rows) {
-      if (CONFIG_TEXT_KEYS.includes(r.cle) && typeof r.valeur === 'string') merged[r.cle] = r.valeur;
+      if (CONFIG_TEXT_KEYS.includes(r.cle) && typeof r.valeur === 'string') {
+        // Liens Média vides en base, ancienne valeur : le
+        // défaut officiel reste, jamais un lien vide servi.
+        const lienMediaVide = (r.cle === 'media_youtube_url' || r.cle === 'media_facebook_url')
+          && r.valeur.trim() === '';
+        if (!lienMediaVide) merged[r.cle] = r.valeur;
+      }
       if (r.cle === 'sections' && r.valeur && typeof r.valeur === 'object') {
         for (const k of CONFIG_SECTION_KEYS) {
           if (typeof r.valeur[k] === 'boolean') merged.sections[k] = r.valeur[k];
@@ -1983,13 +1993,18 @@ app.put('/admin/config', { preHandler: adminG }, async (req, reply) => {
   const updates = {};
   for (const k of CONFIG_TEXT_KEYS) {
     if (body[k] === undefined) continue;
-    if (typeof body[k] !== 'string' || body[k].trim().isEmpty || body[k].length > 300) {
+    const lienMedia = k === 'media_youtube_url' || k === 'media_facebook_url';
+    if (typeof body[k] !== 'string' || body[k].length > 300
+      || (!lienMedia && body[k].trim() === '')) {
       throw httpError(422, `La clé ${k} doit être un texte non vide de 300 caractères maximum.`);
     }
     if (k === 'media_facebook_url' && !lienFacebookValide(body[k].trim())) {
       throw httpError(422, 'Le lien Facebook doit être une adresse https de facebook.com, ou vide.');
     }
-    updates[k] = k === 'media_facebook_url' ? body[k].trim() : body[k];
+    if (k === 'media_youtube_url' && !lienYoutubeValide(body[k].trim())) {
+      throw httpError(422, 'Le lien YouTube doit être une chaîne https de youtube.com, ou vide.');
+    }
+    updates[k] = lienMedia ? body[k].trim() : body[k];
   }
   if (body.sections !== undefined) {
     if (!body.sections || typeof body.sections !== 'object' || Array.isArray(body.sections)) {
@@ -2251,6 +2266,298 @@ app.get('/admin/media-chretien/calendrier', { preHandler: contenuG }, async (req
       ...directs.rows.map((r) => formaterElementCalendrierMedia('directs', r)),
     ]),
   };
+});
+
+// Direct automatique Média Chrétien, 11 déc. 2026.
+// Détection serveur sans manipulation, sources publiques
+// officielles, cache partagé entre lecture membre et tâche
+// périodique. YouTube sans clé : page publique /live de la
+// chaîne, direct annoncé sur preuves seulement. Clé
+// YOUTUBE_API_KEY en environnement : API officielle.
+// Facebook sans jeton : état inconnu honnête, aucun direct
+// inventé. Jeton FACEBOOK_PAGE_ACCESS_TOKEN en
+// environnement : API Graph de la page. Secrets en
+// environnement seulement, jamais dans le code ni les
+// réponses. Transition vers en direct notifiée une seule
+// fois par direct, prise atomique en base.
+let cacheDirectMedia = { expire: 0, valeur: null, promesse: null };
+let cacheIdChaineYoutube = { cle: '', id: null, expire: 0 };
+
+async function detecterDirectYoutube(lienChaine) {
+  const inconnu = { etat: 'inconnu', video_id: null, url_direct: '', titre: '', source: 'aucune' };
+  const cleApi = (process.env.YOUTUBE_API_KEY ?? '').trim();
+  if (cleApi) {
+    try {
+      let idChaine = idChaineYoutube(lienChaine);
+      const handle = handleYoutube(lienChaine);
+      if (!idChaine && handle) {
+        if (cacheIdChaineYoutube.cle === handle && cacheIdChaineYoutube.expire > Date.now()) {
+          idChaine = cacheIdChaineYoutube.id;
+        } else {
+          const res = await fetch(
+            `https://www.googleapis.com/youtube/v3/channels?part=id&forHandle=${encodeURIComponent(handle)}&key=${encodeURIComponent(cleApi)}`,
+            { signal: AbortSignal.timeout(8000) },
+          );
+          if (res.ok) {
+            const donnees = await res.json();
+            idChaine = donnees?.items?.[0]?.id ?? null;
+            cacheIdChaineYoutube = { cle: handle, id: idChaine, expire: Date.now() + 24 * 60 * 60 * 1000 };
+          }
+        }
+      }
+      if (idChaine) {
+        const res = await fetch(
+          `https://www.googleapis.com/youtube/v3/search?part=snippet&channelId=${encodeURIComponent(idChaine)}&eventType=live&type=video&key=${encodeURIComponent(cleApi)}`,
+          { signal: AbortSignal.timeout(8000) },
+        );
+        if (res.ok) {
+          return { ...analyserReponseApiYoutube(await res.json()), source: 'api_officielle' };
+        }
+      }
+    } catch (e) {
+      app.log.warn({ err: e }, 'Détection YouTube par API impossible, page publique ensuite');
+    }
+  }
+  const urlLive = urlLiveYoutube(lienChaine);
+  if (!urlLive) return inconnu;
+  try {
+    const res = await fetch(urlLive, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; ConnexionProphetique/1.0)',
+        'Accept-Language': 'fr-FR,fr;q=0.9',
+      },
+      redirect: 'follow',
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return inconnu;
+    const html = (await res.text()).slice(0, 2 * 1024 * 1024);
+    return { ...analyserPageLiveYoutube(html, res.url), source: 'page_publique' };
+  } catch (e) {
+    app.log.warn({ err: e }, 'Détection YouTube par page publique impossible');
+    return inconnu;
+  }
+}
+
+async function detecterDirectFacebook(lienPage, cultes) {
+  const inconnu = { etat: 'inconnu', video_id: null, url_direct: '', titre: '', source: 'aucune' };
+  const jeton = (process.env.FACEBOOK_PAGE_ACCESS_TOKEN ?? '').trim();
+  if (jeton) {
+    try {
+      const res = await fetch(
+        'https://graph.facebook.com/v21.0/me/live_videos?fields=id,title,status,permalink_url&limit=5',
+        {
+          headers: { Authorization: `Bearer ${jeton}` },
+          signal: AbortSignal.timeout(8000),
+        },
+      );
+      if (res.ok) {
+        return { ...analyserReponseFacebook(await res.json()), source: 'api_officielle' };
+      }
+      app.log.warn({ statut: res.status }, 'Détection Facebook par API refusée');
+    } catch (e) {
+      app.log.warn({ err: e }, 'Détection Facebook par API impossible');
+    }
+    return inconnu;
+  }
+  // Sans jeton, seule une adresse vidéo réelle portée par un
+  // culte déclaré en direct par la structure fait foi.
+  const culte = (cultes ?? []).find(
+    (c) => c.statut === 'en direct' && estUrlVideoFacebook(c.url_direct ?? ''),
+  );
+  if (culte) {
+    return {
+      etat: 'en_direct',
+      video_id: null,
+      url_direct: culte.url_direct.trim(),
+      titre: culte.titre ?? '',
+      source: 'cultes_direct',
+    };
+  }
+  return inconnu;
+}
+
+async function composerEtatDirectMedia() {
+  const config = await readConfig();
+  const lienYoutube = config.media_youtube_url || LIEN_YOUTUBE_DEFAUT;
+  const lienFacebook = config.media_facebook_url || LIEN_FACEBOOK_DEFAUT;
+  let cultes = [];
+  try {
+    cultes = (await q(
+      `SELECT id, titre, date::text AS date, url_direct, url_replay, statut
+       FROM cultes_direct ORDER BY date DESC, cree_le DESC`,
+    )).rows;
+  } catch (e) {
+    if (e?.code !== '42P01') app.log.warn({ err: e }, 'Lecture cultes_direct pour le direct impossible');
+  }
+  const [youtubeBrut, facebook] = await Promise.all([
+    detecterDirectYoutube(lienYoutube),
+    detecterDirectFacebook(lienFacebook, cultes),
+  ]);
+  let youtube = youtubeBrut;
+  if (youtube.etat === 'inconnu') {
+    const culte = cultes.find(
+      (c) => c.statut === 'en direct' && idVideoYoutube(c.url_direct ?? ''),
+    );
+    if (culte) {
+      youtube = {
+        etat: 'en_direct',
+        video_id: idVideoYoutube(culte.url_direct),
+        url_direct: culte.url_direct.trim(),
+        titre: culte.titre ?? '',
+        source: 'cultes_direct',
+      };
+    }
+  }
+  const prochain = prochainDirectProgramme(cultes);
+  return {
+    verifie_le: new Date().toISOString(),
+    cache_secondes: Math.round(CACHE_DIRECT_MS / 1000),
+    en_direct: youtube.etat === 'en_direct' || facebook.etat === 'en_direct',
+    youtube: {
+      ...youtube,
+      url_chaine: lienYoutube,
+      url_integration: youtube.video_id
+        ? `https://www.youtube.com/embed/${youtube.video_id}?rel=0`
+        : '',
+    },
+    facebook: {
+      ...facebook,
+      url_page: lienFacebook,
+      url_integration: urlIntegrationFacebook(facebook.url_direct) ?? '',
+    },
+    prochain: prochain ? formaterCulteDirect(prochain, []) : null,
+    rediffusions: rediffusionsConnues(cultes).map((c) => formaterCulteDirect(c, [])),
+  };
+}
+
+/// Prise atomique de la transition. Vrai quand ce direct
+/// précis n'avait pas encore été notifié pour cette source.
+/// Un état inconnu ne touche pas la mémoire, un passage hors
+/// direct la réarme pour le prochain direct.
+async function reclamerTransitionDirect(cle, source) {
+  try {
+    if (source.etat === 'en_direct') {
+      const reference = source.video_id ?? source.url_direct ?? '';
+      if (!reference) return false;
+      const prise = (await q(
+        `INSERT INTO media_direct_etat (cle, etat, reference, notifie_le, modifie_le)
+         VALUES ($1, 'en_direct', $2, now(), now())
+         ON CONFLICT (cle) DO UPDATE
+           SET etat = 'en_direct', reference = EXCLUDED.reference,
+               notifie_le = now(), modifie_le = now()
+           WHERE media_direct_etat.etat <> 'en_direct'
+              OR media_direct_etat.reference <> EXCLUDED.reference
+         RETURNING cle`,
+        [cle, reference],
+      )).rows[0];
+      return Boolean(prise);
+    }
+    if (source.etat === 'hors_direct') {
+      await q(
+        `INSERT INTO media_direct_etat (cle, etat, reference, modifie_le)
+         VALUES ($1, 'hors_direct', '', now())
+         ON CONFLICT (cle) DO UPDATE
+           SET etat = 'hors_direct', reference = '', modifie_le = now()`,
+        [cle],
+      );
+    }
+  } catch (e) {
+    app.log.warn({ err: e }, 'Mémoire de transition du direct indisponible');
+  }
+  return false;
+}
+
+async function etatDirectMedia(force = false) {
+  if (!force && cacheDirectMedia.valeur && cacheDirectMedia.expire > Date.now()) {
+    return cacheDirectMedia.valeur;
+  }
+  if (cacheDirectMedia.promesse) return cacheDirectMedia.promesse;
+  cacheDirectMedia.promesse = (async () => {
+    const valeur = await composerEtatDirectMedia();
+    cacheDirectMedia.valeur = valeur;
+    cacheDirectMedia.expire = Date.now() + CACHE_DIRECT_MS;
+    const [youtubeNeuf, facebookNeuf] = await Promise.all([
+      reclamerTransitionDirect('youtube', valeur.youtube),
+      reclamerTransitionDirect('facebook', valeur.facebook),
+    ]);
+    if (youtubeNeuf || facebookNeuf) {
+      await notifierTous(
+        'direct_media',
+        'En direct maintenant',
+        'Bonjour {prenom}, le direct de CONNEXION PROPHÉTIQUE a commencé.',
+        'media_direct',
+        null,
+        'En direct maintenant',
+        'Le direct de CONNEXION PROPHÉTIQUE a commencé.',
+      );
+    }
+    return valeur;
+  })();
+  try {
+    return await cacheDirectMedia.promesse;
+  } finally {
+    cacheDirectMedia.promesse = null;
+  }
+}
+
+app.get('/media-chretien/directs', { preHandler: membreG }, async () => etatDirectMedia());
+
+// Chat du direct, simple et modéré. Lecture membres, envoi
+// membre, masquage par la structure seulement. Un message
+// masqué garde sa place sans texte, la modération voit tout.
+app.get('/media-chretien/directs/messages', { preHandler: membreG }, async (req) => {
+  const moderation = req.query?.moderation === '1';
+  if (moderation && req.user.role !== 'admin_general' && req.user.role !== 'admin_etablissement') {
+    throw httpError(403, 'Accès refusé.');
+  }
+  try {
+    const lignes = (await q(
+      `SELECT id, auteur_nom, texte, masque, cree_le
+       FROM media_direct_messages ORDER BY cree_le DESC LIMIT 100`,
+    )).rows;
+    return {
+      messages: lignes.reverse().map((l) => formaterMessageDirect(l, { moderation })),
+    };
+  } catch (e) {
+    if (e?.code === '42P01') return { messages: [] };
+    throw e;
+  }
+});
+
+app.post('/media-chretien/directs/messages', {
+  preHandler: membreG,
+  config: { rateLimit: { max: 20, timeWindow: '1 minute', keyGenerator: (req) => req.user?.sub ?? ipClient(req) } },
+}, async (req, reply) => {
+  const refus = validerMessageDirect(req.body ?? {});
+  if (refus) throw httpError(refus.statut, refus.message);
+  let auteur = 'Membre';
+  if (req.user.mid) {
+    const membre = (await q('SELECT nom_complet FROM membres WHERE id = $1', [req.user.mid])).rows[0];
+    if (membre?.nom_complet) auteur = membre.nom_complet;
+  } else if (req.user.role === 'admin_general' || req.user.role === 'admin_etablissement') {
+    auteur = 'Structure';
+  }
+  const cree = (await q(
+    `INSERT INTO media_direct_messages (auteur_membre_id, auteur_nom, texte)
+     VALUES ($1, $2, $3)
+     RETURNING id, auteur_nom, texte, masque, cree_le`,
+    [req.user.mid ?? null, auteur, req.body.texte.trim()],
+  )).rows[0];
+  return reply.code(201).send({ message: formaterMessageDirect(cree) });
+});
+
+app.patch('/admin/media-chretien/directs/messages/:id', { preHandler: contenuG }, async (req) => {
+  exigerFonctionAdmin(req, 'editeur', 'moderateur', 'responsable');
+  if (typeof req.body?.masque !== 'boolean') {
+    throw httpError(400, 'Le champ masque est obligatoire.');
+  }
+  const mis = (await q(
+    `UPDATE media_direct_messages SET masque = $1 WHERE id = $2
+     RETURNING id, auteur_nom, texte, masque, cree_le`,
+    [req.body.masque, req.params.id],
+  )).rows[0];
+  if (!mis) throw httpError(404, 'Message introuvable.');
+  return { message: formaterMessageDirect(mis, { moderation: true }) };
 });
 
 // Sélections audio de Parole vivante, T13, 26 nov. 2026 :
@@ -4356,6 +4663,10 @@ const TYPES_NOTIFICATIONS_CONNUS = [
   // catégories du jeton, le serveur ne pousse jamais de
   // sujet de prière, privé ou non.
   'chaine_priere',
+  // Direct Média Chrétien, 11 déc. 2026 : transition vers
+  // en direct détectée côté serveur, une seule notification
+  // par direct, cloche et poussée.
+  'direct_media',
 ];
 
 // Texte générique pour une poussée à tous, sans prénom, à partir
@@ -18559,6 +18870,29 @@ try {
   await q(`CREATE INDEX IF NOT EXISTS ix_cultes_direct_chapitres_culte ON cultes_direct_chapitres (culte_id, debut_secondes)`);
 } catch (e) { app.log.warn({ err: e, migration: 'CREATE TABLE IF NOT EXISTS cultes_direct' }, 'Échec de migration — poursuite du démarrage'); }
 
+// Direct automatique Média Chrétien, 11 déc. 2026 : mémoire
+// de transition pour notifier une seule fois par direct, et
+// chat du direct modéré par la structure. Idempotent, même
+// patron que les autres migrations de démarrage.
+try {
+  await q(`CREATE TABLE IF NOT EXISTS media_direct_etat (
+    cle text PRIMARY KEY,
+    etat text NOT NULL DEFAULT 'inconnu' CHECK (etat IN ('en_direct', 'hors_direct', 'inconnu')),
+    reference text NOT NULL DEFAULT '',
+    notifie_le timestamptz,
+    modifie_le timestamptz NOT NULL DEFAULT now()
+  )`);
+  await q(`CREATE TABLE IF NOT EXISTS media_direct_messages (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    auteur_membre_id uuid REFERENCES membres(id) ON DELETE SET NULL,
+    auteur_nom text NOT NULL DEFAULT 'Membre',
+    texte text NOT NULL CHECK (char_length(texte) BETWEEN 1 AND 500),
+    masque boolean NOT NULL DEFAULT false,
+    cree_le timestamptz NOT NULL DEFAULT now()
+  )`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_media_direct_messages_date ON media_direct_messages (cree_le DESC)`);
+} catch (e) { app.log.warn({ err: e, migration: 'CREATE TABLE IF NOT EXISTS media_direct_etat' }, 'Échec de migration — poursuite du démarrage'); }
+
 // Réactions « Amen » sur méditations et enseignements, 21 nov.
 // 2026, tranche 6 de l'audit du 17 nov. : un Amen par membre
 // et par cible, l'unicité en base protège deux envois en même
@@ -19437,6 +19771,18 @@ async function notifierActualitesProgrammeesDues() {
 }
 await notifierActualitesProgrammeesDues();
 setInterval(notifierActualitesProgrammeesDues, 60 * 60 * 1000).unref();
+
+// Direct automatique Média Chrétien, 11 déc. 2026 :
+// vérification périodique côté serveur, première passe peu
+// après le démarrage puis toutes les cinq minutes. La
+// transition vers en direct notifie les membres une seule
+// fois, voir etatDirectMedia. Aucune manipulation requise.
+setTimeout(() => {
+  etatDirectMedia(true).catch((e) => app.log.warn({ err: e }, 'Première vérification du direct impossible'));
+}, 30 * 1000).unref();
+setInterval(() => {
+  etatDirectMedia(true).catch((e) => app.log.warn({ err: e }, 'Vérification du direct impossible'));
+}, PERIODE_VERIFICATION_DIRECT_MS).unref();
 
 // Messages éphémères, 21 nov. 2026, carte 3 : purge des messages
 // dont expire_le est passé, contenu et pièces R2, sans trace.
