@@ -34,6 +34,8 @@ on:
 jobs:
   build-aab-signee:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -182,6 +184,19 @@ jobs:
           name: app-release-signee-aab
           path: build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
+      - name: Publier l'AAB direct en release GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: aab-1.0.3-4011-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -e
+          AAB=build/app/outputs/bundle/release/app-release.aab
+          test -s "$AAB"
+          gh release create "$TAG" "$AAB" \
+            --target "$GITHUB_SHA" \
+            --title "CONNEXION PROPHÉTIQUE 1.0.3+4011 AAB" \
+            --notes "AAB signé direct pour Google Play. Version 1.0.3, code 4011. Aucun keystore, aucun secret dans cet asset."
+          gh release view "$TAG" --json url,assets --jq '{url: .url, assets: [.assets[].name]}'
       - name: Supprimer les fichiers de signature temporaires
         if: always()
         run: |
