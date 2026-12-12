@@ -92,14 +92,19 @@ class _QrCarteSigneState extends State<QrCarteSigne> {
   @override
   Widget build(BuildContext context) {
     final data = _qrSigne ?? adresseVerificationCarte(widget.matricule);
-    return DecoratedBox(
+    return ClipRRect(
       key: const ValueKey('qrCarteNoirBlanc'),
-      decoration: const BoxDecoration(color: Colors.white),
-      child: Padding(
-        padding: EdgeInsets.all(widget.taille * 0.025),
-        child: QrImageView(
-          data: data,
-          size: widget.taille * 0.95,
+      borderRadius: BorderRadius.circular(widget.taille * 0.08),
+      child: DecoratedBox(
+        decoration: const BoxDecoration(color: Colors.white),
+        child: Padding(
+          padding: EdgeInsets.all(widget.taille * 0.04),
+          child: QrImageView(
+            data: data,
+            size: widget.taille * 0.92,
+            // qr_flutter ajoute 10 px par côté par défaut.
+            // Sans ce zéro, les modules ne remplissent pas la tuile.
+            padding: EdgeInsets.zero,
           backgroundColor: Colors.white,
           eyeStyle: const QrEyeStyle(
             eyeShape: QrEyeShape.square,
@@ -109,8 +114,9 @@ class _QrCarteSigneState extends State<QrCarteSigne> {
             dataModuleShape: QrDataModuleShape.square,
             color: Colors.black,
           ),
-          gapless: true,
-          semanticsLabel: data,
+            gapless: true,
+            semanticsLabel: data,
+          ),
         ),
       ),
     );
@@ -1041,17 +1047,11 @@ class _RectoCarte extends StatelessWidget {
                                     Container(
                                       width: 60 * e,
                                       height: 60 * e,
-                                      padding: EdgeInsets.all(1.5 * e),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white,
-                                        borderRadius:
-                                            BorderRadius.circular(10 * e),
-                                      ),
                                       child: adresse.isEmpty
                                           ? const Center(child: Text('...'))
                                           : QrCarteSigne(
                                               matricule: m.matricule,
-                                              taille: 57 * e,
+                                              taille: 60 * e,
                                             ),
                                     ),
                                   ],
@@ -1753,10 +1753,10 @@ class PagePresentationCarte extends StatelessWidget {
               const SizedBox(height: 24),
               Center(
                 child: Container(
-                  padding: const EdgeInsets.all(6),
+                  padding: const EdgeInsets.all(2),
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(24),
                     border: Border.all(color: PaletteNouvelle.or, width: 2),
                   ),
                   child: adresse.isEmpty
