@@ -10,6 +10,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -1665,6 +1666,14 @@ class _PageGererMembresState extends State<PageGererMembres> {
 
   static const _cleRoueX = 'roue_membres_x';
   static const _cleRoueY = 'roue_membres_y';
+  static const _cleLibelleTournerVu = 'roue_membres_libelle_tourner_vu';
+
+  /// Libellé Tourner la roue, montré au premier appui qui
+  /// ouvre la roue, retiré après le premier toucher du
+  /// bouton de rotation et jamais remontré ensuite.
+  /// Vrai par défaut, le temps de lire la préférence, pour
+  /// ne pas le faire clignoter chez qui l'a déjà vu.
+  var _libelleTournerVu = true;
 
   /// Angles de l'arc : 90, 140 et 186 degrés, rayon 126,
   /// 0 degré à droite, 90 degrés en haut. Écarts verticaux
@@ -1693,8 +1702,25 @@ class _PageGererMembresState extends State<PageGererMembres> {
     final prefs = await SharedPreferences.getInstance();
     final x = prefs.getDouble(_cleRoueX);
     final y = prefs.getDouble(_cleRoueY);
-    if (!mounted || x == null || y == null) return;
-    setState(() => _centreRoueFraction = Offset(x, y));
+    final libelleVu = prefs.getBool(_cleLibelleTournerVu) ?? false;
+    if (!mounted) return;
+    setState(() {
+      if (x != null && y != null) {
+        _centreRoueFraction = Offset(x, y);
+      }
+      _libelleTournerVu = libelleVu;
+    });
+  }
+
+  /// Appui long sur le bouton principal : retour à la
+  /// position par défaut, en bas à droite, préférence
+  /// effacée.
+  Future<void> _reinitialiserPositionRoue() async {
+    HapticFeedback.lightImpact();
+    setState(() => _centreRoueFraction = null);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_cleRoueX);
+    await prefs.remove(_cleRoueY);
   }
 
   /// Centre borné pour que la roue ouverte tienne à
@@ -1847,11 +1873,27 @@ class _PageGererMembresState extends State<PageGererMembres> {
     }
   }
 
-  void _basculerRoue() => setState(() => _roueOuverte = !_roueOuverte);
+  void _basculerRoue() {
+    if (!_roueOuverte) HapticFeedback.lightImpact();
+    setState(() => _roueOuverte = !_roueOuverte);
+  }
 
-  /// Rotation de la roue, un cran de 90 degrés à chaque toucher.
-  void _tournerRoue() =>
-      setState(() => _rotation = (_rotation + 1) % _actionsRoue.length);
+  /// Rotation de la roue, un cran à chaque toucher, haptique
+  /// léger. Le premier toucher retire le libellé Tourner la
+  /// roue pour de bon.
+  void _tournerRoue() {
+    HapticFeedback.selectionClick();
+    final premier = !_libelleTournerVu;
+    setState(() {
+      _rotation = (_rotation + 1) % _actionsRoue.length;
+      _libelleTournerVu = true;
+    });
+    if (premier) {
+      SharedPreferences.getInstance().then(
+        (prefs) => prefs.setBool(_cleLibelleTournerVu, true),
+      );
+    }
+  }
 
   Future<void> _ouvrirApercu(_ApercuMembres apercu) async {
     if (!_charge) await _charger();
@@ -1965,12 +2007,11 @@ class _PageGererMembresState extends State<PageGererMembres> {
               ),
               if (apercu == null) ...[
                 _voileRoue(),
-                _arcRoue(ancrageX, ancrageY),
                 for (var i = 0; i < _actionsRoue.length; i++)
                   _noeudRoue(i, ancrageX, ancrageY, largeur),
                 // Bouton de rotation après les nœuds, comme le
                 // prototype, z-index 65, il reste au-dessus.
-                _boutonRotation(ancrageX, ancrageY),
+                _boutonRotation(ancrageX, ancrageY, largeur),
                 _boutonFlottant(ancrageX, ancrageY, largeur, hauteur),
               ],
             ],
@@ -2032,67 +2073,89 @@ class _PageGererMembresState extends State<PageGererMembres> {
     );
   }
 
-  /// Arc pointillé or de la roue, rayon 126 du prototype.
-  Widget _arcRoue(double ancrageX, double ancrageY) {
-    return Positioned(
-      left: ancrageX - _rayonRoue,
-      top: ancrageY - _rayonRoue,
-      width: _rayonRoue * 2,
-      height: _rayonRoue * 2,
-      child: AnimatedOpacity(
-        duration: const Duration(milliseconds: 190),
-        opacity: _roueOuverte ? 1 : 0,
-        child: IgnorePointer(
-          child: CustomPaint(painter: _PeintreArcRoue()),
-        ),
-      ),
-    );
-  }
-
-  /// Bouton central de rotation, au milieu du rayon.
-  Widget _boutonRotation(double ancrageX, double ancrageY) {
+  /// Bouton central de rotation, au milieu du rayon, trait
+  /// doré renforcé. Au premier appui qui ouvre la roue, le
+  /// libellé Tourner la roue se montre à sa gauche, sans
+  /// soulignement, jusqu'au premier toucher de rotation.
+  Widget _boutonRotation(double ancrageX, double ancrageY, double largeur) {
     final angle = 138 * math.pi / 180;
     final centreX = ancrageX + 60 * math.cos(angle);
     final centreY = ancrageY - 60 * math.sin(angle);
-    return AnimatedPositioned(
-      duration: const Duration(milliseconds: 240),
-      left: centreX - 18,
-      top: centreY - 18,
-      child: AnimatedOpacity(
-        duration: const Duration(milliseconds: 180),
-        opacity: _roueOuverte ? 1 : 0,
-        child: IgnorePointer(
-          ignoring: !_roueOuverte,
-          child: Material(
-            color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.95),
-            shape: CircleBorder(
-              side: BorderSide(
-                color: PaletteNouvelle.or.withValues(alpha: 0.8),
+    return Stack(
+      children: [
+        if (_roueOuverte && !_libelleTournerVu)
+          Positioned(
+            right: largeur - centreX + 24,
+            top: centreY - 14,
+            child: Container(
+              key: const ValueKey('libelleTournerRoue'),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 6,
+              ),
+              decoration: BoxDecoration(
+                color: PaletteNouvelle.bleuNuit,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: PaletteNouvelle.or,
+                  width: 1.5,
+                ),
+              ),
+              child: Text(
+                tr('Tourner la roue'),
+                maxLines: 1,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  decoration: TextDecoration.none,
+                ),
               ),
             ),
-            elevation: 6,
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: _tournerRoue,
-              child: SizedBox(
-                width: 36,
-                height: 36,
-                child: AnimatedRotation(
-                  turns: _rotation * 0.25,
-                  duration: const Duration(milliseconds: 300),
-                  child: const Icon(
-                    // Icône Lucide, 8 déc. 2026 au soir : le
-                    // refresh Material ne s'affichait pas.
-                    LucideIcons.rotateCw,
-                    size: 16,
+          ),
+        AnimatedPositioned(
+          duration: const Duration(milliseconds: 240),
+          left: centreX - 18,
+          top: centreY - 18,
+          child: AnimatedOpacity(
+            duration: const Duration(milliseconds: 180),
+            opacity: _roueOuverte ? 1 : 0,
+            child: IgnorePointer(
+              ignoring: !_roueOuverte,
+              child: Material(
+                color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.95),
+                shape: const CircleBorder(
+                  side: BorderSide(
                     color: PaletteNouvelle.or,
+                    width: 1.5,
+                  ),
+                ),
+                elevation: 6,
+                child: InkWell(
+                  key: const ValueKey('boutonRotationRoue'),
+                  customBorder: const CircleBorder(),
+                  onTap: _tournerRoue,
+                  child: SizedBox(
+                    width: 36,
+                    height: 36,
+                    child: AnimatedRotation(
+                      turns: _rotation * 0.25,
+                      duration: const Duration(milliseconds: 300),
+                      child: const Icon(
+                        // Icône Lucide, 8 déc. 2026 au soir : le
+                        // refresh Material ne s'affichait pas.
+                        LucideIcons.rotateCw,
+                        size: 16,
+                        color: PaletteNouvelle.or,
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
           ),
         ),
-      ),
+      ],
     );
   }
 
@@ -2108,6 +2171,14 @@ class _PageGererMembresState extends State<PageGererMembres> {
         _roueOuverte ? ancrageX + _rayonRoue * math.cos(angle) : ancrageX;
     final centreY =
         _roueOuverte ? ancrageY - _rayonRoue * math.sin(angle) : ancrageY;
+    // Largeur maximale de la pastille, calculée sur la
+    // position ouverte : bord gauche gardé à 8 px au moins
+    // de l'écran, à 320, 360 et 390 px, quelle que soit
+    // l'action tournée à cet emplacement. Le texte trop
+    // long est tronqué proprement, jamais hors écran.
+    final centreOuvertX = ancrageX + _rayonRoue * math.cos(angle);
+    final largeurPastilleMax =
+        (centreOuvertX + 20 - 49 - 8).clamp(72.0, 220.0).toDouble();
     return AnimatedPositioned(
       duration: const Duration(milliseconds: 250),
       curve: Curves.easeOutCubic,
@@ -2124,12 +2195,16 @@ class _PageGererMembresState extends State<PageGererMembres> {
             child: GestureDetector(
               onTap: () => _ouvrirApercu(apercu),
               child: Row(
+                key: ValueKey('noeudRoue-${apercu.name}'),
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
+                    constraints: BoxConstraints(
+                      maxWidth: largeurPastilleMax,
+                    ),
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 5,
+                      horizontal: 12,
+                      vertical: 7,
                     ),
                     decoration: BoxDecoration(
                       // Sombre dans les deux modes : #0B152B,
@@ -2139,7 +2214,7 @@ class _PageGererMembresState extends State<PageGererMembres> {
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: PaletteNouvelle.or,
-                        width: 1,
+                        width: 1.5,
                       ),
                     ),
                     child: Column(
@@ -2157,24 +2232,32 @@ class _PageGererMembresState extends State<PageGererMembres> {
                                   MediaQuery.sizeOf(context).width < 360
                               ? tr('Exporter fiches')
                               : _libelleAction(apercu),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.right,
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
+                            decoration: TextDecoration.none,
                           ),
                         ),
                         Text(
                           _sousLibelleAction(apercu),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.right,
                           style: const TextStyle(
                             color: PaletteNouvelle.or,
                             fontSize: 9.5,
                             fontWeight: FontWeight.w500,
+                            decoration: TextDecoration.none,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 7),
+                  const SizedBox(width: 9),
                   Container(
                     width: 40,
                     height: 40,
@@ -2183,7 +2266,7 @@ class _PageGererMembresState extends State<PageGererMembres> {
                       shape: BoxShape.circle,
                       border: Border.all(
                         color: PaletteNouvelle.or,
-                        width: 1.5,
+                        width: 2,
                       ),
                       boxShadow: const [
                         BoxShadow(
@@ -2208,10 +2291,11 @@ class _PageGererMembresState extends State<PageGererMembres> {
     );
   }
 
-  /// Bouton principal, 50 px, bleu nuit à bordure or 2 px.
-  /// Toucher ouvre ou ferme la roue, glisser le déplace au
-  /// doigt, la position est persistée à la fin du glisser.
-  /// Point vert au repos, compteur or quand un filtre est actif.
+  /// Bouton principal, 50 px, bleu nuit à trait doré
+  /// renforcé. Toucher ouvre ou ferme la roue, glisser le
+  /// déplace au doigt, position persistée à la fin du
+  /// glisser, appui long retour en bas à droite. Aucun
+  /// point vert, compteur or quand un filtre est actif.
   Widget _boutonFlottant(
       double ancrageX, double ancrageY, double largeur, double hauteur) {
     final filtreActif = _filtreActif;
@@ -2225,6 +2309,7 @@ class _PageGererMembresState extends State<PageGererMembres> {
         onPanUpdate: (details) =>
             _deplacerRoue(details.delta, largeur, hauteur),
         onPanEnd: (_) => _persisterPositionRoue(),
+        onLongPress: _reinitialiserPositionRoue,
         child: SizedBox(
         width: 50,
         height: 50,
@@ -2236,7 +2321,7 @@ class _PageGererMembresState extends State<PageGererMembres> {
               shape: CircleBorder(
                 side: const BorderSide(
                   color: PaletteNouvelle.or,
-                  width: 2,
+                  width: 2.5,
                 ),
               ),
               elevation: 8,
@@ -2252,11 +2337,11 @@ class _PageGererMembresState extends State<PageGererMembres> {
                 ),
               ),
             ),
-            Positioned(
-              top: -1,
-              right: -1,
-              child: filtreActif
-                  ? Container(
+            if (filtreActif)
+              Positioned(
+                top: -1,
+                right: -1,
+                child: Container(
                       constraints: const BoxConstraints(
                         minWidth: 16,
                         minHeight: 16,
@@ -2274,19 +2359,11 @@ class _PageGererMembresState extends State<PageGererMembres> {
                           fontSize: 9,
                           fontWeight: FontWeight.w800,
                           color: PaletteNouvelle.bleuNuit,
+                          decoration: TextDecoration.none,
                         ),
                       ),
-                    )
-                  : Container(
-                      width: 13,
-                      height: 13,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF10B981),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 2),
-                      ),
                     ),
-            ),
+              ),
           ],
         ),
         ),
@@ -2589,36 +2666,6 @@ class _PageGererMembresState extends State<PageGererMembres> {
       ),
     );
   }
-}
-
-/// Cercle pointillé or de la roue, rayon 126 du prototype.
-class _PeintreArcRoue extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final centre = Offset(size.width / 2, size.height / 2);
-    final rayon = size.width / 2;
-    canvas.drawCircle(
-      centre,
-      rayon,
-      Paint()..color = PaletteNouvelle.bleuNuit.withValues(alpha: 0.08),
-    );
-    final trait = Paint()
-      ..color = PaletteNouvelle.or.withValues(alpha: 0.55)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-    for (var angle = 0.0; angle < 360; angle += 12) {
-      canvas.drawArc(
-        Rect.fromCircle(center: centre, radius: rayon),
-        angle * math.pi / 180,
-        6 * math.pi / 180,
-        false,
-        trait,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// Liste des membres pour le Bureau, avec recherche, fiche

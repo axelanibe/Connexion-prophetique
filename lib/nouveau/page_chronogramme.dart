@@ -12,6 +12,8 @@
 // assignations aux créneaux. Cette page les reçoit du
 // programme servi et renvoie chaque écriture au serveur.
 // Présentation inchangée, tableau conforme à la maquette.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../api.dart';
@@ -105,7 +107,7 @@ abstract final class CouleursCamp {
   static const prune = Color(0xFF3C096C);
   static const or = Color(0xFFE8B820);
   static const ambre = Color(0xFFF5D042);
-  static const fondClair = Color(0xFFFAF8FC);
+  static const fondClair = Color(0xFFFFFFFF);
   static const fondSombre = Color(0xFF14002B);
   static const carteSombre = Color(0xFF1E063B);
 }
@@ -297,9 +299,24 @@ CategorieCamp categorieDeType(String type) {
     'repas / repos': 'meal_rest',
     'vie quotidienne': 'daily',
     'quotidien': 'daily',
+    'reveil matinal': 'daily',
+    'depart': 'daily',
   };
   final cle = parNom[_sansAccents(type.trim().toLowerCase())] ?? 'daily';
   return categoriesCamp.firstWhere((c) => c.cle == cle);
+}
+
+/// Catégorie d'un créneau servi. Réveil matinal et Départ
+/// vont en Quotidien, quel que soit le type servi par le
+/// modèle, Prière pour le réveil et Activité pour le départ.
+/// Les créneaux déjà en base sont donc rangés comme la
+/// maquette, sans réécriture serveur.
+CategorieCamp categorieDeEntree(EntreeChronogramme e) {
+  final titre = _sansAccents(e.titre.trim().toLowerCase());
+  if (titre == 'reveil matinal' || titre == 'depart') {
+    return categoriesCamp.firstWhere((c) => c.cle == 'daily');
+  }
+  return categorieDeType(e.type);
 }
 
 /// Rôles d'intervenant, liste fermée de la maquette, la même
@@ -513,19 +530,77 @@ int _indiceJourSemaine(String iso) {
   return d.weekday % 7;
 }
 
-/// Vrai quand le créneau est en cours, horloge du téléphone.
-bool _estEnCours(EntreeChronogramme e) {
-  final debut = DateTime.tryParse('${e.jour} ${e.heureDebut}');
-  final fin = DateTime.tryParse('${e.jour} ${e.heureFin}');
-  if (debut == null || fin == null) return false;
-  final maintenant = DateTime.now();
-  return !maintenant.isBefore(debut) && maintenant.isBefore(fin);
+/// Heure du camp, ancrée Africa/Abidjan. Abidjan reste à
+/// UTC+0 toute l'année, sans heure d'été : l'heure du camp
+/// est l'heure UTC de l'instant, quel que soit le fuseau du
+/// téléphone. Le résultat est un DateTime UTC dont les
+/// champs donnent l'heure murale du camp, comparable aux
+/// jours et heures servis. Fonction pure, testable.
+DateTime heureCampAbidjan(DateTime instant) => instant.toUtc();
+
+DateTime? _instantCamp(String jour, String heure) {
+  if (!_jourValide(jour) || !_heureValide(heure)) return null;
+  final d = DateTime.parse(jour);
+  if (_isoJour(d) != jour) return null;
+  final h = int.parse(heure.substring(0, 2));
+  final m = int.parse(heure.substring(3, 5));
+  return DateTime.utc(d.year, d.month, d.day, h, m);
 }
+
+/// Repère du programme à un instant donné : le créneau en
+/// direct à Abidjan et le prochain créneau annoncé. Un
+/// créneau dont la fin n'est pas après le début est ignoré.
+class RepereCamp {
+  const RepereCamp({this.enDirect, this.prochain});
+  final EntreeChronogramme? enDirect;
+  final EntreeChronogramme? prochain;
+}
+
+/// Calcul pur du repère, sans horloge propre : l'instant est
+/// fourni, converti en heure d'Abidjan, puis comparé aux
+/// créneaux servis. En direct de l'heure de début incluse à
+/// l'heure de fin exclue. Prochain, le premier début après
+/// l'instant, le créneau en direct exclu.
+RepereCamp repereCamp(
+  List<EntreeChronogramme> entrees,
+  DateTime instant,
+) {
+  final maintenant = heureCampAbidjan(instant);
+  final valides = <(DateTime, DateTime, EntreeChronogramme)>[];
+  for (final e in entrees) {
+    final debut = _instantCamp(e.jour, e.heureDebut);
+    final fin = _instantCamp(e.jour, e.heureFin);
+    if (debut == null || fin == null || !fin.isAfter(debut)) continue;
+    valides.add((debut, fin, e));
+  }
+  valides.sort((a, b) {
+    final parDebut = a.$1.compareTo(b.$1);
+    return parDebut != 0 ? parDebut : a.$2.compareTo(b.$2);
+  });
+  EntreeChronogramme? enDirect;
+  EntreeChronogramme? prochain;
+  for (final (debut, fin, e) in valides) {
+    if (enDirect == null &&
+        !maintenant.isBefore(debut) &&
+        maintenant.isBefore(fin)) {
+      enDirect = e;
+    } else if (prochain == null && debut.isAfter(maintenant)) {
+      prochain = e;
+    }
+    if (enDirect != null && prochain != null) break;
+  }
+  return RepereCamp(enDirect: enDirect, prochain: prochain);
+}
+
+/// Vrai quand le créneau est en direct à Abidjan, à
+/// l'instant fourni, maintenant par défaut.
+bool estEnDirectCamp(EntreeChronogramme e, [DateTime? instant]) =>
+    repereCamp([e], instant ?? DateTime.now()).enDirect != null;
 
 bool _estAujourdhui(String iso) {
   final d = DateTime.tryParse(iso);
   if (d == null) return false;
-  final maintenant = DateTime.now();
+  final maintenant = heureCampAbidjan(DateTime.now());
   return d.year == maintenant.year &&
       d.month == maintenant.month &&
       d.day == maintenant.day;
@@ -576,6 +651,7 @@ class TableauChronogramme extends StatefulWidget {
     this.surCreerIntervenant,
     this.surModifierIntervenant,
     this.surSupprimerIntervenant,
+    this.instantRepere,
   });
   final List<EntreeChronogramme> entrees;
 
@@ -613,6 +689,11 @@ class TableauChronogramme extends StatefulWidget {
   final Future<bool> Function(IntervenantCamp)? surModifierIntervenant;
   final Future<bool> Function(IntervenantCamp)? surSupprimerIntervenant;
 
+  /// Instant du repère En direct, fourni en test. Sans lui,
+  /// l'horloge réelle, convertie en heure d'Abidjan, et un
+  /// rafraîchissement chaque minute.
+  final DateTime? instantRepere;
+
   @override
   State<TableauChronogramme> createState() => _TableauChronogrammeState();
 }
@@ -638,6 +719,26 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
   String? _intervenantId;
   String? _jourChoisi;
 
+  /// Rafraîchit le repère En direct chaque minute, horloge
+  /// réelle seulement. Avec un instant fourni, aucun minuteur.
+  Timer? _minuteurRepere;
+
+  RepereCamp get _repere =>
+      repereCamp(widget.entrees, widget.instantRepere ?? DateTime.now());
+
+  bool _estEnDirect(EntreeChronogramme e, {bool fusion = false}) {
+    if (estEnDirectCamp(e, widget.instantRepere ?? DateTime.now())) {
+      return true;
+    }
+    // REPAS fusionné 12H15-14H00 : la suite 12H30 en direct
+    // marque aussi la cellule fusionnée affichée.
+    final direct = _repere.enDirect;
+    return fusion &&
+        direct != null &&
+        direct.jour == e.jour &&
+        direct.heureDebut == '12:30';
+  }
+
   /// Intervenants du camp, reçus du serveur : aucun nom de
   /// démonstration de la maquette n'est recopié, la liste
   /// vient des données réelles du camp.
@@ -659,6 +760,17 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
     super.initState();
     _intervenants = [...widget.intervenants];
     _assignations = _assignationsDepuisEntrees(widget.entrees);
+    if (widget.instantRepere == null) {
+      _minuteurRepere = Timer.periodic(const Duration(minutes: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _minuteurRepere?.cancel();
+    super.dispose();
   }
 
   /// Le serveur fait foi : quand le programme est rechargé,
@@ -770,7 +882,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
 
   /// Catégorie et intervenant se combinent avec un ET.
   bool _correspondFiltre(EntreeChronogramme e) {
-    if (_categorie != null && categorieDeType(e.type).cle != _categorie) {
+    if (_categorie != null && categorieDeEntree(e).cle != _categorie) {
       return false;
     }
     if (_intervenantId != null &&
@@ -789,14 +901,15 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
     if (_jourChoisi != null && colonnes.contains(_jourChoisi)) {
       return _jourChoisi!;
     }
-    final aujourdhui = DateTime.now().toIso8601String().substring(0, 10);
+    final aujourdhui = _isoJour(heureCampAbidjan(DateTime.now()));
     if (colonnes.contains(aujourdhui)) return aujourdhui;
     return colonnes.first;
   }
 
   List<({EntreeChronogramme entree, (String, String) plage, bool fusion})>
-  _entreesDuJour(String jour) {
-    final lignes = <({EntreeChronogramme entree, (String, String) plage, bool fusion})>[];
+      _entreesDuJour(String jour) {
+    final lignes =
+        <({EntreeChronogramme entree, (String, String) plage, bool fusion})>[];
     for (final plage in _plages) {
       if (_estSuiteFusion(jour, plage)) continue;
       for (final e in _entreesCellule(jour, plage)) {
@@ -820,37 +933,107 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
     }
     final colonnes = _colonnes;
     final jourActif = _jourActif;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+    // Fond clair du programme, blanc pur #FFFFFF. Le fond
+    // sombre violet de la maquette est gardé en mode sombre.
+    return ColoredBox(
+      color: CouleursTheme.estSombre(context)
+          ? CouleursCamp.fondSombre
+          : CouleursCamp.fondClair,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (_repere.enDirect != null || _repere.prochain != null) ...[
+              _bandeauRepere(context),
+              const SizedBox(height: 12),
+            ],
+            _filtres(context),
+            const SizedBox(height: 12),
+            SegmentedButton<bool>(
+              segments: [
+                ButtonSegment<bool>(
+                  value: false,
+                  icon: const Icon(Icons.calendar_view_day_outlined, size: 18),
+                  label: Text(tr('Jour')),
+                ),
+                ButtonSegment<bool>(
+                  value: true,
+                  icon: const Icon(Icons.table_chart_outlined, size: 18),
+                  label: Text(tr('Semaine')),
+                ),
+              ],
+              selected: {_vueTableau},
+              onSelectionChanged: (choix) =>
+                  setState(() => _vueTableau = choix.first),
+            ),
+            const SizedBox(height: 12),
+            if (_vueTableau)
+              _tableau(context, colonnes)
+            else
+              _vueJour(context, colonnes, jourActif),
+            const SizedBox(height: 16),
+            _panneauIntervenants(context),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Bandeau repère, maquette : bordure or, pastille
+  /// En direct, créneau en cours à Abidjan, prochain créneau
+  /// annoncé dessous. Sans créneau en cours, seul le prochain
+  /// est annoncé. Palette violet et or du programme gardée.
+  Widget _bandeauRepere(BuildContext context) {
+    final repere = _repere;
+    final enDirect = repere.enDirect;
+    final prochain = repere.prochain;
+    return Container(
+      key: const ValueKey('repereCamp'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: CouleursCamp.royal,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: CouleursCamp.or, width: 2),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _filtres(context),
-          const SizedBox(height: 12),
-          SegmentedButton<bool>(
-            segments: [
-              ButtonSegment<bool>(
-                value: true,
-                icon: const Icon(Icons.table_chart_outlined, size: 18),
-                label: Text(tr('Tableau')),
-              ),
-              ButtonSegment<bool>(
-                value: false,
-                icon: const Icon(Icons.calendar_view_day_outlined, size: 18),
-                label: Text(tr('Jour')),
-              ),
-            ],
-            selected: {_vueTableau},
-            onSelectionChanged: (choix) =>
-                setState(() => _vueTableau = choix.first),
+          if (enDirect != null) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _pastilleEnDirect(),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '${enDirect.titre.toUpperCase()} · '
+                    '${etiquettePlage(enDirect.heureDebut, enDirect.heureFin)}',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+          ],
+          Text(
+            prochain == null
+                ? tr('Aucun prochain créneau.')
+                : '${tr('Prochain créneau')} : '
+                    '${prochain.titre.toUpperCase()} · '
+                    '${etiquettePlage(prochain.heureDebut, prochain.heureFin)}',
+            key: const ValueKey('prochainCreneauCamp'),
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: CouleursCamp.ambre,
+            ),
           ),
-          const SizedBox(height: 12),
-          if (_vueTableau)
-            _tableau(context, colonnes)
-          else
-            _vueJour(context, colonnes, jourActif),
-          const SizedBox(height: 16),
-          _panneauIntervenants(context),
         ],
       ),
     );
@@ -868,7 +1051,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
               _puceCategorie(context, tr('Toutes les catégories'), null),
               for (final c in categoriesCamp) ...[
                 const SizedBox(width: 6),
-                _puceCategorie(context, c.libelle, c.cle),
+                _puceCategorie(context, tr(c.libelle), c.cle),
               ],
             ],
           ),
@@ -1164,7 +1347,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
   ) {
     final cat = entrees.isEmpty
         ? categorieDeType('')
-        : categorieDeType(entrees.first.type);
+        : categorieDeEntree(entrees.first);
     return InkWell(
       onTap: _gestion && entrees.isNotEmpty
           ? () => _ouvrirCellule(
@@ -1292,50 +1475,41 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
     EntreeChronogramme e, {
     bool fusion = false,
   }) {
-    final cat = categorieDeType(e.type);
-    final enCours = _estEnCours(e);
+    final cat = categorieDeEntree(e);
+    final enDirect = _estEnDirect(e, fusion: fusion);
     final intervenants = _intervenantsAssignes(e);
-    final or = enCours
-        ? const BorderSide(color: CouleursCamp.or, width: 2)
-        : BorderSide.none;
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
       decoration: BoxDecoration(
         color: cat.fond(context),
-        border: Border(
-          left: BorderSide(color: cat.bordure(context), width: 4),
-          right: or,
-          top: or,
-          bottom: or,
-        ),
+        // En direct, bordure or sur les quatre côtés.
+        // Sinon, bordure gauche d'accent couleur catégorie.
+        border: enDirect
+            ? Border.all(color: CouleursCamp.or, width: 2)
+            : Border(
+                left: BorderSide(color: cat.bordure(context), width: 4),
+              ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text(
-                  e.titre.toUpperCase(),
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: CouleursTheme.estSombre(context)
-                        ? Colors.white
-                        : CouleursCamp.aubergine,
-                  ),
-                ),
-              ),
-              if (enCours) ...[
-                const SizedBox(width: 4),
-                _pastilleEnCours(),
-              ],
-            ],
+          Text(
+            e.titre.toUpperCase(),
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: CouleursTheme.estSombre(context)
+                  ? Colors.white
+                  : CouleursCamp.aubergine,
+            ),
           ),
+          if (enDirect) ...[
+            const SizedBox(height: 4),
+            _pastilleEnDirect(),
+          ],
           if (fusion) ...[
             const SizedBox(height: 2),
             Text(
@@ -1388,19 +1562,38 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
     );
   }
 
-  Widget _pastilleEnCours() {
+  /// Pastille En direct, or sur violet gardé, point plein.
+  Widget _pastilleEnDirect() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
-        color: CouleursCamp.royal,
-        borderRadius: BorderRadius.circular(8),
+        color: CouleursCamp.or,
+        borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(
-        tr('En cours'),
-        style: const TextStyle(
-          fontSize: 9,
-          fontWeight: FontWeight.w800,
-          color: CouleursCamp.ambre,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: const BoxDecoration(
+              color: CouleursCamp.aubergine,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            tr('En direct'),
+            style: const TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.w800,
+              color: CouleursCamp.aubergine,
+            ),
+          ),
+        ],
         ),
       ),
     );
@@ -1414,7 +1607,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
-        cat.libelle,
+        tr(cat.libelle),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
@@ -1528,8 +1721,8 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
     ({EntreeChronogramme entree, (String, String) plage, bool fusion}) ligne,
   ) {
     final e = ligne.entree;
-    final cat = categorieDeType(e.type);
-    final enCours = _estEnCours(e);
+    final cat = categorieDeEntree(e);
+    final enDirect = _estEnDirect(e, fusion: ligne.fusion);
     final intervenants = _intervenantsAssignes(e);
     final etiquette =
         ligne.fusion ? '12H15-14H00' : etiquettePlage(ligne.plage.$1, ligne.plage.$2);
@@ -1549,9 +1742,11 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
         borderRadius: BorderRadius.circular(12),
         child: Container(
           decoration: BoxDecoration(
-            border: Border(
-              left: BorderSide(color: cat.bordure(context), width: 4),
-            ),
+            border: enDirect
+                ? Border.all(color: CouleursCamp.or, width: 2)
+                : Border(
+                    left: BorderSide(color: cat.bordure(context), width: 4),
+                  ),
             borderRadius: BorderRadius.circular(12),
           ),
           padding: const EdgeInsets.all(12),
@@ -1579,7 +1774,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
                           ),
                         ),
                         _pastilleCategorie(context, cat),
-                        if (enCours) _pastilleEnCours(),
+                        if (enDirect) _pastilleEnDirect(),
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -1829,7 +2024,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
     );
     var categorie =
         categorieInitiale ??
-        (entree == null ? 'teaching' : categorieDeType(entree.type).cle);
+        (entree == null ? 'teaching' : categorieDeEntree(entree).cle);
     final coches = {
       ...(cochesInitiales ??
           (entree == null

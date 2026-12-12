@@ -15,6 +15,8 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../app_models.dart';
+import 'etat_vide.dart';
+import 'etats_ux.dart';
 import 'modeles_librairie.dart';
 import 'palette.dart';
 import 'service_librairie.dart';
@@ -61,6 +63,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
   }
 
   Future<void> _charger() async {
+    if (mounted) setState(() => _charge = false);
     await _service.charger();
     if (mounted) setState(() => _charge = true);
   }
@@ -831,12 +834,20 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                                 : CouleursTheme.encre(context))),
                   ),
                   if (_requete.isNotEmpty)
-                    InkWell(
-                      key: const ValueKey('effacerRecherche'),
-                      customBorder: const CircleBorder(),
-                      onTap: () => setState(() => _requete = ''),
-                      child: Icon(LucideIcons.x,
-                          size: 18, color: _grisTexte(context)),
+                    Semantics(
+                      button: true,
+                      label: tr('Effacer la recherche'),
+                      child: InkWell(
+                        key: const ValueKey('effacerRecherche'),
+                        customBorder: const CircleBorder(),
+                        onTap: () => setState(() => _requete = ''),
+                        child: SizedBox(
+                          width: 48,
+                          height: 48,
+                          child: Icon(LucideIcons.x,
+                              size: 18, color: _grisTexte(context)),
+                        ),
+                      ),
                     ),
                 ]),
               ),
@@ -858,34 +869,26 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
         ),
         if (!_charge)
           const Padding(
-            padding: EdgeInsets.symmetric(vertical: 48),
-            child: Center(child: CircularProgressIndicator()),
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: EtatChargement(),
           )
         else if (_service.livres.isEmpty)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
-            decoration: BoxDecoration(
-                color: CouleursTheme.carte(context),
-                borderRadius: BorderRadius.circular(16)),
-            child: Column(children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                    color: _grisFond(context),
-                    borderRadius: BorderRadius.circular(12)),
-                child: Icon(Icons.book_outlined, color: _grisTexte(context)),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                  _service.aEchoue
-                      ? tr('Catalogue indisponible hors ligne.')
-                      : tr('Le catalogue est vide. La structure ajoute les ouvrages depuis son espace.'),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: _grisTexte(context))),
-            ]),
-          )
+          _service.aEchoue
+              ? EtatErreur(
+                  message: tr(
+                      'Le catalogue ne peut pas être chargé. Vérifiez votre connexion, puis réessayez.'),
+                  onReessayer: _charger,
+                )
+              : EtatVide(
+                  icone: Icon(
+                    Icons.book_outlined,
+                    color: CouleursTheme.orIcone(context),
+                  ),
+                  texte: tr(
+                      'Le catalogue est vide. La structure ajoute les ouvrages depuis son espace.'),
+                  actionLabel: tr('Actualiser'),
+                  onAction: _charger,
+                )
         else if (visibles.isEmpty)
           Container(
             width: double.infinity,
@@ -917,6 +920,8 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                         _requete = '';
                         _filtre = FiltreLibrairie.tous;
                       }),
+                  style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48)),
                   child: Text(tr('Afficher tout le catalogue'))),
             ]),
           )

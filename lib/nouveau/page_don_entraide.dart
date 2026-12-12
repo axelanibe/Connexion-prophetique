@@ -14,6 +14,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../api.dart';
 import '../i18n.dart';
 import '../print_doc.dart';
+import 'etats_ux.dart';
 import 'grille.dart';
 import 'page_verification_paiement.dart';
 import 'paiement_carte.dart'
@@ -257,7 +258,25 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
         _occupe = false;
         _descriptionAide.clear();
       });
-      _dire(tr('Demande envoyée à la structure. Elle reste privée.'));
+      // Accusé immédiat, lot 9, délai annoncé et suivi.
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(tr('Demande reçue')),
+          content: Text(
+            tr('Votre demande est bien reçue et reste privée. La structure la traite en général sous 7 jours. Vous suivez son avancement ici, dans Mes demandes d’aide.'),
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(48, 48),
+              ),
+              child: Text(tr('Compris')),
+            ),
+          ],
+        ),
+      );
       await _charger();
     } catch (_) {
       if (mounted) {
@@ -370,7 +389,7 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
         ),
         const SizedBox(height: 10),
         if (!_charge)
-          const Center(child: CircularProgressIndicator())
+          const EtatChargement(lignes: 2)
         else if (_erreur)
           _Erreur(reessayer: _charger)
         else if (_collectes.isEmpty)
@@ -476,7 +495,7 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
         ),
         const SizedBox(height: 12),
         if (!_charge)
-          const Center(child: CircularProgressIndicator())
+          const EtatChargement(lignes: 2)
         else if (_objectif == null)
           _Vide(tr('Aucun objectif de don pour le moment.'))
         else
@@ -559,7 +578,7 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
         _TitreSection(tr('Mes dons')),
         const SizedBox(height: Grille.titreContenu),
         if (!_charge)
-          const Center(child: CircularProgressIndicator())
+          const EtatChargement(lignes: 2)
         else if (_erreur)
           _Erreur(reessayer: _charger)
         else if (_dons.isEmpty)
@@ -577,7 +596,7 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
         _TitreSection(tr('Mes demandes d’aide')),
         const SizedBox(height: Grille.titreContenu),
         if (!_charge)
-          const Center(child: CircularProgressIndicator())
+          const EtatChargement(lignes: 2)
         else if (_erreur)
           _Erreur(reessayer: _charger)
         else if (_demandes.isEmpty)
@@ -895,20 +914,103 @@ class _LigneDemande extends StatelessWidget {
   final Map<String, dynamic> demande;
   final String date;
 
+  /// Étape du suivi, lot 9. Statuts serveur reçue, en cours,
+  /// terminée, refusée. Affichage Reçue, En cours, Traitée.
+  int get _etape {
+    switch ((demande['statut'] ?? '').toString()) {
+      case 'en cours':
+        return 1;
+      case 'terminée':
+      case 'refusée':
+        return 2;
+      default:
+        return 0;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final reponse = (demande['reponse'] ?? '').toString();
+    final refusee = (demande['statut'] ?? '').toString() == 'refusée';
+    final etapes = [
+      tr('Reçue'),
+      tr('En cours'),
+      refusee ? tr('Refusée') : tr('Traitée'),
+    ];
     return Card(
       color: CouleursTheme.carte(context),
       margin: const EdgeInsets.only(bottom: Grille.tuile),
-      child: ListTile(
-        title: Text(tr((demande['motif'] ?? '').toString())),
-        subtitle: Text(
-          [
-            tr((demande['statut'] ?? '').toString()),
-            if (date.isNotEmpty) date,
-            if (reponse.isNotEmpty) '${tr('Réponse :')} $reponse',
-          ].join(' · '),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              tr((demande['motif'] ?? '').toString()),
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: CouleursTheme.encre(context),
+              ),
+            ),
+            if (date.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(
+                date,
+                style: TextStyle(color: CouleursTheme.doux(context)),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Semantics(
+              label: '${tr('Avancement de la demande')} ${etapes[_etape]}',
+              child: Row(
+                children: [
+                  for (var i = 0; i < etapes.length; i++) ...[
+                    if (i > 0)
+                      Expanded(
+                        child: Container(
+                          height: 3,
+                          color: i <= _etape
+                              ? PaletteNouvelle.or
+                              : CouleursTheme.ligne(context),
+                        ),
+                      ),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          i <= _etape
+                              ? Icons.check_circle
+                              : Icons.radio_button_unchecked,
+                          size: 20,
+                          color: i <= _etape
+                              ? CouleursTheme.orIcone(context)
+                              : CouleursTheme.doux(context),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          etapes[i],
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: i == _etape
+                                ? FontWeight.w800
+                                : FontWeight.w400,
+                            color: CouleursTheme.encre(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (reponse.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                '${tr('Réponse :')} $reponse',
+                style: TextStyle(color: CouleursTheme.encre(context)),
+              ),
+            ],
+          ],
         ),
       ),
     );

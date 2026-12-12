@@ -167,6 +167,7 @@ class PageAccueil extends StatelessWidget {
     this.onModifierCamp,
     this.activites = const [],
     this.bandeStories,
+    this.premiersPas,
   });
 
   /// Ouvre la recherche globale existante.
@@ -227,6 +228,9 @@ class PageAccueil extends StatelessWidget {
   /// bande charge seule depuis l'API sinon.
   final Widget? bandeStories;
 
+  /// Checklist Premiers pas, lot 9, injectée par la racine.
+  final Widget? premiersPas;
+
   @override
   Widget build(BuildContext context) {
     final verset = versetPriere;
@@ -255,6 +259,10 @@ class PageAccueil extends StatelessWidget {
           ),
           const SizedBox(height: Grille.tuile),
           bandeStories ?? const StoriesStrip(),
+          if (premiersPas != null) ...[
+            const SizedBox(height: Grille.section),
+            premiersPas!,
+          ],
           if (verset != null) ...[
             _CartePriere(
               verset: verset,
@@ -404,7 +412,7 @@ class _BarreRecherche extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                      color: CouleursTheme.doux(context), fontSize: 14)),
+                      color: CouleursTheme.encreSecondaire(context), fontSize: 14)),
             ),
           ]),
         ),
@@ -518,7 +526,7 @@ class _CartePriere extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
-                    color: PaletteNouvelle.or.withValues(alpha: 0.18),
+                    color: CouleursTheme.pastille(context),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
@@ -557,7 +565,7 @@ class _CartePriere extends StatelessWidget {
               ],
             ),
           ),
-          Container(height: 1, color: PaletteNouvelle.or.withValues(alpha: 0.35)),
+          Container(height: 1, color: CouleursTheme.ligne(context)),
           Container(
             // En sombre, le bas suit la carte, sinon il tire
             // sur le brun ; en clair, la crème est gardée.

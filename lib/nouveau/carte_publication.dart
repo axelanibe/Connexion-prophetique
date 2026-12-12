@@ -436,6 +436,10 @@ class _PhotoPublication extends StatelessWidget {
           errorBuilder: (c, e, s) => const SizedBox.shrink());
     } else if (photo.startsWith('http')) {
       image = Image.network(photo,
+          cacheWidth: (MediaQuery.sizeOf(context).width *
+                  MediaQuery.devicePixelRatioOf(context))
+              .round()
+              .clamp(1, 1080),
           fit: BoxFit.cover,
           errorBuilder: (c, e, s) => const SizedBox.shrink());
     } else {

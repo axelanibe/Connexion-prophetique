@@ -175,6 +175,10 @@ class AfficheActivite extends StatelessWidget {
         child: Image.network(
           imageUrl,
           width: double.infinity,
+          cacheWidth: (MediaQuery.sizeOf(context).width *
+                  MediaQuery.devicePixelRatioOf(context))
+              .round()
+              .clamp(1, 1080),
           fit: BoxFit.contain,
           errorBuilder: (_, __, ___) => const SizedBox.shrink(),
         ),
@@ -440,7 +444,7 @@ class _CompteAReboursState extends State<_CompteARebours> {
       decoration: BoxDecoration(
         color: CouleursTheme.fondDoux(context),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: PaletteNouvelle.or.withValues(alpha: 0.3)),
+        border: Border.all(color: CouleursTheme.ligne(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

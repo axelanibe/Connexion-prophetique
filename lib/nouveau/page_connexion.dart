@@ -17,6 +17,8 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'carte_publication.dart';
+import 'etat_vide.dart';
+import 'etats_ux.dart';
 import 'modeles_connexion.dart';
 import 'page_decouvrir.dart';
 import 'page_detail_connexion.dart';
@@ -165,7 +167,7 @@ class _PageConnexionState extends State<PageConnexion> {
         // Le fil déjà affiché reste en place, l'écran d'erreur
         // ne sort que quand il n'y a vraiment rien à montrer.
         if (!contenuDejaLa) {
-          _erreur = tr('Le fil ne peut pas être chargé pour le moment.');
+          _erreur = messageErreurHumain(e);
         }
       });
     }
@@ -651,11 +653,17 @@ class _PageConnexionState extends State<PageConnexion> {
             ),
             Expanded(
               child: _chargement
-                  ? const Center(
-                      child: CircularProgressIndicator(
-                          color: PaletteNouvelle.bleuNuit))
+                  ? const SingleChildScrollView(
+                      padding: EdgeInsets.all(16),
+                      child: EtatChargement(),
+                    )
                   : _erreur != null
-                      ? _EtatErreur(message: _erreur!, onReessayer: _charger)
+                      ? Center(
+                          child: EtatErreur(
+                            message: _erreur!,
+                            onReessayer: _charger,
+                          ),
+                        )
                       : ListView(
                           padding: EdgeInsets.fromLTRB(12, 12, 12, 24 + MediaQuery.paddingOf(context).bottom),
                           children: [
@@ -685,11 +693,15 @@ class _PageConnexionState extends State<PageConnexion> {
                                 filtre: _filtre, onChoisir: _changerFiltre),
                             const SizedBox(height: 12),
                             if (_publications.isEmpty && _epinglees.isEmpty)
-                              Padding(
-                                padding: EdgeInsets.symmetric(vertical: 32),
-                                child: Center(
-                                    child: Text(
-                                        tr('Aucune publication pour le moment.'))),
+                              EtatVide(
+                                icone: Icon(
+                                  LucideIcons.messageCircle,
+                                  color: CouleursTheme.orIcone(context),
+                                ),
+                                texte:
+                                    tr('Aucune publication pour le moment.'),
+                                actionLabel: tr('Actualiser'),
+                                onAction: _charger,
                               ),
                             for (final p in _epinglees) ...[
                               CartePublicationConnexion(publication: p),
@@ -1084,34 +1096,6 @@ class _Filtres extends StatelessWidget {
             onSelected: (_) => onChoisir(f),
           ),
       ],
-    );
-  }
-}
-
-class _EtatErreur extends StatelessWidget {
-  const _EtatErreur({required this.message, required this.onReessayer});
-  final String message;
-  final VoidCallback onReessayer;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(message, textAlign: TextAlign.center),
-            const SizedBox(height: 12),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                  backgroundColor: PaletteNouvelle.bleuNuit),
-              onPressed: onReessayer,
-              child: Text(tr('Réessayer')),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

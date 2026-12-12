@@ -7,6 +7,16 @@
 // prière privée quitte le téléphone, par la route existante
 // POST /prieres, qui envoie l'e-mail sans rien conserver.
 //
+// Lot 4, 11 déc. 2026 nuit, maquette validée : six sujets
+// écrits en plus, Inscription au camp, Offrir un camp, Mot
+// de passe oublié, Changer d'établissement, Reçus et
+// paiements, Bible hors ligne. Réponses exactes, prix connus
+// seulement, carte 1 000 FCFA, camp 15 000 FCFA en six
+// échéances de 2 500 FCFA, cotisation 1 000 FCFA par mois.
+// Question inconnue : réponse honnête, avec Parler à la
+// structure et Sujets fréquents. Aucune IA, aucune réponse
+// inventée, actions vers les écrans existants seulement.
+//
 // Chatbox intelligent, options A et B, 3 déc. 2026 : règles
 // et mots-clés améliorés, en français et en anglais, fautes
 // de frappe tolérées, score par sujet au lieu du premier qui
@@ -37,15 +47,31 @@ String versetPriereAssistant() => isEn
 class SujetAssistant {
   const SujetAssistant({
     required this.id,
-    required this.titre,
+    required String titre,
     required this.icone,
-    required this.reponse,
+    required String reponse,
     this.motsCles = const [],
-  });
+    this.expressions = const [],
+  })  : _titre = titre,
+        _reponse = reponse;
   final String id;
-  final String titre;
+  final String _titre;
   final IconData icone;
-  final String reponse;
+  final String _reponse;
+
+  /// Titre et réponse traduits à la lecture, lot 4 : la liste
+  /// des sujets est figée une fois, la langue peut basculer
+  /// ensuite, le français restant ne doit pas survivre.
+  String get titre => tr(_titre);
+  String get reponse => id == 'priere'
+      ? '${tr(_reponse)}\n\n${versetPriereAssistant()}'
+      : tr(_reponse);
+
+  /// Expressions de plusieurs mots, normalisées comme les
+  /// mots-clés : tous leurs mots présents dans la question
+  /// valent 4 points. Elles départagent les sujets voisins,
+  /// par exemple inscription au camp contre camp seul.
+  final List<String> expressions;
 
   /// Mots-clés au singulier, sans accents, en français et en
   /// anglais : la question est normalisée pareil avant la
@@ -61,11 +87,10 @@ class SujetAssistant {
 final sujetsFrequentsAssistant = <SujetAssistant>[
   SujetAssistant(
     id: 'carte',
-    titre: tr('Carte de membre'),
+    titre: 'Carte de membre',
     icone: LucideIcons.idCard,
-    reponse:
-        tr('La carte de membre coûte 1 000 FCFA, par Wave. Elle s’affiche '
-        'une fois ton paiement validé par la structure.'),
+    reponse: 'La carte de membre coûte 1 000 FCFA, par Wave. Elle s’affiche '
+        'une fois ton paiement validé par la structure.',
     motsCles: [
       'carte', 'membre', 'matricule', 'payer', 'paiement', 'wave',
       'card', 'member', 'membership', 'pay', 'payment',
@@ -73,22 +98,21 @@ final sujetsFrequentsAssistant = <SujetAssistant>[
   ),
   SujetAssistant(
     id: 'camp',
-    titre: tr('Camp National Kairos'),
+    titre: 'Camp National Kairos',
     icone: LucideIcons.tent,
-    reponse:
-        tr('À l’inscription au Camp National Kairos, ton badge est créé '
+    reponse: 'À l’inscription au Camp National Kairos, ton badge est créé '
         'automatiquement, avec ton nom, ta photo si elle est renseignée, '
-        'ton matricule et un QR d’accès. Les dates et le lieu du camp '
-        'sont à confirmer.'),
+        'ton matricule et un QR d’accès. Le camp coûte 15 000 FCFA, '
+        'payable en six échéances de 2 500 FCFA. Les dates et le lieu du '
+        'camp sont à confirmer.',
     motsCles: ['camp', 'kairos', 'badge'],
   ),
   SujetAssistant(
     id: 'cotisations',
-    titre: tr('Cotisations'),
+    titre: 'Cotisations',
     icone: LucideIcons.heart,
-    reponse:
-        tr('La cotisation du mois est de 1 000 FCFA. Elle est marquée par '
-        'scan QR, sans demande préalable.'),
+    reponse: 'La cotisation du mois est de 1 000 FCFA. Elle est marquée par '
+        'scan QR, sans demande préalable.',
     motsCles: [
       'cotisation', 'donner', 'payer', 'paiement', 'regler', 'mensuel',
       'mensuelle', 'contribution', 'donation', 'pay', 'payment', 'dues',
@@ -97,20 +121,18 @@ final sujetsFrequentsAssistant = <SujetAssistant>[
   ),
   SujetAssistant(
     id: 'priere',
-    titre: tr('Demande de prière privée'),
+    titre: 'Demande de prière privée',
     icone: LucideIcons.hand,
-    reponse: tr('Ton sujet de prière reste privé, il est transmis à la structure '
-            'par e-mail, sans affichage public. Écris-le ci-dessous.') +
-        '\n\n${versetPriereAssistant()}',
+    reponse: 'Ton sujet de prière reste privé, il est transmis à la structure '
+        'par e-mail, sans affichage public. Écris-le ci-dessous.',
     motsCles: ['priere', 'prier', 'intercession', 'prayer', 'pray'],
   ),
   SujetAssistant(
     id: 'programmes',
-    titre: tr('Programmes et activités'),
+    titre: 'Programmes et activités',
     icone: LucideIcons.calendarCheck,
-    reponse:
-        tr('Les activités à venir, camps et retraites en cours, sont sur '
-        'l’accueil, dans Activités à venir.'),
+    reponse: 'Les activités à venir, camps et retraites en cours, sont sur '
+        'l’accueil, dans Activités à venir.',
     motsCles: [
       'programme', 'activite', 'culte', 'horaire', 'evenement', 'retraite',
       'program', 'activity', 'worship', 'schedule', 'event', 'retreat',
@@ -118,14 +140,101 @@ final sujetsFrequentsAssistant = <SujetAssistant>[
   ),
   SujetAssistant(
     id: 'structure',
-    titre: tr('Parler à la structure'),
+    titre: 'Parler à la structure',
     icone: LucideIcons.messageCircle,
-    reponse:
-        tr('Pour parler à la structure, écris dans la Messagerie : la '
-        'discussion de la structure est en haut de la liste.'),
+    reponse: 'Pour parler à la structure, écris dans la Messagerie : la '
+        'discussion de la structure est en haut de la liste.',
     motsCles: [
       'structure', 'contact', 'pasteur', 'parler', 'secretariat', 'aide',
       'bureau', 'pastor', 'talk', 'speak', 'help', 'office',
+    ],
+  ),
+  // Six sujets du lot 4, 11 déc. 2026 nuit, réponses écrites
+  // exactes, prix connus seulement.
+  SujetAssistant(
+    id: 'inscription-camp',
+    titre: 'Inscription au camp',
+    icone: LucideIcons.clipboardList,
+    reponse: 'Pour t’inscrire au camp, ouvre Camps, choisis le camp, puis '
+        'touche S’inscrire. Le camp coûte 15 000 FCFA, payable en six '
+        'échéances de 2 500 FCFA. Ton badge est créé automatiquement à '
+        'l’inscription.',
+    motsCles: ['inscription', 'inscrire', 'register', 'registration', 'signup'],
+    expressions: [
+      'inscription camp', 'inscrire camp', 'register camp',
+      'camp registration', 'sign up camp', 'join camp',
+    ],
+  ),
+  SujetAssistant(
+    id: 'offrir-camp',
+    titre: 'Offrir un camp',
+    icone: LucideIcons.gift,
+    reponse: 'Pour offrir un camp, ouvre Camps, choisis le camp, puis touche '
+        'Offrir ce camp. Tu inscris la personne bénéficiaire avec son nom '
+        'et son numéro ou son e-mail. Chaque personne coûte 15 000 FCFA, '
+        'payable en six échéances de 2 500 FCFA.',
+    motsCles: ['offrir', 'gift', 'beneficiaire', 'beneficiary'],
+    expressions: [
+      'offrir camp', 'gift camp', 'offrir inscription',
+      'gift registration', 'payer camp autre', 'pay camp someone',
+    ],
+  ),
+  SujetAssistant(
+    id: 'mot-de-passe-oublie',
+    titre: 'Mot de passe oublié',
+    icone: LucideIcons.keyRound,
+    reponse: 'Sur l’écran de connexion, touche Mot de passe oublié ?. '
+        'Saisis l’e-mail de ton compte, puis le code à 6 chiffres reçu '
+        'par e-mail et ton nouveau mot de passe. Sans e-mail sur ton '
+        'compte, parle à la structure.',
+    motsCles: [
+      'passe', 'password', 'oublie', 'forgot', 'reinitialiser', 'reset',
+    ],
+    expressions: [
+      'mot passe', 'passe oublie', 'forgot password', 'password reset',
+      'reset password',
+    ],
+  ),
+  SujetAssistant(
+    id: 'changer-etablissement',
+    titre: 'Changer d’établissement',
+    icone: LucideIcons.building2,
+    reponse: 'Pour changer d’établissement, ouvre Mon profil, modifie le '
+        'champ Établissement, puis enregistre. Le nouvel établissement '
+        's’affiche ensuite sur ta carte de membre.',
+    motsCles: ['etablissement', 'establishment'],
+    expressions: [
+      'changer etablissement', 'change establishment',
+      'nouvel etablissement', 'new establishment',
+    ],
+  ),
+  SujetAssistant(
+    id: 'recus-paiements',
+    titre: 'Reçus et paiements',
+    icone: LucideIcons.receipt,
+    reponse: 'Tes reçus et paiements sont dans Mes paiements. Chaque '
+        'paiement confirmé y a sa facture à télécharger. Un paiement en '
+        'attente n’a pas encore de facture.',
+    motsCles: [
+      'recu', 'facture', 'invoice', 'receipt', 'paiement', 'payment',
+    ],
+    expressions: [
+      'recu paiement', 'payment receipt', 'mes paiement', 'my payment',
+      'historique paiement', 'payment history', 'facture paiement',
+    ],
+  ),
+  SujetAssistant(
+    id: 'bible-hors-ligne',
+    titre: 'Bible hors ligne',
+    icone: LucideIcons.bookOpen,
+    reponse: 'La Bible est embarquée dans l’application, Louis Segond 1910 '
+        'en français et King James en anglais. Tu peux la lire sans '
+        'connexion. L’audio d’un chapitre se télécharge depuis la vue '
+        'lecture, avec le bouton Télécharger.',
+    motsCles: ['offline', 'telecharger', 'download'],
+    expressions: [
+      'hors ligne', 'offline bible', 'bible offline', 'telecharger bible',
+      'download bible', 'lire sans connexion', 'read offline',
     ],
   ),
 ];
@@ -138,6 +247,7 @@ class MessageAssistant {
     required this.creeLe,
     this.persistant = true,
     this.action,
+    this.actions = const [],
   });
   final String texte;
   final bool estUtilisateur;
@@ -151,6 +261,13 @@ class MessageAssistant {
   /// Action proposée sous ce message, jamais persistée :
   /// elle n'entre ni dans le JSON ni dans l'historique.
   final ActionAssistant? action;
+
+  /// Actions supplémentaires, lot 4 : la réponse inconnue
+  /// propose Parler à la structure et Sujets fréquents.
+  final List<ActionAssistant> actions;
+
+  List<ActionAssistant> get toutesActions =>
+      [if (action != null) action!, ...actions];
 
   Map<String, dynamic> toJson() => {
         'texte': texte,
@@ -222,7 +339,7 @@ List<MessageAssistant> decoderHistoriqueAssistant(String brut) {
 /// Réponse de repli, quand aucune réponse écrite ne couvre la
 /// question : on ne répond jamais au hasard, on renvoie vers
 /// les sujets ou vers la Messagerie.
-final reponseRepliAssistant =
+String get reponseRepliAssistant =>
     tr('Je n’ai pas de réponse écrite pour cette question. Essaie un sujet '
     'fréquent, ou écris à la structure dans la Messagerie.');
 
@@ -327,6 +444,12 @@ List<ScoreSujet> scorerSujetsParTexte(String question) {
   final scores = <SujetAssistant, int>{};
   for (final sujet in sujetsFrequentsAssistant) {
     var score = 0;
+    // Expression complète, lot 4 : tous ses mots présents,
+    // 4 points, une fois par expression.
+    for (final expression in sujet.expressions) {
+      final motsExpression = expression.split(' ').map(_singulier);
+      if (motsExpression.every(mots.contains)) score += 4;
+    }
     for (final mot in mots) {
       var exact = false;
       for (final cle in sujet.motsCles) {
@@ -510,6 +633,12 @@ enum TypeActionAssistant {
   voirActivite,
   voirCarte,
   filAide,
+  // Lot 4, 11 déc. 2026 nuit : écrans existants seulement.
+  voirCamps,
+  voirProfil,
+  voirPaiements,
+  voirBible,
+  sujetsFrequents,
 }
 
 class ActionAssistant {
@@ -530,6 +659,16 @@ class ActionAssistant {
         return tr('Voir ma carte');
       case TypeActionAssistant.filAide:
         return tr('Parler à la structure');
+      case TypeActionAssistant.voirCamps:
+        return tr('Ouvrir Camps');
+      case TypeActionAssistant.voirProfil:
+        return tr('Ouvrir Mon profil');
+      case TypeActionAssistant.voirPaiements:
+        return tr('Voir Mes paiements');
+      case TypeActionAssistant.voirBible:
+        return tr('Ouvrir la Bible');
+      case TypeActionAssistant.sujetsFrequents:
+        return tr('Sujets fréquents');
     }
   }
 }
@@ -546,6 +685,7 @@ class ReponseAssistant {
     this.sujet,
     this.clarification = const [],
     this.action,
+    this.actions = const [],
     this.verset,
     this.versetEnAttente,
   });
@@ -553,6 +693,9 @@ class ReponseAssistant {
   final SujetAssistant? sujet;
   final List<SujetAssistant> clarification;
   final ActionAssistant? action;
+  final List<ActionAssistant> actions;
+  List<ActionAssistant> get toutesActions =>
+      [if (action != null) action!, ...actions];
   final ReferenceVersetDemandee? verset;
   final ReferenceVersetDemandee? versetEnAttente;
 }
@@ -693,7 +836,22 @@ ReponseAssistant reponseSujet(SujetAssistant sujet, DonneesAssistant donnees) {
             : null,
       );
     default:
-      return ReponseAssistant(texte: sujet.reponse, sujet: sujet);
+      // Lot 4 : action vers l'écran existant du sujet, sans
+      // inventer de route. Mot de passe oublié renvoie au fil
+      // aide, pour le membre sans e-mail sur son compte.
+      final type = switch (sujet.id) {
+        'inscription-camp' || 'offrir-camp' => TypeActionAssistant.voirCamps,
+        'mot-de-passe-oublie' => TypeActionAssistant.filAide,
+        'changer-etablissement' => TypeActionAssistant.voirProfil,
+        'recus-paiements' => TypeActionAssistant.voirPaiements,
+        'bible-hors-ligne' => TypeActionAssistant.voirBible,
+        _ => null,
+      };
+      return ReponseAssistant(
+        texte: sujet.reponse,
+        sujet: sujet,
+        action: type == null ? null : ActionAssistant(type: type),
+      );
   }
 }
 
@@ -784,7 +942,15 @@ ReponseAssistant repondreQuestionLibre(
     if (sujetPrecedent != null && estSuiteConversation(question)) {
       return reponseSujet(sujetPrecedent, donnees);
     }
-    return ReponseAssistant(texte: reponseRepliAssistant);
+    // Inconnu honnête, lot 4 : aucune réponse inventée, deux
+    // sorties réelles, le fil aide et la grille des sujets.
+    return ReponseAssistant(
+      texte: reponseRepliAssistant,
+      actions: const [
+        ActionAssistant(type: TypeActionAssistant.filAide),
+        ActionAssistant(type: TypeActionAssistant.sujetsFrequents),
+      ],
+    );
   }
   final meilleur = scores.first.score;
   final premiers = scores.where((s) => s.score == meilleur).toList();

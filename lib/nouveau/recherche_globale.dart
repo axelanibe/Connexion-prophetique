@@ -46,6 +46,7 @@ class PageRechercheGlobale extends StatefulWidget {
 class _PageRechercheGlobaleState extends State<PageRechercheGlobale> {
   final _recherche = TextEditingController();
   Timer? _delai;
+  var _numeroRecherche = 0;
   var _requete = '';
   var _charge = true;
   var _livres = <Book>[];
@@ -83,7 +84,9 @@ class _PageRechercheGlobaleState extends State<PageRechercheGlobale> {
 
   void _surRequete(String v) {
     _delai?.cancel();
-    _delai = Timer(const Duration(milliseconds: 300), () {
+    _numeroRecherche++;
+    // Lot 11 : 350 ms, réponses périmées écartées.
+    _delai = Timer(const Duration(milliseconds: 350), () {
       if (!mounted) return;
       setState(() => _requete = v.trim());
       _chercher();
@@ -91,6 +94,7 @@ class _PageRechercheGlobaleState extends State<PageRechercheGlobale> {
   }
 
   Future<void> _chercher() async {
+    final numero = ++_numeroRecherche;
     final q = _requete;
     if (q.length < 2) {
       if (mounted) setState(() => _membres = []);
@@ -99,8 +103,11 @@ class _PageRechercheGlobaleState extends State<PageRechercheGlobale> {
     _versets = BibleService.instance.search('fr', q).take(10).toList();
     if (q.length >= 3) {
       try {
-        _membres = await api.chercherMembresParNomOuMatricule(q);
+        final membres = await api.chercherMembresParNomOuMatricule(q);
+        if (!mounted || numero != _numeroRecherche) return;
+        _membres = membres;
       } catch (_) {
+        if (!mounted || numero != _numeroRecherche) return;
         _membres = [];
       }
     } else {

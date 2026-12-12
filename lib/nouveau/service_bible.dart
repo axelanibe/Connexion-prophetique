@@ -3,14 +3,17 @@
 // écrans : BibleService pour le texte, la recherche sans
 // accents, les favoris, les surlignages et les annotations,
 // LittreLexicon pour le dictionnaire, VerseTts pour l'audio.
-// Tout état individuel, favoris, notes, surlignages, jours
-// lus du plan, reste en stockage local côté client, jamais
-// envoyé au serveur, règle read-heavy.
+// État individuel en stockage local d'abord, hors ligne
+// compris. Pour le membre connecté, favoris, surlignages,
+// jours lus du plan et dernier chapitre partent dans la
+// file de synchronisation du compte, lot 6, 11 déc. 2026
+// nuit. Pour le visiteur, rien ne part jamais.
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../audio.dart';
 import '../bible.dart';
+import '../bible_sync.dart';
 import '../littre.dart';
 import '../parcours_bible.dart';
 import 'audio_bible.dart';
@@ -120,8 +123,11 @@ class ServiceBibleReel implements ServiceBible {
       BibleService.instance.isFavorite(lang, ref);
 
   @override
-  Future<void> basculerFavori(String lang, BibleVerseRef ref) =>
-      BibleService.instance.toggleFavorite(lang, ref);
+  Future<void> basculerFavori(String lang, BibleVerseRef ref) async {
+    final avant = await BibleService.instance.isFavorite(lang, ref);
+    await BibleService.instance.toggleFavorite(lang, ref);
+    await BibleSync.instance.noteFavoriteChanged(lang, ref, avant);
+  }
 
   @override
   Future<bool> estSurligne(String lang, BibleVerseRef ref) async {
@@ -133,8 +139,11 @@ class ServiceBibleReel implements ServiceBible {
   }
 
   @override
-  Future<void> basculerSurlignage(String lang, BibleVerseRef ref) =>
-      BibleService.instance.toggleHighlight(lang, ref);
+  Future<void> basculerSurlignage(String lang, BibleVerseRef ref) async {
+    final avant = await estSurligne(lang, ref);
+    await BibleService.instance.toggleHighlight(lang, ref);
+    await BibleSync.instance.noteHighlightChanged(lang, ref, avant);
+  }
 
   @override
   Future<String?> note(String lang, BibleVerseRef ref) =>
@@ -260,8 +269,10 @@ class ServiceBibleReel implements ServiceBible {
       BibleService.instance.lastRead(lang);
 
   @override
-  Future<void> enregistrerReprise(String lang, BibleVerseRef ref) =>
-      BibleService.instance.saveLastRead(lang, ref);
+  Future<void> enregistrerReprise(String lang, BibleVerseRef ref) async {
+    await BibleService.instance.saveLastRead(lang, ref);
+    await BibleSync.instance.noteLastReadChanged(lang, ref);
+  }
 
   @override
   Future<Set<int>> joursLusPlan() async {
@@ -281,8 +292,10 @@ class ServiceBibleReel implements ServiceBible {
     } else {
       lus.add(jour);
     }
+    final retire = !lus.contains(jour);
     await prefs.setStringList(
         'plan_annee', lus.map((d) => d.toString()).toList());
+    await BibleSync.instance.notePlanChanged(jour, retire);
   }
 }
 

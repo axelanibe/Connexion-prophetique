@@ -9,6 +9,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../api.dart';
+import '../design_config.dart';
 import '../i18n.dart';
 import 'matrice_import.dart';
 import 'modeles_compta.dart';
@@ -1507,6 +1509,14 @@ class _PageEspaceStructureNouveauState
             compta == null ? '•••' : formaterMontantF(_montantTotal('solde')),
         note: lignes.isEmpty ? tr('Aucune opération enregistrée.') : null,
       ),
+      // Lot 2, 11 déc. 2026 : contrôle fond blanc du
+      // serveur, administrateur général seulement. Un
+      // administrateur d'établissement ne le voit pas, le
+      // serveur refuse aussi la route à tout autre rôle.
+      if (api.role == 'admin_general') ...[
+        const SizedBox(height: 12),
+        const CarteFondBlancAdmin(),
+      ],
       const SizedBox(height: 12),
       Row(
         children: [
@@ -2715,6 +2725,162 @@ class _PageEspaceStructureNouveauState
 }
 
 /// Pastilles des onglets, sur une seule ligne défilante.
+/// Contrôle admin fond blanc, lot 2 du 11 déc. 2026.
+/// Confirmation avant envoi, corps d'une seule clé fond via
+/// PUT /admin/design, vérification après affichée sous le
+/// bouton : fond relu, autres clés inchangées, ordre des
+/// sections avec temoignages et sans carte. Le rappel
+/// d'application est injectable en test, le vrai passe par
+/// l'API et le serveur.
+class CarteFondBlancAdmin extends StatefulWidget {
+  const CarteFondBlancAdmin({super.key, this.appliquer});
+  final Future<({Map<String, dynamic> avant, Map<String, dynamic> apres})>
+      Function()? appliquer;
+
+  @override
+  State<CarteFondBlancAdmin> createState() => _CarteFondBlancAdminState();
+}
+
+class _CarteFondBlancAdminState extends State<CarteFondBlancAdmin> {
+  var _occupe = false;
+  VerificationFondBlanc? _verification;
+  String? _erreur;
+
+  Future<void> _confirmerPuisAppliquer() async {
+    final confirmer = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr('Fond blanc du serveur')),
+        content: Text(
+          tr('Passer le fond du serveur en blanc pur #FFFFFF. Seule la clé fond change, les autres clés restent inchangées.'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(tr('Annuler')),
+          ),
+          FilledButton(
+            key: const ValueKey('confirmerFondBlancAdmin'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(tr('Confirmer')),
+          ),
+        ],
+      ),
+    );
+    if (confirmer != true || !mounted) return;
+    setState(() {
+      _occupe = true;
+      _erreur = null;
+    });
+    try {
+      final resultat =
+          await (widget.appliquer ?? api.appliquerFondBlancDesignServeur)();
+      if (!mounted) return;
+      // La configuration relue devient la configuration
+      // courante, le fond blanc s'applique sans redémarrage.
+      setCurrentDesignConfig(DesignConfig.fromJson(resultat.apres));
+      setState(() {
+        _occupe = false;
+        _verification = verifierFondBlancDesign(resultat.avant, resultat.apres);
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _occupe = false;
+        _erreur = '$e'.replaceFirst('Exception: ', '');
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final verification = _verification;
+    return _CarteEspace(
+      enfant: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr('Fond blanc du serveur'),
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: CouleursTheme.encre(context),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            tr('Passer le fond du serveur en blanc pur #FFFFFF. Seule la clé fond change, les autres clés restent inchangées.'),
+            style: TextStyle(
+              fontSize: 13,
+              color: CouleursTheme.doux(context),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              key: const ValueKey('boutonFondBlancAdmin'),
+              onPressed: _occupe ? null : _confirmerPuisAppliquer,
+              child: Text(
+                _occupe ? tr('En cours…') : tr('Appliquer le fond blanc'),
+              ),
+            ),
+          ),
+          if (_erreur != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _erreur!,
+              style: const TextStyle(color: PaletteNouvelle.rougeBadge),
+            ),
+          ],
+          if (verification != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              verification.ok
+                  ? tr(
+                      'Fond serveur vérifié : #FFFFFF. Autres clés inchangées. Ordre des sections avec temoignages, sans carte.')
+                  : tr('Vérification du fond serveur incomplète.'),
+              key: const ValueKey('verificationFondBlanc'),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: verification.ok
+                    ? CouleursTheme.encre(context)
+                    : PaletteNouvelle.rougeBadge,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${tr('Fond serveur lu après envoi')} : '
+              '${verification.fondLu.isEmpty ? '—' : verification.fondLu}',
+              style: TextStyle(
+                fontSize: 13,
+                color: CouleursTheme.doux(context),
+              ),
+            ),
+            Text(
+              '${tr('Autres clés inchangées')} : '
+              '${verification.autresInchangees ? tr('Oui') : verification.clesModifiees.join(', ')}',
+              style: TextStyle(
+                fontSize: 13,
+                color: CouleursTheme.doux(context),
+              ),
+            ),
+            Text(
+              '${tr('Ordre des sections')} : '
+              '${verification.ordreSections.join(', ')}',
+              style: TextStyle(
+                fontSize: 13,
+                color: CouleursTheme.doux(context),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _PastillesOnglets extends StatelessWidget {
   const _PastillesOnglets({required this.onglet, required this.onChoisir});
   final int onglet;

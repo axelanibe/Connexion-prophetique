@@ -7,6 +7,8 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../print_doc.dart';
+import 'etats_ux.dart';
 import 'paiement_carte.dart';
 import 'palette.dart';
 import '../i18n.dart';
@@ -29,7 +31,31 @@ class PageVerificationPaiement extends StatefulWidget {
 
 class _PageVerificationPaiementState extends State<PageVerificationPaiement> {
   var _confirme = false;
+  var _refuse = false;
   var _actualisation = false;
+  var _recuEnCours = false;
+
+  /// Reçu immédiat, lot 9, dès la confirmation serveur.
+  Future<void> _telechargerRecu() async {
+    if (_recuEnCours) return;
+    setState(() => _recuEnCours = true);
+    try {
+      final octets = await api.downloadFacture(widget.reference);
+      await downloadBytesFile(
+        'recu-${widget.reference}.pdf',
+        octets,
+        'application/pdf',
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(messageErreurHumain(e))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _recuEnCours = false);
+    }
+  }
 
   Future<void> _actualiser() async {
     if (_actualisation) return;
@@ -47,7 +73,15 @@ class _PageVerificationPaiementState extends State<PageVerificationPaiement> {
       final trouve = paiements.any((p) =>
           (p['reference'] ?? '').toString() == widget.reference &&
           (p['statut'] ?? '').toString() == 'confirme');
-      if (mounted) setState(() => _confirme = trouve);
+      final refuse = paiements.any((p) =>
+          (p['reference'] ?? '').toString() == widget.reference &&
+          (p['statut'] ?? '').toString() == 'refuse');
+      if (mounted) {
+        setState(() {
+          _confirme = trouve;
+          _refuse = refuse && !trouve;
+        });
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -93,12 +127,16 @@ class _PageVerificationPaiementState extends State<PageVerificationPaiement> {
                   const SizedBox(height: 8),
                   Text(
                     _confirme
-                        ? tr('Paiement confirmé, ta carte arrive.')
-                        : tr('En attente de confirmation.'),
+                        ? tr('Paiement confirmé. Votre reçu est disponible tout de suite.')
+                        : _refuse
+                            ? tr('Paiement non confirmé.')
+                            : tr('En attente de confirmation.'),
                     style: TextStyle(
                         color: _confirme
-                            ? Colors.green
-                            : PaletteNouvelle.orFonce,
+                            ? const Color(0xFF2E7D32)
+                            : _refuse
+                                ? const Color(0xFFB3261E)
+                                : PaletteNouvelle.orFonce,
                         fontWeight: FontWeight.w700),
                   ),
                 ],
@@ -106,7 +144,16 @@ class _PageVerificationPaiementState extends State<PageVerificationPaiement> {
             ),
           ),
           const SizedBox(height: 12),
-          if (!_confirme)
+          if (_refuse)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  tr('Ce paiement n’a pas été confirmé par le prestataire. Aucun montant n’a été encaissé pour cette demande. Revenez en arrière et recommencez, sans doublon.'),
+                ),
+              ),
+            )
+          else if (!_confirme)
             Card(
               child: Padding(
                 padding: EdgeInsets.all(16),
@@ -114,6 +161,18 @@ class _PageVerificationPaiementState extends State<PageVerificationPaiement> {
                     tr('Ce paiement n’est pas encore confirmé. Un lien ou une capture seul ne suffit jamais à le marquer comme payé. La structure le vérifie après contrôle de son compte, puis le valide. Communiquez-lui cette référence. Aucun reçu téléchargeable avant confirmation.')),
               ),
             ),
+          if (_confirme) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: OutlinedButton.icon(
+                onPressed: _recuEnCours ? null : _telechargerRecu,
+                icon: const Icon(Icons.receipt_outlined),
+                label: Text(tr('Télécharger mon reçu')),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
@@ -123,14 +182,16 @@ class _PageVerificationPaiementState extends State<PageVerificationPaiement> {
                   backgroundColor: PaletteNouvelle.bleuNuit),
               onPressed: _actualisation
                   ? null
-                  : _confirme
+                  : _confirme || _refuse
                       ? () => Navigator.of(context).pop()
                       : _actualiser,
               child: Text(_actualisation
                   ? tr('Vérification…')
                   : _confirme
-                      ? tr('Voir ma carte')
-                      : tr('Actualiser')),
+                      ? tr('Continuer')
+                      : _refuse
+                          ? tr('Recommencer le paiement')
+                          : tr('Actualiser')),
             ),
           ),
         ],

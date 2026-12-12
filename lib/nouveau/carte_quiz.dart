@@ -101,7 +101,7 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
       decoration: BoxDecoration(
         color: CouleursTheme.carte(context),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: PaletteNouvelle.or.withValues(alpha: 0.5), width: 1.2),
+        border: Border.all(color: CouleursTheme.ligne(context)),
         boxShadow: [
           BoxShadow(
             color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.06),
@@ -134,7 +134,7 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: PaletteNouvelle.or.withValues(alpha: 0.18),
+                  color: CouleursTheme.pastille(context),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
@@ -196,7 +196,7 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
       decoration: BoxDecoration(
         color: CouleursTheme.carte(context),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: PaletteNouvelle.or.withValues(alpha: 0.5), width: 1.2),
+        border: Border.all(color: CouleursTheme.ligne(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -318,7 +318,7 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
       decoration: BoxDecoration(
         color: CouleursTheme.carte(context),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: PaletteNouvelle.or.withValues(alpha: 0.5), width: 1.2),
+        border: Border.all(color: CouleursTheme.ligne(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

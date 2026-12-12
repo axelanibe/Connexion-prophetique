@@ -60,6 +60,7 @@ import 'palette.dart';
 import 'page_messagerie.dart';
 import 'page_opportunite.dart';
 import 'page_parole.dart';
+import 'premiers_pas.dart';
 import 'page_profil.dart';
 import 'page_election_membre.dart';
 import 'page_competitions.dart';
@@ -184,6 +185,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     _chargerEtatCarte();
     _chargerQuizAjoutes();
     _chargerPaiements();
+    _chargerPremiersPas();
     VeilleReseau.partage.ajouterReprise(_chargerActivites);
     // Appel entrant en avant-plan, T21 : la notification ouvre
     // l'écran d'appel entrant, sans attendre le toucher. Le
@@ -391,6 +393,60 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       chargee: _paiementsCharges,
       payee: payee,
       enAttente: enAttente,
+    );
+  }
+
+  /// Premiers pas, lot 9 : lectures réelles seulement.
+  /// Un échec laisse les étapes à faire.
+  Future<void> _chargerPremiersPas() async {
+    try {
+      await Future.wait([
+        _serviceT9.chargerChaine(),
+        _serviceT9.chargerGalerie(),
+      ]);
+    } catch (_) {}
+    if (mounted) setState(() {});
+  }
+
+  Widget _cartePremiersPas() {
+    final membre = widget.membre;
+    final profilFait = membre != null &&
+        membre.name.trim().isNotEmpty &&
+        membre.telephone.trim().isNotEmpty &&
+        (membre.email.trim().isNotEmpty || membre.ville.trim().isNotEmpty);
+    final etabFait = membre != null &&
+        membre.etab.trim().isNotEmpty &&
+        membre.etab.trim() != 'Autre';
+    return CartePremiersPas(
+      compteId: api.membreId,
+      etapes: [
+        EtapePremiersPas(
+          cle: 'profil',
+          titre: tr('Compléter mon profil'),
+          fait: profilFait,
+          onOuvrir: () => _ouvrirDestination(DestinationNouvelle.profil),
+        ),
+        EtapePremiersPas(
+          cle: 'etablissement',
+          titre: tr('Choisir mon établissement'),
+          fait: etabFait,
+          onOuvrir: () =>
+              _ouvrirDestination(DestinationNouvelle.etablissements),
+        ),
+        EtapePremiersPas(
+          cle: 'chaine_priere',
+          titre: tr('Prendre un créneau de prière'),
+          fait: _serviceT9.mesHeures.isNotEmpty,
+          onOuvrir: () =>
+              _ouvrirDestination(DestinationNouvelle.chainePriere),
+        ),
+        EtapePremiersPas(
+          cle: 'camp',
+          titre: tr('M’inscrire à un camp'),
+          fait: _serviceT9.inscriptions.isNotEmpty,
+          onOuvrir: () => _ouvrirDestination(DestinationNouvelle.camps),
+        ),
+      ],
     );
   }
 
@@ -770,6 +826,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
             api.role == 'admin_general' || api.role == 'admin_etablissement',
         onAjouterCamp: () => _ajouterCamp(context),
         onModifierCamp: (a) => _modifierCamp(context, a),
+        premiersPas: _cartePremiersPas(),
         activites: [
           for (final a in _activites)
             a.avecTap(() {
@@ -945,7 +1002,10 @@ class _RacineNouvelleState extends State<RacineNouvelle>
         onOuvrirStructure: () =>
             _ouvrirDestination(DestinationNouvelle.structure),
       ),
-      cotisations: PageCotisations(service: _serviceT14),
+      cotisations: PageCotisations(
+        service: _serviceT14,
+        onReprendreCotisation: _payerCotisation,
+      ),
       elections: PageElectionMembre(service: _serviceT18),
       competitions: PageCompetitions(
         quizJour: _quizCourant,
