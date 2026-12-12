@@ -169,7 +169,24 @@ List<int> filtrerIndicatifs(List<(String, String)> codes, String query) {
 
 String _sansAccents(String v) {
   var out = v.toLowerCase();
-  const repl = {'à': 'a', 'â': 'a', 'ä': 'a', 'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e', 'î': 'i', 'ï': 'i', 'ô': 'o', 'ö': 'o', 'ù': 'u', 'û': 'u', 'ü': 'u', 'ç': 'c', 'ÿ': 'y'};
+  const repl = {
+    'à': 'a',
+    'â': 'a',
+    'ä': 'a',
+    'é': 'e',
+    'è': 'e',
+    'ê': 'e',
+    'ë': 'e',
+    'î': 'i',
+    'ï': 'i',
+    'ô': 'o',
+    'ö': 'o',
+    'ù': 'u',
+    'û': 'u',
+    'ü': 'u',
+    'ç': 'c',
+    'ÿ': 'y'
+  };
   repl.forEach((k, r) => out = out.replaceAll(k, r));
   return out;
 }
@@ -185,7 +202,9 @@ Future<int?> choisirIndicatif(
   return showModalBottomSheet<int>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF122335) : Colors.white,
+    backgroundColor: Theme.of(context).brightness == Brightness.dark
+        ? const Color(0xFF122335)
+        : Colors.white,
     shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
     builder: (ctx) => StatefulBuilder(builder: (ctx, setS) {
@@ -208,9 +227,11 @@ Future<int?> choisirIndicatif(
                 prefixIcon: const Icon(Icons.search_outlined),
                 hintText: tr('Rechercher un pays ou un indicatif'),
                 filled: true,
-                fillColor: Theme.of(ctx).brightness == Brightness.dark ? const Color(0xFF0A141F) : Colors.white,
-                border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14)),
+                fillColor: Theme.of(ctx).brightness == Brightness.dark
+                    ? const Color(0xFF0A141F)
+                    : Colors.white,
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
               ),
               onChanged: (v) => setS(() => query = v),
             ),
@@ -261,6 +282,7 @@ class ChampIdentifiantConnexion extends StatefulWidget {
     required this.onIndicatifChanged,
     required this.onModeChanged,
     required this.decoration,
+    this.focusNode,
   });
 
   /// Contrôleur du parent, jamais remplacé : le texte tapé
@@ -281,6 +303,9 @@ class ChampIdentifiantConnexion extends StatefulWidget {
 
   /// Décoration du parent, même champ que les autres écrans.
   final InputDecoration Function(String label) decoration;
+
+  /// Focus du parent, pour y revenir après une erreur.
+  final FocusNode? focusNode;
 
   @override
   State<ChampIdentifiantConnexion> createState() =>
@@ -337,7 +362,7 @@ class _ChampIdentifiantConnexionState extends State<ChampIdentifiantConnexion> {
         visible: !enEmail,
         maintainState: true,
         child: SizedBox(
-          width: 132,
+          width: 108,
           // Indicatif avec recherche, 22 nov. 2026 : 60 entrées,
           // la feuille de recherche remplace le menu déroulant
           // nu, même patron que la fonction à l'inscription.
@@ -368,7 +393,16 @@ class _ChampIdentifiantConnexionState extends State<ChampIdentifiantConnexion> {
       Expanded(
         child: TextField(
           controller: widget.controller,
+          focusNode: widget.focusNode,
           keyboardType: clavier,
+          textInputAction: TextInputAction.next,
+          autocorrect: false,
+          enableSuggestions: false,
+          autofillHints: switch (_mode) {
+            ModeIdentifiant.email => const [AutofillHints.email],
+            ModeIdentifiant.telephone => const [AutofillHints.telephoneNumber],
+            ModeIdentifiant.neutre => const [AutofillHints.username],
+          },
           decoration: widget.decoration(label),
         ),
       ),
