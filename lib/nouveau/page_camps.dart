@@ -982,6 +982,7 @@ class _DetailCampState extends State<_DetailCamp> {
           ),
         ),
         AfficheActivite(
+          key: ValueKey('affiche-detail-${a.imageUrl}'),
           imageUrl: a.imageUrl,
           titre: a.titre,
           dates: _ligneDatesLieu(a),

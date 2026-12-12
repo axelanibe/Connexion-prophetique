@@ -4438,7 +4438,19 @@ app.get('/fichiers/:id', async (req, reply) => {
   if (!f || !/^(image|audio)\//.test(f.type_mime_reel)) {
     if (!f || f.type_mime_reel !== 'application/pdf' || !compta) throw httpError(404, 'Fichier introuvable.');
   }
-  reply.header('Cache-Control', 'private, max-age=86400');
+  // Affiche camp, 12 déc. 2026 : une image publique sans
+  // document ni justificatif peut être cachée publiquement.
+  // ETag stable par fichier, revalidation 304, original
+  // gardé. Fichier restreint, cache privé inchangé.
+  const imagePublique = !compta && docs.length === 0 && /^image\//.test(f.type_mime_reel);
+  if (imagePublique) {
+    const etag = `"fichier-${id}-${f.donnees?.length ?? f.cle_stockage}"`;
+    reply.header('Cache-Control', 'public, max-age=604800, immutable');
+    reply.header('ETag', etag);
+    if (req.headers['if-none-match'] === etag) return reply.code(304).send();
+  } else {
+    reply.header('Cache-Control', 'private, max-age=86400');
+  }
   // Parole Vivante, 11 déc. 2026 : le site www charge l'audio
   // depuis l'origine de l'API, autre origine. Sans cet en-tête,
   // le same-origin posé par helmet bloque la lecture dans le

@@ -164,7 +164,7 @@ class ActivitesAVenir extends StatelessWidget {
 /// Affiche claire en clair, sombre en sombre, sans voile :
 /// le fond du cadre suit le thème, blanc pur en clair,
 /// bleu nuit en sombre, aucun filtre sur l'image.
-class AfficheActivite extends StatelessWidget {
+class AfficheActivite extends StatefulWidget {
   const AfficheActivite({
     super.key,
     required this.imageUrl,
@@ -191,30 +191,80 @@ class AfficheActivite extends StatelessWidget {
   static const double _ratio = 1122 / 1402;
 
   @override
+  State<AfficheActivite> createState() => _AfficheActiviteState();
+}
+
+class _AfficheActiviteState extends State<AfficheActivite> {
+  int _tentative = 0;
+  bool _reprisePlanifiee = false;
+  Timer? _minuteurReprise;
+
+  @override
+  void didUpdateWidget(covariant AfficheActivite oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.imageUrl != widget.imageUrl) {
+      _minuteurReprise?.cancel();
+      _tentative = 0;
+      _reprisePlanifiee = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _minuteurReprise?.cancel();
+    super.dispose();
+  }
+
+  String get _urlEffective {
+    final url = widget.imageUrl;
+    if (!url.contains('/fichiers/')) return url;
+    final version = _tentative == 0 ? 2 : 3;
+    final separateur = url.contains('?') ? '&' : '?';
+    return '$url${separateur}affichage=$version';
+  }
+
+  void _planifierReprise(String url) {
+    if (_tentative != 0 || _reprisePlanifiee) return;
+    _reprisePlanifiee = true;
+    // Un premier échec réseau ne doit pas figer le repli.
+    // Éviction du cache, puis une seule reprise versionnée.
+    unawaited(NetworkImage(url).evict());
+    _minuteurReprise = Timer(const Duration(milliseconds: 600), () {
+      if (!mounted) return;
+      setState(() {
+        _tentative = 1;
+        _reprisePlanifiee = false;
+      });
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, contraintes) {
         final largeurDispo = contraintes.maxWidth.isFinite
             ? contraintes.maxWidth
             : MediaQuery.sizeOf(context).width;
-        var largeur = hauteurMax * _ratio;
+        var largeur = widget.hauteurMax * AfficheActivite._ratio;
         if (largeur > largeurDispo) largeur = largeurDispo;
-        final hauteur = largeur / _ratio;
+        final hauteur = largeur / AfficheActivite._ratio;
         return Center(
           child: SizedBox(
             key: const ValueKey('afficheActiviteCadre'),
             width: largeur,
             height: hauteur,
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(rayon),
+              borderRadius: BorderRadius.circular(widget.rayon),
               child: ColoredBox(
                 color: CouleursTheme.estSombre(context)
                     ? PaletteNouvelle.bleuNuit
                     : PaletteNouvelle.papier,
-                child: imageUrl.isEmpty
+                child: widget.imageUrl.isEmpty
                     ? _repli(context)
                     : Image.network(
-                        imageUrl,
+                        _urlEffective,
+                        key:
+                            ValueKey('afficheImage-$_urlEffective-$_tentative'),
                         width: largeur,
                         height: hauteur,
                         cacheWidth:
@@ -224,7 +274,10 @@ class AfficheActivite extends StatelessWidget {
                         fit: BoxFit.contain,
                         frameBuilder: (context, enfant, cadre, _) =>
                             cadre == null ? _squelette(context) : enfant,
-                        errorBuilder: (_, __, ___) => _repli(context),
+                        errorBuilder: (_, __, ___) {
+                          _planifierReprise(_urlEffective);
+                          return _repli(context);
+                        },
                       ),
               ),
             ),
@@ -280,7 +333,8 @@ class AfficheActivite extends StatelessWidget {
     required Color couleurTitre,
     required Color couleurDetail,
   }) {
-    final detail = [dates, lieu].where((t) => t.isNotEmpty).join(' · ');
+    final detail =
+        [widget.dates, widget.lieu].where((t) => t.isNotEmpty).join(' · ');
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -296,7 +350,7 @@ class AfficheActivite extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Text(
-          titre.isEmpty ? tr('Affiche à venir') : titre,
+          widget.titre.isEmpty ? tr('Affiche à venir') : widget.titre,
           textAlign: TextAlign.center,
           maxLines: 3,
           overflow: TextOverflow.ellipsis,
@@ -361,6 +415,7 @@ class _CarteActivite extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
               child: AfficheActivite(
+                key: ValueKey('affiche-accueil-${a.imageUrl}'),
                 imageUrl: a.imageUrl,
                 titre: a.titre,
                 dates: _ligneDates(a),
