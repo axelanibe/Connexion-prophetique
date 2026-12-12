@@ -57,6 +57,17 @@ import { validerMessageContact } from './src/contact.js';
 import { anniversaireReference, estAnniversaireAujourdhui, formaterDateIntegration } from './src/anniversaires.js';
 import { genererAttestationPdf, urlVerificationAttestation, etatAttestation, pageVerificationAttestationHtml } from './src/generer_attestation_pdf.js';
 import { normaliserMatricule, etatCarte, pageVerificationCarteHtml } from './src/verify_carte.js';
+// Lots C et D, 11 déc. 2026 : rôles visiteur, membre, accueil,
+// structure, parcours d'inscription, notifications filtrées
+// par rôle, QR de carte signé Ed25519 et présence d'accueil
+// hors ligne. Aides pures, testées sans base.
+import { estVisiteur, estMembreOuPlus, notificationAutoriseePourRole, filtrerCategoriesPourRole, deciderParcoursInscription, demandeTraitablePar } from './src/roles_acces.js';
+import { clePubliqueCarteQr, signerCarteQr, formaterMembreCacheAccueil, validerPresenceAccueil } from './src/carte_qr_signe.js';
+// Lot E, 11 déc. 2026 : isolation par cellule de prière,
+// chaque établissement est une cellule avec un lieu,
+// présence visiteur, transfert et enregistrement validés
+// par le Bureau national. Aides pures, testées sans base.
+import { statutCellule, cellulePublique, celluleGereable, transitionStatutCellule, peutGererCellule, estPresenceVisiteur, peutMarquerPresenceCellule, peutSynchroniserPresence, normaliserTexteCellule, validerJoursHeuresPriere, validerDemandeEnregistrement, validerDemandeTransfert, demandeCelluleTraitablePar, transfertDu, formaterCodeCellule, normaliserCodeCellule, chargeQrRattachement, codeDepuisQrRattachement } from './src/cellules_priere.js';
 import { genererXlsx, genererPdfExport } from './src/exports.js';
 import { referenceDocument, documentVisible } from './src/documents.js';
 import { genererDocumentPdf } from './src/generer_document_pdf.js';
@@ -68,6 +79,7 @@ import { analyserBureauImport, mapperFonctionBureau, deciderLienBureau } from '.
 import { analyserMembresImport } from './src/membres_import.js';
 import { fcmServiceAccount, fcmAccessToken, fcmSendOne, normaliserCategoriesPush, dansHeuresCalmes } from './src/fcm.js';
 import { CATEGORIES_ACTUALITE, AUDIENCES_ACTUALITE, validerPublicationStudio } from './src/actualites_studio.js';
+import { RUBRIQUES_MEDIA, STATUTS_PUBLICATION_MEDIA, normaliserPublicationMedia, publicationMediaVisible, lienFacebookValide, formaterElementCalendrierMedia, trierCalendrierMedia } from './src/media_chretien.js';
 import { electionStatut, electionEstOuverte, validerCreationElection, formaterElectionMembre } from './src/elections.js';
 import { PLATEFORME_MONTANT_ANNUEL, dateFinAbonnement, abonnementStatut, peutPublierPlateforme, validerCreationEnseignementPlateforme, formaterEnseignementPlateformeMembre } from './src/plateforme.js';
 import { validerSuppressionPropreCompte, validerAnnulationSuppression, dateEffacementDefinitif, suppressionAnnulable } from './src/suppression_compte.js';
@@ -853,7 +865,18 @@ const anniversaireAutoG = async (req, reply) => {
 // profil membre, doit pouvoir récupérer son profil et utiliser
 // l'application comme membre, sinon sa connexion échoue après
 // /auth/connexion avec « Accès refusé » sur /moi. Correctif 27 oct. 2026.
-const membreG = guard('membre', 'admin_general', 'admin_etablissement');
+// Lot C, 11 déc. 2026 : le visiteur n'entre dans aucune garde
+// membre, cotisation, carte, votes, encadrement, documents
+// internes et comptabilité lui restent fermés côté serveur,
+// pas seulement cachés dans l'application. L'accueil, lot D,
+// est un membre chargé du scan, il garde les droits membre.
+// compteG ouvre les seules routes du compte visiteur, profil
+// léger, demande d'adhésion, jeton de notification public.
+// accueilG réserve le cache et la synchronisation des
+// présences au rôle accueil, structure en dépannage.
+const membreG = guard('membre', 'accueil', 'admin_general', 'admin_etablissement');
+const compteG = guard('visiteur', 'membre', 'accueil', 'admin_general', 'admin_etablissement');
+const accueilG = guard('accueil', 'admin_general', 'admin_etablissement');
 // Admin d'établissement : uniquement son établissement. Admin général : tous.
 // Déclaré ici, avant les routes qui l'utilisent : une déclaration plus bas
 // plantait le démarrage (accès avant initialisation) et bloquait tous les
@@ -1183,8 +1206,20 @@ app.post('/auth/inscription', authLimit, async (req, reply) => {
       fonction: z.enum(FONCTIONS_MEMBRE).optional(),
       date_naissance: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       pays_residence: z.string().trim().min(1).max(50).refine((v) => normaliserPaysResidence(v) != null, { message: 'Pays de résidence invalide.' }).transform(texteMajuscules).optional(),
+      // Lot C, 11 déc. 2026 : parcours explicite de la nouvelle
+      // application, decouvrir ou membre. Absent, anciennes
+      // versions, comportement d'avant gardé, voir
+      // deciderParcoursInscription dans src/roles_acces.js.
+      parcours: z.enum(['decouvrir', 'membre']).optional(),
     })
     .parse(req.body);
+
+  const decision = deciderParcoursInscription({
+    parcours: b.parcours,
+    etablissement_id: b.etablissement_id,
+    fonction: b.fonction,
+  });
+  if (decision.refus) throw httpError(decision.refus.statut, decision.refus.message);
 
   // Date de naissance facultative, 29 oct. 2026 : le format seul ne
   // suffit pas, une date impossible comme 2026-02-30 doit être refusée.
@@ -1201,12 +1236,34 @@ app.post('/auth/inscription', authLimit, async (req, reply) => {
   const hash = await argon2.hash(b.mot_de_passe, { type: argon2.argon2id });
   const telephone = displayPhoneServer(b.telephone);
   const out = await tx(async (c) => {
+    // Lot C : le nom vit aussi sur le compte, un visiteur n'a
+    // pas de fiche membre pour le porter. La fiche, quand le
+    // Bureau valide, reprend ce nom tel quel.
     const u = (
       await c.query(
-        "INSERT INTO utilisateurs (email, telephone, mot_de_passe_hash, role, email_verifie) VALUES ($1,$2,$3,'membre',$4) RETURNING id, role, etablissement_admin_id, fonction_admin",
-        [b.email, telephone ?? null, hash, false],
+        'INSERT INTO utilisateurs (email, telephone, mot_de_passe_hash, role, email_verifie, nom_complet) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, role, etablissement_admin_id, fonction_admin',
+        [b.email, telephone ?? null, hash, decision.role, false, b.nom_complet],
       )
     ).rows[0];
+    // Parcours Découvrir : compte visiteur seul, aucun
+    // matricule, aucune fiche, aucun établissement exigé.
+    // Parcours Devenir membre : demande en attente du Bureau,
+    // matricule, carte et cotisation après validation
+    // seulement. Le rôle reste visiteur jusque là, donc les
+    // gardes membre ferment tout, côté serveur.
+    if (decision.parcours === 'decouvrir' || decision.demandeMembre) {
+      if (decision.demandeMembre) {
+        await c.query(
+          `INSERT INTO demandes_adhesion (utilisateur_id, etablissement_id, fonction, date_naissance, pays_residence)
+           VALUES ($1,$2,$3,$4,$5)`,
+          [u.id, b.etablissement_id ?? null, b.fonction ?? '', dateNaissance, b.pays_residence ?? null],
+        );
+      }
+      await audit(c, { user: { sub: u.id }, ip: req.ip },
+        decision.demandeMembre ? 'adhesion.demande' : 'visiteur.inscrit',
+        'utilisateurs', u.id);
+      return { membre: null, utilisateur: u };
+    }
     // Nouveau format officiel, 31 oct. 2026 : le matricule est
     // calcule ici (initiales + numero suivant de la suite), jamais
     // par le defaut base. nextval est atomique : deux inscriptions
@@ -1229,6 +1286,15 @@ app.post('/auth/inscription', authLimit, async (req, reply) => {
   // renvoi par POST /auth/renvoyer-code-verification. L'inscription
   // par téléphone seul n'existe plus.
   await envoyerCodeVerificationEmail({ id: out.utilisateur.id, email: b.email });
+  if (!out.membre) {
+    return reply.code(202).send({
+      verification_requise: true,
+      email: b.email,
+      parcours: decision.parcours,
+      role: 'visiteur',
+      demande_membre: decision.demandeMembre,
+    });
+  }
   // Don de camp, 31 oct. 2026 : les dons deja valides pour ce
   // contact s'attachent seuls a ce nouveau compte.
   attacherDonsEnAttente(out.membre.id, b.email, telephone ?? null).catch((e) => app.log.error(e));
@@ -1847,6 +1913,9 @@ const DEFAULT_CONFIG = {
   // téléversé sur le serveur, l'application l'utilise à la place,
   // sans nouvelle APK, avec repli local en cas d'échec ou hors ligne.
   logo_url: '',
+  // Page Facebook de Média Chrétien, vide tant que la structure
+  // ne la renseigne pas. Aucune adresse n'est inventée.
+  media_facebook_url: '',
   sections: {
     vie_spirituelle: true,
     explorer: true,
@@ -1862,7 +1931,7 @@ const CONFIG_TEXT_KEYS = [
   'titre_rendez_vous', 'titre_actualites', 'message_visiteur',
   'message_hors_ligne', 'message_aucune_actualite', 'nav_accueil',
   'nav_bible', 'nav_carte', 'nav_communaute', 'nav_plus',
-  'logo_url',
+  'logo_url', 'media_facebook_url',
 ];
 const CONFIG_SECTION_KEYS = [
   'vie_spirituelle', 'explorer', 'verset_du_jour', 'quiz',
@@ -1908,7 +1977,10 @@ app.put('/admin/config', { preHandler: adminG }, async (req, reply) => {
     if (typeof body[k] !== 'string' || body[k].trim().isEmpty || body[k].length > 300) {
       throw httpError(422, `La clé ${k} doit être un texte non vide de 300 caractères maximum.`);
     }
-    updates[k] = body[k];
+    if (k === 'media_facebook_url' && !lienFacebookValide(body[k].trim())) {
+      throw httpError(422, 'Le lien Facebook doit être une adresse https de facebook.com, ou vide.');
+    }
+    updates[k] = k === 'media_facebook_url' ? body[k].trim() : body[k];
   }
   if (body.sections !== undefined) {
     if (!body.sections || typeof body.sections !== 'object' || Array.isArray(body.sections)) {
@@ -2015,28 +2087,33 @@ app.put('/admin/design', { preHandler: adminG }, async (req, reply) => {
   return reply.code(200).send({ version: 1, source: 'serveur', ...(await readDesignConfig()) });
 });
 
+// Cellules de prière publiques, lot E : nom, lieu, adresse,
+// contact et jours de prière des cellules actives seulement.
+// Suspendue, archivée ou en attente d'activation, la cellule
+// disparaît du public, visiteur compris. Aucune donnée
+// interne, membres, présences, cotisations, ne sort ici.
 app.get('/etablissements', async (req, reply) => {
   const { limite, avant } = paginationOuErreur(req.query);
   const params = [];
-  let filtre = '';
+  let filtre = "WHERE COALESCE(statut, 'actif') = 'actif'";
   if (avant) {
     const curseur = (await q('SELECT nom, id FROM etablissements WHERE id = $1', [avant])).rows[0];
     if (!curseur) throw httpError(400, 'Curseur invalide.');
     params.push(curseur.nom, curseur.id);
-    filtre = 'WHERE (nom, id) > ($1, $2)';
+    filtre += ' AND (nom, id) > ($1, $2)';
   }
-  let sql = `SELECT id, nom, description, image_id FROM etablissements ${filtre} ORDER BY nom, id`;
+  let sql = `SELECT id, nom, description, image_id, lieu, adresse, contact, jours_heures_priere, COALESCE(statut, 'actif') AS statut, code_cellule FROM etablissements ${filtre} ORDER BY nom, id`;
   if (limite) { params.push(limite); sql += ` LIMIT $${params.length}`; }
   return repondreListePublique(req, reply, (await q(sql, params)).rows);
 });
 
 app.get('/etablissements/:id', async (req) => {
   const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
-  const e = (await q('SELECT id, nom, description, image_id FROM etablissements WHERE id = $1', [id])).rows[0];
+  const e = (await q("SELECT id, nom, description, image_id, lieu, adresse, contact, jours_heures_priere, COALESCE(statut, 'actif') AS statut, code_cellule FROM etablissements WHERE id = $1 AND COALESCE(statut, 'actif') = 'actif'", [id])).rows[0];
   if (!e) throw httpError(404, 'Établissement introuvable.');
   const [activites, actualites] = await Promise.all([
     q('SELECT id, titre, description, image_id FROM activites_etablissement WHERE etablissement_id = $1 ORDER BY cree_le', [id]),
-    q('SELECT id, titre, texte, image_id, categorie, epingle, brouillon, audience, date_evenement, lieu_evenement, inscription_en_ligne, publiee_le FROM actualites WHERE etablissement_id = $1 AND (programmee_le IS NULL OR programmee_le <= now()) AND COALESCE(brouillon, false) = false ORDER BY epingle DESC, publiee_le DESC LIMIT 50', [id]),
+    q('SELECT id, titre, texte, image_id, categorie, epingle, brouillon, audience, date_evenement, lieu_evenement, inscription_en_ligne, publiee_le FROM actualites WHERE etablissement_id = $1 AND (programmee_le IS NULL OR programmee_le <= now()) AND COALESCE(brouillon, false) = false AND COALESCE(statut_publication, \'publie\') = \'publie\' ORDER BY epingle DESC, publiee_le DESC LIMIT 50', [id]),
   ]);
   return { ...e, activites: activites.rows, actualites: actualites.rows };
 });
@@ -2079,8 +2156,8 @@ app.get('/actualites', async (req, reply) => {
   params.push(limite);
   const lignes = (
     await q(
-      `SELECT id, etablissement_id, titre, texte, image_id, categorie, epingle, audience, date_evenement, lieu_evenement, inscription_en_ligne, publiee_le FROM actualites
-       WHERE ($1::uuid IS NULL OR etablissement_id = $1) AND (programmee_le IS NULL OR programmee_le <= now()) AND COALESCE(brouillon, false) = false ${curseurSql} ORDER BY COALESCE(epingle, false) DESC, publiee_le DESC, id DESC LIMIT $${params.length}`,
+      `SELECT id, etablissement_id, titre, texte, image_id, categorie, epingle, audience, date_evenement, lieu_evenement, inscription_en_ligne, publiee_le, COALESCE(rubrique, 'actualites') AS rubrique, COALESCE(statut_publication, 'publie') AS statut_publication FROM actualites
+       WHERE ($1::uuid IS NULL OR etablissement_id = $1) AND (programmee_le IS NULL OR programmee_le <= now()) AND COALESCE(brouillon, false) = false AND COALESCE(statut_publication, 'publie') = 'publie' ${curseurSql} ORDER BY COALESCE(epingle, false) DESC, publiee_le DESC, id DESC LIMIT $${params.length}`,
       params,
     )
   ).rows;
@@ -2131,16 +2208,40 @@ app.get('/enseignements', async (req, reply) => {
   const params = [];
   let curseurSql = '';
   if (avant) {
-    const curseur = (await q("SELECT COALESCE(publie_le, '1970-01-01'::timestamptz) AS date_tri, id FROM enseignements WHERE id = $1 AND publie", [avant])).rows[0];
+    const curseur = (await q("SELECT COALESCE(publie_le, '1970-01-01'::timestamptz) AS date_tri, id FROM enseignements WHERE id = $1 AND publie AND COALESCE(statut_publication, 'publie') = 'publie' AND (programmee_le IS NULL OR programmee_le <= now())", [avant])).rows[0];
     if (!curseur) throw httpError(400, 'Curseur invalide.');
     params.push(curseur.date_tri, curseur.id);
     curseurSql = "AND (COALESCE(publie_le, '1970-01-01'::timestamptz), id) < ($1, $2)";
   }
-  let sql = `SELECT id, titre, orateur, description, thematique, format, categorie, duree, date_texte, audio_id, lien_audio, publie_le,
+  let sql = `SELECT id, titre, orateur, description, thematique, format, categorie, duree, date_texte, audio_id, lien_audio, publie_le, COALESCE(rubrique, 'parole_vivante') AS rubrique, COALESCE(statut_publication, 'publie') AS statut_publication, programmee_le,
                    (SELECT COUNT(*) FROM amens WHERE cible_type = 'enseignement' AND cible_id = enseignements.id::text) AS amens
-            FROM enseignements WHERE publie ${curseurSql} ORDER BY COALESCE(publie_le, '1970-01-01'::timestamptz) DESC, id DESC`;
+            FROM enseignements WHERE publie AND COALESCE(statut_publication, 'publie') = 'publie' AND (programmee_le IS NULL OR programmee_le <= now()) ${curseurSql} ORDER BY COALESCE(publie_le, '1970-01-01'::timestamptz) DESC, id DESC`;
   if (limite) { params.push(limite); sql += ` LIMIT $${params.length}`; }
   return repondreListePublique(req, reply, (await q(sql, params)).rows);
+});
+
+// Calendrier éditorial Média Chrétien, lot A, 11 déc. 2026.
+// Structure seulement. Brouillons, modération du Bureau,
+// programmations et publications, sur les tables existantes.
+app.get('/admin/media-chretien/calendrier', { preHandler: contenuG }, async (req) => {
+  exigerFonctionAdmin(req, 'editeur', 'moderateur', 'responsable');
+  const general = req.user.role === 'admin_general';
+  const [enseignements, actualites, temoignages, directs] = await Promise.all([
+    general
+      ? q(`SELECT id, titre, description, rubrique, statut_publication, publie, programmee_le, publie_le FROM enseignements ORDER BY COALESCE(programmee_le, publie_le) DESC LIMIT 200`)
+      : Promise.resolve({ rows: [] }),
+    q(`SELECT id, titre, texte, rubrique, statut_publication, brouillon, programmee_le, publiee_le FROM actualites WHERE ($1 OR etablissement_id = $2 OR etablissement_id IS NULL) ORDER BY COALESCE(programmee_le, publiee_le) DESC LIMIT 200`, [general, req.user.eid ?? null]),
+    q(`SELECT id, texte, statut, cree_le FROM temoignages WHERE ($1 OR etablissement_id = $2) ORDER BY cree_le DESC LIMIT 200`, [general, req.user.eid ?? null]).catch(() => ({ rows: [] })),
+    q(`SELECT id, titre, date::text AS date, statut FROM cultes_direct ORDER BY date DESC LIMIT 200`).catch(() => ({ rows: [] })),
+  ]);
+  return {
+    elements: trierCalendrierMedia([
+      ...enseignements.rows.map((r) => formaterElementCalendrierMedia('enseignements', r)),
+      ...actualites.rows.map((r) => formaterElementCalendrierMedia('actualites', r)),
+      ...temoignages.rows.map((r) => formaterElementCalendrierMedia('temoignages', r)),
+      ...directs.rows.map((r) => formaterElementCalendrierMedia('directs', r)),
+    ]),
+  };
 });
 
 // Sélections audio de Parole vivante, T13, 26 nov. 2026 :
@@ -2334,14 +2435,13 @@ app.delete('/admin/documents/:id', { preHandler: contenuG }, async (req) => {
 
 app.get('/documents/:id/fichier', { preHandler: membreG }, async (req, reply) => {
   const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  // Lot E : même règle de visibilité que le détail, cellule
+  // du membre ou du responsable, Bureau partout. Avant, un
+  // responsable sans fiche membre de sa cellule était refusé
+  // sur le fichier de sa propre cellule.
+  await documentPourLecture(req, id);
   const doc = (await q('SELECT d.fichier_id, d.etablissement_id, d.titre, f.donnees, f.type_mime_reel, f.nom_original FROM documents d LEFT JOIN fichiers f ON f.id = d.fichier_id WHERE d.id = $1 AND f.verifie', [id])).rows[0];
   if (!doc || !doc.fichier_id) throw httpError(404, 'Aucun fichier pour ce document.');
-  if (req.user.role !== 'admin_general' && doc.etablissement_id) {
-    const m = req.user.mid ? (await q('SELECT etablissement_id FROM membres WHERE id = $1', [req.user.mid])).rows[0] : null;
-    // Sécurité, 22 nov. 2026 : motif 404 unique, jamais 403,
-    // pour ne pas révéler l'existence du document ni son périmètre.
-    if (!m || m.etablissement_id !== doc.etablissement_id) throw httpError(404, 'Aucun fichier pour ce document.');
-  }
   reply.header('Cache-Control', 'private, no-store');
   if (doc.donnees) return sendBuffer(req, reply, doc.donnees, doc.type_mime_reel, { inline: true, filename: doc.nom_original || doc.titre });
   throw httpError(404, 'Fichier indisponible.');
@@ -4034,6 +4134,68 @@ app.get('/fichiers/:id', async (req, reply) => {
   return sendFile(req, reply, f.cle_stockage, f.type_mime_reel);
 });
 
+
+// Lot E, 11 déc. 2026 : isolation par cellule de prière.
+// Colonnes ajoutées aux établissements existants, statut
+// actif par défaut, aucune ligne cassée, lieu, adresse,
+// contact, jours et heures de prière, code public unique,
+// empreinte du code d'activation, responsable. Demandes
+// de transfert et d'enregistrement validées par le Bureau
+// national. Présence visiteur avec cellule hôte, anciennes
+// présences gardées telles quelles. Idempotent.
+try {
+  await q(`ALTER TABLE etablissements ADD COLUMN IF NOT EXISTS lieu text`);
+  await q(`ALTER TABLE etablissements ADD COLUMN IF NOT EXISTS adresse text`);
+  await q(`ALTER TABLE etablissements ADD COLUMN IF NOT EXISTS contact text`);
+  await q(`ALTER TABLE etablissements ADD COLUMN IF NOT EXISTS jours_heures_priere jsonb NOT NULL DEFAULT '[]'::jsonb`);
+  await q(`ALTER TABLE etablissements ADD COLUMN IF NOT EXISTS statut text NOT NULL DEFAULT 'actif'`);
+  await q(`ALTER TABLE etablissements ADD COLUMN IF NOT EXISTS code_cellule text`);
+  await q(`ALTER TABLE etablissements ADD COLUMN IF NOT EXISTS code_activation_empreinte text`);
+  await q(`ALTER TABLE etablissements ADD COLUMN IF NOT EXISTS responsable_membre_id uuid REFERENCES membres(id) ON DELETE SET NULL`);
+  await q(`ALTER TABLE etablissements ADD COLUMN IF NOT EXISTS active_le timestamptz`);
+  await q(`CREATE UNIQUE INDEX IF NOT EXISTS ux_etablissements_code_cellule ON etablissements (code_cellule) WHERE code_cellule IS NOT NULL`);
+  await q(`CREATE TABLE IF NOT EXISTS demandes_transfert_cellule (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    membre_id uuid NOT NULL REFERENCES membres(id) ON DELETE CASCADE,
+    de_etablissement_id uuid REFERENCES etablissements(id) ON DELETE SET NULL,
+    vers_etablissement_id uuid NOT NULL REFERENCES etablissements(id) ON DELETE CASCADE,
+    demandeur_membre_id uuid REFERENCES membres(id) ON DELETE SET NULL,
+    motif text NOT NULL,
+    date_effet date,
+    statut text NOT NULL DEFAULT 'en_attente' CHECK (statut IN ('en_attente', 'validee', 'refusee')),
+    motif_refus text,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    traite_le timestamptz,
+    traite_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    applique_le timestamptz
+  )`);
+  await q(`CREATE UNIQUE INDEX IF NOT EXISTS ux_transfert_membre_en_attente ON demandes_transfert_cellule (membre_id) WHERE statut = 'en_attente'`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_transfert_statut ON demandes_transfert_cellule (statut, cree_le)`);
+  await q(`CREATE TABLE IF NOT EXISTS demandes_enregistrement_cellule (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    demandeur_membre_id uuid NOT NULL REFERENCES membres(id) ON DELETE CASCADE,
+    nom text NOT NULL,
+    lieu text NOT NULL,
+    adresse text NOT NULL,
+    contact text NOT NULL,
+    jours_heures_priere jsonb NOT NULL DEFAULT '[]'::jsonb,
+    description text,
+    statut text NOT NULL DEFAULT 'en_attente' CHECK (statut IN ('en_attente', 'validee', 'refusee')),
+    motif_refus text,
+    etablissement_id uuid REFERENCES etablissements(id) ON DELETE SET NULL,
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    traite_le timestamptz,
+    traite_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL
+  )`);
+  await q(`CREATE UNIQUE INDEX IF NOT EXISTS ux_enregistrement_demandeur_en_attente ON demandes_enregistrement_cellule (demandeur_membre_id) WHERE statut = 'en_attente'`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_enregistrement_statut ON demandes_enregistrement_cellule (statut, cree_le)`);
+  await q(`ALTER TABLE presences ADD COLUMN IF NOT EXISTS etablissement_hote_id uuid REFERENCES etablissements(id) ON DELETE SET NULL`);
+  await q(`ALTER TABLE presences ADD COLUMN IF NOT EXISTS visiteur boolean NOT NULL DEFAULT false`);
+  await q(`ALTER TABLE presences_accueil ADD COLUMN IF NOT EXISTS etablissement_hote_id uuid REFERENCES etablissements(id) ON DELETE SET NULL`);
+  await q(`ALTER TABLE presences_accueil ADD COLUMN IF NOT EXISTS visiteur boolean NOT NULL DEFAULT false`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_presences_hote ON presences (etablissement_hote_id, scanne_le)`);
+} catch (e) { app.log.warn({ err: e, migration: 'lot E, cellules de prière' }, 'Échec de migration, poursuite du démarrage'); }
+
 // Cloche de notifications internes, 29 oct. 2026 : création faite
 // au mieux, après la validation de l'action principale et hors
 // transaction, pour qu'un échec de notification ne puisse jamais
@@ -4263,9 +4425,18 @@ async function envoyerPushMembres(membreIds, type, titre, message, lienType, lie
 
 async function envoyerPushTous(type, titre, message, lienType, lienId, titreSansPrenom, messageSansPrenom) {
   try {
+    // Lot C : le rôle du compte filtre la poussée. Un visiteur
+    // ne reçoit que les types publics, actualités, camps,
+    // enseignements, réunions, prière. Cotisation et paiement
+    // ne partent jamais vers un compte visiteur, même avec un
+    // jeton enregistré et la catégorie demandée.
     const rows = (
-      await q(`SELECT jeton, categories, heures_calmes_actives, heures_calmes_debut, heures_calmes_fin, decalage_minutes FROM notification_tokens WHERE actif = true`)
-    ).rows;
+      await q(
+        `SELECT t.jeton, t.categories, t.heures_calmes_actives, t.heures_calmes_debut, t.heures_calmes_fin, t.decalage_minutes, u.role
+         FROM notification_tokens t JOIN utilisateurs u ON u.id = t.utilisateur_id
+         WHERE t.actif = true AND u.actif`,
+      )
+    ).rows.filter((r) => notificationAutoriseePourRole(type, r.role));
     await envoyerPushJetons(
       rows,
       type,
@@ -4986,11 +5157,47 @@ async function entretenirRappelsCamp(membreId) {
 }
 
 // ───────────────────────── Espace membre ─────────────────────────
-app.get('/moi', { preHandler: membreG }, async (req) => {
+app.get('/moi', { preHandler: compteG }, async (req) => {
+  // Lot C : un visiteur n'a pas de fiche membre. Son profil
+  // léger porte le rôle, le nom du compte et l'état de sa
+  // demande d'adhésion, jamais un matricule, jamais une
+  // cotisation. Le membre garde sa réponse d'avant, plus le
+  // rôle, champ ajouté, aucun champ retiré.
+  if (estVisiteur(req.user.role) || !req.user.mid) {
+    const u = (
+      await q('SELECT id, email, telephone, role, nom_complet, supprime_le FROM utilisateurs WHERE id = $1', [req.user.sub])
+    ).rows[0];
+    if (!u) throw httpError(404, 'Profil introuvable.');
+    const demande = (
+      await q(
+        `SELECT d.statut, d.cree_le, e.nom AS etablissement
+         FROM demandes_adhesion d LEFT JOIN etablissements e ON e.id = d.etablissement_id
+         WHERE d.utilisateur_id = $1`,
+        [req.user.sub],
+      )
+    ).rows[0] ?? null;
+    return {
+      id: null,
+      matricule: null,
+      nom_complet: u.nom_complet ?? '',
+      email: u.email,
+      telephone: u.telephone,
+      role: u.role,
+      etablissement: demande?.etablissement ?? null,
+      supprime_le: u.supprime_le,
+      demande_adhesion: demande
+        ? { statut: demande.statut, etablissement: demande.etablissement, cree_le: demande.cree_le }
+        : null,
+    };
+  }
+  // Lot E : un transfert validé dont la date d'effet est
+  // atteinte s'applique avant la lecture, la carte montre
+  // la nouvelle cellule dès ce jour.
+  await appliquerTransfertsDus(req.user.mid);
   const r = (
     await q(
-      `SELECT m.id, m.matricule, m.nom_complet, m.valide_jusqua, m.inscrit_le, m.annee_adhesion, m.statut_adhesion, m.pays_residence, m.ville, m.groupe_sanguin, e.nom AS etablissement, m.photo_donnees AS photo, m.fonction AS fonction,
-              to_char(m.date_naissance, 'YYYY-MM-DD') AS date_naissance, u.telephone AS telephone, u.email AS email, m.fuseau AS fuseau, m.fuseau_decalage_min AS fuseau_decalage_min, u.supprime_le AS supprime_le,
+      `SELECT m.id, m.matricule, m.nom_complet, m.valide_jusqua, m.inscrit_le, m.annee_adhesion, m.statut_adhesion, m.pays_residence, m.ville, m.groupe_sanguin, m.etablissement_id, e.nom AS etablissement, m.photo_donnees AS photo, m.fonction AS fonction,
+              to_char(m.date_naissance, 'YYYY-MM-DD') AS date_naissance, u.telephone AS telephone, u.email AS email, u.role AS role, m.fuseau AS fuseau, m.fuseau_decalage_min AS fuseau_decalage_min, u.supprime_le AS supprime_le,
               (SELECT max(mois) FROM cotisations c WHERE c.membre_id = m.id) AS derniere_cotisation
        FROM membres m LEFT JOIN etablissements e ON e.id = m.etablissement_id LEFT JOIN utilisateurs u ON u.id = m.utilisateur_id WHERE m.id = $1`,
       [req.user.mid],
@@ -4998,6 +5205,890 @@ app.get('/moi', { preHandler: membreG }, async (req) => {
   ).rows[0];
   if (!r) throw httpError(404, 'Profil introuvable.');
   return r;
+});
+
+// ───────────────────────── Adhésion, lot C ─────────────────────────
+// Conversion visiteur vers membre, même compte : favoris,
+// notes et progression locaux de l'appareil ne bougent pas,
+// ils se synchroniseront au compte une fois la fiche créée.
+// La demande porte l'établissement, le Bureau valide, le
+// matricule naît à la validation seulement.
+app.post('/moi/demande-membre', { preHandler: compteG }, async (req, reply) => {
+  const b = z.object({
+    etablissement_id: z.string().uuid(),
+    fonction: z.enum(FONCTIONS_MEMBRE).optional(),
+  }).parse(req.body ?? {});
+  if (estMembreOuPlus(req.user.role) && req.user.mid) {
+    throw httpError(409, 'Vous êtes déjà membre.');
+  }
+  const etab = (await q('SELECT id, nom FROM etablissements WHERE id = $1', [b.etablissement_id])).rows[0];
+  if (!etab) throw httpError(404, 'Établissement introuvable.');
+  const existante = (
+    await q('SELECT id, statut FROM demandes_adhesion WHERE utilisateur_id = $1', [req.user.sub])
+  ).rows[0];
+  if (existante?.statut === 'en_attente') {
+    throw httpError(409, 'Votre demande est déjà en attente de validation.');
+  }
+  if (existante?.statut === 'validee') {
+    throw httpError(409, 'Vous êtes déjà membre.');
+  }
+  const demande = await tx(async (c) => {
+    const r = existante
+      ? (await c.query(
+          `UPDATE demandes_adhesion SET etablissement_id = $2, fonction = $3, statut = 'en_attente',
+                  cree_le = now(), traite_le = NULL, traite_par = NULL
+           WHERE utilisateur_id = $1 RETURNING id, statut, cree_le`,
+          [req.user.sub, b.etablissement_id, b.fonction ?? ''],
+        )).rows[0]
+      : (await c.query(
+          `INSERT INTO demandes_adhesion (utilisateur_id, etablissement_id, fonction)
+           VALUES ($1,$2,$3) RETURNING id, statut, cree_le`,
+          [req.user.sub, b.etablissement_id, b.fonction ?? ''],
+        )).rows[0];
+    await audit(c, req, 'adhesion.demande', 'demandes_adhesion', r.id, { etablissement_id: b.etablissement_id });
+    return r;
+  });
+  return reply.code(201).send({ ...demande, etablissement: etab.nom });
+});
+
+app.get('/admin/demandes-adhesion', { preHandler: contenuG }, async (req) => {
+  const perimetre = req.user.role === 'admin_etablissement' ? req.user.eid : null;
+  const lignes = (
+    await q(
+      `SELECT d.id, d.statut, d.fonction, d.cree_le, u.nom_complet, u.email, u.telephone,
+              e.nom AS etablissement, d.etablissement_id
+       FROM demandes_adhesion d
+       JOIN utilisateurs u ON u.id = d.utilisateur_id
+       LEFT JOIN etablissements e ON e.id = d.etablissement_id
+       WHERE d.statut = 'en_attente' AND ($1::uuid IS NULL OR d.etablissement_id = $1)
+       ORDER BY d.cree_le`,
+      [perimetre],
+    )
+  ).rows;
+  return { demandes: lignes };
+});
+
+async function traiterDemandeAdhesion(req, valider) {
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  return tx(async (c) => {
+    const demande = (
+      await c.query(
+        `SELECT d.*, u.nom_complet, u.email, u.telephone, u.role
+         FROM demandes_adhesion d JOIN utilisateurs u ON u.id = d.utilisateur_id
+         WHERE d.id = $1 FOR UPDATE OF d`,
+        [id],
+      )
+    ).rows[0];
+    if (!demande) throw httpError(404, 'Demande introuvable.');
+    if (!demandeTraitablePar(demande, { role: req.user.role, etablissementAdminId: req.user.eid })) {
+      throw httpError(403, 'Cette demande ne relève pas de votre établissement, ou elle est déjà traitée.');
+    }
+    if (!valider) {
+      await c.query(
+        "UPDATE demandes_adhesion SET statut = 'refusee', traite_le = now(), traite_par = $2 WHERE id = $1",
+        [id, req.user.sub],
+      );
+      await audit(c, req, 'adhesion.refusee', 'demandes_adhesion', id, {});
+      return { ok: true, statut: 'refusee' };
+    }
+    const deja = (await c.query('SELECT id FROM membres WHERE utilisateur_id = $1', [demande.utilisateur_id])).rows[0];
+    if (deja) throw httpError(409, 'Ce compte a déjà une fiche membre.');
+    const nom = String(demande.nom_complet ?? '').trim();
+    if (!nom) throw httpError(422, 'Nom du compte manquant, demande à corriger.');
+    // Matricule né ici, à la validation du Bureau, jamais avant.
+    const numero = (await c.query("SELECT nextval('seq_matricule_nouveau') AS n")).rows[0].n;
+    const matricule = `CP-${initialesMatricule(nom)}-${String(numero).padStart(4, '0')}`;
+    const membre = (
+      await c.query(
+        `INSERT INTO membres (utilisateur_id, nom_complet, etablissement_id, fonction, date_naissance, matricule, pays_residence)
+         VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, matricule, nom_complet`,
+        [demande.utilisateur_id, nom, demande.etablissement_id, demande.fonction ?? '',
+         demande.date_naissance, matricule, demande.pays_residence],
+      )
+    ).rows[0];
+    await c.query("UPDATE utilisateurs SET role = 'membre' WHERE id = $1 AND role = 'visiteur'", [demande.utilisateur_id]);
+    await c.query(
+      "UPDATE demandes_adhesion SET statut = 'validee', traite_le = now(), traite_par = $2 WHERE id = $1",
+      [id, req.user.sub],
+    );
+    await audit(c, req, 'adhesion.validee', 'membres', membre.id, { matricule });
+    return { ok: true, statut: 'validee', membre };
+  });
+}
+
+app.post('/admin/demandes-adhesion/:id/valider', { preHandler: contenuG }, async (req) => {
+  const sortie = await traiterDemandeAdhesion(req, true);
+  // La cloche du nouveau membre, après le commit, au mieux.
+  if (sortie.membre) {
+    await notifierMembre(sortie.membre.id, 'adhesion_validee', 'Bienvenue parmi les membres',
+      'Votre demande a été validée par le Bureau. Votre matricule est ' + sortie.membre.matricule + '.',
+      'profil', null);
+  }
+  return sortie;
+});
+
+app.post('/admin/demandes-adhesion/:id/refuser', { preHandler: contenuG }, async (req) =>
+  traiterDemandeAdhesion(req, false));
+
+
+// ───────────────────────── Cellules de prière, lot E ─────────────────────────
+// Chaque établissement est une cellule de prière, avec un
+// lieu. Isolation serveur par rôle et cellule sur les
+// membres, présences, cotisations et documents, routes
+// existantes resserrées plus bas. Ici : ma cellule,
+// transfert validé par le Bureau national, enregistrement
+// d'une cellule par son responsable, activation par code,
+// QR de rattachement, suspension, réactivation, archivage,
+// vue consolidée du Bureau. Notifications et audit
+// existants réutilisés. Le scan ne transfère jamais.
+
+const champsCellule = `id, nom, description, lieu, adresse, contact, jours_heures_priere,
+  COALESCE(statut, 'actif') AS statut, code_cellule, responsable_membre_id, cree_le`;
+
+async function celluleParId(id, c = pool) {
+  return (await c.query(`SELECT ${champsCellule} FROM etablissements WHERE id = $1`, [id])).rows[0] ?? null;
+}
+
+async function exigerCelluleGereable(etablissementId) {
+  if (!etablissementId) return;
+  const e = await celluleParId(etablissementId);
+  if (e && !celluleGereable(e.statut)) {
+    throw httpError(403, 'Cette cellule est suspendue ou archivée, la gestion locale est fermée.');
+  }
+}
+
+async function notifierBureauNational(type, titre, message, lienId = null) {
+  const lignes = (await q(
+    `SELECT m.id FROM utilisateurs u JOIN membres m ON m.utilisateur_id = u.id
+     WHERE u.role = 'admin_general' AND u.actif`,
+  )).rows;
+  for (const l of lignes) {
+    await notifierMembre(l.id, type, titre, message, 'cellule', lienId, titre, message);
+  }
+}
+
+async function notifierResponsablesCellule(etablissementId, type, titre, message) {
+  if (!etablissementId) return;
+  const lignes = (await q(
+    `SELECT DISTINCT m.id FROM membres m
+     LEFT JOIN utilisateurs u ON u.id = m.utilisateur_id
+     LEFT JOIN etablissements e ON e.id = $1
+     WHERE (u.role = 'admin_etablissement' AND u.etablissement_admin_id = $1)
+        OR m.id = e.responsable_membre_id`,
+    [etablissementId],
+  )).rows;
+  for (const l of lignes) {
+    await notifierMembre(l.id, type, titre, message, 'cellule', etablissementId, titre, message);
+  }
+}
+
+async function codeCelluleUnique(c, prefixe) {
+  for (let essai = 0; essai < 20; essai++) {
+    const code = formaterCodeCellule(crypto.randomBytes(6), prefixe);
+    const pris = (await c.query(
+      'SELECT 1 FROM etablissements WHERE code_cellule = $1', [code],
+    )).rows[0];
+    if (!pris) return code;
+  }
+  throw httpError(503, 'Code de cellule indisponible, réessayez.');
+}
+
+// Application d'un transfert validé : la fiche membre, le
+// Bureau et la carte suivent la nouvelle cellule. La
+// cotisation et l'encadrement portent le membre, ils
+// suivent sans copie. Les anciennes présences gardent leur
+// cellule hôte, rien n'est réécrit.
+async function appliquerTransfert(demande, req) {
+  const sortie = await tx(async (c) => {
+    const d = (await c.query(
+      'SELECT * FROM demandes_transfert_cellule WHERE id = $1 FOR UPDATE', [demande.id],
+    )).rows[0];
+    if (!d || d.statut !== 'validee' || d.applique_le) return null;
+    await c.query('UPDATE membres SET etablissement_id = $2 WHERE id = $1',
+      [d.membre_id, d.vers_etablissement_id]);
+    await c.query('UPDATE bureau_membres SET etablissement_id = $2 WHERE membre_id = $1',
+      [d.membre_id, d.vers_etablissement_id]);
+    await c.query('UPDATE demandes_transfert_cellule SET applique_le = now() WHERE id = $1', [d.id]);
+    await audit(c, req ?? { user: { sub: d.traite_par }, ip: null },
+      'cellule.transfert_applique', 'demandes_transfert_cellule', d.id, {
+        membre_id: d.membre_id,
+        de_etablissement_id: d.de_etablissement_id,
+        vers_etablissement_id: d.vers_etablissement_id,
+        date_effet: d.date_effet,
+      });
+    return d;
+  });
+  if (!sortie) return null;
+  const vers = await celluleParId(sortie.vers_etablissement_id);
+  await notifierMembre(sortie.membre_id, 'cellule_transfert',
+    'Votre cellule a changé',
+    `Votre rattachement est maintenant ${vers?.nom ?? 'votre nouvelle cellule'}. Votre carte est à jour, cotisation et encadrement suivent.`,
+    'cellule', sortie.vers_etablissement_id);
+  await notifierResponsablesCellule(sortie.de_etablissement_id, 'cellule_transfert',
+    'Transfert de cellule appliqué', 'Un membre a quitté votre cellule après validation du Bureau national.');
+  await notifierResponsablesCellule(sortie.vers_etablissement_id, 'cellule_transfert',
+    'Transfert de cellule appliqué', 'Un membre rejoint votre cellule après validation du Bureau national.');
+  return sortie;
+}
+
+// Transferts validés à date d'effet atteinte, appliqués à
+// la lecture, profil et listes. Aucune tâche planifiée
+// nouvelle, le premier passage du jour applique.
+async function appliquerTransfertsDus(membreId = null) {
+  try {
+    const lignes = (await q(
+      `SELECT * FROM demandes_transfert_cellule
+       WHERE statut = 'validee' AND applique_le IS NULL
+         AND ($1::uuid IS NULL OR membre_id = $1)
+         AND (date_effet IS NULL OR date_effet <= CURRENT_DATE)
+       ORDER BY cree_le LIMIT 100`,
+      [membreId],
+    )).rows;
+    for (const d of lignes) {
+      if (transfertDu(d)) await appliquerTransfert(d, null);
+    }
+  } catch (e) {
+    app.log.error(e);
+  }
+}
+
+async function creerDemandeTransfert(req, { membreId, versEtablissementId, motif, dateEffet, demandeurMembreId }) {
+  const membre = (await q(
+    'SELECT id, nom_complet, etablissement_id FROM membres WHERE id = $1', [membreId],
+  )).rows[0];
+  if (!membre) throw httpError(404, 'Membre introuvable.');
+  const vers = await celluleParId(versEtablissementId);
+  if (!vers) throw httpError(404, 'Cellule introuvable.');
+  if (!cellulePublique(vers.statut)) {
+    throw httpError(409, 'Cette cellule n’accepte pas de rattachement pour le moment.');
+  }
+  if (membre.etablissement_id === versEtablissementId) {
+    throw httpError(409, 'Ce membre est déjà dans cette cellule.');
+  }
+  const enCours = (await q(
+    `SELECT id FROM demandes_transfert_cellule
+     WHERE membre_id = $1 AND statut = 'en_attente'`, [membreId],
+  )).rows[0];
+  if (enCours) throw httpError(409, 'Une demande de transfert est déjà en attente pour ce membre.');
+  const demande = await tx(async (c) => {
+    const r = (await c.query(
+      `INSERT INTO demandes_transfert_cellule
+         (membre_id, de_etablissement_id, vers_etablissement_id, demandeur_membre_id, motif, date_effet)
+       VALUES ($1,$2,$3,$4,$5,$6)
+       RETURNING id, membre_id, de_etablissement_id, vers_etablissement_id, motif, date_effet, statut, cree_le`,
+      [membreId, membre.etablissement_id, versEtablissementId, demandeurMembreId, motif, dateEffet],
+    )).rows[0];
+    await audit(c, req, 'cellule.transfert_demande', 'demandes_transfert_cellule', r.id, {
+      membre_id: membreId,
+      de_etablissement_id: membre.etablissement_id,
+      vers_etablissement_id: versEtablissementId,
+      date_effet: dateEffet,
+    });
+    return r;
+  });
+  await notifierBureauNational('cellule_transfert_demande',
+    'Demande de transfert de cellule',
+    `${membre.nom_complet} demande à rejoindre ${vers.nom}. Motif : ${motif}`,
+    demande.id);
+  return { ...demande, vers_etablissement: vers.nom };
+}
+
+// Ma cellule, membre seulement. Le visiteur n'a aucune
+// cellule interne, réponse vide explicite.
+app.get('/moi/cellule', { preHandler: compteG }, async (req) => {
+  if (estVisiteur(req.user.role) || !req.user.mid) {
+    return { cellule: null, demande_transfert: null, demande_enregistrement: null };
+  }
+  await appliquerTransfertsDus(req.user.mid);
+  const membre = (await q('SELECT etablissement_id FROM membres WHERE id = $1', [req.user.mid])).rows[0];
+  const cellule = membre?.etablissement_id ? await celluleParId(membre.etablissement_id) : null;
+  const transfert = (await q(
+    `SELECT d.id, d.statut, d.motif, d.date_effet, d.motif_refus, d.cree_le, e.nom AS vers_etablissement
+     FROM demandes_transfert_cellule d
+     LEFT JOIN etablissements e ON e.id = d.vers_etablissement_id
+     WHERE d.membre_id = $1 ORDER BY d.cree_le DESC LIMIT 1`,
+    [req.user.mid],
+  )).rows[0] ?? null;
+  const enregistrement = (await q(
+    `SELECT id, nom, statut, motif_refus, etablissement_id, cree_le
+     FROM demandes_enregistrement_cellule
+     WHERE demandeur_membre_id = $1 ORDER BY cree_le DESC LIMIT 1`,
+    [req.user.mid],
+  )).rows[0] ?? null;
+  return {
+    cellule: cellule ? { ...cellule, qr_rattachement: chargeQrRattachement(cellule.code_cellule) } : null,
+    demande_transfert: transfert,
+    demande_enregistrement: enregistrement,
+  };
+});
+
+// Demande de transfert par le membre, motif déménagement
+// ou autre motif écrit, date d'effet facultative. Rien ne
+// bouge avant la validation du Bureau national.
+app.post('/moi/demande-transfert', { preHandler: membreG }, async (req, reply) => {
+  if (!req.user.mid) throw httpError(404, 'Profil introuvable.');
+  const b = z.object({
+    vers_etablissement_id: z.string().uuid().optional(),
+    code_cellule: z.string().trim().max(80).optional(),
+    motif: z.string().optional(),
+    date_effet: z.string().optional().nullable(),
+  }).parse(req.body ?? {});
+  const { demande, refus } = validerDemandeTransfert(b);
+  if (refus) throw httpError(refus.statut, refus.message);
+  let versId = b.vers_etablissement_id ?? null;
+  if (!versId && b.code_cellule) {
+    const code = codeDepuisQrRattachement(b.code_cellule);
+    const cible = (await q(
+      "SELECT id FROM etablissements WHERE code_cellule = $1 AND COALESCE(statut, 'actif') = 'actif'",
+      [code],
+    )).rows[0];
+    if (!cible) throw httpError(404, 'Code de cellule inconnu.');
+    versId = cible.id;
+  }
+  if (!versId) throw httpError(400, 'Choisissez la cellule de destination.');
+  const cree = await creerDemandeTransfert(req, {
+    membreId: req.user.mid,
+    versEtablissementId: versId,
+    motif: demande.motif,
+    dateEffet: demande.date_effet,
+    demandeurMembreId: req.user.mid,
+  });
+  return reply.code(201).send(cree);
+});
+
+// Demande de transfert par le responsable, pour un membre
+// de sa cellule ou vers sa cellule. Validation Bureau.
+app.post('/admin/demandes-transfert', { preHandler: contenuG }, async (req, reply) => {
+  const b = z.object({
+    membre_id: z.string().uuid(),
+    vers_etablissement_id: z.string().uuid(),
+    motif: z.string().optional(),
+    date_effet: z.string().optional().nullable(),
+  }).parse(req.body ?? {});
+  const { demande, refus } = validerDemandeTransfert(b);
+  if (refus) throw httpError(refus.statut, refus.message);
+  if (req.user.role === 'admin_etablissement') {
+    const membre = (await q('SELECT etablissement_id FROM membres WHERE id = $1', [b.membre_id])).rows[0];
+    if (!membre) throw httpError(404, 'Membre introuvable.');
+    if (membre.etablissement_id !== req.user.eid && b.vers_etablissement_id !== req.user.eid) {
+      throw httpError(403, 'Ce transfert ne concerne pas votre cellule.');
+    }
+  }
+  const cree = await creerDemandeTransfert(req, {
+    membreId: b.membre_id,
+    versEtablissementId: b.vers_etablissement_id,
+    motif: demande.motif,
+    dateEffet: demande.date_effet,
+    demandeurMembreId: req.user.mid ?? null,
+  });
+  return reply.code(201).send(cree);
+});
+
+app.get('/admin/demandes-transfert', { preHandler: contenuG }, async (req) => {
+  await appliquerTransfertsDus();
+  const perimetre = req.user.role === 'admin_etablissement' ? req.user.eid : null;
+  const lignes = (await q(
+    `SELECT d.id, d.membre_id, m.nom_complet, m.matricule, d.motif, d.date_effet,
+            d.statut, d.motif_refus, d.cree_le, d.applique_le,
+            de.nom AS de_etablissement, vers.nom AS vers_etablissement,
+            d.de_etablissement_id, d.vers_etablissement_id
+     FROM demandes_transfert_cellule d
+     JOIN membres m ON m.id = d.membre_id
+     LEFT JOIN etablissements de ON de.id = d.de_etablissement_id
+     LEFT JOIN etablissements vers ON vers.id = d.vers_etablissement_id
+     WHERE ($1::uuid IS NULL OR d.de_etablissement_id = $1 OR d.vers_etablissement_id = $1)
+     ORDER BY (d.statut = 'en_attente') DESC, d.cree_le DESC LIMIT 200`,
+    [perimetre],
+  )).rows;
+  return { demandes: lignes };
+});
+
+app.post('/admin/demandes-transfert/:id/valider', { preHandler: adminG }, async (req) => {
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  const b = z.object({ date_effet: z.string().optional().nullable() }).parse(req.body ?? {});
+  let dateEffet = null;
+  if (b.date_effet) {
+    const controle = validerDemandeTransfert({ motif: 'Validation Bureau', date_effet: b.date_effet });
+    if (controle.refus) throw httpError(controle.refus.statut, controle.refus.message);
+    dateEffet = controle.demande.date_effet;
+  }
+  const demande = await tx(async (c) => {
+    const d = (await c.query(
+      'SELECT * FROM demandes_transfert_cellule WHERE id = $1 FOR UPDATE', [id],
+    )).rows[0];
+    if (!d) throw httpError(404, 'Demande introuvable.');
+    if (!demandeCelluleTraitablePar(d, { role: req.user.role })) {
+      throw httpError(409, 'Cette demande est déjà traitée.');
+    }
+    const vers = (await c.query(
+      "SELECT COALESCE(statut, 'actif') AS statut FROM etablissements WHERE id = $1",
+      [d.vers_etablissement_id],
+    )).rows[0];
+    if (!vers || !cellulePublique(vers.statut)) {
+      throw httpError(409, 'La cellule de destination n’est plus active.');
+    }
+    const r = (await c.query(
+      `UPDATE demandes_transfert_cellule
+       SET statut = 'validee', traite_le = now(), traite_par = $2,
+           date_effet = COALESCE($3::date, date_effet, CURRENT_DATE)
+       WHERE id = $1 RETURNING *`,
+      [id, req.user.sub, dateEffet],
+    )).rows[0];
+    await audit(c, req, 'cellule.transfert_valide', 'demandes_transfert_cellule', id, {
+      membre_id: r.membre_id, date_effet: r.date_effet,
+    });
+    return r;
+  });
+  if (transfertDu(demande)) {
+    await appliquerTransfert(demande, req);
+    return { ok: true, statut: 'validee', applique: true, date_effet: demande.date_effet };
+  }
+  await notifierMembre(demande.membre_id, 'cellule_transfert',
+    'Transfert de cellule validé',
+    'Le Bureau national a validé votre transfert. Il prendra effet à la date prévue, votre carte suivra.',
+    'cellule', demande.vers_etablissement_id);
+  return { ok: true, statut: 'validee', applique: false, date_effet: demande.date_effet };
+});
+
+app.post('/admin/demandes-transfert/:id/refuser', { preHandler: adminG }, async (req) => {
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  const b = z.object({ motif: z.string().trim().min(3).max(500) }).parse(req.body ?? {});
+  const demande = await tx(async (c) => {
+    const d = (await c.query(
+      'SELECT * FROM demandes_transfert_cellule WHERE id = $1 FOR UPDATE', [id],
+    )).rows[0];
+    if (!d) throw httpError(404, 'Demande introuvable.');
+    if (!demandeCelluleTraitablePar(d, { role: req.user.role })) {
+      throw httpError(409, 'Cette demande est déjà traitée.');
+    }
+    const r = (await c.query(
+      `UPDATE demandes_transfert_cellule
+       SET statut = 'refusee', motif_refus = $2, traite_le = now(), traite_par = $3
+       WHERE id = $1 RETURNING *`,
+      [id, b.motif, req.user.sub],
+    )).rows[0];
+    await audit(c, req, 'cellule.transfert_refuse', 'demandes_transfert_cellule', id, {
+      membre_id: r.membre_id, motif_refus: b.motif,
+    });
+    return r;
+  });
+  await notifierMembre(demande.membre_id, 'cellule_transfert',
+    'Transfert de cellule refusé',
+    `Le Bureau national a refusé votre demande de transfert. Motif : ${b.motif}`,
+    'cellule', demande.vers_etablissement_id);
+  return { ok: true, statut: 'refusee', motif_refus: b.motif };
+});
+
+// Enregistrement d'une cellule par son responsable : nom,
+// lieu, adresse, contact, jours et heures de prière.
+// Doublon bloqué, validation du Bureau national ensuite.
+app.post('/cellules/demande-enregistrement', { preHandler: membreG }, async (req, reply) => {
+  if (!req.user.mid) throw httpError(404, 'Profil introuvable.');
+  const { demande, refus } = validerDemandeEnregistrement(req.body ?? {});
+  if (refus) throw httpError(refus.statut, refus.message);
+  const existantes = (await q('SELECT nom, adresse FROM etablissements')).rows;
+  const demandes = (await q(
+    "SELECT nom, adresse FROM demandes_enregistrement_cellule WHERE statut = 'en_attente'",
+  )).rows;
+  const doublon = [...existantes, ...demandes].some(
+    (e) => normaliserTexteCellule(e.nom) === normaliserTexteCellule(demande.nom),
+  );
+  if (doublon) throw httpError(409, 'Une cellule de ce nom existe déjà, ou une demande est en attente.');
+  const enCours = (await q(
+    `SELECT id FROM demandes_enregistrement_cellule
+     WHERE demandeur_membre_id = $1 AND statut = 'en_attente'`,
+    [req.user.mid],
+  )).rows[0];
+  if (enCours) throw httpError(409, 'Votre demande d’enregistrement est déjà en attente.');
+  const cree = await tx(async (c) => {
+    const r = (await c.query(
+      `INSERT INTO demandes_enregistrement_cellule
+         (demandeur_membre_id, nom, lieu, adresse, contact, jours_heures_priere, description)
+       VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7)
+       RETURNING id, nom, lieu, adresse, contact, jours_heures_priere, statut, cree_le`,
+      [req.user.mid, demande.nom, demande.lieu, demande.adresse, demande.contact,
+        JSON.stringify(demande.jours_heures_priere), demande.description],
+    )).rows[0];
+    await audit(c, req, 'cellule.enregistrement_demande', 'demandes_enregistrement_cellule', r.id, {
+      nom: demande.nom,
+    });
+    return r;
+  });
+  await notifierBureauNational('cellule_enregistrement_demande',
+    'Demande d’enregistrement de cellule',
+    `Une cellule demande son enregistrement : ${demande.nom}, ${demande.lieu}.`,
+    cree.id);
+  return reply.code(201).send(cree);
+});
+
+app.get('/admin/demandes-enregistrement', { preHandler: adminG }, async () => {
+  const lignes = (await q(
+    `SELECT d.id, d.nom, d.lieu, d.adresse, d.contact, d.jours_heures_priere,
+            d.description, d.statut, d.motif_refus, d.etablissement_id, d.cree_le,
+            m.nom_complet AS responsable, m.matricule AS responsable_matricule
+     FROM demandes_enregistrement_cellule d
+     JOIN membres m ON m.id = d.demandeur_membre_id
+     ORDER BY (d.statut = 'en_attente') DESC, d.cree_le DESC LIMIT 200`,
+  )).rows;
+  return { demandes: lignes };
+});
+
+// Validation Bureau : la cellule naît en attente
+// d'activation, code public unique pour le QR de
+// rattachement, code d'activation secret montré une seule
+// fois ici, gardé en empreinte seulement.
+app.post('/admin/demandes-enregistrement/:id/valider', { preHandler: adminG }, async (req) => {
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  const codeActivation = formaterCodeCellule(crypto.randomBytes(6), 'CP-ACT');
+  const sortie = await tx(async (c) => {
+    const d = (await c.query(
+      'SELECT * FROM demandes_enregistrement_cellule WHERE id = $1 FOR UPDATE', [id],
+    )).rows[0];
+    if (!d) throw httpError(404, 'Demande introuvable.');
+    if (!demandeCelluleTraitablePar(d, { role: req.user.role })) {
+      throw httpError(409, 'Cette demande est déjà traitée.');
+    }
+    const codeCellule = await codeCelluleUnique(c, 'CP-CELL');
+    let etablissement;
+    try {
+      etablissement = (await c.query(
+        `INSERT INTO etablissements
+           (nom, description, lieu, adresse, contact, jours_heures_priere, statut,
+            code_cellule, code_activation_empreinte, responsable_membre_id)
+         VALUES ($1,$2,$3,$4,$5,$6::jsonb,'en_attente_activation',$7,$8,$9)
+         RETURNING ${champsCellule}`,
+        [d.nom, d.description, d.lieu, d.adresse, d.contact,
+          JSON.stringify(d.jours_heures_priere ?? []), codeCellule,
+          sha256(normaliserCodeCellule(codeActivation)), d.demandeur_membre_id],
+      )).rows[0];
+    } catch (e) {
+      if (e.code === '23505') throw httpError(409, 'Une cellule de ce nom existe déjà.');
+      throw e;
+    }
+    await c.query(
+      `UPDATE demandes_enregistrement_cellule
+       SET statut = 'validee', etablissement_id = $2, traite_le = now(), traite_par = $3
+       WHERE id = $1`,
+      [id, etablissement.id, req.user.sub],
+    );
+    await audit(c, req, 'cellule.enregistrement_valide', 'etablissements', etablissement.id, {
+      nom: etablissement.nom, code_cellule: codeCellule,
+    });
+    return { demande: d, etablissement };
+  });
+  await notifierMembre(sortie.demande.demandeur_membre_id, 'cellule_enregistrement',
+    'Cellule validée par le Bureau',
+    `Votre cellule ${sortie.etablissement.nom} est validée. Le Bureau national vous transmet le code d’activation, saisissez-le dans l’application pour l’activer.`,
+    'cellule', sortie.etablissement.id);
+  return {
+    ok: true,
+    statut: 'en_attente_activation',
+    etablissement: sortie.etablissement,
+    code_activation: codeActivation,
+  };
+});
+
+app.post('/admin/demandes-enregistrement/:id/refuser', { preHandler: adminG }, async (req) => {
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  const b = z.object({ motif: z.string().trim().min(3).max(500) }).parse(req.body ?? {});
+  const demande = await tx(async (c) => {
+    const d = (await c.query(
+      'SELECT * FROM demandes_enregistrement_cellule WHERE id = $1 FOR UPDATE', [id],
+    )).rows[0];
+    if (!d) throw httpError(404, 'Demande introuvable.');
+    if (!demandeCelluleTraitablePar(d, { role: req.user.role })) {
+      throw httpError(409, 'Cette demande est déjà traitée.');
+    }
+    const r = (await c.query(
+      `UPDATE demandes_enregistrement_cellule
+       SET statut = 'refusee', motif_refus = $2, traite_le = now(), traite_par = $3
+       WHERE id = $1 RETURNING *`,
+      [id, b.motif, req.user.sub],
+    )).rows[0];
+    await audit(c, req, 'cellule.enregistrement_refuse', 'demandes_enregistrement_cellule', id, {
+      nom: r.nom, motif_refus: b.motif,
+    });
+    return r;
+  });
+  await notifierMembre(demande.demandeur_membre_id, 'cellule_enregistrement',
+    'Enregistrement de cellule refusé',
+    `Le Bureau national a refusé l’enregistrement de ${demande.nom}. Motif : ${b.motif}`,
+    'cellule', null);
+  return { ok: true, statut: 'refusee', motif_refus: b.motif };
+});
+
+// Activation par le responsable, avec le code transmis par
+// le Bureau : la cellule devient active, le responsable
+// reçoit les droits locaux de sa cellule seulement. Un
+// administrateur général n'est jamais rétrogradé.
+app.post('/cellules/activer', { preHandler: membreG }, async (req) => {
+  if (!req.user.mid) throw httpError(404, 'Profil introuvable.');
+  const b = z.object({ code_activation: z.string().trim().min(6).max(40) }).parse(req.body ?? {});
+  const empreinte = sha256(normaliserCodeCellule(b.code_activation));
+  const sortie = await tx(async (c) => {
+    const e = (await c.query(
+      `SELECT ${champsCellule} FROM etablissements
+       WHERE code_activation_empreinte = $1 AND COALESCE(statut, 'actif') = 'en_attente_activation'
+       FOR UPDATE`,
+      [empreinte],
+    )).rows[0];
+    if (!e) throw httpError(404, 'Code d’activation inconnu ou déjà utilisé.');
+    if (e.responsable_membre_id !== req.user.mid) {
+      throw httpError(403, 'Ce code appartient au responsable de la cellule.');
+    }
+    const active = (await c.query(
+      `UPDATE etablissements
+       SET statut = 'actif', code_activation_empreinte = NULL, active_le = now()
+       WHERE id = $1 RETURNING ${champsCellule}`,
+      [e.id],
+    )).rows[0];
+    await c.query(
+      `UPDATE utilisateurs SET role = 'admin_etablissement', etablissement_admin_id = $2
+       WHERE id = $1 AND role IN ('membre', 'accueil')`,
+      [req.user.sub, e.id],
+    );
+    await c.query('UPDATE membres SET etablissement_id = $2 WHERE id = $1',
+      [req.user.mid, e.id]);
+    await audit(c, req, 'cellule.activee', 'etablissements', e.id, { nom: e.nom });
+    return active;
+  });
+  await notifierBureauNational('cellule_activee', 'Cellule activée',
+    `La cellule ${sortie.nom} est activée par son responsable.`, sortie.id);
+  return { ok: true, cellule: sortie, qr_rattachement: chargeQrRattachement(sortie.code_cellule) };
+});
+
+// Vue consolidée du Bureau national, toutes les cellules,
+// compteurs par cellule. Le responsable ne voit que la
+// sienne, mêmes compteurs, gestion locale seulement.
+app.get('/admin/cellules', { preHandler: contenuG }, async (req) => {
+  await appliquerTransfertsDus();
+  const perimetre = req.user.role === 'admin_etablissement' ? req.user.eid : null;
+  const lignes = (await q(
+    `SELECT e.id, e.nom, e.lieu, e.adresse, e.contact, e.jours_heures_priere,
+            COALESCE(e.statut, 'actif') AS statut, e.code_cellule, e.responsable_membre_id,
+            (SELECT COUNT(*)::int FROM membres m WHERE m.etablissement_id = e.id) AS membres,
+            (SELECT COUNT(*)::int FROM presences p
+              WHERE p.etablissement_hote_id = e.id AND p.statut = 'present') AS presences,
+            (SELECT COUNT(*)::int FROM presences p
+              WHERE p.etablissement_hote_id = e.id AND p.statut = 'present' AND p.visiteur) AS presences_visiteurs,
+            (SELECT COUNT(*)::int FROM cotisations ct JOIN membres m ON m.id = ct.membre_id
+              WHERE m.etablissement_id = e.id AND ct.mois = date_trunc('month', CURRENT_DATE)::date) AS cotisations_mois,
+            (SELECT COUNT(*)::int FROM documents d WHERE d.etablissement_id = e.id) AS documents
+     FROM etablissements e
+     WHERE ($1::uuid IS NULL OR e.id = $1)
+     ORDER BY e.nom`,
+    [perimetre],
+  )).rows;
+  const totaux = lignes.reduce((acc, l) => ({
+    cellules: acc.cellules + 1,
+    membres: acc.membres + l.membres,
+    presences: acc.presences + l.presences,
+    presences_visiteurs: acc.presences_visiteurs + l.presences_visiteurs,
+    cotisations_mois: acc.cotisations_mois + l.cotisations_mois,
+    documents: acc.documents + l.documents,
+  }), { cellules: 0, membres: 0, presences: 0, presences_visiteurs: 0, cotisations_mois: 0, documents: 0 });
+  return { cellules: lignes, totaux };
+});
+
+// Suspension, réactivation, archivage, Bureau national
+// seulement, audit et notification du responsable.
+app.post('/admin/etablissements/:id/statut', { preHandler: adminG }, async (req) => {
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  const b = z.object({
+    statut: z.enum(['actif', 'suspendu', 'archive']),
+    motif: z.string().trim().max(500).optional(),
+  }).parse(req.body ?? {});
+  const sortie = await tx(async (c) => {
+    const e = (await c.query(
+      `SELECT ${champsCellule} FROM etablissements WHERE id = $1 FOR UPDATE`, [id],
+    )).rows[0];
+    if (!e) throw httpError(404, 'Cellule introuvable.');
+    if (!transitionStatutCellule(e.statut, b.statut)) {
+      throw httpError(409, `Passage de ${e.statut} à ${b.statut} impossible.`);
+    }
+    const r = (await c.query(
+      `UPDATE etablissements SET statut = $2 WHERE id = $1 RETURNING ${champsCellule}`,
+      [id, b.statut],
+    )).rows[0];
+    await audit(c, req, 'cellule.statut', 'etablissements', id, {
+      de: e.statut, vers: b.statut, motif: b.motif ?? null,
+    });
+    return r;
+  });
+  const libelles = { actif: 'réactivée', suspendu: 'suspendue', archive: 'archivée' };
+  await notifierResponsablesCellule(id, 'cellule_statut',
+    `Cellule ${libelles[b.statut]}`,
+    `Votre cellule ${sortie.nom} est ${libelles[b.statut]} par le Bureau national.${b.motif ? ` Motif : ${b.motif}` : ''}`);
+  return { ok: true, cellule: sortie };
+});
+
+// ───────────────────────── Carte QR et accueil, lot D ─────────────────────────
+// Secret de signature : CERT_SECRET de préférence, secret
+// dédié aux QR, sinon JWT_SECRET dérivé avec séparation de
+// domaine. Jamais envoyé au client, seule la clé publique
+// Ed25519 sort, vers le rôle accueil authentifié.
+const secretCarteQr = () =>
+  (CERT_SECRET && CERT_SECRET.length >= 32 ? CERT_SECRET : CFG.jwtSecret);
+
+app.get('/moi/carte-qr', { preHandler: membreG }, async (req) => {
+  const membre = (
+    await q(
+      `SELECT m.matricule, m.nom_complet, m.valide_jusqua, e.nom AS etablissement
+       FROM membres m LEFT JOIN etablissements e ON e.id = m.etablissement_id
+       WHERE m.id = $1`,
+      [req.user.mid],
+    )
+  ).rows[0];
+  if (!membre) throw httpError(404, 'Profil introuvable.');
+  const qr = signerCarteQr(secretCarteQr(), membre);
+  if (!qr) throw httpError(503, 'QR de carte indisponible.');
+  return { qr, matricule: membre.matricule, valide_jusqua: membre.valide_jusqua };
+});
+
+// Cache d'accueil, téléchargé en ligne, lu hors ligne à
+// l'entrée : clé publique, membres avec photo légère et
+// cotisation du mois, matricules révoqués, événements à
+// choisir avant le scan. Rôle accueil seulement.
+app.get('/accueil/cache', { preHandler: accueilG }, async (req) => {
+  // Lot E : cellule de l'agent, la cotisation du cache ne
+  // concerne que sa cellule. Le Bureau, sans cellule, garde
+  // la vue complète en dépannage, agent null explicite.
+  const agentMembre = req.user.mid
+    ? (await q('SELECT etablissement_id FROM membres WHERE id = $1', [req.user.mid])).rows[0]
+    : null;
+  const celluleAgent = req.user.role === 'admin_general'
+    ? undefined
+    : (req.user.role === 'admin_etablissement' ? (req.user.eid ?? null) : (agentMembre?.etablissement_id ?? null));
+  const clePublique = clePubliqueCarteQr(secretCarteQr());
+  if (!clePublique) throw httpError(503, 'Cache d’accueil indisponible.');
+  const membres = (
+    await q(
+      `SELECT m.matricule, m.nom_complet, m.valide_jusqua, m.photo_donnees, m.etablissement_id, e.nom AS etablissement,
+              EXISTS (SELECT 1 FROM paiements p WHERE p.membre_id = m.id AND p.type = 'cotisation'
+                      AND p.statut = 'confirme'
+                      AND date_trunc('month', COALESCE(p.confirme_le, p.cree_le)) = date_trunc('month', CURRENT_DATE)) AS cotisation_paiement_mois,
+              EXISTS (SELECT 1 FROM cotisations ct WHERE ct.membre_id = m.id
+                      AND ct.mois = date_trunc('month', CURRENT_DATE)::date) AS cotisation_enregistree_mois
+       FROM membres m
+       JOIN utilisateurs u ON u.id = m.utilisateur_id
+       LEFT JOIN etablissements e ON e.id = m.etablissement_id
+       WHERE u.actif AND u.supprime_le IS NULL
+       ORDER BY m.nom_complet`,
+    )
+  ).rows.map((r) => formaterMembreCacheAccueil(r, celluleAgent));
+  const revoques = (
+    await q(
+      `SELECT m.matricule FROM membres m JOIN utilisateurs u ON u.id = m.utilisateur_id
+       WHERE NOT u.actif OR u.supprime_le IS NOT NULL`,
+    )
+  ).rows.map((r) => r.matricule);
+  const evenements = (
+    await q(
+      `SELECT id, nom, type, date_debut, lieu, etablissement_id FROM evenements
+       WHERE publie AND (date_fin IS NULL OR date_fin >= CURRENT_DATE - INTERVAL '1 day')
+       ORDER BY date_debut NULLS LAST, nom LIMIT 50`,
+    )
+  ).rows;
+  const activites = (
+    await q(
+      `SELECT a.id, a.titre AS nom, 'activite_etablissement' AS type, NULL::date AS date_debut,
+              e.nom AS lieu, a.etablissement_id
+       FROM activites_etablissement a JOIN etablissements e ON e.id = a.etablissement_id
+       WHERE ($1::uuid IS NULL OR a.etablissement_id = $1)
+         AND COALESCE(e.statut, 'actif') = 'actif'
+       ORDER BY e.nom, a.titre LIMIT 50`,
+      [celluleAgent === undefined ? null : celluleAgent],
+    )
+  ).rows;
+  return {
+    cle_publique: clePublique,
+    genere_le: new Date().toISOString(),
+    agent_etablissement_id: celluleAgent ?? null,
+    membres,
+    revoques,
+    evenements: [...evenements, ...activites],
+  };
+});
+
+// Synchronisation des présences scannées hors ligne : file
+// locale de l'appareil d'accueil, idempotence par id_local,
+// heure de scan de l'appareil gardée, heure de réception
+// serveur posée ici. La présence rejoint aussi la table
+// presences existante, même membre, même activité, jamais
+// de doublon. Un refus par ligne ne bloque pas le lot.
+app.post('/accueil/presences', { preHandler: accueilG }, async (req) => {
+  const b = z.object({ presences: z.array(z.record(z.unknown())).max(200) }).parse(req.body ?? {});
+  const agent = req.user.mid
+    ? (await q('SELECT matricule, etablissement_id FROM membres WHERE id = $1', [req.user.mid])).rows[0]
+    : null;
+  const acceptes = [];
+  const refuses = [];
+  for (const entree of b.presences) {
+    const { presence, refus } = validerPresenceAccueil(entree);
+    if (refus) {
+      refuses.push({ id_local: String(entree?.id_local ?? ''), raison: refus });
+      continue;
+    }
+    const membre = (
+      await q('SELECT id, matricule, etablissement_id FROM membres WHERE matricule = $1', [presence.matricule])
+    ).rows[0];
+    if (!membre) {
+      refuses.push({ id_local: presence.id_local, raison: 'matricule inconnu' });
+      continue;
+    }
+    const activite = await resolveActivite(presence.evenement_id);
+    if (!activite) {
+      refuses.push({ id_local: presence.id_local, raison: 'événement inconnu' });
+      continue;
+    }
+    // Lot E : l'agent synchronise pour sa cellule seulement.
+    // Un membre d'une autre cellule est un visiteur, jour et
+    // heure gardés, droits, cotisation et encadrement
+    // inchangés, jamais de transfert au scan.
+    if (!peutSynchroniserPresence(
+      { role: req.user.role, eid: req.user.eid, membreEtablissementId: agent?.etablissement_id ?? null },
+      activite,
+    )) {
+      refuses.push({ id_local: presence.id_local, raison: 'activité d’une autre cellule' });
+      continue;
+    }
+    const hoteId = activite.etablissement_id ?? null;
+    if (hoteId) {
+      const hote = await celluleParId(hoteId);
+      if (hote && !celluleGereable(hote.statut)) {
+        refuses.push({ id_local: presence.id_local, raison: 'cellule suspendue ou archivée' });
+        continue;
+      }
+    }
+    const visiteur = estPresenceVisiteur(membre.etablissement_id, hoteId);
+    await tx(async (c) => {
+      await c.query(
+        `INSERT INTO presences_accueil
+           (id_local, membre_id, activite_id, lieu, appareil, agent_utilisateur_id, agent_matricule, scanne_le, etablissement_hote_id, visiteur)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+         ON CONFLICT (id_local) DO NOTHING`,
+        [presence.id_local, membre.id, activite.id, presence.lieu, presence.appareil,
+         req.user.sub, agent?.matricule ?? null, presence.scanne_le, hoteId, visiteur],
+      );
+      await c.query(
+        `INSERT INTO presences (membre_id, activite_id, scanne_le, scanne_par, methode, statut, etablissement_hote_id, visiteur)
+         VALUES ($1,$2,$3,$4,'scan','present',$5,$6)
+         ON CONFLICT (membre_id, activite_id) DO UPDATE SET statut = 'present',
+           etablissement_hote_id = EXCLUDED.etablissement_hote_id, visiteur = EXCLUDED.visiteur`,
+        [membre.id, activite.id, presence.scanne_le, req.user.mid ?? null, hoteId, visiteur],
+      );
+      await audit(c, req, 'presence.accueil_hors_ligne', 'presences', membre.id, {
+        matricule: membre.matricule,
+        activite_id: activite.id,
+        activite_nom: activite.nom,
+        scanne_le: presence.scanne_le.toISOString(),
+        etablissement_hote_id: hoteId,
+        visiteur,
+      });
+    });
+    acceptes.push(presence.id_local);
+  }
+  return { acceptes, refuses, recu_le: new Date().toISOString() };
 });
 
 // Presence : chaque ouverture ou synchronisation de l'application
@@ -5236,24 +6327,30 @@ app.post('/moi/email/confirmer', { preHandler: membreG }, async (req) => {
   return { ok: true, email: b.email };
 });
 
-// Établissement affilié du membre, carte 129, 11 nov. 2026 :
-// le membre le choisit depuis Modifier mes infos, bureau
-// national compris, sans validation par la structure, la
-// modification s'applique tout de suite. Le nom est résolu
-// côté serveur, comme à l'import, le nom étant unique.
-// Null, vide ou « Autre » veut dire sans établissement,
-// sans identifiant serveur, comme à l'inscription. Ne touche
-// ni au matricule, ni aux certificats, ni aux attestations.
-// Nominations et bureaux, 21 nov. 2026 : son entrée au Bureau
-// suit l'établissement choisi, comme après une correction par
-// l'administrateur. Ses nominations ne bougent pas.
-app.post('/moi/etablissement', { preHandler: membreG }, async (req) => {
+// Établissement affilié du membre, carte 129, 11 nov. 2026,
+// resserré au lot E, 11 déc. 2026 : le choix depuis le
+// profil ne déplace plus directement. Il crée une demande
+// de transfert, motif du corps ou motif par défaut des
+// anciennes versions, validation du Bureau national, date
+// d'effet ensuite. La réponse garde ok pour les anciennes
+// versions et dit la demande, l'établissement renvoyé est
+// l'actuel, jamais le nouveau avant validation. Quitter
+// toute cellule passe aussi par le Bureau, refus explicite.
+app.post('/moi/etablissement', { preHandler: membreG }, async (req, reply) => {
+  if (!req.user.mid) throw httpError(404, 'Profil introuvable.');
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const brut = body.etablissement_id ?? body.etablissement ?? null;
+  const actuel = (await q(
+    `SELECT m.etablissement_id, e.nom AS etablissement FROM membres m
+     LEFT JOIN etablissements e ON e.id = m.etablissement_id WHERE m.id = $1`,
+    [req.user.mid],
+  )).rows[0];
+  if (!actuel) throw httpError(404, 'Profil introuvable.');
   if (brut === null || brut === '' || (typeof brut === 'string' && brut.trim().toLowerCase() === 'autre')) {
-    await q('UPDATE membres SET etablissement_id = NULL WHERE id = $1', [req.user.mid]);
-    await q('UPDATE bureau_membres SET etablissement_id = NULL WHERE membre_id = $1', [req.user.mid]);
-    return { ok: true, etablissement_id: null, etablissement: null };
+    if (!actuel.etablissement_id) {
+      return { ok: true, etablissement_id: null, etablissement: null, demande_transfert: false };
+    }
+    throw httpError(409, 'Quitter votre cellule demande la validation du Bureau national.');
   }
   if (typeof brut !== 'string') throw httpError(400, 'Établissement invalide.');
   const parId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(brut);
@@ -5261,9 +6358,28 @@ app.post('/moi/etablissement', { preHandler: membreG }, async (req) => {
     ? (await q('SELECT id, nom FROM etablissements WHERE id = $1', [brut])).rows[0]
     : (await q('SELECT id, nom FROM etablissements WHERE lower(nom) = lower($1)', [brut.trim()])).rows[0];
   if (!trouve) throw httpError(400, 'Établissement invalide.');
-  await q('UPDATE membres SET etablissement_id = $2 WHERE id = $1', [req.user.mid, trouve.id]);
-  await q('UPDATE bureau_membres SET etablissement_id = $2 WHERE membre_id = $1', [req.user.mid, trouve.id]);
-  return { ok: true, etablissement_id: trouve.id, etablissement: trouve.nom };
+  if (trouve.id === actuel.etablissement_id) {
+    return { ok: true, etablissement_id: actuel.etablissement_id, etablissement: actuel.etablissement, demande_transfert: false };
+  }
+  const motif = typeof body.motif === 'string' && body.motif.trim().length >= 3
+    ? body.motif.trim().slice(0, 500)
+    : 'Changement de cellule demandé depuis le profil';
+  const demande = await creerDemandeTransfert(req, {
+    membreId: req.user.mid,
+    versEtablissementId: trouve.id,
+    motif,
+    dateEffet: null,
+    demandeurMembreId: req.user.mid,
+  });
+  return reply.code(202).send({
+    ok: true,
+    demande_transfert: true,
+    demande_id: demande.id,
+    statut: 'en_attente',
+    etablissement_id: actuel.etablissement_id,
+    etablissement: actuel.etablissement,
+    vers_etablissement: trouve.nom,
+  });
 });
 
 // Date de naissance du membre, 29 oct. 2026 : modifiable par le
@@ -8334,22 +9450,63 @@ crud('annonces-audio', 'annonces_audio', annonceS, 'annonce', async (row) => {
   await notifierTous('nouvelle_actualite', 'Nouvelle annonce audio', `Bonjour {prenom}, ${row.titre}`, 'annonce-audio', row.id, undefined, row.titre);
 });
 
+// Création directe par le Bureau national, lot E : cellule
+// active tout de suite, code public unique, lieu, adresse,
+// contact et jours de prière quand ils sont fournis. La
+// voie responsable passe par la demande d'enregistrement.
 app.post('/admin/etablissements', { preHandler: adminG }, async (req, reply) => {
-  const b = clean(z.object({ nom: z.string().trim().min(1).max(120).transform(texteMajuscules), description: opt(txt), image_id: opt(z.string().uuid()) }).parse(req.body));
-  const [sql, params] = insertSql('etablissements', b);
-  return reply.code(201).send((await q(sql, params)).rows[0]);
+  const b = clean(z.object({
+    nom: z.string().trim().min(1).max(120).transform(texteMajuscules),
+    description: opt(txt), image_id: opt(z.string().uuid()),
+    lieu: opt(z.string().trim().max(200)), adresse: opt(z.string().trim().max(300)),
+    contact: opt(z.string().trim().max(200)),
+    jours_heures_priere: z.array(z.object({ jour: z.number(), heure: z.string() })).max(14).optional(),
+  }).parse(req.body));
+  const { creneaux, refus } = validerJoursHeuresPriere(b.jours_heures_priere);
+  if (refus) throw httpError(refus.statut, refus.message);
+  const row = await tx(async (c) => {
+    const code = await codeCelluleUnique(c, 'CP-CELL');
+    const r = (await c.query(
+      `INSERT INTO etablissements (nom, description, image_id, lieu, adresse, contact, jours_heures_priere, statut, code_cellule)
+       VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,'actif',$8) RETURNING *`,
+      [b.nom, b.description ?? null, b.image_id ?? null, b.lieu ?? null, b.adresse ?? null,
+        b.contact ?? null, JSON.stringify(creneaux), code],
+    )).rows[0];
+    await audit(c, req, 'cellule.creee', 'etablissements', r.id, { nom: r.nom, code_cellule: code });
+    return r;
+  });
+  return reply.code(201).send(row);
 });
 
-// Renommage d'un etablissement, 1er nov. 2026 : administrateur
-// general seulement, comme la creation. Le nom est la cle affichee
-// partout, il n'existait jusqu'ici aucune route de modification.
-app.put('/admin/etablissements/:id', { preHandler: adminG }, async (req) => {
+// Modification d'une cellule, 1er nov. 2026, lot E : le
+// Bureau partout, le responsable dans sa cellule seulement,
+// lieu, adresse, contact et jours de prière. Le nom, clé
+// affichée partout, reste au Bureau national.
+app.put('/admin/etablissements/:id', { preHandler: contenuG }, async (req) => {
   const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
-  const body = clean(z.object({ nom: z.string().trim().min(1).max(120).transform(texteMajuscules), description: opt(txt), image_id: opt(z.string().uuid()) }).partial().parse(req.body));
+  if (!peutGererCellule({ role: req.user.role, eid: req.user.eid }, id)) {
+    throw httpError(403, 'Accès refusé à cet établissement.');
+  }
+  const body = clean(z.object({
+    nom: z.string().trim().min(1).max(120).transform(texteMajuscules),
+    description: opt(txt), image_id: opt(z.string().uuid()),
+    lieu: opt(z.string().trim().max(200)), adresse: opt(z.string().trim().max(300)),
+    contact: opt(z.string().trim().max(200)),
+    jours_heures_priere: z.array(z.object({ jour: z.number(), heure: z.string() })).max(14).optional(),
+  }).partial().parse(req.body));
   if (!Object.keys(body).length) throw httpError(400, 'Aucune modification.');
+  if (body.nom !== undefined && req.user.role !== 'admin_general') {
+    throw httpError(403, 'Le nom de la cellule est décidé par le Bureau national.');
+  }
+  if (body.jours_heures_priere !== undefined) {
+    const { creneaux, refus } = validerJoursHeuresPriere(body.jours_heures_priere);
+    if (refus) throw httpError(refus.statut, refus.message);
+    body.jours_heures_priere = JSON.stringify(creneaux);
+  }
   const [sql, params] = updateSql('etablissements', id, body);
   const row = (await q(sql, params)).rows[0];
   if (!row) throw httpError(404, 'Introuvable.');
+  await audit(pool, req, 'cellule.modifiee', 'etablissements', id, { champs: Object.keys(body) });
   return row;
 });
 
@@ -8359,6 +9516,7 @@ app.post('/admin/etablissements/:id/activites', { preHandler: contenuG }, async 
   exigerFonctionAdmin(req, 'editeur', 'responsable');
   const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
   if (!peutGerer(req, id)) throw httpError(403, 'Accès refusé à cet établissement.');
+  await exigerCelluleGereable(id);
   const b = clean(z.object({ titre: z.string().trim().min(1).max(200).transform(texteMajuscules), description: opt(txt), image_id: opt(z.string().uuid()) }).parse(req.body));
   const [sql, params] = insertSql('activites_etablissement', { ...b, etablissement_id: id });
   return reply.code(201).send((await q(sql, params)).rows[0]);
@@ -8367,21 +9525,24 @@ app.post('/admin/etablissements/:id/activites', { preHandler: contenuG }, async 
 app.post('/admin/actualites', { preHandler: contenuG }, async (req, reply) => {
   exigerFonctionAdmin(req, 'editeur', 'responsable');
   const b = clean(
-    z.object({ etablissement_id: opt(z.string().uuid()), titre: z.string().trim().min(1).max(200).transform(texteMajuscules), texte: txt, image_id: opt(z.string().uuid()), programmee_le: opt(dateHeure), categorie: z.enum(CATEGORIES_ACTUALITE).default('Actualité'), epingle: z.boolean().default(false), brouillon: z.boolean().default(false), audience: z.enum(AUDIENCES_ACTUALITE).default('tous'), date_evenement: opt(dateHeure), lieu_evenement: opt(z.string().trim().max(200)), inscription_en_ligne: z.boolean().default(false), notifier: z.boolean().default(true) }).parse(req.body),
+    z.object({ etablissement_id: opt(z.string().uuid()), titre: z.string().trim().min(1).max(200).transform(texteMajuscules), texte: txt, image_id: opt(z.string().uuid()), programmee_le: opt(dateHeure), categorie: z.enum(CATEGORIES_ACTUALITE).default('Actualité'), epingle: z.boolean().default(false), brouillon: z.boolean().default(false), audience: z.enum(AUDIENCES_ACTUALITE).default('tous'), date_evenement: opt(dateHeure), lieu_evenement: opt(z.string().trim().max(200)), inscription_en_ligne: z.boolean().default(false), notifier: z.boolean().default(true), rubrique: opt(z.enum(RUBRIQUES_MEDIA)), statut_publication: opt(z.enum(STATUTS_PUBLICATION_MEDIA)) }).parse(req.body),
   );
   const refusStudio = validerPublicationStudio(b);
   if (refusStudio) throw httpError(refusStudio.statut, refusStudio.message);
   if (req.user.role === 'admin_etablissement' && (!b.etablissement_id || !peutGerer(req, b.etablissement_id))) {
     throw httpError(403, 'Vous ne pouvez publier que pour votre établissement.');
   }
-  const [sql, params] = insertSql('actualites', { ...b, auteur_id: req.user.sub });
+  // Média Chrétien : le statut pilote brouillon. En modération
+  // ou en brouillon, rien ne paraît avant le Bureau.
+  const media = normaliserPublicationMedia(b, 'actualites');
+  const [sql, params] = insertSql('actualites', { ...b, rubrique: media.rubrique, statut_publication: media.statut_publication, brouillon: media.brouillon, auteur_id: req.user.sub });
   const row = (await q(sql, params)).rows[0];
   // Programmation, 30 oct. 2026 : une actualité programmée ne
   // sonne pas à sa création, mais à sa publication, par la tâche
   // de fond horaire notifierActualitesProgrammeesDues, carte 160.
   // Immédiate ou passée, elle sonne comme avant. Un brouillon
   // ne sonne jamais, ni une publication sans notification.
-  if (b.brouillon !== true && b.notifier !== false && (!b.programmee_le || new Date(b.programmee_le) <= new Date())) {
+  if (publicationMediaVisible({ ...b, ...media }) && b.notifier !== false) {
     await notifierTous('nouvelle_actualite', 'Nouvelle actualité', `Bonjour {prenom}, ${row.titre}`, 'actualite', row.id, undefined, row.titre);
   }
   return reply.code(201).send(row);
@@ -8396,8 +9557,16 @@ app.delete('/admin/enseignements/:id', { preHandler: adminG }, async (req, reply
 
 app.put('/admin/enseignements/:id', { preHandler: adminG }, async (req) => {
   const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
-  const body = clean(z.object({ titre: opt(z.string().trim().min(1).max(200).transform(texteMajuscules)), orateur: opt(z.string().trim().max(200).transform(texteMajuscules)), description: opt(txt), thematique: opt(z.string().trim().max(200).transform(texteMajuscules)), format: opt(z.string().trim().max(200)), categorie: opt(z.enum(CATEGORIES_AUDIO)), duree: opt(z.string().trim().max(100)), date_texte: opt(z.string().trim().max(100)), audio_id: opt(z.string().uuid()), lien_audio: opt(z.string().trim().max(1000)) }).partial().parse(req.body));
+  const body = clean(z.object({ titre: opt(z.string().trim().min(1).max(200).transform(texteMajuscules)), orateur: opt(z.string().trim().max(200).transform(texteMajuscules)), description: opt(txt), thematique: opt(z.string().trim().max(200).transform(texteMajuscules)), format: opt(z.string().trim().max(200)), categorie: opt(z.enum(CATEGORIES_AUDIO)), duree: opt(z.string().trim().max(100)), date_texte: opt(z.string().trim().max(100)), audio_id: opt(z.string().uuid()), lien_audio: opt(z.string().trim().max(1000)), rubrique: opt(z.enum(RUBRIQUES_MEDIA)), statut_publication: opt(z.enum(STATUTS_PUBLICATION_MEDIA)), programmee_le: opt(dateHeure) }).partial().parse(req.body));
   if (!Object.keys(body).length) throw httpError(400, 'Aucune modification.');
+  if (body.statut_publication !== undefined || body.rubrique !== undefined) {
+    const avantMedia = (await q('SELECT rubrique, statut_publication, publie FROM enseignements WHERE id = $1', [id])).rows[0];
+    if (!avantMedia) throw httpError(404, 'Introuvable.');
+    const media = normaliserPublicationMedia({ ...avantMedia, ...body }, 'parole_vivante');
+    body.rubrique = media.rubrique;
+    body.statut_publication = media.statut_publication;
+    body.publie = media.publie;
+  }
   const [sql, params] = updateSql('enseignements', id, body);
   const row = (await q(sql, params)).rows[0];
   if (!row) throw httpError(404, 'Introuvable.');
@@ -8429,18 +9598,24 @@ app.delete('/admin/annonces-audio/:id', { preHandler: adminG }, async (req, repl
 // comme sa suppression. Meme schema partiel que la creation.
 app.put('/admin/actualites/:id', { preHandler: adminG }, async (req) => {
   const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
-  const body = clean(z.object({ titre: opt(z.string().trim().min(1).max(200).transform(texteMajuscules)), texte: opt(txt), image_id: opt(z.string().uuid()), programmee_le: opt(dateHeure), categorie: opt(z.enum(CATEGORIES_ACTUALITE)), epingle: opt(z.boolean()), brouillon: opt(z.boolean()), audience: opt(z.enum(AUDIENCES_ACTUALITE)), date_evenement: opt(dateHeure), lieu_evenement: opt(z.string().trim().max(200)), inscription_en_ligne: opt(z.boolean()), notifier: opt(z.boolean()) }).partial().parse(req.body));
+  const body = clean(z.object({ titre: opt(z.string().trim().min(1).max(200).transform(texteMajuscules)), texte: opt(txt), image_id: opt(z.string().uuid()), programmee_le: opt(dateHeure), categorie: opt(z.enum(CATEGORIES_ACTUALITE)), epingle: opt(z.boolean()), brouillon: opt(z.boolean()), audience: opt(z.enum(AUDIENCES_ACTUALITE)), date_evenement: opt(dateHeure), lieu_evenement: opt(z.string().trim().max(200)), inscription_en_ligne: opt(z.boolean()), notifier: opt(z.boolean()), rubrique: opt(z.enum(RUBRIQUES_MEDIA)), statut_publication: opt(z.enum(STATUTS_PUBLICATION_MEDIA)) }).partial().parse(req.body));
   const refusStudio = validerPublicationStudio(body);
   if (refusStudio) throw httpError(refusStudio.statut, refusStudio.message);
   if (!Object.keys(body).length) throw httpError(400, 'Aucune modification.');
-  const avant = (await q('SELECT brouillon, notifier, programmee_le FROM actualites WHERE id = $1', [id])).rows[0];
+  const avant = (await q('SELECT brouillon, notifier, programmee_le, rubrique, statut_publication FROM actualites WHERE id = $1', [id])).rows[0];
+  if (body.statut_publication !== undefined || body.rubrique !== undefined || body.brouillon !== undefined) {
+    const media = normaliserPublicationMedia({ ...avant, ...body }, 'actualites');
+    body.rubrique = media.rubrique;
+    body.statut_publication = media.statut_publication;
+    body.brouillon = media.brouillon;
+  }
   const [sql, params] = updateSql('actualites', id, body);
   const row = (await q(sql, params)).rows[0];
   if (!row) throw httpError(404, 'Introuvable.');
   // Publication d'un brouillon, studio 28 nov. 2026 : la
   // sortie du brouillon sonne comme une publication, sauf
   // sans notification ou programmée pour plus tard.
-  if (avant?.brouillon === true && row.brouillon !== true && row.notifier !== false && (!row.programmee_le || new Date(row.programmee_le) <= new Date())) {
+  if ((avant?.brouillon === true || (avant?.statut_publication && avant.statut_publication !== 'publie')) && publicationMediaVisible(row) && row.notifier !== false) {
     await notifierTous('nouvelle_actualite', 'Nouvelle actualité', `Bonjour {prenom}, ${row.titre}`, 'actualite', row.id, undefined, row.titre);
   }
   return row;
@@ -8456,7 +9631,7 @@ app.get('/admin/annonces-audio', { preHandler: adminG }, async () =>
 app.get('/admin/actualites', { preHandler: contenuG }, async (req) => {
   const general = req.user.role === 'admin_general';
   return (await q(
-    `SELECT id, etablissement_id, titre, texte, image_id, categorie, epingle, brouillon, audience, date_evenement, lieu_evenement, inscription_en_ligne, notifier, publiee_le, programmee_le FROM actualites
+    `SELECT id, etablissement_id, titre, texte, image_id, categorie, epingle, brouillon, audience, date_evenement, lieu_evenement, inscription_en_ligne, notifier, publiee_le, programmee_le, COALESCE(rubrique, 'actualites') AS rubrique, COALESCE(statut_publication, 'publie') AS statut_publication FROM actualites
      WHERE ($1 OR etablissement_id = $2 OR etablissement_id IS NULL) ORDER BY publiee_le DESC LIMIT 200`,
     [general, req.user.eid ?? null],
   )).rows;
@@ -8464,11 +9639,12 @@ app.get('/admin/actualites', { preHandler: contenuG }, async (req) => {
 
 app.post('/admin/enseignements', { preHandler: adminG }, async (req, reply) => {
   const b = clean(
-    z.object({ titre: z.string().trim().min(1).max(200).transform(texteMajuscules), orateur: opt(z.string().trim().max(200).transform(texteMajuscules)), description: opt(txt), thematique: opt(z.string().trim().max(200).transform(texteMajuscules)), format: opt(z.string().trim().max(200)), categorie: opt(z.enum(CATEGORIES_AUDIO)), duree: opt(z.string().trim().max(100)), date_texte: opt(z.string().trim().max(100)), audio_id: opt(z.string().uuid()), lien_audio: opt(z.string().trim().max(1000)) }).parse(req.body),
+    z.object({ titre: z.string().trim().min(1).max(200).transform(texteMajuscules), orateur: opt(z.string().trim().max(200).transform(texteMajuscules)), description: opt(txt), thematique: opt(z.string().trim().max(200).transform(texteMajuscules)), format: opt(z.string().trim().max(200)), categorie: opt(z.enum(CATEGORIES_AUDIO)), duree: opt(z.string().trim().max(100)), date_texte: opt(z.string().trim().max(100)), audio_id: opt(z.string().uuid()), lien_audio: opt(z.string().trim().max(1000)), rubrique: opt(z.enum(RUBRIQUES_MEDIA)), statut_publication: opt(z.enum(STATUTS_PUBLICATION_MEDIA)), programmee_le: opt(dateHeure) }).parse(req.body),
   );
-  const [sql, params] = insertSql('enseignements', b);
+  const mediaEns = normaliserPublicationMedia(b, 'parole_vivante');
+  const [sql, params] = insertSql('enseignements', { ...b, rubrique: mediaEns.rubrique, statut_publication: mediaEns.statut_publication, publie: mediaEns.publie });
   const row = (await q(sql, params)).rows[0];
-  if (row.publie !== false) {
+  if (publicationMediaVisible(row)) {
     const parOrateur = row.orateur ? `, par ${row.orateur}` : '';
     await notifierTous('nouvel_enseignement', '{prenom}, un enseignement pour vous', `« ${row.titre} »${parOrateur}. Retrouvez-le dans les enseignements.`, 'enseignement', row.id, 'Un enseignement pour vous');
   }
@@ -8821,6 +9997,7 @@ app.post('/admin/cotisations', { preHandler: guard('admin_general', 'admin_etabl
   // que pour les membres de son établissement. Un membre sans
   // établissement n'est enregistré que par l'admin général.
   if (req.user.role === 'admin_etablissement' && (m.etablissement_id == null || m.etablissement_id !== req.user.eid)) throw httpError(403, 'Accès refusé.');
+  if (req.user.role === 'admin_etablissement') await exigerCelluleGereable(m.etablissement_id);
   // Mois omis : mois en cours côté serveur. Le montant reste celui
   // imposé par la table, 1000 FCFA par mois, jamais envoyé par le client.
   const mois = b.mois ?? new Date().toISOString().slice(0, 10);
@@ -9021,24 +10198,16 @@ app.post('/admin/paiements/carte-especes', { preHandler: guard('admin_general', 
 // jamais effacée. Le journal d'audit propre aux présences ne remplace pas
 // journal_audit, qui garde les autres actions.
 async function resolveActivite(id) {
-  const ev = (await q("SELECT id, nom, NULL::uuid AS etablissement_id, 'evenement' AS type FROM evenements WHERE id = $1", [id])).rows[0];
+  const ev = (await q("SELECT id, nom, etablissement_id, 'evenement' AS type FROM evenements WHERE id = $1", [id])).rows[0];
   if (ev) return ev;
   return (await q("SELECT id, titre AS nom, etablissement_id, 'activite_etablissement' AS type FROM activites_etablissement WHERE id = $1", [id])).rows[0] ?? null;
 }
-const peutPresence = (req, membreEtabId, activite) => {
-  if (req.user.role === 'admin_general') return true;
-  if (req.user.role !== 'admin_etablissement') return false;
-  // Membre sans établissement, camp communautaire, 30 oct. 2026 : un
-  // membre sans établissement n'appartient au périmètre d'aucun
-  // établissement, et les camps sont communautaires. L'administrateur
-  // d'établissement peut donc le marquer présent à un camp. Les
-  // activités d'établissement restent strictes, et les membres d'un
-  // autre établissement restent refusés.
-  if (membreEtabId == null) return activite != null && activite.type === 'evenement';
-  if (membreEtabId !== req.user.eid) return false;
-  if (activite && activite.type === 'activite_etablissement' && activite.etablissement_id !== req.user.eid) return false;
-  return true;
-};
+// Lot E : le responsable de la cellule hôte marque ses
+// membres et les visiteurs d'une autre cellule, présence
+// seulement. Camp communautaire sans cellule hôte, ses
+// membres et les sans cellule, comme le 30 oct. 2026.
+const peutPresence = (req, membreEtabId, activite) =>
+  peutMarquerPresenceCellule({ role: req.user.role, eid: req.user.eid }, membreEtabId, activite);
 const auditPresence = (c, req, action, entite, entiteId, details) =>
   c.query('INSERT INTO audit (acteur_id, action, entite, entite_id, details) VALUES ($1,$2,$3,$4,$5)', [
     req?.user?.mid ?? null,
@@ -9071,19 +10240,21 @@ async function notifierParentsEnfant(enfantId, type, titre, message, lienType, l
 async function marquerPresence(c, req, activite, membre, methode) {
   const ancien = (await c.query('SELECT * FROM presences WHERE membre_id = $1 AND activite_id = $2', [membre.id, activite.id])).rows[0];
   if (ancien && ancien.statut === 'present') throw httpError(409, 'Ce membre est déjà présent à cette activité.');
-  const details = { activite_id: activite.id, activite_nom: activite.nom, membre_nom: membre.nom_complet, matricule: membre.matricule, methode };
+  const hoteId = activite.etablissement_id ?? null;
+  const visiteur = estPresenceVisiteur(membre.etablissement_id, hoteId);
+  const details = { activite_id: activite.id, activite_nom: activite.nom, membre_nom: membre.nom_complet, matricule: membre.matricule, methode, etablissement_hote_id: hoteId, visiteur };
   let ligne;
   if (ancien) {
-    ligne = (await c.query("UPDATE presences SET statut = 'present', scanne_le = now(), scanne_par = $2, methode = $3 WHERE id = $1 RETURNING *", [ancien.id, req.user.mid ?? null, methode])).rows[0];
+    ligne = (await c.query("UPDATE presences SET statut = 'present', scanne_le = now(), scanne_par = $2, methode = $3, etablissement_hote_id = $4, visiteur = $5 WHERE id = $1 RETURNING *", [ancien.id, req.user.mid ?? null, methode, hoteId, visiteur])).rows[0];
     await auditPresence(c, req, 'presence.reprise', 'presences', ligne.id, details);
   } else {
-    ligne = (await c.query('INSERT INTO presences (membre_id, activite_id, scanne_par, methode) VALUES ($1,$2,$3,$4) RETURNING *', [membre.id, activite.id, req.user.mid ?? null, methode])).rows[0];
+    ligne = (await c.query('INSERT INTO presences (membre_id, activite_id, scanne_par, methode, etablissement_hote_id, visiteur) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *', [membre.id, activite.id, req.user.mid ?? null, methode, hoteId, visiteur])).rows[0];
     // Prochain culte, tranche 1, 19 nov. 2026 : la confirmation
     // par le membre lui-même s'audite 'presence.confirmation',
     // pas 'presence.manuel', qui reste la saisie par un admin.
     await auditPresence(c, req, methode === 'scan' ? 'presence.scan' : methode === 'confirmation' ? 'presence.confirmation' : 'presence.manuel', 'presences', ligne.id, details);
   }
-  return { ...ligne, nom_complet: membre.nom_complet, matricule: membre.matricule };
+  return { ...ligne, nom_complet: membre.nom_complet, matricule: membre.matricule, visiteur, etablissement_hote_id: hoteId };
 }
 
 app.post('/presences/scan', { preHandler: contenuG }, async (req, reply) => {
@@ -9125,11 +10296,17 @@ app.get('/presences/activite/:id', { preHandler: contenuG }, async (req) => {
   // visibles dans sa liste. Les activités d'établissement restent
   // strictes, et les autres établissements restent invisibles.
   const inclureSans = req.user.role === 'admin_etablissement' && activite.type === 'evenement';
+  // Lot E : le responsable hôte voit aussi les visiteurs
+  // d'une autre cellule présents chez lui, présence
+  // seulement, nom, matricule, cellule d'origine, heure.
+  // Jamais leur dossier, cotisation ou encadrement.
   const pres = (
     await q(
-      `SELECT p.*, m.nom_complet, m.matricule, m.etablissement_id
+      `SELECT p.*, m.nom_complet, m.matricule, m.etablissement_id, e.nom AS etablissement_origine
        FROM presences p JOIN membres m ON m.id = p.membre_id
-       WHERE p.activite_id = $1 AND ($2::uuid IS NULL OR m.etablissement_id = $2 OR ($3::boolean AND m.etablissement_id IS NULL))
+       LEFT JOIN etablissements e ON e.id = m.etablissement_id
+       WHERE p.activite_id = $1 AND ($2::uuid IS NULL OR m.etablissement_id = $2
+         OR p.etablissement_hote_id = $2 OR ($3::boolean AND m.etablissement_id IS NULL))
        ORDER BY p.scanne_le`,
       [activite.id, perimetre, inclureSans],
     )
@@ -9157,6 +10334,8 @@ app.get('/presences/activite/:id', { preHandler: contenuG }, async (req) => {
       statut: p ? p.statut : 'absent',
       scanne_le: p?.scanne_le ?? null,
       methode: p?.methode ?? null,
+      visiteur: p?.visiteur === true,
+      etablissement_origine: p?.etablissement_origine ?? null,
       inscrit: true,
     };
   });
@@ -9170,11 +10349,13 @@ app.get('/presences/activite/:id', { preHandler: contenuG }, async (req) => {
         statut: p.statut,
         scanne_le: p.scanne_le,
         methode: p.methode,
+        visiteur: p.visiteur === true,
+        etablissement_origine: p.etablissement_origine ?? null,
         inscrit: false,
       });
     }
   }
-  return { activite: { id: activite.id, type: activite.type, nom: activite.nom }, entrees };
+  return { activite: { id: activite.id, type: activite.type, nom: activite.nom, etablissement_id: activite.etablissement_id ?? null }, entrees };
 });
 
 
@@ -10122,7 +11303,9 @@ app.get('/admin/membres', { preHandler: contenuG }, async (req) => {
   // aussi les membres sans établissement, qui n'appartiennent à aucun
   // périmètre. Sans ce paramètre, le comportement ne change pas, les
   // pages Membres et Cotisations restent strictes.
-  const inclureSans = req.query.inclure_sans_etablissement === '1';
+  // Lot E : les sans cellule ne relèvent d'aucun
+  // responsable, seul le Bureau national les liste.
+  const inclureSans = req.query.inclure_sans_etablissement === '1' && req.user.role === 'admin_general';
   // Cartes et fiches, 30 oct. 2026 : avec details=1, la liste
   // renvoie aussi la photo, la validité, l'inscription et le
   // contact, pour l'impression et l'export. Sans ce paramètre,
@@ -10207,19 +11390,19 @@ app.get('/admin/exports/:sujet', { preHandler: contenuG }, async (req, reply) =>
     const perimetre = req.user.role === 'admin_etablissement' ? req.user.eid : null;
     const rows = (
       await q(
-        `SELECT p.statut, p.scanne_le, p.methode, COALESCE(e.nom, a.titre, '') AS activite_nom, s.nom_complet AS scanne_par_nom
+        `SELECT p.statut, p.scanne_le, p.methode, p.visiteur, COALESCE(e.nom, a.titre, '') AS activite_nom, s.nom_complet AS scanne_par_nom
          FROM presences p JOIN membres m ON m.id = p.membre_id
          LEFT JOIN evenements e ON e.id = p.activite_id
          LEFT JOIN activites_etablissement a ON a.id = p.activite_id
          LEFT JOIN membres s ON s.id = p.scanne_par
-         WHERE ($1::uuid IS NULL OR m.etablissement_id = $1)
+         WHERE ($1::uuid IS NULL OR m.etablissement_id = $1 OR p.etablissement_hote_id = $1)
          ORDER BY p.scanne_le DESC LIMIT 500`,
         [perimetre],
       )
     ).rows;
     titre = 'Présences';
-    colonnes = ['Activité', 'Statut', 'Scanné le', 'Méthode', 'Scanné par'];
-    lignes = rows.map((r) => [r.activite_nom ?? '', r.statut ?? '', dateIso(r.scanne_le), r.methode ?? '', r.scanne_par_nom ?? '']);
+    colonnes = ['Activité', 'Statut', 'Scanné le', 'Méthode', 'Visiteur', 'Scanné par'];
+    lignes = rows.map((r) => [r.activite_nom ?? '', r.statut ?? '', dateIso(r.scanne_le), r.methode ?? '', r.visiteur ? 'oui' : 'non', r.scanne_par_nom ?? '']);
   } else {
     if (!evenement_id) throw httpError(400, 'Camp requis.');
     const ev = (await q('SELECT id, nom FROM evenements WHERE id = $1', [evenement_id])).rows[0];
@@ -10276,7 +11459,7 @@ app.get('/admin/membres/:id', { preHandler: contenuG }, async (req) => {
   // messagerie. Un 403 révélerait l'existence du membre et
   // son établissement à un administrateur d'un autre
   // établissement.
-  if (req.user.role === 'admin_etablissement' && r.etablissement_id != null && r.etablissement_id !== req.user.eid) {
+  if (req.user.role === 'admin_etablissement' && r.etablissement_id !== req.user.eid) {
     throw httpError(404, 'Membre introuvable.');
   }
   // Sécurité, 22 nov. 2026 : même périmètre nomination que
@@ -10326,6 +11509,13 @@ app.put('/admin/membres/:id', { preHandler: contenuG }, async (req) => {
     })
   ) {
     throw httpError(403, 'Accès refusé à cet établissement.');
+  }
+  // Lot E : déplacer un membre d'une cellule à l'autre est
+  // un transfert, Bureau national seulement. Le responsable
+  // demande le transfert, il ne l'applique pas.
+  if (corps.etablissement_id !== undefined && corps.etablissement_id !== ancien.etablissement_id
+      && req.user.role !== 'admin_general') {
+    throw httpError(403, 'Un transfert de cellule est validé par le Bureau national.');
   }
   if (corps.etablissement_id) {
     const etab = (await q('SELECT id FROM etablissements WHERE id = $1', [corps.etablissement_id])).rows[0];
@@ -10427,7 +11617,9 @@ app.get('/admin/fonctions-admin', { preHandler: adminG }, async () => {
 // plus 15 minutes plus tard.
 app.post('/admin/membres/:id/role', { preHandler: adminG }, async (req) => {
   const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
-  const body = z.object({ role: z.enum(['membre', 'admin_etablissement']), etablissement_id: z.string().uuid().optional().nullable(), fonction_admin: z.enum([...CODES_FONCTION_ADMIN, '']).optional().nullable() }).parse(req.body ?? {});
+  // Lot D : accueil, membre chargé du scan de carte hors
+  // ligne, attribué et retiré ici, comme les autres rôles.
+  const body = z.object({ role: z.enum(['membre', 'accueil', 'admin_etablissement']), etablissement_id: z.string().uuid().optional().nullable(), fonction_admin: z.enum([...CODES_FONCTION_ADMIN, '']).optional().nullable() }).parse(req.body ?? {});
   if (id === req.user.mid) throw httpError(400, 'Vous ne pouvez pas changer votre propre rôle.');
   const row = (
     await q('SELECT m.id, m.matricule, m.nom_complet, m.utilisateur_id, u.role, u.fonction_admin FROM membres m JOIN utilisateurs u ON u.id = m.utilisateur_id WHERE m.id = $1', [id])
@@ -11218,7 +12410,12 @@ app.post('/admin/notifications/ciblee', { preHandler: adminG }, async (req, repl
 // pour le membre connecté, sur l'identifiant membre du jeton,
 // jamais sur un identifiant fourni par le client. Un membre ne
 // voit donc jamais la notification de paiement d'un autre membre.
-app.get('/notifications', { preHandler: membreG }, async (req) => {
+app.get('/notifications', { preHandler: compteG }, async (req) => {
+  // Lot C : un visiteur n'a ni fiche ni cloche, liste vide,
+  // aucun rappel de cotisation entretenu pour lui.
+  if (estVisiteur(req.user.role) || !req.user.mid) {
+    return { notifications: [], non_lues: 0 };
+  }
   // Rappel de cotisation entretenu à chaque lecture : un seul par
   // mois, à partir du 15, effacé seul dès que le mois est soldé.
   await entretenirRappelCotisation(req.user.mid);
@@ -11236,13 +12433,13 @@ app.get('/notifications', { preHandler: membreG }, async (req) => {
   const nonLues = (await q(`SELECT COUNT(*)::int AS n FROM notifications WHERE membre_id = $1 AND NOT lue`, [req.user.mid])).rows[0]?.n ?? 0;
   return { notifications: list, non_lues: nonLues };
 });
-app.post('/notifications/:id/lue', { preHandler: membreG }, async (req) => {
+app.post('/notifications/:id/lue', { preHandler: compteG }, async (req) => {
   const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
   const r = await q(`UPDATE notifications SET lue = true WHERE id = $1 AND membre_id = $2 RETURNING id`, [id, req.user.mid]);
   if (!r.rows[0]) throw httpError(404, 'Introuvable.');
   return { ok: true };
 });
-app.post('/notifications/tout-lire', { preHandler: membreG }, async (req) => {
+app.post('/notifications/tout-lire', { preHandler: compteG }, async (req) => {
   const r = await q(`UPDATE notifications SET lue = true WHERE membre_id = $1 AND NOT lue`, [req.user.mid]);
   return { ok: true, marquees: r.rowCount ?? 0 };
 });
@@ -11256,7 +12453,7 @@ app.post('/notifications/tout-lire', { preHandler: membreG }, async (req) => {
 // les inconnues sont ignorées, jamais inventées comme catégories.
 // Un même jeton pour le même membre met à jour les catégories
 // au lieu de créer un doublon, grâce à l'index unique.
-app.post('/moi/notification-token', { preHandler: membreG }, async (req) => {
+app.post('/moi/notification-token', { preHandler: compteG }, async (req) => {
   const corps = z.object({
     jeton: z.string().trim().min(1).max(1000),
     plateforme: z.enum(['android']),
@@ -11271,7 +12468,13 @@ app.post('/moi/notification-token', { preHandler: membreG }, async (req) => {
   // alias de 'nouveau_message', pour les jetons déjà stockés
   // avec l'ancien nom par les anciennes applications. Les
   // inconnues sont ignorées, jamais inventées comme catégories.
-  const categories = normaliserCategoriesPush(corps.categories ?? []).filter((c) => TYPES_NOTIFICATIONS_CONNUS.includes(c));
+  // Lot C : les catégories d'un visiteur sont réduites aux
+  // types publics côté serveur, cotisation retirée même si
+  // l'application la demande.
+  const categories = filtrerCategoriesPourRole(
+    normaliserCategoriesPush(corps.categories ?? []).filter((c) => TYPES_NOTIFICATIONS_CONNUS.includes(c)),
+    req.user.role,
+  );
   // Conflit sur utilisateur et jeton, pas sur membre et jeton :
   // un compte sans profil membre a membre_id nul, et un index
   // unique sur une colonne nulle ne déduplique jamais. Le membre
@@ -11290,7 +12493,7 @@ app.post('/moi/notification-token', { preHandler: membreG }, async (req) => {
 
 // Désactivation d'un jeton, à la déconnexion, au mieux, sans
 // jamais bloquer la déconnexion si le jeton est inconnu.
-app.post('/moi/notification-token/desactiver', { preHandler: membreG }, async (req) => {
+app.post('/moi/notification-token/desactiver', { preHandler: compteG }, async (req) => {
   const corps = z.object({ jeton: z.string().trim().min(1).max(1000) }).parse(req.body ?? {});
   await q(`UPDATE notification_tokens SET actif = false, modifie_le = now() WHERE jeton = $1 AND utilisateur_id = $2`, [corps.jeton, req.user.sub]);
   return { ok: true };
@@ -13007,7 +14210,7 @@ app.get('/etablissements/:id/cellules', { preHandler: membreG }, async (req) => 
   // s'il est de l'établissement ou assigné à une de ses
   // cellules. Hors périmètre, 404, sans révéler l'existence.
   if (req.user.role === 'admin_etablissement' && req.user.eid !== id) throw httpError(404, 'Établissement introuvable.');
-  if (req.user.role === 'membre') {
+  if (req.user.role === 'membre' || req.user.role === 'accueil') {
     const moi = req.user.mid ? (await q('SELECT etablissement_id FROM membres WHERE id = $1', [req.user.mid])).rows[0] : null;
     const deEtab = moi?.etablissement_id === id;
     const deCellule = !deEtab && req.user.mid ? (await q(
@@ -13114,8 +14317,12 @@ app.post('/admin/cellules/:id/assignations', { preHandler: contenuG }, async (re
   const b = z.object({ membre_id: z.string().uuid(), role: z.string() }).parse(req.body ?? {});
   const refus = validerAssignation(b);
   if (refus) throw httpError(refus.statut, refus.message);
-  const membre = (await q('SELECT id FROM membres WHERE id = $1', [b.membre_id])).rows[0];
+  const membre = (await q('SELECT id, etablissement_id FROM membres WHERE id = $1', [b.membre_id])).rows[0];
   if (!membre) throw httpError(404, 'Membre introuvable.');
+  // Lot E : une assignation interne ne rattache jamais un
+  // membre d'une autre cellule, le transfert passe par le
+  // Bureau national.
+  if (membre.etablissement_id !== etablissementId) throw httpError(404, 'Membre introuvable.');
   try {
     const row = (await q(
       `INSERT INTO cellule_assignations (cellule_id, membre_id, role) VALUES ($1, $2, $3) RETURNING *`,
@@ -14400,10 +15607,10 @@ app.delete('/commentaires/:id', { preHandler: membreG }, async (req) => {
 // publiés, témoignages approuvés. Aucune écriture ici.
 app.get('/mon-mur', { preHandler: membreG }, async (req) => {
   const enseignements = (await q(
-    `SELECT id, titre, description, orateur, publie_le FROM enseignements WHERE publie ORDER BY publie_le DESC LIMIT ${LIMITE_PAR_KIND_MUR}`,
+    `SELECT id, titre, description, orateur, publie_le FROM enseignements WHERE publie AND COALESCE(statut_publication, 'publie') = 'publie' AND (programmee_le IS NULL OR programmee_le <= now()) ORDER BY publie_le DESC LIMIT ${LIMITE_PAR_KIND_MUR}`,
   )).rows;
   const actualites = (await q(
-    `SELECT id, titre, texte, publiee_le FROM actualites WHERE (programmee_le IS NULL OR programmee_le <= now()) ORDER BY publiee_le DESC LIMIT ${LIMITE_PAR_KIND_MUR}`,
+    `SELECT id, titre, texte, publiee_le FROM actualites WHERE (programmee_le IS NULL OR programmee_le <= now()) AND COALESCE(brouillon, false) = false AND COALESCE(statut_publication, 'publie') = 'publie' ORDER BY publiee_le DESC LIMIT ${LIMITE_PAR_KIND_MUR}`,
   )).rows;
   const annonces = (await q(
     `SELECT id, titre, texte, publiee_le FROM annonces_audio WHERE actif AND (programmee_le IS NULL OR programmee_le <= now()) ORDER BY publiee_le DESC, id DESC LIMIT ${LIMITE_PAR_KIND_MUR}`,
@@ -16453,6 +17660,20 @@ try {
 try {
   await q(`ALTER TABLE enseignements ADD COLUMN IF NOT EXISTS categorie text NOT NULL DEFAULT 'Enseignement'`);
 } catch (e) { app.log.warn({ err: e, migration: 'ALTER TABLE enseignements ADD COLUMN IF NOT EXISTS categorie' }, 'Échec de migration — poursuite du démarrage'); }
+// Média Chrétien, lot A, 11 déc. 2026 : rubrique, statut de
+// publication et programmation sur les tables existantes.
+// Idempotent. Les lignes existantes restent publiées, en
+// Parole Vivante pour les enseignements, en Actualités pour
+// les actualités. Aucun contenu n'est créé.
+try {
+  await q(`ALTER TABLE enseignements ADD COLUMN IF NOT EXISTS rubrique text NOT NULL DEFAULT 'parole_vivante'`);
+  await q(`ALTER TABLE enseignements ADD COLUMN IF NOT EXISTS statut_publication text NOT NULL DEFAULT 'publie'`);
+  await q(`ALTER TABLE enseignements ADD COLUMN IF NOT EXISTS programmee_le timestamptz`);
+  await q(`ALTER TABLE actualites ADD COLUMN IF NOT EXISTS rubrique text NOT NULL DEFAULT 'actualites'`);
+  await q(`ALTER TABLE actualites ADD COLUMN IF NOT EXISTS statut_publication text NOT NULL DEFAULT 'publie'`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_enseignements_media ON enseignements (rubrique, statut_publication, programmee_le)`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_actualites_media ON actualites (rubrique, statut_publication, programmee_le)`);
+} catch (e) { app.log.warn({ err: e, migration: 'Media Chretien rubrique statut programmee' }, 'Échec de migration — poursuite du démarrage'); }
 // Studio actualités, 28 nov. 2026 : colonnes créées au
 // démarrage, sans toucher à schema.sql. Les actualités
 // existantes restent épinglées, comme avant.
@@ -16815,6 +18036,49 @@ try {
   await q(`CREATE INDEX IF NOT EXISTS ix_plateforme_enseignements_statut ON plateforme_enseignements (statut)`);
   await q(`ALTER TABLE enseignements ADD COLUMN IF NOT EXISTS texte text`);
 } catch (e) { app.log.warn({ err: e, migration: 'CREATE TABLE IF NOT EXISTS plateforme_abonnements' }, 'Échec de migration — poursuite du démarrage'); }
+
+// Lots C et D, 11 déc. 2026 : rôles visiteur et accueil
+// ajoutés à l'énumération, défaut membre gardé, aucune ligne
+// existante touchée. Nom du compte pour le visiteur sans
+// fiche, demandes d'adhésion en attente du Bureau, présences
+// d'accueil scannées hors ligne puis synchronisées, heure de
+// scan de l'appareil et heure de réception serveur gardées
+// toutes les deux. ALTER TYPE hors transaction, une valeur
+// par essai, comme les autres ajouts d'énumération.
+try {
+  await q(`ALTER TYPE role_utilisateur ADD VALUE IF NOT EXISTS 'visiteur'`);
+} catch (e) { app.log.warn({ err: e, migration: "ALTER TYPE role_utilisateur ADD VALUE IF NOT EXISTS 'visiteur'" }, 'Échec de migration, poursuite du démarrage'); }
+try {
+  await q(`ALTER TYPE role_utilisateur ADD VALUE IF NOT EXISTS 'accueil'`);
+} catch (e) { app.log.warn({ err: e, migration: "ALTER TYPE role_utilisateur ADD VALUE IF NOT EXISTS 'accueil'" }, 'Échec de migration, poursuite du démarrage'); }
+try {
+  await q(`ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS nom_complet text`);
+  await q(`CREATE TABLE IF NOT EXISTS demandes_adhesion (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    utilisateur_id uuid NOT NULL UNIQUE REFERENCES utilisateurs(id) ON DELETE CASCADE,
+    etablissement_id uuid REFERENCES etablissements(id) ON DELETE SET NULL,
+    fonction text NOT NULL DEFAULT '',
+    date_naissance date,
+    pays_residence text,
+    statut text NOT NULL DEFAULT 'en_attente' CHECK (statut IN ('en_attente', 'validee', 'refusee')),
+    cree_le timestamptz NOT NULL DEFAULT now(),
+    traite_le timestamptz,
+    traite_par uuid REFERENCES utilisateurs(id) ON DELETE SET NULL
+  )`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_demandes_adhesion_statut ON demandes_adhesion (statut, cree_le)`);
+  await q(`CREATE TABLE IF NOT EXISTS presences_accueil (
+    id_local uuid PRIMARY KEY,
+    membre_id uuid NOT NULL REFERENCES membres(id) ON DELETE CASCADE,
+    activite_id uuid NOT NULL,
+    lieu text NOT NULL DEFAULT '',
+    appareil text NOT NULL DEFAULT '',
+    agent_utilisateur_id uuid REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    agent_matricule text,
+    scanne_le timestamptz NOT NULL,
+    recu_le timestamptz NOT NULL DEFAULT now()
+  )`);
+  await q(`CREATE INDEX IF NOT EXISTS ix_presences_accueil_activite ON presences_accueil (activite_id, scanne_le)`);
+} catch (e) { app.log.warn({ err: e, migration: 'lots C et D, demandes_adhesion et presences_accueil' }, 'Échec de migration, poursuite du démarrage'); }
 
 // Présences et journal d'audit, 29 oct. 2026, phase 1 : tables créées une
 // seule fois, si elles n'existent pas encore, sans toucher à schema.sql.
@@ -18128,7 +19392,7 @@ setInterval(purgerPaiementsRefuses, 60 * 60 * 1000).unref();
 // publication ne sonne jamais, comme avant.
 async function notifierActualitesProgrammeesDues() {
   try {
-    const dues = (await q(`SELECT id, titre FROM actualites WHERE programmee_le IS NOT NULL AND programmee_le <= now() AND NOT notif_envoyee AND COALESCE(brouillon, false) = false AND COALESCE(notifier, true) = true`)).rows;
+    const dues = (await q(`SELECT id, titre FROM actualites WHERE programmee_le IS NOT NULL AND programmee_le <= now() AND NOT notif_envoyee AND COALESCE(brouillon, false) = false AND COALESCE(statut_publication, 'publie') = 'publie' AND COALESCE(notifier, true) = true`)).rows;
     for (const d of dues) {
       const prise = (await q(`UPDATE actualites SET notif_envoyee = true WHERE id = $1 AND NOT notif_envoyee RETURNING id`, [d.id])).rows[0];
       if (prise) await notifierTous('nouvelle_actualite', 'Nouvelle actualité', `Bonjour {prenom}, ${d.titre}`, 'actualite', d.id, undefined, d.titre);
@@ -18136,12 +19400,12 @@ async function notifierActualitesProgrammeesDues() {
     // Studio, 29 nov. 2026 : mêmes règles pour les annonces audio
     // et les cartes vidéo programmées, même catégorie de
     // notification que les actualités.
-    const audiosDues = (await q(`SELECT id, titre FROM annonces_audio WHERE programmee_le IS NOT NULL AND programmee_le <= now() AND NOT notif_envoyee AND COALESCE(brouillon, false) = false AND COALESCE(notifier, true) = true`)).rows;
+    const audiosDues = (await q(`SELECT id, titre FROM annonces_audio WHERE programmee_le IS NOT NULL AND programmee_le <= now() AND NOT notif_envoyee AND COALESCE(brouillon, false) = false AND COALESCE(statut_publication, 'publie') = 'publie' AND COALESCE(notifier, true) = true`)).rows;
     for (const d of audiosDues) {
       const prise = (await q(`UPDATE annonces_audio SET notif_envoyee = true WHERE id = $1 AND NOT notif_envoyee RETURNING id`, [d.id])).rows[0];
       if (prise) await notifierTous('nouvelle_actualite', 'Nouvelle annonce audio', `Bonjour {prenom}, ${d.titre}`, 'annonce-audio', d.id, undefined, d.titre);
     }
-    const videosDues = (await q(`SELECT id, titre FROM cartes_video WHERE programmee_le IS NOT NULL AND programmee_le <= now() AND NOT notif_envoyee AND COALESCE(brouillon, false) = false AND COALESCE(notifier, true) = true`)).rows;
+    const videosDues = (await q(`SELECT id, titre FROM cartes_video WHERE programmee_le IS NOT NULL AND programmee_le <= now() AND NOT notif_envoyee AND COALESCE(brouillon, false) = false AND COALESCE(statut_publication, 'publie') = 'publie' AND COALESCE(notifier, true) = true`)).rows;
     for (const d of videosDues) {
       const prise = (await q(`UPDATE cartes_video SET notif_envoyee = true WHERE id = $1 AND NOT notif_envoyee RETURNING id`, [d.id])).rows[0];
       if (prise) await notifierTous('nouvelle_actualite', 'Nouvelle carte vidéo', `Bonjour {prenom}, ${d.titre}`, 'carte-video', d.id, undefined, d.titre);
