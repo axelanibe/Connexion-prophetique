@@ -1,7 +1,8 @@
 // Refonte inscription et Google, maquette validée du
-// 12 déc. 2026 : Bienvenue, Google premier, ou par e-mail,
-// champs séparés, +225 par défaut, erreurs humaines,
-// clair et sombre à 320 px. Aucun réseau réel.
+// 12 déc. 2026, puis lot C comptes : Bienvenue, Google
+// premier, champ unique d'identification, +225 d'abord,
+// +1 en choix, erreurs humaines, clair et sombre à
+// 320 px. Aucun réseau réel.
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -62,16 +63,19 @@ void main() {
       expect(find.text('Bienvenue'), findsOneWidget);
       expect(find.text('Mon profil'), findsNothing);
       expect(find.text('Continuer avec Google'), findsOneWidget);
-      expect(find.text('ou par e-mail'), findsOneWidget);
-      // Google avant le champ e-mail.
+      expect(find.text('ou'), findsOneWidget);
+      // Google avant le champ unique.
       expect(
         tester.getTopLeft(find.byKey(const ValueKey('boutonGoogle'))).dy,
-        lessThan(
-            tester.getTopLeft(find.widgetWithText(TextField, 'E-mail')).dy),
+        lessThan(tester
+            .getTopLeft(find.widgetWithText(TextField, 'E-mail ou numéro'))
+            .dy),
       );
-      // Champs séparés, indicatif +225 par défaut.
-      expect(find.widgetWithText(TextField, 'E-mail'), findsOneWidget);
-      expect(find.widgetWithText(TextField, 'Téléphone'), findsOneWidget);
+      // Un seul champ d'identification, indicatif +225
+      // d'abord, aucun champ téléphone séparé.
+      expect(
+          find.widgetWithText(TextField, 'E-mail ou numéro'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Téléphone'), findsNothing);
       expect(find.text('+225'), findsOneWidget);
       // Rester connecté court, oublié présent, pas de règle 8.
       expect(find.text('Rester connecté'), findsOneWidget);
@@ -124,7 +128,11 @@ void main() {
     );
     await monter(tester);
     await tester.enterText(
-        find.widgetWithText(TextField, 'Téléphone'), '0749369433');
+        find.widgetWithText(TextField, 'E-mail ou numéro'), '0749369433');
+    await tester.pump();
+    // Chiffre tapé : mode numéro, indicatif +225 gardé.
+    expect(find.widgetWithText(TextField, 'Numéro'), findsOneWidget);
+    expect(find.text('+225'), findsOneWidget);
     await tester.enterText(
         find.widgetWithText(TextField, 'Mot de passe'), 'court');
     await tester.ensureVisible(

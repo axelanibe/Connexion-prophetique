@@ -254,8 +254,6 @@ class _PageJeuxBibliquesState extends State<PageJeuxBibliques> {
           _ouvrirVersets),
       (LucideIcons.calendarDays, 'Défi de la semaine',
           'Participation de la semaine', _ouvrirDefiSemaine),
-      (LucideIcons.swords, 'Duel par code', 'Rejoindre avec un code',
-          _rejoindreParCode),
     ];
     return GridView.count(
       crossAxisCount: 2,
@@ -286,10 +284,14 @@ class _PageJeuxBibliquesState extends State<PageJeuxBibliques> {
                           color: CouleursTheme.orTexte(context), size: 24),
                       const Spacer(),
                       Text(tr(r.$2),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               fontWeight: FontWeight.w800,
                               color: CouleursTheme.encre(context))),
                       Text(tr(r.$3),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               fontSize: 12,
                               color: CouleursTheme.doux(context))),
@@ -405,7 +407,7 @@ class _PageJeuxBibliquesState extends State<PageJeuxBibliques> {
                   backgroundColor: PaletteNouvelle.bleuNuit,
                   foregroundColor: Colors.white),
               icon: const Icon(LucideIcons.swords),
-              label: Text(tr('Inviter en duel')),
+              label: Text(tr('Défier un membre')),
             ),
           ),
         ),
@@ -416,12 +418,18 @@ class _PageJeuxBibliquesState extends State<PageJeuxBibliques> {
             child: OutlinedButton.icon(
               onPressed: _action ? null : _rejoindreParCode,
               icon: const Icon(LucideIcons.keyRound),
-              label: Text(tr('Code de duel')),
+              label: Text(tr('Code de secours')),
             ),
           ),
         ),
       ]),
-      const SizedBox(height: 10),
+      Align(
+        alignment: Alignment.centerRight,
+        child: TextButton(
+          onPressed: _action ? null : _creerCodeSecours,
+          child: Text(tr('Créer un code de secours')),
+        ),
+      ),
       if (_duels.isEmpty)
         Text(tr('Aucun duel pour le moment. Invitation valable 48 heures.'),
             style: TextStyle(color: CouleursTheme.doux(context))),
@@ -441,7 +449,19 @@ class _PageJeuxBibliquesState extends State<PageJeuxBibliques> {
         title: Text(adversaire.isEmpty ? tr('Duel') : adversaire),
         subtitle: Text(
             '${tr('État')} : ${tr(statut)}${code.isEmpty ? '' : ' · ${tr('Code')} $code'} · ${duel['score_createur'] ?? 0} / ${duel['score_adversaire'] ?? 0}'),
-        trailing: PopupMenuButton<String>(
+        trailing: statut == 'invite' &&
+                '${duel['adversaire_id'] ?? ''}' == api.membreId
+            ? Wrap(spacing: 6, children: [
+                FilledButton(
+                  onPressed: _action ? null : () => _actionDuel(duel, 'accepter'),
+                  child: Text(tr('Accepter')),
+                ),
+                OutlinedButton(
+                  onPressed: _action ? null : () => _actionDuel(duel, 'refuser'),
+                  child: Text(tr('Refuser')),
+                ),
+              ])
+            : PopupMenuButton<String>(
           onSelected: (choix) => _actionDuel(duel, choix),
           itemBuilder: (_) => [
             if (statut == 'invite') ...[
@@ -461,14 +481,102 @@ class _PageJeuxBibliquesState extends State<PageJeuxBibliques> {
     );
   }
 
-  Future<void> _creerDuel() => _agir(() async {
+  Future<void> _creerDuel() async {
+    final controleur = TextEditingController();
+    var resultats = <Map<String, dynamic>>[];
+    var recherche = false;
+    final adversaire = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setEtat) => AlertDialog(
+          title: Text(tr('Défier un membre')),
+          content: SizedBox(
+            width: 420,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              TextField(
+                key: const ValueKey('rechercheMembreDuel'),
+                controller: controleur,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  labelText: tr('Nom ou matricule'),
+                  hintText: tr('Au moins 3 caractères'),
+                  prefixIcon: const Icon(LucideIcons.search),
+                ),
+                onSubmitted: (_) async {
+                  if (controleur.text.trim().length < 3) return;
+                  setEtat(() => recherche = true);
+                  try {
+                    final lignes = await api
+                        .chercherMembresParNomOuMatricule(controleur.text);
+                    if (ctx.mounted) {
+                      setEtat(() {
+                        resultats = lignes
+                            .where((m) => '${m['id'] ?? ''}' != api.membreId)
+                            .toList();
+                        recherche = false;
+                      });
+                    }
+                  } catch (_) {
+                    if (ctx.mounted) setEtat(() => recherche = false);
+                  }
+                },
+              ),
+              const SizedBox(height: 8),
+              if (recherche)
+                const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: CircularProgressIndicator(),
+                )
+              else if (resultats.isEmpty)
+                Text(tr('Recherche un membre, puis touche Défier.'))
+              else
+                Flexible(
+                  child: ListView(shrinkWrap: true, children: [
+                    for (final membre in resultats)
+                      ListTile(
+                        title: Text('${membre['nom_complet'] ?? ''}'),
+                        subtitle: Text([
+                          '${membre['matricule'] ?? ''}',
+                          '${membre['etablissement'] ?? ''}',
+                        ].where((v) => v.isNotEmpty).join(' · ')),
+                        trailing: FilledButton(
+                          onPressed: () => Navigator.of(ctx).pop(membre),
+                          child: Text(tr('Défier')),
+                        ),
+                      ),
+                  ]),
+                ),
+            ]),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(tr('Annuler')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (adversaire == null) return;
+    await _agir(() async {
+      await api.jeuxCreerDuel(
+        adversaireId: '${adversaire['id'] ?? ''}',
+        langue: _langue,
+      );
+      _message(tr('Invitation envoyée. Le membre peut accepter ou refuser.'));
+      await _charger();
+    });
+  }
+
+
+  Future<void> _creerCodeSecours() => _agir(() async {
         final duel = await api.jeuxCreerDuel(langue: _langue);
         if (!mounted) return;
         final code = '${duel['code'] ?? ''}';
         await showDialog<void>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: Text(tr('Invitation de duel')),
+            title: Text(tr('Code de secours')),
             content: Text(
                 '${tr('Partage ce code à un membre. Il expire dans 48 heures.')}\n\n$code'),
             actions: [

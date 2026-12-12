@@ -367,7 +367,20 @@ class _CarteMembre extends StatelessWidget {
                         // Lot 7, diagnostic 10 déc. 2026 : QR de
                         // 56 px, colonne du nom de 68 px seulement
                         // à 320 px. QR réduit à 44 px.
-                        child: QrImageView(data: m.matricule, size: 44),
+                        child: QrImageView(
+                          data: m.matricule,
+                          size: 44,
+                          backgroundColor: Colors.white,
+                          eyeStyle: const QrEyeStyle(
+                            eyeShape: QrEyeShape.square,
+                            color: Colors.black,
+                          ),
+                          dataModuleStyle: const QrDataModuleStyle(
+                            dataModuleShape: QrDataModuleShape.square,
+                            color: Colors.black,
+                          ),
+                          gapless: true,
+                        ),
                       ),
                   ],
                 ),

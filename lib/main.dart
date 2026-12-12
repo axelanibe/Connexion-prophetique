@@ -5,12 +5,10 @@
 // interface a été supprimée, jamais les deux en doublon.
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -30,11 +28,11 @@ import 'design_config.dart';
 import 'fuseau_membre.dart';
 import 'i18n.dart';
 import 'identifiant_connexion.dart';
+import 'indicatif_pays.dart';
 import 'messagerie.dart';
 import 'notif_settings.dart';
 import 'notifications.dart';
 import 'nouveau/cache_contenus.dart';
-import 'nouveau/modeles_profil.dart';
 import 'nouveau/page_abonnement.dart';
 import 'nouveau/palette.dart';
 import 'nouveau/racine.dart';
@@ -833,7 +831,10 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  void logout() {
+  /// Déconnexion locale et serveur. Avec viderSession à
+  /// faux, seule la fiche locale part, la session serveur
+  /// reste, cas du compte visiteur gardé après une fusion.
+  void logout({bool viderSession = true}) {
     member = null;
     isAdmin = false;
     isAdminGeneral = false;
@@ -845,9 +846,11 @@ class AppState extends ChangeNotifier {
     // cet ordre, pour que la désactivation ne soit pas rejetée
     // comme non authentifiée. Un échec de désactivation ne bloque
     // jamais la déconnexion.
-    unawaited(PushNotifications.instance
-        .unregisterBeforeLogout()
-        .then((_) => api.logout()));
+    if (viderSession) {
+      unawaited(PushNotifications.instance
+          .unregisterBeforeLogout()
+          .then((_) => api.logout()));
+    }
     // Rapports de bug en attente, 29 oct. 2026 : effacés, pour ne
     // pas les envoyer sous un autre compte à la prochaine connexion.
     unawaited(BugReports.instance.clearPending());
@@ -999,6 +1002,7 @@ Widget _racineNouvelle() => RacineNouvelle(
       nonLus: MessagerieLectureService.instance.nonLusNotifier,
       onDeconnexion: _deconnecter,
       onSupprimerCompte: _supprimerCompteDepuisRacine,
+      onCompteFusionne: _apresFusionComptes,
     );
 
 /// Compte connecté, membre ou visiteur Découvrir, lot C.
@@ -1010,6 +1014,29 @@ bool get _compteConnecte => app.member != null || api.estVisiteur;
 /// et le serveur ferment le reste.
 Widget _accueilOuConnexion() =>
     _compteConnecte ? _racineNouvelle() : const ProfilePage(initialRegister: false);
+
+/// Après une fusion de comptes, lot C comptes, 12 déc.
+/// 2026 : les jetons sont déjà ceux du compte gardé, le
+/// profil est relu sur le serveur et la racine repart de
+/// zéro, ancien matricule et données réunies compris.
+Future<void> _apresFusionComptes(BuildContext context) async {
+  try {
+    final moi = await api.fetchMoi();
+    if (api.estVisiteur && (moi['matricule'] ?? '').toString().isEmpty) {
+      app.logout(viderSession: false);
+    } else {
+      await app.setServerMember(moi, fonction: '', photoPath: '');
+    }
+    unawaited(app.syncFromServer());
+  } catch (_) {
+    // La fusion est faite côté serveur, la prochaine
+    // ouverture relira le profil du compte gardé.
+  }
+  cleNavigateurApp.currentState?.pushAndRemoveUntil(
+    MaterialPageRoute(builder: (_) => _racineNouvelle()),
+    (_) => false,
+  );
+}
 
 void _deconnecter() {
   app.logout();
@@ -2440,245 +2467,10 @@ class ProfilePage extends StatefulWidget {
   State<ProfilePage> createState() => _ProfilePageState();
 }
 
-/// Indicatifs de tous les pays, 27 oct. 2026, carte 87 :
-/// Côte d'Ivoire en premier, puis ordre alphabétique français.
-/// Les pays qui partagent un même indicatif sont regroupés sur
-/// une seule ligne, car le menu déroulant exige une valeur unique :
-/// +7 pour Russie et Kazakhstan, +44 pour Royaume-Uni
-/// et dépendances, +590 pour Guadeloupe, Saint-Barthélemy et
-/// Saint-Martin. Exception, carte 87 : le Canada et les
-/// États-Unis ont chacun leur propre entrée, +1 tous les deux,
-/// pour que le mot Canada soit visible dans la liste, comme
-/// Axel l'a demandé. Les menus utilisent donc l'index de
-/// l'entrée pour valeur, jamais l'indicatif, sinon deux
-/// entrées +1 auraient la même valeur et le menu planterait.
-/// Aucun numéro n'est inventé : l'indicatif choisi
-/// est simplement ajouté devant le numéro saisi, sauf si le numéro
-/// commence déjà par un +.
-List<(String, String)> countryCodes() => [
-  ('+225', tr('Côte d’Ivoire')),
-  ('+93', tr('Afghanistan')),
-  ('+27', tr('Afrique du Sud')),
-  ('+355', tr('Albanie')),
-  ('+213', tr('Algérie')),
-  ('+49', tr('Allemagne')),
-  ('+376', tr('Andorre')),
-  ('+244', tr('Angola')),
-  ('+1264', tr('Anguilla')),
-  ('+672', tr('Antarctique')),
-  ('+1268', tr('Antigua-et-Barbuda')),
-  ('+966', tr('Arabie saoudite')),
-  ('+54', tr('Argentine')),
-  ('+374', tr('Arménie')),
-  ('+297', tr('Aruba')),
-  ('+61', tr('Australie')),
-  ('+43', tr('Autriche')),
-  ('+994', tr('Azerbaïdjan')),
-  ('+1242', tr('Bahamas')),
-  ('+973', tr('Bahreïn')),
-  ('+880', tr('Bangladesh')),
-  ('+1246', tr('Barbade')),
-  ('+32', tr('Belgique')),
-  ('+501', tr('Belize')),
-  ('+229', tr('Bénin')),
-  ('+1441', tr('Bermudes')),
-  ('+975', tr('Bhoutan')),
-  ('+375', tr('Biélorussie')),
-  ('+95', tr('Birmanie (Myanmar)')),
-  ('+591', tr('Bolivie')),
-  ('+387', tr('Bosnie-Herzégovine')),
-  ('+267', tr('Botswana')),
-  ('+55', tr('Brésil')),
-  ('+673', tr('Brunei')),
-  ('+359', tr('Bulgarie')),
-  ('+226', tr('Burkina Faso')),
-  ('+257', tr('Burundi')),
-  ('+855', tr('Cambodge')),
-  ('+237', tr('Cameroun')),
-  ('+1', tr('Canada')),
-  ('+238', tr('Cap-Vert')),
-  ('+56', tr('Chili')),
-  ('+86', tr('Chine')),
-  ('+357', tr('Chypre')),
-  ('+57', tr('Colombie')),
-  ('+269', tr('Comores')),
-  ('+242', tr('Congo')),
-  ('+243', tr('RD Congo')),
-  ('+850', tr('Corée du Nord')),
-  ('+82', tr('Corée du Sud')),
-  ('+506', tr('Costa Rica')),
-  ('+385', tr('Croatie')),
-  ('+53', tr('Cuba')),
-  ('+599', tr('Curaçao')),
-  ('+45', tr('Danemark')),
-  ('+253', tr('Djibouti')),
-  ('+1767', tr('Dominique')),
-  ('+20', tr('Égypte')),
-  ('+971', tr('Émirats arabes unis')),
-  ('+593', tr('Équateur')),
-  ('+291', tr('Érythrée')),
-  ('+34', tr('Espagne')),
-  ('+372', tr('Estonie')),
-  ('+268', tr('Eswatini')),
-  ('+1', tr('États-Unis')),
-  ('+251', tr('Éthiopie')),
-  ('+679', tr('Fidji')),
-  ('+358', tr('Finlande')),
-  ('+33', tr('France')),
-  ('+241', tr('Gabon')),
-  ('+220', tr('Gambie')),
-  ('+995', tr('Géorgie')),
-  ('+233', tr('Ghana')),
-  ('+350', tr('Gibraltar')),
-  ('+30', tr('Grèce')),
-  ('+1473', tr('Grenade')),
-  ('+299', tr('Groenland')),
-  ('+590', tr('Guadeloupe, Saint-Barthélemy et Saint-Martin')),
-  ('+1671', tr('Guam')),
-  ('+502', tr('Guatemala')),
-  ('+224', tr('Guinée')),
-  ('+245', tr('Guinée-Bissau')),
-  ('+240', tr('Guinée équatoriale')),
-  ('+592', tr('Guyana')),
-  ('+509', tr('Haïti')),
-  ('+504', tr('Honduras')),
-  ('+852', tr('Hong Kong')),
-  ('+36', tr('Hongrie')),
-  ('+1345', tr('Îles Caïmans')),
-  ('+682', tr('Îles Cook')),
-  ('+298', tr('Îles Féroé')),
-  ('+500', tr('Îles Malouines')),
-  ('+692', tr('Îles Marshall')),
-  ('+677', tr('Îles Salomon')),
-  ('+1284', tr('Îles Vierges britanniques')),
-  ('+1340', tr('Îles Vierges américaines')),
-  ('+91', tr('Inde')),
-  ('+62', tr('Indonésie')),
-  ('+964', tr('Irak')),
-  ('+98', tr('Iran')),
-  ('+353', tr('Irlande')),
-  ('+354', tr('Islande')),
-  ('+972', tr('Israël')),
-  ('+39', tr('Italie')),
-  ('+1876', tr('Jamaïque')),
-  ('+81', tr('Japon')),
-  ('+962', tr('Jordanie')),
-  ('+7', tr('Russie et Kazakhstan')),
-  ('+254', tr('Kenya')),
-  ('+996', tr('Kirghizistan')),
-  ('+686', tr('Kiribati')),
-  ('+383', tr('Kosovo')),
-  ('+965', tr('Koweït')),
-  ('+856', tr('Laos')),
-  ('+266', tr('Lesotho')),
-  ('+371', tr('Lettonie')),
-  ('+961', tr('Liban')),
-  ('+231', tr('Liberia')),
-  ('+218', tr('Libye')),
-  ('+423', tr('Liechtenstein')),
-  ('+370', tr('Lituanie')),
-  ('+352', tr('Luxembourg')),
-  ('+853', tr('Macao')),
-  ('+389', tr('Macédoine du Nord')),
-  ('+261', tr('Madagascar')),
-  ('+60', tr('Malaisie')),
-  ('+265', tr('Malawi')),
-  ('+960', tr('Maldives')),
-  ('+223', tr('Mali')),
-  ('+356', tr('Malte')),
-  ('+212', tr('Maroc')),
-  ('+596', tr('Martinique')),
-  ('+230', tr('Maurice')),
-  ('+222', tr('Mauritanie')),
-  ('+52', tr('Mexique')),
-  ('+691', tr('Micronésie')),
-  ('+373', tr('Moldavie')),
-  ('+377', tr('Monaco')),
-  ('+976', tr('Mongolie')),
-  ('+382', tr('Monténégro')),
-  ('+1664', tr('Montserrat')),
-  ('+258', tr('Mozambique')),
-  ('+264', tr('Namibie')),
-  ('+674', tr('Nauru')),
-  ('+977', tr('Népal')),
-  ('+505', tr('Nicaragua')),
-  ('+227', tr('Niger')),
-  ('+234', tr('Nigeria')),
-  ('+683', tr('Niue')),
-  ('+47', tr('Norvège')),
-  ('+687', tr('Nouvelle-Calédonie')),
-  ('+64', tr('Nouvelle-Zélande')),
-  ('+968', tr('Oman')),
-  ('+256', tr('Ouganda')),
-  ('+998', tr('Ouzbékistan')),
-  ('+92', tr('Pakistan')),
-  ('+680', tr('Palaos')),
-  ('+970', tr('Palestine')),
-  ('+507', tr('Panama')),
-  ('+675', tr('Papouasie-Nouvelle-Guinée')),
-  ('+595', tr('Paraguay')),
-  ('+31', tr('Pays-Bas')),
-  ('+51', tr('Pérou')),
-  ('+63', tr('Philippines')),
-  ('+48', tr('Pologne')),
-  ('+689', tr('Polynésie française')),
-  ('+1787', tr('Porto Rico')),
-  ('+351', tr('Portugal')),
-  ('+974', tr('Qatar')),
-  ('+236', tr('République centrafricaine')),
-  ('+1809', tr('République dominicaine')),
-  ('+40', tr('Roumanie')),
-  ('+44', tr('Royaume-Uni')),
-  ('+250', tr('Rwanda')),
-  ('+1869', tr('Saint-Kitts-et-Nevis')),
-  ('+378', tr('Saint-Marin')),
-  ('+1784', tr('Saint-Vincent-et-les-Grenadines')),
-  ('+1758', tr('Sainte-Lucie')),
-  ('+503', tr('Salvador')),
-  ('+685', tr('Samoa')),
-  ('+1684', tr('Samoa américaines')),
-  ('+239', tr('Sao Tomé-et-Principe')),
-  ('+221', tr('Sénégal')),
-  ('+381', tr('Serbie')),
-  ('+248', tr('Seychelles')),
-  ('+232', tr('Sierra Leone')),
-  ('+65', tr('Singapour')),
-  ('+421', tr('Slovaquie')),
-  ('+386', tr('Slovénie')),
-  ('+252', tr('Somalie')),
-  ('+249', tr('Soudan')),
-  ('+211', tr('Soudan du Sud')),
-  ('+94', tr('Sri Lanka')),
-  ('+46', tr('Suède')),
-  ('+41', tr('Suisse')),
-  ('+597', tr('Suriname')),
-  ('+963', tr('Syrie')),
-  ('+992', tr('Tadjikistan')),
-  ('+886', tr('Taïwan')),
-  ('+255', tr('Tanzanie')),
-  ('+235', tr('Tchad')),
-  ('+420', tr('Tchéquie')),
-  ('+66', tr('Thaïlande')),
-  ('+670', tr('Timor-Leste')),
-  ('+228', tr('Togo')),
-  ('+690', tr('Tokelau')),
-  ('+676', tr('Tonga')),
-  ('+1868', tr('Trinité-et-Tobago')),
-  ('+216', tr('Tunisie')),
-  ('+993', tr('Turkménistan')),
-  ('+90', tr('Turquie')),
-  ('+688', tr('Tuvalu')),
-  ('+380', tr('Ukraine')),
-  ('+598', tr('Uruguay')),
-  ('+678', tr('Vanuatu')),
-  ('+379', tr('Vatican')),
-  ('+58', tr('Venezuela')),
-  ('+84', tr('Vietnam')),
-  ('+681', tr('Wallis-et-Futuna')),
-  ('+967', tr('Yémen')),
-  ('+260', tr('Zambie')),
-  ('+263', tr('Zimbabwe')),
-];
+/// Indicatifs de tous les pays : la liste vit dans
+/// lib/indicatif_pays.dart, +225 d'abord, +1 Canada et
+/// États-Unis juste après, lot C comptes, 12 déc. 2026.
+List<(String, String)> countryCodes() => codesIndicatifs();
 
 /// Normalisation d'un numéro, correctif 4 nov. 2026 : le numéro
 /// est gardé tel que tapé, espaces, tirets, points et parenthèses
@@ -2760,23 +2552,19 @@ class _ProfilePageState extends State<ProfilePage> {
   // et la prochaine ouverture complète exige une reconnexion.
   bool _rememberMe = true;
   bool _showPassword = false;
-  // Champs séparés, maquette du 12 déc. 2026 : e-mail d'un
-  // côté, téléphone de l'autre, en connexion comme en
-  // inscription. Le champ unique intelligent est retiré.
-  // Échec Google, maquette du 12 déc. 2026 : l'erreur montre
+  // Champ unique d'identification, lot C comptes, 12 déc.
+  // 2026 : indicatif +225 d'abord, +1 en choix, une lettre
+  // bascule en e-mail et masque l'indicatif, champ vidé
+  // l'indicatif revient. Échec Google : l'erreur montre
   // Réessayer et Continuer par e-mail, sans mot technique.
   bool _erreurGoogle = false;
-  final _focusEmail = FocusNode();
+  final _focusIdentifiant = FocusNode();
+  ModeIdentifiant _modeIdentifiant = ModeIdentifiant.neutre;
   String? _fonctionChoisie;
   // Pays de résidence, carte 64, 6 nov. 2026 : choisi par le
   // membre dans la liste fermée du modèle Bureau, jamais
   // deviné, jamais prérempli. Null veut dire non renseigné.
   String? _paysResidence;
-  // Groupe sanguin, 8 déc. 2026 : liste fermée, facultatif.
-  // L'inscription n'accepte pas le champ, il est enregistré
-  // juste après par POST /moi/groupe-sanguin. Null veut dire
-  // non renseigné.
-  String? _groupeSanguin;
   String _dialCode = '+225';
   // Carte 87 : pays détecté, code ISO ou null, et liste des
   // indicatifs avec le pays détecté en tête, figée à
@@ -2787,50 +2575,16 @@ class _ProfilePageState extends State<ProfilePage> {
   List<(String, String)> _codesIndicatif = countryCodes();
   int _indicatifIndex = 0;
   final _name = TextEditingController();
-  final _telephone = TextEditingController();
-  final _email = TextEditingController();
+  final _identifiant = TextEditingController();
   final _password = TextEditingController();
   String? _etab;
   String? _error;
-  String _photoPath = '';
-  Uint8List? _photoBytes;
-  // Date de naissance facultative, 29 oct. 2026 : elle ne sert qu'au
-  // message d'anniversaire, jamais obligatoire, jamais montrée à un
-  // autre membre. Null veut dire non renseignée.
-  DateTime? _birthDate;
-
-  Future<void> _pickBirthDate() async {
-    final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _birthDate ?? DateTime(now.year - 30, now.month, now.day),
-      firstDate: DateTime(1900),
-      lastDate: now,
-    );
-    if (picked != null && mounted) setState(() => _birthDate = picked);
-  }
-
-  Future<void> _pickPhoto() async {
-    final picked = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 800, maxHeight: 800, imageQuality: 80);
-    if (picked == null || !mounted) return;
-    // Aperçu par octets, 30 oct. 2026 : sur le web, le chemin
-    // d'ImagePicker est une adresse blob que FileImage ne peut pas
-    // afficher, donc aucun aperçu n'apparaissait après sélection.
-    // Les octets s'affichent partout. L'envoi ne change pas.
-    final bytes = await picked.readAsBytes();
-    if (!mounted) return;
-    setState(() {
-      _photoPath = picked.path;
-      _photoBytes = bytes;
-    });
-  }
 
   @override
   void dispose() {
     _name.dispose();
-    _focusEmail.dispose();
-    _telephone.dispose();
-    _email.dispose();
+    _focusIdentifiant.dispose();
+    _identifiant.dispose();
     _password.dispose();
     super.dispose();
   }
@@ -2897,19 +2651,6 @@ class _ProfilePageState extends State<ProfilePage> {
       }),
     );
     if (chosen != null) setState(() => _fonctionChoisie = chosen);
-  }
-
-  /// Choix d'un indicatif avec recherche, 22 nov. 2026 : 60
-  /// entrées, la feuille de recherche remplace le menu déroulant
-  /// nu, même patron que _pickFonction.
-  Future<void> _pickIndicatif() async {
-    final choisi = await choisirIndicatif(context, _codesIndicatif, _indicatifIndex);
-    if (choisi != null) {
-      setState(() {
-        _indicatifIndex = choisi;
-        _dialCode = _codesIndicatif[choisi].$1;
-      });
-    }
   }
 
   /// Connexion Google, 5 déc. 2026 : choix du compte Google,
@@ -3060,7 +2801,7 @@ class _ProfilePageState extends State<ProfilePage> {
       setState(() {
         _register = true;
         _name.text = compte.nom;
-        _email.text = '';
+        _identifiant.text = '';
         _error = null;
       });
       return;
@@ -3192,24 +2933,29 @@ class _ProfilePageState extends State<ProfilePage> {
       Map<String, dynamic> moi;
       if (_register) {
         final name = nomCompletMajuscules(_name.text);
-        // Normalisation unique, 27 oct. 2026 : même numéro, avec
-        // ou sans indicatif, avec ou sans 0 initial, donne le même
-        // compte, pour ne plus créer de doublon à l'inscription.
-        final tel = normalizePhone(_telephone.text, _dialCode);
-        final mail = _email.text.trim();
+        final mail = _identifiant.text.trim();
         if (name.isEmpty) throw ApiException(tr('Renseignez votre nom complet.'));
         // Carte 101, 8 nov. 2026 : un seul mot ne suffit pas pour
         // identifier la personne, la demande n'est pas envoyée.
         if (!nomCompletDeuxMots(name)) throw ApiException(tr('Écris ton prénom et ton nom.'));
-        // E-mail obligatoire, 7 déc. 2026 : chaque inscription
-        // passe par le code de vérification, le téléphone seul
-        // ne suffit plus. Le téléphone reste facultatif.
+        // E-mail obligatoire, règle du 7 déc. 2026 gardée,
+        // lot C comptes : le champ unique en mode numéro
+        // explique la limite, rien n'est envoyé. Le code de
+        // vérification part à l'e-mail, un numéro seul ne
+        // suffit pas, et un ancien compte avec ce numéro se
+        // connecte puis ajoute son e-mail, sans doublon.
+        if (_modeIdentifiant == ModeIdentifiant.telephone) {
+          throw ApiException(tr(
+              'L’inscription demande un e-mail. Le code de vérification y est envoyé, un numéro seul ne suffit pas.'));
+        }
         if (mail.isEmpty) throw ApiException(tr('Renseignez votre e-mail.'));
-        if (!mail.contains('@')) throw ApiException(tr('Saisis un e-mail valide.'));
+        if (!identifiantEmailValide(mail)) {
+          throw ApiException(tr('Saisis un e-mail valide.'));
+        }
         // Lot C : Découvrir n'exige ni établissement ni
-        // fonction. Devenir membre garde les règles d'avant,
-        // établissement et fonction, Plateforme exceptée,
-        // carte 83.
+        // fonction. Devenir membre demande l'établissement,
+        // Plateforme exceptée, carte 83. La fonction est
+        // facultative ici, elle se règle aussi au Profil.
         if (_parcours == 'decouvrir') {
           _etab = null;
           etabId = null;
@@ -3221,17 +2967,12 @@ class _ProfilePageState extends State<ProfilePage> {
         } else if (_etab == null) {
           throw ApiException(tr('Choisissez votre établissement.'));
         }
-        if (_parcours == 'membre' && _fonctionChoisie == null) {
-          throw ApiException(tr('Choisissez une fonction dans la liste.'));
-        }
         final created = await api.register(
           nomComplet: name,
           motDePasse: password,
           email: mail,
-          telephone: tel.isEmpty ? null : tel,
           etablissementId: etabId,
           fonction: _fonctionChoisie,
-          dateNaissance: _birthDate == null ? null : birthIso(_birthDate!),
           paysResidence: _paysResidence,
           parcours: _parcours,
         );
@@ -3254,39 +2995,25 @@ class _ProfilePageState extends State<ProfilePage> {
         } else {
           moi = await api.fetchMoi();
         }
-        // Groupe sanguin, 8 déc. 2026 : POST /auth/inscription
-        // n'accepte pas le champ, il est enregistré juste après
-        // par POST /moi/groupe-sanguin, facultatif. Le jeton est
-        // déjà posé ici, vérification e-mail comprise. Un échec
-        // ne bloque pas l'inscription, le Profil le propose.
-        if (!api.estVisiteur &&
-            _groupeSanguin != null &&
-            _groupeSanguin!.isNotEmpty) {
-          try {
-            await api.updateGroupeSanguin(_groupeSanguin!);
-          } catch (_) {
-            // Le groupe sanguin se renseigne aussi dans Mon profil.
-          }
-        }
       } else {
-        // Champs séparés, maquette du 12 déc. 2026 : e-mail
-        // d'un côté, téléphone de l'autre. Un seul suffit,
-        // l'e-mail passe en premier quand il est saisi.
-        final mailSaisi = _email.text.trim();
-        final telSaisi = _telephone.text.trim();
+        // Champ unique, lot C comptes : le mode déduit de la
+        // saisie dit ce qui part, e-mail tel quel, numéro
+        // normalisé avec l'indicatif choisi, +225 d'abord.
+        final saisie = _identifiant.text.trim();
         final String ident;
-        if (mailSaisi.isNotEmpty) {
-          if (!identifiantEmailValide(mailSaisi)) {
-            throw ApiException(tr('Vérifiez votre e-mail. Il semble incomplet.'));
-          }
-          ident = mailSaisi;
-        } else if (telSaisi.isNotEmpty) {
-          if (!identifiantTelephoneValide(telSaisi)) {
-            throw ApiException(tr('Vérifiez votre numéro. Il semble incomplet.'));
-          }
-          ident = normalizePhone(telSaisi, _dialCode);
-        } else {
-          throw ApiException(tr('Saisissez votre e-mail ou votre numéro.'));
+        switch (_modeIdentifiant) {
+          case ModeIdentifiant.email:
+            if (!identifiantEmailValide(saisie)) {
+              throw ApiException(tr('Vérifiez votre e-mail. Il semble incomplet.'));
+            }
+            ident = saisie;
+          case ModeIdentifiant.telephone:
+            if (!identifiantTelephoneValide(saisie)) {
+              throw ApiException(tr('Vérifiez votre numéro. Il semble incomplet.'));
+            }
+            ident = normalizePhone(saisie, _dialCode);
+          case ModeIdentifiant.neutre:
+            throw ApiException(tr('Saisissez votre e-mail ou votre numéro.'));
         }
         final logged = await api.login(ident, password, rememberMe: _rememberMe);
         // MO-25, 22 nov. 2026 : double authentification, le serveur
@@ -3353,26 +3080,13 @@ class _ProfilePageState extends State<ProfilePage> {
         }
         return;
       }
-      await app.setServerMember(moi, fonction: _fonctionChoisie ?? '', photoPath: _photoPath);
+      await app.setServerMember(moi, fonction: _fonctionChoisie ?? '', photoPath: '');
       // Pays de résidence, cartes 64 et 127 : gardé en local après
       // l'inscription, en repli si la réponse ne le renvoie pas.
       if (_register && _paysResidence != null && _paysResidence!.isNotEmpty) app.setPaysResidence(_paysResidence!);
-      // Anniversaire, 29 oct. 2026 : la réponse d'inscription ne
-      // renvoie pas la date, et la synchronisation ne recharge pas
-      // le profil, donc la date choisie est appliquée ici, sinon la
-      // carte n'apparaîtrait qu'à la prochaine connexion.
-      if (_register && _birthDate != null) app.updateLocalProfile(dateNaissance: _birthDate);
       // Programmer la notification locale si le jour J est dans les
       // 7 prochains jours.
       unawaited(scheduleBirthdayIfSoon());
-      // Photo choisie à l'inscription : elle part au serveur tout de
-      // suite, sauf si le compte en a déjà une, qui a priorité.
-      if (_photoPath.isNotEmpty && (app.member?.photoData ?? '').isEmpty) {
-        try {
-          final pickedBytes = await XFile(_photoPath).readAsBytes();
-          await app.uploadMemberPhotoData('data:image/jpeg;base64,${base64Encode(pickedBytes)}');
-        } catch (_) {}
-      }
       // La synchronisation des contenus publics se relance, avec le profil serveur.
       unawaited(app.syncFromServer());
       // Présentation après inscription, 3 nov. 2026 : seulement
@@ -3457,35 +3171,27 @@ class _ProfilePageState extends State<ProfilePage> {
     return annulee == true;
   }
 
-  /// Champ téléphone séparé, maquette du 12 déc. 2026 :
-  /// indicatif +225 par défaut, +1 en choix, numéro local.
-  Widget _champTelephone() {
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SizedBox(
-        width: 108,
-        child: InkWell(
-          onTap: _pickIndicatif,
-          borderRadius: BorderRadius.circular(14),
-          child: InputDecorator(
-            decoration: _dec(tr('Indicatif')),
-            child: Row(children: [
-              Expanded(child: Text(_dialCode, overflow: TextOverflow.ellipsis)),
-              Icon(Icons.keyboard_arrow_down_outlined,
-                  size: 20, color: reglageTheme.sombreEffectif ? Colors.white : PaletteNouvelle.bleuNuit),
-            ]),
-          ),
-        ),
-      ),
-      const SizedBox(width: Cp.s1),
-      Expanded(
-        child: TextField(
-          controller: _telephone,
-          keyboardType: TextInputType.phone,
-          autofillHints: const [AutofillHints.telephoneNumber],
-          decoration: _dec(tr('Téléphone')),
-        ),
-      ),
-    ]);
+  /// Champ unique d'identification, lot C comptes, 12 déc.
+  /// 2026 : indicatif +225 d'abord, +1 en choix dans la
+  /// feuille, lettre tapée bascule en e-mail et masque
+  /// l'indicatif, champ vidé l'indicatif revient.
+  Widget _champIdentifiant() {
+    return ChampIdentifiantConnexion(
+      controller: _identifiant,
+      codes: _codesIndicatif,
+      indicatifIndex: _indicatifIndex,
+      focusNode: _focusIdentifiant,
+      decoration: _dec,
+      onIndicatifChanged: (index) => setState(() {
+        _indicatifIndex = index;
+        _dialCode = _codesIndicatif[index].$1;
+      }),
+      onModeChanged: (mode) {
+        if (mounted && mode != _modeIdentifiant) {
+          setState(() => _modeIdentifiant = mode);
+        }
+      },
+    );
   }
 
   /// Panneau court, confidentialité et conditions : une
@@ -3565,7 +3271,7 @@ class _ProfilePageState extends State<ProfilePage> {
         const Expanded(child: Divider()),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Text(tr('ou par e-mail'),
+          child: Text(tr('ou'),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: CouleursTheme.encreSecondaire(context))),
         ),
@@ -3586,104 +3292,60 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
       if (_register) ...[
         const SizedBox(height: Cp.s2),
-        SegmentedButton<String>(
-          segments: [
-            ButtonSegment(
-                value: 'decouvrir',
-                label: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(tr('Découvrir en visiteur')))),
-            ButtonSegment(
-                value: 'membre',
-                label: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(tr('Devenir membre')))),
+        // Visiteur ou membre, discret, lot C comptes : deux
+        // pastilles, pas un second grand sélecteur.
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ChoiceChip(
+              label: Text(tr('Découvrir en visiteur')),
+              selected: _parcours == 'decouvrir',
+              onSelected: (_) => setState(() {
+                _parcours = 'decouvrir';
+                _error = null;
+              }),
+            ),
+            ChoiceChip(
+              label: Text(tr('Devenir membre')),
+              selected: _parcours == 'membre',
+              onSelected: (_) => setState(() {
+                _parcours = 'membre';
+                _error = null;
+              }),
+            ),
           ],
-          selected: {_parcours},
-          onSelectionChanged: (sel) => setState(() {
-            _parcours = sel.first;
-            _error = null;
-          }),
         ),
       ],
       const SizedBox(height: Cp.s3),
       if (_register) ...[
-        // Inscription simplifiée, 28 oct. 2026 : nom, numéro et
-        // e-mail, terminé. Ni fonction, ni ministère, ni
-        // établissement obligatoire à l'inscription : la fonction
-        // et le ministère se règlent après, depuis le Profil, avec
-        // « Modifier mes infos ». E-mail obligatoire, 7 déc. 2026 :
-        // le numéro seul ne suffit plus, le code de vérification
-        // part à l'e-mail.
+        // Inscription allégée, lot C comptes, 12 déc. 2026 :
+        // nom, identification, pays, mot de passe. Groupe
+        // sanguin, naissance et photo se règlent au Profil.
+        // E-mail obligatoire, règle du 7 déc. 2026 : en mode
+        // numéro, la limite est dite sous le champ, sans
+        // charger l'écran, et l'ancien compte est orienté
+        // vers la connexion puis l'ajout d'e-mail.
         TextField(
           controller: _name,
           textCapitalization: TextCapitalization.characters,
+          textInputAction: TextInputAction.next,
           autofillHints: const [AutofillHints.name],
           decoration: _dec(tr('Nom et prénom')),
         ),
         const SizedBox(height: Cp.s2),
-        TextField(
-          controller: _email,
-          focusNode: _focusEmail,
-          keyboardType: TextInputType.emailAddress,
-          autofillHints: const [AutofillHints.email],
-          decoration: _dec(tr('E-mail (obligatoire)')),
-        ),
-        const SizedBox(height: Cp.s2),
-        _champTelephone(),
-        const SizedBox(height: Cp.s1),
-        Text(tr('Indicatif +225 par défaut. Touchez pour choisir +1 ou un autre pays.'),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: CouleursTheme.encreSecondaire(context))),
-        const SizedBox(height: Cp.s2),
-        // Carte 83 : fonction Plateforme choisie, aucun
-        // établissement n'est proposé, le champ disparaît.
-        // Toute autre fonction garde la liste, comme avant.
-        if (_parcours == 'membre' && _fonctionChoisie != 'Plateforme') ...[
-          DropdownButtonFormField<String>(
-            value: _etab,
-            isExpanded: true,
-            items: [for (final e in app.etabs) DropdownMenuItem(value: e.name, child: Text(etabDisplayName(e.name))), DropdownMenuItem(value: 'Autre', child: Text(tr('Autre')))],
-            onChanged: (v) => setState(() => _etab = v),
-            decoration: _dec(tr('Établissement')),
-          ),
-          const SizedBox(height: Cp.s2),
-        ],
-        // Carte 93, 8 nov. 2026 : choix « Devenir partenaire »,
-        // visible à l'inscription, à côté du parcours classique.
-        // Il choisit la fonction Plateforme, sans établissement.
-        // Toucher de nouveau le retire, comme choisir une autre
-        // fonction dans la liste retire aussi ce choix.
-        if (_parcours == 'membre') ...[
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.workspace_premium_outlined, color: const Color(0xFF8A6A12)),
-            title: Text(tr('Devenir partenaire'), style: TextStyle(fontWeight: _fonctionChoisie == 'Plateforme' ? FontWeight.w800 : FontWeight.w600, color: CouleursTheme.encre(context))),
-            subtitle: Text(tr('Publier vos enseignements, 100 000 FCFA par an, validation par la structure.')),
-            trailing: _fonctionChoisie == 'Plateforme' ? const Icon(Icons.check_circle_outlined, color: const Color(0xFF8A6A12)) : null,
-            onTap: () => setState(() => _fonctionChoisie = _fonctionChoisie == 'Plateforme' ? null : 'Plateforme'),
-          ),
-        ),
-        const SizedBox(height: Cp.s2),
-        Card(
-          child: ListTile(
-            title: Text(_fonctionChoisie ?? tr('Fonction')),
-            subtitle: _fonctionChoisie == null ? Text(tr('Touchez pour rechercher, puis choisir une seule fonction.')) : null,
-            trailing: const Icon(Icons.keyboard_arrow_down_outlined),
-            onTap: _pickFonction,
-          ),
-        ),
-        if (_fonctionChoisie == 'Plateforme') ...[
+        _champIdentifiant(),
+        if (_modeIdentifiant == ModeIdentifiant.telephone) ...[
           const SizedBox(height: Cp.s1),
-          Text(tr('Fonction Plateforme : aucun établissement ne vous sera proposé. Après votre inscription, vous souscrirez à l’abonnement Plateforme, 100 000 FCFA par an, pour mettre vos enseignements en ligne.'), style: Theme.of(context).textTheme.bodyMedium),
-        ],
+          Text(
+            tr('L’inscription demande un e-mail. Le code de vérification y est envoyé, un numéro seul ne suffit pas. Déjà un compte avec ce numéro ? Connectez-vous avec ce numéro, puis ajoutez votre e-mail dans les Paramètres.'),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: CouleursTheme.encreSecondaire(context)),
+          ),
         ],
         const SizedBox(height: Cp.s2),
-        // Pays de résidence, carte 64, 6 nov. 2026 : liste
-        // exacte du modèle Bureau, Côte d'Ivoire en premier.
-        // Facultatif, sans pays deviné : sans choix, les offres
-        // s'affichent pour tous les pays, et le Profil montre
-        // À confirmer. Modifiable ensuite depuis le Profil.
+        // Pays de résidence, carte 64 : liste fermée, Côte
+        // d'Ivoire en premier, facultatif, jamais deviné.
         DropdownButtonFormField<String>(
           value: _paysResidence,
           isExpanded: true,
@@ -3691,81 +3353,54 @@ class _ProfilePageState extends State<ProfilePage> {
           onChanged: (v) => setState(() => _paysResidence = v),
           decoration: _dec(tr('Pays de résidence')),
         ),
-        const SizedBox(height: Cp.s1),
-        Text(tr('Les offres d’emploi et de formation s’afficheront selon ce pays, avec un filtre Tous les pays pour voir les autres.'), style: Theme.of(context).textTheme.bodyMedium),
-        // Lot C : groupe sanguin, naissance et photo de carte,
-        // parcours membre seulement. Découvrir reste léger.
+        // Carte 83 : fonction Plateforme choisie, aucun
+        // établissement n'est proposé, le champ disparaît.
+        if (_parcours == 'membre' && _fonctionChoisie != 'Plateforme') ...[
+          const SizedBox(height: Cp.s2),
+          DropdownButtonFormField<String>(
+            value: _etab,
+            isExpanded: true,
+            items: [for (final e in app.etabs) DropdownMenuItem(value: e.name, child: Text(etabDisplayName(e.name))), DropdownMenuItem(value: 'Autre', child: Text(tr('Autre')))],
+            onChanged: (v) => setState(() => _etab = v),
+            decoration: _dec(tr('Établissement')),
+          ),
+        ],
         if (_parcours == 'membre') ...[
-        const SizedBox(height: Cp.s2),
-        // Groupe sanguin, 8 déc. 2026 : liste fermée, facultatif,
-        // même liste que Mon profil. Il s'affiche sur le verso de
-        // la carte de membre quand il est renseigné.
-        DropdownButtonFormField<String>(
-          value: _groupeSanguin,
-          isExpanded: true,
-          items: [
-            DropdownMenuItem(value: null, child: Text(tr('Non renseigné'))),
-            for (final g in groupesSanguins)
-              DropdownMenuItem(value: g, child: Text(g)),
-          ],
-          onChanged: (v) => setState(() => _groupeSanguin = v),
-          decoration: _dec(tr('Groupe sanguin')),
-        ),
-        const SizedBox(height: Cp.s2),
-        // Date de naissance facultative, 29 oct. 2026 : elle ne sert
-        // qu'à recevoir un message le jour de l'anniversaire. Elle
-        // n'est jamais obligatoire et reste modifiable ensuite.
-        Card(
-          child: ListTile(
-            title: Text(_birthDate == null ? tr('Date de naissance') : birthLabel(_birthDate!)),
-            subtitle: Text(tr('Pour recevoir un message le jour de ton anniversaire.')),
-            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (_birthDate != null)
-                IconButton(
-                  tooltip: tr('Effacer'),
-                  icon: const Icon(Icons.clear_outlined),
-                  onPressed: () => setState(() => _birthDate = null),
+          const SizedBox(height: Cp.s1),
+          // Facultatif replié, lot C comptes : partenaire et
+          // fonction restent possibles, sans charger l'écran.
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: EdgeInsets.zero,
+            title: Text(tr('Plus d’informations (facultatif)')),
+            children: [
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.workspace_premium_outlined, color: Color(0xFF8A6A12)),
+                  title: Text(tr('Devenir partenaire'), style: TextStyle(fontWeight: _fonctionChoisie == 'Plateforme' ? FontWeight.w800 : FontWeight.w600, color: CouleursTheme.encre(context))),
+                  subtitle: Text(tr('Publier vos enseignements, 100 000 FCFA par an, validation par la structure.')),
+                  trailing: _fonctionChoisie == 'Plateforme' ? const Icon(Icons.check_circle_outlined, color: Color(0xFF8A6A12)) : null,
+                  onTap: () => setState(() => _fonctionChoisie = _fonctionChoisie == 'Plateforme' ? null : 'Plateforme'),
                 ),
-              const Icon(Icons.calendar_month_outlined),
-            ]),
-            onTap: _pickBirthDate,
+              ),
+              const SizedBox(height: Cp.s2),
+              Card(
+                child: ListTile(
+                  title: Text(_fonctionChoisie ?? tr('Fonction')),
+                  subtitle: _fonctionChoisie == null ? Text(tr('Touchez pour rechercher, puis choisir une seule fonction.')) : null,
+                  trailing: const Icon(Icons.keyboard_arrow_down_outlined),
+                  onTap: _pickFonction,
+                ),
+              ),
+              if (_fonctionChoisie == 'Plateforme') ...[
+                const SizedBox(height: Cp.s1),
+                Text(tr('Fonction Plateforme : aucun établissement ne vous sera proposé. Après votre inscription, vous souscrirez à l’abonnement Plateforme, 100 000 FCFA par an, pour mettre vos enseignements en ligne.'), style: Theme.of(context).textTheme.bodyMedium),
+              ],
+            ],
           ),
-        ),
-        const SizedBox(height: Cp.s2),
-        Row(children: [
-          if (_photoPath.isNotEmpty)
-          if (_photoBytes != null)
-            CircleAvatar(radius: 28, backgroundImage: MemoryImage(_photoBytes!))
-          else if (_photoPath.isNotEmpty)
-            CircleAvatar(radius: 28, backgroundImage: FileImage(File(_photoPath)))
-          else
-            const CircleAvatar(radius: 28, backgroundColor: Cp.gold, child: Icon(Icons.person_outlined, color: Cp.navy)),
-          const SizedBox(width: Cp.s2),
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: _pickPhoto,
-              icon: const Icon(Icons.photo_camera_outlined),
-              label: Text(_photoPath.isEmpty ? tr('Ajouter une photo') : tr('Changer la photo')),
-            ),
-          ),
-        ]),
-        const SizedBox(height: Cp.s1),
-        Text(tr('Photo facultative, pour votre carte de membre.'), style: Theme.of(context).textTheme.bodyMedium),
         ],
       ] else ...[
-        TextField(
-          controller: _email,
-          focusNode: _focusEmail,
-          keyboardType: TextInputType.emailAddress,
-          autofillHints: const [AutofillHints.email],
-          decoration: _dec(tr('E-mail')),
-        ),
-        const SizedBox(height: Cp.s2),
-        _champTelephone(),
-        const SizedBox(height: Cp.s1),
-        Text(tr('E-mail ou téléphone, un seul suffit. Indicatif +225 par défaut, +1 en choix.'),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: CouleursTheme.encreSecondaire(context))),
+        _champIdentifiant(),
       ],
       const SizedBox(height: Cp.s2),
       TextField(
@@ -3809,7 +3444,10 @@ class _ProfilePageState extends State<ProfilePage> {
           alignment: Alignment.centerRight,
           child: TextButton(
             onPressed: () {
-              final emailC = TextEditingController();
+              final emailC = TextEditingController(
+                  text: _modeIdentifiant == ModeIdentifiant.email
+                      ? _identifiant.text.trim()
+                      : '');
               final codeC = TextEditingController();
               final nouveauC = TextEditingController();
               final confirmationC = TextEditingController();
@@ -4034,7 +3672,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       _error = null;
                       _erreurGoogle = false;
                     });
-                    _focusEmail.requestFocus();
+                    _focusIdentifiant.requestFocus();
                   },
                   child: Text(tr('Continuer par e-mail')),
                 ),

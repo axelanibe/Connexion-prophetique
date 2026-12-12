@@ -17,6 +17,7 @@ abstract class ServiceCoursBibliques {
   /// Valide une leçon après son quiz, deux bonnes réponses
   /// au moins. Le serveur revérifie le score et l'ordre.
   Future<void> validerLecon(String leconId, int bonnesReponses);
+  Future<List<Map<String, dynamic>>> coursPublies() async => const [];
 }
 
 class ServiceCoursBibliquesReel implements ServiceCoursBibliques {
@@ -34,6 +35,10 @@ class ServiceCoursBibliquesReel implements ServiceCoursBibliques {
         if (ligne['lecon_id'] is String) ligne['lecon_id'] as String,
     };
   }
+
+  @override
+  Future<List<Map<String, dynamic>>> coursPublies() =>
+      _api.fetchCatalogueCoursPublies();
 
   @override
   Future<void> validerLecon(String leconId, int bonnesReponses) async {

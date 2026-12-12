@@ -5798,4 +5798,110 @@ const Map<String, String> _en = {
   'Abandonner': 'Give up',
   'Abandonner le quiz ?': 'Give up the quiz?',
   'La partie en cours sera perdue.': 'The current game will be lost.',
+  // Lot D, 12 déc. 2026 : sous-titres Plus et méthodes de
+  // présence, cotisation mensuelle, jamais annuelle.
+  'Méditations, enseignements et suivi':
+      'Meditations, teachings and follow-up',
+  'Responsabilités et affectations actives':
+      'Active responsibilities and assignments',
+  'Historique de participation aux réunions':
+      'Attendance history for meetings',
+  'Attestations, reçus et fichiers officiels':
+      'Certificates, receipts and official files',
+  'Administration et gestion des membres':
+      'Administration and member management',
+  'Cotisation mensuelle et abonnement':
+      'Monthly contribution and subscription',
+  'FAQ et support technique': 'FAQ and technical support',
+  'Saisie': 'Manual entry',
+  'Confirmation': 'Confirmation',
+  // Lot suivant, 12 déc. 2026.
+  'Scanner une carte': 'Scan a card',
+  'Défier un membre': 'Challenge a member',
+  'Code de secours': 'Backup code',
+  'Créer un code de secours': 'Create a backup code',
+  'Recherche un membre, puis touche Défier.': 'Search for a member, then tap Challenge.',
+  'Au moins 3 caractères': 'At least 3 characters',
+  'Invitation envoyée. Le membre peut accepter ou refuser.': 'Invitation sent. The member can accept or decline.',
+  'Cours externes': 'External courses',
+  'Doctrine': 'Doctrine',
+  'Droit': 'Rights',
+  'Aucun cours publié pour le moment. Le Bureau relit les cours avant publication.': 'No published course yet. The Board reviews courses before publication.',
+  'Validation des cours': 'Course validation',
+  'Seul le Bureau valide et publie. Les membres voient les cours publiés seulement.': 'Only the Board validates and publishes. Members see published courses only.',
+  'Aperçu membre': 'Member preview',
+  'Aucun cours publié pour le moment.': 'No published course yet.',
+  'En relecture': 'Under review',
+  'Lien externe exact': 'Exact external link',
+  'Remarques du Bureau': 'Board notes',
+  'Mettre en relecture': 'Send for review',
+  'Retour brouillon': 'Back to draft',
+  'Retirer de la publication': 'Unpublish',
+  'Valider reste bloqué tant que les six points ne sont pas cochés.': 'Validate stays blocked until all six points are checked.',
+  'Validation des cours indisponible.': 'Course validation unavailable.',
+  'À confirmer par le Bureau': 'To be confirmed by the Board',
+  'Titre et leçons relus': 'Title and lessons proofread',
+  'Versets exacts vérifiés': 'Exact verses checked',
+  'Questions et réponses vérifiées': 'Questions and answers checked',
+  'Doctrine vérifiée': 'Doctrine checked',
+  'Français relu': 'French proofread',
+  'Anglais relu': 'English proofread',
+  'Interne': 'Internal',
+  'Externe': 'External',
+  'français': 'French',
+  'anglais': 'English',
+  // Lot C comptes, 12 déc. 2026 : champ unique, inscription
+  // allégée, fusion de comptes, ajout d'e-mail.
+  'L’inscription demande un e-mail. Le code de vérification y est envoyé, un numéro seul ne suffit pas.':
+      'Sign-up requires an e-mail. The verification code is sent there, a number alone is not enough.',
+  'L’inscription demande un e-mail. Le code de vérification y est envoyé, un numéro seul ne suffit pas. Déjà un compte avec ce numéro ? Connectez-vous avec ce numéro, puis ajoutez votre e-mail dans les Paramètres.':
+      'Sign-up requires an e-mail. The verification code is sent there, a number alone is not enough. Already have an account with this number? Sign in with this number, then add your e-mail in Settings.',
+  'Plus d’informations (facultatif)': 'More information (optional)',
+  'Mon compte': 'My account',
+  'E-mail du compte': 'Account e-mail',
+  'Ajouter ou changer, code de vérification envoyé':
+      'Add or change, verification code sent',
+  'Saisissez votre e-mail. Un code de vérification y sera envoyé.':
+      'Enter your e-mail. A verification code will be sent there.',
+  'Saisissez le code reçu par e-mail.': 'Enter the code received by e-mail.',
+  'E-mail ajouté à votre compte.': 'E-mail added to your account.',
+  'Code invalide ou expiré.': 'Invalid or expired code.',
+  'Envoi impossible. Vérifiez l’e-mail, il est peut-être déjà associé à un autre compte.':
+      'Sending failed. Check the e-mail, it may already belong to another account.',
+  'Fusionner mes comptes': 'Merge my accounts',
+  'Ancien compte sans e-mail, réuni à ce compte':
+      'Old account without e-mail, merged into this account',
+  'Un ancien compte sans e-mail, et ce compte avec e-mail ? Réunissez-les en un seul.':
+      'An old account without e-mail, and this account with e-mail? Merge them into one.',
+  'Le plus simple reste de vous connecter à l’ancien compte avec votre numéro, puis d’ajouter votre e-mail dans les Paramètres. Si le compte e-mail existe déjà, fusionnez ici.':
+      'The simplest way is to sign in to the old account with your number, then add your e-mail in Settings. If the e-mail account already exists, merge here.',
+  'Numéro de l’ancien compte': 'Old account number',
+  'Si un ancien compte sans e-mail existe avec ce numéro, un code vient d’être envoyé à ce compte, dans ses notifications. Il vaut 10 minutes, une seule fois.':
+      'If an old account without e-mail exists with this number, a code has just been sent to that account, in its notifications. It is valid for 10 minutes, once only.',
+  'Connectez-vous à l’ancien compte pour lire le code, puis revenez ici. Ne donnez ce code à personne.':
+      'Sign in to the old account to read the code, then come back here. Do not give this code to anyone.',
+  'Vérifier le code': 'Verify the code',
+  'Changer de numéro': 'Change number',
+  'Comparez les deux comptes avant de confirmer.':
+      'Compare both accounts before confirming.',
+  'Ancien compte': 'Old account',
+  'Compte e-mail': 'E-mail account',
+  'Après la fusion': 'After the merge',
+  'Matricule gardé': 'Registration number kept',
+  'Sans matricule': 'No registration number',
+  'Numéro gardé': 'Number kept',
+  'E-mail gardé': 'E-mail kept',
+  'Paiements, présences, favoris, notes et progression sont réunis, sans perte. Le compte en double est supprimé. Le mot de passe de ce compte e-mail est gardé. Cette fusion ne se défait pas.':
+      'Payments, attendance, favourites, notes and progress are combined, with no loss. The duplicate account is deleted. This e-mail account password is kept. This merge cannot be undone.',
+  'Mot de passe de ce compte': 'Password for this account',
+  'Fusionner définitivement': 'Merge permanently',
+  'Vos comptes sont réunis en un seul.': 'Your accounts are now one.',
+  'Votre matricule et votre numéro sont gardés, votre e-mail est ajouté. Connectez-vous désormais avec votre e-mail ou votre numéro, même mot de passe.':
+      'Your registration number and number are kept, your e-mail is added. From now on, sign in with your e-mail or your number, same password.',
+  'Notes': 'Notes',
+  'Progression des cours': 'Course progress',
+  'Points des jeux': 'Game points',
+  'À jour': 'Up to date',
+  'Export impossible. Vérifiez votre connexion, puis réessayez.':
+      'Export failed. Check your connection, then try again.',
 };

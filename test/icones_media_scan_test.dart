@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:connexion_prophetique/nouveau/icone_media.dart';
-import 'package:connexion_prophetique/nouveau/page_plus.dart';
+import 'package:connexion_prophetique/nouveau/page_mes_presences.dart';
 import 'package:connexion_prophetique/nouveau/roles_acces.dart';
 
 void main() {
@@ -39,26 +39,24 @@ void main() {
     }
   });
 
-  testWidgets('Plus, Scan accueil porte son icône dessinée',
+  testWidgets('Présences, Scanner une carte porte son icône dessinée, Plus sans scan',
       (tester) async {
     tester.view.physicalSize = const Size(320, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
-        body: PagePlus(
-          onNaviguer: (_) {},
+        body: PageMesPresences(
           role: RoleCompte.structure,
+          onScanner: () {},
         ),
       ),
     ));
     await tester.pump();
-    await tester.scrollUntilVisible(
-        find.text('Scan accueil'), 200);
     await tester.pump();
-    expect(find.text('Scan accueil'), findsOneWidget);
+    expect(find.text('Scanner une carte'), findsOneWidget);
     expect(find.byType(IconeScanAccueil), findsOneWidget);
-    expect(find.byType(IconeMediaChretien), findsOneWidget);
+    expect(find.byType(IconeMediaChretien), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

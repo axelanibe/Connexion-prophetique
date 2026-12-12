@@ -102,11 +102,13 @@ class RacineNouvelle extends StatefulWidget {
     this.nonLus,
     this.onDeconnexion,
     this.onSupprimerCompte,
+    this.onCompteFusionne,
   });
   final Member? membre;
   final ValueListenable<int>? nonLus;
   final VoidCallback? onDeconnexion;
   final VoidCallback? onSupprimerCompte;
+  final Future<void> Function(BuildContext context)? onCompteFusionne;
 
   @override
   State<RacineNouvelle> createState() => _RacineNouvelleState();
@@ -1053,6 +1055,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       nonLus: widget.nonLus,
       onDeconnexion: widget.onDeconnexion,
       onSupprimerCompte: widget.onSupprimerCompte,
+      onCompteFusionne: widget.onCompteFusionne,
       boutonFlottant: BoutonFlottantAssistant(onPressed: _ouvrirAssistant),
       etatCarte: _serviceProfil.etatCarte,
       accueil: _role.estVisiteur && _invitationVisible
@@ -1271,7 +1274,10 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       ),
       donEntraide: const PageDonEntraide(),
       demarche: const PageDemarches(),
-      presences: const PageMesPresences(),
+      presences: PageMesPresences(
+        role: _role,
+        onScanner: () => _ouvrirDestination(DestinationNouvelle.scanAccueil),
+      ),
       resultatsScolaires: const PageMesResultatsScolaires(),
     );
   }

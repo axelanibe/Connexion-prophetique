@@ -60,6 +60,10 @@ function fausseBase() {
       lignes.push(row);
       return { rows: [row] };
     }
+    if (sql.includes('FROM cours_validation WHERE')) {
+      return { rows: [{ etat: 'publie' }] };
+    }
+    if (sql.includes('FROM cours_validation')) return { rows: [] };
     if (sql.includes('FROM cours_bibliques_progression')) {
       const [membre_id] = params;
       return { rows: lignes.filter((l) => l.membre_id === membre_id) };
@@ -78,12 +82,14 @@ function fausseApp(base) {
     get: (url, opts, handler) => routes.set(`GET ${url}`, { opts, handler }),
     post: (url, opts, handler) =>
       routes.set(`POST ${url}`, { opts, handler }),
+    put: (url, opts, handler) => routes.set(`PUT ${url}`, { opts, handler }),
   };
   const membreG = () => {};
   registerCoursBibliquesRoutes(app, {
     q: base.query,
     tx: async (fn) => fn({ query: base.query }),
     membreG,
+    adminG: () => {},
     httpError,
     audit: base.audit,
   });

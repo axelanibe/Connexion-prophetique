@@ -87,6 +87,18 @@ import { validerSuppressionPropreCompte, validerAnnulationSuppression, dateEffac
 import { purgerComptesEchus, effacerCompteDefinitivement } from './src/effacement_compte.js';
 import { validerSignatureAdmin, normaliserMatriculeSignature, decoderSignaturePng, LIMITE_SIGNATURE_OCTETS } from './src/signature_admin.js';
 import { nomCompletDeuxMots, nomCompletMajuscules, texteMajuscules, restaurerZeroIvoirien, normaliserPaysResidence } from './src/telephone_nom.js';
+import {
+  MIGRATIONS_FUSION_COMPTES,
+  DUREE_CODE_FUSION_MINUTES,
+  DUREE_CONFIRMATION_FUSION_MINUTES,
+  TENTATIVES_CODE_FUSION_MAX,
+  DEMANDES_FUSION_PAR_HEURE_MAX,
+  decisionFusion,
+  masquerTelephone,
+  masquerEmail,
+  compterDonneesCompte,
+  fusionnerComptes,
+} from './src/fusion_comptes.js';
 import { normaliserGroupeSanguin } from './src/groupe_sanguin.js';
 import { correctionMembreSchema, correctionMembreAutorisee, correctionMembreDetails } from './src/correction_membre.js';
 import { lieuPays } from './src/pays_evenement.js';
@@ -102,7 +114,7 @@ import { registerCampQuestionnaireRoutes } from './src/routes_camp_questionnaire
 import { registerDictionnaireRoutes } from './src/routes_dictionnaire.js';
 import { registerNotesBibleRoutes } from './src/routes_notes_bible.js';
 import { registerCoursBibliquesRoutes } from './src/routes_cours_bibliques.js';
-import { MIGRATION_COURS_BIBLIQUES, MIGRATION_INDEX_COURS_BIBLIQUES } from './src/cours_bibliques.js';
+import { MIGRATION_COURS_BIBLIQUES, MIGRATION_INDEX_COURS_BIBLIQUES, MIGRATION_VALIDATION_COURS } from './src/cours_bibliques.js';
 import { MIGRATION_NOTES_BIBLE, MIGRATION_INDEX_NOTES_BIBLE } from './src/notes_bible.js';
 import { schemaBibleSync, doitAppliquerSync, detailsAuditSync, assemblerExportDonnees, MIGRATION_PLAN_LECTURE, MIGRATION_DERNIER_CHAPITRE } from './src/sync_compte.js';
 import { MIGRATION_DICTIONNAIRE, MIGRATION_PERSONNAGES, semerDictionnaireSiVide } from './src/dictionnaire.js';
@@ -1079,7 +1091,7 @@ registerNotesBibleRoutes(app, { z, q, tx, membreG, httpError, audit });
 // Cours bibliques structurés, lot 5, 11 déc. 2026 nuit :
 // progression sur le compte, garde membreG, un membre ne
 // voit et ne valide que ses leçons, ordre revérifié.
-registerCoursBibliquesRoutes(app, { q, tx, membreG, httpError, audit });
+registerCoursBibliquesRoutes(app, { q, tx, membreG, adminG, httpError, audit });
 
 // ───────────────────────── Authentification ─────────────────────────
 const DUMMY_HASH = await argon2.hash('mot-de-passe-factice', { type: argon2.argon2id });
@@ -1185,7 +1197,17 @@ function phoneVariantsServer(raw) {
   const canonique = !String(raw).trim().replace(/[\s\-.\(\)]/g, '').startsWith('+') && !String(raw).trim().replace(/[\s\-.\(\)]/g, '').startsWith('00')
     ? `+225${affiche.slice(4).replace(/^0/, '')}`
     : normalizePhoneServer(raw);
-  return [...new Set([affiche, canonique])];
+  // Lot C comptes, 12 déc. 2026 : les deux formes sont
+  // toujours générées. Sans la forme avec 0, un numéro tapé
+  // +2257... ne retrouvait pas le compte stocké +22507...,
+  // et la prévention des doublons laissait passer un second
+  // compte. Vérifié sur PostgreSQL réel.
+  const avecZero = canonique.startsWith('+225') && !canonique.startsWith('+2250')
+    ? `+2250${canonique.slice(4)}`
+    : null;
+  // Canonique et forme avec 0 d'abord : les recherches ne
+  // lisent que les deux premières variantes.
+  return [...new Set([canonique, avecZero, affiche].filter(Boolean))];
 }
 
 // Nouveau format officiel de matricule, 31 oct. 2026 : CP-AA-NNNN.
@@ -1241,6 +1263,30 @@ app.post('/auth/inscription', authLimit, async (req, reply) => {
       throw httpError(400, 'Date de naissance invalide.');
     }
     dateNaissance = b.date_naissance;
+  }
+
+  // Prévention des doublons, lot C comptes, 12 déc. 2026 :
+  // un numéro déjà porté par un compte, dans l'une de ses
+  // deux formes, avec ou sans 0 après +225, refuse
+  // l'inscription avant toute création. Sans ce contrôle,
+  // la variante du numéro créait un second compte pour la
+  // même personne. La marche à suivre est dite : connexion
+  // avec le numéro, ajout de l'e-mail dans les Paramètres,
+  // ou fusion si un compte e-mail existe déjà.
+  if (b.telephone) {
+    const variantes = phoneVariantsServer(b.telephone);
+    const existant = (
+      await q(
+        'SELECT id FROM utilisateurs WHERE telephone = $1 OR telephone = $2 LIMIT 1',
+        [variantes[0], variantes[1] ?? variantes[0]],
+      )
+    ).rows[0];
+    if (existant) {
+      throw httpError(
+        409,
+        'Un compte existe déjà avec ce numéro. Connectez-vous avec ce numéro, puis ajoutez votre e-mail dans les Paramètres.',
+      );
+    }
   }
 
   const hash = await argon2.hash(b.mot_de_passe, { type: argon2.argon2id });
@@ -4679,6 +4725,10 @@ const TYPES_NOTIFICATIONS_CONNUS = [
   // en direct détectée côté serveur, une seule notification
   // par direct, cloche et poussée.
   'direct_media',
+  // Fusion de comptes, lot C comptes, 12 déc. 2026 : alerte
+  // de sécurité au compte ancien, cloche et poussée, hors
+  // catégories et hors heures calmes, comme un appel.
+  'fusion_compte',
 ];
 
 // Texte générique pour une poussée à tous, sans prénom, à partir
@@ -4713,10 +4763,13 @@ async function envoyerPushJetons(jetons, type, titre, message, lienType, lienId,
       // sont normalisées, carte 1, 21 nov. 2026 : un jeton déjà
       // stocké avec 'messagerie' reçoit les 'nouveau_message'.
       const cats = normaliserCategoriesPush(ligne?.categories);
-      if (cats.length > 0 && !cats.includes(type)) continue;
+      // Alerte de sécurité fusion de comptes : elle passe
+      // hors catégories et hors heures calmes, comme un
+      // appel, le titulaire du compte ancien doit la voir.
+      if (type !== 'fusion_compte' && cats.length > 0 && !cats.includes(type)) continue;
       // Heures calmes du membre, lot 9 : poussée retenue
       // pendant sa plage locale, sauf un appel entrant.
-      if (dansHeuresCalmes(ligne, type)) continue;
+      if (type !== 'fusion_compte' && dansHeuresCalmes(ligne, type)) continue;
       try {
         const res = await fcmSendOne(compte, acces, jeton, titre, message, {
           type,
@@ -6606,7 +6659,10 @@ app.post('/moi/groupe-sanguin', { preHandler: membreG }, async (req) => {
 // configuré, la demande répond 503, jamais de repli ni d'envoi
 // simulé. Le changement ne révoque pas les sessions, comme le
 // téléphone, et l'e-mail confirmé est marqué vérifié.
-app.post('/moi/email/demander', { preHandler: membreG }, async (req, reply) => {
+// Lot C comptes, 12 déc. 2026 : compteG, un visiteur et un
+// ancien compte sans e-mail ajoutent leur e-mail ici, code
+// vérifié, au lieu de créer un second compte.
+app.post('/moi/email/demander', { preHandler: compteG, ...authLimit }, async (req, reply) => {
   const { email } = z.object({ email: z.string().trim().toLowerCase().email() }).parse(req.body);
   const conflit = (await q('SELECT id FROM utilisateurs WHERE lower(email) = lower($1) AND id <> $2 LIMIT 1', [email, req.user.sub])).rows[0];
   if (conflit) throw httpError(409, 'Cet e-mail est déjà associé à un autre compte.');
@@ -6632,7 +6688,7 @@ app.post('/moi/email/demander', { preHandler: membreG }, async (req, reply) => {
   return { ok: true };
 });
 
-app.post('/moi/email/confirmer', { preHandler: membreG }, async (req) => {
+app.post('/moi/email/confirmer', { preHandler: compteG, ...authLimit }, async (req) => {
   const b = z.object({ email: z.string().trim().toLowerCase().email(), code: z.string().regex(/^\d{6}$/) }).parse(req.body);
   const ligne = (
     await q(
@@ -6658,6 +6714,293 @@ app.post('/moi/email/confirmer', { preHandler: membreG }, async (req) => {
   });
   return { ok: true, email: b.email };
 });
+
+// Fusion de comptes, lot C comptes, 12 déc. 2026. Le compte
+// connecté, avec e-mail vérifié, prouve l'ancien compte sans
+// e-mail par un code envoyé à ce compte ancien, cloche et
+// poussée générique, jamais le code dans la poussée. Aucun
+// fournisseur SMS n'est branché : le code vit dans
+// l'application du compte ancien. Réponse de demande
+// toujours générique, rien ne révèle si le numéro porte un
+// compte, ni son nom, ni son matricule, avant le code
+// vérifié. Limites strictes : code 10 minutes, usage
+// unique, 5 tentatives, demandes bornées par compte et par
+// heure, jeton de confirmation 10 minutes à usage unique,
+// mot de passe du compte e-mail redemandé, transaction
+// unique dans src/fusion_comptes.js, audit écrit dedans.
+const limiteFusion = (max) => ({
+  config: {
+    rateLimit: {
+      max,
+      timeWindow: '15 minutes',
+      hook: 'preHandler',
+      keyGenerator: (req) =>
+        `fusion:${ipClient(req)}:${sha256(String(req.headers.authorization ?? ''))}`,
+    },
+  },
+});
+
+async function compteFusion(utilisateurId) {
+  return (
+    await q(
+      `SELECT u.id, u.email, u.telephone, u.nom_complet, u.role, u.actif,
+              u.supprime_le, u.email_verifie, m.id AS membre_id,
+              m.matricule, m.nom_complet AS membre_nom, m.inscrit_le
+         FROM utilisateurs u
+         LEFT JOIN membres m ON m.utilisateur_id = u.id
+        WHERE u.id = $1`,
+      [utilisateurId],
+    )
+  ).rows[0];
+}
+
+app.post(
+  '/moi/fusion-comptes/demander',
+  { preHandler: compteG, ...limiteFusion(5) },
+  async (req) => {
+    const b = z
+      .object({ telephone: z.string().trim().min(6).max(20) })
+      .strict()
+      .parse(req.body);
+    const demandeur = await compteFusion(req.user.sub);
+    // Refus qui ne concerne que le demandeur lui-même : dit
+    // en clair, il ne révèle rien sur un autre compte.
+    if (!demandeur?.email || demandeur.email_verifie !== true) {
+      throw httpError(
+        422,
+        'Ajoutez d’abord un e-mail vérifié à votre compte, dans les Paramètres.',
+      );
+    }
+    if (demandeur.role !== 'visiteur' && demandeur.role !== 'membre') {
+      throw httpError(
+        403,
+        'Un compte d’administration ne se fusionne pas ici. Contactez la structure.',
+      );
+    }
+    const reponseGenerique = {
+      ok: true,
+      demande_id: crypto.randomUUID(),
+      expire_minutes: DUREE_CODE_FUSION_MINUTES,
+    };
+    const variantes = phoneVariantsServer(b.telephone);
+    const candidats = (
+      await q(
+        `SELECT u.id, u.email, u.telephone, u.role, u.actif, u.supprime_le,
+                m.id AS membre_id
+           FROM utilisateurs u
+           LEFT JOIN membres m ON m.utilisateur_id = u.id
+          WHERE (u.telephone = $1 OR u.telephone = $2)
+            AND u.email IS NULL AND u.actif AND u.supprime_le IS NULL
+            AND u.id <> $3`,
+        [variantes[0], variantes[1] ?? variantes[0], req.user.sub],
+      )
+    ).rows;
+    // Zéro ou plusieurs comptes, compte sans fiche membre
+    // donc sans cloche où livrer le code, rôle refusé : même
+    // réponse générique, aucun code ne part.
+    if (candidats.length !== 1) return reponseGenerique;
+    const ancien = candidats[0];
+    if (!ancien.membre_id) return reponseGenerique;
+    if (!decisionFusion({ demandeur, ancien }).ok) return reponseGenerique;
+    const recentes = (
+      await q(
+        `SELECT count(*)::int AS n FROM demandes_fusion_comptes
+          WHERE (demandeur_utilisateur_id = $1 OR ancien_utilisateur_id = $2)
+            AND cree_le > now() - interval '1 hour'`,
+        [req.user.sub, ancien.id],
+      )
+    ).rows[0].n;
+    if (recentes >= DEMANDES_FUSION_PAR_HEURE_MAX) return reponseGenerique;
+
+    const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+    const codeHash = await argon2.hash(code, { type: argon2.argon2id });
+    const demande = await tx(async (c) => {
+      // Un seul code vivant par couple de comptes.
+      await c.query(
+        `DELETE FROM demandes_fusion_comptes
+          WHERE demandeur_utilisateur_id = $1 AND etat = 'code_envoye'`,
+        [req.user.sub],
+      );
+      const ligne = (
+        await c.query(
+          `INSERT INTO demandes_fusion_comptes
+             (demandeur_utilisateur_id, ancien_utilisateur_id, code_hash, expire_le)
+           VALUES ($1,$2,$3, now() + ($4 || ' minutes')::interval)
+           RETURNING id`,
+          [req.user.sub, ancien.id, codeHash, String(DUREE_CODE_FUSION_MINUTES)],
+        )
+      ).rows[0];
+      await c.query(
+        `INSERT INTO notifications (membre_id, type, titre, message, lien_type, lien_id)
+         VALUES ($1,'fusion_compte',$2,$3,NULL,NULL)`,
+        [
+          ancien.membre_id,
+          'Code de fusion de comptes',
+          `Votre code de fusion est ${code}. Il vaut ${DUREE_CODE_FUSION_MINUTES} minutes, une seule fois. Si vous n’avez rien demandé, ignorez ce message et ne donnez ce code à personne.`,
+        ],
+      );
+      await audit(c, req, 'compte.fusion.demande', 'utilisateurs', ancien.id, {
+        demandeur_utilisateur_id: req.user.sub,
+      });
+      return ligne;
+    });
+    // Poussée générique, sans le code : un écran verrouillé
+    // ne montre jamais le code.
+    await envoyerPushMembres(
+      [ancien.membre_id],
+      'fusion_compte',
+      'Fusion de comptes',
+      'Un code de fusion vous attend dans l’application. Si vous n’avez rien demandé, ignorez ce message.',
+      null,
+      null,
+    );
+    return { ...reponseGenerique, demande_id: demande.id };
+  },
+);
+
+app.post(
+  '/moi/fusion-comptes/verifier',
+  { preHandler: compteG, ...limiteFusion(10) },
+  async (req) => {
+    const b = z
+      .object({
+        demande_id: z.string().uuid(),
+        code: z.string().regex(/^\d{6}$/),
+      })
+      .strict()
+      .parse(req.body);
+    const demande = (
+      await q(
+        `SELECT id, ancien_utilisateur_id, code_hash, tentatives
+           FROM demandes_fusion_comptes
+          WHERE id = $1 AND demandeur_utilisateur_id = $2
+            AND etat = 'code_envoye' AND expire_le > now()`,
+        [b.demande_id, req.user.sub],
+      )
+    ).rows[0];
+    if (!demande) throw httpError(400, 'Code invalide ou expiré.');
+    const ok = await argon2.verify(demande.code_hash, b.code).catch(() => false);
+    if (!ok) {
+      const tentatives = demande.tentatives + 1;
+      if (tentatives >= TENTATIVES_CODE_FUSION_MAX) {
+        await q('DELETE FROM demandes_fusion_comptes WHERE id = $1', [demande.id]);
+      } else {
+        await q('UPDATE demandes_fusion_comptes SET tentatives = $2 WHERE id = $1', [
+          demande.id,
+          tentatives,
+        ]);
+      }
+      throw httpError(400, 'Code invalide ou expiré.');
+    }
+    const demandeur = await compteFusion(req.user.sub);
+    const ancien = await compteFusion(demande.ancien_utilisateur_id);
+    const decision = decisionFusion({ demandeur, ancien });
+    if (!decision.ok) throw httpError(decision.refus.statut, decision.refus.message);
+    // Jeton de confirmation : né seulement après le code,
+    // empreinte seule en base, 10 minutes, usage unique,
+    // lié au demandeur par la requête de confirmation.
+    const jeton = crypto.randomBytes(32).toString('hex');
+    await q(
+      `UPDATE demandes_fusion_comptes
+          SET etat = 'code_verifie', confirmation_hash = $2,
+              confirmation_expire_le = now() + ($3 || ' minutes')::interval
+        WHERE id = $1`,
+      [demande.id, sha256(jeton), String(DUREE_CONFIRMATION_FUSION_MINUTES)],
+    );
+    const [compteursAncien, compteursDemandeur] = await Promise.all([
+      compterDonneesCompte({ query: q }, ancien.membre_id),
+      compterDonneesCompte({ query: q }, demandeur.membre_id),
+    ]);
+    const resume = (compte, compteurs, contact) => ({
+      nom: compte.membre_nom ?? compte.nom_complet ?? '',
+      matricule: compte.matricule ?? null,
+      contact,
+      membre_depuis: compte.inscrit_le ?? null,
+      compteurs,
+    });
+    return {
+      ok: true,
+      jeton_confirmation: jeton,
+      expire_minutes: DUREE_CONFIRMATION_FUSION_MINUTES,
+      ancien: resume(ancien, compteursAncien, masquerTelephone(ancien.telephone)),
+      nouveau: resume(demandeur, compteursDemandeur, masquerEmail(demandeur.email)),
+      resultat: {
+        matricule_garde: ancien.matricule ?? demandeur.matricule ?? null,
+        numero_garde: masquerTelephone(ancien.telephone),
+        email_garde: masquerEmail(demandeur.email),
+      },
+    };
+  },
+);
+
+app.post(
+  '/moi/fusion-comptes/confirmer',
+  { preHandler: compteG, ...limiteFusion(5) },
+  async (req) => {
+    const b = z
+      .object({
+        jeton_confirmation: z.string().regex(/^[0-9a-f]{64}$/),
+        mot_de_passe: z.string().min(1).max(128),
+      })
+      .strict()
+      .parse(req.body);
+    const demande = (
+      await q(
+        `SELECT id, ancien_utilisateur_id
+           FROM demandes_fusion_comptes
+          WHERE confirmation_hash = $1 AND demandeur_utilisateur_id = $2
+            AND etat = 'code_verifie' AND confirmation_expire_le > now()`,
+        [sha256(b.jeton_confirmation), req.user.sub],
+      )
+    ).rows[0];
+    if (!demande) throw httpError(400, 'Confirmation invalide ou expirée. Recommencez.');
+    const demandeur = (
+      await q('SELECT mot_de_passe_hash FROM utilisateurs WHERE id = $1', [req.user.sub])
+    ).rows[0];
+    const ok = await argon2
+      .verify(demandeur?.mot_de_passe_hash ?? DUMMY_HASH, b.mot_de_passe)
+      .catch(() => false);
+    if (!ok) throw httpError(401, 'Mot de passe incorrect.');
+    const sortie = await tx(async (c) => {
+      // Jeton brûlé dans la transaction : un échec de fusion
+      // le rend, un succès le consomme avec la demande.
+      const brulee = await c.query(
+        `UPDATE demandes_fusion_comptes SET etat = 'terminee'
+          WHERE id = $1 AND etat = 'code_verifie' RETURNING id`,
+        [demande.id],
+      );
+      if (brulee.rowCount !== 1) {
+        throw httpError(400, 'Confirmation invalide ou expirée. Recommencez.');
+      }
+      const fusion = await fusionnerComptes(c, {
+        demandeurId: req.user.sub,
+        ancienId: demande.ancien_utilisateur_id,
+        ip: ipClient(req),
+      });
+      const tokens = await issueTokens(c, fusion.compte);
+      if (fusion.membreId) {
+        await c.query(
+          `INSERT INTO notifications (membre_id, type, titre, message, lien_type, lien_id)
+           VALUES ($1,'fusion_compte',$2,$3,NULL,NULL)`,
+          [
+            fusion.membreId,
+            'Comptes fusionnés',
+            'Vos deux comptes sont réunis en un seul. Votre matricule et votre numéro sont gardés, votre e-mail est ajouté.',
+          ],
+        );
+      }
+      return { fusion, tokens };
+    });
+    return {
+      ok: true,
+      ...sortie.tokens,
+      matricule: sortie.fusion.matricule,
+      role: sortie.fusion.compte.role,
+      lignes_deplacees: sortie.fusion.bilan.deplacees,
+      doublons_retires: sortie.fusion.bilan.doublonsRetires,
+    };
+  },
+);
 
 // Établissement affilié du membre, carte 129, 11 nov. 2026,
 // resserré au lot E, 11 déc. 2026 : le choix depuis le
@@ -6797,7 +7140,7 @@ app.post('/moi/pays-residence', { preHandler: membreG }, async (req) => {
   return { ok: true, pays_residence: pays };
 });
 
-app.post('/moi/telephone', { preHandler: membreG }, async (req) => {
+app.post('/moi/telephone', { preHandler: compteG }, async (req) => {
   const b = z.object({ telephone: z.string().trim().min(6).max(20) }).parse(req.body);
   const telephone = displayPhoneServer(b.telephone);
   const variantesTelephone = phoneVariantsServer(b.telephone);
@@ -19651,6 +19994,7 @@ try {
 try {
   await q(MIGRATION_COURS_BIBLIQUES);
   await q(MIGRATION_INDEX_COURS_BIBLIQUES);
+  await q(MIGRATION_VALIDATION_COURS);
 } catch (e) { app.log.warn({ err: e, migration: 'CREATE TABLE IF NOT EXISTS cours_bibliques_progression (' }, 'Échec de migration — poursuite du démarrage'); }
 
 
@@ -20764,6 +21108,51 @@ try {
   await q(`ALTER TABLE paypal_commandes ADD COLUMN IF NOT EXISTS utilisateur_id uuid REFERENCES utilisateurs(id) ON DELETE SET NULL`);
   await q(`ALTER TABLE paypal_commandes ADD COLUMN IF NOT EXISTS retour_secret_hash char(64)`);
 } catch (e) { app.log.warn({ err: e, migration: 'securite 22 nov. 2026' }, 'Échec de migration — poursuite du démarrage'); }
+
+// Fusion de comptes, lot C comptes, 12 déc. 2026 : table des
+// demandes, code et jeton de confirmation hachés, et
+// exception contrôlée des déclencheurs de figement. Un
+// paiement confirmé et un certificat émis restent figés,
+// sauf le membre_id pendant la transaction de fusion, qui
+// pose cp.fusion_comptes en local. Montant, référence,
+// statut, numéro et empreinte ne bougent jamais, même là.
+try {
+  for (const migration of MIGRATIONS_FUSION_COMPTES) await q(migration);
+  await q(`CREATE OR REPLACE FUNCTION trg_paiement_fige() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF OLD.statut = 'confirme' AND (
+       NEW.statut <> 'confirme'
+    OR NEW.montant_fcfa <> OLD.montant_fcfa
+    OR NEW.reference <> OLD.reference
+    OR (NEW.membre_id IS DISTINCT FROM OLD.membre_id
+        AND current_setting('cp.fusion_comptes', true) IS DISTINCT FROM '1')
+    OR NEW.type <> OLD.type
+  ) THEN
+    RAISE EXCEPTION 'Paiement % confirmé : modification interdite', OLD.reference;
+  END IF;
+  RETURN NEW;
+END $$`);
+  await q(`CREATE OR REPLACE FUNCTION trg_certificat_fige() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'Un certificat ne peut pas être supprimé ; il se révoque.';
+  END IF;
+  IF OLD.numero IS DISTINCT FROM NEW.numero
+     OR (OLD.membre_id IS DISTINCT FROM NEW.membre_id
+         AND current_setting('cp.fusion_comptes', true) IS DISTINCT FROM '1')
+     OR OLD.matricule IS DISTINCT FROM NEW.matricule
+     OR OLD.nom_complet IS DISTINCT FROM NEW.nom_complet
+     OR OLD.emis_le IS DISTINCT FROM NEW.emis_le
+     OR OLD.pdf IS DISTINCT FROM NEW.pdf
+     OR OLD.empreinte IS DISTINCT FROM NEW.empreinte THEN
+    RAISE EXCEPTION 'Un certificat émis est figé ; seule la révocation est permise.';
+  END IF;
+  IF OLD.revoque_le IS NOT NULL AND NEW.revoque_le IS DISTINCT FROM OLD.revoque_le THEN
+    RAISE EXCEPTION 'Une révocation ne peut pas être annulée.';
+  END IF;
+  RETURN NEW;
+END $$`);
+} catch (e) { app.log.warn({ err: e, migration: 'fusion comptes lot C' }, 'Échec de migration — poursuite du démarrage'); }
 
 // Correctif préexistant, 22 nov. 2026 : les trois nouveaux motifs
 // de signalement décidés par Axel le 16 nov. 2026 (erreur

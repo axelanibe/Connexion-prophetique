@@ -1711,6 +1711,44 @@ class ApiClient {
     }
   }
 
+  /// Fusion de comptes, lot C comptes, 12 déc. 2026 : le
+  /// compte connecté, e-mail vérifié, demande un code pour
+  /// l'ancien compte sans e-mail, identifié par son numéro.
+  /// La réponse du serveur est générique, elle ne dit pas si
+  /// le numéro porte un compte. Les erreurs partent en
+  /// ApiException, l'écran les montre telles quelles.
+  Future<Map<String, dynamic>> demanderFusionComptes(String telephone) =>
+      _post('/moi/fusion-comptes/demander', {'telephone': telephone});
+
+  /// Code vérifié : le serveur rend la comparaison des deux
+  /// comptes et un jeton de confirmation à usage unique.
+  Future<Map<String, dynamic>> verifierFusionComptes({
+    required String demandeId,
+    required String code,
+  }) =>
+      _post('/moi/fusion-comptes/verifier', {
+        'demande_id': demandeId,
+        'code': code,
+      });
+
+  /// Confirmation avec le mot de passe du compte e-mail. La
+  /// fusion rend les jetons du compte gardé, enregistrés
+  /// comme après une connexion, l'ancien doublon est parti.
+  Future<Map<String, dynamic>> confirmerFusionComptes({
+    required String jetonConfirmation,
+    required String motDePasse,
+  }) async {
+    final data = await _post('/moi/fusion-comptes/confirmer', {
+      'jeton_confirmation': jetonConfirmation,
+      'mot_de_passe': motDePasse,
+    });
+    if (data['access'] is String) await saveToken(data['access'] as String);
+    if (data['refresh'] is String) {
+      await _saveRefresh(data['refresh'] as String);
+    }
+    return data;
+  }
+
   Future<Map<String, dynamic>> fetchMoi() async {
     final data = await _get('/moi');
     return data as Map<String, dynamic>;
@@ -3038,6 +3076,26 @@ class ApiClient {
   /// Valide une leçon après son quiz : le serveur revérifie
   /// le score, deux bonnes réponses au moins, et l'ordre des
   /// leçons du thème avant d'écrire.
+  Future<List<Map<String, dynamic>>> fetchCatalogueCoursPublies() async {
+    final data = await _get('/cours-bibliques/catalogue');
+    if (data is Map && data['cours'] is List) {
+      return [for (final c in data['cours'] as List) if (c is Map) Map<String, dynamic>.from(c)];
+    }
+    return const [];
+  }
+
+  Future<List<Map<String, dynamic>>> fetchValidationCours() async {
+    final data = await _get('/admin/cours-validation');
+    if (data is Map && data['cours'] is List) {
+      return [for (final c in data['cours'] as List) if (c is Map) Map<String, dynamic>.from(c)];
+    }
+    return const [];
+  }
+
+  Future<Map<String, dynamic>> majValidationCours(
+          String id, Map<String, dynamic> corps) =>
+      _put('/admin/cours-validation/$id', corps);
+
   Future<Map<String, dynamic>> enregistrerProgressionCoursBibliques(
           String leconId, int bonnesReponses) =>
       _post('/moi/cours-bibliques/progression', {

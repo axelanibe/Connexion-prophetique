@@ -228,7 +228,7 @@ void main() {
     expect(find.text('CP-JT-0001'), findsOneWidget);
     // Lot B : le nom reste au verso, une ligne, le QR au recto.
     expect(find.text('Jean Test'), findsOneWidget);
-    expect(find.byType(QrImageView), findsNothing);
+    expect(find.byType(QrImageView), findsOneWidget);
   });
 
   testWidgets('verso : groupe sanguin renseigné', (tester) async {
