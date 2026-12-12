@@ -418,6 +418,11 @@ void main() {
           debugNetworkImageHttpClientProvider = null;
         });
         await pomperCarte(tester, mode: mode, suffixe: 'erreur-$mode');
+        // Deux reprises réseau, puis repli du thème.
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 700));
+          await tester.pump(const Duration(milliseconds: 50));
+        }
         expect(find.byKey(const ValueKey('afficheActiviteRepli')),
             findsOneWidget);
         expect(find.text('KAIROS 2027'), findsWidgets);
