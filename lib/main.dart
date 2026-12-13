@@ -161,6 +161,7 @@ Future<void> main() async {
           typeAppel: etatAppelGlobal.typeAppel,
           autreNom: etatAppelGlobal.autreNom,
           suisAppelant: etatAppelGlobal.suisAppelant,
+          autrePhoto: etatAppelGlobal.autrePhoto,
           serviceAppel: etatAppelGlobal.service,
           signalisation: etatAppelGlobal.signalisation,
         ),

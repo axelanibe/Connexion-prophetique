@@ -330,7 +330,7 @@ void main() {
     });
   });
 
-  group('Pastille Appel en cours', () {
+  group('Fenêtre appel réduit iOS', () {
     late appels_test.FauxServiceAppel fauxService;
     late appels_test.FausseSignalisation fausseSignalisation;
 
@@ -349,11 +349,11 @@ void main() {
         (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
-          home: Scaffold(body: BarreAppelEnCours()),
+          home: Scaffold(body: Stack(children: [FenetreAppelReduit()])),
         ),
       );
       await tester.pump();
-      expect(find.text('Revenir'), findsNothing);
+      expect(find.byKey(const ValueKey('fenetreAppelReduit')), findsNothing);
       etatAppelGlobal.demarrer(
         appelId: 'a1',
         autreNom: 'Jean',
@@ -365,11 +365,12 @@ void main() {
       etatAppelGlobal.passerEnCours();
       await tester.pump();
       // Appel ouvert mais pas réduit : l'écran est affiché, pas la pastille.
-      expect(find.text('Revenir'), findsNothing);
+      expect(find.byKey(const ValueKey('fenetreAppelReduit')), findsNothing);
       etatAppelGlobal.reduire();
       await tester.pump();
-      expect(find.text('Appel en cours · Jean'), findsOneWidget);
-      expect(find.text('Revenir'), findsOneWidget);
+      expect(find.text('Jean'), findsOneWidget);
+      expect(find.byKey(const ValueKey('fenetreAppelReduit')), findsOneWidget);
+      expect(find.byKey(const ValueKey('raccrocherFenetreAppel')), findsOneWidget);
     });
 
     testWidgets('le toucher rouvre l’écran d’appel', (tester) async {
@@ -387,14 +388,50 @@ void main() {
       etatAppelGlobal.ouvrirEcran = (_) => ouvert = true;
       await tester.pumpWidget(
         const MaterialApp(
-          home: Scaffold(body: BarreAppelEnCours()),
+          home: Scaffold(body: Stack(children: [FenetreAppelReduit()])),
         ),
       );
       await tester.pump();
-      await tester.tap(find.text('Revenir'));
+      await tester.tap(find.byKey(const ValueKey('fenetreAppelReduit')));
       await tester.pump();
       expect(ouvert, isTrue);
       expect(etatAppelGlobal.reduit, isFalse);
+    });
+
+    testWidgets('glisser colle au bord, raccrocher depuis fenêtre',
+        (tester) async {
+      etatAppelGlobal.demarrer(
+        appelId: 'a1', autreNom: 'Jean', typeAppel: 'audio',
+        suisAppelant: false, service: fauxService,
+        signalisation: fausseSignalisation,
+      );
+      etatAppelGlobal.passerEnCours();
+      etatAppelGlobal.reduire();
+      String? termine;
+      etatAppelGlobal.envoyerTermine = (id) async => termine = id;
+      await tester.pumpWidget(const MaterialApp(
+          home: Scaffold(body: Stack(children: [FenetreAppelReduit()]))));
+      await tester.pump();
+      final avant = tester.getTopLeft(
+          find.byKey(const ValueKey('fenetreAppelReduit')));
+      final geste = await tester.startGesture(tester.getCenter(
+          find.byKey(const ValueKey('fenetreAppelReduit'))));
+      for (var i = 0; i < 10; i++) {
+        await geste.moveBy(const Offset(-50, -10));
+        await tester.pump();
+      }
+      await geste.up();
+      await tester.pump();
+      final apres = tester.getTopLeft(
+          find.byKey(const ValueKey('fenetreAppelReduit')));
+      expect(apres.dx, 12);
+      expect(apres.dy, lessThan(avant.dy));
+      await tester.tap(find.byKey(const ValueKey('raccrocherFenetreAppel')));
+      await tester.pump();
+      expect(termine, 'a1');
+      expect(etatAppelGlobal.actif, isFalse);
+      expect(fauxService.libere, isTrue);
+      etatAppelGlobal.envoyerTermine = null;
     });
   });
 }

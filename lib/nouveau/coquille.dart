@@ -30,6 +30,7 @@ import 'reglage_theme.dart';
 import 'theme_sombre.dart';
 import 'tiroir.dart';
 import 'veille_reseau.dart';
+import '../appel_en_cours.dart';
 import '../i18n.dart';
 
 // Marge basse de la coquille, point 17, 28 nov. 2026 : 120 px
@@ -809,19 +810,25 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
         // barre ni bouton flottant, elle n'en a pas besoin.
         // Le NotificationListener cache le bouton Assistant
         // pendant le défilement, il le montre 300 ms après.
-        body: NotificationListener<ScrollNotification>(
-          onNotification: _surDefilement,
-          child: _pleinEcranParole
-              ? corps
-              : MediaQuery(
-                  data: MediaQuery.of(context).copyWith(
-                    padding: MediaQuery.of(context).padding.copyWith(
-                          bottom: MediaQuery.of(context).padding.bottom +
-                              margeBasseCoquille,
-                        ),
-                  ),
-                  child: corps,
-                ),
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            NotificationListener<ScrollNotification>(
+              onNotification: _surDefilement,
+              child: _pleinEcranParole
+                  ? corps
+                  : MediaQuery(
+                      data: MediaQuery.of(context).copyWith(
+                        padding: MediaQuery.of(context).padding.copyWith(
+                              bottom: MediaQuery.of(context).padding.bottom +
+                                  margeBasseCoquille,
+                            ),
+                      ),
+                      child: corps,
+                    ),
+            ),
+            const FenetreAppelReduit(),
+          ],
         ),
         // Le bouton flottant Assistant ne vit que sur
         // l'accueil, sans destination ouverte : ailleurs il
@@ -846,14 +853,20 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                   key: const ValueKey('opaciteBoutonAssistant'),
                   opacity: _boutonVisible ? 1 : 0,
                   duration: const Duration(milliseconds: 300),
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      right:
-                          MediaQuery.sizeOf(context).width >= 700 ? 24 : 0,
-                      bottom:
-                          MediaQuery.sizeOf(context).width >= 700 ? 8 : 0,
+                  child: ListenableBuilder(
+                    listenable: etatAppelGlobal,
+                    builder: (context, _) => Padding(
+                      padding: EdgeInsets.only(
+                        right: etatAppelGlobal.reduit
+                            ? 140
+                            : MediaQuery.sizeOf(context).width >= 700
+                                ? 24
+                                : 0,
+                        bottom:
+                            MediaQuery.sizeOf(context).width >= 700 ? 8 : 0,
+                      ),
+                      child: widget.boutonFlottant,
                     ),
-                    child: widget.boutonFlottant,
                   ),
                 ),
               ),
