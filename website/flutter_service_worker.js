@@ -14,14 +14,8 @@ const RESOURCES = {"canvaskit/skwasm.worker.js": "89990e8c92bcb123999aa81f7e203b
 "canvaskit/canvaskit.js.symbols": "efc2cd87d1ff6c586b7d4c7083063a40",
 "canvaskit/skwasm.js": "ac0f73826b925320a1e9b0d3fd7da61c",
 "flutter.js": "4b2350e14c6650ba82871f60906437ea",
-"flutter_bootstrap.js": "6ebf08c3ba002fdb0ed3013b1fb9776d",
 "index.html": "4e1475129c580674e8f338ec73752d7c",
 "/": "4e1475129c580674e8f338ec73752d7c",
-"main.dart.js_4.part.js": "e5b5fcb7ef3a721008934f14d159f5ab",
-"main.dart.js_3.part.js": "98555f8c303c4bfbf2440fc895bb81e9",
-"main.dart.js_2.part.js": "82e1d828bfdc4a2500707af30e624d8c",
-"main.dart.js_1.part.js": "4e05d88b7865fba6e48ab2930f53b49e",
-"main.dart.js": "067846df1d8fb07913b4dc022f43081d",
 "version.json": "b862510377f9957704c0ef9aa2d94ecb",
 "assets/assets/logo.png": "06d9b83628f44a5b7f62eaa5ffe3222b",
 "assets/assets/affiche_kairos_2027.jpg": "2d1deb2d49d2d2f65f8474eeedffe719",
@@ -120,7 +114,13 @@ const RESOURCES = {"canvaskit/skwasm.worker.js": "89990e8c92bcb123999aa81f7e203b
 "assets/AssetManifest.bin.json": "ccf5f979c4cd43db4bc3d4132c58ae20",
 "assets/FontManifest.json": "88b16e4d98e388c58c6c676cacad2f80",
 "assets/NOTICES": "7592f32518b0a0be4eea9af55ec1aff9",
-"manifest.json": "84b2db2ea86a09a3152e2eb903298de3"};
+"manifest.json": "84b2db2ea86a09a3152e2eb903298de3",
+"flutter_bootstrap.js": "13ece8caf8c66c8f0a9cd4251d9c35f6",
+"main.dart.js_4.part.js": "40728f5b159aadb303cdf7cdf112cda1",
+"main.dart.js_3.part.js": "d95158e3aff2ae1fe5757fdb93a22c96",
+"main.dart.js_2.part.js": "e3f272178e0172f5825d3d23d7ec893f",
+"main.dart.js_1.part.js": "ea08a784b955554cd0362a59fac97480",
+"main.dart.js": "af6a535a9819b372492b38fc8127c1a8"};
 // The application shell files that are downloaded before a service worker can
 // start.
 const CORE = ["main.dart.js",
