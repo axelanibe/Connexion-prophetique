@@ -846,7 +846,15 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                   key: const ValueKey('opaciteBoutonAssistant'),
                   opacity: _boutonVisible ? 1 : 0,
                   duration: const Duration(milliseconds: 300),
-                  child: widget.boutonFlottant,
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      right:
+                          MediaQuery.sizeOf(context).width >= 700 ? 24 : 0,
+                      bottom:
+                          MediaQuery.sizeOf(context).width >= 700 ? 8 : 0,
+                    ),
+                    child: widget.boutonFlottant,
+                  ),
                 ),
               ),
         bottomNavigationBar: pleinEcran

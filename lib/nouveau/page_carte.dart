@@ -53,7 +53,8 @@ String adresseVerificationCarte(String matricule) =>
 /// lancement hors ligne ou serveur ancien, l'adresse
 /// publique de vérification reste encodée, comme avant.
 class QrCarteSigne extends StatefulWidget {
-  const QrCarteSigne({super.key, required this.matricule, required this.taille});
+  const QrCarteSigne(
+      {super.key, required this.matricule, required this.taille});
   final String matricule;
   final double taille;
 
@@ -815,7 +816,7 @@ class _RectoCarte extends StatelessWidget {
         // carte 280 px, l'ancien diviseur 420 donnait 0,667
         // et le recto débordait de 3,6 px. Diviseur 438,
         // échelle 0,639 à 280 px, le contenu tient.
-        final e = (largeur / 438).clamp(0.58, 1.0);
+        final e = (largeur / 438).clamp(0.58, 1.37);
         final m = membre;
         final initiales = initialesDe(m.name);
         final photo = memberPhotoProvider(m);
@@ -1252,7 +1253,7 @@ class _VersoCarte extends StatelessWidget {
         // carte 280 px, l'ancien diviseur 420 donnait 0,667
         // et le recto débordait de 3,6 px. Diviseur 438,
         // échelle 0,639 à 280 px, le contenu tient.
-        final e = (largeur / 438).clamp(0.58, 1.0);
+        final e = (largeur / 438).clamp(0.58, 1.37);
         final m = membre;
         return Container(
           key: const ValueKey('versoCarte'),
@@ -1906,7 +1907,7 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
     }
   }
 
-  Widget _actionsCarte(Member m, EtatCarte etat) {
+  Widget _actionsCarte(Member m, EtatCarte etat, {bool grandEcran = false}) {
     final actions = <(IconData, String, VoidCallback?)>[
       (Icons.qr_code_2, tr('Présenter ma carte'), () => _presenter(m, etat)),
       (
@@ -1929,7 +1930,8 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
         tr('Reçus et historique'),
         widget.onVoirPaiements
       ),
-      (Icons.account_balance_wallet_outlined, tr('Wallet'), null),
+      if (!grandEcran)
+        (Icons.account_balance_wallet_outlined, tr('Wallet'), null),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1952,12 +1954,12 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
         ),
         const SizedBox(height: 8),
         GridView.count(
-          crossAxisCount: 2,
+          crossAxisCount: grandEcran ? 4 : 2,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 8,
           crossAxisSpacing: 8,
-          childAspectRatio: 2.9,
+          childAspectRatio: grandEcran ? 2.4 : 2.9,
           children: [
             for (final action in actions.skip(1))
               OutlinedButton.icon(
@@ -1975,12 +1977,13 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
               ),
           ],
         ),
-        const SizedBox(height: 6),
-        Text(
-          tr('Apple Wallet et Google Wallet ne sont pas disponibles. Ils exigent un service signé payant. Le PNG et le PDF restent utilisables.'),
-          textAlign: TextAlign.center,
-          style: TextStyle(color: CouleursTheme.doux(context), fontSize: 11),
-        ),
+        if (!grandEcran) const SizedBox(height: 6),
+        if (!grandEcran)
+          Text(
+            tr('Apple Wallet et Google Wallet ne sont pas disponibles. Ils exigent un service signé payant. Le PNG et le PDF restent utilisables.'),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: CouleursTheme.doux(context), fontSize: 11),
+          ),
       ],
     );
   }
@@ -2075,105 +2078,121 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
       return Center(child: Text(tr('Connectez-vous pour voir votre carte.')));
     }
     final etat = _service.etatCarte;
+    final grandEcran = MediaQuery.sizeOf(context).width >= 600;
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
           20, 20, 20, 24 + MediaQuery.paddingOf(context).bottom),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+      child: Center(
+        child: ConstrainedBox(
+          constraints:
+              BoxConstraints(maxWidth: grandEcran ? 760 : double.infinity),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: Text(
-                  tr('Ma carte'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: CouleursTheme.encre(context),
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      tr('Ma carte'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: CouleursTheme.encre(context),
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  // Pastille réductible à 320 px, lot D 12 déc.
+                  // 2026 : la ligne débordait de 27 px.
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: PastilleEtatCarte(etat: etat),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              ControleSegmenteEtat(etat: etat),
+              const SizedBox(height: 20),
+              if (etat == EtatCarte.enAttente) ...[
+                _banniere(
+                  tr('Carte provisoire, en attente de validation par la structure.'),
+                  Icons.hourglass_top,
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (rappelExpirationCarte(m)) ...[
+                _banniere(
+                  joursAvantExpirationCarte(m) < 0
+                      ? tr(
+                          'Carte expirée. Renouvelez en un geste. Aucun blocage pour cotisation impayée.')
+                      : '${tr('Expiration proche')} : ${_moisAnnee(m.validUntil)}. ${tr('Renouvelez en un geste. Aucun blocage pour cotisation impayée.')}',
+                  Icons.event_busy_outlined,
+                ),
+                const SizedBox(height: 12),
+              ],
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 600),
+                  child: CartePremium(
+                    membre: m,
+                    verso: _verso,
+                    onTap: _basculerVerso,
+                    onOuvrirProfil: widget.onOuvrirProfil,
+                    onCopierMatricule: () => _partagerIdentifiant(m.matricule),
+                    etat: etat,
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              // Pastille réductible à 320 px, lot D 12 déc.
-              // 2026 : la ligne débordait de 27 px.
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: PastilleEtatCarte(etat: etat),
-                ),
+              const SizedBox(height: 10),
+              Text(
+                _verso
+                    ? tr('Touchez la carte pour voir le recto')
+                    : tr('Touchez la carte pour voir le verso'),
+                textAlign: TextAlign.center,
+                style:
+                    TextStyle(color: CouleursTheme.doux(context), fontSize: 12),
               ),
+              const SizedBox(height: 16),
+              BlocContexteCarte(
+                etat: etat,
+                verso: _verso,
+                onSecondaire: switch (etat) {
+                  EtatCarte.verrouillee => _basculerVerso,
+                  EtatCarte.enAttente => widget.onVoirPaiements,
+                  EtatCarte.validee => null,
+                },
+              ),
+              const SizedBox(height: 16),
+              _boutonPrincipal(etat, m),
+              if (rappelExpirationCarte(m) &&
+                  etat != EtatCarte.verrouillee) ...[
+                const SizedBox(height: 10),
+                _BoutonOr(
+                  label: tr('Renouveler ma carte'),
+                  icone: Icons.autorenew,
+                  onPressed: widget.onCreerCarte,
+                ),
+              ],
+              const SizedBox(height: 14),
+              _actionsCarte(m, etat, grandEcran: grandEcran),
+              const SizedBox(height: 8),
+              _aideCarte(m),
+              if (!grandEcran) const SizedBox(height: 12),
+              if (!grandEcran)
+                Text(
+                  tr('Visuel seul, la carte ne se modifie pas ici. Pour changer vos informations, ouvrez Mon profil depuis l’en-tête.'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      color: CouleursTheme.doux(context), fontSize: 12),
+                ),
             ],
           ),
-          const SizedBox(height: 14),
-          ControleSegmenteEtat(etat: etat),
-          const SizedBox(height: 20),
-          if (etat == EtatCarte.enAttente) ...[
-            _banniere(
-              tr('Carte provisoire, en attente de validation par la structure.'),
-              Icons.hourglass_top,
-            ),
-            const SizedBox(height: 12),
-          ],
-          if (rappelExpirationCarte(m)) ...[
-            _banniere(
-              joursAvantExpirationCarte(m) < 0
-                  ? tr(
-                      'Carte expirée. Renouvelez en un geste. Aucun blocage pour cotisation impayée.')
-                  : '${tr('Expiration proche')} : ${_moisAnnee(m.validUntil)}. ${tr('Renouvelez en un geste. Aucun blocage pour cotisation impayée.')}',
-              Icons.event_busy_outlined,
-            ),
-            const SizedBox(height: 12),
-          ],
-          CartePremium(
-            membre: m,
-            verso: _verso,
-            onTap: _basculerVerso,
-            onOuvrirProfil: widget.onOuvrirProfil,
-            onCopierMatricule: () => _partagerIdentifiant(m.matricule),
-            etat: etat,
-          ),
-          const SizedBox(height: 10),
-          Text(
-            _verso
-                ? tr('Touchez la carte pour voir le recto')
-                : tr('Touchez la carte pour voir le verso'),
-            textAlign: TextAlign.center,
-            style: TextStyle(color: CouleursTheme.doux(context), fontSize: 12),
-          ),
-          const SizedBox(height: 16),
-          BlocContexteCarte(
-            etat: etat,
-            verso: _verso,
-            onSecondaire: switch (etat) {
-              EtatCarte.verrouillee => _basculerVerso,
-              EtatCarte.enAttente => widget.onVoirPaiements,
-              EtatCarte.validee => null,
-            },
-          ),
-          const SizedBox(height: 16),
-          _boutonPrincipal(etat, m),
-          if (rappelExpirationCarte(m) && etat != EtatCarte.verrouillee) ...[
-            const SizedBox(height: 10),
-            _BoutonOr(
-              label: tr('Renouveler ma carte'),
-              icone: Icons.autorenew,
-              onPressed: widget.onCreerCarte,
-            ),
-          ],
-          const SizedBox(height: 14),
-          _actionsCarte(m, etat),
-          const SizedBox(height: 8),
-          _aideCarte(m),
-          const SizedBox(height: 12),
-          Text(
-            tr('Visuel seul, la carte ne se modifie pas ici. Pour changer vos informations, ouvrez Mon profil depuis l’en-tête.'),
-            textAlign: TextAlign.center,
-            style: TextStyle(color: CouleursTheme.doux(context), fontSize: 12),
-          ),
-        ],
+        ),
       ),
     );
   }
