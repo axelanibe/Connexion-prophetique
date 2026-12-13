@@ -16,7 +16,7 @@ const RESOURCES = {"canvaskit/skwasm.worker.js": "89990e8c92bcb123999aa81f7e203b
 "flutter.js": "4b2350e14c6650ba82871f60906437ea",
 "index.html": "4e1475129c580674e8f338ec73752d7c",
 "/": "4e1475129c580674e8f338ec73752d7c",
-"version.json": "b862510377f9957704c0ef9aa2d94ecb",
+"version.json": "7405094fb4ce6e1a684ea76dee022840",
 "assets/assets/logo.png": "06d9b83628f44a5b7f62eaa5ffe3222b",
 "assets/assets/affiche_kairos_2027.jpg": "2d1deb2d49d2d2f65f8474eeedffe719",
 "assets/assets/audio/annonce-camp-national-2027-voix-off.mp3": "d4b23152a9611462669e5216d35f6b6b",
@@ -107,7 +107,7 @@ const RESOURCES = {"canvaskit/skwasm.worker.js": "89990e8c92bcb123999aa81f7e203b
 "assets/packages/lucide_icons_flutter/assets/lucide.ttf": "37b08c16a2ca97798d9f116cddbe1944",
 "assets/packages/record_web/assets/js/record.worklet.js": "6d247986689d283b7e45ccdf7214c2ff",
 "assets/packages/record_web/assets/js/record.fixwebmduration.js": "1f0108ea80c8951ba702ced40cf8cdce",
-"assets/fonts/MaterialIcons-Regular.otf": "f15a0bf539e5947d8dff39874fd3e9c7",
+"assets/fonts/MaterialIcons-Regular.otf": "f319ab7a6a44e2f91450894e9b55de16",
 "assets/shaders/ink_sparkle.frag": "ecc85a2e95f5e9f53123dcaf8cb9b6ce",
 "assets/AssetManifest.json": "06881936db17aac72c297ef6ef84ba26",
 "assets/AssetManifest.bin": "03725352b9be81c70289ed291412970f",
@@ -115,12 +115,12 @@ const RESOURCES = {"canvaskit/skwasm.worker.js": "89990e8c92bcb123999aa81f7e203b
 "assets/FontManifest.json": "88b16e4d98e388c58c6c676cacad2f80",
 "assets/NOTICES": "7592f32518b0a0be4eea9af55ec1aff9",
 "manifest.json": "84b2db2ea86a09a3152e2eb903298de3",
-"flutter_bootstrap.js": "13ece8caf8c66c8f0a9cd4251d9c35f6",
-"main.dart.js_4.part.js": "40728f5b159aadb303cdf7cdf112cda1",
-"main.dart.js_3.part.js": "d95158e3aff2ae1fe5757fdb93a22c96",
-"main.dart.js_2.part.js": "e3f272178e0172f5825d3d23d7ec893f",
-"main.dart.js_1.part.js": "ea08a784b955554cd0362a59fac97480",
-"main.dart.js": "af6a535a9819b372492b38fc8127c1a8"};
+"flutter_bootstrap.js": "f3742d27522fca685e41901222c75ba7",
+"main.dart.js_4.part.js": "29bd61945f7c4372d32a85fbd9d6f44b",
+"main.dart.js_3.part.js": "915b45b802a3123614e74cbec1ddd5af",
+"main.dart.js_2.part.js": "5b98177e886817190263bb94668f2c21",
+"main.dart.js_1.part.js": "f0e45e8d9f09708fe8595d697dc9d16d",
+"main.dart.js": "7daf0e68c24ba1b1a9961a9a23d410be"};
 // The application shell files that are downloaded before a service worker can
 // start.
 const CORE = ["main.dart.js",
