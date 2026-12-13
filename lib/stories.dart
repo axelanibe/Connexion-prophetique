@@ -337,10 +337,11 @@ class _CerclePublier extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final grandEcran = MediaQuery.sizeOf(context).width >= 600;
     return GestureDetector(
       onTap: onTap,
       child: SizedBox(
-        width: 64,
+        width: grandEcran ? 88 : 64,
         child: Column(
           children: [
             Stack(
@@ -417,10 +418,11 @@ class _CercleStory extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final grandEcran = MediaQuery.sizeOf(context).width >= 600;
     return GestureDetector(
       onTap: onTap,
       child: SizedBox(
-        width: 64,
+        width: grandEcran ? 88 : 64,
         child: Column(
           children: [
             Container(
