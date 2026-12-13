@@ -166,7 +166,9 @@ void main() {
     // 15 à l'échelle 1, sans espacement.
     expect(texte.style?.fontFamily, isNull);
     expect(texte.style?.color, PaletteNouvelle.or);
-    expect(texte.style?.fontSize, 15);
+    // Tablette 13 déc. 2026 : échelle proportionnelle,
+    // 15 à l'échelle 1, plus grand sur carte bornée 600.
+    expect(texte.style?.fontSize, greaterThan(15));
     expect(texte.style?.fontWeight, FontWeight.w800);
     expect(texte.style?.letterSpacing, isNull);
   });
@@ -285,7 +287,8 @@ void main() {
       PageCarteNouvelle(service: _FauxServiceCarte()),
     );
     expect(find.text('Jean Test'), findsOneWidget);
-    await tester.tap(find.byType(CartePremium));
+    await tester.tapAt(
+        tester.getTopLeft(find.byType(CartePremium)) + const Offset(30, 30));
     await tester.pumpAndSettle();
     // Verso : nom et matricule restent affichés, une ligne.
     expect(find.byKey(const ValueKey('versoCarte')), findsOneWidget);

@@ -246,7 +246,49 @@ class PageAccueil extends StatelessWidget {
     // Point 1, 28 nov. 2026 : grille unique, largeur plafonnée
     // et centrée sur grand écran, écarts de section 16 px,
     // titre et contenu 8 px, bas de page 16 px.
+    final grandEcran = MediaQuery.sizeOf(context).width >= 700;
+    final blocPriere = <Widget>[
+      if (premiersPas != null) ...[
+        premiersPas!,
+        const SizedBox(height: Grille.section),
+      ],
+      if (verset != null) ...[
+        _CartePriere(
+          verset: verset,
+          enEcoute: enEcoute,
+          onEcouter: onEcouter,
+          onPartager: onPartager,
+          onVoirCarte: onVoirCarte,
+          onOuvrirBible: onOuvrirBible,
+        ),
+        const SizedBox(height: Grille.section),
+      ],
+    ];
+    final blocQuizAcces = <Widget>[
+      if (quizActuel != null) ...[
+        CarteQuizAccueil(
+          quiz: quizActuel,
+          onRepondre: onRepondre,
+          onQuestionSuivante: onQuestionSuivante,
+          dejaJoue: quizJourFait,
+          estAdmin: quizEstAdmin,
+          onAjouterQuestion: onAjouterQuestionQuiz,
+          onGererQuestions: onGererQuestionsQuiz,
+        ),
+        const SizedBox(height: Grille.section),
+      ],
+      _TitreSection(tr('Accès rapides')),
+      const SizedBox(height: Grille.titreContenu),
+      _AccesRapides(
+        visiteur: visiteur,
+        onStructure: onStructure,
+        onChainePriere: onChainePriere,
+        onCotisations: onCotisations,
+        onParoleVivante: onParoleVivante,
+      ),
+    ];
     return ContenuCentre(
+      largeurMax: grandEcran ? 980 : Grille.largeurMax,
       enfant: ListView(
         padding: EdgeInsets.fromLTRB(
           Grille.margePage,
@@ -266,48 +308,30 @@ class PageAccueil extends StatelessWidget {
           ),
           const SizedBox(height: Grille.tuile),
           bandeStories ?? const StoriesStrip(),
-          if (premiersPas != null) ...[
-            const SizedBox(height: Grille.section),
-            premiersPas!,
+          if (grandEcran)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: blocPriere,
+                  ),
+                ),
+                const SizedBox(width: Grille.section),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: blocQuizAcces,
+                  ),
+                ),
+              ],
+            )
+          else ...[
+            ...blocPriere,
+            ...blocQuizAcces,
           ],
-          if (verset != null) ...[
-            _CartePriere(
-              verset: verset,
-              enEcoute: enEcoute,
-              onEcouter: onEcouter,
-              onPartager: onPartager,
-              onVoirCarte: onVoirCarte,
-              onOuvrirBible: onOuvrirBible,
-            ),
-            const SizedBox(height: Grille.section),
-          ],
-          if (quizActuel != null) ...[
-            CarteQuizAccueil(
-              quiz: quizActuel,
-              onRepondre: onRepondre,
-              onQuestionSuivante: onQuestionSuivante,
-              dejaJoue: quizJourFait,
-              estAdmin: quizEstAdmin,
-              onAjouterQuestion: onAjouterQuestionQuiz,
-              onGererQuestions: onGererQuestionsQuiz,
-            ),
-            const SizedBox(height: Grille.section),
-          ],
-          _TitreSection(tr('Accès rapides')),
-          const SizedBox(height: Grille.titreContenu),
-          _AccesRapides(
-            visiteur: visiteur,
-            onStructure: onStructure,
-            onChainePriere: onChainePriere,
-            onCotisations: onCotisations,
-            onParoleVivante: onParoleVivante,
-          ),
-          // Carte de membre retirée de l'accueil le 9 déc. 2026,
-          // décision d'Axel : la vraie carte vit dans le tiroir,
-          // entrée Ma carte, la section d'exemple est supprimée.
           if (aVenir.isNotEmpty) ...[
-            // Point 9, 28 nov. 2026 : l'écart entre Accès
-            // rapides et Activités à venir passe de 36 px à 16 px.
             const SizedBox(height: Grille.section),
             _TitreSection(tr('Activités à venir'),
                 action: _actionActivites(context)),
@@ -420,7 +444,8 @@ class _BarreRecherche extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                      color: CouleursTheme.encreSecondaire(context), fontSize: 14)),
+                      color: CouleursTheme.encreSecondaire(context),
+                      fontSize: 14)),
             ),
           ]),
         ),
@@ -532,7 +557,8 @@ class _CartePriere extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
                     color: CouleursTheme.pastille(context),
                     borderRadius: BorderRadius.circular(20),
@@ -590,12 +616,15 @@ class _CartePriere extends StatelessWidget {
                   // dépassant. Libellé tronqué avec ellipsis.
                   child: TextButton(
                     onPressed: onEcouter,
-                    style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+                    style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 4)),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          enEcoute ? LucideIcons.square : LucideIcons.headphones,
+                          enEcoute
+                              ? LucideIcons.square
+                              : LucideIcons.headphones,
                           size: 16,
                           color: CouleursTheme.encre(context),
                         ),
@@ -605,7 +634,10 @@ class _CartePriere extends StatelessWidget {
                             enEcoute ? tr('Arrêter') : tr('Écouter'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: CouleursTheme.encre(context), fontSize: 12, fontWeight: FontWeight.w700),
+                            style: TextStyle(
+                                color: CouleursTheme.encre(context),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700),
                           ),
                         ),
                       ],
@@ -616,18 +648,23 @@ class _CartePriere extends StatelessWidget {
                   flex: 1,
                   child: TextButton(
                     onPressed: onPartager,
-                    style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+                    style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 4)),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(LucideIcons.share2, size: 16, color: CouleursTheme.encre(context)),
+                        Icon(LucideIcons.share2,
+                            size: 16, color: CouleursTheme.encre(context)),
                         const SizedBox(width: 4),
                         Flexible(
                           child: Text(
                             tr('Partager'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: CouleursTheme.encre(context), fontSize: 12, fontWeight: FontWeight.w700),
+                            style: TextStyle(
+                                color: CouleursTheme.encre(context),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700),
                           ),
                         ),
                       ],
@@ -638,7 +675,8 @@ class _CartePriere extends StatelessWidget {
                   flex: 2,
                   child: TextButton(
                     onPressed: onOuvrirBible,
-                    style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+                    style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 4)),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -647,11 +685,15 @@ class _CartePriere extends StatelessWidget {
                             tr('Ouvrir dans la Bible'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: CouleursTheme.encre(context), fontSize: 12, fontWeight: FontWeight.w700),
+                            style: TextStyle(
+                                color: CouleursTheme.encre(context),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700),
                           ),
                         ),
                         const SizedBox(width: 4),
-                        Icon(LucideIcons.arrowRight, size: 16, color: CouleursTheme.encre(context)),
+                        Icon(LucideIcons.arrowRight,
+                            size: 16, color: CouleursTheme.encre(context)),
                       ],
                     ),
                   ),
