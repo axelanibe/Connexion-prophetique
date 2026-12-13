@@ -3,12 +3,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:connexion_prophetique/api.dart';
 import 'package:connexion_prophetique/app_models.dart';
 import 'package:connexion_prophetique/nouveau/carte_quiz.dart';
 import 'package:connexion_prophetique/nouveau/modeles_t15.dart';
 import 'package:connexion_prophetique/nouveau/page_accueil.dart';
 import 'package:connexion_prophetique/nouveau/page_carte.dart';
 import 'package:connexion_prophetique/nouveau/service_profil.dart';
+import 'package:connexion_prophetique/stories.dart';
 
 class _FauxService implements ServiceProfil {
   final _membre = Member(
@@ -36,6 +38,11 @@ class _FauxService implements ServiceProfil {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _FauxClientStories extends ApiClient {
+  @override
+  Future<List<Map<String, dynamic>>> fetchStories() async => [];
+}
+
 void main() {
   for (final taille in [const Size(800, 1280), const Size(1280, 800)]) {
     testWidgets('Ma carte bornée sans Wallet, $taille', (tester) async {
@@ -49,14 +56,15 @@ void main() {
       );
       await tester.pumpAndSettle();
       final carte = tester.getSize(find.byType(CartePremium));
-      expect(carte.width, lessThanOrEqualTo(600));
+      expect(carte.width, lessThanOrEqualTo(680));
+      expect(carte.width, greaterThan(600));
       expect(carte.width / carte.height, closeTo(1.586, 0.01));
       expect(find.text('Wallet'), findsNothing);
       expect(find.textContaining('Apple Wallet'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Accueil deux colonnes, $taille', (tester) async {
+    testWidgets('Accueil colonne unique large, $taille', (tester) async {
       tester.view.physicalSize = taille;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -79,15 +87,53 @@ void main() {
                 totalQuiz: 1,
               ),
               bandeStories: SizedBox(height: 10),
+              premiersPas: Text('Premiers pas test'),
             ),
           ),
         ),
       );
       await tester.pumpAndSettle();
+      final premiers = tester.getTopLeft(find.text('Premiers pas test'));
       final priere = tester.getTopLeft(find.textContaining('Texte de test'));
+      await tester.drag(find.byType(ListView), const Offset(0, -350));
+      await tester.pumpAndSettle();
+      final quiz = tester.getTopLeft(find.text('Quiz Bible'));
+      await tester.drag(find.byType(ListView), const Offset(0, -350));
+      await tester.pumpAndSettle();
       final acces = tester.getTopLeft(find.text('Accès rapides'));
-      expect(acces.dx, greaterThan(priere.dx + 200));
+      expect(priere.dy, greaterThan(premiers.dy));
+      expect(quiz.dy, greaterThan(0));
+      expect(acces.dy, greaterThan(0));
+      expect((acces.dx - premiers.dx).abs(), lessThan(24));
+      expect(premiers.dx, lessThanOrEqualTo(110));
+      final structure = tester.getTopLeft(find.text('Structure'));
+      final media = tester.getTopLeft(find.text('Média Chrétien'));
+      expect((media.dy - structure.dy).abs(), lessThan(12));
+      expect(media.dx, greaterThan(structure.dx + 100));
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('Story tablette icône seule, téléphone libellés gardés',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 1280);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: StoriesStrip(client: _FauxClientStories(), peutPublier: true),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Publier'), findsNothing);
+    expect(find.text('Story /'), findsNothing);
+    expect(find.text('Témoignage'), findsNothing);
+    expect(find.bySemanticsLabel('Publier une story ou un témoignage'),
+        findsOneWidget);
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    expect(find.text('Publier'), findsOneWidget);
+    expect(find.text('Témoignage'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
