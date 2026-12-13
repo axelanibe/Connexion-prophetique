@@ -15,15 +15,19 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_callkit_incoming/entities/entities.dart';
 import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import 'api.dart';
 import 'appels_webrtc.dart';
 import 'appels_ws.dart';
+import 'appel_fermeture_stub.dart'
+    if (dart.library.html) 'appel_fermeture_web.dart' as fermeture;
 
 /// État global d'un appel, un seul à la fois, comme le serveur.
 class EtatAppelGlobal extends ChangeNotifier with WidgetsBindingObserver {
   String _appelId = '';
   String _autreNom = '';
+  ImageProvider? _autrePhoto;
   String _typeAppel = 'audio';
   bool _suisAppelant = false;
   bool _enCours = false;
@@ -80,6 +84,7 @@ class EtatAppelGlobal extends ChangeNotifier with WidgetsBindingObserver {
 
   String get appelId => _appelId;
   String get autreNom => _autreNom;
+  ImageProvider? get autrePhoto => _autrePhoto;
   String get typeAppel => _typeAppel;
   bool get suisAppelant => _suisAppelant;
   bool get enCours => _enCours;
@@ -111,15 +116,18 @@ class EtatAppelGlobal extends ChangeNotifier with WidgetsBindingObserver {
     required bool suisAppelant,
     required ServiceAppelWebRtc service,
     required ClientSignalisationAppels signalisation,
+    ImageProvider? autrePhoto,
   }) {
     if (actif && _appelId == appelId && _service == service) {
       _signalisation = signalisation;
+      if (autrePhoto != null) _autrePhoto = autrePhoto;
       _reduit = false;
       notifyListeners();
       return;
     }
     _appelId = appelId;
     _autreNom = autreNom;
+    _autrePhoto = autrePhoto;
     _typeAppel = typeAppel;
     _suisAppelant = suisAppelant;
     _enCours = false;
@@ -258,8 +266,7 @@ class EtatAppelGlobal extends ChangeNotifier with WidgetsBindingObserver {
     await FlutterCallkitIncoming.startCall(
       CallKitParams(
         id: appelId,
-        nameCaller:
-            autreNom.isNotEmpty ? autreNom : 'CONNEXION PROPHÉTIQUE',
+        nameCaller: autreNom.isNotEmpty ? autreNom : 'CONNEXION PROPHÉTIQUE',
         appName: 'CONNEXION PROPHÉTIQUE',
         type: typeAppel == 'video' ? 1 : 0,
       ),
@@ -285,6 +292,28 @@ class EtatAppelGlobal extends ChangeNotifier with WidgetsBindingObserver {
     await FlutterCallkitIncoming.endCall(appelId);
   }
 
+  /// Raccrochage depuis la fenêtre réduite, modèle iOS,
+  /// 13 déc. 2026 : même fin que le bouton de l'écran plein,
+  /// signal termine, média libéré, signalisation fermée.
+  Future<void> raccrocherDepuisFenetre() async {
+    if (!actif) return;
+    final appelId = _appelId;
+    final service = _service;
+    final signalisation = _signalisation;
+    fermeture.annulerFermetureAppel();
+    try {
+      final envoyer = envoyerTermine ?? _envoyerTermineReel;
+      await envoyer(appelId);
+    } catch (_) {}
+    await terminer();
+    try {
+      await service?.liberer();
+    } catch (_) {}
+    try {
+      await signalisation?.deconnecter();
+    } catch (_) {}
+  }
+
   /// Fin de l'appel, des deux côtés : ferme l'appel système
   /// quand il existe, puis vide l'état. La réduction n'appelle
   /// jamais ceci.
@@ -293,6 +322,7 @@ class EtatAppelGlobal extends ChangeNotifier with WidgetsBindingObserver {
     final appelId = _appelId;
     _appelId = '';
     _autreNom = '';
+    _autrePhoto = null;
     _typeAppel = 'audio';
     _suisAppelant = false;
     _enCours = false;
@@ -361,16 +391,31 @@ class EtatAppelGlobal extends ChangeNotifier with WidgetsBindingObserver {
 /// la coquille.
 final etatAppelGlobal = EtatAppelGlobal();
 
-/// Pastille « Appel en cours », carte 4 : visible seulement quand
-/// un appel est en cours et réduit, sur l'accueil, dans le tiroir
-/// et dans l'en-tête web. Le toucher rouvre l'écran d'appel, avec
-/// le même service, sans raccrocher ni recommencer l'appel.
-class BarreAppelEnCours extends StatelessWidget {
-  const BarreAppelEnCours({super.key, this.fermerAvant = false});
-
-  /// Vrai dans le tiroir : le tiroir se referme avant l'ouverture
-  /// de l'écran, comme les autres entrées.
+/// Fenêtre d'appel réduit, modèle iOS, 13 déc. 2026 :
+/// petite fenêtre flottante arrondie et déplaçable, vidéo
+/// distante ou avatar, durée, toucher rouvre l'écran plein,
+/// glisser colle au bord le plus proche, bouton rouge
+/// raccroche. La navigation dessous reste libre.
+class FenetreAppelReduit extends StatefulWidget {
+  const FenetreAppelReduit({super.key, this.fermerAvant = false});
   final bool fermerAvant;
+  @override
+  State<FenetreAppelReduit> createState() => _FenetreAppelReduitState();
+}
+
+/// Ancien nom gardé pour les appels existants.
+typedef BarreAppelEnCours = FenetreAppelReduit;
+
+class _FenetreAppelReduitState extends State<FenetreAppelReduit> {
+  static const double _largeur = 112;
+  static const double _hauteur = 156;
+  Offset? _position;
+
+  Offset _borner(Offset p, Size ecran) {
+    final maxX = (ecran.width - _largeur - 12).clamp(12.0, double.infinity);
+    final maxY = (ecran.height - _hauteur - 12).clamp(12.0, double.infinity);
+    return Offset(p.dx.clamp(12.0, maxX), p.dy.clamp(12.0, maxY));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -379,63 +424,137 @@ class BarreAppelEnCours extends StatelessWidget {
       builder: (context, _) {
         final etat = etatAppelGlobal;
         if (!etat.actif || !etat.reduit) return const SizedBox.shrink();
-        return Material(
-          color: const Color(0xFF0B152B),
-          child: InkWell(
-            onTap: () {
-              if (fermerAvant) Navigator.of(context).pop();
-              etatAppelGlobal.revenir(context);
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Row(
-                children: [
-                  Container(
-                    width: 10,
-                    height: 10,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF34D399),
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  const Icon(Icons.call, color: Colors.white, size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          etat.autreNom.isEmpty
-                              ? 'Appel en cours'
-                              : 'Appel en cours · ${etat.autreNom}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14,
+        final ecran = MediaQuery.sizeOf(context);
+        final defaut =
+            Offset(ecran.width - _largeur - 16, ecran.height - _hauteur - 96);
+        final pos = _borner(_position ?? defaut, ecran);
+        final service = etat.service;
+        final video = etat.typeAppel == 'video' &&
+            service != null &&
+            (service.fluxDistant?.getVideoTracks().isNotEmpty ?? false);
+        final initiales = etat.autreNom.trim().isEmpty
+            ? 'CP'
+            : etat.autreNom
+                .trim()
+                .split(RegExp(r'\s+'))
+                .take(2)
+                .map((m) => m[0].toUpperCase())
+                .join();
+        return Positioned(
+          left: pos.dx,
+          top: pos.dy,
+          width: _largeur,
+          height: _hauteur,
+          child: Semantics(
+            button: true,
+            label: 'Appel en cours, ${etat.autreNom}, toucher pour rouvrir',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              key: const ValueKey('fenetreAppelReduit'),
+              onTap: () {
+                if (widget.fermerAvant) Navigator.of(context).pop();
+                etatAppelGlobal.revenir(context);
+              },
+              onPanUpdate: (d) =>
+                  setState(() => _position = _borner(pos + d.delta, ecran)),
+              onPanEnd: (_) {
+                final colle = pos.dx + _largeur / 2 < ecran.width / 2
+                    ? 12.0
+                    : ecran.width - _largeur - 12;
+                setState(() => _position = Offset(colle, pos.dy));
+              },
+              child: Material(
+                elevation: 12,
+                borderRadius: BorderRadius.circular(20),
+                clipBehavior: Clip.antiAlias,
+                color: const Color(0xFF0B152B),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (video)
+                      RTCVideoView(
+                        service.renduDistant,
+                        objectFit:
+                            RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+                      )
+                    else ...[
+                      // Voix distante web, fenêtre audio : rendu
+                      // monté en 1 px, sinon aucun son réduit.
+                      if (service != null && service.fluxDistant != null)
+                        Positioned(
+                          left: 0,
+                          top: 0,
+                          width: 1,
+                          height: 1,
+                          child: Opacity(
+                              opacity: 0,
+                              child: RTCVideoView(service.renduDistant)),
+                        ),
+                      Center(
+                        child: CircleAvatar(
+                          radius: 34,
+                          backgroundColor: const Color(0xFFD4A72C),
+                          backgroundImage: etat.autrePhoto,
+                          child: etat.autrePhoto == null
+                              ? Text(initiales,
+                                  style: const TextStyle(
+                                      color: Color(0xFF0B152B),
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 22))
+                              : null,
+                        ),
+                      ),
+                    ],
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(8, 14, 8, 8),
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Colors.transparent, Colors.black87],
                           ),
                         ),
-                        if (etat.debut != null)
-                          _DureeAppelEnCours(debut: etat.debut!),
-                      ],
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              etat.autreNom.isEmpty
+                                  ? 'Appel en cours'
+                                  : etat.autreNom,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12),
+                            ),
+                            if (etat.debut != null)
+                              _DureeAppelEnCours(debut: etat.debut!),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-                  const Text(
-                    'Revenir',
-                    style: TextStyle(
-                      color: Color(0xFFD4A72C),
-                      fontWeight: FontWeight.w800,
-                      fontSize: 14,
+                    Positioned(
+                      right: 4,
+                      top: 4,
+                      child: IconButton(
+                        key: const ValueKey('raccrocherFenetreAppel'),
+                        tooltip: 'Raccrocher',
+                        visualDensity: VisualDensity.compact,
+                        style: IconButton.styleFrom(
+                            backgroundColor: const Color(0xFFB3261E)),
+                        icon: const Icon(Icons.call_end,
+                            color: Colors.white, size: 20),
+                        onPressed: () =>
+                            etatAppelGlobal.raccrocherDepuisFenetre(),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 4),
-                  const Icon(
-                    Icons.keyboard_arrow_up,
-                    color: Color(0xFFD4A72C),
-                    size: 20,
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

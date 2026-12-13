@@ -587,6 +587,7 @@ class _EcranAppelEnCoursState extends State<EcranAppelEnCours> {
       suisAppelant: widget.suisAppelant,
       service: _service,
       signalisation: _signalisation,
+      autrePhoto: widget.autrePhoto,
     );
     if (widget.appelSystemeActif) {
       etatAppelGlobal.marquerAppelSystemeActif();
