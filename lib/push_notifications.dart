@@ -136,8 +136,7 @@ Future<bool> _montrerAppelNatif(Map<String, String> donnees) async {
     String sonnerieId = ChoixSons.sonnerieParDefautId;
     try {
       final prefs = await SharedPreferences.getInstance();
-      sonnerieId =
-          prefs.getString(ChoixSons.cleSonnerie) ??
+      sonnerieId = prefs.getString(ChoixSons.cleSonnerie) ??
           ChoixSons.sonnerieParDefautId;
     } catch (_) {}
     await FlutterCallkitIncoming.showCallkitIncoming(
@@ -234,8 +233,7 @@ Future<void> demanderExemptionBatterieAuPremierAppel() async {
   try {
     final prefs = await SharedPreferences.getInstance();
     if (prefs.getBool('exemption_batterie_demandee') ?? false) return;
-    final accordee =
-        await Permission.ignoreBatteryOptimizations.isGranted;
+    final accordee = await Permission.ignoreBatteryOptimizations.isGranted;
     await prefs.setBool('exemption_batterie_demandee', true);
     if (!accordee) {
       await Permission.ignoreBatteryOptimizations.request();
@@ -258,9 +256,8 @@ Future<void> recreerCanalMessages(String ressourceSon) async {
     final plugin = FlutterLocalNotificationsPlugin();
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
     await plugin.initialize(const InitializationSettings(android: androidInit));
-    final android = plugin
-        .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>();
+    final android = plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
     if (android == null) return;
     await android.deleteNotificationChannel('push_connexion_messages');
     await android.createNotificationChannel(
@@ -286,9 +283,8 @@ Future<void> recreerCanalNotifications() async {
     final plugin = FlutterLocalNotificationsPlugin();
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
     await plugin.initialize(const InitializationSettings(android: androidInit));
-    final android = plugin
-        .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>();
+    final android = plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
     if (android == null) return;
     await android.deleteNotificationChannel('push_connexion');
     await android.createNotificationChannel(
@@ -324,9 +320,7 @@ Future<void> pushBackgroundHandler(RemoteMessage message) async {
   // message de données seul, d'où le titre et le corps construits
   // ici quand le message n'en porte pas.
   final donnees = PushNotifications._data(message);
-  if (!kIsWeb &&
-      Platform.isAndroid &&
-      donnees['type'] == 'appel_entrant') {
+  if (!kIsWeb && Platform.isAndroid && donnees['type'] == 'appel_entrant') {
     // Acceptation à froid, carte 164 : cet isolate démarre sans
     // l'application, l'exécuteur d'arrière-plan CallKit n'est
     // donc jamais enregistré, et l'acceptation serait perdue.
@@ -345,8 +339,7 @@ Future<void> pushBackgroundHandler(RemoteMessage message) async {
   // Sans permission, le système bloquerait l'affichage de toute
   // façon, et un appel perdu sans trace ne se diagnostique pas.
   try {
-    final reglages =
-        await FirebaseMessaging.instance.getNotificationSettings();
+    final reglages = await FirebaseMessaging.instance.getNotificationSettings();
     final autorisee =
         reglages.authorizationStatus == AuthorizationStatus.authorized ||
             reglages.authorizationStatus == AuthorizationStatus.provisional;
@@ -445,9 +438,10 @@ class PushNotifications {
   /// Rafraîchissement de la cloche demandé par un message reçu en
   /// avant-plan. La page d'accueil s'y abonne et appelle le
   /// rafraîchissement existant, sans bannière en double.
-  final StreamController<void> _onForegroundController =
-      StreamController<void>.broadcast();
-  Stream<void> get onForeground => _onForegroundController.stream;
+  final StreamController<Map<String, String>> _onForegroundController =
+      StreamController<Map<String, String>>.broadcast();
+  Stream<Map<String, String>> get onForeground =>
+      _onForegroundController.stream;
 
   /// Appel entrant reçu en avant-plan, 16 nov. 2026 : la page
   /// d'accueil s'y abonne et ouvre l'écran d'appel entrant, sans
@@ -552,8 +546,7 @@ class PushNotifications {
     // arrière-plan crée le canal avec ses propres réglages.
     try {
       final pluginLocal = FlutterLocalNotificationsPlugin();
-      const androidInit =
-          AndroidInitializationSettings('@mipmap/ic_launcher');
+      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
       await pluginLocal.initialize(
         const InitializationSettings(android: androidInit),
       );
@@ -599,7 +592,8 @@ class PushNotifications {
             notifSettings.dansHeuresCalmes(DateTime.now())) {
           return;
         }
-        if (!_onForegroundController.isClosed) _onForegroundController.add(null);
+        if (!_onForegroundController.isClosed)
+          _onForegroundController.add(data);
         // Appel entrant, 16 nov. 2026 : la page d'accueil ouvre
         // l'écran d'appel entrant, en plus de la cloche.
         if (data['type'] == 'appel_entrant' &&
@@ -643,8 +637,7 @@ class PushNotifications {
             // le reprend. Sans cette écoute, le média
             // continuait sans pause et sans affichage. Seul
             // l'appel en cours est concerné.
-            if (etatAppelGlobal.actif &&
-                etatAppelGlobal.appelId == appel.id) {
+            if (etatAppelGlobal.actif && etatAppelGlobal.appelId == appel.id) {
               unawaited(etatAppelGlobal.mettreEnAttente(appel.isOnHold));
             }
           }
@@ -675,6 +668,46 @@ class PushNotifications {
     }
   }
 
+  /// Notification locale immédiate, application ouverte.
+  /// FCM avant plan ne montre rien seul sur Android.
+  Future<void> afficherMessageAvantPlan(Map<String, String> data) async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      final plugin = FlutterLocalNotificationsPlugin();
+      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+      await plugin.initialize(
+        InitializationSettings(android: androidInit),
+        onDidReceiveNotificationResponse: (reponse) {
+          try {
+            final brut = jsonDecode(reponse.payload ?? '{}');
+            if (brut is Map) {
+              _emitTap(
+                  brut.map((k, v) => MapEntry(k.toString(), v.toString())));
+            }
+          } catch (_) {}
+        },
+      );
+      await plugin.show(
+        (data['lien_id'] ?? data['conversation_id'] ?? '').hashCode,
+        data['titre']?.isNotEmpty == true
+            ? data['titre']
+            : 'CONNEXION PROPHÉTIQUE',
+        data['message'] ?? '',
+        NotificationDetails(
+          android: AndroidNotificationDetails(
+            'push_connexion_messages',
+            'Messages',
+            importance: Importance.high,
+            priority: Priority.high,
+            playSound: reglagesAppareil.sonNotifications,
+            enableVibration: reglagesAppareil.vibration,
+          ),
+        ),
+        payload: jsonEncode(data),
+      );
+    } catch (_) {}
+  }
+
   /// Vide et renvoie le toucher en attente, ou null s'il n'y en a
   /// pas. Appelé par la page d'accueil après le premier rendu.
   Map<String, String>? takePending() {
@@ -696,7 +729,8 @@ class PushNotifications {
     if (!available) return false;
     if (!api.isConnected) return false;
     try {
-      final settings = await FirebaseMessaging.instance.getNotificationSettings();
+      final settings =
+          await FirebaseMessaging.instance.getNotificationSettings();
       return settings.authorizationStatus == AuthorizationStatus.authorized ||
           settings.authorizationStatus == AuthorizationStatus.provisional;
     } catch (_) {
