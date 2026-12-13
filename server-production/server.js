@@ -4582,12 +4582,13 @@ const fcfaTexte = (n) => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} FCF
 
 // Plafond : 100 dernières notifications par membre, les plus
 // anciennes supprimées à l'insertion.
-async function taillerNotifications() {
+async function taillerNotifications(membreId = null) {
   try {
     await q(`DELETE FROM notifications n WHERE n.id IN (
       SELECT id FROM (
-        SELECT id, ROW_NUMBER() OVER (PARTITION BY membre_id ORDER BY cree_le DESC, id DESC) AS rn FROM notifications
-      ) s WHERE rn > 100)`);
+        SELECT id, ROW_NUMBER() OVER (PARTITION BY membre_id ORDER BY cree_le DESC, id DESC) AS rn
+          FROM notifications WHERE ($1::uuid IS NULL OR membre_id = $1)
+      ) s WHERE rn > 100)`, [membreId]);
   } catch (e) {
     app.log.error(e);
   }
@@ -4621,7 +4622,7 @@ async function notifierMembre(membreId, type, titre, message, lienType, lienId, 
         `INSERT INTO notifications (membre_id, type, titre, message, lien_type, lien_id) VALUES ($1,$2,$3,$4,$5,$6)`,
         [membreId, type, titreFinal, messageFinal, lienType ?? null, lienId ?? null],
       );
-      await taillerNotifications();
+      await taillerNotifications(membreId);
     }
     // Poussée Android, au mieux, pour ce seul membre, avec le
     // texte personnalisé déjà calculé. Jamais de prière ici, les
@@ -4647,7 +4648,7 @@ async function notifierClocheSeule(membreId, type, titre, message, lienType, lie
       `INSERT INTO notifications (membre_id, type, titre, message, lien_type, lien_id) VALUES ($1,$2,$3,$4,$5,$6)`,
       [membreId, type, titreFinal, messageFinal, lienType ?? null, lienId ?? null],
     );
-    await taillerNotifications();
+    await taillerNotifications(membreId);
   } catch (e) {
     app.log.error(e);
   }
