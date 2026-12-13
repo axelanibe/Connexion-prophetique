@@ -266,20 +266,27 @@ class PageAccueil extends StatelessWidget {
     ];
     final blocQuizAcces = <Widget>[
       if (quizActuel != null) ...[
-        CarteQuizAccueil(
-          quiz: quizActuel,
-          onRepondre: onRepondre,
-          onQuestionSuivante: onQuestionSuivante,
-          dejaJoue: quizJourFait,
-          estAdmin: quizEstAdmin,
-          onAjouterQuestion: onAjouterQuestionQuiz,
-          onGererQuestions: onGererQuestionsQuiz,
+        Center(
+          child: ConstrainedBox(
+            constraints:
+                BoxConstraints(maxWidth: grandEcran ? 860 : double.infinity),
+            child: CarteQuizAccueil(
+              quiz: quizActuel,
+              onRepondre: onRepondre,
+              onQuestionSuivante: onQuestionSuivante,
+              dejaJoue: quizJourFait,
+              estAdmin: quizEstAdmin,
+              onAjouterQuestion: onAjouterQuestionQuiz,
+              onGererQuestions: onGererQuestionsQuiz,
+            ),
+          ),
         ),
         const SizedBox(height: Grille.section),
       ],
       _TitreSection(tr('Accès rapides')),
       const SizedBox(height: Grille.titreContenu),
       _AccesRapides(
+        grandEcran: grandEcran,
         visiteur: visiteur,
         onStructure: onStructure,
         onChainePriere: onChainePriere,
@@ -288,12 +295,12 @@ class PageAccueil extends StatelessWidget {
       ),
     ];
     return ContenuCentre(
-      largeurMax: grandEcran ? 980 : Grille.largeurMax,
+      largeurMax: grandEcran ? 1080 : Grille.largeurMax,
       enfant: ListView(
         padding: EdgeInsets.fromLTRB(
+          grandEcran ? 10 : Grille.margePage,
           Grille.margePage,
-          Grille.margePage,
-          Grille.margePage,
+          grandEcran ? 10 : Grille.margePage,
           Grille.basPage + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
@@ -308,29 +315,11 @@ class PageAccueil extends StatelessWidget {
           ),
           const SizedBox(height: Grille.tuile),
           bandeStories ?? const StoriesStrip(),
-          if (grandEcran)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: blocPriere,
-                  ),
-                ),
-                const SizedBox(width: Grille.section),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: blocQuizAcces,
-                  ),
-                ),
-              ],
-            )
-          else ...[
-            ...blocPriere,
-            ...blocQuizAcces,
-          ],
+          // Tablette validée le 13 déc. 2026 : colonne unique
+          // centrée et large, jamais Premiers pas et Quiz
+          // côte à côte. Ordre naturel sur tous les écrans.
+          ...blocPriere,
+          ...blocQuizAcces,
           if (aVenir.isNotEmpty) ...[
             const SizedBox(height: Grille.section),
             _TitreSection(tr('Activités à venir'),
@@ -715,12 +704,14 @@ class _CartePriere extends StatelessWidget {
 /// ratio.
 class _AccesRapides extends StatelessWidget {
   const _AccesRapides({
+    this.grandEcran = false,
     this.visiteur = false,
     this.onStructure,
     this.onChainePriere,
     this.onCotisations,
     this.onParoleVivante,
   });
+  final bool grandEcran;
   final bool visiteur;
   final VoidCallback? onStructure;
   final VoidCallback? onChainePriere;
@@ -780,11 +771,11 @@ class _AccesRapides extends StatelessWidget {
       // et laissait 120 px de vide sous les tuiles, soit 136 px
       // jusqu'au titre Activités à venir en ligne.
       padding: EdgeInsets.zero,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: grandEcran && visibles.length > 2 ? 4 : 2,
         mainAxisSpacing: 6,
         crossAxisSpacing: 6,
-        mainAxisExtent: 48,
+        mainAxisExtent: grandEcran ? 56 : 48,
       ),
       itemCount: visibles.length,
       itemBuilder: (context, index) {

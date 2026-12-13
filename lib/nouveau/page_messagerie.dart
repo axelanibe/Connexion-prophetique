@@ -24,6 +24,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app_models.dart';
 import '../messagerie.dart';
+import '../push_notifications.dart';
 import 'avatar_membre.dart';
 import 'modeles_messagerie.dart';
 import 'page_conversation_messagerie.dart';
@@ -76,6 +77,8 @@ class _PageMessagerieState extends State<PageMessagerie> {
   /// compte que les manqués après cette heure, aucune écriture
   /// serveur sur une lecture, règle read-heavy.
   DateTime? _vusManquesLe;
+  Timer? _minuteurRafraichissement;
+  StreamSubscription<Map<String, String>>? _abonnementPush;
 
   @override
   void initState() {
@@ -83,6 +86,13 @@ class _PageMessagerieState extends State<PageMessagerie> {
     VeilleReseau.partage.ajouterReprise(_recharger);
     _chargerVus();
     _charger();
+    _minuteurRafraichissement = Timer.periodic(
+      const Duration(seconds: 10),
+      (_) => _recharger(),
+    );
+    _abonnementPush = PushNotifications.instance.onForeground.listen((data) {
+      if (data['type'] == 'nouveau_message') _recharger();
+    });
   }
 
   Future<void> _chargerVus() async {
@@ -115,6 +125,8 @@ class _PageMessagerieState extends State<PageMessagerie> {
   @override
   void dispose() {
     VeilleReseau.partage.retirerReprise(_recharger);
+    _minuteurRafraichissement?.cancel();
+    _abonnementPush?.cancel();
     super.dispose();
   }
 
@@ -152,7 +164,8 @@ class _PageMessagerieState extends State<PageMessagerie> {
         // Les discussions déjà affichées restent en place,
         // l'écran d'erreur ne sort que quand il n'y a rien.
         if (!contenuDejaLa) {
-          _erreur = tr('La messagerie ne peut pas être chargée pour le moment.');
+          _erreur =
+              tr('La messagerie ne peut pas être chargée pour le moment.');
         }
       });
     }
@@ -273,8 +286,7 @@ class _PageMessagerieState extends State<PageMessagerie> {
     return null;
   }
 
-  Future<ConversationMessagerie?> _directePour(
-      MembreMessagerie membre) async {
+  Future<ConversationMessagerie?> _directePour(MembreMessagerie membre) async {
     final existante = _directeExistante(membre);
     if (existante != null) return existante;
     try {
@@ -282,8 +294,7 @@ class _PageMessagerieState extends State<PageMessagerie> {
     } catch (_) {
       if (!mounted) return null;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(tr('La discussion n’a pas pu être créée.'))),
+        SnackBar(content: Text(tr('La discussion n’a pas pu être créée.'))),
       );
       return null;
     }
@@ -344,8 +355,7 @@ class _PageMessagerieState extends State<PageMessagerie> {
       unawaited(creation.catchError((_) => <String, dynamic>{}));
       return;
     }
-    final ouvrir =
-        widget.onOuvrirAppelEnCours ?? ouvrirAppelEnCoursParDefaut;
+    final ouvrir = widget.onOuvrirAppelEnCours ?? ouvrirAppelEnCoursParDefaut;
     ouvrir(
       context,
       ecranAppelEnCours(
@@ -366,9 +376,8 @@ class _PageMessagerieState extends State<PageMessagerie> {
   }
 
   Future<void> _rappeler(AppelMessagerie appel) async {
-    final conversation = _conversations
-        .where((c) => c.id == appel.conversationId)
-        .firstOrNull;
+    final conversation =
+        _conversations.where((c) => c.id == appel.conversationId).firstOrNull;
     if (conversation == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -425,8 +434,7 @@ class _PageMessagerieState extends State<PageMessagerie> {
                       : _volet == VoletMessagerie.discussions
                           ? _VoletDiscussions(
                               filtre: _filtre,
-                              onFiltre: (f) =>
-                                  setState(() => _filtre = f),
+                              onFiltre: (f) => setState(() => _filtre = f),
                               enLigne: _volet == VoletMessagerie.discussions &&
                                       _filtre != FiltreMessagerie.groupes
                                   ? _enLigneDirectes
@@ -545,9 +553,8 @@ class _Onglets extends StatelessWidget {
                           style: TextStyle(
                             color: CouleursTheme.encre(context),
                             fontSize: 16,
-                            fontWeight: v == volet
-                                ? FontWeight.w800
-                                : FontWeight.w500,
+                            fontWeight:
+                                v == volet ? FontWeight.w800 : FontWeight.w500,
                           ),
                         ),
                         if (v == VoletMessagerie.appels && nbManques > 0) ...[
@@ -556,8 +563,7 @@ class _Onglets extends StatelessWidget {
                             key: const ValueKey('badgeAppelsManques'),
                             constraints: const BoxConstraints(
                                 minWidth: 18, minHeight: 18),
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 4),
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
                             decoration: BoxDecoration(
                               color: PaletteNouvelle.rougeBadge,
                               borderRadius: BorderRadius.circular(9),
@@ -577,9 +583,8 @@ class _Onglets extends StatelessWidget {
                     const SizedBox(height: 6),
                     Container(
                       height: 3,
-                      color: v == volet
-                          ? PaletteNouvelle.or
-                          : Colors.transparent,
+                      color:
+                          v == volet ? PaletteNouvelle.or : Colors.transparent,
                     ),
                   ],
                 ),
@@ -618,7 +623,8 @@ class _VoletDiscussions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: EdgeInsets.fromLTRB(12, 12, 12, 16 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(
+          12, 12, 12, 16 + MediaQuery.paddingOf(context).bottom),
       children: [
         Wrap(
           spacing: 8,
@@ -641,17 +647,15 @@ class _VoletDiscussions extends StatelessWidget {
                           color: filtre == f
                               ? Colors.white
                               : CouleursTheme.encre(context)),
-                    if (f != FiltreMessagerie.tous)
-                      const SizedBox(width: 6),
+                    if (f != FiltreMessagerie.tous) const SizedBox(width: 6),
                     Text(f.libelle),
                   ],
                 ),
                 selected: filtre == f,
                 selectedColor: PaletteNouvelle.bleuNuit,
                 labelStyle: TextStyle(
-                  color: filtre == f
-                      ? Colors.white
-                      : CouleursTheme.encre(context),
+                  color:
+                      filtre == f ? Colors.white : CouleursTheme.encre(context),
                   fontWeight: FontWeight.w700,
                 ),
                 onSelected: (_) => onFiltre(f),
@@ -727,8 +731,8 @@ class _VoletDiscussions extends StatelessWidget {
         if (conversations.isEmpty)
           Padding(
             padding: EdgeInsets.symmetric(vertical: 32),
-            child: Center(
-                child: Text(tr('Aucune conversation pour le moment.'))),
+            child:
+                Center(child: Text(tr('Aucune conversation pour le moment.'))),
           ),
         for (final c in conversations)
           _LigneConversation(
@@ -845,19 +849,17 @@ class _LigneConversation extends StatelessWidget {
                       fontWeight: conversation.nonLus > 0
                           ? FontWeight.w700
                           : FontWeight.w400)),
-            if (conversation.estGroupe &&
-                conversation.nbMembres != null)
+            if (conversation.estGroupe && conversation.nbMembres != null)
               Text(
                 '${conversation.nbMembres} membres',
-                style: TextStyle(
-                    color: CouleursTheme.doux(context), fontSize: 12),
+                style:
+                    TextStyle(color: CouleursTheme.doux(context), fontSize: 12),
               ),
           ],
         ),
         trailing: conversation.nonLus > 0
             ? Container(
-                constraints:
-                    const BoxConstraints(minWidth: 20, minHeight: 20),
+                constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
                 padding: const EdgeInsets.symmetric(horizontal: 5),
                 decoration: BoxDecoration(
                   color: PaletteNouvelle.or,
@@ -880,8 +882,7 @@ class _LigneConversation extends StatelessWidget {
 /// Durée d'un appel terminé, «, 12 min », vide sans réponse.
 String _dureeAppel(AppelMessagerie appel) {
   if (appel.creeLe == null || appel.reponduLe == null) return '';
-  final secondes =
-      appel.reponduLe!.difference(appel.creeLe!).inSeconds;
+  final secondes = appel.reponduLe!.difference(appel.creeLe!).inSeconds;
   if (secondes < 60) return ', $secondes s';
   return ', ${secondes ~/ 60} min';
 }
@@ -932,80 +933,81 @@ class _VoletAppels extends StatelessWidget {
         ),
         Expanded(
           child: ListView.builder(
-      // T17 : bas ramené de 96 à 16, la coquille ajoute
-      // déjà 80 px, sinon 176 px de vide en bas de liste.
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
-      itemCount: appels.length,
-      itemBuilder: (_, i) {
-        final appel = appels[i];
-        final nom = appel.autreNom.isNotEmpty
-            ? appel.autreNom
-            : tr('Membre de la structure');
-        final sortant = appel.estSortant(monMembreId);
-        return Card(
-          color: CouleursTheme.carte(context),
-          elevation: 0,
-          margin: const EdgeInsets.only(bottom: 8),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: CouleursTheme.ligne(context)),
-          ),
-          child: ListTile(
-            leading: AvatarPhoto(nom,
-                photoDataUrl: photosParConversation[appel.conversationId],
-                initiales: initiales(nom),
-                radius: 20),
-            title: Text(
-              nom,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  color: CouleursTheme.encre(context)),
-            ),
-            subtitle: Row(
-              children: [
-                Icon(
-                  sortant ? LucideIcons.arrowUpRight : LucideIcons.arrowDownLeft,
-                  size: 14,
-                  color: appel.manque
-                      ? PaletteNouvelle.rougeBadge
-                      : CouleursTheme.doux(context),
+            // T17 : bas ramené de 96 à 16, la coquille ajoute
+            // déjà 80 px, sinon 176 px de vide en bas de liste.
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+            itemCount: appels.length,
+            itemBuilder: (_, i) {
+              final appel = appels[i];
+              final nom = appel.autreNom.isNotEmpty
+                  ? appel.autreNom
+                  : tr('Membre de la structure');
+              final sortant = appel.estSortant(monMembreId);
+              return Card(
+                color: CouleursTheme.carte(context),
+                elevation: 0,
+                margin: const EdgeInsets.only(bottom: 8),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(color: CouleursTheme.ligne(context)),
                 ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    '${appel.libelle(monMembreId)}${_dureeAppel(appel)} · ${dateCourte(appel.creeLe)}',
+                child: ListTile(
+                  leading: AvatarPhoto(nom,
+                      photoDataUrl: photosParConversation[appel.conversationId],
+                      initiales: initiales(nom),
+                      radius: 20),
+                  title: Text(
+                    nom,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: CouleursTheme.encre(context)),
+                  ),
+                  subtitle: Row(
+                    children: [
+                      Icon(
+                        sortant
+                            ? LucideIcons.arrowUpRight
+                            : LucideIcons.arrowDownLeft,
+                        size: 14,
                         color: appel.manque
                             ? PaletteNouvelle.rougeBadge
-                            : CouleursTheme.doux(context)),
+                            : CouleursTheme.doux(context),
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          '${appel.libelle(monMembreId)}${_dureeAppel(appel)} · ${dateCourte(appel.creeLe)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              color: appel.manque
+                                  ? PaletteNouvelle.rougeBadge
+                                  : CouleursTheme.doux(context)),
+                        ),
+                      ),
+                    ],
+                  ),
+                  // Correction de suivi 27 nov. 2026 : un seul
+                  // bouton Rappeler, comme la maquette, plus
+                  // d'icône de type en doublon.
+                  trailing: OutlinedButton.icon(
+                    key: ValueKey('rappeler-${appel.id}'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 38),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 8),
+                      side: BorderSide(color: CouleursTheme.ligne(context)),
+                      foregroundColor: CouleursTheme.encre(context),
+                    ),
+                    icon: const Icon(LucideIcons.phone, size: 16),
+                    label: Text(tr('Rappeler'), style: TextStyle(fontSize: 12)),
+                    onPressed: () => onRappeler(appel),
                   ),
                 ),
-              ],
-            ),
-            // Correction de suivi 27 nov. 2026 : un seul
-            // bouton Rappeler, comme la maquette, plus
-            // d'icône de type en doublon.
-            trailing: OutlinedButton.icon(
-              key: ValueKey('rappeler-${appel.id}'),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, 38),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                side: BorderSide(color: CouleursTheme.ligne(context)),
-                foregroundColor: CouleursTheme.encre(context),
-              ),
-              icon: const Icon(LucideIcons.phone, size: 16),
-              label: Text(tr('Rappeler'),
-                  style: TextStyle(fontSize: 12)),
-              onPressed: () => onRappeler(appel),
-            ),
-          ),
-        );
-      },
+              );
+            },
           ),
         ),
       ],
@@ -1127,7 +1129,8 @@ class _FeuilleMembresState extends State<_FeuilleMembres> {
             onSubmitted: _rechercher,
             decoration: InputDecoration(
               hintText: tr('Rechercher un membre…'),
-              helperText: tr('Dès 1 lettre, un prénom ou un mot du nom suffit.'),
+              helperText:
+                  tr('Dès 1 lettre, un prénom ou un mot du nom suffit.'),
               prefixIcon: Icon(LucideIcons.search),
               border: OutlineInputBorder(),
             ),
@@ -1143,16 +1146,14 @@ class _FeuilleMembresState extends State<_FeuilleMembres> {
                 style: const TextStyle(color: PaletteNouvelle.rougeBadge),
               ),
             )
-          else if (!_rechercheEnCours &&
-              _resultats.isEmpty)
+          else if (!_rechercheEnCours && _resultats.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Text(
                 _aCherche
                     ? 'Aucun membre trouvé pour « ${_saisie.trim()} ».'
                     : tr('Aucun membre pour le moment.'),
-                style: TextStyle(
-                    color: CouleursTheme.doux(context)),
+                style: TextStyle(color: CouleursTheme.doux(context)),
               ),
             ),
           ConstrainedBox(
@@ -1166,9 +1167,7 @@ class _FeuilleMembresState extends State<_FeuilleMembres> {
                     leading: AvatarPhoto(m.nomComplet,
                         photoDataUrl: m.photo, radius: 20),
                     title: Text(m.nomComplet),
-                    subtitle: m.matricule.isNotEmpty
-                        ? Text(m.matricule)
-                        : null,
+                    subtitle: m.matricule.isNotEmpty ? Text(m.matricule) : null,
                     onTap: () => Navigator.of(context).pop(m),
                   ),
               ],
@@ -1201,14 +1200,14 @@ class _FeuilleChoixAppel extends StatelessWidget {
                   color: CouleursTheme.encre(context))),
           const SizedBox(height: 8),
           ListTile(
-            leading: Icon(LucideIcons.phone,
-                color: CouleursTheme.encre(context)),
+            leading:
+                Icon(LucideIcons.phone, color: CouleursTheme.encre(context)),
             title: Text(tr('Appel vocal')),
             onTap: () => Navigator.of(context).pop('audio'),
           ),
           ListTile(
-            leading: Icon(LucideIcons.video,
-                color: CouleursTheme.encre(context)),
+            leading:
+                Icon(LucideIcons.video, color: CouleursTheme.encre(context)),
             title: Text(tr('Appel vidéo')),
             onTap: () => Navigator.of(context).pop('video'),
           ),
