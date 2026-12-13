@@ -19,6 +19,7 @@ import '../app_models.dart';
 import '../appels.dart';
 import '../magnetophone.dart';
 import '../messagerie.dart' hide motifsSignalement;
+import '../push_notifications.dart';
 import 'avatar_membre.dart';
 import 'modeles_connexion.dart';
 import 'modeles_messagerie.dart';
@@ -63,7 +64,7 @@ class PageConversationMessagerie extends StatefulWidget {
     this.onOuvrirAppelEnCours,
     this.depuisChatbox = false,
     this.role,
-    this.delaiRechargement = const Duration(seconds: 15),
+    this.delaiRechargement = const Duration(seconds: 5),
   });
   final ServiceMessagerie service;
   final ConversationMessagerie conversation;
@@ -127,6 +128,7 @@ class _PageConversationMessagerieState
   /// le fil est ouvert, chatbox, 2 déc. 2026 : lecture seule,
   /// sans écriture en base, annulé à la fermeture.
   Timer? _minuteurRechargement;
+  StreamSubscription<Map<String, String>>? _abonnementPush;
 
   /// Appel entrant déjà ouvert, pour ne pas le rouvrir.
   String? _appelEntrantOuvertId;
@@ -135,6 +137,15 @@ class _PageConversationMessagerieState
   void initState() {
     super.initState();
     VeilleReseau.partage.ajouterReprise(_recharger);
+    MessagerieLectureService.instance
+        .ouvrirConversation(widget.conversation.id);
+    _abonnementPush = PushNotifications.instance.onForeground.listen((data) {
+      if (data['type'] == 'nouveau_message' &&
+          (data['lien_id'] ?? data['conversation_id']) ==
+              widget.conversation.id) {
+        _recharger();
+      }
+    });
     _charger();
     _minuteurAppel = Timer.periodic(
       delaiVerificationAppelEntrant,
@@ -150,6 +161,9 @@ class _PageConversationMessagerieState
   void dispose() {
     _minuteurAppel?.cancel();
     _minuteurRechargement?.cancel();
+    _abonnementPush?.cancel();
+    MessagerieLectureService.instance
+        .fermerConversation(widget.conversation.id);
     _minuteurEnregistrement?.cancel();
     VeilleReseau.partage.retirerReprise(_recharger);
     _texte.dispose();
@@ -178,11 +192,13 @@ class _PageConversationMessagerieState
           await widget.service.chargerLectures(widget.conversation.id);
       var enLigne = false;
       if (widget.conversation.type == 'directe') {
-        final presence = await widget.service
-            .chargerPresence([widget.conversation]);
+        final presence =
+            await widget.service.chargerPresence([widget.conversation]);
         enLigne = presence[widget.conversation.id] ?? false;
       }
-      if (!silencieux) await widget.service.marquerLue(widget.conversation.id);
+      // Ouverture et nouveau message pendant lecture, marquage
+      // serveur immédiat. Ancien code silencieux laissait badge.
+      await widget.service.marquerLue(widget.conversation.id);
       if (!mounted) return;
       setState(() {
         _messages = messages;
@@ -199,7 +215,8 @@ class _PageConversationMessagerieState
         // Les messages déjà affichés restent en place,
         // l'écran d'erreur ne sort que quand il n'y a rien.
         if (!contenuDejaLa) {
-          _erreur = tr('La discussion ne peut pas être chargée pour le moment.');
+          _erreur =
+              tr('La discussion ne peut pas être chargée pour le moment.');
         }
       });
     }
@@ -224,8 +241,7 @@ class _PageConversationMessagerieState
       if (!mounted) return;
       setState(() => _envoiEnCours = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(tr('Le message n’a pas pu être envoyé.'))),
+        SnackBar(content: Text(tr('Le message n’a pas pu être envoyé.'))),
       );
     }
   }
@@ -258,8 +274,7 @@ class _PageConversationMessagerieState
       _enregistrementEnCours = true;
       _dureeEnregistrement = Duration.zero;
     });
-    _minuteurEnregistrement =
-        Timer.periodic(const Duration(seconds: 1), (_) {
+    _minuteurEnregistrement = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       setState(() {
         _dureeEnregistrement += const Duration(seconds: 1);
@@ -302,8 +317,7 @@ class _PageConversationMessagerieState
       if (!mounted) return;
       setState(() => _envoiEnCours = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(tr('Le message vocal n’a pas pu être envoyé.'))),
+        SnackBar(content: Text(tr('Le message vocal n’a pas pu être envoyé.'))),
       );
     }
   }
@@ -321,7 +335,15 @@ class _PageConversationMessagerieState
     if (_envoiEnCours || _enregistrementEnCours) return;
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx'],
+      allowedExtensions: const [
+        'jpg',
+        'jpeg',
+        'png',
+        'webp',
+        'pdf',
+        'doc',
+        'docx'
+      ],
       withData: true,
     );
     if (result == null || result.files.isEmpty || !mounted) return;
@@ -355,8 +377,7 @@ class _PageConversationMessagerieState
       if (!mounted) return;
       setState(() => _envoiEnCours = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(tr('La pièce jointe n’a pas pu être envoyée.'))),
+        SnackBar(content: Text(tr('La pièce jointe n’a pas pu être envoyée.'))),
       );
     }
   }
@@ -376,13 +397,13 @@ class _PageConversationMessagerieState
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-            content: Text(tr('Signalement envoyé. La structure va l’examiner.'))),
+            content:
+                Text(tr('Signalement envoyé. La structure va l’examiner.'))),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(tr('Le signalement n’a pas pu être envoyé.'))),
+        SnackBar(content: Text(tr('Le signalement n’a pas pu être envoyé.'))),
       );
     }
   }
@@ -411,8 +432,7 @@ class _PageConversationMessagerieState
       unawaited(creation.catchError((_) => <String, dynamic>{}));
       return;
     }
-    final ouvrir =
-        widget.onOuvrirAppelEnCours ?? ouvrirAppelEnCoursParDefaut;
+    final ouvrir = widget.onOuvrirAppelEnCours ?? ouvrirAppelEnCoursParDefaut;
     ouvrir(
       context,
       ecranAppelEnCours(
@@ -433,8 +453,7 @@ class _PageConversationMessagerieState
     if (widget.conversation.type != 'directe') return;
     if (_appelEntrantOuvertId != null) return;
     try {
-      final appel =
-          await widget.service.appelActif(widget.conversation.id);
+      final appel = await widget.service.appelActif(widget.conversation.id);
       if (!mounted || appel == null) return;
       if ((appel['statut'] ?? '').toString() != 'sonne') return;
       if ((appel['appelant_id'] ?? '').toString() == widget.monMembreId) {
@@ -556,8 +575,7 @@ class _PageConversationMessagerieState
           ],
           IconButton(
             tooltip: tr('Signaler'),
-            icon: const Icon(LucideIcons.flag,
-                color: PaletteNouvelle.bleuNuit),
+            icon: const Icon(LucideIcons.flag, color: PaletteNouvelle.bleuNuit),
             onPressed: _signaler,
           ),
         ],
@@ -568,8 +586,7 @@ class _PageConversationMessagerieState
             Container(
               width: double.infinity,
               color: Colors.white,
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -583,10 +600,12 @@ class _PageConversationMessagerieState
                       // bout en bout en version 1. Les autres fils
                       // gardent la mention courte.
                       conversation.estAide
-                          ? tr('Échanges modérés par la structure, pas de chiffrement de bout en bout en version 1')
+                          ? tr(
+                              'Échanges modérés par la structure, pas de chiffrement de bout en bout en version 1')
                           : tr('Échanges modérés par la structure'),
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: Color(0xFF54626F), fontSize: 12),
+                      style: const TextStyle(
+                          color: Color(0xFF54626F), fontSize: 12),
                     ),
                   ),
                 ],
@@ -604,8 +623,7 @@ class _PageConversationMessagerieState
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(_erreur!,
-                                    textAlign: TextAlign.center),
+                                Text(_erreur!, textAlign: TextAlign.center),
                                 const SizedBox(height: 12),
                                 FilledButton(
                                   style: FilledButton.styleFrom(
@@ -622,8 +640,8 @@ class _PageConversationMessagerieState
                           ? Center(
                               child: Text(tr('Aucun message pour le moment.')))
                           : ListView.builder(
-                              padding: const EdgeInsets.fromLTRB(
-                                  12, 12, 12, 12),
+                              padding:
+                                  const EdgeInsets.fromLTRB(12, 12, 12, 12),
                               itemCount: _messages.length,
                               itemBuilder: (_, i) {
                                 final message = _messages[i];
@@ -647,7 +665,8 @@ class _PageConversationMessagerieState
                 child: Text(
                   tr('Les réponses sont désactivées dans cette discussion.'),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Color(0xFF54626F), fontSize: 13),
+                  style:
+                      const TextStyle(color: Color(0xFF54626F), fontSize: 13),
                 ),
               )
             else
@@ -706,17 +725,15 @@ class _BulleMessage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (message.type == 'appel_manque') {
-      final manque =
-          monMembreId == null || message.senderId != monMembreId;
+      final manque = monMembreId == null || message.senderId != monMembreId;
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Center(
           child: Text(
             manque ? tr('Appel manqué') : tr('Appel sans réponse'),
             style: TextStyle(
-              color: manque
-                  ? PaletteNouvelle.rougeBadge
-                  : const Color(0xFF54626F),
+              color:
+                  manque ? PaletteNouvelle.rougeBadge : const Color(0xFF54626F),
               fontSize: 13,
               fontWeight: manque ? FontWeight.w700 : FontWeight.w400,
             ),
@@ -724,32 +741,24 @@ class _BulleMessage extends StatelessWidget {
         ),
       );
     }
-    final mien =
-        monMembreId != null && message.senderId == monMembreId;
+    final mien = monMembreId != null && message.senderId == monMembreId;
     final estVocal = message.type == 'audio';
-    final estFichier =
-        message.type == 'image' || message.type == 'file';
+    final estFichier = message.type == 'image' || message.type == 'file';
     final contenu = estVocal
         ? (message.audioUrl != null && message.audioUrl!.isNotEmpty
             ? LecteurAudio(
                 chargerSource: () async =>
                     AudioSource.uri(Uri.parse(message.audioUrl!)),
                 duree: Duration(seconds: message.dureeSecondes ?? 0),
-                couleur: mien
-                    ? Colors.white
-                    : PaletteNouvelle.bleuNuit,
-                couleurTexte: mien
-                    ? Colors.white
-                    : PaletteNouvelle.bleuNuit,
+                couleur: mien ? Colors.white : PaletteNouvelle.bleuNuit,
+                couleurTexte: mien ? Colors.white : PaletteNouvelle.bleuNuit,
               )
             : Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(LucideIcons.mic,
                       size: 18,
-                      color: mien
-                          ? Colors.white
-                          : PaletteNouvelle.bleuNuit),
+                      color: mien ? Colors.white : PaletteNouvelle.bleuNuit),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
@@ -757,9 +766,8 @@ class _BulleMessage extends StatelessWidget {
                           ? message.content
                           : tr('Message vocal'),
                       style: TextStyle(
-                          color: mien
-                              ? Colors.white
-                              : PaletteNouvelle.bleuNuit),
+                          color:
+                              mien ? Colors.white : PaletteNouvelle.bleuNuit),
                     ),
                   ),
                 ],
@@ -774,17 +782,14 @@ class _BulleMessage extends StatelessWidget {
     return Align(
       alignment: mien ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        constraints: BoxConstraints(
-            maxWidth: MediaQuery.of(context).size.width * 0.75),
+        constraints:
+            BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
         margin: const EdgeInsets.only(bottom: 8),
-        padding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: mien ? PaletteNouvelle.bleuNuit : Colors.white,
           borderRadius: BorderRadius.circular(16),
-          border: mien
-              ? null
-              : Border.all(color: const Color(0xFFE3E7EE)),
+          border: mien ? null : Border.all(color: const Color(0xFFE3E7EE)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -799,9 +804,8 @@ class _BulleMessage extends StatelessWidget {
                   child: Icon(
                     lu ? Icons.done_all : Icons.done,
                     size: 14,
-                    color: lu
-                        ? const Color(0xFF53BDEB)
-                        : const Color(0xFF9AA5B1),
+                    color:
+                        lu ? const Color(0xFF53BDEB) : const Color(0xFF9AA5B1),
                   ),
                 ),
               ),
@@ -821,8 +825,7 @@ class _ContenuFichier extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final couleurTexte =
-        mien ? Colors.white : PaletteNouvelle.bleuNuit;
+    final couleurTexte = mien ? Colors.white : PaletteNouvelle.bleuNuit;
     final estImage = message.type == 'image' &&
         message.fichierUrl != null &&
         message.fichierUrl!.isNotEmpty;
@@ -847,9 +850,7 @@ class _ContenuFichier extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              estImage
-                  ? LucideIcons.image
-                  : LucideIcons.fileText,
+              estImage ? LucideIcons.image : LucideIcons.fileText,
               size: 18,
               color: couleurTexte,
             ),
@@ -857,9 +858,7 @@ class _ContenuFichier extends StatelessWidget {
             Flexible(
               child: Text(
                 [
-                  message.content.isNotEmpty
-                      ? message.content
-                      : tr('Fichier'),
+                  message.content.isNotEmpty ? message.content : tr('Fichier'),
                   if (message.tailleOctets != null)
                     _tailleLisible(message.tailleOctets!),
                 ].join(' · '),
@@ -912,8 +911,7 @@ class _ReponsesRapides extends StatelessWidget {
                   ),
                   backgroundColor: Colors.white,
                   side: const BorderSide(color: Color(0xFFD5DAE3)),
-                  onPressed: () =>
-                      onChoisir(tr(reponses[i])),
+                  onPressed: () => onChoisir(tr(reponses[i])),
                 ),
               ),
           ],
@@ -993,10 +991,9 @@ class _BarreEcriture extends StatelessWidget {
             IconButton(
               key: const ValueKey('boutonArreterVocal'),
               tooltip: tr('Arrêter et envoyer'),
-              style: IconButton.styleFrom(
-                  backgroundColor: Colors.red),
-              icon: const Icon(LucideIcons.square,
-                  color: Colors.white, size: 20),
+              style: IconButton.styleFrom(backgroundColor: Colors.red),
+              icon:
+                  const Icon(LucideIcons.square, color: Colors.white, size: 20),
               onPressed: onArreterVocal,
             ),
           ] else ...[
@@ -1015,27 +1012,24 @@ class _BarreEcriture extends StatelessWidget {
                 style: TextStyle(color: CouleursTheme.encre(context)),
                 decoration: InputDecoration(
                   hintText: tr('Écrire un message'),
-                  hintStyle:
-                      TextStyle(color: CouleursTheme.doux(context)),
+                  hintStyle: TextStyle(color: CouleursTheme.doux(context)),
                   filled: true,
                   fillColor: CouleursTheme.fond(context),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(24),
-                    borderSide:
-                        BorderSide(color: CouleursTheme.ligne(context)),
+                    borderSide: BorderSide(color: CouleursTheme.ligne(context)),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(24),
-                    borderSide:
-                        BorderSide(color: CouleursTheme.ligne(context)),
+                    borderSide: BorderSide(color: CouleursTheme.ligne(context)),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(24),
-                    borderSide: BorderSide(
-                        color: CouleursTheme.orTexte(context)),
+                    borderSide:
+                        BorderSide(color: CouleursTheme.orTexte(context)),
                   ),
-                  contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 14, vertical: 10),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 ),
               ),
             ),

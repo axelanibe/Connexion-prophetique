@@ -322,6 +322,9 @@ void main() {
     });
 
     testWidgets('structure sans story, bouton publier visible', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(body: StoriesStrip(client: clientAvec([]), peutPublier: true)),
       ));
@@ -331,6 +334,9 @@ void main() {
     });
 
     testWidgets('libellé Story / Témoignage sur deux lignes, comme la maquette', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(body: StoriesStrip(client: clientAvec([]), peutPublier: true)),
       ));

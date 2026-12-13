@@ -294,6 +294,7 @@ class _StoriesStripState extends State<StoriesStrip> {
     // plus récente, le lecteur s'ouvre dessus et défile ensuite
     // dans toutes les stories.
     final groupes = grouperStoriesParAuteur(_stories);
+    final grandEcran = MediaQuery.sizeOf(context).width >= 700;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -303,7 +304,7 @@ class _StoriesStripState extends State<StoriesStrip> {
         // Témoignage, il faut 16 px de plus que les 100
         // d'avant, les cercles de story gardent 64 px.
         SizedBox(
-          height: 116,
+          height: grandEcran ? 88 : 116,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: groupes.length + (_peutPublier ? 1 : 0),
@@ -337,11 +338,14 @@ class _CerclePublier extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final grandEcran = MediaQuery.sizeOf(context).width >= 600;
-    return GestureDetector(
-      onTap: onTap,
-      child: SizedBox(
-        width: grandEcran ? 88 : 64,
+    final grandEcran = MediaQuery.sizeOf(context).width >= 700;
+    return Semantics(
+      button: true,
+      label: tr('Publier une story ou un témoignage'),
+      child: GestureDetector(
+        onTap: onTap,
+        child: SizedBox(
+          width: grandEcran ? 72 : 64,
         child: Column(
           children: [
             Stack(
@@ -381,9 +385,12 @@ class _CerclePublier extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 6),
-            Text(
-              tr('Publier'),
+            // Tablette, 13 déc. 2026 : icône caméra seule,
+            // aucun libellé visible. Téléphone inchangé.
+            if (!grandEcran) ...[
+              const SizedBox(height: 6),
+              Text(
+                tr('Publier'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -398,13 +405,15 @@ class _CerclePublier extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 10, color: CouleursTheme.doux(context)),
             ),
-            Text(
-              tr('Témoignage'),
-              maxLines: 1,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 10, color: CouleursTheme.doux(context)),
-            ),
+              Text(
+                tr('Témoignage'),
+                maxLines: 1,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 10, color: CouleursTheme.doux(context)),
+              ),
+            ],
           ],
+        ),
         ),
       ),
     );

@@ -19,6 +19,7 @@ import '../bible.dart';
 import '../creation_story.dart';
 import '../i18n.dart';
 import '../models.dart';
+import '../messagerie.dart';
 import '../push_notifications.dart';
 import '../services.dart';
 import 'activites_venir.dart';
@@ -169,7 +170,10 @@ class _RacineNouvelleState extends State<RacineNouvelle>
   /// global, miroir de l'ancien AppShell. La racine vit toute
   /// la session, l'abonné manquant du nouveau code.
   StreamSubscription<Map<String, String>>? _abonnementAppelEntrant;
+  StreamSubscription<Map<String, String>>? _abonnementPushAvantPlan;
+  StreamSubscription<Map<String, String>>? _abonnementPushToucher;
   Timer? _minuteurAppelsEntrants;
+  Timer? _minuteurBadgeMessagerie;
   final _pauseSondage = PauseSondage();
   final _gardeAppelEntrant = GardeAppelEntrant();
 
@@ -215,6 +219,14 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     _abonnementAppelEntrant = PushNotifications.instance.onAppelEntrant.listen(
       (data) => _ouvrirAppelEntrant(data),
     );
+    _abonnementPushAvantPlan =
+        PushNotifications.instance.onForeground.listen(_messageRecuAvantPlan);
+    _abonnementPushToucher =
+        PushNotifications.instance.onTap.listen(_ouvrirNotificationMessagerie);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final pending = PushNotifications.instance.takePending();
+      if (pending != null) _ouvrirNotificationMessagerie(pending);
+    });
     _demarrerSondageAppels();
     // Lot 4, 5 déc. 2026 : le jeton FCM n'était jamais
     // enregistré, registerIfMember n'était appelé nulle part,
@@ -229,6 +241,63 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       // arrivé juste après l'ouverture attendait sinon un tour
       // entier.
       unawaited(_verifierAppelsEntrants());
+      unawaited(MessagerieLectureService.instance.chargerBadge(api));
+      _minuteurBadgeMessagerie = Timer.periodic(
+        const Duration(seconds: 10),
+        (_) => unawaited(MessagerieLectureService.instance.chargerBadge(api)),
+      );
+    }
+  }
+
+  void _messageRecuAvantPlan(Map<String, String> data) {
+    if (data['type'] != 'nouveau_message') return;
+    final conversationId = data['lien_id'] ?? data['conversation_id'] ?? '';
+    final signale = MessagerieLectureService.instance
+        .signalerNouveauMessage(conversationId);
+    unawaited(MessagerieLectureService.instance.chargerBadge(api));
+    if (signale) {
+      unawaited(PushNotifications.instance.afficherMessageAvantPlan(data));
+    }
+  }
+
+  Future<void> _ouvrirNotificationMessagerie(Map<String, String> data) async {
+    if (!mounted || api.estVisiteur) return;
+    if (data['type'] != 'nouveau_message' &&
+        data['lien_type'] != 'messagerie') {
+      return;
+    }
+    final conversationId = data['lien_id'] ?? data['conversation_id'] ?? '';
+    if (conversationId.isEmpty) {
+      _ouvrirDestination(DestinationNouvelle.messagerie);
+      return;
+    }
+    try {
+      final conversations = await _serviceMessagerie.chargerConversations();
+      if (!mounted) return;
+      final conversation =
+          conversations.where((c) => c.id == conversationId).firstOrNull;
+      if (conversation == null) {
+        _ouvrirDestination(DestinationNouvelle.messagerie);
+        return;
+      }
+      final monId = await _serviceMessagerie.monMembreId();
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PageConversationMessagerie(
+            service: _serviceMessagerie,
+            conversation: conversation,
+            titre: conversation.title?.trim().isNotEmpty == true
+                ? conversation.title!.trim()
+                : (conversation.autreNom ?? tr('Messagerie')),
+            monMembreId: monId,
+            role: api.role,
+          ),
+        ),
+      );
+      unawaited(MessagerieLectureService.instance.chargerBadge(api));
+    } catch (_) {
+      if (mounted) _ouvrirDestination(DestinationNouvelle.messagerie);
     }
   }
 
@@ -237,7 +306,10 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     WidgetsBinding.instance.removeObserver(this);
     langueNotifier.removeListener(_chargerVersetPriere);
     _abonnementAppelEntrant?.cancel();
+    _abonnementPushAvantPlan?.cancel();
+    _abonnementPushToucher?.cancel();
     _minuteurAppelsEntrants?.cancel();
+    _minuteurBadgeMessagerie?.cancel();
     VeilleReseau.partage.retirerReprise(_chargerActivites);
     super.dispose();
   }
@@ -265,6 +337,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       _demarrerSondageAppels();
       unawaited(_verifierAppelsEntrants());
       unawaited(PushNotifications.instance.registerIfMember());
+      unawaited(MessagerieLectureService.instance.chargerBadge(api));
     }
   }
 
@@ -644,9 +717,8 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       final demande = moi['demande_adhesion'];
       if (!mounted) return;
       setState(() {
-        _demandeStatut = demande is Map
-            ? (demande['statut'] ?? '').toString()
-            : null;
+        _demandeStatut =
+            demande is Map ? (demande['statut'] ?? '').toString() : null;
         _invitationVisible =
             DateTime.now().millisecondsSinceEpoch - fermeeLe > semaine;
       });
@@ -658,8 +730,8 @@ class _RacineNouvelleState extends State<RacineNouvelle>
 
   Future<void> _fermerInvitation() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('invitation_membre_fermee_le',
-        DateTime.now().millisecondsSinceEpoch);
+    await prefs.setInt(
+        'invitation_membre_fermee_le', DateTime.now().millisecondsSinceEpoch);
     if (mounted) setState(() => _invitationVisible = false);
   }
 
@@ -674,8 +746,8 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(tr(
-                'Serveur injoignable. Réessayez avec une connexion.'))));
+            content: Text(
+                tr('Serveur injoignable. Réessayez avec une connexion.'))));
       }
       return;
     }
@@ -745,8 +817,8 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(tr(
-                'Serveur injoignable. Réessayez avec une connexion.'))));
+            content: Text(
+                tr('Serveur injoignable. Réessayez avec une connexion.'))));
       }
     }
   }
@@ -762,8 +834,10 @@ class _RacineNouvelleState extends State<RacineNouvelle>
             ? tr('Demande en attente de validation')
             : tr('Bienvenue, découvrez librement')),
         subtitle: Text(enAttente
-            ? tr('Le Bureau valide votre demande. En attendant, tout le contenu public reste ouvert.')
-            : tr('Bible, Média Chrétien, camps et prière sont ouverts. Devenir membre ajoute la carte, les votes et l’encadrement.')),
+            ? tr(
+                'Le Bureau valide votre demande. En attendant, tout le contenu public reste ouvert.')
+            : tr(
+                'Bible, Média Chrétien, camps et prière sont ouverts. Devenir membre ajoute la carte, les votes et l’encadrement.')),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

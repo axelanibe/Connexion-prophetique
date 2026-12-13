@@ -42,8 +42,16 @@ test('liste : mes conversations seulement, non archivées, triées par dernier m
   assert.match(SQL_CONVERSATIONS_LISTE, /ORDER BY c\.last_message_at DESC NULLS LAST, c\.created_at DESC/);
 });
 
+test('liste : non lus serveur après ma dernière lecture, jamais mes messages', () => {
+  assert.match(SQL_CONVERSATIONS_LISTE, /cp\.last_read_at/);
+  assert.match(SQL_CONVERSATIONS_LISTE, /m\.sender_id <> \$1/);
+  assert.match(SQL_CONVERSATIONS_LISTE, /m\.created_at > cp\.last_read_at/);
+  assert.match(SQL_CONVERSATIONS_LISTE, /AS non_lus/);
+  assert.equal(formaterConversationListe({ id: 'c', type: 'directe', non_lus: '4' }).non_lus, 4);
+});
+
 test('liste : un seul paramètre, mon identifiant', () => {
-  assert.equal((SQL_CONVERSATIONS_LISTE.match(/\$1/g) ?? []).length, 2);
+  assert.equal((SQL_CONVERSATIONS_LISTE.match(/\$1/g) ?? []).length, 3);
   assert.doesNotMatch(SQL_CONVERSATIONS_LISTE, /\$2/);
 });
 

@@ -816,7 +816,7 @@ class _RectoCarte extends StatelessWidget {
         // carte 280 px, l'ancien diviseur 420 donnait 0,667
         // et le recto débordait de 3,6 px. Diviseur 438,
         // échelle 0,639 à 280 px, le contenu tient.
-        final e = (largeur / 438).clamp(0.58, 1.37);
+        final e = (largeur / 438).clamp(0.58, 1.56);
         final m = membre;
         final initiales = initialesDe(m.name);
         final photo = memberPhotoProvider(m);
@@ -1253,7 +1253,7 @@ class _VersoCarte extends StatelessWidget {
         // carte 280 px, l'ancien diviseur 420 donnait 0,667
         // et le recto débordait de 3,6 px. Diviseur 438,
         // échelle 0,639 à 280 px, le contenu tient.
-        final e = (largeur / 438).clamp(0.58, 1.37);
+        final e = (largeur / 438).clamp(0.58, 1.56);
         final m = membre;
         return Container(
           key: const ValueKey('versoCarte'),
@@ -2080,12 +2080,12 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
     final etat = _service.etatCarte;
     final grandEcran = MediaQuery.sizeOf(context).width >= 600;
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-          20, 20, 20, 24 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(grandEcran ? 10 : 20, 20,
+          grandEcran ? 10 : 20, 24 + MediaQuery.paddingOf(context).bottom),
       child: Center(
         child: ConstrainedBox(
           constraints:
-              BoxConstraints(maxWidth: grandEcran ? 760 : double.infinity),
+              BoxConstraints(maxWidth: grandEcran ? 900 : double.infinity),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -2137,7 +2137,7 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
               ],
               Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 600),
+                  constraints: const BoxConstraints(maxWidth: 680),
                   child: CartePremium(
                     membre: m,
                     verso: _verso,

@@ -335,6 +335,12 @@ class ConversationMessagerie {
   /// Nombre de messages non lus, calculé côté client.
   final int nonLus;
 
+  /// Vrai quand [nonLus] vient du serveur ou d'un calcul complet.
+  final bool nonLusConnu;
+
+  /// Dernière lecture serveur de ma participation.
+  final DateTime? lastReadAt;
+
   /// Réponses désactivées (canal de la structure) : la saisie est
   /// alors masquée et une note s'affiche.
   final bool reponsesDesactivees;
@@ -388,6 +394,8 @@ class ConversationMessagerie {
     this.lastMessageAt,
     this.dernierMessage,
     this.nonLus = 0,
+    this.nonLusConnu = false,
+    this.lastReadAt,
     this.reponsesDesactivees = false,
     this.maSanction,
     this.sanctionJusqua,
@@ -414,16 +422,25 @@ class ConversationMessagerie {
       title: json['title'] as String?,
       createdAt: lireDate(json['created_at']),
       lastMessageAt: lireDate(json['last_message_at']),
-      reponsesDesactivees:
-          json['reponses_desactivees'] as bool? ??
+      nonLus: int.tryParse((json['non_lus'] ?? '0').toString()) ?? 0,
+      nonLusConnu: json.containsKey('non_lus'),
+      lastReadAt: lireDate(json['last_read_at']),
+      reponsesDesactivees: json['reponses_desactivees'] as bool? ??
           json['replies_disabled'] as bool? ??
           false,
       maSanction: json['ma_sanction'] as String?,
       sanctionJusqua: lireDate(json['sanction_jusqua']),
-      autreId: (json['autre'] is Map ? json['autre']['id'] : json['autre_id']) as String?,
-      autreNom: (json['autre'] is Map ? json['autre']['nom'] : json['autre_nom']) as String?,
-      autreMatricule: (json['autre'] is Map ? json['autre']['matricule'] : json['autre_matricule']) as String?,
-      autrePhoto: (json['autre'] is Map ? json['autre']['photo'] : json['autre_photo']) as String?,
+      autreId: (json['autre'] is Map ? json['autre']['id'] : json['autre_id'])
+          as String?,
+      autreNom: (json['autre'] is Map
+          ? json['autre']['nom']
+          : json['autre_nom']) as String?,
+      autreMatricule: (json['autre'] is Map
+          ? json['autre']['matricule']
+          : json['autre_matricule']) as String?,
+      autrePhoto: (json['autre'] is Map
+          ? json['autre']['photo']
+          : json['autre_photo']) as String?,
       estFavori: json['est_favori'] as bool? ?? false,
       ephemere: (json['ephemere'] as num?)?.toInt(),
       nbMembres: (json['nb_membres'] as num?)?.toInt(),
@@ -435,6 +452,8 @@ class ConversationMessagerie {
   ConversationMessagerie copyWith({
     String? dernierMessage,
     int? nonLus,
+    bool? nonLusConnu,
+    DateTime? lastReadAt,
     bool? reponsesDesactivees,
     String? maSanction,
     DateTime? sanctionJusqua,
@@ -456,8 +475,9 @@ class ConversationMessagerie {
       lastMessageAt: lastMessageAt,
       dernierMessage: dernierMessage ?? this.dernierMessage,
       nonLus: nonLus ?? this.nonLus,
-      reponsesDesactivees:
-          reponsesDesactivees ?? this.reponsesDesactivees,
+      nonLusConnu: nonLusConnu ?? this.nonLusConnu,
+      lastReadAt: lastReadAt ?? this.lastReadAt,
+      reponsesDesactivees: reponsesDesactivees ?? this.reponsesDesactivees,
       maSanction: maSanction ?? this.maSanction,
       sanctionJusqua: sanctionJusqua ?? this.sanctionJusqua,
       autreId: autreId ?? this.autreId,
@@ -558,8 +578,7 @@ class MessageMessagerie {
       id: (json['id'] ?? '').toString(),
       conversationId: (json['conversation_id'] ?? '').toString(),
       senderId: (json['sender_id'] ?? '').toString(),
-      senderNom:
-          (json['sender_nom'] ?? json['expediteur_nom']) as String?,
+      senderNom: (json['sender_nom'] ?? json['expediteur_nom']) as String?,
       content: (json['content'] ?? '').toString(),
       type: (json['type'] ?? 'text').toString(),
       createdAt: lireDate(json['created_at']),
@@ -575,21 +594,21 @@ class MessageMessagerie {
   }
 
   Map<String, dynamic> toJson() => {
-    'id': id,
-    'conversation_id': conversationId,
-    'sender_id': senderId,
-    'content': content,
-    'type': type,
-    'created_at': createdAt?.toIso8601String(),
-    if (editedAt != null) 'edited_at': editedAt!.toIso8601String(),
-    if (deletedAt != null) 'deleted_at': deletedAt!.toIso8601String(),
-    if (expireLe != null) 'expire_le': expireLe!.toIso8601String(),
-    if (audioUrl != null) 'audio_url': audioUrl,
-    if (dureeSecondes != null) 'duree_secondes': dureeSecondes,
-    if (fichierUrl != null) 'fichier_url': fichierUrl,
-    if (fichierMime != null) 'fichier_mime': fichierMime,
-    if (tailleOctets != null) 'taille_octets': tailleOctets,
-  };
+        'id': id,
+        'conversation_id': conversationId,
+        'sender_id': senderId,
+        'content': content,
+        'type': type,
+        'created_at': createdAt?.toIso8601String(),
+        if (editedAt != null) 'edited_at': editedAt!.toIso8601String(),
+        if (deletedAt != null) 'deleted_at': deletedAt!.toIso8601String(),
+        if (expireLe != null) 'expire_le': expireLe!.toIso8601String(),
+        if (audioUrl != null) 'audio_url': audioUrl,
+        if (dureeSecondes != null) 'duree_secondes': dureeSecondes,
+        if (fichierUrl != null) 'fichier_url': fichierUrl,
+        if (fichierMime != null) 'fichier_mime': fichierMime,
+        if (tailleOctets != null) 'taille_octets': tailleOctets,
+      };
 }
 
 /// Un participant d'une conversation, tel que renvoyé par le
@@ -631,8 +650,7 @@ bool messageLuParTous({
   required String? monMembreId,
 }) {
   if (creeLe == null) return false;
-  final autres =
-      lectures.entries.where((e) => e.key != monMembreId).toList();
+  final autres = lectures.entries.where((e) => e.key != monMembreId).toList();
   if (autres.isEmpty) return false;
   return autres.every(
     (e) => e.value != null && !e.value!.isBefore(creeLe),
@@ -668,8 +686,7 @@ class MembreMessagerie {
   factory MembreMessagerie.fromJson(Map<String, dynamic> json) {
     return MembreMessagerie(
       id: (json['id'] ?? '').toString(),
-      nomComplet:
-          (json['nom_complet'] ?? json['nom'] ?? '').toString(),
+      nomComplet: (json['nom_complet'] ?? json['nom'] ?? '').toString(),
       matricule: (json['matricule'] ?? '').toString(),
       etablissement: (json['etablissement'] ?? '').toString(),
       photo: json['photo'] as String?,
@@ -740,9 +757,8 @@ class Signalement {
       routedTo: (json['routed_to'] ?? json['destinataire']) as String?,
       rapporteurNom:
           (json['rapporteur_nom'] ?? json['reporter_nom']) as String?,
-      rapporteurMatricule:
-          (json['rapporteur_matricule'] ?? json['reporter_matricule'])
-              as String?,
+      rapporteurMatricule: (json['rapporteur_matricule'] ??
+          json['reporter_matricule']) as String?,
       createdAt: lireDate(json['created_at']),
       resolvedAt: lireDate(json['resolved_at']),
       notesResolution:
@@ -760,12 +776,11 @@ class Signalement {
       (evidence?['content'] ?? evidence?['contenu'] ?? '').toString();
 
   /// Auteur du contenu figé, quand le serveur le renvoie.
-  String get evidenceAuteur =>
-      (evidence?['sender_nom'] ??
-              evidence?['auteur'] ??
-              evidence?['auteur_nom'] ??
-              '')
-          .toString();
+  String get evidenceAuteur => (evidence?['sender_nom'] ??
+          evidence?['auteur'] ??
+          evidence?['auteur_nom'] ??
+          '')
+      .toString();
 
   /// Date du contenu figé, quand le serveur la renvoie.
   DateTime? get evidenceDate {
@@ -805,8 +820,7 @@ class SanctionMessagerie {
       signalementId:
           (json['report_id'] ?? json['signalement_id'] ?? '').toString(),
       actionId:
-          (json['moderation_action_id'] ?? json['action_id'] ?? '')
-              .toString(),
+          (json['moderation_action_id'] ?? json['action_id'] ?? '').toString(),
       action: (json['action'] ?? '').toString(),
       notes: json['notes'] as String?,
       date: lireDate(json['created_at'] ?? json['date']),
@@ -814,8 +828,7 @@ class SanctionMessagerie {
   }
 
   /// Vrai tant que le délai de recours de 15 jours court.
-  bool get contestable =>
-      date != null && peutContester(date!);
+  bool get contestable => date != null && peutContester(date!);
 }
 
 /// Nombre de messages non lus : envoyés par un autre membre, après
@@ -860,14 +873,16 @@ String apercuMessage(MessageMessagerie message, String? monMembreId) {
 Future<Set<String>> lireMessagesMasques(String conversationId) async {
   try {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getStringList('messages_masques_$conversationId')?.toSet() ?? {};
+    return prefs.getStringList('messages_masques_$conversationId')?.toSet() ??
+        {};
   } catch (_) {
     return {};
   }
 }
 
 /// Masque un message pour moi, sur cet appareil seulement.
-Future<void> masquerMessagePourMoi(String conversationId, String messageId) async {
+Future<void> masquerMessagePourMoi(
+    String conversationId, String messageId) async {
   try {
     final prefs = await SharedPreferences.getInstance();
     final ids = prefs.getStringList('messages_masques_$conversationId') ?? [];
@@ -931,8 +946,7 @@ String initialesNom(String nom) {
 /// du stockage sont protégées : un échec ne bloque jamais l'écran,
 /// la carte en mémoire reste la référence.
 class MessagerieLectureService {
-  static final MessagerieLectureService instance =
-      MessagerieLectureService._();
+  static final MessagerieLectureService instance = MessagerieLectureService._();
 
   MessagerieLectureService._();
 
@@ -940,7 +954,10 @@ class MessagerieLectureService {
   MessagerieLectureService.pourTests();
 
   final Map<String, DateTime> _lus = {};
+  final Set<String> _conversationsNonLues = {};
+  String? _conversationOuverteId;
   bool _charge = false;
+  bool _badgeEnCours = false;
 
   /// Nombre de conversations avec un message non lu, pour le badge
   /// de la tuile Messagerie dans Plus. Mis à jour par la liste et
@@ -984,7 +1001,12 @@ class MessagerieLectureService {
     List<ConversationMessagerie>? conversations,
   ]) async {
     final moment = date ?? DateTime.now();
-    _lus[conversationId] = moment;
+    final precedent = _lus[conversationId];
+    if (precedent == null || moment.isAfter(precedent)) {
+      _lus[conversationId] = moment;
+    }
+    _conversationsNonLues.remove(conversationId);
+    nonLusNotifier.value = _conversationsNonLues.length;
     if (conversations != null) {
       recalculerNonLus(conversations);
     }
@@ -1001,42 +1023,74 @@ class MessagerieLectureService {
 
   /// Nombre de conversations avec un message plus récent que la
   /// dernière lecture. Ne demande aucun chargement de messages.
+  bool conversationNonLue(ConversationMessagerie conversation) {
+    if (conversation.id == _conversationOuverteId) return false;
+    final dernier = conversation.lastMessageAt;
+    final luLocal = _lus[conversation.id];
+    if (luLocal != null && (dernier == null || !dernier.isAfter(luLocal))) {
+      return false;
+    }
+    if (conversation.nonLusConnu) return conversation.nonLus > 0;
+    if (dernier == null) return false;
+    final lu = luLocal ?? conversation.lastReadAt;
+    return lu == null || dernier.isAfter(lu);
+  }
+
   int compterConversationsNonLues(
     List<ConversationMessagerie> conversations,
-  ) {
-    var total = 0;
-    for (final conversation in conversations) {
-      final dernier = conversation.lastMessageAt;
-      if (dernier == null) continue;
-      final lu = _lus[conversation.id];
-      if (lu == null || dernier.isAfter(lu)) total++;
+  ) =>
+      conversations.where(conversationNonLue).length;
+
+  void ouvrirConversation(String conversationId) {
+    _conversationOuverteId = conversationId;
+    _conversationsNonLues.remove(conversationId);
+    nonLusNotifier.value = _conversationsNonLues.length;
+  }
+
+  void fermerConversation(String conversationId) {
+    if (_conversationOuverteId == conversationId) {
+      _conversationOuverteId = null;
     }
-    return total;
+  }
+
+  bool get conversationOuverte => _conversationOuverteId != null;
+  String? get conversationOuverteId => _conversationOuverteId;
+
+  /// Nouveau message reçu, push ou sondage. Badge immédiat, sauf
+  /// conversation déjà ouverte, déjà lue à l'écran.
+  bool signalerNouveauMessage(String conversationId) {
+    if (conversationId.isEmpty || conversationId == _conversationOuverteId) {
+      return false;
+    }
+    _conversationsNonLues.add(conversationId);
+    nonLusNotifier.value = _conversationsNonLues.length;
+    return true;
   }
 
   /// Recalcule et publie le badge de la tuile Messagerie dans Plus.
   void recalculerNonLus(List<ConversationMessagerie> conversations) {
-    nonLusNotifier.value = compterConversationsNonLues(conversations);
+    _conversationsNonLues
+      ..clear()
+      ..addAll(conversations.where(conversationNonLue).map((c) => c.id));
+    nonLusNotifier.value = _conversationsNonLues.length;
   }
-
-  bool _badgeCharge = false;
 
   /// Charge le badge de la tuile Messagerie dans Plus, une seule
   /// fois par session, sans ouvrir la liste. Ne fait rien sans
   /// membre connecté, et ne bloque jamais l'écran en cas d'échec.
   /// La liste recalcule le badge à chaque ouverture ensuite.
   Future<void> chargerBadge(ApiClient apiClient) async {
-    if (_badgeCharge) return;
-    _badgeCharge = true;
-    if (!apiClient.isConnected) return;
+    if (_badgeEnCours || !apiClient.isConnected) return;
+    _badgeEnCours = true;
     try {
       await charger();
       final bruts = await apiClient.fetchConversationsMessagerie();
-      final liste =
-          bruts.map(ConversationMessagerie.fromJson).toList();
+      final liste = bruts.map(ConversationMessagerie.fromJson).toList();
       recalculerNonLus(liste);
     } catch (_) {
-      // Sans serveur, la tuile s'affiche sans badge.
+      // Échec réseau, badge actuel gardé, prochain sondage réessaie.
+    } finally {
+      _badgeEnCours = false;
     }
   }
 
@@ -1044,7 +1098,9 @@ class MessagerieLectureService {
   void reinitialiserPourTests() {
     _lus.clear();
     _charge = false;
-    _badgeCharge = false;
+    _conversationsNonLues.clear();
+    _conversationOuverteId = null;
+    _badgeEnCours = false;
     nonLusNotifier.value = 0;
   }
 }

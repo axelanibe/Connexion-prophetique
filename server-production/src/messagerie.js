@@ -27,7 +27,8 @@
 /// donc aucune ligne en double, et les colonnes autre_* sont
 /// nulles. Le paramètre $1 est l'identifiant du membre connecté.
 export const SQL_CONVERSATIONS_LISTE = `SELECT c.id, c.type, c.title, c.created_at, c.last_message_at, c.replies_disabled, c.ephemere, c.aide_statut, c.aide_motif,
-       cp.est_favori AS est_favori,
+       cp.est_favori AS est_favori, cp.last_read_at,
+       (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id AND m.sender_id <> $1 AND m.deleted_at IS NULL AND (cp.last_read_at IS NULL OR m.created_at > cp.last_read_at)) AS non_lus,
        (SELECT COUNT(*) FROM conversation_participants cp3 WHERE cp3.conversation_id = c.id AND cp3.is_active) AS nb_membres,
        a.id AS autre_id, a.nom_complet AS autre_nom, a.matricule AS autre_matricule
   FROM conversations c JOIN conversation_participants cp ON cp.conversation_id = c.id
@@ -70,8 +71,8 @@ export function autreParticipantDeLigne(ligne) {
 /// groupes.
 export function formaterConversationListe(ligne) {
   if (!ligne) return ligne;
-  const { autre_id: _autreId, autre_nom: _autreNom, autre_matricule: _autreMatricule, autre_photo: _autrePhoto, nb_membres: nbMembres, ...reste } = ligne;
-  return { ...reste, nb_membres: nbMembres == null ? null : Number(nbMembres), autre: autreParticipantDeLigne(ligne) };
+  const { autre_id: _autreId, autre_nom: _autreNom, autre_matricule: _autreMatricule, autre_photo: _autrePhoto, nb_membres: nbMembres, non_lus: nonLus, ...reste } = ligne;
+  return { ...reste, nb_membres: nbMembres == null ? null : Number(nbMembres), non_lus: nonLus == null ? 0 : Number(nonLus), autre: autreParticipantDeLigne(ligne) };
 }
 
 // ── Messages vocaux, 18 nov. 2026 ─────────────────────────────

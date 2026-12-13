@@ -21,8 +21,7 @@ class ServiceMessagerieApi implements ServiceMessagerie {
 
   /// Photos manquantes, en un seul appel en lot. Les identifiants
   /// déjà en cache ne repartent pas.
-  Future<Map<String, String>> chargerPhotosMembres(
-      List<String> ids) async {
+  Future<Map<String, String>> chargerPhotosMembres(List<String> ids) async {
     final manquants = ids
         .where((id) => id.isNotEmpty && !_photosParMembreId.containsKey(id))
         .toSet()
@@ -75,18 +74,17 @@ class ServiceMessagerieApi implements ServiceMessagerie {
           conversation.id,
           limit: 100,
         );
-        final liste =
-            messages.map(MessageMessagerie.fromJson).toList();
+        final liste = messages.map(MessageMessagerie.fromJson).toList();
         enrichies.add(
           conversation.copyWith(
-            dernierMessage: liste.isEmpty
-                ? null
-                : apercuMessage(liste.last, monId),
+            dernierMessage:
+                liste.isEmpty ? null : apercuMessage(liste.last, monId),
             nonLus: compterMessagesNonLus(
               liste,
               monId,
-              lecture.luLe(conversation.id),
+              lecture.luLe(conversation.id) ?? conversation.lastReadAt,
             ),
+            nonLusConnu: true,
           ),
         );
       } catch (_) {
@@ -98,8 +96,7 @@ class ServiceMessagerieApi implements ServiceMessagerie {
     // chercher ici, par identifiant, comme pour le mur.
     final ids = <String>{
       for (final c in enrichies)
-        if (c.type == 'directe' && (c.autreId ?? '').isNotEmpty)
-          c.autreId!,
+        if (c.type == 'directe' && (c.autreId ?? '').isNotEmpty) c.autreId!,
     }.toList();
     final photos = await chargerPhotosMembres(ids);
     final avecPhotos = enrichies
@@ -134,8 +131,7 @@ class ServiceMessagerieApi implements ServiceMessagerie {
   }
 
   @override
-  Future<List<MessageMessagerie>> chargerMessages(
-      String conversationId) async {
+  Future<List<MessageMessagerie>> chargerMessages(String conversationId) async {
     final liste = await _api.fetchMessagesConversation(conversationId);
     return liste.map(MessageMessagerie.fromJson).toList();
   }
@@ -200,13 +196,16 @@ class ServiceMessagerieApi implements ServiceMessagerie {
     // ne bloque jamais l'écran, la lecture locale est déjà posée
     // et la coche se mettra à jour à la prochaine ouverture.
     try {
-      await _api.marquerConversationLue(conversationId);
+      final data = await _api.marquerConversationLue(conversationId);
+      final date = DateTime.tryParse((data['last_read_at'] ?? '').toString());
+      if (date != null) {
+        await MessagerieLectureService.instance.marquerLu(conversationId, date);
+      }
     } catch (_) {}
   }
 
   @override
-  Future<Map<String, DateTime?>> chargerLectures(
-      String conversationId) async {
+  Future<Map<String, DateTime?>> chargerLectures(String conversationId) async {
     try {
       final data = await _api.fetchConversationMessagerie(conversationId);
       final participants = data['participants'];

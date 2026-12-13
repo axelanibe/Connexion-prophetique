@@ -1145,6 +1145,7 @@ const Map<String, String> _en = {
   'Format (PDF, EPUB…)': 'Format (PDF, EPUB…)',
   'Lien du fichier': 'File link',
   'Publier': 'Publish',
+  'Publier une story ou un témoignage': 'Publish a story or a testimony',
   'Supprimer': 'Delete',
   'Supprimer ce compte': 'Delete this account',
   'Supprimer ce compte ?': 'Delete this account?',
