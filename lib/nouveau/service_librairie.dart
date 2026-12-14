@@ -13,12 +13,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api.dart';
 import '../app_models.dart';
+import 'garde_ios_paiements.dart';
 import 'modeles_librairie.dart';
 
 /// Ce que fait le bouton Acheter, même comportement qu'en
 /// ligne : lecture si déjà acheté, panier si déjà ajouté,
 /// sinon ajout au panier.
-enum ActionAchat { lire, voirPanier, ajoute }
+enum ActionAchat { lire, voirPanier, ajoute, refuseIos }
 
 /// Contrat du service Librairie, pour la page et ses tests.
 abstract class ServiceLibrairie {
@@ -136,6 +137,7 @@ class ServiceLibrairieReel implements ServiceLibrairie {
 
   @override
   Future<void> ajouterAuPanier(Book livre) async {
+    if (gardeIosPaiementsActive) return;
     if (dansPanier(livre)) return;
     _panier = [..._panier, livre];
     await _sauverPanier();
@@ -150,6 +152,8 @@ class ServiceLibrairieReel implements ServiceLibrairie {
   @override
   Future<ActionAchat> acheter(Book livre) async {
     if (estAchete(livre)) return ActionAchat.lire;
+    // Garde iOS native : accès déjà reconnu seulement.
+    if (gardeIosPaiementsActive) return ActionAchat.refuseIos;
     if (dansPanier(livre)) return ActionAchat.voirPanier;
     await ajouterAuPanier(livre);
     return ActionAchat.ajoute;
@@ -158,8 +162,9 @@ class ServiceLibrairieReel implements ServiceLibrairie {
   @override
   Future<void> partager(Book livre) => SharePlus.instance.share(
         ShareParams(
-          text:
-              '${livre.title}\n${livre.author}\n${fcfaLivre(livre.price)} — CONNEXION PROPHÉTIQUE\nhttps://www.connexionprophetique.com/',
+          text: gardeIosPaiementsActive
+              ? '${livre.title}\n${livre.author} — CONNEXION PROPHÉTIQUE\nhttps://www.connexionprophetique.com/'
+              : '${livre.title}\n${livre.author}\n${fcfaLivre(livre.price)} — CONNEXION PROPHÉTIQUE\nhttps://www.connexionprophetique.com/',
         ),
       );
 

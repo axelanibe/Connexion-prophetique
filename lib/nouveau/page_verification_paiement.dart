@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../print_doc.dart';
 import 'etats_ux.dart';
+import 'garde_ios_paiements.dart';
 import 'paiement_carte.dart';
 import 'palette.dart';
 import '../i18n.dart';
@@ -100,7 +101,7 @@ class _PageVerificationPaiementState extends State<PageVerificationPaiement> {
     return Scaffold(
       backgroundColor: PaletteNouvelle.papier,
       appBar: AppBar(
-        title: Text(tr('Vérifier mon paiement')),
+        title: Text(tr(gardeIosPaiementsActive ? 'Vérifier ma demande' : 'Vérifier mon paiement')),
         backgroundColor: Colors.white,
         foregroundColor: PaletteNouvelle.bleuNuit,
       ),
@@ -113,17 +114,21 @@ class _PageVerificationPaiementState extends State<PageVerificationPaiement> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(tr('Création de carte de membre (paiement unique)'),
+                  Text(tr(gardeIosPaiementsActive
+                          ? 'Demande liée à votre compte'
+                          : 'Création de carte de membre (paiement unique)'),
                       style:
                           TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 8),
                   Text('${tr('Référence :')} ${widget.reference}',
                       style: const TextStyle(
                           fontSize: 17, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 4),
-                  Text('Montant : ${fcfa(widget.montant)}'),
-                  const SizedBox(height: 4),
-                  Text('Moyen : ${widget.moyen}'),
+                  if (!gardeIosPaiementsActive) ...[
+                    const SizedBox(height: 4),
+                    Text('Montant : ${fcfa(widget.montant)}'),
+                    const SizedBox(height: 4),
+                    Text('Moyen : ${widget.moyen}'),
+                  ],
                   const SizedBox(height: 8),
                   Text(
                     _confirme

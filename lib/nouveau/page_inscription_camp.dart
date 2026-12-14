@@ -24,6 +24,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api.dart';
+import 'garde_ios_paiements.dart';
 import 'grille.dart';
 import 'page_accueil.dart' show ActiviteAVenir;
 import 'palette.dart';
@@ -388,6 +389,7 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
   }
 
   Future<void> _envoyer() async {
+    if (gardeIosPaiementsActive && widget.activite.tarifFcfa > 0) return;
     if (!_consentement) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -744,6 +746,34 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
   @override
   Widget build(BuildContext context) {
     final a = widget.activite;
+    // Garde iOS native : camp payant, aucun formulaire qui
+    // crée une obligation, aucun prix. Camp gratuit libre.
+    if (gardeIosPaiementsActive && a.tarifFcfa > 0) {
+      return Scaffold(
+        backgroundColor: PaletteNouvelle.papier,
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          foregroundColor: PaletteNouvelle.bleuNuit,
+          title: Text(a.titre,
+              style: const TextStyle(color: PaletteNouvelle.bleuNuit)),
+        ),
+        body: ListView(
+          padding: const EdgeInsets.all(Grille.margePage),
+          children: [
+            const RappelAccesCompteIos(),
+            const SizedBox(height: Grille.section),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: FilledButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(tr('Retour au camp')),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     final titres = [tr('Participant'), tr('Santé et contacts'), tr('Paiement et badge')];
     return Scaffold(
       backgroundColor: PaletteNouvelle.papier,

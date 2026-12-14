@@ -3,6 +3,12 @@
 // établissements. Aucune donnée inventée : chaque champ vient
 // d'une route existante, ou reste vide. Un chiffre dont la
 // lecture échoue s'affiche « — », jamais un 0 inventé.
+export 'modeles_t15.dart'
+    show
+        DemandeCartePhysique,
+        StatutCartePhysique,
+        statutCartePhysiqueVersServeur,
+        paiementCartePhysiqueVisible;
 import 'modeles_t9.dart' show AttestationMembre;
 import '../i18n.dart';
 
@@ -108,7 +114,7 @@ class PaiementAdmin {
   String get libelle {
     switch (type) {
       case 'carte':
-        return tr('Carte de membre');
+        return tr('Carte physique');
       case 'cotisation':
         return tr('Cotisation');
       case 'don':

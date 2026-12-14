@@ -396,9 +396,8 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     ));
   }
 
-  /// État de la carte, T15 : chargé au démarrage pour la
-  /// carte du tiroir, qui n'attend pas l'ouverture de la page
-  /// Ma carte. Lectures seulement, jamais d'écriture.
+  /// État physique chargé au démarrage. La carte numérique
+  /// du tiroir est active immédiatement, sans masque.
   Future<void> _chargerEtatCarte() async {
     await _serviceProfil.charger();
     if (mounted) setState(() {});
@@ -1207,8 +1206,8 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       ),
       carte: PageCarteNouvelle(
         service: _serviceProfil,
-        onCreerCarte: () =>
-            payerCarte(context, nomMembre: widget.membre?.name ?? ''),
+        onPayerCartePhysique: () => payerCartePhysique(context,
+            nomMembre: widget.membre?.name ?? ''),
         onVoirPaiements: () =>
             _ouvrirDestination(DestinationNouvelle.cotisations),
         onOuvrirProfil: () => _ouvrirDestination(DestinationNouvelle.profil),

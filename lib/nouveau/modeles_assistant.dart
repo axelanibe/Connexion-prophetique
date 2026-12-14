@@ -11,7 +11,7 @@
 // écrits en plus, Inscription au camp, Offrir un camp, Mot
 // de passe oublié, Changer d'établissement, Reçus et
 // paiements, Bible hors ligne. Réponses exactes, prix connus
-// seulement, carte 1 000 FCFA, camp 15 000 FCFA en six
+// seulement, carte numérique gratuite, camp 15 000 FCFA en six
 // échéances de 2 500 FCFA, cotisation 1 000 FCFA par mois.
 // Question inconnue : réponse honnête, avec Parler à la
 // structure et Sujets fréquents. Aucune IA, aucune réponse
@@ -33,6 +33,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../i18n.dart';
+import 'garde_ios_paiements.dart';
 
 /// Verset de la réponse prière, Philippiens 4, 6 : Louis Segond 1910
 /// en français, King James en anglais.
@@ -63,9 +64,35 @@ class SujetAssistant {
   /// des sujets est figée une fois, la langue peut basculer
   /// ensuite, le français restant ne doit pas survivre.
   String get titre => tr(_titre);
-  String get reponse => id == 'priere'
-      ? '${tr(_reponse)}\n\n${versetPriereAssistant()}'
-      : tr(_reponse);
+  String get reponse {
+    // Garde iOS native : réponses sans prix, sans moyen de
+    // paiement, accès du compte reconnu, rien de bloqué.
+    if (gardeIosPaiementsActive) {
+      final variante = switch (id) {
+        'camp' =>
+          'Ton inscription au camp liée à ton compte reste reconnue ici. '
+              'Ton badge s’affiche quand il est validé. Les dates et le '
+              'lieu du camp sont à confirmer.',
+        'cotisations' =>
+          'Ta cotisation liée à ton compte reste reconnue ici. '
+              'Rien n’est bloqué.',
+        'inscription-camp' =>
+          'Ton inscription au camp liée à ton compte reste reconnue ici. '
+              'Ton badge s’affiche quand il est validé.',
+        'offrir-camp' =>
+          'Les inscriptions liées à ton compte restent reconnues ici. '
+              'Rien n’est bloqué.',
+        'recus-paiements' =>
+          'Tes reçus sont dans Mes paiements. Chaque demande confirmée '
+              'y a sa facture à télécharger.',
+        _ => null,
+      };
+      if (variante != null) return tr(variante);
+    }
+    return id == 'priere'
+        ? '${tr(_reponse)}\n\n${versetPriereAssistant()}'
+        : tr(_reponse);
+  }
 
   /// Expressions de plusieurs mots, normalisées comme les
   /// mots-clés : tous leurs mots présents dans la question
@@ -84,13 +111,18 @@ class SujetAssistant {
 /// quels. Les réponses du prototype, elles, étaient inventées,
 /// numéro de carte, dates et thème du camp, horaires, et ne
 /// sont pas reprises : seules les données CP ci-dessous comptent.
-final sujetsFrequentsAssistant = <SujetAssistant>[
+List<SujetAssistant> get sujetsFrequentsAssistant => <SujetAssistant>[
   SujetAssistant(
     id: 'carte',
     titre: 'Carte de membre',
     icone: LucideIcons.idCard,
-    reponse: 'La carte de membre coûte 1 000 FCFA, par Wave. Elle s’affiche '
-        'une fois ton paiement validé par la structure.',
+    reponse: gardeIosPaiementsActive
+        ? 'Ta carte numérique et ton QR sont gratuits et actifs '
+            'immédiatement. La carte physique est optionnelle, avec '
+            'demande de retrait au siège.'
+        : 'Ta carte numérique et ton QR sont gratuits et actifs '
+            'immédiatement. La carte physique est optionnelle, '
+            '1 000 FCFA au siège, par Wave ou en personne.',
     motsCles: [
       'carte', 'membre', 'matricule', 'payer', 'paiement', 'wave',
       'card', 'member', 'membership', 'pay', 'payment',
@@ -766,6 +798,13 @@ ReponseAssistant reponseSujet(SujetAssistant sujet, DonneesAssistant donnees) {
           sujet: sujet,
         );
       }
+      if (gardeIosPaiementsActive) {
+        return ReponseAssistant(
+          texte: '${tr('Ta cotisation de')} $mois '
+              '${tr('n’est pas encore confirmée. Rien n’est bloqué, ton accès reste reconnu.')}',
+          sujet: sujet,
+        );
+      }
       return ReponseAssistant(
         texte: '${tr('Ta cotisation de')} $mois : 1 000 FCFA. '
             '${tr('Elle est marquée par scan QR, sans demande préalable.')}',
@@ -778,7 +817,7 @@ ReponseAssistant reponseSujet(SujetAssistant sujet, DonneesAssistant donnees) {
       switch (donnees.etatCarte) {
         case EtatCarteAssistant.validee:
           return ReponseAssistant(
-            texte: tr('Ta carte est payée et validée.'),
+            texte: tr('Ta carte numérique est active. Ton QR est disponible immédiatement.'),
             sujet: sujet,
             action: const ActionAssistant(
               type: TypeActionAssistant.voirCarte,
@@ -787,7 +826,7 @@ ReponseAssistant reponseSujet(SujetAssistant sujet, DonneesAssistant donnees) {
         case EtatCarteAssistant.enAttente:
           return ReponseAssistant(
             texte: tr(
-              'Ton paiement est en attente de validation par la structure.',
+              'Ta carte numérique est active. Ta demande de carte physique est en attente.',
             ),
             sujet: sujet,
           );

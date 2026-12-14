@@ -19,43 +19,6 @@ import 'modeles_t15.dart';
 import 'palette.dart';
 import 'roles_acces.dart';
 
-/// Pastille dorée « En attente de validation », T15, sur la
-/// carte du tiroir.
-class BadgeCarteEnAttente extends StatelessWidget {
-  const BadgeCarteEnAttente({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: PaletteNouvelle.or,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(LucideIcons.clock,
-              size: 14, color: PaletteNouvelle.bleuNuit),
-          SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              tr('En attente de validation'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: PaletteNouvelle.bleuNuit,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _Entree {
   const _Entree(this.titre, this.icone, this.destination, {this.iconeWidget});
   /// Clé française, traduite par tr() à l'affichage seulement,
@@ -302,8 +265,8 @@ class _TuileEntree extends StatelessWidget {
 /// Toucher vers Ma carte, visuel seul, jamais vers Mon profil,
 /// correction d'Axel du 26 nov. 12 h 46. Établissement sans
 /// valeur : « à confirmer ».
-/// T15 : verrouillée, la carte s'assombrit avec un cadenas doré ;
-/// en attente de validation, elle porte la pastille dorée.
+/// Modèle Apple : carte numérique et QR toujours visibles,
+/// aucun masque, aucun cadenas.
 class _CarteMembre extends StatelessWidget {
   const _CarteMembre({
     required this.membre,
@@ -317,7 +280,6 @@ class _CarteMembre extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final m = membre;
-    final etat = etatCarte;
     return InkWell(
       onTap: onTap,
       child: Stack(
@@ -358,9 +320,7 @@ class _CarteMembre extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (m != null &&
-                        m.matricule.isNotEmpty &&
-                        etat != EtatCarte.verrouillee)
+                    if (m != null && m.matricule.isNotEmpty)
                       DecoratedBox(
                         decoration: BoxDecoration(
                           color: Colors.white,
@@ -406,60 +366,17 @@ class _CarteMembre extends StatelessWidget {
                   style: const TextStyle(fontSize: 13, color: Colors.white70),
                 ),
                 const SizedBox(height: 8),
-                if (etat != EtatCarte.verrouillee)
-                  Text(
-                    tr('Ma carte'),
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: PaletteNouvelle.or,
-                    ),
+                Text(
+                  tr('Ma carte'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: PaletteNouvelle.or,
                   ),
+                ),
               ],
             ),
           ),
-          if (etat == EtatCarte.verrouillee)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: Container(
-                  color: Colors.black.withValues(alpha: 0.55),
-                  // Cadenas et libellé ancrés en bas à gauche,
-                  // à la place de « Ma carte » : ils ne recouvrent
-                  // plus le matricule, lot B, 4 déc. 2026.
-                  child: Align(
-                    alignment: Alignment.bottomLeft,
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: 16, bottom: 12),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(LucideIcons.lock,
-                              color: PaletteNouvelle.or, size: 16),
-                          const SizedBox(width: 6),
-                          Text(
-                            tr('Carte verrouillée'),
-                            style: TextStyle(
-                              color: PaletteNouvelle.or,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          if (etat == EtatCarte.enAttente)
-            const Positioned(
-              top: 34,
-              left: 0,
-              right: 0,
-              child: IgnorePointer(
-                child: Center(child: BadgeCarteEnAttente()),
-              ),
-            ),
         ],
       ),
     );

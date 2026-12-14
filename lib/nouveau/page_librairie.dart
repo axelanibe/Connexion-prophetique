@@ -16,6 +16,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../app_models.dart';
 import 'etat_vide.dart';
+import 'garde_ios_paiements.dart';
 import 'etats_ux.dart';
 import 'modeles_librairie.dart';
 import 'palette.dart';
@@ -159,10 +160,12 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                                 style: const TextStyle(
                                     fontWeight: FontWeight.w600)),
                             subtitle: Text(livre.author),
-                            trailing: Text(fcfaLivre(livre.price),
-                                style: TextStyle(
-                                    color: CouleursTheme.orTexte(ctx),
-                                    fontWeight: FontWeight.w700)),
+                            trailing: gardeIosPaiementsActive
+                                ? null
+                                : Text(fcfaLivre(livre.price),
+                                    style: TextStyle(
+                                        color: CouleursTheme.orTexte(ctx),
+                                        fontWeight: FontWeight.w700)),
                             onTap: () => Navigator.pop(ctx, livre.title),
                           ),
                       ]),
@@ -179,6 +182,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
   /// panneau (60 % de l'écran), pas le petit carré vide que
   /// montrait la feuille à la hauteur de son contenu.
   Future<void> _ouvrirPanier() async {
+    if (gardeIosPaiementsActive) return;
     // Lot 3, diagnostic 10 déc. 2026 : même remarque que la
     // feuille de recherche, le fond suit le thème de
     // l'appelant, comme le contenu de la feuille.
@@ -246,7 +250,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                                   title: Text(livre.title,
                                       style: const TextStyle(
                                           fontWeight: FontWeight.w600)),
-                                  subtitle: Text(fcfaLivre(livre.price)),
+                                  subtitle: gardeIosPaiementsActive ? null : Text(fcfaLivre(livre.price)),
                                   trailing: IconButton(
                                     tooltip: tr('Retirer'),
                                     icon: const Icon(Icons.delete_outlined),
@@ -260,7 +264,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                             ],
                           ),
                   ),
-                  if (_service.panier.isNotEmpty) ...[
+                  if (_service.panier.isNotEmpty && !gardeIosPaiementsActive) ...[
                     const Divider(),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -292,6 +296,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
   /// lus par le sélecteur, jamais un chemin, pour que le
   /// web choisisse aussi le fichier.
   Future<void> _feuilleLivre({Book? livre}) async {
+    if (gardeIosPaiementsActive) return;
     var titre = livre?.title ?? '';
     var auteur = livre?.author ?? '';
     var prix = livre == null ? '' : livre.price.toString();
@@ -516,6 +521,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
   }
 
   Future<void> _acheter(Book livre) async {
+    if (gardeIosPaiementsActive && !_service.estAchete(livre)) return;
     final action = await _service.acheter(livre);
     if (!mounted) return;
     setState(() {});
@@ -530,6 +536,8 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
         _ouvrirPanier();
       case ActionAchat.ajoute:
         _dire(tr('Ajouté au panier.'));
+      case ActionAchat.refuseIos:
+        _dire(tr(texteAccesCompteIos));
     }
   }
 
@@ -546,7 +554,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
             borderRadius: BorderRadius.circular(20),
           ),
           alignment: Alignment.center,
-          child: Text(tr(valeur.libelle),
+          child: Text(tr(gardeIosPaiementsActive && valeur == FiltreLibrairie.achats ? 'Mes livres' : valeur.libelle),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -657,7 +665,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                   Text(
                     [
                       if (livre.format.trim().isNotEmpty) livre.format.trim(),
-                      fcfaLivre(livre.price),
+                      if (!gardeIosPaiementsActive) fcfaLivre(livre.price),
                     ].join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -666,7 +674,9 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                   Text(
                     achete
                         ? tr('Fichier débloqué, prêt à lire')
-                        : tr('Accès immédiat après paiement'),
+                        : gardeIosPaiementsActive
+                            ? tr('Accès lié à votre compte')
+                            : tr('Accès immédiat après paiement'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -681,6 +691,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (achete || !gardeIosPaiementsActive)
                 FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: couleurBouton,
@@ -717,10 +728,10 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                   itemBuilder: (_) => [
                     PopupMenuItem(
                         value: 'partager', child: Text(tr('Partager'))),
-                    if (_service.estAdminGeneral)
+                    if (_service.estAdminGeneral && !gardeIosPaiementsActive)
                       PopupMenuItem(
                           value: 'modifier', child: Text(tr('Modifier'))),
-                    if (_service.estAdminGeneral)
+                    if (_service.estAdminGeneral && !gardeIosPaiementsActive)
                       PopupMenuItem(
                           value: 'retirer',
                           child: Text(tr('Retirer'),
@@ -764,6 +775,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                         color: CouleursTheme.orTexte(context))),
               ),
               const SizedBox(width: 8),
+              if (!gardeIosPaiementsActive)
               Container(
                 decoration: BoxDecoration(
                     color: _grisFond(context),
@@ -784,7 +796,7 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                   onPressed: _ouvrirPanier,
                 ),
               ),
-              if (_service.estAdminGeneral) ...[
+              if (_service.estAdminGeneral && !gardeIosPaiementsActive) ...[
                 const SizedBox(width: 4),
                 // Lot 7, diagnostic 10 déc. 2026 : avec le bouton
                 // Ajouter, le titre ne garde que 101 px à 320 px.
@@ -862,6 +874,10 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
             ]),
           ]),
         ),
+        if (gardeIosPaiementsActive) ...[
+          const SizedBox(height: 12),
+          const RappelAccesCompteIos(),
+        ],
         Padding(
           padding: const EdgeInsets.only(top: 16, bottom: 8),
           child: Text(compteur,

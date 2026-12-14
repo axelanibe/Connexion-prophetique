@@ -18,6 +18,7 @@ import '../api.dart';
 import '../i18n.dart';
 import '../print_doc.dart';
 import 'badge_camp.dart' show matriculeDepuisQr;
+import 'garde_ios_paiements.dart';
 import 'modeles_t18.dart';
 import 'palette.dart';
 import 'service_t18.dart';
@@ -303,7 +304,7 @@ class _PageScannerPresenceState extends State<PageScannerPresence> {
     _resoudreCamp(garderConfirmation: true);
   }
 
-  /// Encaissement de la carte de membre, en espèces, 1 000 FCFA.
+  /// Encaissement de la carte physique, en espèces, 1 000 FCFA.
   Future<void> _encaisserCarte() async {
     final matricule = _matricule.text.trim();
     if (matricule.isEmpty || _enCours) {
@@ -325,7 +326,7 @@ class _PageScannerPresenceState extends State<PageScannerPresence> {
       // Libellé exact de la maquette, sans nom : le serveur
       // ne renvoie pas toujours le nom, et la maquette ne
       // l'affiche pas.
-      _confirmation = tr('Carte enregistrée, 1 000 FCFA, en attente de validation.');
+      _confirmation = tr('Carte physique enregistrée, 1 000 FCFA, en attente de validation.');
       _recuReference = reference.isEmpty ? null : reference;
     });
   }
@@ -582,11 +583,16 @@ class _PageScannerPresenceState extends State<PageScannerPresence> {
                 ],
               ],
             ] else if (_modeEspeces == _ModeEspeces.carte) ...[
-              FilledButton.icon(
-                onPressed: _enCours ? null : _encaisserCarte,
-                icon: const Icon(Icons.badge_outlined),
-                label: Text(tr('Encaisser la carte · 1 000 FCFA')),
-              ),
+              if (gardeIosPaiementsActive)
+                Text(tr('Règlement à valider au siège'))
+              else
+                FilledButton.icon(
+                  onPressed: _enCours ? null : _encaisserCarte,
+                  icon: const Icon(Icons.badge_outlined),
+                  label: Text(
+                    tr('Encaisser la carte physique · 1 000 FCFA'),
+                  ),
+                ),
             ] else ...[
               // Carte de l'inscrit, maquette 1er déc. 2026 : le
               // serveur ne renvoie pas le nom pour une

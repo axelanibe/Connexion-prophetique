@@ -5,6 +5,7 @@
 // son compte Wave, comme la carte de membre.
 import 'package:flutter/material.dart';
 
+import 'garde_ios_paiements.dart';
 import 'palette.dart';
 import 'service_t9.dart';
 import '../i18n.dart';
@@ -33,6 +34,7 @@ class _PageAbonnementState extends State<PageAbonnement> {
   }
 
   Future<void> _demander() async {
+    if (gardeIosPaiementsActive) return;
     if (_enCours) return;
     setState(() => _enCours = true);
     final ok = await widget.service.demanderAbonnement();
@@ -72,11 +74,13 @@ class _PageAbonnementState extends State<PageAbonnement> {
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  tr('100 000 FCFA par an, pour les établissements'),
-                  style: TextStyle(color: Colors.white70, fontSize: 14),
-                ),
+                if (!gardeIosPaiementsActive) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    tr('100 000 FCFA par an, pour les établissements'),
+                    style: TextStyle(color: Colors.white70, fontSize: 14),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 Text(
                   a.estActif
@@ -98,7 +102,9 @@ class _PageAbonnementState extends State<PageAbonnement> {
           ),
         ),
         const SizedBox(height: 16),
-        if (!a.estActif)
+        if (gardeIosPaiementsActive)
+          const RappelAccesCompteIos()
+        else if (!a.estActif)
           SizedBox(
             width: double.infinity,
             child: FilledButton(

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../print_doc.dart';
 import 'etat_vide.dart';
+import 'garde_ios_paiements.dart';
 import 'etats_ux.dart';
 import 'modeles_t14.dart';
 import 'paiement_carte.dart' show fcfa;
@@ -146,10 +147,12 @@ class _PageCotisationsState extends State<PageCotisations> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    tr('Elle n’est pas encore confirmée ce mois. Vous pouvez la payer quand vous voulez, rien n’est bloqué.'),
+                    tr(gardeIosPaiementsActive
+                        ? 'Elle n’est pas encore confirmée ce mois. Rien n’est bloqué, votre accès reste reconnu.'
+                        : 'Elle n’est pas encore confirmée ce mois. Vous pouvez la payer quand vous voulez, rien n’est bloqué.'),
                     style: TextStyle(color: CouleursTheme.encre(context)),
                   ),
-                  if (widget.onReprendreCotisation != null) ...[
+                  if (widget.onReprendreCotisation != null && !gardeIosPaiementsActive) ...[
                     const SizedBox(height: 12),
                     FilledButton(
                       onPressed: widget.onReprendreCotisation,
@@ -220,6 +223,7 @@ class _PageCotisationsState extends State<PageCotisations> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
+                            if (!gardeIosPaiementsActive)
                             Text(
                               fcfa(p.montantFcfa),
                               style: TextStyle(
@@ -242,7 +246,9 @@ class _PageCotisationsState extends State<PageCotisations> {
                     if (p.statut == 'refuse') ...[
                       const SizedBox(height: 8),
                       Text(
-                        tr('Ce paiement n’a pas été confirmé par le prestataire. Aucun montant n’a été encaissé pour cette demande. Vous pouvez recommencer, sans doublon.'),
+                        tr(gardeIosPaiementsActive
+                            ? 'Cette demande n’a pas été confirmée. Rien n’est bloqué, votre accès reste reconnu.'
+                            : 'Ce paiement n’a pas été confirmé par le prestataire. Aucun montant n’a été encaissé pour cette demande. Vous pouvez recommencer, sans doublon.'),
                         style: TextStyle(
                           color: CouleursTheme.encre(context),
                           fontSize: 13,
@@ -250,7 +256,8 @@ class _PageCotisationsState extends State<PageCotisations> {
                         ),
                       ),
                       if (p.type == 'cotisation' &&
-                          widget.onReprendreCotisation != null) ...[
+                          widget.onReprendreCotisation != null &&
+                          !gardeIosPaiementsActive) ...[
                         const SizedBox(height: 8),
                         Align(
                           alignment: Alignment.centerRight,
