@@ -33,6 +33,7 @@ import 'messagerie.dart';
 import 'notif_settings.dart';
 import 'notifications.dart';
 import 'nouveau/cache_contenus.dart';
+import 'nouveau/garde_ios_paiements.dart';
 import 'nouveau/page_abonnement.dart';
 import 'nouveau/palette.dart';
 import 'nouveau/racine.dart';
@@ -2300,7 +2301,7 @@ class _PresentationApresInscriptionPageState extends State<PresentationApresInsc
                       ]),
                       titre: tr('Librairie'),
                       quoi: tr('Les enseignements à écouter et les livres.'),
-                      comment: tr('Écoute un enseignement, achète un livre comme LE VOYAGEUR à 500 FCFA.'),
+                      comment: tr(gardeIosPaiementsActive ? 'Écoute un enseignement et lis les livres reconnus par ton compte.' : 'Écoute un enseignement, achète un livre comme LE VOYAGEUR à 500 FCFA.'),
                     ),
                     _ecran(
                       onglet: 3,
@@ -2329,7 +2330,7 @@ class _PresentationApresInscriptionPageState extends State<PresentationApresInsc
                       ]),
                       titre: tr('Structure'),
                       quoi: tr('Établissements, camps et présences, tout est ici.'),
-                      comment: tr('Inscris-toi : ton pass se crée quand le total est payé.'),
+                      comment: tr(gardeIosPaiementsActive ? 'Retrouve les camps et ton inscription reconnue par ton compte.' : 'Inscris-toi : ton pass se crée quand le total est payé.'),
                     ),
                     _ecran(
                       onglet: 4,
@@ -2392,7 +2393,7 @@ class _PresentationApresInscriptionPageState extends State<PresentationApresInsc
                       ]),
                       titre: tr('Carte de membre'),
                       quoi: tr('Ta carte, ton matricule et ton QR, rien d’autre.'),
-                      comment: tr('La carte complète apparaît quand la structure a validé ton paiement de 1 000 FCFA, non obligatoire pour utiliser l’application.'),
+                      comment: tr('Ta carte numérique et ton QR sont gratuits et actifs immédiatement.'),
                     ),
                     _ecran(
                       onglet: -1,
@@ -2404,7 +2405,7 @@ class _PresentationApresInscriptionPageState extends State<PresentationApresInsc
                           decoration: BoxDecoration(border: Border.all(color: Cp.line), borderRadius: BorderRadius.circular(12)),
                           padding: const EdgeInsets.all(10),
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            const Text('1 000 FCFA', style: TextStyle(color: Cp.navy, fontSize: 16, fontWeight: FontWeight.w800)),
+                            Text(gardeIosPaiementsActive ? tr('Entraide') : '1 000 FCFA', style: const TextStyle(color: Cp.navy, fontSize: 16, fontWeight: FontWeight.w800)),
                             const SizedBox(height: 4),
                             _trait(110),
                           ]),
@@ -2414,12 +2415,12 @@ class _PresentationApresInscriptionPageState extends State<PresentationApresInsc
                           width: double.infinity,
                           decoration: BoxDecoration(color: Cp.gold, borderRadius: BorderRadius.circular(20)),
                           padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: Center(child: Text(tr('Donner par Wave'), style: TextStyle(color: Cp.navy, fontSize: 11, fontWeight: FontWeight.w800))),
+                          child: Center(child: Text(tr(gardeIosPaiementsActive ? 'Voir l’entraide' : 'Donner par Wave'), style: const TextStyle(color: Cp.navy, fontSize: 11, fontWeight: FontWeight.w800))),
                         ),
                       ]),
                       titre: tr('Donner'),
-                      quoi: tr('Les dons, dîmes et offrandes.'),
-                      comment: tr('Donne par Wave : le montant est affiché avant l’ouverture, la structure valide après contrôle.'),
+                      quoi: tr(gardeIosPaiementsActive ? 'L’entraide et les demandes privées.' : 'Les dons, dîmes et offrandes.'),
+                      comment: tr(gardeIosPaiementsActive ? texteAccesCompteIos : 'Donne par Wave : le montant est affiché avant l’ouverture, la structure valide après contrôle.'),
                     ),
                   ],
                 ),
@@ -3379,7 +3380,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 child: ListTile(
                   leading: const Icon(Icons.workspace_premium_outlined, color: Color(0xFF8A6A12)),
                   title: Text(tr('Devenir partenaire'), style: TextStyle(fontWeight: _fonctionChoisie == 'Plateforme' ? FontWeight.w800 : FontWeight.w600, color: CouleursTheme.encre(context))),
-                  subtitle: Text(tr('Publier vos enseignements, 100 000 FCFA par an, validation par la structure.')),
+                  subtitle: Text(tr(gardeIosPaiementsActive ? 'Publier vos enseignements, validation par la structure.' : 'Publier vos enseignements, 100 000 FCFA par an, validation par la structure.')),
                   trailing: _fonctionChoisie == 'Plateforme' ? const Icon(Icons.check_circle_outlined, color: Color(0xFF8A6A12)) : null,
                   onTap: () => setState(() => _fonctionChoisie = _fonctionChoisie == 'Plateforme' ? null : 'Plateforme'),
                 ),
@@ -3395,7 +3396,7 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
               if (_fonctionChoisie == 'Plateforme') ...[
                 const SizedBox(height: Cp.s1),
-                Text(tr('Fonction Plateforme : aucun établissement ne vous sera proposé. Après votre inscription, vous souscrirez à l’abonnement Plateforme, 100 000 FCFA par an, pour mettre vos enseignements en ligne.'), style: Theme.of(context).textTheme.bodyMedium),
+                Text(tr(gardeIosPaiementsActive ? 'Fonction Plateforme : aucun établissement ne vous sera proposé. Votre accès reconnu par votre compte reste affiché ici.' : 'Fonction Plateforme : aucun établissement ne vous sera proposé. Après votre inscription, vous souscrirez à l’abonnement Plateforme, 100 000 FCFA par an, pour mettre vos enseignements en ligne.'), style: Theme.of(context).textTheme.bodyMedium),
               ],
             ],
           ),
