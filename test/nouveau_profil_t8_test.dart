@@ -13,8 +13,8 @@ import 'package:connexion_prophetique/nouveau/service_profil.dart';
 
 class _FauxServiceProfil implements ServiceProfil {
   _FauxServiceProfil({
-    this.cartePayee = false,
-    this.carteEnAttente = false,
+    this.cartePhysiquePayee = false,
+    this.paiementCartePhysiqueEnAttente = false,
     Member? membre,
   }) : _membre = membre ??
             Member(
@@ -61,22 +61,25 @@ class _FauxServiceProfil implements ServiceProfil {
   List<String> get etablissements => const ['Bureau national', 'Abidjan'];
 
   @override
-  final bool cartePayee;
+  final bool cartePhysiquePayee;
 
   @override
-  final bool carteEnAttente;
+  final bool paiementCartePhysiqueEnAttente;
 
   @override
-  EtatCarte get etatCarte => etatCarteDepuis(
-        cartePayee: cartePayee,
-        statutAdhesion: _membre.statutAdhesion,
-      );
+  DemandeCartePhysique? get demandeCartePhysique => null;
+
+  @override
+  Future<bool> demanderCartePhysique() async => true;
+
+  @override
+  EtatCarte get etatCarte => etatCarteDepuis();
 
   @override
   Future<EnregistrementProfil> enregistrer(ModifsProfil modifs) async {
     enregistrements.add(modifs);
-    final local = modifs.nom.trim() != _membre.name ||
-        modifs.ville.trim() != _ville;
+    final local =
+        modifs.nom.trim() != _membre.name || modifs.ville.trim() != _ville;
     _membre = Member(
       modifs.nom.trim(),
       _membre.matricule,
@@ -139,13 +142,13 @@ Future<void> _pomperProfil(
 Future<void> _pomperCarte(
   WidgetTester tester,
   _FauxServiceProfil service, {
-  VoidCallback? onCreerCarte,
+  Future<String?> Function()? onPayerCartePhysique,
 }) async {
   await tester.pumpWidget(MaterialApp(
     home: Scaffold(
       body: PageCarteNouvelle(
         service: service,
-        onCreerCarte: onCreerCarte,
+        onPayerCartePhysique: onPayerCartePhysique,
       ),
     ),
   ));
@@ -162,7 +165,8 @@ void main() {
   });
 
   test('établissement de la carte : Bureau national sans valeur', () {
-    final sansEtab = Member('Axel Test', 'CP-AA-2526', '', DateTime(2025, 3, 2));
+    final sansEtab =
+        Member('Axel Test', 'CP-AA-2526', '', DateTime(2025, 3, 2));
     expect(etablissementCarte(sansEtab), 'Bureau national');
     final avecEtab =
         Member('Axel Test', 'CP-AA-2526', 'Abidjan', DateTime(2025, 3, 2));
@@ -193,7 +197,7 @@ void main() {
   });
 
   testWidgets('profil : bloc photo et tous les champs', (tester) async {
-    final service = _FauxServiceProfil(cartePayee: true);
+    final service = _FauxServiceProfil(cartePhysiquePayee: true);
     await _pomperProfil(tester, service);
     expect(find.text('Changer la photo'), findsOneWidget);
     expect(find.text('Nom'), findsOneWidget);
@@ -215,8 +219,7 @@ void main() {
     expect(find.text('Ma carte'), findsOneWidget);
   });
 
-  testWidgets('profil depuis la carte : retour vers la carte',
-      (tester) async {
+  testWidgets('profil depuis la carte : retour vers la carte', (tester) async {
     final service = _FauxServiceProfil();
     var retour = false;
     var voirCarte = false;
@@ -243,7 +246,7 @@ void main() {
 
   testWidgets('enregistrer un nouveau nom, répercuté sur la carte',
       (tester) async {
-    final service = _FauxServiceProfil(cartePayee: true);
+    final service = _FauxServiceProfil(cartePhysiquePayee: true);
     await _pomperProfil(tester, service);
     await tester.enterText(
         find.byKey(const ValueKey('champNom')), 'Axel Nouveau');
@@ -268,7 +271,7 @@ void main() {
 
   testWidgets('enregistrer un groupe sanguin, envoyé au service',
       (tester) async {
-    final service = _FauxServiceProfil(cartePayee: true);
+    final service = _FauxServiceProfil(cartePhysiquePayee: true);
     await _pomperProfil(tester, service);
     await tester.scrollUntilVisible(
       find.text('Groupe sanguin'),
@@ -299,8 +302,7 @@ void main() {
       home: Scaffold(
         body: PageMonProfilNouvelle(
           service: service,
-          choisirPhoto: () async =>
-              (octets: <int>[1, 2, 3], mime: 'jpeg'),
+          choisirPhoto: () async => (octets: <int>[1, 2, 3], mime: 'jpeg'),
         ),
       ),
     ));
@@ -312,41 +314,50 @@ void main() {
     expect(find.text('Photo mise à jour.'), findsOneWidget);
   });
 
-  testWidgets('carte verrouillée : bouton créer', (tester) async {
+  testWidgets('carte numérique active, physique optionnelle', (tester) async {
     final service = _FauxServiceProfil();
-    var cree = false;
-    await _pomperCarte(tester, service, onCreerCarte: () => cree = true);
-    expect(find.text('Non payée'), findsNWidgets(3));
+    var paye = false;
+    await _pomperCarte(
+      tester,
+      service,
+      onPayerCartePhysique: () async {
+        paye = true;
+        return null;
+      },
+    );
+    expect(find.text('Carte numérique active'), findsNWidgets(2));
     expect(find.text('Axel Test'), findsOneWidget);
     expect(find.text('CP-AA-2526'), findsOneWidget);
-    expect(find.text('Créer ma carte • 1 000 FCFA'), findsOneWidget);
-    expect(find.text('Création en attente'), findsNothing);
-    await tester.ensureVisible(find.text('Créer ma carte • 1 000 FCFA'));
+    await tester
+        .ensureVisible(find.text('Payer la carte physique • 1 000 FCFA'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Créer ma carte • 1 000 FCFA'));
-    expect(cree, isTrue);
+    await tester.tap(find.text('Payer la carte physique • 1 000 FCFA'));
+    expect(paye, isTrue);
   });
 
-  testWidgets('carte en attente : bouton désactivé', (tester) async {
-    final service = _FauxServiceProfil(carteEnAttente: true);
+  testWidgets('paiement physique en attente, numérique active', (tester) async {
+    final service = _FauxServiceProfil(paiementCartePhysiqueEnAttente: true);
     await _pomperCarte(tester, service);
-    expect(find.text('Non payée'), findsNWidgets(3));
+    expect(find.text('Carte numérique active'), findsNWidgets(2));
     expect(find.text('Axel Test'), findsOneWidget);
-    expect(find.text('Création en attente'), findsOneWidget);
-    expect(find.text('Créer ma carte • 1 000 FCFA'), findsNothing);
+    await tester.ensureVisible(find.byKey(const ValueKey('blocCartePhysique')));
+    await tester.pumpAndSettle();
+    expect(find.text('Mes paiements'), findsOneWidget);
+    expect(find.text('Payer la carte physique • 1 000 FCFA'), findsNothing);
   });
 
   testWidgets('carte visible : seul le visuel, retournement au toucher',
       (tester) async {
-    final service = _FauxServiceProfil(cartePayee: true);
+    final service = _FauxServiceProfil(cartePhysiquePayee: true);
     await _pomperCarte(tester, service);
     expect(find.text('Axel Test'), findsOneWidget);
     expect(find.text('CP-AA-2526'), findsOneWidget);
     expect(find.text('...'), findsOneWidget);
     expect(find.text('Membre depuis 2025'), findsNothing);
-    expect(find.text('Créer ma carte • 1 000 FCFA'), findsNothing);
+    expect(find.text('Payer la carte physique • 1 000 FCFA'), findsNothing);
     expect(find.text('Enregistrer'), findsNothing);
-    await tester.tap(find.byType(CartePremium));
+    await tester.tapAt(
+        tester.getTopLeft(find.byType(CartePremium)) + const Offset(30, 30));
     await tester.pumpAndSettle();
     // Verso ISO ID-1, lot B 11 déc. 2026 : le nom reste au
     // pied du verso, une ligne, avec le matricule. Le recto
@@ -363,12 +374,10 @@ void main() {
     expect(find.text('Axel Test'), findsOneWidget);
   });
 
-  testWidgets('carte visible : établissement serveur gardé',
-      (tester) async {
+  testWidgets('carte visible : établissement serveur gardé', (tester) async {
     final service = _FauxServiceProfil(
-      cartePayee: true,
-      membre: Member('Axel Test', 'CP-AA-2526', 'Abidjan',
-          DateTime(2025, 3, 2),
+      cartePhysiquePayee: true,
+      membre: Member('Axel Test', 'CP-AA-2526', 'Abidjan', DateTime(2025, 3, 2),
           anneeAdhesion: 2025),
     );
     await _pomperCarte(tester, service);

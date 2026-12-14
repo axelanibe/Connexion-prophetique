@@ -245,7 +245,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: PagePresentationCarte(
         membre: _membre(),
-        etat: EtatCarte.validee,
+        etat: EtatCarte.active,
       ),
     ));
     await tester.pump();

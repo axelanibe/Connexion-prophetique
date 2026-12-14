@@ -29,10 +29,19 @@ class _FauxService implements ServiceProfil {
   Member? get membre => _membre;
 
   @override
-  bool get carteEnAttente => false;
+  bool get cartePhysiquePayee => false;
 
   @override
-  EtatCarte get etatCarte => EtatCarte.validee;
+  bool get paiementCartePhysiqueEnAttente => false;
+
+  @override
+  DemandeCartePhysique? get demandeCartePhysique => null;
+
+  @override
+  Future<bool> demanderCartePhysique() async => true;
+
+  @override
+  EtatCarte get etatCarte => EtatCarte.active;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

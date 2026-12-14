@@ -133,7 +133,7 @@ void main() {
     expect(find.byKey(const ValueKey('sujet-camp')), findsNothing);
     expect(find.byKey(const ValueKey('sujet-cotisations')), findsNothing);
     expect(find.textContaining('1 000 FCFA'), findsOneWidget);
-    expect(find.textContaining('Wave'), findsOneWidget);
+    expect(find.textContaining('carte physique'), findsOneWidget);
   });
 
   testWidgets('T5 : camp, badge automatique, dates à confirmer',
