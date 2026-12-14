@@ -4,8 +4,9 @@
 // cette adresse. La page ne montre que le nom, le matricule,
 // l'établissement et la photo du membre, jamais de donnée sensible,
 // téléphone, e-mail, date de naissance, groupe sanguin.
-// État réel de la carte : active (paiement carte confirmé), en attente
-// (paiement carte en attente), non créée (aucun paiement carte).
+// Modèle Apple : la carte numérique est active dès que le
+// membre existe, sans paiement ni validation. La carte
+// physique optionnelle ne change pas cette vérification.
 // Même forme que la vérification des attestations
 // (src/generer_attestation_pdf.js, pageVerificationAttestationHtml).
 
@@ -18,13 +19,10 @@ export function normaliserMatricule(valeur) {
   return REGEX_MATRICULE.test(m) ? m : null;
 }
 
-// État de la carte pour la page : l'absence du membre prime, puis le
-// paiement confirmé, puis le paiement en attente.
-export function etatCarte(membre, confirme, enAttente) {
-  if (!membre) return 'introuvable';
-  if (confirme) return 'active';
-  if (enAttente) return 'en_attente';
-  return 'non_creee';
+// État de la carte numérique : active pour tout membre,
+// introuvable seulement sans membre.
+export function etatCarte(membre) {
+  return membre ? 'active' : 'introuvable';
 }
 
 // Photo exploitable : même contrôle que la carte PDF
@@ -49,9 +47,7 @@ export function echapperHtmlVerify(valeur) {
 }
 
 const LIBELLES_VERIFICATION_CARTE = {
-  active: { titre: 'Carte active et vérifiée', couleur: '#1b7f3b' },
-  en_attente: { titre: 'Création en attente', couleur: '#b45309' },
-  non_creee: { titre: 'Carte non créée', couleur: '#555555' },
+  active: { titre: 'Carte numérique active et vérifiée', couleur: '#1b7f3b' },
   introuvable: { titre: 'Carte non trouvée', couleur: '#555555' },
 };
 
@@ -79,11 +75,7 @@ export function pageVerificationCarteHtml({ etat, membre }) {
     : '';
   const note = etat === 'introuvable'
     ? '<p>Vérifiez le matricule scanné, puis réessayez.</p>'
-    : etat === 'en_attente'
-      ? '<p>La carte sera vérifiable une fois validée par la structure.</p>'
-      : etat === 'non_creee'
-        ? '<p>Ce membre n’a pas encore de carte de membre.</p>'
-        : '';
+    : '';
   return `<!doctype html>
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
