@@ -1782,6 +1782,21 @@ class ApiClient {
     return null;
   }
 
+  /// Carte physique optionnelle, modèle Apple : lecture de
+  /// la dernière demande du membre. La carte numérique et
+  /// son QR ne passent pas par ici.
+  Future<Map<String, dynamic>> fetchDemandeCartePhysique() async {
+    final data = await _get('/moi/carte-physique');
+    if (data is Map<String, dynamic>) return data;
+    if (data is Map) return Map<String, dynamic>.from(data);
+    return <String, dynamic>{};
+  }
+
+  /// Crée la demande de retrait au siège, ou renvoie la
+  /// demande active existante. Aucun montant n'est envoyé.
+  Future<Map<String, dynamic>> createDemandeCartePhysique() =>
+      _post('/moi/carte-physique', {});
+
   /// Lot D : cache d'accueil, clé publique, membres,
   /// révocations, événements. Rôle accueil seulement, le
   /// serveur refuse les autres comptes.
@@ -4061,6 +4076,9 @@ class ApiClient {
     return _post('/paiements/cotisation', {'montant_fcfa': montantFcfa});
   }
 
+  /// Paiement de la carte physique optionnelle seulement.
+  /// Le serveur impose 1 000 FCFA. La carte numérique et
+  /// son QR restent gratuits et actifs sans ce paiement.
   Future<Map<String, dynamic>> createCarte(int montantFcfa) async {
     return _post('/paiements/carte', {'montant_fcfa': montantFcfa});
   }
@@ -6735,10 +6753,37 @@ class ApiClient {
         'total': total,
       });
 
-  /// Encaissement espèces de la carte de membre, 1 000 FCFA,
+  /// Encaissement espèces de la carte physique, 1 000 FCFA,
   /// lot scanner 29 nov. 2026.
   Future<Map<String, dynamic>> encaisserCarteEspeces(String matricule) =>
       _post('/admin/paiements/carte-especes', {'matricule': matricule});
+
+  /// Demandes de carte physique, périmètre structure côté
+  /// serveur. Sans statut, les demandes actives seulement.
+  Future<List<Map<String, dynamic>>> fetchAdminDemandesCartePhysique({
+    String? statut,
+  }) =>
+      _list(statut == null || statut.isEmpty
+          ? '/admin/cartes-physiques'
+          : '/admin/cartes-physiques?statut=$statut');
+
+  /// Validation structure d'une demande physique. Le passage
+  /// à prête exige un paiement confirmé, ou la confirmation
+  /// explicite du règlement au siège par la structure.
+  Future<Map<String, dynamic>> updateAdminDemandeCartePhysique(
+    String id, {
+    required String statut,
+    bool reglementSiege = false,
+  }) async {
+    final data = await _post('/admin/cartes-physiques/$id/statut', {
+      'statut': statut,
+      if (reglementSiege) 'reglement_siege': true,
+    });
+    final demande = data['demande'];
+    if (demande is Map<String, dynamic>) return demande;
+    if (demande is Map) return Map<String, dynamic>.from(demande);
+    return data;
+  }
 
   /// Facture PDF d'un paiement confirmé, côté structure (reçu
   /// de caisse), lot scanner 29 nov. 2026. Le serveur refuse

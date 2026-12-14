@@ -22,6 +22,7 @@ import '../app_models.dart' show Member;
 import 'activites_venir.dart' show AfficheActivite;
 import 'badge_camp.dart';
 import 'etat_vide.dart';
+import 'garde_ios_paiements.dart';
 import 'etats_ux.dart';
 import 'modeles_t9.dart';
 import 'page_accueil.dart' show ActiviteAVenir;
@@ -150,6 +151,9 @@ class _PageCampsState extends State<PageCamps> {
     int nombrePersonnesInitial = 1,
   }) async {
     if (_occupe) return;
+    // Garde iOS native : camp payant, aucune inscription
+    // qui crée une obligation. Camp gratuit inchangé.
+    if (gardeIosPaiementsActive && activite.tarifFcfa > 0) return;
     if (!api.isConnected) {
       _dire(tr('Connectez-vous comme membre pour vous inscrire.'));
       return;
@@ -181,6 +185,7 @@ class _PageCampsState extends State<PageCamps> {
     ActiviteAVenir activite,
     InscriptionBadge inscription,
   ) async {
+    if (gardeIosPaiementsActive) return;
     if (_occupe) return;
     if (!api.isConnected) {
       _dire(
@@ -262,6 +267,7 @@ class _PageCampsState extends State<PageCamps> {
     required int montant,
     required String moyen,
   }) async {
+    if (gardeIosPaiementsActive) return;
     final paye = await api.payerPaiement(reference, moyen);
     final url = (paye['url'] ?? '').toString();
     if (url.isNotEmpty) {
@@ -294,6 +300,7 @@ class _PageCampsState extends State<PageCamps> {
   /// cours de route laisse les demandes en attente, le
   /// prochain appel les reprend sans doublon.
   Future<void> _payerEcheancePlan(ActiviteAVenir activite) async {
+    if (gardeIosPaiementsActive) return;
     if (_occupe) return;
     if (!api.isConnected) {
       _dire(tr('Connectez-vous comme membre pour payer une échéance.'));
@@ -579,7 +586,7 @@ class _CarteCamp extends StatelessWidget {
               style: TextStyle(
                   color: CouleursTheme.encreSecondaire(context), fontSize: 14),
             ),
-            if (activite.tarifFcfa > 0) ...[
+            if (activite.tarifFcfa > 0 && !gardeIosPaiementsActive) ...[
               const SizedBox(height: 4),
               Text(
                 '${tr('Tarif')} : ${fcfa(activite.tarifFcfa)}',
@@ -591,6 +598,15 @@ class _CarteCamp extends StatelessWidget {
               ),
             ],
             const SizedBox(height: 12),
+            if (gardeIosPaiementsActive && activite.tarifFcfa > 0)
+              Text(
+                tr(texteAccesCompteIos),
+                style: TextStyle(
+                    color: CouleursTheme.encreSecondaire(context),
+                    fontSize: 13,
+                    height: 1.4),
+              )
+            else
             SizedBox(
               width: double.infinity,
               height: 52,
@@ -663,7 +679,7 @@ class _CarteRetraite extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: Colors.white, fontSize: 14),
             ),
-            if (activite.tarifFcfa > 0) ...[
+            if (activite.tarifFcfa > 0 && !gardeIosPaiementsActive) ...[
               const SizedBox(height: 4),
               Text(
                 '${tr('Tarif')} : ${fcfa(activite.tarifFcfa)}',
@@ -675,6 +691,15 @@ class _CarteRetraite extends StatelessWidget {
               ),
             ],
             const SizedBox(height: 12),
+            if (gardeIosPaiementsActive && activite.tarifFcfa > 0)
+              Text(
+                tr(texteAccesCompteIos),
+                style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    height: 1.4),
+              )
+            else
             SizedBox(
               width: double.infinity,
               height: 52,
@@ -888,6 +913,16 @@ class _DetailCampState extends State<_DetailCamp> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (gardeIosPaiementsActive)
+                  Text(
+                    tr(texteAccesCompteIos),
+                    style: TextStyle(
+                      color: CouleursTheme.encre(context),
+                      fontWeight: FontWeight.w700,
+                      height: 1.4,
+                    ),
+                  )
+                else ...[
                 Text(
                   '${tr('Total du plan')} : ${fcfa(_entier(plan, 'total_fcfa'))}',
                   style: TextStyle(
@@ -902,19 +937,22 @@ class _DetailCampState extends State<_DetailCamp> {
                   style:
                       TextStyle(color: CouleursTheme.encreSecondaire(context)),
                 ),
+                ],
                 for (final ligne in lignes) ...[
                   const SizedBox(height: 6),
                   Text(
                     '${(ligne['nom'] ?? '').toString()}'
                     '${ligne['est_soi'] == true ? ' (${tr('vous')})' : ''}'
-                    ' · ${tr('reste')} ${fcfa(_entier(ligne, 'reste'))}'
-                    '${ligne['attache'] == true || ligne['est_soi'] == true ? '' : ' · ${tr('don en attente de compte')}'}',
+                    '${gardeIosPaiementsActive ? '' : ' · ${tr('reste')} ${fcfa(_entier(ligne, 'reste'))}'}'
+                    '${ligne['attache'] == true || ligne['est_soi'] == true ? '' : gardeIosPaiementsActive ? ' · ${tr('en attente de compte')}' : ' · ${tr('don en attente de compte')}'}',
                     style: TextStyle(color: CouleursTheme.encre(context)),
                   ),
                 ],
                 const SizedBox(height: 8),
                 Text(
-                  tr('Chaque pass sera disponible après la validation complète. Une demande en attente n’est pas un paiement payé.'),
+                  tr(gardeIosPaiementsActive
+                      ? 'Chaque pass lié à votre compte reste reconnu ici.'
+                      : 'Chaque pass sera disponible après la validation complète. Une demande en attente n’est pas un paiement payé.'),
                   style:
                       TextStyle(color: CouleursTheme.encreSecondaire(context)),
                 ),
@@ -923,7 +961,7 @@ class _DetailCampState extends State<_DetailCamp> {
           ),
         ),
         const SizedBox(height: 12),
-        if (prochaine != null && montantProchaine > 0)
+        if (prochaine != null && montantProchaine > 0 && !gardeIosPaiementsActive)
           SizedBox(
             width: double.infinity,
             child: FilledButton(
@@ -950,7 +988,7 @@ class _DetailCampState extends State<_DetailCamp> {
               ),
             ),
           )
-        else
+        else if (!gardeIosPaiementsActive)
           Text(
             tr('Les six échéances sont validées.'),
             style: TextStyle(
@@ -1019,7 +1057,7 @@ class _DetailCampState extends State<_DetailCamp> {
             ),
           ),
         ],
-        if (a.tarifFcfa > 0) ...[
+        if (a.tarifFcfa > 0 && !gardeIosPaiementsActive) ...[
           const SizedBox(height: 12),
           Text(
             '${tr('Tarif')} : ${fcfa(a.tarifFcfa)}',
@@ -1050,6 +1088,8 @@ class _DetailCampState extends State<_DetailCamp> {
         ] else ...[
           if (!widget.charge)
             const EtatChargement(lignes: 2)
+          else if (!dejaInscrit && gardeIosPaiementsActive && a.tarifFcfa > 0)
+            const RappelAccesCompteIos()
           else if (!dejaInscrit)
             SizedBox(
               width: double.infinity,
@@ -1075,11 +1115,13 @@ class _DetailCampState extends State<_DetailCamp> {
               child: ListTile(
                 title: Text(tr('Inscription notée.')),
                 subtitle: Text(
-                  tr('Badge disponible après la validation complète du paiement.'),
+                  tr(gardeIosPaiementsActive
+                      ? texteAccesCompteIos
+                      : 'Badge disponible après la validation complète du paiement.'),
                 ),
               ),
             ),
-            if (_planCharge && _plan == null) ...[
+            if (_planCharge && _plan == null && !gardeIosPaiementsActive) ...[
               const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
@@ -1119,7 +1161,7 @@ class _DetailCampState extends State<_DetailCamp> {
             const SizedBox(height: 20),
             _sectionPlan(context),
           ],
-          if (a.evenementId.isNotEmpty && a.tarifFcfa > 0) ...[
+          if (a.evenementId.isNotEmpty && a.tarifFcfa > 0 && !gardeIosPaiementsActive) ...[
             const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,

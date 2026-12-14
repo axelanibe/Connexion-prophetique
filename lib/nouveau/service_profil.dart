@@ -1,7 +1,8 @@
 // Service de Mon profil et Ma carte, tranche T8, 26 nov. 2026.
-// Données par l'API existante, lectures seulement : GET /moi
-// pour le membre, GET /etablissements pour la liste,
-// GET /moi/paiements pour l'état de la carte. Enregistrer
+// Modèle Apple, 14 déc. 2026 : carte numérique et QR gratuits
+// et actifs immédiatement. GET /moi/carte-physique ne concerne
+// que la carte physique optionnelle, retrait au siège.
+// Enregistrer
 // n'appelle que les routes existantes, seulement pour les
 // champs modifiés : /moi/fonction, /moi/etablissement,
 // /moi/date-naissance, /moi/telephone, /moi/pays-residence,
@@ -33,13 +34,18 @@ abstract class ServiceProfil {
   String get groupeSanguin;
   String get pays;
   List<String> get etablissements;
-  bool get cartePayee;
-  bool get carteEnAttente;
+  /// Paiement de la carte physique confirmé. Sans effet sur
+  /// la carte numérique, toujours active.
+  bool get cartePhysiquePayee;
+  bool get paiementCartePhysiqueEnAttente;
+  DemandeCartePhysique? get demandeCartePhysique;
 
-  /// État de la carte, T15 : verrouillée sans paiement
-  /// confirmé, en attente de validation une fois payée,
-  /// validée quand l'adhésion est validée.
+  /// État de la carte numérique, toujours active.
   EtatCarte get etatCarte;
+
+  /// Demande de carte physique, retrait au siège. Idempotent
+  /// côté serveur quand une demande active existe déjà.
+  Future<bool> demanderCartePhysique();
   Future<EnregistrementProfil> enregistrer(ModifsProfil modifs);
   Future<bool> changerPhoto(PhotoChoisie photo);
   Future<bool> demanderChangementEmail(String email);
@@ -57,8 +63,9 @@ class ServiceProfilReel implements ServiceProfil {
   var _groupeSanguin = '';
   var _pays = '';
   var _etablissements = <String>[];
-  var _cartePayee = false;
-  var _carteEnAttente = false;
+  var _cartePhysiquePayee = false;
+  var _paiementCartePhysiqueEnAttente = false;
+  DemandeCartePhysique? _demandeCartePhysique;
   var _aEchoue = false;
 
   static List<String> _nomsEtablissements(
@@ -96,16 +103,39 @@ class ServiceProfilReel implements ServiceProfil {
   List<String> get etablissements => List.unmodifiable(_etablissements);
 
   @override
-  bool get cartePayee => _cartePayee;
+  bool get cartePhysiquePayee => _cartePhysiquePayee;
 
   @override
-  bool get carteEnAttente => _carteEnAttente;
+  bool get paiementCartePhysiqueEnAttente =>
+      _paiementCartePhysiqueEnAttente;
 
   @override
-  EtatCarte get etatCarte => etatCarteDepuis(
-        cartePayee: _cartePayee,
-        statutAdhesion: _membre?.statutAdhesion ?? '',
-      );
+  DemandeCartePhysique? get demandeCartePhysique => _demandeCartePhysique;
+
+  @override
+  EtatCarte get etatCarte => etatCarteDepuis();
+
+  void _lireCartePhysique(Map<String, dynamic> data) {
+    final brute = data['demande'];
+    _demandeCartePhysique = brute is Map
+        ? DemandeCartePhysique.depuisJson(
+            Map<String, dynamic>.from(brute),
+          )
+        : null;
+    final statutPaiement = (data['paiement_statut'] ?? '').toString();
+    _cartePhysiquePayee = statutPaiement == 'confirme';
+    _paiementCartePhysiqueEnAttente = statutPaiement == 'en_attente';
+  }
+
+  @override
+  Future<bool> demanderCartePhysique() async {
+    try {
+      _lireCartePhysique(await _api.createDemandeCartePhysique());
+      return _demandeCartePhysique?.existe ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
 
   @override
   Future<void> charger() async {
@@ -136,19 +166,10 @@ class ServiceProfilReel implements ServiceProfil {
     _etablissements =
         _nomsEtablissements(await cache.chargerEtablissements());
     try {
-      final paiements = await _api.fetchMyPayments();
-      var payee = false;
-      var attente = false;
-      for (final p in paiements) {
-        if ((p['type'] ?? '').toString() != 'carte') continue;
-        final statut = (p['statut'] ?? '').toString();
-        if (statut == 'confirme') payee = true;
-        if (statut != 'confirme' && statut != 'refuse') attente = true;
-      }
-      _cartePayee = payee;
-      _carteEnAttente = attente && !payee;
+      _lireCartePhysique(await _api.fetchDemandeCartePhysique());
     } catch (_) {
-      // Hors ligne : l'état connu de la carte est gardé.
+      // Hors ligne ou serveur ancien : la demande connue est
+      // gardée. La carte numérique reste active dans tous les cas.
     }
   }
 

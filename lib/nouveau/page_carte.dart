@@ -11,10 +11,11 @@
 // champ absent en points, jamais inventé. Visuel seul, le
 // toucher ne mène à aucune modification, Mon profil reste
 // atteint par la photo de l'en-tête ou l'entrée Mon profil
-// du tiroir. Trois états, lus dans GET /moi/paiements et
-// statut_adhesion : verrouillée, en attente de validation,
-// validée. Les onglets segmentés montrent l'état réel venu
-// du serveur, ils ne le changent pas.
+// du tiroir. Modèle Apple, 14 déc. 2026 : carte numérique
+// et QR gratuits, actifs immédiatement, sans masque. La
+// carte physique optionnelle suit une demande séparée,
+// En attente, Prête puis Retirée, retrait au siège. Son
+// paiement ne s'affiche que sur Android et le site web.
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -268,20 +269,10 @@ typedef _DonneesEtatCarte = ({
 });
 
 _DonneesEtatCarte _donneesPour(EtatCarte etat) {
-  return switch (etat) {
-    EtatCarte.verrouillee => (
-        pastilleEtat: tr('Non payée'),
-        pointEtat: PaletteNouvelle.or,
-      ),
-    EtatCarte.enAttente => (
-        pastilleEtat: tr('En attente'),
-        pointEtat: const Color(0xFFF59E0B),
-      ),
-    EtatCarte.validee => (
-        pastilleEtat: tr('Validée'),
-        pointEtat: const Color(0xFF10B981),
-      ),
-  };
+  return (
+    pastilleEtat: tr('Carte numérique active'),
+    pointEtat: const Color(0xFF10B981),
+  );
 }
 
 /// Données du bloc contextuel sous la carte, par état.
@@ -293,32 +284,15 @@ typedef _DonneesContexte = ({
 });
 
 _DonneesContexte _donneesContexte(EtatCarte etat, bool verso) {
-  return switch (etat) {
-    EtatCarte.verrouillee => (
-        icone: Icons.auto_awesome,
-        titre: tr('Accès membre officiel Connexion Prophétique'),
-        description:
-            tr('Activation unique à 1 000 FCFA • Badge numérique & QR'),
-        secondaire: verso ? tr('Voir le recto') : tr('Voir le verso'),
-      ),
-    EtatCarte.enAttente => (
-        icone: Icons.badge,
-        titre: tr('Dossier de carte en cours de validation'),
-        description: tr('Votre reçu 1 000 FCFA est pris en compte'),
-        secondaire: tr('Mes paiements'),
-      ),
-    EtatCarte.validee => (
-        icone: Icons.verified,
-        titre: tr('Avantages membre actifs'),
-        description:
-            tr('Identification rapide, événements & ressources exclusives'),
-        secondaire: null,
-      ),
-  };
+  return (
+    icone: Icons.verified,
+    titre: tr('Carte numérique gratuite et active'),
+    description: tr('Votre QR est disponible immédiatement.'),
+    secondaire: verso ? tr('Voir le recto') : tr('Voir le verso'),
+  );
 }
 
-/// Pastille d'état en haut de la page : point coloré et
-/// libellé, Non payée, En attente, Validée.
+/// Pastille d'état en haut de la page : carte numérique active.
 class PastilleEtatCarte extends StatelessWidget {
   const PastilleEtatCarte({super.key, required this.etat});
   final EtatCarte etat;
@@ -355,67 +329,6 @@ class PastilleEtatCarte extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Onglets segmentés Non payée, En attente, Validée.
-/// Ils montrent l'état réel venu du serveur, ils ne le
-/// changent pas : aucun toucher ne change l'état.
-class ControleSegmenteEtat extends StatelessWidget {
-  const ControleSegmenteEtat({super.key, required this.etat});
-  final EtatCarte etat;
-
-  @override
-  Widget build(BuildContext context) {
-    final labels = [tr('Non payée'), tr('En attente'), tr('Validée')];
-    final index = switch (etat) {
-      EtatCarte.verrouillee => 0,
-      EtatCarte.enAttente => 1,
-      EtatCarte.validee => 2,
-    };
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        // Lot 5, diagnostic 10 déc. 2026 : conteneur blanc codé
-        // en dur. Carte du thème, segment actif bleu nuit à
-        // texte blanc, gardé, lisible dans les deux modes.
-        color: CouleursTheme.carte(context),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.06),
-            blurRadius: 20,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          for (var i = 0; i < 3; i++)
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                decoration: BoxDecoration(
-                  color: i == index
-                      ? PaletteNouvelle.bleuNuit
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  labels[i],
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color:
-                        i == index ? Colors.white : CouleursTheme.doux(context),
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );
@@ -595,9 +508,8 @@ class _PastilleGroupeSanguin extends StatelessWidget {
   }
 }
 
-/// Pastille de cotisation en haut du recto, maquette ISO
-/// ID-1 : Cotisation à jour en vert quand la carte est
-/// validée, En attente en ambre, Non payée en ardoise.
+/// Pastille en haut du recto, maquette ISO ID-1 :
+/// carte numérique active, gratuite et immédiate.
 class _PastilleCotisation extends StatelessWidget {
   const _PastilleCotisation({required this.etat, required this.echelle});
   final EtatCarte etat;
@@ -605,23 +517,9 @@ class _PastilleCotisation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (libelle, couleur, fond) = switch (etat) {
-      EtatCarte.validee => (
-          tr('Cotisation à jour'),
-          const Color(0xFF34D399),
-          const Color(0xFF10B981).withValues(alpha: 0.15),
-        ),
-      EtatCarte.enAttente => (
-          tr('En attente'),
-          const Color(0xFFFBBF24),
-          const Color(0xFFF59E0B).withValues(alpha: 0.15),
-        ),
-      EtatCarte.verrouillee => (
-          tr('Non payée'),
-          const Color(0xFF94A3B8),
-          Colors.white.withValues(alpha: 0.08),
-        ),
-    };
+    final libelle = tr('Carte numérique active');
+    const couleur = Color(0xFF34D399);
+    final fond = const Color(0xFF10B981).withValues(alpha: 0.15);
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: 10 * echelle,
@@ -672,7 +570,7 @@ class CartePremium extends StatefulWidget {
     this.onTap,
     this.onOuvrirProfil,
     this.onCopierMatricule,
-    this.etat = EtatCarte.validee,
+    this.etat = EtatCarte.active,
   });
   final Member membre;
   final bool verso;
@@ -687,10 +585,7 @@ class CartePremium extends StatefulWidget {
   /// Copie du matricule au toucher, sans retourner la carte.
   final VoidCallback? onCopierMatricule;
 
-  /// État de la carte, pour la pastille de cotisation du
-  /// recto : validée montre Cotisation à jour, en attente
-  /// et verrouillée montrent leur état. Défaut validée,
-  /// pour les usages sans état connu.
+  /// État de la carte numérique, toujours active.
   final EtatCarte etat;
 
   @override
@@ -1625,6 +1520,171 @@ class BlocContexteCarte extends StatelessWidget {
   }
 }
 
+/// Carte physique optionnelle, retrait au siège.
+/// Android et site web : prix et paiement visibles.
+/// iOS : demande de retrait seule, aucun prix, aucun
+/// bouton de paiement.
+class BlocCartePhysique extends StatelessWidget {
+  const BlocCartePhysique({
+    super.key,
+    required this.demande,
+    required this.paiementVisible,
+    required this.paiementConfirme,
+    required this.paiementEnAttente,
+    required this.enCours,
+    required this.onDemander,
+    required this.onPayer,
+    required this.onVoirPaiements,
+  });
+
+  final DemandeCartePhysique? demande;
+  final bool paiementVisible;
+  final bool paiementConfirme;
+  final bool paiementEnAttente;
+  final bool enCours;
+  final VoidCallback? onDemander;
+  final VoidCallback? onPayer;
+  final VoidCallback? onVoirPaiements;
+
+  String get _statut {
+    return switch (demande?.statut ?? StatutCartePhysique.aucune) {
+      StatutCartePhysique.aucune => tr('Optionnelle'),
+      StatutCartePhysique.enAttente => tr('En attente'),
+      StatutCartePhysique.prete => tr('Prête'),
+      StatutCartePhysique.retiree => tr('Retirée'),
+    };
+  }
+
+  String get _description {
+    final statut = demande?.statut ?? StatutCartePhysique.aucune;
+    if (statut == StatutCartePhysique.prete) {
+      return tr('Votre carte physique est prête à retirer au siège.');
+    }
+    if (statut == StatutCartePhysique.retiree) {
+      return tr('Votre carte physique a été retirée au siège.');
+    }
+    if (statut == StatutCartePhysique.enAttente) {
+      if (paiementVisible && paiementEnAttente) {
+        return tr(
+            'Demande reçue. Paiement en attente de validation par la structure.');
+      }
+      if (paiementVisible && paiementConfirme) {
+        return tr(
+            'Demande reçue. La structure prépare votre carte pour le retrait au siège.');
+      }
+      return tr(
+          'Demande reçue. La structure prépare votre carte pour le retrait au siège.');
+    }
+    if (paiementVisible && paiementConfirme) {
+      return tr(
+          'Paiement confirmé. Demandez le retrait de votre carte physique au siège.');
+    }
+    if (paiementVisible && paiementEnAttente) {
+      return tr('Paiement en attente de validation par la structure.');
+    }
+    return paiementVisible
+        ? tr('Carte physique optionnelle, retrait au siège : 1 000 FCFA.')
+        : tr('Carte physique optionnelle, demande de retrait au siège.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final statut = demande?.statut ?? StatutCartePhysique.aucune;
+    final peutDemander = statut == StatutCartePhysique.aucune ||
+        statut == StatutCartePhysique.retiree;
+    final peutPayer = paiementVisible &&
+        !paiementConfirme &&
+        !paiementEnAttente &&
+        statut != StatutCartePhysique.prete;
+    return Container(
+      key: const ValueKey('blocCartePhysique'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: CouleursTheme.carte(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.06),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: PaletteNouvelle.or.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.badge_outlined,
+                  color: PaletteNouvelle.or,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  tr('Carte physique'),
+                  style: TextStyle(
+                    color: CouleursTheme.encre(context),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              Chip(
+                label: Text(_statut),
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            _description,
+            style: TextStyle(
+              color: CouleursTheme.doux(context),
+              fontSize: 12,
+            ),
+          ),
+          if (peutDemander ||
+              peutPayer ||
+              (paiementVisible && paiementEnAttente)) ...[
+            const SizedBox(height: 12),
+            if (peutDemander)
+              FilledButton.icon(
+                key: const ValueKey('demanderCartePhysique'),
+                onPressed: enCours ? null : onDemander,
+                icon: const Icon(Icons.storefront_outlined, size: 18),
+                label: Text(
+                  paiementVisible
+                      ? tr('Demander ma carte physique')
+                      : tr('Demander le retrait au siège'),
+                ),
+              ),
+            if (peutDemander && peutPayer) const SizedBox(height: 8),
+            if (peutPayer)
+              OutlinedButton.icon(
+                key: const ValueKey('payerCartePhysique'),
+                onPressed: enCours ? null : onPayer,
+                icon: const Icon(Icons.credit_card, size: 18),
+                label: Text(tr('Payer la carte physique • 1 000 FCFA')),
+              ),
+            if (paiementVisible && paiementEnAttente)
+              OutlinedButton.icon(
+                onPressed: enCours ? null : onVoirPaiements,
+                icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                label: Text(tr('Mes paiements')),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 /// Bouton principal doré, dégradé or comme dans le fichier
 /// d'Axel.
 class _BoutonOr extends StatelessWidget {
@@ -1795,18 +1855,24 @@ class PageCarteNouvelle extends StatefulWidget {
   const PageCarteNouvelle({
     super.key,
     this.service,
-    this.onCreerCarte,
+    this.onPayerCartePhysique,
     this.onVoirPaiements,
     this.onOuvrirProfil,
+    this.paiementPhysiqueVisible,
   });
   final ServiceProfil? service;
 
-  /// Paiement Wave de 1 000 FCFA, branché à la bascule T11,
-  /// par la feuille de paiement.
-  final VoidCallback? onCreerCarte;
+  /// Paiement de la carte physique optionnelle, Android et
+  /// site web seulement. Renvoie la référence créée, ou null
+  /// si le membre annule avant la création.
+  final Future<String?> Function()? onPayerCartePhysique;
 
-  /// Mes paiements, depuis le bloc contextuel en attente.
+  /// Mes paiements, depuis le bloc physique en attente.
   final VoidCallback? onVoirPaiements;
+
+  /// Injection pour les tests. Null : règle plateforme,
+  /// Android et site web seulement, jamais iOS.
+  final bool? paiementPhysiqueVisible;
 
   /// Mon profil, pour compléter le groupe sanguin depuis
   /// la pastille Non renseigné du verso, maquette du
@@ -1821,6 +1887,10 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
   late final ServiceProfil _service;
   var _charge = false;
   var _verso = false;
+  var _physiqueEnCours = false;
+
+  bool get _paiementPhysiqueVisible =>
+      widget.paiementPhysiqueVisible ?? paiementCartePhysiqueVisible();
 
   @override
   void initState() {
@@ -1835,6 +1905,43 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
   }
 
   void _basculerVerso() => setState(() => _verso = !_verso);
+
+  void _dire(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  Future<void> _demanderCartePhysique() async {
+    if (_physiqueEnCours) return;
+    setState(() => _physiqueEnCours = true);
+    final ok = await _service.demanderCartePhysique();
+    if (!mounted) return;
+    setState(() => _physiqueEnCours = false);
+    _dire(ok
+        ? tr('Demande de carte physique reçue. Retrait au siège.')
+        : tr('Demande impossible pour le moment. Réessaie plus tard.'));
+  }
+
+  Future<void> _payerCartePhysique() async {
+    final payer = widget.onPayerCartePhysique;
+    if (payer == null || _physiqueEnCours || !_paiementPhysiqueVisible) {
+      return;
+    }
+    setState(() => _physiqueEnCours = true);
+    final reference = await payer();
+    if (!mounted) return;
+    if (reference != null && reference.isNotEmpty) {
+      // La demande rattache le paiement côté serveur. Si elle
+      // existe déjà, le même appel la renvoie avec le paiement.
+      await _service.demanderCartePhysique();
+    } else {
+      await _service.charger();
+    }
+    if (!mounted) return;
+    setState(() => _physiqueEnCours = false);
+  }
 
   void _partagerIdentifiant(String matricule) {
     _copierIdentifiant(matricule);
@@ -1925,11 +2032,12 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
         tr('Partager'),
         () => _exporter(m, etat, 'partage')
       ),
-      (
-        Icons.receipt_long_outlined,
-        tr('Reçus et historique'),
-        widget.onVoirPaiements
-      ),
+      if (_paiementPhysiqueVisible)
+        (
+          Icons.receipt_long_outlined,
+          tr('Reçus et historique'),
+          widget.onVoirPaiements
+        ),
       if (!grandEcran)
         (Icons.account_balance_wallet_outlined, tr('Wallet'), null),
     ];
@@ -2040,32 +2148,11 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
   }
 
   Widget _boutonPrincipal(EtatCarte etat, Member m) {
-    return switch (etat) {
-      EtatCarte.verrouillee => _service.carteEnAttente
-          ? Text(
-              tr('Création en attente'),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: CouleursTheme.doux(context),
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            )
-          : _BoutonOr(
-              label: tr('Créer ma carte • 1 000 FCFA'),
-              icone: Icons.credit_card,
-              onPressed: widget.onCreerCarte,
-            ),
-      EtatCarte.enAttente => OutlinedButton(
-          onPressed: null,
-          child: Text(tr('Création en attente')),
-        ),
-      EtatCarte.validee => _BoutonOr(
-          label: tr('Partager mon identifiant membre'),
-          icone: Icons.share,
-          onPressed: () => _partagerIdentifiant(m.matricule),
-        ),
-    };
+    return _BoutonOr(
+      label: tr('Partager mon identifiant membre'),
+      icone: Icons.share,
+      onPressed: () => _partagerIdentifiant(m.matricule),
+    );
   }
 
   @override
@@ -2115,22 +2202,13 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
-              ControleSegmenteEtat(etat: etat),
               const SizedBox(height: 20),
-              if (etat == EtatCarte.enAttente) ...[
-                _banniere(
-                  tr('Carte provisoire, en attente de validation par la structure.'),
-                  Icons.hourglass_top,
-                ),
-                const SizedBox(height: 12),
-              ],
               if (rappelExpirationCarte(m)) ...[
                 _banniere(
                   joursAvantExpirationCarte(m) < 0
                       ? tr(
-                          'Carte expirée. Renouvelez en un geste. Aucun blocage pour cotisation impayée.')
-                      : '${tr('Expiration proche')} : ${_moisAnnee(m.validUntil)}. ${tr('Renouvelez en un geste. Aucun blocage pour cotisation impayée.')}',
+                          'Carte expirée. Contactez la structure. Aucun blocage pour cotisation impayée.')
+                      : '${tr('Expiration proche')} : ${_moisAnnee(m.validUntil)}. ${tr('Aucun blocage pour cotisation impayée.')}',
                   Icons.event_busy_outlined,
                 ),
                 const SizedBox(height: 12),
@@ -2161,23 +2239,21 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
               BlocContexteCarte(
                 etat: etat,
                 verso: _verso,
-                onSecondaire: switch (etat) {
-                  EtatCarte.verrouillee => _basculerVerso,
-                  EtatCarte.enAttente => widget.onVoirPaiements,
-                  EtatCarte.validee => null,
-                },
+                onSecondaire: _basculerVerso,
+              ),
+              const SizedBox(height: 12),
+              BlocCartePhysique(
+                demande: _service.demandeCartePhysique,
+                paiementVisible: _paiementPhysiqueVisible,
+                paiementConfirme: _service.cartePhysiquePayee,
+                paiementEnAttente: _service.paiementCartePhysiqueEnAttente,
+                enCours: _physiqueEnCours,
+                onDemander: _demanderCartePhysique,
+                onPayer: _payerCartePhysique,
+                onVoirPaiements: widget.onVoirPaiements,
               ),
               const SizedBox(height: 16),
               _boutonPrincipal(etat, m),
-              if (rappelExpirationCarte(m) &&
-                  etat != EtatCarte.verrouillee) ...[
-                const SizedBox(height: 10),
-                _BoutonOr(
-                  label: tr('Renouveler ma carte'),
-                  icone: Icons.autorenew,
-                  onPressed: widget.onCreerCarte,
-                ),
-              ],
               const SizedBox(height: 14),
               _actionsCarte(m, etat, grandEcran: grandEcran),
               const SizedBox(height: 8),

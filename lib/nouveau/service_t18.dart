@@ -39,6 +39,15 @@ abstract class ServiceT18 {
     String? moyen,
   });
 
+  /// Demandes de carte physique actives, En attente et Prête.
+  List<DemandeCartePhysique> get demandesCartePhysique;
+  Future<void> chargerDemandesCartePhysique();
+  Future<bool> changerStatutCartePhysique(
+    String id,
+    StatutCartePhysique statut, {
+    bool reglementSiege = false,
+  });
+
   /// Refus d'un paiement en attente, avec motif, lot scanner
   /// 29 nov. 2026. La route existe, elle n'était branchée nulle part.
   Future<bool> refuserPaiement(String id, {String? motif});
@@ -65,7 +74,7 @@ abstract class ServiceT18 {
     required bool total,
   });
 
-  /// Encaissement espèces de la carte de membre, 1 000 FCFA,
+  /// Encaissement espèces de la carte physique, 1 000 FCFA,
   /// lot scanner 29 nov. 2026.
   Future<Map<String, dynamic>?> encaisserCarteEspeces(String matricule);
 
@@ -671,6 +680,41 @@ class ServiceT18Reel implements ServiceT18 {
         waveTransactionId: waveTransactionId,
         moyen: moyen,
       );
+      await chargerPaiementsEnAttente();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  List<DemandeCartePhysique> demandesCartePhysique = const [];
+
+  @override
+  Future<void> chargerDemandesCartePhysique() async {
+    try {
+      final lignes = await _api.fetchAdminDemandesCartePhysique();
+      demandesCartePhysique = [
+        for (final l in lignes) DemandeCartePhysique.depuisJson(l),
+      ];
+    } catch (_) {
+      demandesCartePhysique = const [];
+    }
+  }
+
+  @override
+  Future<bool> changerStatutCartePhysique(
+    String id,
+    StatutCartePhysique statut, {
+    bool reglementSiege = false,
+  }) async {
+    try {
+      await _api.updateAdminDemandeCartePhysique(
+        id,
+        statut: statutCartePhysiqueVersServeur(statut),
+        reglementSiege: reglementSiege,
+      );
+      await chargerDemandesCartePhysique();
       await chargerPaiementsEnAttente();
       return true;
     } catch (_) {

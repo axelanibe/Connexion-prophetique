@@ -103,6 +103,30 @@ class FauxServiceT18 implements ServiceT18 {
       true;
 
   @override
+  @override
+  List<DemandeCartePhysique> demandesCartePhysique = const [
+    DemandeCartePhysique(
+      id: 'demande-test',
+      statut: StatutCartePhysique.enAttente,
+      paiementStatut: 'confirme',
+      nomMembre: 'Jean Test',
+      matricule: 'CP-JT-0001',
+      etablissement: 'Abidjan',
+    ),
+  ];
+
+  @override
+  Future<void> chargerDemandesCartePhysique() async {}
+
+  @override
+  Future<bool> changerStatutCartePhysique(
+    String id,
+    StatutCartePhysique statut, {
+    bool reglementSiege = false,
+  }) async =>
+      true;
+
+  @override
   Future<bool> refuserPaiement(String id, {String? motif}) async => true;
 
   @override
@@ -394,15 +418,13 @@ class FauxServiceT18 implements ServiceT18 {
   Future<List<int>?> telechargerDocumentPdf(String id) async => [1, 2, 3];
 
   @override
-  Future<List<int>?> telechargerDocumentFichier(String id) async =>
-      [1, 2, 3];
+  Future<List<int>?> telechargerDocumentFichier(String id) async => [1, 2, 3];
 
   @override
   Future<List<int>?> telechargerDocumentAnnexe(String id) async => [1, 2, 3];
 
   @override
-  Future<String?> televerserAnnexe(
-          List<int> octets, String nomFichier) async =>
+  Future<String?> televerserAnnexe(List<int> octets, String nomFichier) async =>
       'fichier-test';
 
   @override
@@ -1516,8 +1538,8 @@ void main() {
       expect(
           find.text('Aucune activité pour cet établissement.'), findsNothing);
       expect(find.text("Aucun enseignement aujourd'hui."), findsNothing);
-      expect(find.text('Aucun responsable pour cet établissement.'),
-          findsNothing);
+      expect(
+          find.text('Aucun responsable pour cet établissement.'), findsNothing);
       expect(find.text('Aucune attestation.'), findsNothing);
     });
   });
@@ -1937,9 +1959,7 @@ void main() {
       // et en puce de filtre, le titre de cellule est en 12 px.
       expect(
         find.byWidgetPredicate((w) =>
-            w is Text &&
-            w.data == 'ENSEIGNEMENT' &&
-            w.style?.fontSize == 12),
+            w is Text && w.data == 'ENSEIGNEMENT' && w.style?.fontSize == 12),
         findsOneWidget,
       );
       expect(find.text('Appliquer le modèle'), findsOneWidget);
@@ -2099,8 +2119,7 @@ void main() {
       expect(find.text('2 séances'), findsOneWidget);
     });
 
-    testWidgets('bascule auto : Jour par défaut sous 700 px',
-        (tester) async {
+    testWidgets('bascule auto : Jour par défaut sous 700 px', (tester) async {
       await telephone(tester);
       await tester.pumpWidget(
         const MaterialApp(
@@ -2139,8 +2158,7 @@ void main() {
       expect(find.text('SAMEDI'), findsNothing);
     });
 
-    testWidgets('bascule auto : Semaine par défaut dès 700 px',
-        (tester) async {
+    testWidgets('bascule auto : Semaine par défaut dès 700 px', (tester) async {
       await bureau(tester);
       await tester.pumpWidget(
         const MaterialApp(
@@ -2208,12 +2226,15 @@ void main() {
       }
 
       await pomper(1024);
-      expect(tester.getRect(find.text('HORAIRES')).left, greaterThanOrEqualTo(0));
-      expect(tester.getRect(find.text('SAMEDI')).right, lessThanOrEqualTo(1024));
+      expect(
+          tester.getRect(find.text('HORAIRES')).left, greaterThanOrEqualTo(0));
+      expect(
+          tester.getRect(find.text('SAMEDI')).right, lessThanOrEqualTo(1024));
       expect(find.text('05H00-05H30'), findsOneWidget);
       expect(find.text('ENSEIGNEMENT 1'), findsOneWidget);
       await pomper(960);
-      expect(tester.getRect(find.text('HORAIRES')).left, greaterThanOrEqualTo(0));
+      expect(
+          tester.getRect(find.text('HORAIRES')).left, greaterThanOrEqualTo(0));
       expect(tester.getRect(find.text('SAMEDI')).right, lessThanOrEqualTo(960));
     });
 
@@ -2255,8 +2276,7 @@ void main() {
       expect(find.text('SAMEDI'), findsNothing);
     });
 
-    testWidgets('intervenants : ajout, assignation et filtre',
-        (tester) async {
+    testWidgets('intervenants : ajout, assignation et filtre', (tester) async {
       await telephone(tester);
       final service = FauxServiceT18();
       await tester.pumpWidget(
@@ -2295,8 +2315,7 @@ void main() {
       );
       await tester.enterText(
         find.byWidgetPredicate(
-          (w) =>
-              w is TextField && w.decoration?.labelText == 'Nom complet *',
+          (w) => w is TextField && w.decoration?.labelText == 'Nom complet *',
         ),
         'Pasteur Jean Test',
       );
@@ -2637,5 +2656,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Modifier le camp'), findsNothing);
     });
+  });
+
+  testWidgets('validation carte physique, En attente vers Prête',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: PageFileValidation(service: FauxServiceT18())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Cartes physiques'), findsOneWidget);
+    expect(find.textContaining('Jean Test'), findsOneWidget);
+    expect(find.textContaining('En attente'), findsOneWidget);
+    expect(find.text('Marquer prête'), findsOneWidget);
   });
 }

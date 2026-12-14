@@ -1,12 +1,11 @@
-// Tests de la tranche T15, carte verrouillée, 26 nov. 2026.
-// Le membre ci-dessous est un membre de test, jamais un vrai
-// membre : matricule CP-AA-2526, sans établissement.
-// Trois états : verrouillée sans paiement
-// confirmé, en attente de validation une fois payée, validée
-// quand l'adhésion est validée. Le paiement Wave de T11
-// n'est pas reconstruit, seul le bouton l'ouvre.
+// Tests modèle Apple, carte, 14 déc. 2026.
+// Carte numérique et QR gratuits, actifs immédiatement,
+// sans masque. Carte physique optionnelle, retrait au
+// siège, statuts En attente, Prête, Retirée. Paiement
+// physique visible sur Android et site web seulement.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import 'package:connexion_prophetique/app_models.dart';
 import 'package:connexion_prophetique/nouveau/destinations.dart';
@@ -18,18 +17,19 @@ import 'package:connexion_prophetique/nouveau/tiroir.dart';
 
 class _FauxServiceCarte implements ServiceProfil {
   _FauxServiceCarte({
-    this.cartePayee = false,
-    this.carteEnAttente = false,
-    String statutAdhesion = 'en_attente',
+    this.demandeCartePhysique,
+    this.cartePhysiquePayee = false,
   }) : _membre = Member(
           'Axel Test',
           'CP-AA-2526',
-          '',
-          DateTime(2025, 3, 2),
-          anneeAdhesion: 2025,
-          statutAdhesion: statutAdhesion,
+          'Abidjan',
+          DateTime(2026, 1, 10),
+          anneeAdhesion: 2026,
+          statutAdhesion: 'en_attente',
         );
+
   final Member _membre;
+  var demandes = 0;
 
   @override
   Future<void> charger() async {}
@@ -53,19 +53,29 @@ class _FauxServiceCarte implements ServiceProfil {
   String get pays => 'Côte d’Ivoire';
 
   @override
-  List<String> get etablissements => const ['Bureau national'];
+  List<String> get etablissements => const ['Abidjan'];
 
   @override
-  final bool cartePayee;
+  final bool cartePhysiquePayee;
 
   @override
-  final bool carteEnAttente;
+  final bool paiementCartePhysiqueEnAttente = false;
 
   @override
-  EtatCarte get etatCarte => etatCarteDepuis(
-        cartePayee: cartePayee,
-        statutAdhesion: _membre.statutAdhesion,
-      );
+  DemandeCartePhysique? demandeCartePhysique;
+
+  @override
+  EtatCarte get etatCarte => etatCarteDepuis();
+
+  @override
+  Future<bool> demanderCartePhysique() async {
+    demandes++;
+    demandeCartePhysique = const DemandeCartePhysique(
+      id: 'demande-test',
+      statut: StatutCartePhysique.enAttente,
+    );
+    return true;
+  }
 
   @override
   Future<EnregistrementProfil> enregistrer(ModifsProfil modifs) async =>
@@ -85,211 +95,150 @@ class _FauxServiceCarte implements ServiceProfil {
 Future<void> _pomperCarte(
   WidgetTester tester,
   _FauxServiceCarte service, {
-  VoidCallback? onCreerCarte,
-  VoidCallback? onVoirPaiements,
+  required bool paiementVisible,
+  Future<String?> Function()? onPayer,
 }) async {
   await tester.pumpWidget(MaterialApp(
     home: Scaffold(
       body: PageCarteNouvelle(
         service: service,
-        onCreerCarte: onCreerCarte,
-        onVoirPaiements: onVoirPaiements,
+        paiementPhysiqueVisible: paiementVisible,
+        onPayerCartePhysique: onPayer,
       ),
     ),
   ));
   await tester.pump();
   await tester.pump();
-}
-
-Future<DestinationNouvelle?> _ouvrirTiroir(
-  WidgetTester tester,
-  EtatCarte? etat,
-) async {
-  DestinationNouvelle? navigue;
-  final membre = Member('Axel Test', 'CP-AA-2526', '', DateTime(2025, 3, 2),
-      anneeAdhesion: 2025);
-  await tester.pumpWidget(MaterialApp(
-    home: Scaffold(
-      drawer: TiroirNouveau(
-        membre: membre,
-        onNaviguer: (d) => navigue = d,
-        etatCarte: etat,
-      ),
-      body: const Text('corps'),
-    ),
-  ));
-  await tester.pump();
-  tester.state<ScaffoldState>(find.byType(Scaffold)).openDrawer();
-  await tester.pumpAndSettle();
-  return navigue;
 }
 
 void main() {
-  test('dérivation : sans paiement, verrouillée quoi qu’il arrive', () {
-    expect(
-        etatCarteDepuis(cartePayee: false, statutAdhesion: 'validee'),
-        EtatCarte.verrouillee);
-    expect(
-        etatCarteDepuis(cartePayee: false, statutAdhesion: 'en_attente'),
-        EtatCarte.verrouillee);
+  test('carte numérique toujours active', () {
+    expect(etatCarteDepuis(), EtatCarte.active);
   });
 
-  test('dérivation : payée et validée, validée', () {
+  test('paiement physique Android et web seulement', () {
     expect(
-        etatCarteDepuis(cartePayee: true, statutAdhesion: 'validee'),
-        EtatCarte.validee);
+      paiementCartePhysiqueVisible(
+        surWeb: false,
+        plateforme: TargetPlatform.android,
+      ),
+      isTrue,
+    );
+    expect(
+      paiementCartePhysiqueVisible(
+        surWeb: true,
+        plateforme: TargetPlatform.iOS,
+      ),
+      isTrue,
+    );
+    expect(
+      paiementCartePhysiqueVisible(
+        surWeb: false,
+        plateforme: TargetPlatform.iOS,
+      ),
+      isFalse,
+    );
   });
 
-  test('dérivation : payée sans validation, en attente', () {
-    expect(
-        etatCarteDepuis(cartePayee: true, statutAdhesion: 'en_attente'),
-        EtatCarte.enAttente);
-    expect(
-        etatCarteDepuis(cartePayee: true, statutAdhesion: 'suspendue'),
-        EtatCarte.enAttente);
-    expect(etatCarteDepuis(cartePayee: true, statutAdhesion: ''),
-        EtatCarte.enAttente);
+  testWidgets('Android sans paiement, numérique active et physique payante',
+      (tester) async {
+    var paiements = 0;
+    await _pomperCarte(
+      tester,
+      _FauxServiceCarte(),
+      paiementVisible: true,
+      onPayer: () async {
+        paiements++;
+        return null;
+      },
+    );
+    expect(find.text('Carte numérique active'), findsNWidgets(2));
+    expect(find.text('Carte numérique gratuite et active'), findsOneWidget);
+    expect(find.byType(QrImageView), findsOneWidget);
+    expect(find.text('Non payée'), findsNothing);
+    expect(find.text('Carte verrouillée'), findsNothing);
+    await tester.ensureVisible(find.byKey(const ValueKey('blocCartePhysique')));
+    await tester.pumpAndSettle();
+    expect(find.text('Carte physique'), findsOneWidget);
+    expect(find.textContaining('1 000 FCFA'), findsWidgets);
+    expect(find.text('Demander ma carte physique'), findsOneWidget);
+    expect(find.text('Payer la carte physique • 1 000 FCFA'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('payerCartePhysique')));
+    await tester.pumpAndSettle();
+    expect(paiements, 1);
   });
 
-  testWidgets('page verrouillée : matricule entier, retournement',
+  testWidgets('iOS sans prix ni paiement, demande de retrait possible',
       (tester) async {
     final service = _FauxServiceCarte();
-    var cree = false;
-    await _pomperCarte(tester, service,
-        onCreerCarte: () => cree = true);
-    expect(find.text('Ma carte'), findsOneWidget);
-    expect(find.text('Non payée'), findsNWidgets(3));
-    expect(find.text('Axel Test'), findsOneWidget);
-    expect(find.text('CP-AA-2526'), findsOneWidget);
-    expect(find.text('CP-AA-252...'), findsNothing);
-    expect(find.text('Carte officielle de membre'), findsOneWidget);
-    // Lot B, 11 déc. 2026 : nom premier, matricule second.
-    expect(find.text('1. NOM COMPLET'), findsOneWidget);
-    expect(find.text('2. N° MEMBRE'), findsOneWidget);
-    expect(find.text('Créer ma carte • 1 000 FCFA'), findsOneWidget);
-    expect(find.text('En attente de validation'), findsNothing);
-    expect(find.text('Touchez la carte pour voir le verso'),
-        findsOneWidget);
-    expect(find.text('Voir le verso'), findsOneWidget);
-    await tester.ensureVisible(find.text('Créer ma carte • 1 000 FCFA'));
+    await _pomperCarte(tester, service, paiementVisible: false);
+    expect(find.text('Carte numérique active'), findsNWidgets(2));
+    expect(find.byType(QrImageView), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('blocCartePhysique')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Créer ma carte • 1 000 FCFA'));
-    expect(cree, isTrue);
-    // Même règle que la page payée : remonter vers la carte,
-    // hors écran après le défilement vers le bouton créer.
-    await tester.ensureVisible(find.byType(CartePremium));
+    expect(find.textContaining('1 000'), findsNothing);
+    expect(find.textContaining('Payer'), findsNothing);
+    expect(find.text('Demander le retrait au siège'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('demanderCartePhysique')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(CartePremium));
-    await tester.pumpAndSettle();
-    // Verso ISO ID-1, lot B 11 déc. 2026 : nom au pied du
-    // verso, une ligne, recto disparu, pas de contact, six
-    // cellules, Création, Expiration, Durée, Accès, Groupe
-    // sanguin, Membre depuis.
-    expect(find.byKey(const ValueKey('versoCarte')), findsOneWidget);
-    expect(find.byKey(const ValueKey('rectoCarte')), findsNothing);
-    expect(find.text('Axel Test'), findsOneWidget);
-    expect(find.text('CONTACT'), findsNothing);
-    expect(find.text('GROUPE SANGUIN'), findsOneWidget);
-    expect(find.text('MEMBRE DEPUIS'), findsOneWidget);
-    expect(find.text('Touchez la carte pour voir le recto'),
-        findsOneWidget);
-    expect(find.text('Voir le recto'), findsOneWidget);
-    await tester.tap(find.byType(CartePremium));
-    await tester.pumpAndSettle();
-    expect(find.text('Axel Test'), findsOneWidget);
+    expect(service.demandes, 1);
+    expect(find.text('En attente'), findsOneWidget);
   });
 
-  testWidgets('page verrouillée en cours : bouton création en attente',
-      (tester) async {
-    final service = _FauxServiceCarte(carteEnAttente: true);
-    await _pomperCarte(tester, service);
-    expect(find.text('Non payée'), findsNWidgets(3));
-    expect(find.text('Axel Test'), findsOneWidget);
-    expect(find.text('Création en attente'), findsOneWidget);
-    expect(find.text('Créer ma carte • 1 000 FCFA'), findsNothing);
+  testWidgets('statut physique Prête', (tester) async {
+    await _pomperCarte(
+      tester,
+      _FauxServiceCarte(
+        demandeCartePhysique: const DemandeCartePhysique(
+          statut: StatutCartePhysique.prete,
+          paiementStatut: 'confirme',
+        ),
+        cartePhysiquePayee: true,
+      ),
+      paiementVisible: false,
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('blocCartePhysique')));
+    await tester.pumpAndSettle();
+    expect(find.text('Prête'), findsOneWidget);
+    expect(
+      find.text('Votre carte physique est prête à retirer au siège.'),
+      findsOneWidget,
+    );
+
   });
 
-  testWidgets('page payée : matricule complet, bouton en attente',
-      (tester) async {
-    final service = _FauxServiceCarte(cartePayee: true);
-    var paiements = false;
-    await _pomperCarte(tester, service,
-        onVoirPaiements: () => paiements = true);
-    expect(find.text('En attente'), findsNWidgets(3));
-    expect(find.text('Axel Test'), findsOneWidget);
-    expect(find.text('CP-AA-2526'), findsOneWidget);
-    expect(find.text('CP-AA-252...'), findsNothing);
-    expect(find.text('Création en attente'), findsOneWidget);
-    expect(find.text('Créer ma carte • 1 000 FCFA'), findsNothing);
-    expect(find.text('Dossier de carte en cours de validation'),
-        findsOneWidget);
-    expect(find.text('Mes paiements'), findsOneWidget);
-    await tester.ensureVisible(find.text('Mes paiements'));
+  testWidgets('statut physique Retirée', (tester) async {
+    await _pomperCarte(
+      tester,
+      _FauxServiceCarte(
+        demandeCartePhysique: const DemandeCartePhysique(
+          statut: StatutCartePhysique.retiree,
+          paiementStatut: 'confirme',
+        ),
+      ),
+      paiementVisible: false,
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('blocCartePhysique')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Mes paiements'));
-    expect(paiements, isTrue);
-    // La grille d'actions du lot B allonge la page. Après le
-    // défilement vers Mes paiements, la carte est hors écran.
-    // Le test remonte comme l'utilisateur avant de toucher.
-    await tester.ensureVisible(find.byType(CartePremium));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(CartePremium));
-    await tester.pumpAndSettle();
-    // Verso ISO ID-1, lot B 11 déc. 2026 : nom au pied du
-    // verso, recto disparu, pas de contact, six cellules.
-    expect(find.byKey(const ValueKey('versoCarte')), findsOneWidget);
-    expect(find.byKey(const ValueKey('rectoCarte')), findsNothing);
-    expect(find.text('Axel Test'), findsOneWidget);
-    expect(find.text('CONTACT'), findsNothing);
+    expect(find.text('Retirée'), findsOneWidget);
+    expect(find.text('Demander le retrait au siège'), findsOneWidget);
   });
 
-  testWidgets('page validée : toucher de la carte retourne le verso',
-      (tester) async {
-    final service = _FauxServiceCarte(
-        cartePayee: true, statutAdhesion: 'validee');
-    await _pomperCarte(tester, service);
-    expect(find.text('Validée'), findsNWidgets(2));
-    expect(find.text('Axel Test'), findsOneWidget);
-    expect(find.text('CP-AA-2526'), findsOneWidget);
-    expect(find.text('Carte verrouillée'), findsNothing);
-    expect(find.text('En attente de validation'), findsNothing);
-    expect(find.text('Partager mon identifiant membre'), findsOneWidget);
-    await tester.tap(find.byType(CartePremium));
-    await tester.pumpAndSettle();
-    // Verso ISO ID-1, lot B 11 déc. 2026 : nom au pied du
-    // verso, recto disparu, six cellules de validité.
-    expect(find.byKey(const ValueKey('versoCarte')), findsOneWidget);
-    expect(find.byKey(const ValueKey('rectoCarte')), findsNothing);
-    expect(find.text('Axel Test'), findsOneWidget);
-    expect(find.text('GROUPE SANGUIN'), findsOneWidget);
-    await tester.tap(find.byType(CartePremium));
-    await tester.pumpAndSettle();
-    expect(find.text('Axel Test'), findsOneWidget);
-  });
-
-  testWidgets('page validée : partage de l’identifiant',
-      (tester) async {
-    final service = _FauxServiceCarte(
-        cartePayee: true, statutAdhesion: 'validee');
-    await _pomperCarte(tester, service);
-    await tester.ensureVisible(find.text('Partager mon identifiant membre'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Partager mon identifiant membre'));
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Identifiant CP-AA-2526 copié'), findsOneWidget);
-  });
-
-  testWidgets('tiroir verrouillé : cadenas, toucher vers Ma carte',
-      (tester) async {
+  testWidgets('tiroir sans masque, QR visible', (tester) async {
     DestinationNouvelle? navigue;
-    final membre = Member('Axel Test', 'CP-AA-2526', '', DateTime(2025, 3, 2),
-        anneeAdhesion: 2025);
+    final membre = Member(
+      'Axel Test',
+      'CP-AA-2526',
+      'Abidjan',
+      DateTime(2026, 1, 10),
+      anneeAdhesion: 2026,
+    );
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         drawer: TiroirNouveau(
           membre: membre,
           onNaviguer: (d) => navigue = d,
-          etatCarte: EtatCarte.verrouillee,
+          etatCarte: EtatCarte.active,
         ),
         body: const Text('corps'),
       ),
@@ -297,32 +246,12 @@ void main() {
     await tester.pump();
     tester.state<ScaffoldState>(find.byType(Scaffold)).openDrawer();
     await tester.pumpAndSettle();
-    expect(find.text('Carte verrouillée'), findsOneWidget);
-    expect(find.text('Axel Test'), findsOneWidget);
+    expect(find.byType(QrImageView), findsOneWidget);
+    expect(find.text('Ma carte'), findsWidgets);
+    expect(find.text('Carte verrouillée'), findsNothing);
     expect(find.text('En attente de validation'), findsNothing);
     await tester.tap(find.text('Axel Test'));
     await tester.pumpAndSettle();
     expect(navigue, DestinationNouvelle.carte);
-  });
-
-  testWidgets('tiroir en attente : badge, sans cadenas', (tester) async {
-    await _ouvrirTiroir(tester, EtatCarte.enAttente);
-    expect(find.text('En attente de validation'), findsOneWidget);
-    expect(find.text('Carte verrouillée'), findsNothing);
-  });
-
-  testWidgets('tiroir validé : carte normale, ni cadenas ni badge',
-      (tester) async {
-    await _ouvrirTiroir(tester, EtatCarte.validee);
-    expect(find.text('Axel Test'), findsOneWidget);
-    expect(find.text('Carte verrouillée'), findsNothing);
-    expect(find.text('En attente de validation'), findsNothing);
-  });
-
-  testWidgets('tiroir sans état : carte comme avant', (tester) async {
-    await _ouvrirTiroir(tester, null);
-    expect(find.text('Axel Test'), findsOneWidget);
-    expect(find.text('Carte verrouillée'), findsNothing);
-    expect(find.text('En attente de validation'), findsNothing);
   });
 }

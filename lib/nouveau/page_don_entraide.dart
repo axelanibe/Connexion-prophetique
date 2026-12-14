@@ -15,6 +15,7 @@ import '../api.dart';
 import '../i18n.dart';
 import '../print_doc.dart';
 import 'etats_ux.dart';
+import 'garde_ios_paiements.dart';
 import 'grille.dart';
 import 'page_verification_paiement.dart';
 import 'paiement_carte.dart'
@@ -133,6 +134,7 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
     required String titreProduit,
     required String sousTitre,
   }) async {
+    if (gardeIosPaiementsActive) return;
     final method = await choisirMoyenPaiementFeuille(
       context,
       nomMembre: '',
@@ -170,6 +172,7 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
   }
 
   Future<void> _faireDon() async {
+    if (gardeIosPaiementsActive) return;
     if (_occupe) return;
     final montant = int.tryParse(_montant.text.trim().replaceAll(' ', ''));
     if (montant == null || montant < 100) {
@@ -209,6 +212,7 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
   }
 
   Future<void> _payerCotisation() async {
+    if (gardeIosPaiementsActive) return;
     if (_occupe) return;
     if (!api.isConnected) {
       _dire(tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez.'));
@@ -402,6 +406,9 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
                   setState(() => _montant.text = '$montant'),
             ),
         const SizedBox(height: 12),
+        if (gardeIosPaiementsActive)
+          const RappelAccesCompteIos()
+        else
         Card(
           color: CouleursTheme.carte(context),
           margin: EdgeInsets.zero,
@@ -723,6 +730,7 @@ class _CarteCollecte extends StatelessWidget {
               style: const TextStyle(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 4),
+            if (!gardeIosPaiementsActive)
             Text(
               '${_milliers(total)} FCFA sur ${_milliers(cible)} FCFA · $donateurs ${tr('donateurs')}',
               style: TextStyle(color: CouleursTheme.doux(context), fontSize: 13),
@@ -735,6 +743,7 @@ class _CarteCollecte extends StatelessWidget {
               minHeight: 8,
               borderRadius: BorderRadius.circular(4),
             ),
+            if (!gardeIosPaiementsActive) ...[
             const SizedBox(height: 12),
             Row(
               children: [
@@ -752,6 +761,7 @@ class _CarteCollecte extends StatelessWidget {
                   ),
               ],
             ),
+            ],
           ],
         ),
       ),
@@ -840,11 +850,13 @@ class _JaugeObjectif extends StatelessWidget {
               libelle,
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
+            if (!gardeIosPaiementsActive) ...[
             const SizedBox(height: 6),
             Text(
               '${_milliers(total)} / ${_milliers(cible)}\u00A0F',
               style: TextStyle(color: CouleursTheme.doux(context)),
             ),
+            ],
             const SizedBox(height: Grille.tuile),
             LinearProgressIndicator(
               value: progression,
@@ -891,6 +903,7 @@ class _LigneDon extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
+            if (!gardeIosPaiementsActive)
             Text(
               _montantF(montant),
               style: const TextStyle(fontWeight: FontWeight.w800),

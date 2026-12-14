@@ -1,4 +1,8 @@
-// Paiement de la carte de membre, T11, 26 nov. 2026.
+// Paiement de la carte physique optionnelle, T11, 26 nov. 2026.
+// Modèle Apple, 14 déc. 2026 : la carte numérique et son QR
+// sont gratuits et actifs immédiatement. Ce paiement ne
+// concerne que la carte physique, retrait au siège, et ne
+// s'affiche que sur Android et le site web.
 // Feuille de paiement, T15, d'après le fichier d'Axel du
 // 26 nov. 12 h 52 : récapitulatif 1 000 FCFA, quatre moyens,
 // Wave, MTN MoMo, Orange Money, carte bancaire. T16 : la
@@ -22,12 +26,13 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
+import 'garde_ios_paiements.dart';
 import 'page_verification_paiement.dart';
 import 'palette.dart';
 import 'grille.dart';
 import '../i18n.dart';
 
-/// Montant unique de la carte de membre, imposé par le serveur.
+/// Montant unique de la carte physique, imposé par le serveur.
 const int kMontantCarteFcfa = 1000;
 
 /// Montant unique de la cotisation mensuelle, imposé par le
@@ -47,6 +52,8 @@ String fcfa(int n) {
 
 /// Ouvre la page de paiement du prestataire dans le navigateur.
 Future<bool> ouvrirUrlPaiement(String url) async {
+  // Garde iOS native : aucune page de paiement ne s'ouvre.
+  if (gardeIosPaiementsActive) return false;
   try {
     return await launchUrl(Uri.parse(url),
         mode: LaunchMode.externalApplication);
@@ -138,6 +145,8 @@ Future<String?> choisirMoyenPaiementFeuille(
   String etiquette = '',
   List<MoyenPaiementCarte>? moyens,
 }) {
+  // Garde iOS native : la feuille de paiement ne s'ouvre pas.
+  if (gardeIosPaiementsActive) return Future<String?>.value(null);
   return showModalBottomSheet<String>(
     context: c,
     isScrollControlled: true,
@@ -497,7 +506,9 @@ class _TuileMoyen extends StatelessWidget {
 /// disponible passe ici ; les autres ne créent jamais de
 /// demande. Pour MTN, pas de page à ouvrir : le membre
 /// autorise sur son téléphone.
-Future<String?> payerCarte(BuildContext c, {String nomMembre = ''}) async {
+Future<String?> payerCartePhysique(BuildContext c,
+    {String nomMembre = ''}) async {
+  if (gardeIosPaiementsActive) return null;
   void dire(String m) {
     if (c.mounted) {
       ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(m)));
@@ -518,10 +529,10 @@ Future<String?> payerCarte(BuildContext c, {String nomMembre = ''}) async {
   }
   final method = await choisirMoyenPaiementFeuille(c,
       nomMembre: nomMembre,
-      titreProduit: tr('Créer ma carte membre'),
-      sousTitre: tr('Émission officielle avec identifiant unique et QR code.'),
+      titreProduit: tr('Carte physique'),
+      sousTitre: tr('Carte physique optionnelle, retrait au siège.'),
       montantFcfa: kMontantCarteFcfa,
-      etiquette: tr('Activation membre'),
+      etiquette: tr('Retrait au siège'),
       moyens: moyens);
   if (method == null) return null;
   String? reference;
@@ -577,6 +588,7 @@ Future<String?> payerCarte(BuildContext c, {String nomMembre = ''}) async {
 /// vérification montre la référence. Retourne la référence
 /// créée, null si annulé ou impossible.
 Future<String?> payerCotisation(BuildContext c, {String nomMembre = ''}) async {
+  if (gardeIosPaiementsActive) return null;
   void dire(String m) {
     if (c.mounted) {
       ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(m)));

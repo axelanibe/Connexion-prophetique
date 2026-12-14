@@ -30,7 +30,7 @@ Member _membre() => Member(
 
 class _FauxServiceCarte implements ServiceProfil {
   @override
-  bool get cartePayee => true;
+  bool get cartePhysiquePayee => true;
   @override
   Future<void> charger() async {}
   @override
@@ -48,9 +48,13 @@ class _FauxServiceCarte implements ServiceProfil {
   @override
   List<String> get etablissements => const ['Abidjan'];
   @override
-  bool get carteEnAttente => false;
+  bool get paiementCartePhysiqueEnAttente => false;
   @override
-  EtatCarte get etatCarte => EtatCarte.validee;
+  DemandeCartePhysique? get demandeCartePhysique => null;
+  @override
+  Future<bool> demanderCartePhysique() async => true;
+  @override
+  EtatCarte get etatCarte => EtatCarte.active;
   @override
   Future<EnregistrementProfil> enregistrer(ModifsProfil modifs) async =>
       const EnregistrementProfil(reussi: false, gardeLocalSeulement: false);

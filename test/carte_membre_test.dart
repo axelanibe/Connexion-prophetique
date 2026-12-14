@@ -45,7 +45,7 @@ class _FauxServiceCarte implements ServiceProfil {
   final Member _membre;
 
   @override
-  bool get cartePayee => true;
+  bool get cartePhysiquePayee => true;
 
   @override
   Future<void> charger() async {}
@@ -72,13 +72,16 @@ class _FauxServiceCarte implements ServiceProfil {
   List<String> get etablissements => const ['Abidjan'];
 
   @override
-  bool get carteEnAttente => false;
+  bool get paiementCartePhysiqueEnAttente => false;
 
   @override
-  EtatCarte get etatCarte => etatCarteDepuis(
-        cartePayee: cartePayee,
-        statutAdhesion: _membre.statutAdhesion,
-      );
+  DemandeCartePhysique? get demandeCartePhysique => null;
+
+  @override
+  Future<bool> demanderCartePhysique() async => true;
+
+  @override
+  EtatCarte get etatCarte => etatCarteDepuis();
 
   @override
   Future<EnregistrementProfil> enregistrer(ModifsProfil modifs) async =>
@@ -133,7 +136,7 @@ void main() {
     expect(find.text('CP-JT-0001'), findsOneWidget);
     expect(find.text('Connexion Prophétique'), findsOneWidget);
     expect(find.text('Carte officielle de membre'), findsOneWidget);
-    expect(find.text('Cotisation à jour'), findsOneWidget);
+    expect(find.text('Carte numérique active'), findsOneWidget);
     expect(find.text('1. NOM COMPLET'), findsOneWidget);
     expect(find.text('2. N° MEMBRE'), findsOneWidget);
     expect(find.text('3. FONCTION'), findsOneWidget);
@@ -173,23 +176,16 @@ void main() {
     expect(texte.style?.letterSpacing, isNull);
   });
 
-  testWidgets('recto : pastille de cotisation selon l’état', (tester) async {
+  testWidgets('recto : pastille numérique active', (tester) async {
     await _pomperCarte(
       tester,
       CartePremium(
         membre: _membreTest(),
-        etat: EtatCarte.verrouillee,
+        etat: EtatCarte.active,
       ),
     );
-    expect(find.text('Non payée'), findsOneWidget);
-    await _pomperCarte(
-      tester,
-      CartePremium(
-        membre: _membreTest(),
-        etat: EtatCarte.enAttente,
-      ),
-    );
-    expect(find.text('En attente'), findsOneWidget);
+    expect(find.text('Carte numérique active'), findsOneWidget);
+    expect(find.text('Non payée'), findsNothing);
   });
 
   testWidgets('recto : champs absents en points', (tester) async {
@@ -207,8 +203,7 @@ void main() {
     expect(find.text('...'), findsNWidgets(2));
   });
 
-  testWidgets('verso : six cellules, groupe sanguin en points',
-      (tester) async {
+  testWidgets('verso : six cellules, groupe sanguin en points', (tester) async {
     await _pomperCarte(
       tester,
       CartePremium(membre: _membreTest(), verso: true),

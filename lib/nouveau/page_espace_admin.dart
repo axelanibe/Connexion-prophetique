@@ -1892,6 +1892,9 @@ class _PageHistoriqueComptaState extends State<PageHistoriqueCompta> {
 /// 1er déc. 2026. La file de validation des dépenses en
 /// double validation reste dans PageComptaValidations,
 /// ouverte par « Validations en attente » des Opérations.
+/// Modèle Apple : les demandes de carte physique actives
+/// sont validées ici, En attente puis Prête, puis Retirée
+/// au siège. La carte numérique ne passe jamais par ici.
 class PageFileValidation extends StatefulWidget {
   const PageFileValidation({super.key, required this.service});
   final ServiceT18 service;
@@ -1910,8 +1913,68 @@ class _PageFileValidationState extends State<PageFileValidation> {
   }
 
   Future<void> _charger() async {
-    await widget.service.chargerPaiementsEnAttente();
+    await Future.wait([
+      widget.service.chargerPaiementsEnAttente(),
+      widget.service.chargerDemandesCartePhysique(),
+    ]);
     if (mounted) setState(() => _charge = true);
+  }
+
+  Future<void> _changerCartePhysique(
+    DemandeCartePhysique demande,
+    StatutCartePhysique statut, {
+    bool reglementSiege = false,
+  }) async {
+    final ok = await widget.service.changerStatutCartePhysique(
+      demande.id,
+      statut,
+      reglementSiege: reglementSiege,
+    );
+    if (!mounted) return;
+    _message(
+      context,
+      ok
+          ? statut == StatutCartePhysique.prete
+              ? tr('Carte physique prête.')
+              : tr('Carte physique retirée.')
+          : tr('Validation impossible.'),
+    );
+    if (ok) _charger();
+  }
+
+  Widget _actionCartePhysique(DemandeCartePhysique demande) {
+    if (demande.statut == StatutCartePhysique.prete) {
+      return FilledButton(
+        onPressed: () => _changerCartePhysique(
+          demande,
+          StatutCartePhysique.retiree,
+        ),
+        child: Text(tr('Marquer retirée')),
+      );
+    }
+    if (demande.paiementConfirme) {
+      return FilledButton(
+        onPressed: () => _changerCartePhysique(
+          demande,
+          StatutCartePhysique.prete,
+        ),
+        child: Text(tr('Marquer prête')),
+      );
+    }
+    if (demande.paiementEnAttente) {
+      return Text(tr('Paiement à valider'));
+    }
+    if (!paiementCartePhysiqueVisible()) {
+      return Text(tr('Règlement à valider au siège'));
+    }
+    return FilledButton(
+      onPressed: () => _changerCartePhysique(
+        demande,
+        StatutCartePhysique.prete,
+        reglementSiege: true,
+      ),
+      child: Text(tr('Valider au siège • 1 000 FCFA')),
+    );
   }
 
   Future<void> _valider(PaiementAdmin p) async {
@@ -2118,6 +2181,32 @@ class _PageFileValidationState extends State<PageFileValidation> {
                             ),
                           ],
                         ),
+                      ),
+                  const SizedBox(height: 20),
+                  Text(
+                    tr('Cartes physiques'),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  if (widget.service.demandesCartePhysique.isEmpty)
+                    _CarteVide(tr('Aucune demande de carte physique.'))
+                  else
+                    for (final demande
+                        in widget.service.demandesCartePhysique)
+                      _Ligne(
+                        titre:
+                            '${demande.nomMembre} · ${demande.statut == StatutCartePhysique.prete ? tr('Prête') : tr('En attente')}',
+                        sousTitre: [
+                          if (demande.matricule.isNotEmpty)
+                            demande.matricule,
+                          if (demande.etablissement.isNotEmpty)
+                            demande.etablissement,
+                          tr('Retrait au siège'),
+                        ].join(' · '),
+                        trailing: _actionCartePhysique(demande),
                       ),
                 ],
               ),

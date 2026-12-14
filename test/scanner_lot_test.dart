@@ -159,10 +159,10 @@ void main() {
     await tester.pump();
     expect(find.text('Scanner QR'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'CP-TEST-0001');
-    await tester.tap(find.text('Encaisser la carte · 1 000 FCFA'));
+    await tester.tap(find.text('Encaisser la carte physique · 1 000 FCFA'));
     await tester.pump();
     expect(
-      find.text('Carte enregistrée, 1 000 FCFA, en attente de validation.'),
+      find.text('Carte physique enregistrée, 1 000 FCFA, en attente de validation.'),
       findsOneWidget,
     );
     expect(find.text('Télécharger le reçu'), findsOneWidget);
@@ -272,7 +272,7 @@ void main() {
     );
     await tester.pump();
     await tester.enterText(find.byType(TextField), 'CP-INCONNU-0000');
-    await tester.tap(find.text('Encaisser la carte · 1 000 FCFA'));
+    await tester.tap(find.text('Encaisser la carte physique · 1 000 FCFA'));
     await tester.pump();
     expect(service.dernierMatriculeCarte, 'CP-INCONNU-0000');
     expect(find.text('Impossible pour le moment.'), findsOneWidget);

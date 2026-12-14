@@ -42,6 +42,7 @@ import '../api.dart';
 import '../bible.dart';
 import '../i18n.dart';
 import '../messagerie.dart';
+import 'garde_ios_paiements.dart';
 import 'grille.dart';
 import 'modeles_assistant.dart';
 import 'modeles_messagerie.dart';
@@ -368,7 +369,16 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
       final charges = decoderHistoriqueAssistant(brut);
       if (charges.isEmpty || !mounted) return;
       setState(() {
-        _messages.addAll(charges);
+        _messages.addAll(gardeIosPaiementsActive
+            ? charges.map((m) => !m.estUtilisateur && m.texte.contains('FCFA')
+                ? MessageAssistant(
+                    texte: tr(texteAccesCompteIos),
+                    estUtilisateur: false,
+                    creeLe: m.creeLe,
+                    persistant: m.persistant,
+                  )
+                : m)
+            : charges);
         _sujetsVisibles = false;
         _sujetsRetires = true;
       });
@@ -436,6 +446,9 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
       if (widget.cotisationEnAttente) {
         cotisation = '${tr('Cotisation de')} $moisMajuscule '
             '${maintenant.year} : ${tr('En attente')}';
+      } else if (gardeIosPaiementsActive) {
+        cotisation = '${tr('Cotisation de')} $moisMajuscule '
+            '${maintenant.year} : ${tr('pas encore confirmée, rien n’est bloqué')}';
       } else {
         cotisation = '${tr('Cotisation de')} $moisMajuscule '
             '${maintenant.year} : 1 000 FCFA';
@@ -719,7 +732,7 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
     });
     switch (action.type) {
       case TypeActionAssistant.payerCotisation:
-        widget.onPayerCotisation?.call();
+        if (!gardeIosPaiementsActive) widget.onPayerCotisation?.call();
       case TypeActionAssistant.voirActivite:
         final activite = _activiteParId(action.evenementId);
         if (activite != null) widget.onVoirActivite?.call(activite);
@@ -773,7 +786,7 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
   bool _actionDisponible(ActionAssistant action) {
     switch (action.type) {
       case TypeActionAssistant.payerCotisation:
-        return widget.onPayerCotisation != null;
+        return !gardeIosPaiementsActive && widget.onPayerCotisation != null;
       case TypeActionAssistant.voirActivite:
         return widget.onVoirActivite != null &&
             _activiteParId(action.evenementId) != null;

@@ -57,6 +57,7 @@ import { validerMessageContact } from './src/contact.js';
 import { anniversaireReference, estAnniversaireAujourdhui, formaterDateIntegration } from './src/anniversaires.js';
 import { genererAttestationPdf, urlVerificationAttestation, etatAttestation, pageVerificationAttestationHtml } from './src/generer_attestation_pdf.js';
 import { normaliserMatricule, etatCarte, pageVerificationCarteHtml } from './src/verify_carte.js';
+import { MONTANT_CARTE_PHYSIQUE_FCFA, STATUTS_CARTE_PHYSIQUE, transitionCartePhysiqueValide, peutMarquerCartePhysiquePrete, formaterDemandeCartePhysique, MIGRATION_CARTE_PHYSIQUE, MIGRATIONS_CARTE_PHYSIQUE_INDEX } from './src/carte_physique.js';
 // Lots C et D, 11 déc. 2026 : rôles visiteur, membre, accueil,
 // structure, parcours d'inscription, notifications filtrées
 // par rôle, QR de carte signé Ed25519 et présence d'accueil
@@ -4022,7 +4023,8 @@ app.get('/attestations/verification/:reference', async (req, reply) => {
 // sans connexion. Le QR de la carte de membre et du badge de camp encode
 // cette adresse. La page ne montre que le nom, le matricule,
 // l'établissement et la photo du membre, jamais de donnée sensible.
-// L'état réel de la carte s'affiche : active, en attente ou non créée.
+// Modèle Apple : la carte numérique est active dès que le
+// membre existe, sans paiement ni validation.
 // Un matricule inconnu ou mal formé donne « Carte non trouvée », 404.
 // Limite globale 120 par minute et par client, comme les autres routes.
 app.get('/verify/:matricule', async (req, reply) => {
@@ -4032,15 +4034,7 @@ app.get('/verify/:matricule', async (req, reply) => {
        FROM membres m LEFT JOIN etablissements e ON e.id = m.etablissement_id WHERE m.matricule = $1`,
     [matricule],
   )).rows[0] : null;
-  const confirme = membre ? (await q(
-    `SELECT id FROM paiements WHERE membre_id = $1 AND type = 'carte' AND statut = 'confirme' LIMIT 1`,
-    [membre.id],
-  )).rows[0] : null;
-  const enAttente = membre && !confirme ? (await q(
-    `SELECT id FROM paiements WHERE membre_id = $1 AND type = 'carte' AND statut = 'en_attente' LIMIT 1`,
-    [membre.id],
-  )).rows[0] : null;
-  const etat = etatCarte(membre ?? null, Boolean(confirme), Boolean(enAttente));
+  const etat = etatCarte(membre ?? null);
   return reply
     .status(etat === 'introuvable' ? 404 : 200)
     .type('text/html; charset=utf-8')
@@ -4577,7 +4571,7 @@ try {
 // Chaque échec est journalisé puis ignoré. Les textes viennent du
 // serveur, en français, comme les autres messages serveur.
 const libellePaiement = (t) =>
-  t === 'don' ? 'don' : t === 'achat' ? 'achat' : t === 'carte' ? 'carte de membre' : t === 'cotisation' ? 'cotisation' : t === 'camp' ? 'versement du camp' : t === 'plateforme' ? 'abonnement Plateforme' : 'paiement';
+  t === 'don' ? 'don' : t === 'achat' ? 'achat' : t === 'carte' ? 'carte physique' : t === 'cotisation' ? 'cotisation' : t === 'camp' ? 'versement du camp' : t === 'plateforme' ? 'abonnement Plateforme' : 'paiement';
 const fcfaTexte = (n) => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} FCFA`;
 
 // Plafond : 100 dernières notifications par membre, les plus
@@ -6329,6 +6323,267 @@ app.get('/moi/carte-qr', { preHandler: membreG }, async (req) => {
   const qr = signerCarteQr(secretCarteQr(), membre);
   if (!qr) throw httpError(503, 'QR de carte indisponible.');
   return { qr, matricule: membre.matricule, valide_jusqua: membre.valide_jusqua };
+});
+
+
+// ───────────────────────── Carte physique optionnelle ─────────────────────────
+// Modèle Apple, 14 déc. 2026 : carte numérique et QR gratuits,
+// actifs immédiatement, aucun masque. Seule la carte physique
+// suit une demande, En attente, Prête, Retirée, retrait au
+// siège. Android et site web gardent le paiement de 1 000 FCFA
+// par POST /paiements/carte. iOS peut demander le retrait sans
+// prix ni paiement dans l'application. La structure valide
+// ensuite le paiement, ou le règlement au siège, avant Prête.
+const SELECT_DEMANDE_CARTE_PHYSIQUE = `
+  SELECT d.*, p.statut AS paiement_statut,
+         p.reference AS paiement_reference,
+         m.nom_complet, m.matricule,
+         m.etablissement_id AS membre_etablissement_id,
+         e.nom AS etablissement
+    FROM demandes_carte_physique d
+    JOIN membres m ON m.id = d.membre_id
+    LEFT JOIN paiements p ON p.id = d.paiement_id
+    LEFT JOIN etablissements e
+      ON e.id = COALESCE(d.etablissement_id, m.etablissement_id)`;
+
+async function demandeCartePhysiqueParId(c, id, verrouiller = false) {
+  return (await c.query(
+    `${SELECT_DEMANDE_CARTE_PHYSIQUE} WHERE d.id = $1${verrouiller ? ' FOR UPDATE OF d' : ''}`,
+    [id],
+  )).rows[0] ?? null;
+}
+
+async function derniereDemandeCartePhysique(c, membreId, verrouiller = false) {
+  return (await c.query(
+    `${SELECT_DEMANDE_CARTE_PHYSIQUE}
+      WHERE d.membre_id = $1
+      ORDER BY d.demandee_le DESC, d.cree_le DESC
+      LIMIT 1${verrouiller ? ' FOR UPDATE OF d' : ''}`,
+    [membreId],
+  )).rows[0] ?? null;
+}
+
+async function paiementCartePhysiqueDisponible(c, membreId, verrouiller = false) {
+  return (await c.query(
+    `SELECT p.* FROM paiements p
+      WHERE p.membre_id = $1
+        AND p.type = 'carte'
+        AND p.montant_fcfa = $2
+        AND p.statut IN ('confirme', 'en_attente')
+        AND NOT EXISTS (
+          SELECT 1 FROM demandes_carte_physique d
+           WHERE d.paiement_id = p.id
+        )
+      ORDER BY CASE WHEN p.statut = 'confirme' THEN 0 ELSE 1 END,
+               p.cree_le DESC
+      LIMIT 1${verrouiller ? ' FOR UPDATE OF p' : ''}`,
+    [membreId, MONTANT_CARTE_PHYSIQUE_FCFA],
+  )).rows[0] ?? null;
+}
+
+async function reponseCartePhysiqueMembre(c, membreId) {
+  const demande = await derniereDemandeCartePhysique(c, membreId);
+  let paiementStatut = '';
+  let paiementReference = '';
+  if (demande && demande.statut !== 'retiree' && demande.paiement_id) {
+    paiementStatut = demande.paiement_statut ?? '';
+    paiementReference = demande.paiement_reference ?? '';
+  } else {
+    const disponible = await paiementCartePhysiqueDisponible(c, membreId);
+    paiementStatut = disponible?.statut ?? '';
+    paiementReference = disponible?.reference ?? '';
+  }
+  return {
+    carte_numerique: { statut: 'active', gratuite: true },
+    demande: formaterDemandeCartePhysique(demande),
+    paiement_statut: paiementStatut,
+    paiement_reference: paiementReference,
+  };
+}
+
+app.get('/moi/carte-physique', { preHandler: membreG }, async (req) => {
+  if (!req.user.mid) throw httpError(404, 'Profil introuvable.');
+  return reponseCartePhysiqueMembre(pool, req.user.mid);
+});
+
+app.post('/moi/carte-physique', { preHandler: membreG }, async (req, reply) => {
+  if (!req.user.mid) throw httpError(404, 'Profil introuvable.');
+  const resultat = await tx(async (c) => {
+    const membre = (await c.query(
+      'SELECT id, etablissement_id FROM membres WHERE id = $1 FOR UPDATE',
+      [req.user.mid],
+    )).rows[0];
+    if (!membre) throw httpError(404, 'Profil introuvable.');
+    const active = (await c.query(
+      `${SELECT_DEMANDE_CARTE_PHYSIQUE}
+        WHERE d.membre_id = $1 AND d.statut IN ('en_attente', 'prete')
+        ORDER BY d.demandee_le DESC LIMIT 1 FOR UPDATE OF d`,
+      [req.user.mid],
+    )).rows[0] ?? null;
+    const disponible = await paiementCartePhysiqueDisponible(c, req.user.mid, true);
+    if (active) {
+      const paiementLieUtilisable = active.paiement_statut === 'confirme' ||
+        (active.paiement_statut === 'en_attente' &&
+          disponible?.statut !== 'confirme');
+      if (disponible && !paiementLieUtilisable) {
+        await c.query(
+          'UPDATE demandes_carte_physique SET paiement_id = $2, modifie_le = now() WHERE id = $1',
+          [active.id, disponible.id],
+        );
+        await audit(c, req, 'carte_physique.paiement_rattache', 'demandes_carte_physique', active.id, {
+          paiement_reference: disponible.reference,
+          paiement_statut: disponible.statut,
+        });
+      }
+      return { cree: false };
+    }
+    const creee = (await c.query(
+      `INSERT INTO demandes_carte_physique
+         (membre_id, etablissement_id, paiement_id, statut)
+       VALUES ($1, $2, $3, 'en_attente')
+       RETURNING id`,
+      [req.user.mid, membre.etablissement_id ?? null, disponible?.id ?? null],
+    )).rows[0];
+    await audit(c, req, 'carte_physique.demande', 'demandes_carte_physique', creee.id, {
+      statut: 'en_attente',
+      etablissement_id: membre.etablissement_id ?? null,
+      paiement_reference: disponible?.reference ?? null,
+      paiement_statut: disponible?.statut ?? null,
+    });
+    return { cree: true };
+  });
+  const reponse = await reponseCartePhysiqueMembre(pool, req.user.mid);
+  return reply.code(resultat.cree ? 201 : 200).send(reponse);
+});
+
+app.get('/admin/cartes-physiques', { preHandler: guard('admin_general', 'admin_etablissement') }, async (req) => {
+  const { statut } = z.object({
+    statut: z.enum(STATUTS_CARTE_PHYSIQUE).optional(),
+  }).parse(req.query);
+  const lignes = (await q(
+    `${SELECT_DEMANDE_CARTE_PHYSIQUE}
+      WHERE ($1::text IS NULL OR d.statut = $1)
+        AND ($1::text IS NOT NULL OR d.statut IN ('en_attente', 'prete'))
+        AND ($2::uuid IS NULL OR COALESCE(d.etablissement_id, m.etablissement_id) = $2)
+      ORDER BY d.demandee_le DESC LIMIT 200`,
+    [statut ?? null, req.user.role === 'admin_etablissement' ? req.user.eid : null],
+  )).rows;
+  return lignes.map(formaterDemandeCartePhysique);
+});
+
+app.post('/admin/cartes-physiques/:id/statut', { preHandler: guard('admin_general', 'admin_etablissement') }, async (req) => {
+  exigerFonctionAdmin(req, 'tresorier', 'responsable');
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+  const b = z.object({
+    statut: z.enum(['prete', 'retiree']),
+    reglement_siege: z.boolean().optional(),
+  }).parse(req.body ?? {});
+  const resultat = await tx(async (c) => {
+    const demande = await demandeCartePhysiqueParId(c, id, true);
+    if (!demande) throw httpError(404, 'Demande de carte physique introuvable.');
+    const etablissementId = demande.etablissement_id ?? demande.membre_etablissement_id ?? null;
+    if (req.user.role === 'admin_etablissement' &&
+        (etablissementId == null || etablissementId !== req.user.eid)) {
+      throw httpError(403, 'Accès refusé.');
+    }
+    if (!transitionCartePhysiqueValide(demande.statut, b.statut)) {
+      throw httpError(409, `Passage de ${demande.statut} à ${b.statut} impossible.`);
+    }
+    let paiement = demande.paiement_id
+      ? (await c.query('SELECT * FROM paiements WHERE id = $1 FOR UPDATE', [demande.paiement_id])).rows[0] ?? null
+      : null;
+    if (b.statut === 'prete' && (!paiement || paiement.statut !== 'confirme')) {
+      const disponible = await paiementCartePhysiqueDisponible(c, demande.membre_id, true);
+      if (disponible && disponible.id !== paiement?.id) {
+        await c.query(
+          'UPDATE demandes_carte_physique SET paiement_id = $2, modifie_le = now() WHERE id = $1',
+          [id, disponible.id],
+        );
+        await audit(c, req, 'carte_physique.paiement_rattache', 'demandes_carte_physique', id, {
+          paiement_reference: disponible.reference,
+          paiement_statut: disponible.statut,
+        });
+        paiement = disponible;
+      }
+    }
+    let paiementAConfirmer = null;
+    if (b.statut === 'prete' &&
+        !peutMarquerCartePhysiquePrete({
+          paiementStatut: paiement?.statut ?? '',
+          reglementSiege: b.reglement_siege === true,
+        })) {
+      throw httpError(409, 'Paiement de la carte physique non confirmé.');
+    }
+    if (b.statut === 'prete' && paiement?.statut !== 'confirme') {
+      if (!paiement || paiement.statut !== 'en_attente') {
+        paiement = (await c.query(
+          `INSERT INTO paiements (reference, type, membre_id, montant_fcfa, moyen)
+           VALUES ($1, 'carte', $2, $3, 'especes') RETURNING *`,
+          [newRef('CARTE'), demande.membre_id, MONTANT_CARTE_PHYSIQUE_FCFA],
+        )).rows[0];
+        await c.query(
+          'UPDATE demandes_carte_physique SET paiement_id = $2, modifie_le = now() WHERE id = $1',
+          [id, paiement.id],
+        );
+        await audit(c, req, 'paiement.cree', 'paiements', paiement.id, {
+          type: 'carte',
+          montant: MONTANT_CARTE_PHYSIQUE_FCFA,
+          moyen: 'especes',
+          reglement_siege: true,
+        });
+      }
+      const confirme = await confirmPayment(
+        c, paiement.id, 'validation_structure', req.user.sub, null, 'especes',
+      );
+      if (!confirme) throw httpError(409, 'Validation du règlement impossible.');
+      paiement = confirme;
+      paiementAConfirmer = confirme;
+      await audit(c, req, 'paiement.valide', 'paiements', paiement.id, {
+        reference: paiement.reference,
+        montant: paiement.montant_fcfa,
+        moyen: 'especes',
+        reglement_siege: true,
+      });
+    }
+    const maj = (await c.query(
+      `UPDATE demandes_carte_physique
+          SET statut = $2,
+              prete_le = CASE WHEN $2 = 'prete' THEN now() ELSE prete_le END,
+              retiree_le = CASE WHEN $2 = 'retiree' THEN now() ELSE retiree_le END,
+              traitee_par = $3,
+              modifie_le = now()
+        WHERE id = $1
+        RETURNING id`,
+      [id, b.statut, req.user.sub],
+    )).rows[0];
+    await audit(c, req, `carte_physique.${b.statut}`, 'demandes_carte_physique', maj.id, {
+      de: demande.statut,
+      vers: b.statut,
+      membre_id: demande.membre_id,
+      etablissement_id: etablissementId,
+      paiement_reference: paiement?.reference ?? demande.paiement_reference ?? null,
+      reglement_siege: b.reglement_siege === true,
+    });
+    return {
+      demande: await demandeCartePhysiqueParId(c, id),
+      paiementAConfirmer,
+    };
+  });
+  if (resultat.paiementAConfirmer) {
+    ensureInvoice(resultat.paiementAConfirmer.id).catch((e) => app.log.error(e));
+    await notifierPaiementValide(resultat.paiementAConfirmer);
+  }
+  await notifierMembre(
+    resultat.demande.membre_id,
+    'carte_physique',
+    b.statut === 'prete' ? 'Carte physique prête' : 'Carte physique retirée',
+    b.statut === 'prete'
+      ? 'Bonjour {prenom}, votre carte physique est prête à retirer au siège.'
+      : 'Bonjour {prenom}, votre carte physique a été marquée retirée au siège.',
+    'carte_physique',
+    resultat.demande.id,
+  );
+  return { demande: formaterDemandeCartePhysique(resultat.demande) };
 });
 
 // Cache d'accueil, téléchargé en ligne, lu hors ligne à
@@ -8165,16 +8420,16 @@ app.post('/paiements/don', { preHandler: membreG }, async (req, reply) => {
   return reply.code(201).send(paiementReponse(p));
 });
 
-// Cotisation et carte, 28 oct. 2026 : comme le don, mais avec un
-// type distinct, pour que l'administrateur voie exactement ce que
-// le membre a payé, et ne confonde pas une cotisation ou une carte
-// avec un don. Montant fixe de 1 000 FCFA, comme dans l'application,
-// refusé côté serveur si le montant diffère, pour ne pas valider
-// une carte ou une cotisation à un autre montant.
+// Cotisation et carte physique, 28 oct. 2026 : comme le don,
+// mais avec un type distinct. Modèle Apple : le type carte
+// ne paie que la carte physique optionnelle, jamais la carte
+// numérique ni son QR, gratuits et actifs immédiatement.
+// Montant fixe de 1 000 FCFA, refusé côté serveur si le
+// montant diffère.
 for (const [route, type, prefix] of [['cotisation', 'cotisation', 'COT'], ['carte', 'carte', 'CARTE']]) {
   app.post(`/paiements/${route}`, { preHandler: membreG }, async (req, reply) => {
       const b = z.object({ montant_fcfa: z.number().int() }).parse(req.body);
-    if (b.montant_fcfa !== 1000) throw httpError(400, 'Le montant de la carte et de la cotisation est de 1 000 FCFA.');
+    if (b.montant_fcfa !== 1000) throw httpError(400, 'Le montant de la carte physique et de la cotisation est de 1 000 FCFA.');
     const p = await tx(async (c) => {
       const r = (
         await c.query(
@@ -8609,7 +8864,7 @@ function writeInvoicePdf(file, p, lignes) {
       .text(`Paiement : ${p.mode_confirmation === 'paypal' ? 'PayPal' : 'Wave'}, confirmé`);
     doc.moveDown();
     if (lignes.length === 0) {
-      doc.fontSize(11).text(p.type === 'don' ? 'Contribution (don)' : p.type === 'carte' ? 'Carte de membre' : p.type === 'cotisation' ? 'Cotisation mensuelle' : p.type === 'camp' ? (p.beneficiaire_nom ? `Don de camp${p.camp_nom ? `, ${p.camp_nom}` : ''}, pour ${p.beneficiaire_nom}` : p.numero_versement ? `Versement du camp${p.camp_nom ? `, ${p.camp_nom}` : ''}, versement ${p.numero_versement} sur 6` : `Paiement du camp en une fois${p.camp_nom ? `, ${p.camp_nom}` : ''}`) : 'Paiement');
+      doc.fontSize(11).text(p.type === 'don' ? 'Contribution (don)' : p.type === 'carte' ? 'Carte physique' : p.type === 'cotisation' ? 'Cotisation mensuelle' : p.type === 'camp' ? (p.beneficiaire_nom ? `Don de camp${p.camp_nom ? `, ${p.camp_nom}` : ''}, pour ${p.beneficiaire_nom}` : p.numero_versement ? `Versement du camp${p.camp_nom ? `, ${p.camp_nom}` : ''}, versement ${p.numero_versement} sur 6` : `Paiement du camp en une fois${p.camp_nom ? `, ${p.camp_nom}` : ''}`) : 'Paiement');
     } else {
       for (const l of lignes) doc.fontSize(11).text(`${l.titre_copie} — ${l.auteur_copie}      ${f(l.prix_copie_fcfa)}`);
     }
@@ -10827,9 +11082,10 @@ app.post('/admin/paiements/camp-especes', { preHandler: guard('admin_general', '
   });
 });
 
-// Encaissement espèces de la carte de membre, 1 000 FCFA :
+// Encaissement espèces de la carte physique, 1 000 FCFA :
 // même circuit que la cotisation espèces, demande en attente,
-// la carte ne se débloque qu'après validation vérifiée.
+// validation structure ensuite. La carte numérique reste
+// active sans ce paiement.
 app.post('/admin/paiements/carte-especes', { preHandler: guard('admin_general', 'admin_etablissement') }, async (req, reply) => {
   exigerFonctionAdmin(req, 'tresorier', 'responsable');
   const b = z.object({ matricule: z.string().trim().min(3).max(40) }).parse(req.body);
@@ -10841,7 +11097,7 @@ app.post('/admin/paiements/carte-especes', { preHandler: guard('admin_general', 
       `SELECT id FROM paiements WHERE membre_id = $1 AND type = 'carte' AND statut = 'confirme' LIMIT 1`,
       [m.id],
     )).rows[0];
-    if (confirme) throw httpError(409, 'Carte déjà réglée.');
+    if (confirme) throw httpError(409, 'Carte physique déjà réglée.');
     const deja = (await c.query(
       `SELECT * FROM paiements WHERE membre_id = $1 AND type = 'carte' AND statut = 'en_attente' ORDER BY cree_le DESC LIMIT 1`,
       [m.id],
@@ -21503,6 +21759,18 @@ try {
   await q(`INSERT INTO compta_periodes (annee, mois, statut) VALUES (2026, 11, 'ouverte'), (2026, 12, 'ouverte')
     ON CONFLICT (annee, mois) DO NOTHING`);
 } catch (e) { app.log.warn({ err: e, migration: 'compta' }, 'Échec de migration — poursuite du démarrage'); }
+
+
+// Carte physique optionnelle, modèle Apple, 14 déc. 2026 :
+// migration additive et idempotente, rejouable au démarrage.
+// Le fichier migrations/20261214_carte_physique.sql porte la
+// même création pour une application manuelle.
+try {
+  await q(MIGRATION_CARTE_PHYSIQUE);
+  for (const migration of MIGRATIONS_CARTE_PHYSIQUE_INDEX) {
+    await q(migration);
+  }
+} catch (e) { app.log.warn({ err: e, migration: 'carte physique' }, 'Échec de migration, poursuite du démarrage'); }
 
 // Journal d'audit, correctif 3 déc. 2026 : le déclencheur
 // d'ajout seul refusait toute modification de journal_audit,
