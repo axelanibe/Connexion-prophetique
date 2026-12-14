@@ -42,13 +42,9 @@ test('normaliserMatricule : casse et espaces acceptées, format invalide rejeté
   assert.equal(normaliserMatricule(undefined), null);
 });
 
-test('etatCarte : confirmé prime, puis en attente, puis non créée', () => {
-  assert.equal(etatCarte(MEMBRE, true, false), 'active');
-  assert.equal(etatCarte(MEMBRE, true, true), 'active');
-  assert.equal(etatCarte(MEMBRE, false, true), 'en_attente');
-  assert.equal(etatCarte(MEMBRE, false, false), 'non_creee');
-  assert.equal(etatCarte(null, false, false), 'introuvable');
-  assert.equal(etatCarte(null, true, true), 'introuvable');
+test('etatCarte : active dès que le membre existe, sans paiement', () => {
+  assert.equal(etatCarte(MEMBRE), 'active');
+  assert.equal(etatCarte(null), 'introuvable');
 });
 
 test('photoCarteValide : seule une image en données base64 passe', () => {
@@ -69,7 +65,7 @@ test('initiales : deux premiers mots, une seule lettre sinon', () => {
 
 test('page active : nom en majuscules, matricule, établissement, photo, pastille verte', () => {
   const page = pageVerificationCarteHtml({ etat: 'active', membre: MEMBRE });
-  assert.match(page, /Carte active et vérifiée/);
+  assert.match(page, /Carte numérique active et vérifiée/);
   assert.match(page, /ANIBE ADJA MAURICE AXEL/);
   assert.match(page, /CP-AA-2526/);
   assert.match(page, /La Silhouette/);
@@ -91,9 +87,9 @@ test('page sans établissement : la ligne est absente, rien n’est inventé', (
   assert.match(page, /CP-AA-2526/);
 });
 
-test('page en attente et non créée : états réels affichés', () => {
-  assert.match(pageVerificationCarteHtml({ etat: 'en_attente', membre: MEMBRE }), /Création en attente/);
-  assert.match(pageVerificationCarteHtml({ etat: 'non_creee', membre: MEMBRE }), /Carte non créée/);
+test('aucun état de paiement ne masque la carte numérique', () => {
+  const page = pageVerificationCarteHtml({ etat: 'active', membre: MEMBRE });
+  assert.doesNotMatch(page, /Création en attente|Carte non créée|paiement/i);
 });
 
 test('page introuvable : aucun nom, aucune donnée de membre', () => {
