@@ -126,7 +126,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('page Plus : 10 entrées en 3 sections, Librairie comprise', (tester) async {
+    testWidgets('page Plus : 11 entrées en 5 sections, Librairie comprise', (tester) async {
       await _pomper(tester);
       // Plus est plus haut que 844 px depuis les 3 sections
       // du 8 déc. 2026, on grandit la fenêtre pour que les
@@ -135,14 +135,15 @@ void main() {
       await tester.tap(find.byIcon(LucideIcons.ellipsis));
       await tester.pumpAndSettle();
       const ordre = [
-        'Croissance spirituelle',
-        'Librairie',
-        'Jeux bibliques',
-        'Mes fonctions',
+        'Abonnement',
         'Mes présences',
         'Mes documents',
+        'Croissance spirituelle',
+        'Jeux bibliques',
+        'Média Chrétien',
+        'Librairie',
+        'Mes fonctions',
         'Espace structure',
-        'Abonnement',
         'Démarche administrative',
         'Aide et contact',
       ];
@@ -257,17 +258,17 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('barre du bas, 9 déc. 2026 : inactives #64748B en clair',
+    testWidgets('barre du bas refonte smart : blanc, bleu, gris #65676B',
         (tester) async {
       reglageTheme.mode.value = ThemeMode.light;
       addTearDown(() => reglageTheme.mode.value = ThemeMode.system);
       await _pomper(tester);
       final barreClaire = tester
           .widget<BottomNavigationBar>(find.byType(BottomNavigationBar));
-      expect(barreClaire.unselectedItemColor, const Color(0xFF64748B));
-      expect(barreClaire.selectedItemColor, PaletteNouvelle.bleuNuit);
+      expect(barreClaire.unselectedItemColor, PaletteNouvelle.gris);
+      expect(barreClaire.selectedItemColor, PaletteNouvelle.bleuFonce);
       expect(barreClaire.backgroundColor, Colors.white);
-      // Pastille or sous l'onglet actif, en clair aussi.
+      // Point bleu sous l'onglet actif, en clair aussi.
       expect(
         find.descendant(
           of: find.byType(BottomNavigationBar),
@@ -276,7 +277,7 @@ void main() {
               w.decoration is BoxDecoration &&
               (w.decoration as BoxDecoration).shape == BoxShape.circle &&
               (w.decoration as BoxDecoration).color ==
-                  PaletteNouvelle.or),
+                  PaletteNouvelle.bleu),
         ),
         findsOneWidget,
       );
@@ -284,10 +285,9 @@ void main() {
       await tester.pumpAndSettle();
       final barreSombre = tester
           .widget<BottomNavigationBar>(find.byType(BottomNavigationBar));
-      expect(barreSombre.selectedItemColor, PaletteNouvelle.or);
+      expect(barreSombre.selectedItemColor, PaletteNouvelle.bleu);
       expect(barreSombre.unselectedItemColor, PaletteNouvelle.douxSombre);
-      // Fond bleu nuit en sombre, maquette du 11 déc. 2026.
-      expect(barreSombre.backgroundColor, PaletteNouvelle.bleuNuit);
+      expect(barreSombre.backgroundColor, PaletteNouvelle.carteSombre);
       expect(tester.takeException(), isNull);
     });
   });

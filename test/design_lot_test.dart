@@ -143,26 +143,36 @@ void main() {
     reglageTheme.mode.value = ThemeMode.light;
   });
 
-  test('palette : les défauts sont la palette de la maquette', () {
+  test('palette : défauts refonte smart, fonds propres gardés', () {
     final defauts = DesignConfig.defaults();
-    expect(defauts.bleuNuit, const Color(0xFF0B152B));
-    expect(defauts.or, const Color(0xFFD4A72C));
-    expect(defauts.orFonce, const Color(0xFF8A6A12));
-    expect(defauts.fond, const Color(0xFFFFFFFF));
-    expect(PaletteNouvelle.bleuNuit, const Color(0xFF0B152B));
-    expect(PaletteNouvelle.or, const Color(0xFFD4A72C));
-    expect(PaletteNouvelle.orFonce, const Color(0xFF8A6A12));
+    expect(defauts.encre, const Color(0xFF050505));
+    expect(defauts.bleu, const Color(0xFF1877F2));
+    expect(defauts.bleuFonce, const Color(0xFF1463CC));
+    expect(defauts.surface, const Color(0xFFF0F2F5));
+    expect(PaletteNouvelle.bleu, const Color(0xFF1877F2));
+    expect(PaletteNouvelle.gris, const Color(0xFF65676B));
+    expect(PaletteNouvelle.bordure, const Color(0xFFE4E6EB));
     expect(PaletteNouvelle.papier, const Color(0xFFFFFFFF));
+    // Carte membre et affiches, fonds propres inchangés.
+    expect(PaletteNouvelle.carteBleuNuit, const Color(0xFF0B152B));
+    expect(PaletteNouvelle.carteOr, const Color(0xFFD4A72C));
+    expect(PaletteNouvelle.carteOrFonce, const Color(0xFF8A6A12));
   });
 
-  test('fond blanc pur, ancien gris serveur lu comme blanc', () {
-    expect(DesignConfig.fromJson({'fond': '#FFFFFF'}).fond,
-        const Color(0xFFFFFFFF));
+  test('ancienne config générale migrée refonte smart', () {
+    final migree = DesignConfig.fromJson({
+      'bleuNuit': '#0B152B',
+      'or': '#D4A72C',
+      'orFonce': '#8A6A12',
+      'fond': '#FFFFFF',
+    });
+    expect(migree.encre, PaletteNouvelle.encre);
+    expect(migree.bleu, PaletteNouvelle.bleu);
+    expect(migree.bleuFonce, PaletteNouvelle.bleuFonce);
+    expect(migree.surface, PaletteNouvelle.surface);
     expect(DesignConfig.fromJson({'fond': '#F5F6FA'}).fond,
-        const Color(0xFFFFFFFF));
-    expect(DesignConfig.fromJson({'fond': '#F4F6F9'}).fond,
-        const Color(0xFFFFFFFF));
-    expect(designConfigDefaults['fond'], '#FFFFFF');
+        PaletteNouvelle.surface);
+    expect(designConfigDefaults['fond'], '#F0F2F5');
     expect(PaletteNouvelle.fondSombre, const Color(0xFF0A141F));
   });
 
@@ -182,7 +192,7 @@ void main() {
     // décision d'Axel. Aucune assertion sur son tracé.
   });
 
-  testWidgets('pastille Plus : la loupe suit l’or du thème',
+  testWidgets('pastille Plus : la loupe suit le bleu du thème',
       (tester) async {
     // Sans couleur, l'icône sur mesure prend l'or d'icône
     // du thème, comme les Lucide du menu Plus et du tiroir.
@@ -218,15 +228,14 @@ void main() {
       return tester.widget<SvgPicture>(find.byType(SvgPicture)).colorFilter;
     }
 
-    const orVif = ColorFilter.mode(Color(0xFFD4A72C), BlendMode.srcIn);
-    const bronze = ColorFilter.mode(Color(0xFF9A7414), BlendMode.srcIn);
+    const bleu = ColorFilter.mode(Color(0xFF1877F2), BlendMode.srcIn);
     expect(
       await filtre(const IconeLoupeHorloge(taille: 18), Brightness.dark),
-      orVif,
+      bleu,
     );
     expect(
       await filtre(const IconeLoupeHorloge(taille: 18), Brightness.light),
-      bronze,
+      bleu,
     );
   });
 
@@ -409,7 +418,7 @@ void main() {
     expect(sombre.scaffoldBackgroundColor, const Color(0xFF0A141F));
     expect(sombre.cardTheme.color, const Color(0xFF122335));
     expect(sombre.colorScheme.onSurface, const Color(0xFFEDF1F5));
-    expect(sombre.colorScheme.secondary, const Color(0xFFD4A72C));
+    expect(sombre.colorScheme.secondary, const Color(0xFF1877F2));
   });
 
   test('mode sombre : réglage persisté, système par défaut', () {
