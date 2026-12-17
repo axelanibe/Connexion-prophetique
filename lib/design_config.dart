@@ -19,7 +19,14 @@ import 'package:flutter/material.dart';
 // 17 nov. 2026 : la clé 'carte' devient 'temoignages', l'onglet Carte
 // quitte la pilule, remplacé par Témoignages. Une ancienne config
 // serveur avec 'carte' retombe sur l'ordre par défaut, jamais une erreur.
-const List<String> designNavKeys = ['accueil', 'bible', 'librairie', 'structure', 'temoignages', 'plus'];
+const List<String> designNavKeys = [
+  'accueil',
+  'bible',
+  'librairie',
+  'structure',
+  'temoignages',
+  'plus'
+];
 const Map<String, int> designNavIndex = {
   'accueil': 0,
   'bible': 1,
@@ -29,28 +36,41 @@ const Map<String, int> designNavIndex = {
   'plus': 5,
 };
 
+// Refonte smart du 17 déc. 2026. Les clés serveur anciennes
+// gardent leurs noms pour compatibilité. Leurs valeurs
+// générales sont encre, bleu, bleu foncé et surface.
 const Map<String, dynamic> designConfigDefaults = {
-  'bleuNuit': '#0B1F3A',
-  'or': '#D4A72C',
-  'orFonce': '#8A6A12',
-  'fond': '#FFFFFF',
+  'bleuNuit': '#050505',
+  'or': '#1877F2',
+  'orFonce': '#1463CC',
+  'fond': '#F0F2F5',
   'titreVieSpirituelle': 'Ma vie spirituelle',
   'titreExplorer': 'Explorer',
   'titreDecouvrir': 'Découvrir',
   'titreRendezVous': 'Prochains rendez-vous',
   'titreActualites': 'Actualités de la structure',
-  'ordreSections': ['accueil', 'bible', 'librairie', 'structure', 'temoignages', 'plus'],
+  'ordreSections': [
+    'accueil',
+    'bible',
+    'librairie',
+    'structure',
+    'temoignages',
+    'plus'
+  ],
 };
 
-bool _couleurValide(Object? v) => v is String && RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(v);
+bool _couleurValide(Object? v) =>
+    v is String && RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(v);
 
-bool _titreValide(Object? v) => v is String && v.trim().isNotEmpty && v.length <= 120;
+bool _titreValide(Object? v) =>
+    v is String && v.trim().isNotEmpty && v.length <= 120;
 
 bool _ordreValide(Object? v) {
   if (v is! List || v.length != designNavKeys.length) return false;
   final vues = <String>{};
   for (final e in v) {
-    if (e is! String || !designNavKeys.contains(e) || !vues.add(e)) return false;
+    if (e is! String || !designNavKeys.contains(e) || !vues.add(e))
+      return false;
   }
   return true;
 }
@@ -70,20 +90,26 @@ String _hex(Color c) {
   return '#${part(c.r)}${part(c.g)}${part(c.b)}'.toUpperCase();
 }
 
-/// Fond clair, choix d'Axel, blanc pur #FFFFFF. Le serveur
-/// ne change sa valeur qu'après le déploiement : un ancien
-/// gris #F5F6FA ou #F4F6F9 encore servi, ou gardé en local,
-/// est lu comme blanc pur. Toute autre couleur serveur
-/// reste respectée telle quelle.
-Color _fondDepuisJson(Object? v, Color repli) {
+/// Migration refonte smart. Une ancienne valeur générale
+/// encore servie ou gardée en local est lue dans la palette
+/// validée. Toute autre couleur serveur reste respectée.
+Color _couleurDepuisJson(Object? v, Color repli, Map<String, Color> migration) {
   if (v is String) {
-    final haut = v.toUpperCase();
-    if (haut == '#F5F6FA' || haut == '#F4F6F9') {
-      return const Color(0xFFFFFFFF);
-    }
+    final migree = migration[v.toUpperCase()];
+    if (migree != null) return migree;
   }
   return colorFromHex(v, repli);
 }
+
+Color _fondDepuisJson(Object? v, Color repli) => _couleurDepuisJson(
+      v,
+      repli,
+      const {
+        '#FFFFFF': Color(0xFFF0F2F5),
+        '#F5F6FA': Color(0xFFF0F2F5),
+        '#F4F6F9': Color(0xFFF0F2F5),
+      },
+    );
 
 class DesignConfig {
   const DesignConfig({
@@ -100,10 +126,10 @@ class DesignConfig {
   });
 
   factory DesignConfig.defaults() => DesignConfig(
-        bleuNuit: const Color(0xFF0B152B),
-        or: const Color(0xFFD4A72C),
-        orFonce: const Color(0xFF8A6A12),
-        fond: const Color(0xFFFFFFFF),
+        bleuNuit: const Color(0xFF050505),
+        or: const Color(0xFF1877F2),
+        orFonce: const Color(0xFF1463CC),
+        fond: const Color(0xFFF0F2F5),
         titreVieSpirituelle: 'Ma vie spirituelle',
         titreExplorer: 'Explorer',
         titreDecouvrir: 'Découvrir',
@@ -116,24 +142,59 @@ class DesignConfig {
     final defauts = DesignConfig.defaults();
     if (json == null) return defauts;
     return DesignConfig(
-      bleuNuit: colorFromHex(json['bleuNuit'], defauts.bleuNuit),
-      or: colorFromHex(json['or'], defauts.or),
-      orFonce: colorFromHex(json['orFonce'], defauts.orFonce),
+      bleuNuit: _couleurDepuisJson(
+        json['bleuNuit'],
+        defauts.bleuNuit,
+        const {
+          '#0B152B': Color(0xFF050505),
+          '#0B1F3A': Color(0xFF050505),
+        },
+      ),
+      or: _couleurDepuisJson(
+        json['or'],
+        defauts.or,
+        const {'#D4A72C': Color(0xFF1877F2)},
+      ),
+      orFonce: _couleurDepuisJson(
+        json['orFonce'],
+        defauts.orFonce,
+        const {'#8A6A12': Color(0xFF1463CC)},
+      ),
       fond: _fondDepuisJson(json['fond'], defauts.fond),
-      titreVieSpirituelle:
-          _titreValide(json['titreVieSpirituelle']) ? json['titreVieSpirituelle'] as String : defauts.titreVieSpirituelle,
-      titreExplorer: _titreValide(json['titreExplorer']) ? json['titreExplorer'] as String : defauts.titreExplorer,
-      titreDecouvrir: _titreValide(json['titreDecouvrir']) ? json['titreDecouvrir'] as String : defauts.titreDecouvrir,
-      titreRendezVous: _titreValide(json['titreRendezVous']) ? json['titreRendezVous'] as String : defauts.titreRendezVous,
-      titreActualites: _titreValide(json['titreActualites']) ? json['titreActualites'] as String : defauts.titreActualites,
+      titreVieSpirituelle: _titreValide(json['titreVieSpirituelle'])
+          ? json['titreVieSpirituelle'] as String
+          : defauts.titreVieSpirituelle,
+      titreExplorer: _titreValide(json['titreExplorer'])
+          ? json['titreExplorer'] as String
+          : defauts.titreExplorer,
+      titreDecouvrir: _titreValide(json['titreDecouvrir'])
+          ? json['titreDecouvrir'] as String
+          : defauts.titreDecouvrir,
+      titreRendezVous: _titreValide(json['titreRendezVous'])
+          ? json['titreRendezVous'] as String
+          : defauts.titreRendezVous,
+      titreActualites: _titreValide(json['titreActualites'])
+          ? json['titreActualites'] as String
+          : defauts.titreActualites,
       ordreSections: _ordreValide(json['ordreSections'])
           ? List<String>.from(json['ordreSections'] as List)
           : defauts.ordreSections,
     );
   }
 
+  /// Noms de clés serveur conservés. Lire les valeurs
+  /// générales par encre, bleu, bleuFonce et surface.
   final Color bleuNuit, or, orFonce, fond;
-  final String titreVieSpirituelle, titreExplorer, titreDecouvrir, titreRendezVous, titreActualites;
+
+  Color get encre => bleuNuit;
+  Color get bleu => or;
+  Color get bleuFonce => orFonce;
+  Color get surface => fond;
+  final String titreVieSpirituelle,
+      titreExplorer,
+      titreDecouvrir,
+      titreRendezVous,
+      titreActualites;
   final List<String> ordreSections;
 
   Map<String, dynamic> toJson() => {
@@ -156,15 +217,21 @@ class DesignConfig {
   String titreAccueil(String cle, String repli) {
     switch (cle) {
       case 'titreVieSpirituelle':
-        return titreVieSpirituelle == 'Ma vie spirituelle' ? repli : titreVieSpirituelle;
+        return titreVieSpirituelle == 'Ma vie spirituelle'
+            ? repli
+            : titreVieSpirituelle;
       case 'titreExplorer':
         return titreExplorer == 'Explorer' ? repli : titreExplorer;
       case 'titreDecouvrir':
         return titreDecouvrir == 'Découvrir' ? repli : titreDecouvrir;
       case 'titreRendezVous':
-        return titreRendezVous == 'Prochains rendez-vous' ? repli : titreRendezVous;
+        return titreRendezVous == 'Prochains rendez-vous'
+            ? repli
+            : titreRendezVous;
       case 'titreActualites':
-        return titreActualites == 'Actualités de la structure' ? repli : titreActualites;
+        return titreActualites == 'Actualités de la structure'
+            ? repli
+            : titreActualites;
       default:
         return repli;
     }

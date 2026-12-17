@@ -37,11 +37,11 @@ class _PeintreMediaChretien extends CustomPainter {
       Radius.circular(14 * e),
     );
     canvas.drawRRect(
-        tuile, Paint()..color = const Color(0xFF0B152B));
+        tuile, Paint()..color = const Color(0xFF1463CC));
     canvas.drawRRect(
       tuile,
       Paint()
-        ..color = const Color(0xFFD4A72C)
+        ..color = const Color(0xFF1877F2)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 3 * e,
     );
@@ -69,7 +69,7 @@ class _PeintreMediaChretien extends CustomPainter {
       4.58,
       false,
       Paint()
-        ..color = const Color(0xFFD4A72C)
+        ..color = const Color(0xFF1877F2)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 6 * e
         ..strokeCap = StrokeCap.round,
@@ -98,7 +98,7 @@ class IconeScanAccueil extends StatelessWidget {
         height: taille,
         child: CustomPaint(
           painter: _PeintreScanAccueil(
-              couleur ?? const Color(0xFF8A6A12)),
+              couleur ?? const Color(0xFF1463CC)),
         ),
       ),
     );

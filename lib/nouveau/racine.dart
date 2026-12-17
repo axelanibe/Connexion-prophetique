@@ -174,6 +174,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
   StreamSubscription<Map<String, String>>? _abonnementPushToucher;
   Timer? _minuteurAppelsEntrants;
   Timer? _minuteurBadgeMessagerie;
+  final _notificationsNonLues = ValueNotifier<int>(0);
   final _pauseSondage = PauseSondage();
   final _gardeAppelEntrant = GardeAppelEntrant();
 
@@ -242,11 +243,23 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       // entier.
       unawaited(_verifierAppelsEntrants());
       unawaited(MessagerieLectureService.instance.chargerBadge(api));
+      unawaited(_chargerBadgeNotifications());
       _minuteurBadgeMessagerie = Timer.periodic(
         const Duration(seconds: 10),
-        (_) => unawaited(MessagerieLectureService.instance.chargerBadge(api)),
+        (_) {
+          unawaited(MessagerieLectureService.instance.chargerBadge(api));
+          unawaited(_chargerBadgeNotifications());
+        },
       );
     }
+  }
+
+  Future<void> _chargerBadgeNotifications() async {
+    try {
+      final data = await api.fetchNotifications();
+      final n = data['non_lues'];
+      if (mounted && n is num) _notificationsNonLues.value = n.toInt();
+    } catch (_) {}
   }
 
   void _messageRecuAvantPlan(Map<String, String> data) {
@@ -310,6 +323,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     _abonnementPushToucher?.cancel();
     _minuteurAppelsEntrants?.cancel();
     _minuteurBadgeMessagerie?.cancel();
+    _notificationsNonLues.dispose();
     VeilleReseau.partage.retirerReprise(_chargerActivites);
     super.dispose();
   }
@@ -1097,6 +1111,9 @@ class _RacineNouvelleState extends State<RacineNouvelle>
         onParoleVivante: () =>
             _ouvrirDestination(DestinationNouvelle.mediaChretien),
         onVoirCamps: () => _ouvrirDestination(DestinationNouvelle.camps),
+        onMaCarte: _role.estVisiteur
+            ? null
+            : () => _ouvrirDestination(DestinationNouvelle.carte),
         campsEstAdmin:
             api.role == 'admin_general' || api.role == 'admin_etablissement',
         onAjouterCamp: () => _ajouterCamp(context),
@@ -1126,6 +1143,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
         if (_role.estVisiteur) _demanderAdhesion();
       },
       nonLus: widget.nonLus,
+      notificationsNonLues: _notificationsNonLues,
       onDeconnexion: widget.onDeconnexion,
       onSupprimerCompte: widget.onSupprimerCompte,
       onCompteFusionne: widget.onCompteFusionne,

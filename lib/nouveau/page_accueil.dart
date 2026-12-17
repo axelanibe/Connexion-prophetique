@@ -25,6 +25,22 @@ import 'grille.dart';
 import 'icone_media.dart';
 import 'palette.dart';
 
+/// Refonte smart, 17 déc. 2026 : même bleu que e-System
+/// Church, blanc dominant, cartes blanches à bordure fine.
+/// Constantes locales, la palette commune est traitée par
+/// un autre lot, à y migrer ensuite sans changer les valeurs.
+const _bleuSmart = Color(0xFF1877F2);
+
+/// Bleu de texte lisible sur blanc et sur pastille claire.
+Color _bleuTexte(BuildContext context) => CouleursTheme.estSombre(context)
+    ? const Color(0xFF8FBBF8)
+    : const Color(0xFF0B57C4);
+
+/// Fond de pastille bleu très clair, ligne sombre en sombre.
+Color _bleuPastille(BuildContext context) => CouleursTheme.estSombre(context)
+    ? CouleursTheme.ligne(context)
+    : const Color(0xFFE8F1FE);
+
 /// Verset de la Prière du jour, fourni par l'application.
 /// Texte lu dans la Bible au moment de l'affichage, jamais
 /// recopié en dur. Le verset tourne sur 26 versets selon le
@@ -170,6 +186,7 @@ class PageAccueil extends StatelessWidget {
     this.bandeStories,
     this.premiersPas,
     this.visiteur = false,
+    this.onMaCarte,
   });
 
   /// Lot C, 11 déc. 2026 : compte visiteur Découvrir. Les
@@ -238,62 +255,32 @@ class PageAccueil extends StatelessWidget {
   /// Checklist Premiers pas, lot 9, injectée par la racine.
   final Widget? premiersPas;
 
+  /// Refonte smart : entrée Ma carte, entre Accès rapides
+  /// et Activités à venir. Null, la rangée est absente,
+  /// jamais une porte morte. La racine la branche sur la
+  /// destination carte existante, celle du tiroir. Le
+  /// visiteur ne la voit jamais.
+  final VoidCallback? onMaCarte;
+
   @override
   Widget build(BuildContext context) {
     final verset = versetPriere;
     final quizActuel = quiz;
     final aVenir = activites.where((a) => !a.terminee).toList();
+    // Refonte smart, 17 déc. 2026 : Maintenant, Aujourd'hui,
+    // À terminer, Accès rapides, Ma carte, Activités à venir.
+    // Une activité en cours vit dans Maintenant seulement,
+    // retirée du bas, aucun doublon. Sans donnée, la section
+    // est absente, aucun contenu inventé.
+    final enCours = aVenir.where((a) => a.enCours).toList();
+    final futures = aVenir.where((a) => !a.enCours).toList();
     // Point 1, 28 nov. 2026 : grille unique, largeur plafonnée
     // et centrée sur grand écran, écarts de section 16 px,
     // titre et contenu 8 px, bas de page 16 px.
+    // Tablette validée le 13 déc. 2026 : colonne unique
+    // centrée et large, ordre naturel sur tous les écrans.
     final grandEcran = MediaQuery.sizeOf(context).width >= 700;
-    final blocPriere = <Widget>[
-      if (premiersPas != null) ...[
-        premiersPas!,
-        const SizedBox(height: Grille.section),
-      ],
-      if (verset != null) ...[
-        _CartePriere(
-          verset: verset,
-          enEcoute: enEcoute,
-          onEcouter: onEcouter,
-          onPartager: onPartager,
-          onVoirCarte: onVoirCarte,
-          onOuvrirBible: onOuvrirBible,
-        ),
-        const SizedBox(height: Grille.section),
-      ],
-    ];
-    final blocQuizAcces = <Widget>[
-      if (quizActuel != null) ...[
-        Center(
-          child: ConstrainedBox(
-            constraints:
-                BoxConstraints(maxWidth: grandEcran ? 860 : double.infinity),
-            child: CarteQuizAccueil(
-              quiz: quizActuel,
-              onRepondre: onRepondre,
-              onQuestionSuivante: onQuestionSuivante,
-              dejaJoue: quizJourFait,
-              estAdmin: quizEstAdmin,
-              onAjouterQuestion: onAjouterQuestionQuiz,
-              onGererQuestions: onGererQuestionsQuiz,
-            ),
-          ),
-        ),
-        const SizedBox(height: Grille.section),
-      ],
-      _TitreSection(tr('Accès rapides')),
-      const SizedBox(height: Grille.titreContenu),
-      _AccesRapides(
-        grandEcran: grandEcran,
-        visiteur: visiteur,
-        onStructure: onStructure,
-        onChainePriere: onChainePriere,
-        onCotisations: onCotisations,
-        onParoleVivante: onParoleVivante,
-      ),
-    ];
+    final montrerMaCarte = onMaCarte != null && !visiteur;
     return ContenuCentre(
       largeurMax: grandEcran ? 1080 : Grille.largeurMax,
       enfant: ListView(
@@ -304,6 +291,8 @@ class PageAccueil extends StatelessWidget {
           Grille.basPage + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
+          // Recherche globale existante, Publier réservé au
+          // rôle administrateur par la racine, inchangés.
           Row(
             children: [
               Expanded(child: _BarreRecherche(onSearch: onSearch)),
@@ -314,19 +303,88 @@ class PageAccueil extends StatelessWidget {
             ],
           ),
           const SizedBox(height: Grille.tuile),
+          // Stories, icône seule, bande existante inchangée.
           bandeStories ?? const StoriesStrip(),
-          // Tablette validée le 13 déc. 2026 : colonne unique
-          // centrée et large, jamais Premiers pas et Quiz
-          // côte à côte. Ordre naturel sur tous les écrans.
-          ...blocPriere,
-          ...blocQuizAcces,
-          if (aVenir.isNotEmpty) ...[
+          if (enCours.isNotEmpty) ...[
+            const SizedBox(height: Grille.section),
+            _TitreSection(
+              tr('Maintenant'),
+              // Toutes les activités en cours, rien au bas :
+              // Voir tout et l'ajout admin restent ici.
+              action: futures.isEmpty ? _actionActivites(context) : null,
+            ),
+            const SizedBox(height: Grille.titreContenu),
+            for (var i = 0; i < enCours.length; i++) ...[
+              if (i > 0) const SizedBox(height: Grille.tuile),
+              _CarteMaintenant(
+                activite: enCours[i],
+                estAdmin: campsEstAdmin,
+                onModifierCamp: onModifierCamp,
+              ),
+            ],
+          ],
+          if (verset != null || quizActuel != null) ...[
+            const SizedBox(height: Grille.section),
+            _TitreSection(tr('Aujourd’hui')),
+            const SizedBox(height: Grille.titreContenu),
+            if (verset != null)
+              _CartePriere(
+                verset: verset,
+                enEcoute: enEcoute,
+                onEcouter: onEcouter,
+                onPartager: onPartager,
+                onVoirCarte: onVoirCarte,
+                onOuvrirBible: onOuvrirBible,
+              ),
+            if (verset != null && quizActuel != null)
+              const SizedBox(height: Grille.tuile),
+            if (quizActuel != null)
+              Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                      maxWidth: grandEcran ? 860 : double.infinity),
+                  child: CarteQuizAccueil(
+                    quiz: quizActuel,
+                    onRepondre: onRepondre,
+                    onQuestionSuivante: onQuestionSuivante,
+                    dejaJoue: quizJourFait,
+                    estAdmin: quizEstAdmin,
+                    onAjouterQuestion: onAjouterQuestionQuiz,
+                    onGererQuestions: onGererQuestionsQuiz,
+                  ),
+                ),
+              ),
+          ],
+          // À terminer : Premiers pas existant, à cet
+          // emplacement. La carte se masque seule quand elle
+          // est finie ou fermée, aucun titre externe, jamais
+          // de titre orphelin au-dessus du vide.
+          if (premiersPas != null) ...[
+            const SizedBox(height: Grille.section),
+            premiersPas!,
+          ],
+          const SizedBox(height: Grille.section),
+          _TitreSection(tr('Accès rapides')),
+          const SizedBox(height: Grille.titreContenu),
+          _AccesRapides(
+            grandEcran: grandEcran,
+            visiteur: visiteur,
+            onStructure: onStructure,
+            onChainePriere: onChainePriere,
+            onCotisations: onCotisations,
+            onParoleVivante: onParoleVivante,
+          ),
+          if (montrerMaCarte) ...[
+            const SizedBox(height: Grille.section),
+            _RangeeMaCarte(onMaCarte: onMaCarte!),
+          ],
+          if (futures.isNotEmpty) ...[
             const SizedBox(height: Grille.section),
             _TitreSection(tr('Activités à venir'),
                 action: _actionActivites(context)),
             const SizedBox(height: Grille.titreContenu),
             ActivitesAVenir(
-              activites: aVenir,
+              activites: futures,
               estAdmin: campsEstAdmin,
               onModifierCamp: onModifierCamp,
             ),
@@ -344,6 +402,7 @@ class PageAccueil extends StatelessWidget {
         ? null
         : TextButton(
             onPressed: onVoirCamps,
+            style: TextButton.styleFrom(foregroundColor: _bleuTexte(context)),
             child: Text(tr('Voir tout')),
           );
     final ajouter = onAjouterCamp;
@@ -363,7 +422,7 @@ class PageAccueil extends StatelessWidget {
   }
 }
 
-/// Titre de section, bleu nuit avec trait doré, maquette.
+/// Titre de section court, encre avec trait bleu smart.
 /// Action facultative à droite, par exemple « Voir tout ».
 class _TitreSection extends StatelessWidget {
   const _TitreSection(this.titre, {this.action});
@@ -379,7 +438,7 @@ class _TitreSection extends StatelessWidget {
           titre,
           style: TextStyle(
             color: CouleursTheme.encre(context),
-            fontSize: 17,
+            fontSize: 16,
             fontWeight: FontWeight.w800,
           ),
         ),
@@ -388,7 +447,7 @@ class _TitreSection extends StatelessWidget {
           width: 28,
           height: 3,
           decoration: BoxDecoration(
-            color: PaletteNouvelle.or,
+            color: _bleuSmart,
             borderRadius: BorderRadius.circular(2),
           ),
         ),
@@ -404,7 +463,7 @@ class _TitreSection extends StatelessWidget {
 }
 
 /// Barre de recherche de l'accueil, pilule blanche avec loupe
-/// dorée, un toucher ouvre la recherche globale existante.
+/// bleue, un toucher ouvre la recherche globale existante.
 class _BarreRecherche extends StatelessWidget {
   const _BarreRecherche({required this.onSearch});
   final VoidCallback? onSearch;
@@ -424,8 +483,7 @@ class _BarreRecherche extends StatelessWidget {
             border: Border.all(color: CouleursTheme.ligne(context)),
           ),
           child: Row(children: [
-            Icon(LucideIcons.search,
-                color: CouleursTheme.orTexte(context), size: 20),
+            Icon(LucideIcons.search, color: _bleuSmart, size: 20),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -444,8 +502,8 @@ class _BarreRecherche extends StatelessWidget {
 }
 
 /// Bouton carré Publier, à côté de la barre de recherche.
-/// Maquette du 8 déc. 2026 : carré blanc à bordure or,
-/// icône stylo bleu nuit. Il remplace le + rond. Il ouvre
+/// Maquette du 8 déc. 2026, refonte smart : carré blanc à
+/// bordure bleue fine, icône stylo bleue. Il ouvre
 /// l'écran Publier existant par le rappel de la racine, sans
 /// nouvel écran, même voie que l'Espace structure.
 class _BoutonPublier extends StatelessWidget {
@@ -457,7 +515,7 @@ class _BoutonPublier extends StatelessWidget {
     return Material(
       color: CouleursTheme.carte(context),
       shape: RoundedRectangleBorder(
-        side: BorderSide(color: PaletteNouvelle.or, width: 1.5),
+        side: BorderSide(color: _bleuSmart, width: 1.2),
         borderRadius: BorderRadius.circular(12),
       ),
       clipBehavior: Clip.antiAlias,
@@ -471,7 +529,7 @@ class _BoutonPublier extends StatelessWidget {
           height: 48,
           child: Icon(
             LucideIcons.penLine,
-            color: CouleursTheme.encre(context),
+            color: _bleuSmart,
             size: 22,
           ),
         ),
@@ -481,8 +539,8 @@ class _BoutonPublier extends StatelessWidget {
 }
 
 /// Prière du jour, verset du jour en rotation.
-/// Haut blanc, crème seulement en bas, après le trait, là où
-/// sont Écouter, Partager et Ouvrir dans la Bible.
+/// Blanc dominant, accents bleus smart, bas blanc après le
+/// trait, là où sont Écouter, Partager et Ouvrir dans la Bible.
 class _CartePriere extends StatelessWidget {
   const _CartePriere({
     required this.verset,
@@ -509,7 +567,7 @@ class _CartePriere extends StatelessWidget {
         border: Border.all(color: CouleursTheme.ligne(context)),
         boxShadow: [
           BoxShadow(
-            color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.07),
+            color: _bleuSmart.withValues(alpha: 0.07),
             blurRadius: 16,
             offset: const Offset(0, 4),
           ),
@@ -526,7 +584,7 @@ class _CartePriere extends StatelessWidget {
                 Text(
                   tr('PRIÈRE DU JOUR'),
                   style: TextStyle(
-                    color: CouleursTheme.orTexte(context),
+                    color: _bleuTexte(context),
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.5,
@@ -549,13 +607,13 @@ class _CartePriere extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
-                    color: CouleursTheme.pastille(context),
+                    color: _bleuPastille(context),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
                     verset.reference,
                     style: TextStyle(
-                      color: CouleursTheme.orTexte(context),
+                      color: _bleuTexte(context),
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
                     ),
@@ -572,12 +630,12 @@ class _CartePriere extends StatelessWidget {
                         minimumSize: const Size(0, 40),
                         tapTargetSize: MaterialTapTargetSize.padded,
                         alignment: Alignment.centerLeft,
-                        foregroundColor: CouleursTheme.orTexte(context),
+                        foregroundColor: _bleuTexte(context),
                       ),
                       child: Text(
                         tr('Voir la carte du verset'),
                         style: TextStyle(
-                          color: CouleursTheme.orTexte(context),
+                          color: _bleuTexte(context),
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                         ),
@@ -590,11 +648,8 @@ class _CartePriere extends StatelessWidget {
           ),
           Container(height: 1, color: CouleursTheme.ligne(context)),
           Container(
-            // En sombre, le bas suit la carte, sinon il tire
-            // sur le brun ; en clair, la crème est gardée.
-            color: CouleursTheme.estSombre(context)
-                ? CouleursTheme.carte(context)
-                : CouleursTheme.fondDoux(context),
+            // Blanc dominant, le bas suit la carte partout.
+            color: CouleursTheme.carte(context),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             child: Row(
               children: [
@@ -615,7 +670,7 @@ class _CartePriere extends StatelessWidget {
                               ? LucideIcons.square
                               : LucideIcons.headphones,
                           size: 16,
-                          color: CouleursTheme.encre(context),
+                          color: _bleuSmart,
                         ),
                         const SizedBox(width: 4),
                         Flexible(
@@ -642,8 +697,7 @@ class _CartePriere extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(LucideIcons.share2,
-                            size: 16, color: CouleursTheme.encre(context)),
+                        Icon(LucideIcons.share2, size: 16, color: _bleuSmart),
                         const SizedBox(width: 4),
                         Flexible(
                           child: Text(
@@ -682,7 +736,7 @@ class _CartePriere extends StatelessWidget {
                         ),
                         const SizedBox(width: 4),
                         Icon(LucideIcons.arrowRight,
-                            size: 16, color: CouleursTheme.encre(context)),
+                            size: 16, color: _bleuSmart),
                       ],
                     ),
                   ),
@@ -724,28 +778,28 @@ class _AccesRapides extends StatelessWidget {
       _TuileAcces(
         LucideIcons.church,
         tr('Structure'),
-        CouleursTheme.pastille(context),
-        CouleursTheme.encre(context),
+        _bleuPastille(context),
+        _bleuSmart,
       ),
       _TuileAcces(
         // 6 déc. 2026 : la main de prière ne convenait pas,
         // retour à la chaîne par défaut, décision d'Axel.
         LucideIcons.link,
         tr('Chaîne de prière'),
-        CouleursTheme.pastille(context),
-        CouleursTheme.orTexte(context),
+        _bleuPastille(context),
+        _bleuSmart,
       ),
       _TuileAcces(
         LucideIcons.circleDollarSign,
         tr('Cotisations'),
-        CouleursTheme.pastille(context),
-        CouleursTheme.orTexte(context),
+        _bleuPastille(context),
+        _bleuSmart,
       ),
       _TuileAcces(
         null,
         tr('Média Chrétien'),
-        CouleursTheme.pastille(context),
-        CouleursTheme.orTexte(context),
+        _bleuPastille(context),
+        _bleuSmart,
         widget: const IconeMediaChretien(taille: 32),
       ),
     ];
@@ -794,7 +848,7 @@ class _AccesRapides extends StatelessWidget {
                 border: Border.all(color: CouleursTheme.ligne(context)),
                 boxShadow: [
                   BoxShadow(
-                    color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.045),
+                    color: _bleuSmart.withValues(alpha: 0.05),
                     blurRadius: 12,
                     offset: const Offset(0, 4),
                   ),
@@ -840,6 +894,170 @@ class _AccesRapides extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Maintenant, refonte smart : une activité en cours, carte
+/// blanche à bordure fine, pastille En cours bleue, titre et
+/// lieu existants seulement. Toucher, rappel existant de
+/// l'activité. Crayon administrateur gardé, comme au bas.
+class _CarteMaintenant extends StatelessWidget {
+  const _CarteMaintenant({
+    required this.activite,
+    this.estAdmin = false,
+    this.onModifierCamp,
+  });
+  final ActiviteAVenir activite;
+  final bool estAdmin;
+  final ValueChanged<ActiviteAVenir>? onModifierCamp;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = activite;
+    return Material(
+      color: CouleursTheme.carte(context),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: a.onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: CouleursTheme.ligne(context)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: _bleuPastille(context),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(LucideIcons.calendarDays,
+                    color: _bleuSmart, size: 19),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      a.titre,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: CouleursTheme.encre(context),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    if (a.lieu.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        a.lieu,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: CouleursTheme.encreSecondaire(context),
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: _bleuPastille(context),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  tr('En cours'),
+                  style: TextStyle(
+                    color: _bleuTexte(context),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (estAdmin && onModifierCamp != null)
+                IconButton(
+                  onPressed: () => onModifierCamp!(a),
+                  icon: const Icon(LucideIcons.pencil, size: 18),
+                  tooltip: tr('Modifier'),
+                  color: _bleuSmart,
+                  visualDensity: VisualDensity.compact,
+                )
+              else if (a.onTap != null) ...[
+                const SizedBox(width: 4),
+                Icon(LucideIcons.chevronRight,
+                    color: CouleursTheme.encreSecondaire(context), size: 18),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Ma carte, refonte smart : rangée blanche unique, icône et
+/// libellé existants du tiroir, aucun nom ni QR inventé ici.
+/// Affichée seulement avec un rappel, jamais au visiteur.
+class _RangeeMaCarte extends StatelessWidget {
+  const _RangeeMaCarte({required this.onMaCarte});
+  final VoidCallback onMaCarte;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: CouleursTheme.carte(context),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onMaCarte,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: CouleursTheme.ligne(context)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: _bleuPastille(context),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child:
+                    const Icon(LucideIcons.idCard, color: _bleuSmart, size: 19),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  tr('Ma carte'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: CouleursTheme.encre(context),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              Icon(LucideIcons.chevronRight,
+                  color: CouleursTheme.encreSecondaire(context), size: 18),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

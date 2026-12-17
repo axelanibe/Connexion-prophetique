@@ -134,10 +134,13 @@ void main() {
       expect(find.text('Activités à venir'), findsOneWidget);
       expect(find.text('Camp de test'), findsWidgets);
       expect(find.text('Retraite en cours'), findsOneWidget);
-      expect(find.text('Activité à confirmer'), findsOneWidget);
+      // Refonte smart : l'en cours compact fait entrer la
+      // carte entière dans la fenêtre, titre et affiche de
+      // repli portent le même texte, comme Camp de test.
+      expect(find.text('Activité à confirmer'), findsWidgets);
       expect(find.text('Prochaine activité dans'), findsOneWidget);
       expect(find.text('En cours'), findsOneWidget);
-      expect(find.text('À confirmer'), findsOneWidget);
+      expect(find.text('À confirmer'), findsWidgets);
       expect(find.text('Activité passée'), findsNothing);
       expect(tester.takeException(), isNull);
     });

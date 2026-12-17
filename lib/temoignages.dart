@@ -32,7 +32,7 @@ import 'magnetophone.dart';
 import 'main.dart';
 
 // Palette de l'application, mêmes valeurs que HomeWeb.
-const _nuit = Color(0xFF0B152B);
+const _nuit = Color(0xFF1463CC);
 const _grisTexte = Color(0xFF5E687C);
 
 /// Taille maximale d'une vidéo, comme côté serveur.

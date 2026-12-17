@@ -161,8 +161,8 @@ Future<void> main() async {
           appelId: etatAppelGlobal.appelId,
           typeAppel: etatAppelGlobal.typeAppel,
           autreNom: etatAppelGlobal.autreNom,
-          suisAppelant: etatAppelGlobal.suisAppelant,
           autrePhoto: etatAppelGlobal.autrePhoto,
+          suisAppelant: etatAppelGlobal.suisAppelant,
           serviceAppel: etatAppelGlobal.service,
           signalisation: etatAppelGlobal.signalisation,
         ),
@@ -219,16 +219,26 @@ Future<void> main() async {
 // ═══════════════════════════════════════════════════════════════════
 class Cp {
   Cp._();
-  static const navy = Color(0xFF0B152B);
-  static const gold = Color(0xFFD4A72C); // or, palette maquette, sur fond bleu nuit uniquement
-  static const goldDeep = Color(0xFF8A6A12); // or foncé, palette maquette, textes or sur fond blanc
-  static const paper = Color(0xFFFFFFFF);
-  static const card = Color(0xFFFFFFFF);
-  static const ink = Color(0xFF0B152B);
-  static const inkMuted = Color(0xFF5E687C);
-  static const line = Color(0xFFE4E7EF);
-  static const verseTint = Color(0xFFFDF4D8);
-  static const verseLine = Color(0xFFD4A72C);
+  // Refonte smart du 17 déc. 2026, même bleu e-System.
+  static const bleu = PaletteNouvelle.bleu;
+  static const bleuFonce = PaletteNouvelle.bleuFonce;
+  static const encre = PaletteNouvelle.encre;
+  static const gris = PaletteNouvelle.gris;
+  static const surface = PaletteNouvelle.surface;
+  static const bordure = PaletteNouvelle.bordure;
+  static const blanc = PaletteNouvelle.blanc;
+  // Anciens noms généraux gardés pour les écrans non migrés.
+  // Valeurs refonte smart, jamais bleu nuit ni or.
+  static const navy = encre;
+  static const gold = bleu;
+  static const goldDeep = bleuFonce;
+  static const paper = blanc;
+  static const card = blanc;
+  static const ink = encre;
+  static const inkMuted = gris;
+  static const line = bordure;
+  static const verseTint = surface;
+  static const verseLine = bleu;
   static const ok = Color(0xFF1B6B3A);
   static const danger = Color(0xFFB3261E);
 
@@ -242,100 +252,132 @@ class Cp {
 }
 
 ThemeData buildTheme([DesignConfig? config]) {
-  // Couleurs pilotées par le serveur, carte 47, 6 nov. 2026 : sans
-  // config serveur, ce sont exactement les constantes Cp actuelles.
-  // Les constantes Cp restent le repli, jamais modifiées.
+  // Refonte smart du 17 déc. 2026. La config design garde
+  // ses clés serveur, lues par encre, bleu, bleuFonce et
+  // surface. Une ancienne valeur générale est migrée dans
+  // DesignConfig.fromJson, jamais réaffichée telle quelle.
   final design = config ?? currentDesignConfig;
   final scheme = ColorScheme(
     brightness: Brightness.light,
-    primary: design.bleuNuit,
-    onPrimary: Colors.white,
-    secondary: design.orFonce,
-    onSecondary: Colors.white,
+    primary: design.bleu,
+    onPrimary: PaletteNouvelle.blanc,
+    secondary: design.bleuFonce,
+    onSecondary: PaletteNouvelle.blanc,
     error: Cp.danger,
     onError: Colors.white,
-    surface: design.fond,
-    onSurface: Cp.ink,
+    surface: PaletteNouvelle.blanc,
+    onSurface: design.encre,
   );
-  // Typographie soft globale, 4 nov. 2026 : Plus Jakarta Sans
-  // pour le texte, Outfit pour les titres, embarquées en assets
-  // depuis le 22 nov. 2026 (MO-23), avec repli système si la
-  // police n'est pas disponible hors ligne.
-  // Mêmes tailles qu'avant, seuls les caractères changent.
   final textTheme = TextTheme(
-    displaySmall: Ux.title(size: 28, weight: FontWeight.w900, height: 1.2),
-    titleLarge: Ux.title(size: 22, height: 1.25),
-    titleMedium: Ux.title(size: 16, height: 1.3),
-    bodyMedium: Ux.body(size: 14, height: 1.45),
-    bodySmall: Ux.body(size: 12, height: 1.4),
-    labelLarge: Ux.body(size: 14, weight: FontWeight.w700, color: Cp.ink),
+    displaySmall: Ux.title(
+      size: 28,
+      weight: FontWeight.w900,
+      height: 1.2,
+      color: design.encre,
+    ),
+    titleLarge: Ux.title(size: 22, height: 1.25, color: design.encre),
+    titleMedium: Ux.title(size: 16, height: 1.3, color: design.encre),
+    bodyMedium: Ux.body(size: 14, height: 1.45, color: design.encre),
+    bodySmall: Ux.body(size: 12, height: 1.4, color: PaletteNouvelle.gris),
+    labelLarge: Ux.body(
+      size: 14,
+      weight: FontWeight.w700,
+      color: design.encre,
+    ),
+  );
+  final formeBouton = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(14),
   );
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
-    // Eclair au toucher, 1er nov. 2026 : par defaut, l'onde du toucher
-    // Material est claire et couvre toute la tuile, ce qui donne un
-    // eclair blanc a chaque clic, partout dans l'application. Onde
-    // adoucie en or transparent et surbrillance supprimee, pour garder
-    // un retour au toucher sans eclair.
-    splashColor: design.or.withValues(alpha: 0.15),
+    splashColor: design.bleu.withValues(alpha: 0.12),
     highlightColor: Colors.transparent,
-    scaffoldBackgroundColor: design.fond,
+    scaffoldBackgroundColor: design.surface,
     textTheme: textTheme,
     appBarTheme: AppBarTheme(
-      backgroundColor: design.bleuNuit,
-      foregroundColor: Colors.white,
+      backgroundColor: PaletteNouvelle.blanc,
+      foregroundColor: design.encre,
       elevation: 0,
+      scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: Ux.title(size: 18, color: Colors.white),
+      shape: const Border(
+        bottom: BorderSide(color: PaletteNouvelle.bordure),
+      ),
+      titleTextStyle: Ux.title(size: 18, color: design.encre),
     ),
     navigationBarTheme: NavigationBarThemeData(
       height: 68,
-      backgroundColor: design.bleuNuit,
-      indicatorColor: design.or,
-      iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
-          color: s.contains(WidgetState.selected) ? design.bleuNuit : Colors.white70, size: 24)),
+      backgroundColor: PaletteNouvelle.blanc,
+      indicatorColor: PaletteNouvelle.surface,
+      iconTheme: WidgetStateProperty.resolveWith(
+        (s) => IconThemeData(
+          color: s.contains(WidgetState.selected)
+              ? design.bleuFonce
+              : PaletteNouvelle.gris,
+          size: 24,
+        ),
+      ),
       labelTextStyle: WidgetStateProperty.resolveWith((s) {
         final sel = s.contains(WidgetState.selected);
         return TextStyle(
-            fontSize: 12,
-            fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
-            color: sel ? design.or : Colors.white70);
+          fontSize: 12,
+          fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
+          color: sel ? design.bleuFonce : PaletteNouvelle.gris,
+        );
       }),
     ),
-    // Cartes douces globales, 4 nov. 2026 : coins 20, ombre douce
-    // bleu nuit très légère, bordure fine gardée.
     cardTheme: CardThemeData(
-      color: Cp.card,
-      elevation: 2,
-      shadowColor: Cp.navy.withValues(alpha: 0.08),
+      color: PaletteNouvelle.blanc,
+      elevation: 1,
+      shadowColor: PaletteNouvelle.encre.withValues(alpha: 0.06),
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: Cp.line),
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: PaletteNouvelle.bordure),
       ),
     ),
-    // Boutons et champs doux, mêmes couleurs, coins arrondis 14.
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        backgroundColor: design.bleu,
+        foregroundColor: PaletteNouvelle.blanc,
+        shape: formeBouton,
       ),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        backgroundColor: design.bleu,
+        foregroundColor: PaletteNouvelle.blanc,
+        elevation: 0,
+        shape: formeBouton,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        foregroundColor: design.bleuFonce,
+        side: const BorderSide(color: PaletteNouvelle.bordure),
+        shape: formeBouton,
       ),
     ),
-    inputDecorationTheme: InputDecorationTheme(
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: design.bleuFonce),
     ),
-    // Transitions douces entre écrans, sans ralentir : fondu
-    // montant, ordre des écrans inchangé.
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: PaletteNouvelle.blanc,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: PaletteNouvelle.bordure),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: PaletteNouvelle.bordure),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: design.bleu, width: 1.5),
+      ),
+    ),
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
       TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
       TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
@@ -343,15 +385,18 @@ ThemeData buildTheme([DesignConfig? config]) {
       TargetPlatform.macOS: FadeUpwardsPageTransitionsBuilder(),
       TargetPlatform.linux: FadeUpwardsPageTransitionsBuilder(),
     }),
-    dividerTheme: const DividerThemeData(color: Cp.line, space: 1, thickness: 1),
-    tabBarTheme: const TabBarThemeData(
-      labelColor: Cp.gold,
-      unselectedLabelColor: Colors.white70,
-      indicatorColor: Cp.gold,
+    dividerTheme: const DividerThemeData(
+      color: PaletteNouvelle.bordure,
+      space: 1,
+      thickness: 1,
+    ),
+    tabBarTheme: TabBarThemeData(
+      labelColor: design.bleuFonce,
+      unselectedLabelColor: PaletteNouvelle.gris,
+      indicatorColor: design.bleu,
     ),
   );
 }
-
 // ═══════════════════════════════════════════════════════════════════
 // 2. MODÈLES ET ÉTAT (en mémoire)
 // ═══════════════════════════════════════════════════════════════════
@@ -981,8 +1026,10 @@ Widget basic(String title, List<Widget> children) {
     return Scaffold(
       backgroundColor: CouleursTheme.fond(context),
       appBar: AppBar(
-        backgroundColor: sombre ? PaletteNouvelle.fondSombre : Cp.navy,
-        foregroundColor: Colors.white,
+        backgroundColor:
+            sombre ? PaletteNouvelle.fondSombre : PaletteNouvelle.blanc,
+        foregroundColor:
+            sombre ? PaletteNouvelle.encreSombre : PaletteNouvelle.encre,
         title: Text(title),
       ),
       body: SingleChildScrollView(
@@ -1250,7 +1297,8 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     return GestureDetector(
       onTap: _goHome,
       child: Scaffold(
-        backgroundColor: Cp.navy,
+        // Fond propre du logo de démarrage conservé.
+        backgroundColor: PaletteNouvelle.bleuNuit,
         body: SafeArea(
           child: Center(
             child: Column(
@@ -1275,14 +1323,14 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                 AnimatedBuilder(
                   animation: _controller,
                   builder: (_, child) => Opacity(opacity: _lineOpacity.value, child: child),
-                  child: Container(width: 64, height: 3, color: Cp.gold),
+                  child: Container(width: 64, height: 3, color: PaletteNouvelle.or),
                 ),
                 const SizedBox(height: Cp.s2),
                 AnimatedBuilder(
                   animation: _controller,
                   builder: (_, child) => Opacity(opacity: _textOpacity.value, child: child),
                   child: Text(tr('Former pour mieux servir'),
-                      style: TextStyle(color: Cp.gold, fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+                      style: TextStyle(color: PaletteNouvelle.or, fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
                 ),
               ],
             ),
@@ -1303,10 +1351,10 @@ class PageNonTrouvee extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Cp.paper,
+      backgroundColor: Cp.surface,
       appBar: AppBar(
-        backgroundColor: Cp.navy,
-        foregroundColor: Colors.white,
+        backgroundColor: Cp.blanc,
+        foregroundColor: Cp.encre,
         title: Text(tr('Page non trouvée')),
       ),
       body: Center(
@@ -1833,7 +1881,7 @@ class OuverturePage extends StatelessWidget {
               child: Container(
                 width: pastille,
                 height: pastille,
-                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Cp.gold, width: 3), color: const Color(0xFF0B0B0B)),
+                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: PaletteNouvelle.or, width: 3), color: const Color(0xFF0B0B0B)),
                 padding: const EdgeInsets.all(4),
                 child: ClipOval(
                   child: WebAssetImage(
@@ -1842,7 +1890,7 @@ class OuverturePage extends StatelessWidget {
                     width: pastille - 8,
                     height: pastille - 8,
                     fit: BoxFit.cover,
-                    fallback: const Center(child: Text('CP', style: TextStyle(color: Cp.gold, fontSize: 26, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic, fontFamily: 'serif'))),
+                    fallback: const Center(child: Text('CP', style: TextStyle(color: PaletteNouvelle.or, fontSize: 26, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic, fontFamily: 'serif'))),
                   ),
                 ),
               ),
@@ -2119,12 +2167,11 @@ class _PresentationApresInscriptionPageState extends State<PresentationApresInsc
   }
 
   // Miniature d'un écran réel, carte 99, 8 nov. 2026 : un petit
-  // cadre téléphone, bleu nuit et or, dessiné par l'application
+  // cadre téléphone refonte smart, dessiné par l'application
   // elle-même, sans fichier image, sans nouvelle dépendance. En
   // haut, la barre de l'application ; au milieu, les traits de
   // l'interface réelle de l'écran ; en bas, la barre des 5 onglets,
-  // l'onglet de l'écran en or, les autres en gris. Pour une page
-  // hors onglets, comme Donner, onglet -1, aucun onglet en or.
+  // l'onglet de l'écran en bleu, les autres en gris.
   Widget _cadreTelephone({required int onglet, required Widget corps}) {
     const onglets = [Icons.home_outlined, Icons.menu_book_outlined, LucideIcons.bookmark, Icons.group_outlined, Icons.badge_outlined];
     return Container(
@@ -2515,8 +2562,7 @@ String nomCompletMajuscules(String nom) {
   return nom.trim().replaceAll(RegExp(r'\s+'), ' ').toUpperCase();
 }
 
-// Profil : l'or foncé 0xFF8A6A12, palette de la maquette, sans exception
-// du 5 nov. 2026, comme pour Modifier mes infos.
+// Profil : bleu foncé refonte smart sur surfaces générales.
 class _ProfilePageState extends State<ProfilePage> {
   @override
   void initState() {
@@ -2642,7 +2688,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         for (final f in filtered)
                           ListTile(
                             title: Text(f, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Cp.navy, letterSpacing: 0.2)),
-                            trailing: f == _fonctionChoisie ? const Icon(Icons.check, color: const Color(0xFF8A6A12)) : null,
+                            trailing: f == _fonctionChoisie ? const Icon(Icons.check, color: PaletteNouvelle.bleuFonce) : null,
                             onTap: () => Navigator.pop(ctx, f),
                           ),
                       ]),
@@ -3378,10 +3424,10 @@ class _ProfilePageState extends State<ProfilePage> {
             children: [
               Card(
                 child: ListTile(
-                  leading: const Icon(Icons.workspace_premium_outlined, color: Color(0xFF8A6A12)),
+                  leading: const Icon(Icons.workspace_premium_outlined, color: PaletteNouvelle.bleuFonce),
                   title: Text(tr('Devenir partenaire'), style: TextStyle(fontWeight: _fonctionChoisie == 'Plateforme' ? FontWeight.w800 : FontWeight.w600, color: CouleursTheme.encre(context))),
                   subtitle: Text(tr(gardeIosPaiementsActive ? 'Publier vos enseignements, validation par la structure.' : 'Publier vos enseignements, 100 000 FCFA par an, validation par la structure.')),
-                  trailing: _fonctionChoisie == 'Plateforme' ? const Icon(Icons.check_circle_outlined, color: Color(0xFF8A6A12)) : null,
+                  trailing: _fonctionChoisie == 'Plateforme' ? const Icon(Icons.check_circle_outlined, color: PaletteNouvelle.bleuFonce) : null,
                   onTap: () => setState(() => _fonctionChoisie = _fonctionChoisie == 'Plateforme' ? null : 'Plateforme'),
                 ),
               ),
@@ -3688,12 +3734,8 @@ class _ProfilePageState extends State<ProfilePage> {
         height: 56,
         child: FilledButton(
           style: FilledButton.styleFrom(
-            backgroundColor: CouleursTheme.estSombre(context)
-                ? PaletteNouvelle.or
-                : PaletteNouvelle.bleuNuit,
-            foregroundColor: CouleursTheme.estSombre(context)
-                ? PaletteNouvelle.bleuNuit
-                : Colors.white,
+            backgroundColor: PaletteNouvelle.bleu,
+            foregroundColor: Colors.white,
             shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(28)),
           ),

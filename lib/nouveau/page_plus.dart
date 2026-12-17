@@ -1,9 +1,13 @@
-// Page Plus de la nouvelle coquille, tranche T1, 26 nov. 2026.
-// 3 sections thématiques, maquette carte du 8 déc. 2026 :
-// Vie spirituelle & communauté, Mon parcours & ma structure,
-// Compte & démarches. Chaque entrée porte un sous-titre.
-// La carte de membre n'est pas dans Plus, elle vit dans
-// le tiroir, c'est une erreur de la maquette corrigée ici.
+// Page Plus, refonte smart 17 déc. 2026, maquette
+// refonte-smart-maquette validée. Cinq groupes courts,
+// Mon compte, Vie spirituelle, Média, Structure, Aide et
+// réglages. Onze entrées membre gardées, plus Scan
+// accueil pour le rôle accueil seulement, aucun doublon,
+// aucune porte morte. Le groupe Échanges de la maquette
+// devient Média, Messagerie et Notifications vivent déjà
+// dans l'en-tête, les remettre ici serait un doublon.
+// La carte de membre vit dans le tiroir, pas dans Plus.
+// Cartes blanches, bleu e-System #1877F2 en accent.
 import '../i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -13,9 +17,13 @@ import 'icone_media.dart';
 import 'roles_acces.dart';
 import 'palette.dart';
 
+/// Bleu e-System, refonte smart, accent seulement.
+const _bleuSmart = Color(0xFF1877F2);
+
 class _EntreePlus {
   const _EntreePlus(this.titre, this.icone, this.destination,
       {required this.sousTitre, this.iconeMedia = false});
+
   /// Clé française, traduite par tr() à l'affichage seulement,
   /// sinon la bascule de langue ne la retraduit pas.
   final String titre;
@@ -25,6 +33,7 @@ class _EntreePlus {
   /// Icône MC Média Chrétien à la place du glyphe, 11 déc.
   /// 2026. Le monogramme SVG porte sa propre tuile.
   final bool iconeMedia;
+
   /// Clé française du sous-titre, même règle que [titre].
   final String sousTitre;
 }
@@ -36,47 +45,58 @@ class _SectionPlus {
 }
 
 final _sectionsPlus = [
-  _SectionPlus('Vie spirituelle & communauté', [
-    _EntreePlus('Croissance spirituelle', LucideIcons.sprout,
-        DestinationNouvelle.croissance,
-        sousTitre: 'Méditations, enseignements et suivi'),
-    // Librairie déplacée de la barre du bas vers Plus,
-    // maquette validée le 11 déc. 2026, Camps prend sa
-    // place au centre de la barre. Une seule entrée.
-    _EntreePlus('Média Chrétien', LucideIcons.radio,
-        DestinationNouvelle.mediaChretien,
-        sousTitre: 'Parole Vivante, enseignements et directs',
-        iconeMedia: true),
-    _EntreePlus('Librairie', LucideIcons.shoppingBag,
-        DestinationNouvelle.librairie,
-        sousTitre: 'Livres de prière & ouvrages'),
-    _EntreePlus('Jeux bibliques', LucideIcons.trophy,
-        DestinationNouvelle.competitions,
-        sousTitre: 'Quiz, duels et défis de cellule'),
-  ]),
-  _SectionPlus('Mon parcours & ma structure', [
-    _EntreePlus('Mes fonctions', LucideIcons.briefcase,
-        DestinationNouvelle.fonctions,
-        sousTitre: 'Responsabilités et affectations actives'),
+  _SectionPlus('Mon compte', [
+    _EntreePlus(
+        'Abonnement', LucideIcons.creditCard, DestinationNouvelle.abonnement,
+        sousTitre: 'Cotisation mensuelle et abonnement'),
     _EntreePlus('Mes présences', LucideIcons.calendarCheck,
         DestinationNouvelle.presences,
         sousTitre: 'Historique de participation aux réunions'),
-    _EntreePlus('Mes documents', LucideIcons.folderDown,
-        DestinationNouvelle.documents,
+    _EntreePlus(
+        'Mes documents', LucideIcons.folderDown, DestinationNouvelle.documents,
         sousTitre: 'Attestations, reçus et fichiers officiels'),
+  ]),
+  _SectionPlus('Vie spirituelle', [
+    _EntreePlus('Croissance spirituelle', LucideIcons.sprout,
+        DestinationNouvelle.croissance,
+        sousTitre: 'Méditations, enseignements et suivi'),
+    _EntreePlus(
+        'Jeux bibliques', LucideIcons.trophy, DestinationNouvelle.competitions,
+        sousTitre: 'Quiz, duels et défis de cellule'),
+  ]),
+  _SectionPlus('Média', [
+    // Librairie déplacée de la barre du bas vers Plus,
+    // maquette validée le 11 déc. 2026, Camps prend sa
+    // place au centre de la barre. Une seule entrée.
+    _EntreePlus(
+        'Média Chrétien', LucideIcons.radio, DestinationNouvelle.mediaChretien,
+        sousTitre: 'Parole Vivante, enseignements et directs',
+        iconeMedia: true),
+    _EntreePlus(
+        'Librairie', LucideIcons.shoppingBag, DestinationNouvelle.librairie,
+        sousTitre: 'Livres de prière & ouvrages'),
+  ]),
+  _SectionPlus('Structure', [
+    _EntreePlus(
+        'Mes fonctions', LucideIcons.briefcase, DestinationNouvelle.fonctions,
+        sousTitre: 'Responsabilités et affectations actives'),
     _EntreePlus('Espace structure', LucideIcons.shieldCheck,
         DestinationNouvelle.espaceStructure,
         sousTitre: 'Administration et gestion des membres'),
+    // Scan accueil, lot D : rôle accueil seulement,
+    // destinationAutorisee le masque aux autres rôles.
+    // Entrée rétablie, refonte smart 17 déc. 2026, elle
+    // manquait dans Plus alors que sa page existe.
+    _EntreePlus(
+        'Scan accueil', LucideIcons.scanLine, DestinationNouvelle.scanAccueil,
+        sousTitre: 'Présences, scan'),
   ]),
-  _SectionPlus('Compte & démarches', [
-    _EntreePlus('Abonnement', LucideIcons.creditCard,
-        DestinationNouvelle.abonnement,
-        sousTitre: 'Cotisation mensuelle et abonnement'),
+  _SectionPlus('Aide et réglages', [
     _EntreePlus('Démarche administrative', LucideIcons.fileText,
         DestinationNouvelle.demarche,
         sousTitre: 'Absences, autorisations et requêtes'),
-    _EntreePlus('Aide et contact', LucideIcons.helpCircle,
-        DestinationNouvelle.aide,
+    _EntreePlus(
+        'Aide et contact', LucideIcons.helpCircle, DestinationNouvelle.aide,
         sousTitre: 'FAQ et support technique'),
   ]),
 ];
@@ -94,8 +114,7 @@ class PagePlus extends StatelessWidget {
     final r = role ?? RoleCompte.membre;
     return [
       for (final section in _sectionsPlus)
-        if (section.entrees
-            .any((e) => destinationAutorisee(r, e.destination)))
+        if (section.entrees.any((e) => destinationAutorisee(r, e.destination)))
           _SectionPlus(section.titre, [
             for (final e in section.entrees)
               if (destinationAutorisee(r, e.destination)) e,
@@ -136,7 +155,7 @@ class PagePlus extends StatelessWidget {
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 1.0,
-                color: CouleursTheme.doux(context),
+                color: _bleuSmart,
               ),
             ),
           ),
@@ -159,8 +178,7 @@ class PagePlus extends StatelessWidget {
                       ),
                     _LignePlus(
                       entree: section.entrees[i],
-                      onTap: () =>
-                          onNaviguer(section.entrees[i].destination),
+                      onTap: () => onNaviguer(section.entrees[i].destination),
                     ),
                   ],
                 ],
@@ -195,12 +213,12 @@ class _LignePlus extends StatelessWidget {
                 height: 36,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: CouleursTheme.pastille(context),
-                  border: Border.all(color: CouleursTheme.ligne(context)),
+                  color: CouleursTheme.estSombre(context)
+                      ? CouleursTheme.pastille(context)
+                      : const Color(0xFFE7F0FE),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(entree.icone,
-                    color: CouleursTheme.orTexte(context), size: 18),
+                child: Icon(entree.icone, color: _bleuSmart, size: 18),
               ),
             const SizedBox(width: 14),
             Expanded(
@@ -219,8 +237,7 @@ class _LignePlus extends StatelessWidget {
                   Text(
                     tr(entree.sousTitre),
                     style: TextStyle(
-                        fontSize: 11,
-                        color: CouleursTheme.doux(context)),
+                        fontSize: 11, color: CouleursTheme.doux(context)),
                   ),
                 ],
               ),

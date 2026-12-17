@@ -18,8 +18,8 @@ import 'palette.dart';
 
 const _orDoux = Color(0xFFFDF8EA);
 const _papier = Color(0xFFFFFFFF);
-const _bleuNuit = Color(0xFF0B152B);
-const _orVif = Color(0xFFD4A72C);
+const _bleuNuit = Color(0xFF1463CC);
+const _orVif = Color(0xFF1877F2);
 
 class ReglageTheme {
   static const cleStockage = 'theme_mode';

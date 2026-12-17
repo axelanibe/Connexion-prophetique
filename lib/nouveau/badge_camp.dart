@@ -184,14 +184,14 @@ Widget _monogrammeCp(double taille, double police) {
     height: taille,
     decoration: BoxDecoration(
       shape: BoxShape.circle,
-      color: PaletteNouvelle.bleuNuit,
-      border: Border.all(color: PaletteNouvelle.or, width: 1.5),
+      color: PaletteNouvelle.carteBleuNuit,
+      border: Border.all(color: PaletteNouvelle.carteOr, width: 1.5),
     ),
     alignment: Alignment.center,
     child: Text(
       'CP',
       style: TextStyle(
-        color: PaletteNouvelle.or,
+        color: PaletteNouvelle.carteOr,
         fontSize: police,
         fontWeight: FontWeight.w900,
         letterSpacing: 0.5,
@@ -240,7 +240,7 @@ class BadgeCampRecto extends StatelessWidget {
                     Text(
                       'CONNEXION',
                       style: TextStyle(
-                        color: PaletteNouvelle.bleuNuit,
+                        color: PaletteNouvelle.carteBleuNuit,
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 1.5,
@@ -249,7 +249,7 @@ class BadgeCampRecto extends StatelessWidget {
                     Text(
                       'PROPHÉTIQUE',
                       style: TextStyle(
-                        color: PaletteNouvelle.orFonce,
+                        color: PaletteNouvelle.carteOrFonce,
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 1.5,
@@ -268,11 +268,11 @@ class BadgeCampRecto extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.9),
                   border: const Border(
-                    top: BorderSide(color: PaletteNouvelle.or, width: 2),
+                    top: BorderSide(color: PaletteNouvelle.carteOr, width: 2),
                     left: BorderSide(color: Color(0xFFE7CF7A)),
                     right: BorderSide(color: Color(0xFFE7CF7A)),
                     bottom:
-                        BorderSide(color: PaletteNouvelle.bleuNuit, width: 2),
+                        BorderSide(color: PaletteNouvelle.carteBleuNuit, width: 2),
                   ),
                 ),
                 child: Column(
@@ -283,7 +283,7 @@ class BadgeCampRecto extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: PaletteNouvelle.bleuNuit,
+                        color: PaletteNouvelle.carteBleuNuit,
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 1,
@@ -295,7 +295,7 @@ class BadgeCampRecto extends StatelessWidget {
                         sousTitre,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
-                          color: PaletteNouvelle.orFonce,
+                          color: PaletteNouvelle.carteOrFonce,
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                         ),
@@ -312,21 +312,21 @@ class BadgeCampRecto extends StatelessWidget {
               padding: const EdgeInsets.all(5),
               decoration: BoxDecoration(
                 color: Colors.white,
-                border: Border.all(color: PaletteNouvelle.or, width: 2),
+                border: Border.all(color: PaletteNouvelle.carteOr, width: 2),
                 borderRadius: BorderRadius.circular(18),
               ),
               clipBehavior: Clip.antiAlias,
               child: photo == null
                   ? Container(
                       decoration: BoxDecoration(
-                        color: PaletteNouvelle.bleuNuit,
+                        color: PaletteNouvelle.carteBleuNuit,
                         borderRadius: BorderRadius.circular(13),
                       ),
                       alignment: Alignment.center,
                       child: Text(
                         _initiales(nom),
                         style: const TextStyle(
-                          color: PaletteNouvelle.or,
+                          color: PaletteNouvelle.carteOr,
                           fontSize: 34,
                           fontWeight: FontWeight.w900,
                         ),
@@ -339,12 +339,12 @@ class BadgeCampRecto extends StatelessWidget {
                         fit: BoxFit.cover,
                         filterQuality: FilterQuality.high,
                         errorBuilder: (_, __, ___) => Container(
-                          color: PaletteNouvelle.bleuNuit,
+                          color: PaletteNouvelle.carteBleuNuit,
                           alignment: Alignment.center,
                           child: Text(
                             _initiales(nom),
                             style: const TextStyle(
-                              color: PaletteNouvelle.or,
+                              color: PaletteNouvelle.carteOr,
                               fontSize: 34,
                               fontWeight: FontWeight.w900,
                             ),
@@ -361,7 +361,7 @@ class BadgeCampRecto extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  color: PaletteNouvelle.bleuNuit,
+                  color: PaletteNouvelle.carteBleuNuit,
                   fontSize: 17,
                   fontWeight: FontWeight.w900,
                 ),
@@ -374,7 +374,7 @@ class BadgeCampRecto extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  color: PaletteNouvelle.orFonce,
+                  color: PaletteNouvelle.carteOrFonce,
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
                 ),
@@ -407,7 +407,7 @@ class BadgeCampRecto extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: PaletteNouvelle.bleuNuit,
+                        color: PaletteNouvelle.carteBleuNuit,
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.5,
@@ -466,7 +466,7 @@ class BadgeCampVerso extends StatelessWidget {
                     Text(
                       'CONNEXION',
                       style: TextStyle(
-                        color: PaletteNouvelle.bleuNuit,
+                        color: PaletteNouvelle.carteBleuNuit,
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 1.2,
@@ -475,7 +475,7 @@ class BadgeCampVerso extends StatelessWidget {
                     Text(
                       'PROPHÉTIQUE',
                       style: TextStyle(
-                        color: PaletteNouvelle.orFonce,
+                        color: PaletteNouvelle.carteOrFonce,
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 1.2,
@@ -525,7 +525,7 @@ class BadgeCampVerso extends StatelessWidget {
               tr('Pass d’accès au camp').toUpperCase(),
               textAlign: TextAlign.center,
               style: const TextStyle(
-                color: PaletteNouvelle.bleuNuit,
+                color: PaletteNouvelle.carteBleuNuit,
                 fontSize: 10,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 2,
@@ -558,7 +558,7 @@ class BadgeCampVerso extends StatelessWidget {
                   Text(
                     tr('Visa Direction').toUpperCase(),
                     style: const TextStyle(
-                      color: PaletteNouvelle.orFonce,
+                      color: PaletteNouvelle.carteOrFonce,
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1.5,
@@ -826,10 +826,10 @@ class _BadgeCampState extends State<BadgeCamp> {
           child: FilledButton.icon(
             style: FilledButton.styleFrom(
               backgroundColor: CouleursTheme.estSombre(context)
-                  ? PaletteNouvelle.or
-                  : PaletteNouvelle.bleuNuit,
+                  ? PaletteNouvelle.carteOr
+                  : PaletteNouvelle.carteBleuNuit,
               foregroundColor: CouleursTheme.estSombre(context)
-                  ? PaletteNouvelle.bleuNuit
+                  ? PaletteNouvelle.carteBleuNuit
                   : Colors.white,
             ),
             onPressed: _enCours ? null : _telecharger,

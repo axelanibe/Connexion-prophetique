@@ -48,8 +48,8 @@ import 'nouveau/palette.dart';
 // Palette nouvelle, salve 28 nov. 2026 : l'ancienne palette
 // est remplacée par celle de la maquette, bleu nuit 0B1F3A
 // et or D4A72C, partout dans ce fichier.
-const _nuit = PaletteNouvelle.bleuNuit;
-const _or = PaletteNouvelle.or;
+const _nuit = PaletteNouvelle.carteBleuNuit;
+const _or = PaletteNouvelle.carteOr;
 const _grisTexte = Color(0xFF5E687C);
 
 const _tailleMaxPhoto = 5 * 1024 * 1024;
@@ -170,8 +170,8 @@ class FondStoryTexte {
 }
 
 const fondsStoryTexte = <FondStoryTexte>[
-  FondStoryTexte('Bleu nuit', PaletteNouvelle.bleuNuit),
-  FondStoryTexte('Or', PaletteNouvelle.or),
+  FondStoryTexte('Bleu nuit', PaletteNouvelle.carteBleuNuit),
+  FondStoryTexte('Or', PaletteNouvelle.carteOr),
   FondStoryTexte('Bordeaux', Color(0xFF5B2333)),
   FondStoryTexte('Forêt', Color(0xFF1E5631)),
   FondStoryTexte('Océan', Color(0xFF0D4A5F)),
@@ -362,7 +362,7 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
   /// Fond de l'aperçu en mode Texte ou Verset, pastille CP,
   /// teinte de la bande, couleur exacte ou harmonie. -1 quand
   /// le fond n'est pas une des six pastilles.
-  Color _couleurFond = PaletteNouvelle.bleuNuit;
+  Color _couleurFond = PaletteNouvelle.carteBleuNuit;
   int _fondIndex = 0;
 
   /// Panneau ouvert, un seul à la fois : 'couleur' ou
