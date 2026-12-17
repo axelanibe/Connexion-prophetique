@@ -171,7 +171,7 @@ class _PageComptaEtatsState extends State<PageComptaEtats>
                     ),
                     TabBar(
                       controller: _onglets,
-                      labelColor: const Color(0xFF0B152B),
+                      labelColor: const Color(0xFF1463CC),
                       tabs: [
                         Tab(text: tr('Bilan')),
                         Tab(text: tr('Résultat')),

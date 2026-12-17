@@ -1441,7 +1441,7 @@ class _CarteSynthese extends StatelessWidget {
   final VoidCallback onTap;
 
   /// Pastille d'action sous la valeur, maquette 1er déc. 2026,
-  /// corrigée 6 déc. 2026 : texte bleu nuit #0B1F3A sur
+  /// corrigée 6 déc. 2026 : texte bleu nuit #1463CC sur
   /// pastille gris bleu #EEF2F9, l'or devient bleu nuit sur
   /// cette page, même action que la carte, le statut reste
   /// dans le libellé et le chiffre.
@@ -4437,7 +4437,7 @@ class _PageActualitesAdminState extends State<PageActualitesAdmin> {
         width: double.infinity,
         child: FilledButton.icon(
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFFD4A72C),
+            backgroundColor: const Color(0xFF1877F2),
             foregroundColor: PaletteNouvelle.bleuNuit,
           ),
           onPressed: () async {
@@ -5146,7 +5146,7 @@ class _ProchainCamp extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFFD4A72C),
+                        color: Color(0xFF1877F2),
                       ),
                     ),
                     IconButton(
@@ -7831,7 +7831,7 @@ class _FeuilleLectureDocumentState extends State<_FeuilleLectureDocument> {
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w800,
-              color: Color(0xFF0B152B),
+              color: Color(0xFF1463CC),
             ),
           ),
           const Text(
@@ -7839,25 +7839,25 @@ class _FeuilleLectureDocumentState extends State<_FeuilleLectureDocument> {
             style: TextStyle(fontSize: 10, color: Color(0xFF64748B)),
           ),
           const SizedBox(height: 8),
-          Container(height: 2, color: const Color(0xFFD4A72C)),
+          Container(height: 2, color: const Color(0xFF1877F2)),
           const SizedBox(height: 12),
           Text(
             '${tr(_doc.type)}  ·  ${tr('Réf')} ${_doc.ref}  ·  ${_dateCourteDocument(_doc.publieLe)}  ·  ${_doc.visibilite == 'bureau' ? tr('Bureau national') : tr('Tous les membres')}',
-            style: const TextStyle(fontSize: 11, color: Color(0xFF0B152B)),
+            style: const TextStyle(fontSize: 11, color: Color(0xFF1463CC)),
           ),
           const SizedBox(height: 12),
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              border: Border.all(color: const Color(0xFFD4A72C)),
+              border: Border.all(color: const Color(0xFF1877F2)),
             ),
             child: Text(
               _doc.titre,
               style: const TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w800,
-                color: Color(0xFF0B152B),
+                color: Color(0xFF1463CC),
               ),
             ),
           ),
@@ -7876,7 +7876,7 @@ class _FeuilleLectureDocumentState extends State<_FeuilleLectureDocument> {
             style: const TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF0B152B),
+              color: Color(0xFF1463CC),
             ),
           ),
           const SizedBox(height: 4),

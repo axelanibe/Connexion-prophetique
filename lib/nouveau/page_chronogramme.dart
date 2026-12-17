@@ -101,8 +101,8 @@ bool _heureValide(String s) => RegExp(r'^([01]\d|2[0-3]):[0-5]\d$').hasMatch(s);
 bool _jourValide(String s) =>
     RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(s) && DateTime.tryParse(s) != null;
 
-/// Palette du camp, 11 déc. 2026 : bleu nuit #0B152B,
-/// blanc pur et or #D4A72C seulement, neutres gris bleu
+/// Palette du camp, 11 déc. 2026 : bleu nuit #1463CC,
+/// blanc pur et or #1877F2 seulement, neutres gris bleu
 /// et encre douce admis. Violet royal, aubergine, prune
 /// et ambre retirés partout, programme compris.
 abstract final class CouleursCamp {
@@ -164,60 +164,60 @@ const List<CategorieCamp> categoriesCamp = [
   CategorieCamp(
     cle: 'teaching',
     libelle: 'Enseignement',
-    bordureClair: Color(0xFF0B152B),
+    bordureClair: Color(0xFF1463CC),
     bordureSombre: Color(0xFFFFFFFF),
-    pastilleFondClair: Color(0xFF0B152B),
+    pastilleFondClair: Color(0xFF1463CC),
     pastilleTexteClair: Colors.white,
     pastilleFondSombre: Color(0xFFFFFFFF),
-    pastilleTexteSombre: Color(0xFF0B152B),
+    pastilleTexteSombre: Color(0xFF1463CC),
     fondClair: Color(0xFFFFFFFF),
     fondSombre: Color(0xFF122335),
   ),
   CategorieCamp(
     cle: 'workshop',
     libelle: 'Atelier',
-    bordureClair: Color(0xFFD4A72C),
-    bordureSombre: Color(0xFFD4A72C),
-    pastilleFondClair: Color(0xFFD4A72C),
-    pastilleTexteClair: Color(0xFF0B152B),
-    pastilleFondSombre: Color(0xFFD4A72C),
-    pastilleTexteSombre: Color(0xFF0B152B),
+    bordureClair: Color(0xFF1877F2),
+    bordureSombre: Color(0xFF1877F2),
+    pastilleFondClair: Color(0xFF1877F2),
+    pastilleTexteClair: Color(0xFF1463CC),
+    pastilleFondSombre: Color(0xFF1877F2),
+    pastilleTexteSombre: Color(0xFF1463CC),
     fondClair: Color(0xFFEEF2F9),
-    fondSombre: Color(0xFF0B152B),
+    fondSombre: Color(0xFF1463CC),
   ),
   CategorieCamp(
     cle: 'prayer',
     libelle: 'Prière',
-    bordureClair: Color(0xFF0B152B),
+    bordureClair: Color(0xFF1463CC),
     bordureSombre: Color(0xFFFFFFFF),
-    pastilleFondClair: Color(0xFF0B152B),
+    pastilleFondClair: Color(0xFF1463CC),
     pastilleTexteClair: Colors.white,
     pastilleFondSombre: Color(0xFFFFFFFF),
-    pastilleTexteSombre: Color(0xFF0B152B),
+    pastilleTexteSombre: Color(0xFF1463CC),
     fondClair: Color(0xFFFFFFFF),
     fondSombre: Color(0xFF122335),
   ),
   CategorieCamp(
     cle: 'worship',
     libelle: 'Culte / Soirée',
-    bordureClair: Color(0xFFD4A72C),
-    bordureSombre: Color(0xFFD4A72C),
-    pastilleFondClair: Color(0xFFD4A72C),
-    pastilleTexteClair: Color(0xFF0B152B),
-    pastilleFondSombre: Color(0xFFD4A72C),
-    pastilleTexteSombre: Color(0xFF0B152B),
+    bordureClair: Color(0xFF1877F2),
+    bordureSombre: Color(0xFF1877F2),
+    pastilleFondClair: Color(0xFF1877F2),
+    pastilleTexteClair: Color(0xFF1463CC),
+    pastilleFondSombre: Color(0xFF1877F2),
+    pastilleTexteSombre: Color(0xFF1463CC),
     fondClair: Color(0xFFEEF2F9),
-    fondSombre: Color(0xFF0B152B),
+    fondSombre: Color(0xFF1463CC),
   ),
   CategorieCamp(
     cle: 'outreach',
     libelle: 'Évangélisation',
-    bordureClair: Color(0xFF0B152B),
+    bordureClair: Color(0xFF1463CC),
     bordureSombre: Color(0xFFFFFFFF),
-    pastilleFondClair: Color(0xFF0B152B),
+    pastilleFondClair: Color(0xFF1463CC),
     pastilleTexteClair: Colors.white,
     pastilleFondSombre: Color(0xFFFFFFFF),
-    pastilleTexteSombre: Color(0xFF0B152B),
+    pastilleTexteSombre: Color(0xFF1463CC),
     fondClair: Color(0xFFFFFFFF),
     fondSombre: Color(0xFF122335),
   ),
@@ -227,7 +227,7 @@ const List<CategorieCamp> categoriesCamp = [
     bordureClair: Color(0xFF334155),
     bordureSombre: Color(0xFF94A3B8),
     pastilleFondClair: Color(0xFFEEF2F9),
-    pastilleTexteClair: Color(0xFF0B152B),
+    pastilleTexteClair: Color(0xFF1463CC),
     pastilleFondSombre: Color(0xFF334155),
     pastilleTexteSombre: Colors.white,
     fondClair: Color(0xFFF8FAFC),
@@ -239,7 +239,7 @@ const List<CategorieCamp> categoriesCamp = [
     bordureClair: Color(0xFF334155),
     bordureSombre: Color(0xFF94A3B8),
     pastilleFondClair: Color(0xFFEEF2F9),
-    pastilleTexteClair: Color(0xFF0B152B),
+    pastilleTexteClair: Color(0xFF1463CC),
     pastilleFondSombre: Color(0xFF334155),
     pastilleTexteSombre: Colors.white,
     fondClair: Color(0xFFF8FAFC),
@@ -251,7 +251,7 @@ const List<CategorieCamp> categoriesCamp = [
     bordureClair: Color(0xFF334155),
     bordureSombre: Color(0xFF94A3B8),
     pastilleFondClair: Color(0xFFEEF2F9),
-    pastilleTexteClair: Color(0xFF0B152B),
+    pastilleTexteClair: Color(0xFF1463CC),
     pastilleFondSombre: Color(0xFF334155),
     pastilleTexteSombre: Colors.white,
     fondClair: Color(0xFFF8FAFC),
@@ -361,23 +361,23 @@ const List<CouleurBadgeIntervenant> couleursBadgeIntervenant = [
   CouleurBadgeIntervenant(
     cle: 'royal',
     libelle: 'Bleu nuit',
-    couleur: Color(0xFF0B152B),
-    avatarFond: Color(0xFF0B152B),
-    avatarTexte: Color(0xFFD4A72C),
+    couleur: Color(0xFF1463CC),
+    avatarFond: Color(0xFF1463CC),
+    avatarTexte: Color(0xFF1877F2),
   ),
   CouleurBadgeIntervenant(
     cle: 'or',
     libelle: 'Or',
-    couleur: Color(0xFFD4A72C),
-    avatarFond: Color(0xFFD4A72C),
-    avatarTexte: Color(0xFF0B152B),
+    couleur: Color(0xFF1877F2),
+    avatarFond: Color(0xFF1877F2),
+    avatarTexte: Color(0xFF1463CC),
   ),
   CouleurBadgeIntervenant(
     cle: 'emeraude',
     libelle: 'Gris bleu',
     couleur: Color(0xFF94A3B8),
     avatarFond: Color(0xFF94A3B8),
-    avatarTexte: Color(0xFF0B152B),
+    avatarTexte: Color(0xFF1463CC),
   ),
   CouleurBadgeIntervenant(
     cle: 'indigo',
@@ -391,14 +391,14 @@ const List<CouleurBadgeIntervenant> couleursBadgeIntervenant = [
     libelle: 'Blanc',
     couleur: Colors.white,
     avatarFond: Colors.white,
-    avatarTexte: Color(0xFF0B152B),
+    avatarTexte: Color(0xFF1463CC),
   ),
   CouleurBadgeIntervenant(
     cle: 'azur',
     libelle: 'Gris bleu clair',
     couleur: Color(0xFFEEF2F9),
     avatarFond: Color(0xFFEEF2F9),
-    avatarTexte: Color(0xFF0B152B),
+    avatarTexte: Color(0xFF1463CC),
   ),
 ];
 
@@ -932,7 +932,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
     final colonnes = _colonnes;
     final jourActif = _jourActif;
     // Fond clair du programme, blanc pur #FFFFFF. Fond
-    // sombre bleu nuit #0B152B en mode sombre.
+    // sombre bleu nuit #1463CC en mode sombre.
     return ColoredBox(
       color: CouleursTheme.estSombre(context)
           ? CouleursCamp.fondSombre

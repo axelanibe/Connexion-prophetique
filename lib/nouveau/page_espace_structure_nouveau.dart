@@ -1,8 +1,14 @@
 // Nouvel Espace structure, maquette validée, 5 déc. 2026.
-// Tableau de Bord en première vue, puis trois onglets :
-// Bureau, Finances, Scolarité. Données du serveur
-// seulement, aucun contenu de démonstration. Les champs
-// sans donnée réelle restent vides ou à confirmer.
+// Tableau de Bord en première vue. Refonte smart
+// 17 déc. 2026, maquette refonte-smart-maquette validée :
+// six onglets réels en trois groupes courts, Piloter
+// (Tableau de Bord, Bureau, Finances), Accueil et
+// validation (Scolarité, Cours), Publier (Média).
+// Aucun onglet retiré, aucun doublon, aucune porte morte.
+// Carte blanche, bleu e-System #1877F2 en accent.
+// Données du serveur seulement, aucun contenu de
+// démonstration. Les champs sans donnée réelle restent
+// vides ou à confirmer.
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
@@ -26,6 +32,9 @@ import 'service_compta.dart';
 import 'service_t14.dart';
 import 'service_t18.dart';
 import 'service_t9.dart';
+
+/// Bleu e-System, refonte smart, accent seulement.
+const _bleuSmart = Color(0xFF1877F2);
 
 /// Palette de l'Espace structure, alignée sur
 /// l'application, lot F, 11 déc. 2026, maquette
@@ -2904,6 +2913,11 @@ class _CarteFondBlancAdminState extends State<CarteFondBlancAdmin> {
   }
 }
 
+/// Onglets en trois groupes courts, refonte smart
+/// 17 déc. 2026 : Piloter, Accueil et validation, Publier.
+/// Six onglets réels gardés, indices inchangés. Groupes
+/// côte à côte en défilement horizontal, carte blanche
+/// compacte, le contenu dessous reste visible.
 class _PastillesOnglets extends StatelessWidget {
   const _PastillesOnglets({required this.onglet, required this.onChoisir});
   final int onglet;
@@ -2911,28 +2925,64 @@ class _PastillesOnglets extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const libelles = [
-      'Tableau de Bord',
-      'Bureau',
-      'Finances',
-      'Scolarité',
-      'Média',
-      'Cours',
+    const groupes = [
+      ('Piloter', [(0, 'Tableau de Bord'), (1, 'Bureau'), (2, 'Finances')]),
+      ('Accueil et validation', [(3, 'Scolarité'), (5, 'Cours')]),
+      ('Publier', [(4, 'Média')]),
     ];
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (var i = 0; i < libelles.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: _Puce(
-                libelle: libelles[i],
-                choisie: onglet == i,
-                onTap: () => onChoisir(i),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: CouleursTheme.carte(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: CouleursTheme.ligne(context)),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var g = 0; g < groupes.length; g++) ...[
+              if (g > 0) ...[
+                const SizedBox(width: 12),
+                Container(
+                  width: 1,
+                  height: 52,
+                  color: CouleursTheme.ligne(context),
+                ),
+                const SizedBox(width: 12),
+              ],
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr(groupes[g].$1).toUpperCase(),
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.0,
+                      color: _bleuSmart,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      for (final (index, libelle) in groupes[g].$2) ...[
+                        if (index != groupes[g].$2.first.$1)
+                          const SizedBox(width: 8),
+                        _Puce(
+                          libelle: libelle,
+                          choisie: onglet == index,
+                          onTap: () => onChoisir(index),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
               ),
-            ),
-        ],
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -2952,21 +3002,12 @@ class _Puce extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
-          // Lot 5, diagnostic 10 déc. 2026 : puce choisie bleu
-          // nuit sur fond sombre, 1,02 pour 1. Or et bleu nuit
-          // en sombre, comme les onglets pilule du lot 4.
-          color: choisie
-              ? (CouleursTheme.estSombre(context)
-                  ? PaletteNouvelle.or
-                  : PaletteEspaceStructure.bleuNuit)
-              : CouleursTheme.fondDoux(context),
+          // Refonte smart 17 déc. 2026 : puce choisie bleu
+          // e-System, texte blanc, clair comme sombre.
+          color: choisie ? _bleuSmart : CouleursTheme.fondDoux(context),
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: choisie
-                ? (CouleursTheme.estSombre(context)
-                    ? PaletteNouvelle.or
-                    : PaletteEspaceStructure.bleuNuit)
-                : CouleursTheme.orTexte(context),
+            color: choisie ? _bleuSmart : CouleursTheme.ligne(context),
           ),
         ),
         child: Text(
@@ -2974,11 +3015,7 @@ class _Puce extends StatelessWidget {
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: choisie
-                ? (CouleursTheme.estSombre(context)
-                    ? PaletteNouvelle.bleuNuit
-                    : Colors.white)
-                : CouleursTheme.orTexte(context),
+            color: choisie ? Colors.white : CouleursTheme.encre(context),
           ),
         ),
       ),

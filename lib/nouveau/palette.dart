@@ -1,104 +1,105 @@
-// Nouvelle coquille, tranche T1, 26 nov. 2026.
-// Palette de la maquette : elle remplace l'ancienne palette
-// avec l'ancienne version, à la bascule T11.
+// Refonte smart, 17 déc. 2026. Palette validée par Axel,
+// même bleu et même design que e-System Church : blanc
+// dominant, cartes blanches, surface grise douce, bordures
+// fines, encre presque noire, bleu vif en accent.
 import 'package:flutter/material.dart';
 
-/// Couleurs de la maquette, reprise de l'ancienne palette.
+/// Couleurs générales de la refonte smart.
+///
+/// Les anciens noms bleuNuit, or et orFonce restent réservés
+/// aux fonds propres déjà codés ailleurs, carte membre et
+/// affiches comprises. Ils ne servent plus aux surfaces
+/// générales. Les écrans généraux lisent bleu, bleuFonce,
+/// encre, gris, surface, bordure et blanc, ou CouleursTheme.
 abstract final class PaletteNouvelle {
-  static const bleuNuit = Color(0xFF0B152B);
-  static const or = Color(0xFFD4A72C);
-  static const orFonce = Color(0xFF8A6A12);
-  static const papier = Color(0xFFFFFFFF);
-  /// Lot 10, règle 60-30-10 progressive, 11 déc. 2026.
-  /// Clair : 60 blanc pur, 30 bleu nuit et gris bleu,
-  /// 10 or au maximum. Sombre : 60 bleu nuit, 30 surfaces
-  /// et textes clairs, 10 or au maximum. L'or reste aux
-  /// actions principales et aux repères. Les bordures
-  /// ordinaires restent neutres. Rouge et vert restent
-  /// fonctionnels seulement, erreur et succès.
-  static const grisBleu = Color(0xFFEEF2F9);
-  static const encreSecondaire = Color(0xFF334155);
+  static const bleu = Color(0xFF1877F2);
+  static const bleuFonce = Color(0xFF1463CC);
+  static const encre = Color(0xFF050505);
+  static const gris = Color(0xFF65676B);
+  static const surface = Color(0xFFF0F2F5);
+  static const bordure = Color(0xFFE4E6EB);
+  static const blanc = Color(0xFFFFFFFF);
+  static const papier = blanc;
+
+  /// Fonds propres conservés, carte membre et affiches.
+  static const carteBleuNuit = Color(0xFF0B152B);
+  static const carteOr = Color(0xFFD4A72C);
+  static const carteOrFonce = Color(0xFF8A6A12);
+
+  /// Anciens noms généraux migrés refonte smart.
+  static const bleuNuit = bleuFonce;
+  static const or = bleu;
+  static const orFonce = bleuFonce;
+
+  /// Anciens noms généraux, valeurs refonte smart.
+  static const grisBleu = surface;
+  static const encreSecondaire = gris;
   static const rougeBadge = Color(0xFFD92D20);
 
-  /// Mode sombre de la maquette design, 28 nov. 2026 : fond
-  /// bleu nuit profond, cartes bleu nuit clair, encre claire,
-  /// or à la place de l'or foncé pour les textes dorés.
+  /// Mode sombre conservé, accent bleu refonte smart.
   static const fondSombre = Color(0xFF0A141F);
   static const carteSombre = Color(0xFF122335);
   static const encreSombre = Color(0xFFEDF1F5);
-  /// Texte secondaire. En sombre, blanc comme dans Muse et
-  /// Facebook, consigne d'Axel du 3 déc. 2026 : la hiérarchie
-  /// se fait par la taille et la graisse, pas par le gris.
   static const douxSombre = Color(0xFFFFFFFF);
   static const ligneSombre = Color(0xFF24384E);
-  static const fondDouxSombre = Color(0xFF2A2110);
+  static const fondDouxSombre = Color(0xFF16324F);
 
-  /// Acier des heures couvertes de l'anneau de prière, maquette.
+  /// Acier des heures couvertes de l'anneau de prière.
   static const acierCouvert = Color(0xFF7D93B5);
 
-  /// Fond de l'anneau de prière en sombre, maquette.
+  /// Fond de l'anneau de prière en sombre.
   static const anneauFondSombre = Color(0xFF182B42);
 }
 
-/// Couleurs qui suivent le thème ambiant, maquette design.
-/// En clair, les valeurs de la maquette ; en sombre, les
-/// valeurs sombres de la maquette. Les écrans convertis au
-/// mode sombre lisent leurs couleurs ici, jamais en dur.
+/// Couleurs générales qui suivent le thème ambiant.
+/// En clair, palette refonte smart exacte. En sombre,
+/// surfaces sombres conservées et accent bleu.
 abstract final class CouleursTheme {
   static bool estSombre(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark;
 
-  static Color fond(BuildContext context) => estSombre(context)
-      ? PaletteNouvelle.fondSombre
-      : PaletteNouvelle.papier;
+  static Color fond(BuildContext context) =>
+      estSombre(context) ? PaletteNouvelle.fondSombre : PaletteNouvelle.surface;
 
   static Color carte(BuildContext context) =>
-      estSombre(context) ? PaletteNouvelle.carteSombre : Colors.white;
+      estSombre(context) ? PaletteNouvelle.carteSombre : PaletteNouvelle.blanc;
 
-  static Color encre(BuildContext context) => estSombre(context)
-      ? PaletteNouvelle.encreSombre
-      : PaletteNouvelle.bleuNuit;
+  static Color encre(BuildContext context) =>
+      estSombre(context) ? PaletteNouvelle.encreSombre : PaletteNouvelle.encre;
 
-  static Color doux(BuildContext context) => estSombre(context)
-      ? PaletteNouvelle.douxSombre
-      : const Color(0xFF54626F);
+  static Color doux(BuildContext context) =>
+      estSombre(context) ? PaletteNouvelle.douxSombre : PaletteNouvelle.gris;
 
   static Color ligne(BuildContext context) => estSombre(context)
       ? PaletteNouvelle.ligneSombre
-      : const Color(0xFFDCE2E9);
+      : PaletteNouvelle.bordure;
 
-  /// Or des textes et des chiffres : or foncé en clair, or
-  /// vif en sombre, maquette design.
-  static Color orTexte(BuildContext context) => estSombre(context)
-      ? PaletteNouvelle.or
-      : PaletteNouvelle.orFonce;
+  /// Bleu des textes et des chiffres. Bleu foncé en clair
+  /// pour le contraste, bleu vif en sombre.
+  static Color accentTexte(BuildContext context) =>
+      estSombre(context) ? PaletteNouvelle.bleu : PaletteNouvelle.bleuFonce;
 
-  /// Or des icônes : or de la maquette Paramètres en clair,
-  /// or vif en sombre. Les icônes dorées lisent leur couleur
-  /// ici, jamais en dur, calibration des thèmes, 2 déc. 2026.
-  static Color orIcone(BuildContext context) => estSombre(context)
-      ? PaletteNouvelle.or
-      : const Color(0xFF9A7414);
+  /// Bleu des icônes et des repères actifs.
+  static Color accentIcone(BuildContext context) => PaletteNouvelle.bleu;
 
-  /// Fond des pastilles gris bleu : clair de la maquette en
-  /// clair, ligne sombre en sombre, calibration des thèmes,
-  /// 2 déc. 2026.
+  /// Ancien nom gardé pour les écrans non migrés.
+  /// La valeur est le bleu refonte smart, jamais l'or.
+  static Color orTexte(BuildContext context) => accentTexte(context);
+
+  /// Ancien nom gardé pour les écrans non migrés.
+  /// La valeur est le bleu refonte smart, jamais l'or.
+  static Color orIcone(BuildContext context) => accentIcone(context);
+
+  /// Fond des pastilles et des zones douces.
   static Color pastille(BuildContext context) => estSombre(context)
       ? PaletteNouvelle.ligneSombre
-      : PaletteNouvelle.grisBleu;
+      : PaletteNouvelle.surface;
 
-  /// Texte secondaire Accueil, Bible et Camp, lot 10 :
-  /// encre #334155 en clair, 10,35 pour 1 sur blanc et
-  /// 9,22 pour 1 sur gris bleu. Blanc en sombre.
-  static Color encreSecondaire(BuildContext context) =>
-      estSombre(context)
-          ? PaletteNouvelle.douxSombre
-          : PaletteNouvelle.encreSecondaire;
+  /// Texte secondaire général.
+  static Color encreSecondaire(BuildContext context) => doux(context);
 
-  /// Fond doux neutre en clair, lot 10 : gris bleu, plus
-  /// crème dorée sur de grandes surfaces. En sombre, le
-  /// fond doux existant reste le repère de sélection.
+  /// Fond doux de sélection et de regroupement.
   static Color fondDoux(BuildContext context) => estSombre(context)
       ? PaletteNouvelle.fondDouxSombre
-      : PaletteNouvelle.grisBleu;
+      : PaletteNouvelle.surface;
 }

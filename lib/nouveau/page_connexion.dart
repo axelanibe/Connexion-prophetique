@@ -29,6 +29,9 @@ import 'palette.dart';
 import 'veille_reseau.dart';
 import '../i18n.dart';
 
+/// Bleu e-System, refonte smart, accent seulement.
+const _bleuSmart = Color(0xFF1877F2);
+
 class PageConnexion extends StatefulWidget {
   const PageConnexion({
     super.key,
@@ -352,8 +355,7 @@ class _PageConnexionState extends State<PageConnexion> {
       if (!mounted) return;
       setState(() => _publicationEnCours = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(tr('La publication n’a pas pu être envoyée.'))),
+        SnackBar(content: Text(tr('La publication n’a pas pu être envoyée.'))),
       );
     }
   }
@@ -439,7 +441,8 @@ class _PageConnexionState extends State<PageConnexion> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-            content: Text(tr('Signalement envoyé. La structure va l’examiner.'))),
+            content:
+                Text(tr('Signalement envoyé. La structure va l’examiner.'))),
       );
     } catch (_) {
       if (!mounted) return;
@@ -481,8 +484,7 @@ class _PageConnexionState extends State<PageConnexion> {
                     ChoiceChip(
                       label: Text(tr(c.libelle)),
                       selected: categorie == c,
-                      onSelected: (_) =>
-                          setDialogState(() => categorie = c),
+                      onSelected: (_) => setDialogState(() => categorie = c),
                     ),
                 ],
               ),
@@ -512,15 +514,13 @@ class _PageConnexionState extends State<PageConnexion> {
       );
       if (!mounted) return;
       setState(() {
-        _publications = _publications
-            .map((x) => x.id == p.id ? modifiee : x)
-            .toList();
+        _publications =
+            _publications.map((x) => x.id == p.id ? modifiee : x).toList();
       });
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(tr('La publication n’a pas pu être modifiée.'))),
+        SnackBar(content: Text(tr('La publication n’a pas pu être modifiée.'))),
       );
     }
   }
@@ -637,12 +637,7 @@ class _PageConnexionState extends State<PageConnexion> {
         bottom: false,
         child: Column(
           children: [
-            _Bande(
-              onRetour: widget.onRetour,
-              onDecouvrir: _ouvrirDecouvrir,
-              onNotifications: _ouvrirNotifications,
-              onEnregistrements: _ouvrirEnregistrements,
-            ),
+            _Bande(onRetour: widget.onRetour),
             _Recherche(
               controleur: _recherche,
               onSoumettre: _rechercher,
@@ -665,8 +660,10 @@ class _PageConnexionState extends State<PageConnexion> {
                           ),
                         )
                       : ListView(
-                          padding: EdgeInsets.fromLTRB(12, 12, 12, 24 + MediaQuery.paddingOf(context).bottom),
+                          padding: EdgeInsets.fromLTRB(12, 12, 12,
+                              24 + MediaQuery.paddingOf(context).bottom),
                           children: [
+                            const _TitreGroupe(titre: 'Partager'),
                             _Compositeur(
                               controleur: _texte,
                               categorie: _categorie,
@@ -688,6 +685,13 @@ class _PageConnexionState extends State<PageConnexion> {
                               enCours: _publicationEnCours,
                               onPublier: _publier,
                             ),
+                            const SizedBox(height: 16),
+                            const _TitreGroupe(titre: 'Explorer'),
+                            _EntreesExplorer(
+                              onDecouvrir: _ouvrirDecouvrir,
+                              onEnregistrements: _ouvrirEnregistrements,
+                              onNotifications: _ouvrirNotifications,
+                            ),
                             const SizedBox(height: 12),
                             _Filtres(
                                 filtre: _filtre, onChoisir: _changerFiltre),
@@ -696,10 +700,9 @@ class _PageConnexionState extends State<PageConnexion> {
                               EtatVide(
                                 icone: Icon(
                                   LucideIcons.messageCircle,
-                                  color: CouleursTheme.orIcone(context),
+                                  color: _bleuSmart,
                                 ),
-                                texte:
-                                    tr('Aucune publication pour le moment.'),
+                                texte: tr('Aucune publication pour le moment.'),
                                 actionLabel: tr('Actualiser'),
                                 onAction: _charger,
                               ),
@@ -718,9 +721,8 @@ class _PageConnexionState extends State<PageConnexion> {
                                     .share(ShareParams(text: p.texte)),
                                 onEnregistrer: () => _basculerEnregistrement(p),
                                 onSignaler: () => _signaler(p),
-                                onModifier: p.estAuteur
-                                    ? () => _modifier(p)
-                                    : null,
+                                onModifier:
+                                    p.estAuteur ? () => _modifier(p) : null,
                                 onSupprimer: () => _supprimer(p),
                                 onSuivre: () => _basculerSuivi(p),
                               ),
@@ -730,7 +732,7 @@ class _PageConnexionState extends State<PageConnexion> {
                               Center(
                                 child: _chargementPlus
                                     ? const CircularProgressIndicator(
-                                        color: PaletteNouvelle.bleuNuit)
+                                        color: _bleuSmart)
                                     : TextButton(
                                         onPressed: _chargerPlus,
                                         child: Text(tr('Afficher plus')),
@@ -746,18 +748,13 @@ class _PageConnexionState extends State<PageConnexion> {
   }
 }
 
-/// Bande propre : retour à gauche, cloche à droite, titre
-/// Connexion, plus de devise ni de citation.
+/// Bande propre : retour à gauche, titre Connexion.
+/// Découvrir, Enregistrements et Notifications vivent
+/// dans le groupe Explorer, libellés visibles, refonte
+/// smart 17 déc. 2026.
 class _Bande extends StatelessWidget {
-  const _Bande(
-      {required this.onRetour,
-      required this.onDecouvrir,
-      required this.onNotifications,
-      required this.onEnregistrements});
+  const _Bande({required this.onRetour});
   final VoidCallback? onRetour;
-  final VoidCallback onDecouvrir;
-  final VoidCallback onNotifications;
-  final VoidCallback onEnregistrements;
 
   @override
   Widget build(BuildContext context) {
@@ -782,24 +779,98 @@ class _Bande extends StatelessWidget {
                   fontWeight: FontWeight.w700),
             ),
           ),
-          IconButton(
-            tooltip: tr('Découvrir'),
-            icon: Icon(LucideIcons.users,
-                color: CouleursTheme.encre(context)),
-            onPressed: onDecouvrir,
-          ),
-          IconButton(
-            tooltip: 'Enregistrements',
-            icon: Icon(LucideIcons.bookmark,
-                color: CouleursTheme.encre(context)),
-            onPressed: onEnregistrements,
-          ),
-          IconButton(
-            tooltip: tr('Notifications'),
-            icon: Icon(LucideIcons.bell,
-                color: CouleursTheme.encre(context)),
-            onPressed: onNotifications,
-          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Titre court d'un groupe, bleu e-System.
+class _TitreGroupe extends StatelessWidget {
+  const _TitreGroupe({required this.titre});
+  final String titre;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+      child: Text(
+        tr(titre).toUpperCase(),
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 1.0,
+          color: _bleuSmart,
+        ),
+      ),
+    );
+  }
+}
+
+/// Groupe Explorer, trois entrées en carte blanche,
+/// icône bleue et libellé court, aucune porte morte.
+class _EntreesExplorer extends StatelessWidget {
+  const _EntreesExplorer({
+    required this.onDecouvrir,
+    required this.onEnregistrements,
+    required this.onNotifications,
+  });
+  final VoidCallback onDecouvrir;
+  final VoidCallback onEnregistrements;
+  final VoidCallback onNotifications;
+
+  @override
+  Widget build(BuildContext context) {
+    final entrees = [
+      (LucideIcons.users, 'Découvrir', onDecouvrir),
+      (LucideIcons.bookmark, 'Enregistrements', onEnregistrements),
+      (LucideIcons.bell, 'Notifications', onNotifications),
+    ];
+    return Container(
+      decoration: BoxDecoration(
+        color: CouleursTheme.carte(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: CouleursTheme.ligne(context)),
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < entrees.length; i++) ...[
+            if (i > 0)
+              Container(
+                width: 1,
+                height: 56,
+                color: CouleursTheme.ligne(context),
+              ),
+            Expanded(
+              child: Tooltip(
+                message: tr(entrees[i].$2),
+                child: InkWell(
+                  onTap: entrees[i].$3,
+                  borderRadius: BorderRadius.circular(16),
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+                    child: Column(
+                      children: [
+                        Icon(entrees[i].$1, color: _bleuSmart, size: 20),
+                        const SizedBox(height: 6),
+                        Text(
+                          tr(entrees[i].$2),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: CouleursTheme.encre(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -845,8 +916,7 @@ class _RechercheState extends State<_Recherche> {
         onSubmitted: widget.onSoumettre,
         decoration: InputDecoration(
           hintText: tr('Rechercher une publication, un membre…'),
-          prefixIcon:
-              Icon(LucideIcons.search, color: CouleursTheme.orTexte(context)),
+          prefixIcon: const Icon(LucideIcons.search, color: _bleuSmart),
           suffixIcon: widget.controleur.text.isEmpty
               ? null
               : IconButton(
@@ -914,9 +984,10 @@ class _Compositeur extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(tr('Catégorie : '),
-                style: TextStyle(
-                    color: CouleursTheme.doux(context), fontSize: 13),
+              Text(
+                tr('Catégorie : '),
+                style:
+                    TextStyle(color: CouleursTheme.doux(context), fontSize: 13),
               ),
               PopupMenuButton<CategorieConnexion>(
                 child: Row(
@@ -968,8 +1039,8 @@ class _Compositeur extends StatelessWidget {
               padding: EdgeInsets.only(top: 8),
               child: Text(
                 tr('Le sujet de prière personnel reste privé, par e-mail. Ici, les sujets généraux, comme prier pour une nation.'),
-                style: TextStyle(
-                    color: CouleursTheme.doux(context), fontSize: 12),
+                style:
+                    TextStyle(color: CouleursTheme.doux(context), fontSize: 12),
               ),
             ),
           const SizedBox(height: 4),
@@ -1000,7 +1071,7 @@ class _Compositeur extends StatelessWidget {
               FilledButton(
                 key: const ValueKey('boutonPublier'),
                 style: FilledButton.styleFrom(
-                    backgroundColor: PaletteNouvelle.bleuNuit),
+                    backgroundColor: _bleuSmart, foregroundColor: Colors.white),
                 onPressed: texteVide || enCours ? null : onPublier,
                 child: Text(enCours ? tr('Envoi…') : tr('Publier')),
               ),
@@ -1059,10 +1130,9 @@ class _BoutonMedia extends StatelessWidget {
       style: TextButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 6)),
       onPressed: onTap,
-      icon: Icon(icone, size: 18, color: CouleursTheme.encre(context)),
+      icon: Icon(icone, size: 18, color: _bleuSmart),
       label: Text(libelle,
-          style: TextStyle(
-              color: CouleursTheme.encre(context), fontSize: 13)),
+          style: TextStyle(color: CouleursTheme.encre(context), fontSize: 13)),
     );
   }
 }
@@ -1082,15 +1152,9 @@ class _Filtres extends StatelessWidget {
           ChoiceChip(
             label: Text(tr(f.libelle)),
             selected: filtre == f,
-            selectedColor: CouleursTheme.estSombre(context)
-                ? PaletteNouvelle.or
-                : PaletteNouvelle.bleuNuit,
+            selectedColor: _bleuSmart,
             labelStyle: TextStyle(
-              color: filtre == f
-                  ? (CouleursTheme.estSombre(context)
-                      ? PaletteNouvelle.bleuNuit
-                      : Colors.white)
-                  : CouleursTheme.encre(context),
+              color: filtre == f ? Colors.white : CouleursTheme.encre(context),
               fontWeight: FontWeight.w700,
             ),
             onSelected: (_) => onChoisir(f),
@@ -1161,7 +1225,7 @@ class _FeuilleVersetsState extends State<_FeuilleVersets> {
           ),
           const SizedBox(height: 8),
           if (_rechercheEnCours)
-            const LinearProgressIndicator(color: PaletteNouvelle.bleuNuit),
+            const LinearProgressIndicator(color: _bleuSmart),
           ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 320),
             child: ListView(

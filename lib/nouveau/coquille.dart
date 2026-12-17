@@ -1,11 +1,11 @@
-// Nouvelle coquille, tranche T1, 26 nov. 2026.
-// En-tête blanc, plat : hamburger à gauche, pastille monogramme
-// CP bleu nuit et nom CONNEXION PROPHÉTIQUE en Cinzel sur une
-// seule ligne, messagerie avec le vrai nombre de non lus en
-// pastille rouge, cloche, photo vers Mon profil. Barre du bas,
-// 5 onglets, maquette validée le 11 déc. 2026 : Accueil,
-// Bible, Camps au centre, Connexion, Plus. Librairie vit
-// dans le menu Plus, une seule fois.
+// Coquille refonte smart, 17 déc. 2026.
+// En-tête blanc, bordure fine, monogramme CP bleu #1877F2,
+// encre #050505, badges messagerie et notifications quand
+// leurs compteurs sont fournis, photo vers Mon profil.
+// Une seule barre basse libellée Accueil, Bible, Camps,
+// Connexion, Plus pour un membre. Librairie vit dans Plus.
+// Assistant flottant sur Accueil seulement, jamais doublé
+// dans la barre basse.
 // Branchée dans lib/main.dart à la bascule T11, par la racine
 // lib/nouveau/racine.dart, qui fournit toutes les pages.
 import 'dart:async';
@@ -47,6 +47,7 @@ class NouvelleCoquille extends StatefulWidget {
     super.key,
     required this.membre,
     this.nonLus,
+    this.notificationsNonLues,
     this.onMessagerie,
     this.onDeconnexion,
     this.onSupprimerCompte,
@@ -114,6 +115,11 @@ class NouvelleCoquille extends StatefulWidget {
   /// bulle (MessagerieLectureService.instance.nonLusNotifier).
   /// Pastille rouge affichée seulement si supérieur à 0.
   final ValueListenable<int>? nonLus;
+
+  /// Nombre de notifications non lues. Pastille rouge
+  /// affichée seulement si supérieur à 0. Sans source, la
+  /// cloche reste sans pastille, aucun nombre inventé.
+  final ValueListenable<int>? notificationsNonLues;
   final VoidCallback? onMessagerie;
   final VoidCallback? onDeconnexion;
   final VoidCallback? onSupprimerCompte;
@@ -129,9 +135,9 @@ class NouvelleCoquille extends StatefulWidget {
   final Widget? accueil;
 
   /// Page Connexion fournie par l'application, tranche T3.
-  /// Plein écran : ni en-tête ni barre du bas quand l'onglet
-  /// Connexion est actif, la page porte sa propre bande avec
-  /// retour. Sans elle, l'onglet reste en état neutre.
+  /// La page porte sa propre bande avec retour, donc pas
+  /// d'en-tête coquille. La barre basse unique reste visible.
+  /// Sans elle, l'onglet reste en état neutre.
   final Widget? connexion;
 
   /// Page Messagerie fournie par l'application, tranche T4.
@@ -233,7 +239,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
   /// Redirection site vers application, 12 déc. 2026.
   /// Web mobile seulement, ordinateur libre. La bannière
   /// disparaît si Rester sur le site a été mémorisé, le
-  /// bouton doré de l'en-tête reste.
+  /// bouton de l'en-tête reste.
   final _plateformeRedirection = plateformeRedirection();
   LienProfond? get _lienRedirection =>
       analyserLienProfond(Uri.base.path) ??
@@ -527,8 +533,9 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
     return PageNeutre(tr(onglet.titre));
   }
 
-  /// Plein écran Connexion, tranche T3 : ni en-tête ni barre
-  /// du bas, la page porte sa propre bande avec retour.
+  /// Connexion sans en-tête coquille, tranche T3 : la page
+  /// porte sa propre bande avec retour. Refonte smart, la
+  /// barre basse unique reste visible sous Connexion.
   bool get _pleinEcranConnexion =>
       _destination == null &&
       _onglets[_onglet] == DestinationNouvelle.connexion &&
@@ -656,7 +663,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
           return Scaffold(
             backgroundColor: sombrePage
                 ? PaletteNouvelle.fondSombre
-                : PaletteNouvelle.papier,
+                : PaletteNouvelle.surface,
             drawer: sombre
                 ? Theme(data: buildThemeSombre(), child: tiroir)
                 : tiroir,
@@ -664,8 +671,19 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
             ? null
             : AppBar(
                 backgroundColor:
-                    sombre ? PaletteNouvelle.fondSombre : Colors.white,
-                elevation: 1,
+                    sombre ? PaletteNouvelle.fondSombre : PaletteNouvelle.blanc,
+                foregroundColor: sombre
+                    ? PaletteNouvelle.encreSombre
+                    : PaletteNouvelle.encre,
+                elevation: 0,
+                scrolledUnderElevation: 0,
+                shape: Border(
+                  bottom: BorderSide(
+                    color: sombre
+                        ? PaletteNouvelle.ligneSombre
+                        : PaletteNouvelle.bordure,
+                  ),
+                ),
                 // En-tête allégé, lot D 12 déc. 2026 : pas
                 // d'écart ajouté entre le hamburger et le
                 // monogramme, le nom long ne vit que dès
@@ -681,7 +699,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                         icon: Icon(LucideIcons.chevronLeft,
                             color: sombre
                                 ? PaletteNouvelle.encreSombre
-                                : PaletteNouvelle.bleuNuit),
+                                : PaletteNouvelle.encre),
                         onPressed: () => setState(() => _destination = null),
                       )
                     : Builder(
@@ -689,7 +707,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                           icon: Icon(LucideIcons.menu,
                               color: sombre
                                   ? PaletteNouvelle.encreSombre
-                                  : PaletteNouvelle.bleuNuit),
+                                  : PaletteNouvelle.encre),
                           onPressed: () => Scaffold.of(ctx).openDrawer(),
                         ),
                       ),
@@ -708,7 +726,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                             height: 30,
                             alignment: Alignment.center,
                             decoration: const BoxDecoration(
-                              color: PaletteNouvelle.bleuNuit,
+                              color: PaletteNouvelle.bleu,
                               shape: BoxShape.circle,
                             ),
                             child: const Text(
@@ -717,7 +735,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                                 fontFamily: 'Cinzel',
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
-                                color: PaletteNouvelle.or,
+                                color: PaletteNouvelle.blanc,
                               ),
                             ),
                           ),
@@ -739,7 +757,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                                   fontWeight: FontWeight.w700,
                                   color: sombre
                                       ? PaletteNouvelle.encreSombre
-                                      : PaletteNouvelle.bleuNuit,
+                                      : PaletteNouvelle.encre,
                                 ),
                               ),
                             ),
@@ -750,7 +768,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                   ),
                 ),
                 actions: [
-                  // Redirection, 12 déc. 2026 : bouton doré
+                  // Redirection, 12 déc. 2026 : bouton
                   // web mobile, masqué à 320 px où la bannière
                   // suffit, titre et icônes gardent leur place.
                   if (_redirectionMobile &&
@@ -765,7 +783,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                     nonLus: widget.nonLus,
                     couleur: sombre
                         ? PaletteNouvelle.encreSombre
-                        : PaletteNouvelle.bleuNuit,
+                        : PaletteNouvelle.encre,
                     onTap: () {
                       if (widget.onMessagerie != null) {
                         widget.onMessagerie!();
@@ -775,17 +793,12 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                     },
                   ),
                   if (!_role.estVisiteur)
-                  IconButton(
-                    tooltip: tr('Notifications'),
-                    padding: const EdgeInsets.all(6),
-                    constraints:
-                        const BoxConstraints(minWidth: 48, minHeight: 48),
-                    icon: Icon(LucideIcons.bell,
-                        color: sombre
-                            ? PaletteNouvelle.encreSombre
-                            : PaletteNouvelle.bleuNuit,
-                        size: 22),
-                    onPressed: () => _ouvrir(DestinationNouvelle.notifications),
+                  _BoutonNotifications(
+                    nonLues: widget.notificationsNonLues,
+                    couleur: sombre
+                        ? PaletteNouvelle.encreSombre
+                        : PaletteNouvelle.encre,
+                    onTap: () => _ouvrir(DestinationNouvelle.notifications),
                   ),
                   // Photo, cible 48 px, l'avatar visible
                   // reste 30 px, lot D 12 déc. 2026.
@@ -862,36 +875,51 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                             : MediaQuery.sizeOf(context).width >= 700
                                 ? 24
                                 : 0,
-                        bottom:
-                            MediaQuery.sizeOf(context).width >= 700 ? 8 : 0,
+                        bottom: 8,
                       ),
                       child: widget.boutonFlottant,
                     ),
                   ),
                 ),
               ),
-        bottomNavigationBar: pleinEcran
+        // Une seule barre basse. Connexion la garde. Seules
+        // Parole vivante et Média Chrétien, plein écran avec
+        // leur propre lecture, la masquent.
+        bottomNavigationBar: _pleinEcranParole
             ? null
-            : BottomNavigationBar(
+            : Container(
+                key: const ValueKey('barreBasseUnique'),
+                decoration: BoxDecoration(
+                  color: sombre
+                      ? PaletteNouvelle.carteSombre
+                      : PaletteNouvelle.blanc,
+                  border: Border(
+                    top: BorderSide(
+                      color: sombre
+                          ? PaletteNouvelle.ligneSombre
+                          : PaletteNouvelle.bordure,
+                    ),
+                  ),
+                ),
+                child: BottomNavigationBar(
                 currentIndex: _onglet.clamp(0, _onglets.length - 1),
                 onTap: _choisirOnglet,
                 type: BottomNavigationBarType.fixed,
-                // Maquette du 11 déc. 2026 : en sombre, fond
-                // bleu nuit #0B152B, actif or, inactives
-                // lisibles. En clair, fond blanc, actif bleu
-                // nuit, inactives gris ardoise #64748B.
-                backgroundColor:
-                    sombre ? PaletteNouvelle.bleuNuit : Colors.white,
+                elevation: 0,
+                showSelectedLabels: true,
+                showUnselectedLabels: true,
+                // Refonte smart : fond blanc, actif bleu foncé
+                // lisible, inactives gris #65676B, point bleu
+                // #1877F2 sous l'onglet actif.
+                backgroundColor: sombre
+                    ? PaletteNouvelle.carteSombre
+                    : PaletteNouvelle.blanc,
                 selectedItemColor: sombre
-                    ? PaletteNouvelle.or
-                    : PaletteNouvelle.bleuNuit,
-                // Icônes du bas, 9 déc. 2026 : inactives en gris
-                // ardoise #64748B en clair, 4,76 pour 1 sur blanc,
-                // au lieu du gris pâle. En sombre, l'inactif reste
-                // blanc, lisible sur le fond sombre.
+                    ? PaletteNouvelle.bleu
+                    : PaletteNouvelle.bleuFonce,
                 unselectedItemColor: sombre
                     ? PaletteNouvelle.douxSombre
-                    : const Color(0xFF64748B),
+                    : PaletteNouvelle.gris,
                 selectedFontSize: 11,
                 unselectedFontSize: 11,
                 items: [
@@ -906,15 +934,14 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                           else
                             Icon(_iconesOnglets[i]),
                           const SizedBox(height: 2),
-                          // Pastille or sous l'onglet actif,
-                          // clair et sombre, maquette du
-                          // 11 déc. 2026.
+                          // Point bleu sous l'onglet actif,
+                          // clair et sombre, refonte smart.
                           Container(
                             width: 4,
                             height: 4,
                             decoration: BoxDecoration(
                               color: i == _onglet
-                                  ? PaletteNouvelle.or
+                                  ? PaletteNouvelle.bleu
                                   : Colors.transparent,
                               shape: BoxShape.circle,
                             ),
@@ -924,6 +951,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                       label: tr(_onglets[i].titre),
                     ),
                 ],
+                ),
               ),
           );
         },
@@ -932,8 +960,8 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
   }
 }
 
-/// Icône Camps de la barre du bas, maquette validée le
-/// 11 déc. 2026 : tente et croix, trait fin cohérent avec
+/// Icône Camps de la barre du bas : tente et croix,
+/// trait fin cohérent avec
 /// les icônes Lucide voisines. La couleur vient du thème
 /// d'icônes de la barre, actif ou inactif, clair ou sombre,
 /// comme les autres onglets.
@@ -945,7 +973,7 @@ class IconeCamps extends StatelessWidget {
     final theme = IconTheme.of(context);
     return CustomPaint(
       size: Size.square(theme.size ?? 24),
-      painter: _PeintreIconeCamps(theme.color ?? PaletteNouvelle.bleuNuit),
+      painter: _PeintreIconeCamps(theme.color ?? PaletteNouvelle.encre),
     );
   }
 }
@@ -996,20 +1024,18 @@ class _PeintreIconeCamps extends CustomPainter {
 const _svgMessagerie =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.36 2 2 6.13 2 11.7c0 2.91 1.19 5.44 3.14 7.17.16.14.25.35.25.57l.05 1.78c.02.57.61.94 1.13.71l1.98-.87c.17-.08.36-.09.54-.03.88.25 1.8.38 2.91.38 5.64 0 10-4.13 10-9.7S17.64 2 12 2Zm6.02 7.46-3.17 5.03c-.47.74-1.48.92-2.25.42l-2.36-1.9a.6.6 0 0 0-.75 0l-3.3 2.64c-.42.34-.97-.18-.71-.66l3.17-5.03c.47-.74 1.48-.92 2.25-.42l2.36 1.9c.22.18.53.18.75 0l3.3-2.64c.42-.34.97.18.71.66Z"/></svg>';
 
-/// Bulle messagerie, même logique que l'ancienne (BoutonMessagerie,
-/// home_web.dart) : le vrai nombre de non lus, pastille rouge de la
-/// maquette, masquée à 0, 99+ au-delà de 99. Importer l'ancienne
-/// entraînerait tout l'ancien écran, la logique est reprise ici.
+/// Bulle messagerie : vrai nombre de non lus, pastille
+/// rouge masquée à 0, 99+ au-delà de 99.
 class _BoutonMessagerie extends StatelessWidget {
   const _BoutonMessagerie({
     required this.onTap,
     this.nonLus,
-    this.couleur = PaletteNouvelle.bleuNuit,
+    this.couleur = PaletteNouvelle.encre,
   });
   final VoidCallback onTap;
   final ValueListenable<int>? nonLus;
 
-  /// Couleur de la bulle, bleu nuit en clair, encre en sombre.
+  /// Couleur de la bulle, encre en clair et en sombre.
   /// Le dessin de la bulle ne change jamais.
   final Color couleur;
 
@@ -1043,25 +1069,92 @@ class _BoutonMessagerie extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             bouton,
-            Positioned(
-              right: 2,
-              top: 4,
-              child: Container(
-                constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                decoration: BoxDecoration(
-                  color: PaletteNouvelle.rougeBadge,
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  n > 99 ? '99+' : '$n',
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800),
-                ),
-              ),
+            _PastilleBadge(
+              nombre: n,
+              cle: const ValueKey('badgeMessagerie'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+
+/// Pastille de compteur de l'en-tête. Elle reste dans la
+/// cible du bouton, ne capte aucun toucher et ne recouvre
+/// pas le bouton voisin.
+class _PastilleBadge extends StatelessWidget {
+  const _PastilleBadge({required this.nombre, required this.cle});
+
+  final int nombre;
+  final Key cle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      right: 0,
+      top: 2,
+      child: IgnorePointer(
+        child: Container(
+          key: cle,
+          constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          decoration: BoxDecoration(
+            color: PaletteNouvelle.rougeBadge,
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: PaletteNouvelle.blanc, width: 1.5),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            nombre > 99 ? '99+' : '$nombre',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Cloche notifications, même pastille que la messagerie.
+/// Sans compteur fourni, aucun nombre inventé.
+class _BoutonNotifications extends StatelessWidget {
+  const _BoutonNotifications({
+    required this.onTap,
+    required this.couleur,
+    this.nonLues,
+  });
+
+  final VoidCallback onTap;
+  final Color couleur;
+  final ValueListenable<int>? nonLues;
+
+  @override
+  Widget build(BuildContext context) {
+    final bouton = IconButton(
+      tooltip: tr('Notifications'),
+      padding: const EdgeInsets.all(6),
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+      icon: Icon(LucideIcons.bell, color: couleur, size: 22),
+      onPressed: onTap,
+    );
+    final source = nonLues;
+    if (source == null) return bouton;
+    return ValueListenableBuilder<int>(
+      valueListenable: source,
+      builder: (context, n, _) {
+        if (n <= 0) return bouton;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            bouton,
+            _PastilleBadge(
+              nombre: n,
+              cle: const ValueKey('badgeNotifications'),
             ),
           ],
         );

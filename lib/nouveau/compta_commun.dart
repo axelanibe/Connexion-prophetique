@@ -1,6 +1,6 @@
 // Widgets partagés du module Comptabilité, 28 nov. 2026.
-// Palette de l'application, #0B1F3A et #D4A72C, fond
-// papier #F5F6FA, or foncé #8A6A12. Icônes Lucide seulement.
+// Palette de l'application, #1463CC et #1877F2, fond
+// papier #F5F6FA, or foncé #1463CC. Icônes Lucide seulement.
 // État vide simple partout : une icône, une ligne, une action,
 // jamais une page blanche.
 import 'package:flutter/material.dart';

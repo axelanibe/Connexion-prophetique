@@ -108,7 +108,7 @@ class _QrCarteSigneState extends State<QrCarteSigne> {
           color: Colors.white,
           borderRadius: BorderRadius.circular(rayon),
           border: Border.all(
-            color: PaletteNouvelle.or.withValues(alpha: 0.55),
+            color: PaletteNouvelle.carteOr.withValues(alpha: 0.55),
             width: math.max(0.75, widget.taille * 0.012),
           ),
         ),
@@ -353,7 +353,7 @@ class _PeintreMotifCarte extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final traitOr = Paint()
-      ..color = PaletteNouvelle.or.withValues(alpha: 0.06)
+      ..color = PaletteNouvelle.carteOr.withValues(alpha: 0.06)
       ..strokeWidth = 0.7;
     const pas = 26.0;
     for (var x = -size.height; x < size.width + size.height; x += pas) {
@@ -361,11 +361,11 @@ class _PeintreMotifCarte extends CustomPainter {
           Offset(x, 0), Offset(x + size.height, size.height), traitOr);
     }
     final circuit = Paint()
-      ..color = PaletteNouvelle.or.withValues(alpha: 0.30)
+      ..color = PaletteNouvelle.carteOr.withValues(alpha: 0.30)
       ..strokeWidth = 1.0
       ..style = PaintingStyle.stroke;
     final noeud = Paint()
-      ..color = PaletteNouvelle.or.withValues(alpha: 0.45)
+      ..color = PaletteNouvelle.carteOr.withValues(alpha: 0.45)
       ..style = PaintingStyle.fill;
     void coin(Offset c, double sx, double sy) {
       final chemin = Path()
@@ -480,7 +480,7 @@ class _PastilleGroupeSanguin extends StatelessWidget {
           vertical: 3 * echelle,
         ),
         decoration: BoxDecoration(
-          color: PaletteNouvelle.or.withValues(alpha: 0.20),
+          color: PaletteNouvelle.carteOr.withValues(alpha: 0.20),
           borderRadius: BorderRadius.circular(8 * echelle),
         ),
         child: Row(
@@ -724,15 +724,15 @@ class _RectoCarte extends StatelessWidget {
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFF162136), PaletteNouvelle.bleuNuit],
+              colors: [Color(0xFF162136), PaletteNouvelle.carteBleuNuit],
             ),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: PaletteNouvelle.or.withValues(alpha: 0.45),
+              color: PaletteNouvelle.carteOr.withValues(alpha: 0.45),
             ),
             boxShadow: [
               BoxShadow(
-                color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.35),
+                color: PaletteNouvelle.carteBleuNuit.withValues(alpha: 0.35),
                 blurRadius: 24,
                 offset: const Offset(0, 10),
               ),
@@ -755,7 +755,7 @@ class _RectoCarte extends StatelessWidget {
                       'CP',
                       style: TextStyle(
                         fontFamily: 'Plus Jakarta Sans',
-                        color: PaletteNouvelle.or.withValues(alpha: 0.07),
+                        color: PaletteNouvelle.carteOr.withValues(alpha: 0.07),
                         fontSize: 110 * e,
                         fontWeight: FontWeight.w800,
                         height: 1,
@@ -770,7 +770,7 @@ class _RectoCarte extends StatelessWidget {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(11),
                       border: Border.all(
-                        color: PaletteNouvelle.or.withValues(alpha: 0.12),
+                        color: PaletteNouvelle.carteOr.withValues(alpha: 0.12),
                       ),
                     ),
                   ),
@@ -788,11 +788,11 @@ class _RectoCarte extends StatelessWidget {
                                   width: 34 * e,
                                   height: 34 * e,
                                   decoration: BoxDecoration(
-                                    color: PaletteNouvelle.or
+                                    color: PaletteNouvelle.carteOr
                                         .withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(8 * e),
                                     border: Border.all(
-                                      color: PaletteNouvelle.or
+                                      color: PaletteNouvelle.carteOr
                                           .withValues(alpha: 0.55),
                                     ),
                                   ),
@@ -849,7 +849,7 @@ class _RectoCarte extends StatelessWidget {
                               decoration: const BoxDecoration(
                                 gradient: LinearGradient(
                                   colors: [
-                                    PaletteNouvelle.or,
+                                    PaletteNouvelle.carteOr,
                                     Color(0xFFF2CE6B),
                                   ],
                                 ),
@@ -868,12 +868,12 @@ class _RectoCarte extends StatelessWidget {
                                   decoration: BoxDecoration(
                                     borderRadius: BorderRadius.circular(12 * e),
                                     border: Border.all(
-                                      color: PaletteNouvelle.or,
+                                      color: PaletteNouvelle.carteOr,
                                       width: 1.5,
                                     ),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: PaletteNouvelle.or
+                                        color: PaletteNouvelle.carteOr
                                             .withValues(alpha: 0.20),
                                         blurRadius: 10,
                                       ),
@@ -882,9 +882,9 @@ class _RectoCarte extends StatelessWidget {
                                         ? RadialGradient(
                                             center: const Alignment(0, -0.3),
                                             colors: [
-                                              PaletteNouvelle.or
+                                              PaletteNouvelle.carteOr
                                                   .withValues(alpha: 0.24),
-                                              PaletteNouvelle.or
+                                              PaletteNouvelle.carteOr
                                                   .withValues(alpha: 0.04),
                                             ],
                                           )
@@ -905,7 +905,7 @@ class _RectoCarte extends StatelessWidget {
                                                 : initiales,
                                             style: TextStyle(
                                               fontFamily: 'Plus Jakarta Sans',
-                                              color: PaletteNouvelle.or,
+                                              color: PaletteNouvelle.carteOr,
                                               fontSize: 17 * e,
                                               fontWeight: FontWeight.w800,
                                             ),
@@ -931,7 +931,7 @@ class _RectoCarte extends StatelessWidget {
                                         libelle: '2. ${tr('N° membre')}',
                                         valeur: _valeurOuPoints(m.matricule),
                                         echelle: e,
-                                        couleurValeur: PaletteNouvelle.or,
+                                        couleurValeur: PaletteNouvelle.carteOr,
                                         tailleValeur: 15,
                                         poidsValeur: FontWeight.w800,
                                         onTap: onCopierMatricule,
@@ -1156,15 +1156,15 @@ class _VersoCarte extends StatelessWidget {
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFF162136), PaletteNouvelle.bleuNuit],
+              colors: [Color(0xFF162136), PaletteNouvelle.carteBleuNuit],
             ),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: PaletteNouvelle.or.withValues(alpha: 0.45),
+              color: PaletteNouvelle.carteOr.withValues(alpha: 0.45),
             ),
             boxShadow: [
               BoxShadow(
-                color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.35),
+                color: PaletteNouvelle.carteBleuNuit.withValues(alpha: 0.35),
                 blurRadius: 24,
                 offset: const Offset(0, 10),
               ),
@@ -1186,7 +1186,7 @@ class _VersoCarte extends StatelessWidget {
                       'CP',
                       style: TextStyle(
                         fontFamily: 'Plus Jakarta Sans',
-                        color: PaletteNouvelle.or.withValues(alpha: 0.07),
+                        color: PaletteNouvelle.carteOr.withValues(alpha: 0.07),
                         fontSize: 110 * e,
                         fontWeight: FontWeight.w800,
                         height: 1,
@@ -1200,7 +1200,7 @@ class _VersoCarte extends StatelessWidget {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(11),
                       border: Border.all(
-                        color: PaletteNouvelle.or.withValues(alpha: 0.12),
+                        color: PaletteNouvelle.carteOr.withValues(alpha: 0.12),
                       ),
                     ),
                   ),
@@ -1218,11 +1218,11 @@ class _VersoCarte extends StatelessWidget {
                                   width: 28 * e,
                                   height: 28 * e,
                                   decoration: BoxDecoration(
-                                    color: PaletteNouvelle.or
+                                    color: PaletteNouvelle.carteOr
                                         .withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(7 * e),
                                     border: Border.all(
-                                      color: PaletteNouvelle.or
+                                      color: PaletteNouvelle.carteOr
                                           .withValues(alpha: 0.55),
                                     ),
                                   ),
@@ -1262,11 +1262,11 @@ class _VersoCarte extends StatelessWidget {
                                     vertical: 4 * e,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: PaletteNouvelle.or
+                                    color: PaletteNouvelle.carteOr
                                         .withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(20 * e),
                                     border: Border.all(
-                                      color: PaletteNouvelle.or
+                                      color: PaletteNouvelle.carteOr
                                           .withValues(alpha: 0.45),
                                     ),
                                   ),
@@ -1403,7 +1403,7 @@ class _VersoCarte extends StatelessWidget {
                                     _valeurOuPoints(m.matricule),
                                     maxLines: 1,
                                     style: TextStyle(
-                                      color: PaletteNouvelle.or,
+                                      color: PaletteNouvelle.carteOr,
                                       fontSize: 13 * e,
                                       fontWeight: FontWeight.w800,
                                     ),
@@ -1450,7 +1450,7 @@ class BlocContexteCarte extends StatelessWidget {
         color: CouleursTheme.carte(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.06),
+          color: PaletteNouvelle.carteBleuNuit.withValues(alpha: 0.06),
         ),
       ),
       child: Row(
@@ -1459,10 +1459,10 @@ class BlocContexteCarte extends StatelessWidget {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: PaletteNouvelle.or.withValues(alpha: 0.15),
+              color: PaletteNouvelle.carteOr.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(donnees.icone, color: PaletteNouvelle.or, size: 18),
+            child: Icon(donnees.icone, color: PaletteNouvelle.carteOr, size: 18),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1603,7 +1603,7 @@ class BlocCartePhysique extends StatelessWidget {
         color: CouleursTheme.carte(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.06),
+          color: PaletteNouvelle.carteBleuNuit.withValues(alpha: 0.06),
         ),
       ),
       child: Column(
@@ -1615,12 +1615,12 @@ class BlocCartePhysique extends StatelessWidget {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: PaletteNouvelle.or.withValues(alpha: 0.15),
+                  color: PaletteNouvelle.carteOr.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
                   Icons.badge_outlined,
-                  color: PaletteNouvelle.or,
+                  color: PaletteNouvelle.carteOr,
                   size: 18,
                 ),
               ),
@@ -1703,7 +1703,7 @@ class _BoutonOr extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [
-            PaletteNouvelle.or,
+            PaletteNouvelle.carteOr,
             Color(0xFFDDB34E),
             Color(0xFFC5962E),
           ],
@@ -1711,7 +1711,7 @@ class _BoutonOr extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: PaletteNouvelle.or.withValues(alpha: 0.52),
+            color: PaletteNouvelle.carteOr.withValues(alpha: 0.52),
             blurRadius: 26,
             offset: const Offset(0, 12),
           ),
@@ -1727,7 +1727,7 @@ class _BoutonOr extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icone, color: PaletteNouvelle.bleuNuit, size: 18),
+                Icon(icone, color: PaletteNouvelle.carteBleuNuit, size: 18),
                 const SizedBox(width: 8),
                 // Lot 7, diagnostic 10 déc. 2026 : « Créer ma
                 // carte, 1 000 FCFA » dépassait de 16 px à 320 px.
@@ -1739,7 +1739,7 @@ class _BoutonOr extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      color: PaletteNouvelle.bleuNuit,
+                      color: PaletteNouvelle.carteBleuNuit,
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
                     ),
@@ -1786,7 +1786,7 @@ class PagePresentationCarte extends StatelessWidget {
                     child: Text(
                       tr('Présenter ma carte'),
                       style: const TextStyle(
-                        color: PaletteNouvelle.bleuNuit,
+                        color: PaletteNouvelle.carteBleuNuit,
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
                       ),
@@ -1794,7 +1794,7 @@ class PagePresentationCarte extends StatelessWidget {
                   ),
                   IconButton(
                     icon: const Icon(Icons.close,
-                        color: PaletteNouvelle.bleuNuit),
+                        color: PaletteNouvelle.carteBleuNuit),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ],
@@ -1806,7 +1806,7 @@ class PagePresentationCarte extends StatelessWidget {
                   _valeurOuPoints(membre.name),
                   maxLines: 1,
                   style: const TextStyle(
-                    color: PaletteNouvelle.bleuNuit,
+                    color: PaletteNouvelle.carteBleuNuit,
                     fontSize: 28,
                     fontWeight: FontWeight.w800,
                   ),
@@ -1819,7 +1819,7 @@ class PagePresentationCarte extends StatelessWidget {
                   _valeurOuPoints(membre.matricule),
                   maxLines: 1,
                   style: const TextStyle(
-                    color: PaletteNouvelle.orFonce,
+                    color: PaletteNouvelle.carteOrFonce,
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
                   ),
@@ -2100,9 +2100,9 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: PaletteNouvelle.or.withValues(alpha: 0.14),
+        color: PaletteNouvelle.carteOr.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: PaletteNouvelle.or),
+        border: Border.all(color: PaletteNouvelle.carteOr),
       ),
       child: Row(
         children: [

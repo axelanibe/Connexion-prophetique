@@ -35,7 +35,7 @@ import 'service_t9.dart';
 /// Boutons du lot Espace structure : action principale bleu nuit
 /// à texte blanc, action secondaire or du thème à texte or du
 /// thème. Lot 4, diagnostic 10 déc. 2026 : or foncé fixe
-/// #8A6A12 sur carte sombre, 3,15 pour 1. Or du thème, vif en
+/// #1463CC sur carte sombre, 3,15 pour 1. Or du thème, vif en
 /// sombre, 8,27 pour 1, foncé en clair, 5,06 pour 1.
 /// Les états désactivés gardent leurs couleurs par défaut (la
 /// résolution à null laisse la place au style par défaut) et les
@@ -2220,9 +2220,9 @@ class _PageGererMembresState extends State<PageGererMembres> {
                       vertical: 7,
                     ),
                     decoration: BoxDecoration(
-                      // Sombre dans les deux modes : #0B152B,
+                      // Sombre dans les deux modes : #1463CC,
                       // bordure or fine, titre blanc,
-                      // sous-titre #D4A72C.
+                      // sous-titre #1877F2.
                       color: PaletteNouvelle.bleuNuit,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
@@ -2996,7 +2996,7 @@ class _PageFichesImprimablesState extends State<PageFichesImprimables> {
     final membres = widget.service.membresAdmin;
     final tampon = StringBuffer(
       '<html><head><meta charset="utf-8"><style>'
-      'body{font-family:sans-serif;color:#0B1F3A}'
+      'body{font-family:sans-serif;color:#1463CC}'
       'h1{font-size:18px}h2{font-size:15px;margin:24px 0 4px}'
       'p{margin:2px 0;font-size:13px}'
       '.fiche{page-break-inside:avoid}</style></head><body>'

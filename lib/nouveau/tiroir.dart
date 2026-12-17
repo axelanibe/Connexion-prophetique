@@ -285,7 +285,7 @@ class _CarteMembre extends StatelessWidget {
       child: Stack(
         children: [
           Container(
-            color: PaletteNouvelle.bleuNuit,
+            color: PaletteNouvelle.carteBleuNuit,
             padding: const EdgeInsets.fromLTRB(16, 48, 16, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -315,7 +315,7 @@ class _CarteMembre extends StatelessWidget {
                           Text(
                             m?.matricule ?? '',
                             style: const TextStyle(
-                                fontSize: 13, color: PaletteNouvelle.or),
+                                fontSize: 13, color: PaletteNouvelle.carteOr),
                           ),
                         ],
                       ),
@@ -327,7 +327,7 @@ class _CarteMembre extends StatelessWidget {
                           borderRadius: BorderRadius.circular(6),
                           border: Border.all(
                             color:
-                                PaletteNouvelle.or.withValues(alpha: 0.55),
+                                PaletteNouvelle.carteOr.withValues(alpha: 0.55),
                             width: 0.75,
                           ),
                         ),
@@ -371,7 +371,7 @@ class _CarteMembre extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: PaletteNouvelle.or,
+                    color: PaletteNouvelle.carteOr,
                   ),
                 ),
               ],
