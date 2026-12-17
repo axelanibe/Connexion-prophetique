@@ -14,8 +14,8 @@ import 'bible.dart';
 import 'i18n.dart';
 
 // Palette de l'application, mêmes valeurs que HomeWeb.
-const _nuit = Color(0xFF0B152B);
-const _or = Color(0xFFD4A72C);
+const _nuit = Color(0xFF1463CC);
+const _or = Color(0xFF1877F2);
 const _grisTexte = Color(0xFF5E687C);
 
 /// Nombre de jours du parcours.

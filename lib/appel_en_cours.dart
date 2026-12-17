@@ -467,7 +467,7 @@ class _FenetreAppelReduitState extends State<FenetreAppelReduit> {
                 elevation: 12,
                 borderRadius: BorderRadius.circular(20),
                 clipBehavior: Clip.antiAlias,
-                color: const Color(0xFF0B152B),
+                color: const Color(0xFF1463CC),
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -493,12 +493,12 @@ class _FenetreAppelReduitState extends State<FenetreAppelReduit> {
                       Center(
                         child: CircleAvatar(
                           radius: 34,
-                          backgroundColor: const Color(0xFFD4A72C),
+                          backgroundColor: const Color(0xFF1877F2),
                           backgroundImage: etat.autrePhoto,
                           child: etat.autrePhoto == null
                               ? Text(initiales,
                                   style: const TextStyle(
-                                      color: Color(0xFF0B152B),
+                                      color: Color(0xFF1463CC),
                                       fontWeight: FontWeight.w800,
                                       fontSize: 22))
                               : null,

@@ -442,7 +442,7 @@ class JournalEntry {
 // modèle de Claude IA) : PAYS, TYPES, DEM_TYPES et STATUTS y
 // sont copiés tels quels, dans le même ordre. Seul le thème
 // sombre ardoise du modèle n'est pas repris : l'application
-// garde sa palette bleu nuit #0B1F3A, or #D4A72C, fond papier
+// garde sa palette bleu nuit #1463CC, or #1877F2, fond papier
 // #F5F6FA. Aucune offre, aucun pays, aucune demande n'est
 // prérempli : les listes démarrent vides, la structure publie,
 // le membre choisit. Aucun montant, aucune règle de paiement.

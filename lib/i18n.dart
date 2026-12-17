@@ -24,6 +24,12 @@ String tr(String frText) {
   return _en[frText] ?? frText;
 }
 const Map<String, String> _en = {
+  // Refonte smart, 17 déc. 2026.
+  'Maintenant': 'Now',
+  'À terminer': 'To finish',
+  'Vie spirituelle': 'Spiritual life',
+  'Aide et réglages': 'Help and settings',
+  'Accueil et validation': 'Welcome and validation',
   // Carte modèle Apple, 14 déc. 2026.
   'Carte numérique active': 'Digital card active',
   'Carte numérique gratuite et active': 'Free and active digital card',

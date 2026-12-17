@@ -58,7 +58,7 @@ class _LinkViewPageState extends State<LinkViewPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0B152B),
+        backgroundColor: const Color(0xFF1463CC),
         foregroundColor: Colors.white,
         title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       ),

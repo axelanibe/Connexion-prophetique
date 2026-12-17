@@ -14,7 +14,7 @@ import 'package:flutter/services.dart';
 import 'api.dart';
 import 'i18n.dart';
 
-const _bleuNuit = Color(0xFF0B152B);
+const _bleuNuit = Color(0xFF1463CC);
 
 void _message(BuildContext context, String texte) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texte)));
