@@ -104,7 +104,7 @@ const RESOURCES = {"canvaskit/skwasm.worker.js": "89990e8c92bcb123999aa81f7e203b
 "assets/packages/lucide_icons_flutter/assets/build_font/LucideVariable-w600.ttf": "4c40d9c3eee6cbb3857af740dda49f8f",
 "assets/packages/lucide_icons_flutter/assets/build_font/LucideVariable-w200.ttf": "d256c8178348d2afbc8a4a1ac1d7b710",
 "assets/packages/lucide_icons_flutter/assets/build_font/LucideVariable-w500.ttf": "4de5aad377674cde06b64959f521a0bb",
-"assets/packages/lucide_icons_flutter/assets/lucide.ttf": "08f3588ec31aafab220a96c3f4513fd6",
+"assets/packages/lucide_icons_flutter/assets/lucide.ttf": "5b0111409846e69e23def0b08eaadfc3",
 "assets/packages/record_web/assets/js/record.worklet.js": "6d247986689d283b7e45ccdf7214c2ff",
 "assets/packages/record_web/assets/js/record.fixwebmduration.js": "1f0108ea80c8951ba702ced40cf8cdce",
 "assets/fonts/MaterialIcons-Regular.otf": "6af71ef8f1a8bece31eb4ae1d5e5abfa",
@@ -115,12 +115,12 @@ const RESOURCES = {"canvaskit/skwasm.worker.js": "89990e8c92bcb123999aa81f7e203b
 "assets/FontManifest.json": "88b16e4d98e388c58c6c676cacad2f80",
 "assets/NOTICES": "7592f32518b0a0be4eea9af55ec1aff9",
 "manifest.json": "84b2db2ea86a09a3152e2eb903298de3",
-"flutter_bootstrap.js": "513c88fc019a489a8f299469dd2ef3d5",
-"main.dart.js_4.part.js": "3efa666d11f239d6b3d8fc62015c2457",
-"main.dart.js_3.part.js": "f0c698b03539fe5744ae591de0af631b",
-"main.dart.js_2.part.js": "c69a56da5c84c7da65beaa1118bd88b5",
-"main.dart.js_1.part.js": "5f3306570d3520ebeb17dcd096da58e8",
-"main.dart.js": "e8e61b89b6081aa3775ae7c87f6a4358"};
+"flutter_bootstrap.js": "451a39a08c250c84dda65024dd963192",
+"main.dart.js_4.part.js": "5f360f7d5465a8f26507215c45199fbe",
+"main.dart.js_3.part.js": "8254bdb177ad91118748d3f19c3a4a87",
+"main.dart.js_2.part.js": "944993c70423608e2c69fd2e4728607f",
+"main.dart.js_1.part.js": "646ce121f89c806af9487a7c27646ddc",
+"main.dart.js": "ee5e7e9a16d57212fedb923b943e76c4"};
 // The application shell files that are downloaded before a service worker can
 // start.
 const CORE = ["main.dart.js",
