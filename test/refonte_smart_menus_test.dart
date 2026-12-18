@@ -1,6 +1,7 @@
 // Refonte smart, tranche organisation menus, 17 déc. 2026.
-// Plus cinq groupes, Connexion deux groupes, Espace
-// structure trois groupes. Entrées réelles gardées,
+// Désengorgement validé, 18 déc. 2026 : Plus membre huit
+// entrées, Connexion sans fil social, groupes courts.
+// Espace structure trois groupes. Entrées réelles,
 // aucun doublon, aucune porte morte. Données de test
 // seulement, jamais les vraies données d'Axel.
 import 'package:flutter/material.dart';
@@ -51,7 +52,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
   }
 
-  testWidgets('Plus, cinq groupes courts, onze entrées sans doublon',
+  testWidgets('Plus membre, trois groupes, huit entrées essentielles',
       (tester) async {
     await grandEcran(tester);
     final ouvertes = <DestinationNouvelle>[];
@@ -59,41 +60,32 @@ void main() {
       home: Scaffold(body: PagePlus(onNaviguer: ouvertes.add)),
     ));
     await tester.pumpAndSettle();
-    for (final groupe in [
-      'Mon compte',
-      'Vie spirituelle',
-      'Notre structure',
-      'Aide et réglages',
-    ]) {
-      await tester.scrollUntilVisible(find.text(groupe).first, 300, scrollable: find.byType(Scrollable).first);
-      expect(find.text(groupe), findsWidgets, reason: groupe);
+    for (final groupe in ['Mon compte', 'Contenus', 'Aide et réglages']) {
+      expect(find.text(groupe), findsOneWidget, reason: groupe);
     }
     const entrees = [
-      'Abonnement',
-      'Mes présences',
-      'Mes documents',
-      'Croissance spirituelle',
-      'Jeux bibliques',
+      'Ma carte',
+      'Mon profil',
+      'Cotisations',
       'Média Chrétien',
       'Librairie',
-      'Mes fonctions',
-      'Notre structure',
-      'Démarche administrative',
-      'Aide et contact',
+      'Démarche',
+      'Aide',
+      'Paramètres',
     ];
     for (final entree in entrees) {
-      await tester.scrollUntilVisible(find.text(entree).first, -300, scrollable: find.byType(Scrollable).first);
       expect(find.text(entree), findsOneWidget, reason: entree);
       await tester.ensureVisible(find.text(entree));
       await tester.pumpAndSettle();
       await tester.tap(find.text(entree));
       await tester.pumpAndSettle();
     }
-    // Onze touches, onze destinations distinctes, aucune
+    // Huit touches, huit destinations distinctes, aucune
     // porte morte, aucun doublon.
-    expect(ouvertes.length, 11);
-    expect(ouvertes.toSet().length, 11);
-    // Scan accueil, rôle accueil seulement, masqué membre.
+    expect(ouvertes.length, 8);
+    expect(ouvertes.toSet().length, 8);
+    // Scan accueil retiré de Plus, recherche globale et
+    // onglet Scan admin gardés, masqué membre comme accueil.
     expect(find.text('Scan accueil'), findsNothing);
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
@@ -101,41 +93,56 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('Scan accueil'), findsOneWidget);
+    expect(find.text('Scan accueil'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Connexion, deux groupes, treize entrées gardées',
+  testWidgets('Connexion sans fil social, quatre groupes courts',
       (tester) async {
-    SharedPreferences.setMockInitialValues({});
     await grandEcran(tester);
+    final ouvertes = <DestinationNouvelle>[];
     await tester.pumpWidget(MaterialApp(
-      home: PageConnexion(service: _FauxConnexion(), onRetour: () {}),
+      home: PageConnexion(
+        service: _FauxConnexion(),
+        onRetour: () {},
+        onNaviguer: ouvertes.add,
+      ),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('PARTAGER'), findsOneWidget);
-    expect(find.text('EXPLORER'), findsOneWidget);
-    // Partager, catégorie et cinq actions.
-    expect(find.text('Catégorie : '), findsOneWidget);
-    for (final entree in ['Photo', 'Vidéo', 'Verset', 'Prière', 'Publier']) {
-      expect(find.text(entree), findsOneWidget, reason: entree);
+    for (final groupe in [
+      'Prière et témoignages',
+      'Membres et cellules',
+      'Accompagnement',
+      'Structure',
+    ]) {
+      expect(find.text(groupe), findsOneWidget, reason: groupe);
     }
-    // Explorer, trois entrées et quatre filtres.
     for (final entree in [
-      'Découvrir',
-      'Enregistrements',
-      'Notifications',
-      'Tous',
-      'Témoignages',
-      'Prières',
-      'Versets',
+      'Chaîne de prière',
+      'Témoignages validés',
+      'Découvrir des membres',
+      'Cellules et établissements',
+      'Encadrement',
+      'Croissance spirituelle',
+      'Mes fonctions',
+      'Le Bureau',
     ]) {
       expect(find.text(entree), findsOneWidget, reason: entree);
     }
-    // Porte réelle, Enregistrements ouvre son écran.
-    await tester.tap(find.byTooltip('Enregistrements'));
+    // Compositeur, filtres et fil social retirés.
+    for (final retire in [
+      'PARTAGER',
+      'Publier',
+      'EXPLORER',
+      'Enregistrements'
+    ]) {
+      expect(find.text(retire), findsNothing, reason: retire);
+    }
+    expect(find.byType(TextField), findsNothing);
+    // Porte réelle, Témoignages validés vers sa destination.
+    await tester.tap(find.text('Témoignages validés'));
     await tester.pumpAndSettle();
-    expect(find.text('Enregistrements'), findsWidgets);
+    expect(ouvertes, [DestinationNouvelle.temoignages]);
     expect(tester.takeException(), isNull);
   });
 
@@ -155,7 +162,8 @@ void main() {
     ));
     await tester.pumpAndSettle();
     for (final groupe in ['PILOTER', 'ACCUEIL ET VALIDATION', 'PUBLIER']) {
-      await tester.scrollUntilVisible(find.text(groupe).first, 300, scrollable: find.byType(Scrollable).first);
+      await tester.scrollUntilVisible(find.text(groupe).first, 300,
+          scrollable: find.byType(Scrollable).first);
       expect(find.text(groupe), findsWidgets, reason: groupe);
     }
     for (final onglet in [
