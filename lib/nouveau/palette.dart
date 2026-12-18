@@ -17,26 +17,26 @@ import 'smart.dart' show contrasteRenforce;
 /// CouleursTheme.
 abstract final class PaletteNouvelle {
   /// Bleu principal, actions et repères actifs.
-  static const bleu = Color(0xFF0B5ED7);
+  static const bleu = Color(0xFF1877F2);
 
   /// Bleu doux, icônes et lumière des héros.
-  static const bleuDoux = Color(0xFF2E8CFF);
+  static const bleuDoux = Color(0xFF1877F2);
 
   /// Bleu doux clair, textes et icônes en sombre, contraste.
   static const bleuDouxSombre = Color(0xFF7AB8FF);
 
   /// Bleu foncé, textes bleus sur fond clair.
-  static const bleuFonce = Color(0xFF084FAE);
+  static const bleuFonce = Color(0xFF1463CC);
 
   /// Bleu profond, héros et cartes immersives.
   static const bleuProfond = Color(0xFF0A2547);
   static const bleuNuitProfond = Color(0xFF071633);
-  static const encre = Color(0xFF14233C);
-  static const gris = Color(0xFF52637C);
-  static const surface = Color(0xFFF2F7FF);
-  static const bordure = Color(0xFFDBE7F7);
-  static const bordureForte = Color(0xFFB9CDE8);
-  static const bleuPale = Color(0xFFE2EBF8);
+  static const encre = Color(0xFF050505);
+  static const gris = Color(0xFF65676B);
+  static const surface = Color(0xFFF0F2F5);
+  static const bordure = Color(0xFFE4E6EB);
+  static const bordureForte = Color(0xFFCCD0D5);
+  static const bleuPale = Color(0xFFE7F3FF);
   static const blanc = Color(0xFFFFFFFF);
   static const papier = blanc;
 
@@ -58,7 +58,7 @@ abstract final class PaletteNouvelle {
   /// Mode sombre conservé, accent bleu doux lisible.
   static const fondSombre = Color(0xFF071633);
   static const carteSombre = Color(0xFF0D2A52);
-  static const encreSombre = Color(0xFFF2F7FF);
+  static const encreSombre = Color(0xFFF0F2F5);
   static const douxSombre = Color(0xFFCFE2FB);
   static const ligneSombre = Color(0xFF1D4A7A);
   static const fondDouxSombre = Color(0xFF123A6B);

@@ -386,6 +386,12 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: _changerPhoto,
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: CouleursTheme.fondDoux(context),
+                  side: BorderSide(
+                      color: PaletteNouvelle.bordureForte, width: 1.4),
+                  minimumSize: const Size(0, 44),
+                ),
                 icon: Icon(Icons.photo_camera_outlined,
                     color: CouleursTheme.encre(context)),
                 label: Text(tr('Changer la photo'),

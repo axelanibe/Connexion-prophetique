@@ -36,7 +36,7 @@ import 'veille_reseau.dart';
 
 /// Marge basse réservée dans le contenu défilant : pilule
 /// en verre plus Assistant discret, aucun recouvrement.
-const double margeBasseCoquille = 150.0;
+const double margeBasseCoquille = 28.0;
 
 class NouvelleCoquille extends StatefulWidget {
   const NouvelleCoquille({
@@ -168,10 +168,10 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
     DestinationNouvelle.bible: LucideIcons.bookOpen,
     DestinationNouvelle.camps: null,
     DestinationNouvelle.connexion: LucideIcons.users,
-    DestinationNouvelle.plus: LucideIcons.layoutGrid,
-    DestinationNouvelle.espaceStructure: LucideIcons.layoutDashboard,
+    DestinationNouvelle.plus: Icons.grid_view_rounded,
+    DestinationNouvelle.espaceStructure: Icons.dashboard_rounded,
     DestinationNouvelle.structure: LucideIcons.users,
-    DestinationNouvelle.scanAccueil: LucideIcons.scanLine,
+    DestinationNouvelle.scanAccueil: Icons.qr_code_scanner_rounded,
   };
 
   String _libelleOnglet(DestinationNouvelle destination) {
@@ -438,12 +438,9 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
     return _pagePour(onglet);
   }
 
-  bool get _pleinEcranConnexion =>
-      !espaceAdmin &&
-      _destination == null &&
-      _onglets[_onglet.clamp(0, _onglets.length - 1)] ==
-          DestinationNouvelle.connexion &&
-      widget.connexion != null;
+  // Connexion garde l'en-tête global, comme les autres
+  // onglets. Seule la Parole plein écran le masque.
+  bool get _pleinEcranConnexion => false;
 
   bool get _pleinEcranParole =>
       (_destination == DestinationNouvelle.paroleVivante &&
@@ -497,7 +494,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                       Expanded(
                         child: Center(
                           child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 1080),
+                            constraints: const BoxConstraints(maxWidth: 1280),
                             child: corpsBrut,
                           ),
                         ),
@@ -520,7 +517,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                               child: Center(
                                 child: ConstrainedBox(
                                   constraints:
-                                      const BoxConstraints(maxWidth: 1080),
+                                      const BoxConstraints(maxWidth: 1280),
                                   child: _entete(context,
                                       sombre: sombre, surPage: surPage),
                                 ),
@@ -547,29 +544,6 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                                   child: corps,
                                 ),
                         ),
-                        if (widget.onAssistant != null &&
-                            !_pleinEcranParole &&
-                            _destination == null)
-                          Positioned(
-                            right: (MediaQuery.sizeOf(context).width - 1080) /
-                                        2 >
-                                    16
-                                ? (MediaQuery.sizeOf(context).width - 1080) /
-                                        2 +
-                                    16
-                                : 16,
-                            bottom: 96,
-                            child: AnimatedOpacity(
-                              opacity: _boutonVisible ? 1 : 0,
-                              duration: dureeDouce(context),
-                              child: IgnorePointer(
-                                ignoring: !_boutonVisible,
-                                child: _BoutonAssistant(
-                                  onTap: widget.onAssistant!,
-                                ),
-                              ),
-                            ),
-                          ),
                         const FenetreAppelReduit(),
                       ],
                     ),
@@ -600,13 +574,15 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
           color: sombre ? PaletteNouvelle.ligneSombre : PaletteNouvelle.bordure,
         ),
       ),
-      titleSpacing: surPage ? 0 : 12,
-      leadingWidth: surPage ? 84 : 0,
+      titleSpacing: (surPage || (espaceAdmin && _onglet != 0)) ? 0 : 12,
+      leadingWidth: (surPage || (espaceAdmin && _onglet != 0)) ? 84 : 0,
       leading: surPage
           ? RetourEcrit(
               onRetour: () => setState(() => _destination = null),
             )
-          : null,
+          : (espaceAdmin && _onglet != 0)
+              ? RetourEcrit(onRetour: allerAccueil)
+              : null,
       automaticallyImplyLeading: false,
       title: surPage
           ? Text(
@@ -670,6 +646,25 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
               ),
             ),
       actions: [
+        if (widget.onAssistant != null)
+          IconButton(
+            tooltip: tr('Assistant'),
+            padding: const EdgeInsets.all(6),
+            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+            style: IconButton.styleFrom(
+              backgroundColor: sombre
+                  ? PaletteNouvelle.carteSombre
+                  : PaletteNouvelle.bleuPale,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            icon: Icon(Icons.auto_awesome_rounded,
+                color: sombre
+                    ? PaletteNouvelle.bleuDouxSombre
+                    : PaletteNouvelle.bleuFonce,
+                size: 21),
+            onPressed: widget.onAssistant,
+          ),
+        if (widget.onAssistant != null) const SizedBox(width: 8),
         if (!_role.estVisiteur)
           _BoutonMessagerie(
             sombre: sombre,
@@ -746,46 +741,6 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
     return ValueListenableBuilder<int>(
       valueListenable: source,
       builder: (_, x, __) => construire(x),
-    );
-  }
-}
-
-/// Assistant discret distinct, pilule blanche bordure
-/// bleue, au-dessus de la navigation, sans écraser.
-class _BoutonAssistant extends StatelessWidget {
-  const _BoutonAssistant({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: CouleursTheme.carte(context),
-      elevation: 4,
-      shadowColor: PaletteNouvelle.bleuProfond.withValues(alpha: 0.2),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(999),
-        side: BorderSide(color: CouleursTheme.ligne(context)),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(999),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(LucideIcons.sparkles,
-                size: 18, color: CouleursTheme.accentIcone(context)),
-            const SizedBox(width: 7),
-            Text(
-              tr('Assistant'),
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w800,
-                color: CouleursTheme.encre(context),
-              ),
-            ),
-          ]),
-        ),
-      ),
     );
   }
 }

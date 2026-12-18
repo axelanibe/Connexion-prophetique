@@ -411,7 +411,7 @@ class PiluleVerre extends StatelessWidget {
         child: Center(
           heightFactor: 1,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
+            constraints: const BoxConstraints(maxWidth: 720),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(30),
               child: BackdropFilter(
@@ -448,9 +448,12 @@ class PiluleVerre extends StatelessWidget {
   }
 
   Widget _entree(BuildContext context, int i) {
+    final sombre = CouleursTheme.estSombre(context);
     final entree = entrees[i];
     final choisi = i == actif;
-    final couleur = choisi ? PaletteNouvelle.bleu : CouleursTheme.doux(context);
+    final couleur = choisi
+        ? (sombre ? PaletteNouvelle.bleuDouxSombre : PaletteNouvelle.bleu)
+        : CouleursTheme.encre(context).withValues(alpha: 0.72);
     final personnalisee = iconePersonnalisee?.call(i, couleur);
     return Semantics(
       button: true,
@@ -489,7 +492,8 @@ class PiluleVerre extends StatelessWidget {
                       fontWeight: choisi ? FontWeight.w800 : FontWeight.w600,
                       color: choisi
                           ? CouleursTheme.accentTexte(context)
-                          : CouleursTheme.doux(context),
+                          : CouleursTheme.encre(context)
+                              .withValues(alpha: 0.78),
                     ),
                   ),
                 ),
@@ -497,7 +501,7 @@ class PiluleVerre extends StatelessWidget {
               if (entree.badge > 0)
                 Positioned(
                   top: 0,
-                  right: 8,
+                  right: 2,
                   child: Container(
                     constraints:
                         const BoxConstraints(minWidth: 18, minHeight: 18),

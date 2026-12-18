@@ -9,6 +9,11 @@
 // Données du serveur seulement, aucun contenu de
 // démonstration. Les champs sans donnée réelle restent
 // vides ou à confirmer.
+// Desktop, 18 déc. 2026 : à partir de 900 px de largeur
+// utile, les chiffres du solde s'étalent dans sa carte,
+// les cartes passent en grille de deux colonnes et les
+// sections se rangent côte à côte. Le téléphone garde
+// sa liste inchangée, mêmes fonctions, mêmes données.
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
@@ -122,6 +127,40 @@ String _dateAujourdhui() {
   final mois = m.month.toString().padLeft(2, '0');
   final jour = m.day.toString().padLeft(2, '0');
   return '${m.year}-$mois-$jour';
+}
+
+/// Grille desktop de deux colonnes. Une carte seule
+/// garde sa demi-largeur, elle ne s'étire pas sur tout
+/// l'écran. [etirer] égalise la hauteur par rangée pour
+/// les cartes simples, jamais pour les panneaux dont
+/// la hauteur intrinsèque n'est pas garantie.
+Widget _grilleDeuxColonnes(List<Widget> cartes, {bool etirer = false}) {
+  return Column(
+    children: [
+      for (var i = 0; i < cartes.length; i += 2) ...[
+        if (i > 0) const SizedBox(height: 12),
+        Builder(
+          builder: (context) {
+            final rangee = Row(
+              crossAxisAlignment: etirer
+                  ? CrossAxisAlignment.stretch
+                  : CrossAxisAlignment.start,
+              children: [
+                Expanded(child: cartes[i]),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: i + 1 < cartes.length
+                      ? cartes[i + 1]
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            );
+            return etirer ? IntrinsicHeight(child: rangee) : rangee;
+          },
+        ),
+      ],
+    ],
+  );
 }
 
 /// Un bureau : un nom, ses membres venus du serveur.
@@ -1454,40 +1493,59 @@ class _PageEspaceStructureNouveauState
         ),
       );
     } else {
-      contenu = ListView(
-        controller: _defilement,
-        padding: EdgeInsets.fromLTRB(
-          16,
-          12,
-          16,
-          24 + MediaQuery.paddingOf(context).bottom,
-        ),
-        children: [
-          if (!widget.poussee) ...[
-            Text(
-              tr('Espace structure'),
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: CouleursTheme.encre(context),
-              ),
+      contenu = LayoutBuilder(
+        builder: (context, contraintes) {
+          final desktop = contraintes.maxWidth >= 900;
+          final titre = Text(
+            tr('Espace structure'),
+            style: TextStyle(
+              fontSize: desktop ? 24 : 20,
+              fontWeight: FontWeight.w700,
+              color: CouleursTheme.encre(context),
             ),
-            const SizedBox(height: 12),
-          ],
-          _PastillesOnglets(
+          );
+          final onglets = _PastillesOnglets(
             onglet: _onglet,
             onChoisir: _allerOnglet,
-          ),
-          const SizedBox(height: 12),
-          if (_onglet == 0) ..._tableauDeBord(),
-          if (_onglet == 1) ..._bureau(),
-          if (_onglet == 2) ..._finances(),
-          if (_onglet == 3) ..._scolarite(),
-          // Média Chrétien, 11 déc. 2026 : publication,
-          // modération et calendrier côté structure seulement.
-          if (_onglet == 4) const PanneauStructureMedia(),
-          if (_onglet == 5) const PanneauValidationCours(),
-        ],
+          );
+          return ListView(
+            controller: _defilement,
+            padding: EdgeInsets.fromLTRB(
+              16,
+              12,
+              16,
+              24 + MediaQuery.paddingOf(context).bottom,
+            ),
+            children: [
+              if (desktop && !widget.poussee) ...[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    titre,
+                    const SizedBox(width: 16),
+                    Expanded(child: onglets),
+                  ],
+                ),
+                const SizedBox(height: 16),
+              ] else ...[
+                if (!widget.poussee) ...[
+                  titre,
+                  const SizedBox(height: 12),
+                ],
+                onglets,
+                const SizedBox(height: 12),
+              ],
+              if (_onglet == 0) ..._tableauDeBord(desktop),
+              if (_onglet == 1) ..._bureau(desktop),
+              if (_onglet == 2) ..._finances(desktop),
+              if (_onglet == 3) ..._scolarite(desktop),
+              // Média Chrétien, 11 déc. 2026 : publication,
+              // modération et calendrier côté structure seulement.
+              if (_onglet == 4) const PanneauStructureMedia(),
+              if (_onglet == 5) const PanneauValidationCours(),
+            ],
+          );
+        },
       );
     }
     final contenuFond = ColoredBox(
@@ -1525,7 +1583,7 @@ class _PageEspaceStructureNouveauState
     );
   }
 
-  List<Widget> _tableauDeBord() {
+  List<Widget> _tableauDeBord(bool desktop) {
     final compta = _compta;
     final serviceT18 = widget.serviceT18;
     final lignes = compta?.lignes ?? const [];
@@ -1538,12 +1596,38 @@ class _PageEspaceStructureNouveauState
       parEtablissement[nom] =
           ligne['categorie'] == 'depense' ? (e, d + montant) : (e + montant, d);
     }
+    String montant(String cle) =>
+        compta == null ? '•••' : formaterMontantF(_montantTotal(cle));
+    Widget carteEtablissement(EtablissementAdmin etablissement) {
+      return _CarteEtablissement(
+        nom: etablissement.nom,
+        chiffres: parEtablissement[etablissement.nom.trim()],
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => PageFicheEtablissement(
+                service: serviceT18!,
+                etablissement: etablissement,
+              ),
+            ),
+          );
+        },
+      );
+    }
+
     return [
       _CarteSolde(
         libelle: tr('Solde de la structure'),
-        valeur:
-            compta == null ? '•••' : formaterMontantF(_montantTotal('solde')),
+        valeur: montant('solde'),
         note: lignes.isEmpty ? tr('Aucune opération enregistrée.') : null,
+        // Desktop : entrées et dépenses réelles à droite
+        // du solde, mêmes totaux que l'onglet Finances.
+        stats: desktop
+            ? [
+                (tr('Entrées'), montant('entrees')),
+                (tr('Dépenses'), montant('depenses')),
+              ]
+            : const [],
       ),
       // Lot 2, 11 déc. 2026 : contrôle fond blanc du
       // serveur, administrateur général seulement. Un
@@ -1551,9 +1635,16 @@ class _PageEspaceStructureNouveauState
       // serveur refuse aussi la route à tout autre rôle.
       if (api.role == 'admin_general') ...[
         const SizedBox(height: 12),
-        const CarteFondBlancAdmin(),
-        const SizedBox(height: 12),
-        const DemandesCellulesBureau(),
+        if (desktop)
+          _grilleDeuxColonnes(const [
+            CarteFondBlancAdmin(),
+            DemandesCellulesBureau(),
+          ])
+        else ...[
+          const CarteFondBlancAdmin(),
+          const SizedBox(height: 12),
+          const DemandesCellulesBureau(),
+        ],
       ],
       const SizedBox(height: 12),
       Row(
@@ -1589,36 +1680,37 @@ class _PageEspaceStructureNouveauState
       ),
       const SizedBox(height: 8),
       if (serviceT18 == null || serviceT18.etablissements.isEmpty)
-        _CarteEspace(
-          enfant: Text(
-            tr('Aucun établissement.'),
-            style: TextStyle(color: CouleursTheme.doux(context)),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SizedBox(
+            width: desktop ? 560 : double.infinity,
+            child: _CarteEspace(
+              enfant: Text(
+                tr('Aucun établissement.'),
+                style: TextStyle(color: CouleursTheme.doux(context)),
+              ),
+            ),
           ),
+        )
+      else if (desktop)
+        _grilleDeuxColonnes(
+          [
+            for (final etablissement in serviceT18.etablissements)
+              carteEtablissement(etablissement),
+          ],
+          etirer: true,
         )
       else
         for (final etablissement in serviceT18.etablissements) ...[
-          _CarteEtablissement(
-            nom: etablissement.nom,
-            chiffres: parEtablissement[etablissement.nom.trim()],
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => PageFicheEtablissement(
-                    service: serviceT18,
-                    etablissement: etablissement,
-                  ),
-                ),
-              );
-            },
-          ),
+          carteEtablissement(etablissement),
           const SizedBox(height: 8),
         ],
     ];
   }
 
-  List<Widget> _bureau() {
+  List<Widget> _bureau(bool desktop) {
     final ouvert = _bureauOuvert;
-    if (ouvert != null) return _detailBureau(ouvert);
+    if (ouvert != null) return _detailBureau(ouvert, desktop);
     final groupes = _groupesBureau;
     final saisie = _filtreBureau.trim().toLowerCase();
     final visibles = saisie.isEmpty
@@ -1636,38 +1728,63 @@ class _PageEspaceStructureNouveauState
                     .toList(),
               ),
           ].where((g) => g.membres.isNotEmpty).toList();
-    return [
-      Text(
-        tr('LE BUREAU'),
-        style: TextStyle(
-          fontSize: 22,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.05,
-          color: CouleursTheme.encre(context),
+    final entete = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          tr('LE BUREAU'),
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.05,
+            color: CouleursTheme.encre(context),
+          ),
         ),
-      ),
-      Text(
-        tr('Contacts affichés avec accord.'),
-        style: TextStyle(
-          fontSize: 14,
-          color: CouleursTheme.doux(context),
+        Text(
+          tr('Contacts affichés avec accord.'),
+          style: TextStyle(
+            fontSize: 14,
+            color: CouleursTheme.doux(context),
+          ),
         ),
-      ),
-      const SizedBox(height: 12),
-      _BarreRecherche(
-        controleur: _rechercheBureau,
-        indice: tr('Rechercher un membre'),
-        onChange: (v) => setState(() => _filtreBureau = v),
-      ),
-      const SizedBox(height: 12),
-      for (final groupe in visibles) ...[
-        _CarteBureau(
+      ],
+    );
+    final recherche = _BarreRecherche(
+      controleur: _rechercheBureau,
+      indice: tr('Rechercher un membre'),
+      onChange: (v) => setState(() => _filtreBureau = v),
+    );
+    Widget carte(_GroupeBureau groupe) => _CarteBureau(
           nom: groupe.nom,
           compteur: groupe.membres.length,
           onTap: () => _ouvrirBureau(groupe),
-        ),
-        const SizedBox(height: 10),
+        );
+    return [
+      if (desktop)
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(child: entete),
+            const SizedBox(width: 16),
+            SizedBox(width: 420, child: recherche),
+          ],
+        )
+      else ...[
+        entete,
+        const SizedBox(height: 12),
+        recherche,
       ],
+      const SizedBox(height: 12),
+      if (desktop)
+        _grilleDeuxColonnes(
+          [for (final groupe in visibles) carte(groupe)],
+          etirer: true,
+        )
+      else
+        for (final groupe in visibles) ...[
+          carte(groupe),
+          const SizedBox(height: 10),
+        ],
     ];
   }
 
@@ -1675,7 +1792,7 @@ class _PageEspaceStructureNouveauState
   /// Un seul retour, la flèche de l'en-tête : en page
   /// poussée c'est la flèche de l'AppBar, sinon le bouton
   /// Bureaux ci-dessous.
-  List<Widget> _detailBureau(_GroupeBureau groupe) {
+  List<Widget> _detailBureau(_GroupeBureau groupe, bool desktop) {
     final serviceT18 = widget.serviceT18;
     final membres = _membresVisibles;
     final styleContour = OutlinedButton.styleFrom(
@@ -1687,6 +1804,91 @@ class _PageEspaceStructureNouveauState
         borderRadius: BorderRadius.circular(12),
       ),
     );
+    final boutons = <Widget>[
+      FilledButton.icon(
+        onPressed: () => _ajouterMembre(
+          etablissementInitial: _idEtablissement(groupe.nom),
+        ),
+        style: FilledButton.styleFrom(
+          padding: const EdgeInsets.symmetric(
+            vertical: 12,
+            horizontal: 8,
+          ),
+          textStyle: const TextStyle(fontSize: 13),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+        icon: const Icon(Icons.person_add_outlined, size: 18),
+        label: Text(tr('Ajouter')),
+      ),
+      // Lot 7, diagnostic 10 déc. 2026 : « Importer un
+      // fichier » demande 181 px pour 140 px à 320 px.
+      // Libellé tronqué avec ellipsis au lieu de déborder.
+      OutlinedButton(
+        onPressed: _importerBureau,
+        style: styleContour,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.upload_file_outlined, size: 18),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                tr('Importer un fichier'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      ),
+      OutlinedButton.icon(
+        onPressed: serviceT18 == null
+            ? null
+            : () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => PageNominationsAdmin(
+                      service: serviceT18,
+                    ),
+                  ),
+                );
+              },
+        style: styleContour,
+        icon: const Icon(Icons.badge_outlined, size: 18),
+        label: Text(tr('Nominations')),
+      ),
+      // Lot 7, diagnostic 10 déc. 2026 : même cause que
+      // « Importer un fichier », libellé tronqué avec
+      // ellipsis au lieu de déborder à 320 px.
+      OutlinedButton(
+        onPressed: _deplacerBureau,
+        style: styleContour,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.move_up_outlined, size: 18),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                tr('Déplacer ce bureau'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
+    Widget rangee(List<Widget> enfants) => Row(
+          children: [
+            for (var i = 0; i < enfants.length; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Expanded(child: enfants[i]),
+            ],
+          ],
+        );
     return [
       if (!widget.poussee)
         Align(
@@ -1700,100 +1902,15 @@ class _PageEspaceStructureNouveauState
             ),
           ),
         ),
-      Row(
-        children: [
-          Expanded(
-            child: FilledButton.icon(
-              onPressed: () => _ajouterMembre(
-                etablissementInitial: _idEtablissement(groupe.nom),
-              ),
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(
-                  vertical: 12,
-                  horizontal: 8,
-                ),
-                textStyle: const TextStyle(fontSize: 13),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              icon: const Icon(Icons.person_add_outlined, size: 18),
-              label: Text(tr('Ajouter')),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            // Lot 7, diagnostic 10 déc. 2026 : « Importer un
-            // fichier » demande 181 px pour 140 px à 320 px.
-            // Libellé tronqué avec ellipsis au lieu de déborder.
-            child: OutlinedButton(
-              onPressed: _importerBureau,
-              style: styleContour,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.upload_file_outlined, size: 18),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      tr('Importer un fichier'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 8),
-      Row(
-        children: [
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: serviceT18 == null
-                  ? null
-                  : () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => PageNominationsAdmin(
-                            service: serviceT18,
-                          ),
-                        ),
-                      );
-                    },
-              style: styleContour,
-              icon: const Icon(Icons.badge_outlined, size: 18),
-              label: Text(tr('Nominations')),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            // Lot 7, diagnostic 10 déc. 2026 : même cause que
-            // « Importer un fichier », libellé tronqué avec
-            // ellipsis au lieu de déborder à 320 px.
-            child: OutlinedButton(
-              onPressed: _deplacerBureau,
-              style: styleContour,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.move_up_outlined, size: 18),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      tr('Déplacer ce bureau'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+      // Desktop : les quatre boutons sur une rangée.
+      // Téléphone : deux rangées de deux, inchangé.
+      if (desktop)
+        rangee(boutons)
+      else ...[
+        rangee(boutons.sublist(0, 2)),
+        const SizedBox(height: 8),
+        rangee(boutons.sublist(2)),
+      ],
       const SizedBox(height: 12),
       _CarteEspace(
         enfant: Column(
@@ -1827,6 +1944,14 @@ class _PageEspaceStructureNouveauState
                   ),
                 ),
               )
+            else if (desktop)
+              _grilleDeuxColonnes([
+                for (final membre in membres)
+                  _LigneBureau(
+                    membre: membre,
+                    onNom: () => _ficheMembre(membre),
+                  ),
+              ])
             else
               for (final membre in membres) ...[
                 _LigneBureau(
@@ -1840,279 +1965,513 @@ class _PageEspaceStructureNouveauState
     ];
   }
 
-  List<Widget> _finances() {
+  List<Widget> _finances(bool desktop) {
     final compta = _compta;
     final entrees = _montantTotal('entrees');
     final depenses = _montantTotal('depenses');
     final solde = _montantTotal('solde');
     final lignes = _lignesJournal(compta);
-    return [
-      _CarteSolde(
-        libelle: tr('Solde'),
-        valeur: compta == null ? '•••' : formaterMontantF(solde),
-        note: lignes.isEmpty ? tr('Aucune opération enregistrée.') : null,
-      ),
-      const SizedBox(height: 12),
-      SizedBox(
-        width: double.infinity,
-        child: FilledButton(
-          onPressed: () =>
-              setState(() => _operationOuverte = !_operationOuverte),
-          style: FilledButton.styleFrom(
-            backgroundColor: PaletteEspaceStructure.bronze,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+    String montant(int valeur) =>
+        compta == null ? '•••' : formaterMontantF(valeur);
+    final carteSolde = _CarteSolde(
+      libelle: tr('Solde'),
+      valeur: montant(solde),
+      note: lignes.isEmpty ? tr('Aucune opération enregistrée.') : null,
+      // Desktop : entrées et dépenses dans la carte du
+      // solde, les trois KPI téléphone y sont repris,
+      // aucun chiffre perdu, aucun doublon à l'écran.
+      stats: desktop
+          ? [
+              (tr('Entrées'), montant(entrees)),
+              (tr('Dépenses'), montant(depenses)),
+            ]
+          : const [],
+    );
+    final boutonOperation = SizedBox(
+      width: double.infinity,
+      child: FilledButton(
+        onPressed: () => setState(() => _operationOuverte = !_operationOuverte),
+        style: FilledButton.styleFrom(
+          backgroundColor: PaletteEspaceStructure.bronze,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
           ),
-          child: Text(tr('+ Nouvelle opération')),
         ),
+        child: Text(tr('+ Nouvelle opération')),
       ),
-      if (_operationOuverte) ...[
-        const SizedBox(height: 12),
-        _CarteEspace(
-          enfant: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                tr('Nouvelle opération'),
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: CouleursTheme.encre(context),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                tr("Type d'opération"),
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: CouleursTheme.encre(context),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                children: [
-                  _Puce(
-                    libelle: tr('Entrée'),
-                    choisie: _estEntree,
-                    onTap: () => _choisirType(true),
+    );
+    final formulaire = !_operationOuverte
+        ? null
+        : _CarteEspace(
+            enfant: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr('Nouvelle opération'),
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: CouleursTheme.encre(context),
                   ),
-                  _Puce(
-                    libelle: tr('Dépense'),
-                    choisie: !_estEntree,
-                    onTap: () => _choisirType(false),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                tr('Origine suggérée'),
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: CouleursTheme.encre(context),
                 ),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final origine in _originesFinances)
-                    _Puce(
-                      libelle: tr(origine),
-                      choisie: _origine == origine,
-                      onTap: () => _choisirOrigine(origine),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _montant,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: InputDecoration(
-                  labelText: tr('Montant (FCFA)'),
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _libelle,
-                onChanged: (_) => _libelleManuel = true,
-                decoration: InputDecoration(
-                  labelText: tr('Libellé'),
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-              if (!_estEntree) ...[
                 const SizedBox(height: 12),
-                Row(
+                Text(
+                  tr("Type d'opération"),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: CouleursTheme.encre(context),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
                   children: [
-                    Expanded(
-                      child: Text(
-                        _justificatifNom ?? tr('Justificatif obligatoire.'),
-                        style: TextStyle(
-                          color: CouleursTheme.doux(context),
-                          fontSize: 13,
-                        ),
-                      ),
+                    _Puce(
+                      libelle: tr('Entrée'),
+                      choisie: _estEntree,
+                      onTap: () => _choisirType(true),
                     ),
-                    OutlinedButton(
-                      onPressed: _choisirJustificatif,
-                      child: Text(tr('Choisir un fichier')),
+                    _Puce(
+                      libelle: tr('Dépense'),
+                      choisie: !_estEntree,
+                      onTap: () => _choisirType(false),
                     ),
                   ],
                 ),
-              ],
-              if (_comptes.isEmpty) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 Text(
-                  tr('Aucun compte. Créez un compte dans Comptabilité.'),
+                  tr('Origine suggérée'),
                   style: TextStyle(
-                    color: CouleursTheme.doux(context),
                     fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: CouleursTheme.encre(context),
                   ),
                 ),
-              ],
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: _envoiOperation ? null : _enregistrerOperation,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: PaletteEspaceStructure.bronze,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final origine in _originesFinances)
+                      _Puce(
+                        libelle: tr(origine),
+                        choisie: _origine == origine,
+                        onTap: () => _choisirOrigine(origine),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _montant,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: tr('Montant (FCFA)'),
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _libelle,
+                  onChanged: (_) => _libelleManuel = true,
+                  decoration: InputDecoration(
+                    labelText: tr('Libellé'),
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                if (!_estEntree) ...[
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _justificatifNom ?? tr('Justificatif obligatoire.'),
+                          style: TextStyle(
+                            color: CouleursTheme.doux(context),
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                      OutlinedButton(
+                        onPressed: _choisirJustificatif,
+                        child: Text(tr('Choisir un fichier')),
+                      ),
+                    ],
+                  ),
+                ],
+                if (_comptes.isEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    tr('Aucun compte. Créez un compte dans Comptabilité.'),
+                    style: TextStyle(
+                      color: CouleursTheme.doux(context),
+                      fontSize: 13,
                     ),
                   ),
-                  child: Text(tr("Enregistrer l'opération")),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-      const SizedBox(height: 12),
-      Row(
-        children: [
-          _Kpi(
-            libelle: tr('Entrées'),
-            valeur: compta == null ? '•••' : formaterMontantF(entrees),
-          ),
-          const SizedBox(width: 8),
-          _Kpi(
-            libelle: tr('Dépenses'),
-            valeur: compta == null ? '•••' : formaterMontantF(depenses),
-          ),
-          const SizedBox(width: 8),
-          _Kpi(
-            libelle: tr('Solde'),
-            valeur: compta == null ? '•••' : formaterMontantF(solde),
-          ),
-        ],
-      ),
-      const SizedBox(height: 12),
-      _CarteEspace(
-        enfant: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              tr('Entrées par origine'),
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: CouleursTheme.encre(context),
-              ),
-            ),
-            const SizedBox(height: 8),
-            for (final origine in _originesFinances)
-              _LigneOrigine(
-                origine: origine,
-                montant: _ventilation(origine),
-                total: entrees,
-              ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 12),
-      _CarteEspace(
-        enfant: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              tr('Journal des opérations'),
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: CouleursTheme.encre(context),
-              ),
-            ),
-            const SizedBox(height: 8),
-            if (lignes.isEmpty)
-              Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: Center(
-                  child: Text(
-                    tr('Aucune opération.'),
-                    style: TextStyle(color: CouleursTheme.doux(context)),
+                ],
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _envoiOperation ? null : _enregistrerOperation,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: PaletteEspaceStructure.bronze,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: Text(tr("Enregistrer l'opération")),
                   ),
                 ),
-              )
-            else
-              for (final ligne in lignes) ...[
-                _LigneJournal(ligne: ligne),
-                const Divider(height: 1),
               ],
+            ),
+          );
+    final kpis = Row(
+      children: [
+        _Kpi(libelle: tr('Entrées'), valeur: montant(entrees)),
+        const SizedBox(width: 8),
+        _Kpi(libelle: tr('Dépenses'), valeur: montant(depenses)),
+        const SizedBox(width: 8),
+        _Kpi(libelle: tr('Solde'), valeur: montant(solde)),
+      ],
+    );
+    final origines = _CarteEspace(
+      enfant: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr('Entrées par origine'),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: CouleursTheme.encre(context),
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final origine in _originesFinances)
+            _LigneOrigine(
+              origine: origine,
+              montant: _ventilation(origine),
+              total: entrees,
+            ),
+        ],
+      ),
+    );
+    final journal = _CarteEspace(
+      enfant: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr('Journal des opérations'),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: CouleursTheme.encre(context),
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (lignes.isEmpty)
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Center(
+                child: Text(
+                  tr('Aucune opération.'),
+                  style: TextStyle(color: CouleursTheme.doux(context)),
+                ),
+              ),
+            )
+          else
+            for (final ligne in lignes) ...[
+              _LigneJournal(ligne: ligne),
+              const Divider(height: 1),
+            ],
+        ],
+      ),
+    );
+    if (desktop) {
+      return [
+        carteSolde,
+        const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  boutonOperation,
+                  if (formulaire != null) ...[
+                    const SizedBox(height: 12),
+                    formulaire,
+                  ],
+                  const SizedBox(height: 12),
+                  origines,
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: journal),
           ],
         ),
-      ),
+      ];
+    }
+    return [
+      carteSolde,
+      const SizedBox(height: 12),
+      boutonOperation,
+      if (formulaire != null) ...[
+        const SizedBox(height: 12),
+        formulaire,
+      ],
+      const SizedBox(height: 12),
+      kpis,
+      const SizedBox(height: 12),
+      origines,
+      const SizedBox(height: 12),
+      journal,
     ];
   }
 
-  List<Widget> _scolarite() {
+  List<Widget> _scolarite(bool desktop) {
     final visibles = _suivisVisibles;
     final avecMoyenne =
         visibles.where((s) => s.moyenneAnnuelle != null).toList();
-    return [
-      _BarreRecherche(
-        controleur: _rechercheScolarite,
-        indice: tr('Rechercher un élève'),
-        onChange: (v) => setState(() => _filtreScolarite = v),
-      ),
-      const SizedBox(height: 12),
-      Row(
+    final recherche = _BarreRecherche(
+      controleur: _rechercheScolarite,
+      indice: tr('Rechercher un élève'),
+      onChange: (v) => setState(() => _filtreScolarite = v),
+    );
+    final boutons = Row(
+      children: [
+        Expanded(
+          flex: 3,
+          child: FilledButton(
+            onPressed: _ouvrirScolarite,
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(
+                vertical: 12,
+                horizontal: 5,
+              ),
+              textStyle: const TextStyle(fontSize: 13),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: Text(
+              tr('+ Nouvel élève'),
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          flex: 2,
+          child: OutlinedButton(
+            onPressed: _ajouterNote,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: CouleursTheme.encre(context),
+              side: BorderSide(
+                color: CouleursTheme.encre(context),
+              ),
+              padding: const EdgeInsets.symmetric(
+                vertical: 12,
+                horizontal: 5,
+              ),
+              textStyle: const TextStyle(fontSize: 13),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: Text(
+              tr('+ Note'),
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          flex: 4,
+          child: FilledButton(
+            onPressed: () => setState(() {
+              _matriceOuverte = !_matriceOuverte;
+              if (_matriceOuverte && _matrice == null) {
+                _matriceEtape = 1;
+              }
+            }),
+            style: FilledButton.styleFrom(
+              backgroundColor: PaletteEspaceStructure.bronze,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(
+                vertical: 12,
+                horizontal: 5,
+              ),
+              textStyle: const TextStyle(fontSize: 13),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: Text(
+              tr('Importer une matrice'),
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
+      ],
+    );
+    final carteParents = _CarteEspace(
+      enfant: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            flex: 3,
+          Text(
+            tr('Vue Parents'),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: CouleursTheme.encre(context),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (var i = 0; i < 3; i++)
+                _Puce(
+                  libelle: '${tr('Trimestre')} ${i + 1}',
+                  choisie: _trimestre == i,
+                  onTap: () => setState(() => _trimestre = i),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (visibles.isEmpty)
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Center(
+                child: Text(
+                  'Aucun bulletin.',
+                  style: TextStyle(color: CouleursTheme.doux(context)),
+                ),
+              ),
+            )
+          else
+            for (final suivi in visibles) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            suivi.membreNom,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: CouleursTheme.encre(context),
+                            ),
+                          ),
+                          Text(
+                            suivi.classeAffichee.isEmpty
+                                ? suivi.matricule
+                                : '${suivi.classeAffichee} · ${suivi.matricule}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: CouleursTheme.doux(context),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      _moyenneTrimestre(suivi) == null
+                          ? '•••'
+                          : formaterMoyenne(_moyenneTrimestre(suivi)!),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: CouleursTheme.encre(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+            ],
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
             child: FilledButton(
               onPressed: _ouvrirScolarite,
               style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(
-                  vertical: 12,
-                  horizontal: 5,
-                ),
-                textStyle: const TextStyle(fontSize: 13),
+                padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              child: Text(
-                tr('+ Nouvel élève'),
-                softWrap: false,
-                overflow: TextOverflow.ellipsis,
-              ),
+              child: Text(tr('Voir le bulletin')),
             ),
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            flex: 2,
+        ],
+      ),
+    );
+    final carteNotes = _CarteEspace(
+      enfant: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr('Saisie Notes'),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: CouleursTheme.encre(context),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            tr('Moyennes pondérées'),
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: CouleursTheme.encre(context),
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (avecMoyenne.isEmpty)
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Center(
+                child: Text(
+                  'Aucune note.',
+                  style: TextStyle(color: CouleursTheme.doux(context)),
+                ),
+              ),
+            )
+          else
+            for (final suivi in avecMoyenne) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(suivi.membreNom)),
+                    Text(
+                      formaterMoyenne(suivi.moyenneAnnuelle!),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+            ],
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
             child: OutlinedButton(
               onPressed: _ajouterNote,
               style: OutlinedButton.styleFrom(
@@ -2120,219 +2479,47 @@ class _PageEspaceStructureNouveauState
                 side: BorderSide(
                   color: CouleursTheme.encre(context),
                 ),
-                padding: const EdgeInsets.symmetric(
-                  vertical: 12,
-                  horizontal: 5,
-                ),
-                textStyle: const TextStyle(fontSize: 13),
+                padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              child: Text(
-                tr('+ Note'),
-                softWrap: false,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            flex: 4,
-            child: FilledButton(
-              onPressed: () => setState(() {
-                _matriceOuverte = !_matriceOuverte;
-                if (_matriceOuverte && _matrice == null) {
-                  _matriceEtape = 1;
-                }
-              }),
-              style: FilledButton.styleFrom(
-                backgroundColor: PaletteEspaceStructure.bronze,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  vertical: 12,
-                  horizontal: 5,
-                ),
-                textStyle: const TextStyle(fontSize: 13),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: Text(
-                tr('Importer une matrice'),
-                softWrap: false,
-                overflow: TextOverflow.ellipsis,
-              ),
+              child: Text(tr('Saisir une note')),
             ),
           ),
         ],
       ),
+    );
+    return [
+      if (desktop)
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            SizedBox(width: 420, child: recherche),
+            const SizedBox(width: 12),
+            Expanded(child: boutons),
+          ],
+        )
+      else ...[
+        recherche,
+        const SizedBox(height: 12),
+        boutons,
+      ],
       if (_matriceOuverte) ..._fluxMatrice(),
       const SizedBox(height: 12),
-      _CarteEspace(
-        enfant: Column(
+      if (desktop)
+        Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              tr('Vue Parents'),
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: CouleursTheme.encre(context),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (var i = 0; i < 3; i++)
-                  _Puce(
-                    libelle: '${tr('Trimestre')} ${i + 1}',
-                    choisie: _trimestre == i,
-                    onTap: () => setState(() => _trimestre = i),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            if (visibles.isEmpty)
-              Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: Center(
-                  child: Text(
-                    'Aucun bulletin.',
-                    style: TextStyle(color: CouleursTheme.doux(context)),
-                  ),
-                ),
-              )
-            else
-              for (final suivi in visibles) ...[
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              suivi.membreNom,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w600,
-                                color: CouleursTheme.encre(context),
-                              ),
-                            ),
-                            Text(
-                              suivi.classeAffichee.isEmpty
-                                  ? suivi.matricule
-                                  : '${suivi.classeAffichee} · ${suivi.matricule}',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: CouleursTheme.doux(context),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Text(
-                        _moyenneTrimestre(suivi) == null
-                            ? '•••'
-                            : formaterMoyenne(_moyenneTrimestre(suivi)!),
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: CouleursTheme.encre(context),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Divider(height: 1),
-              ],
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: _ouvrirScolarite,
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: Text(tr('Voir le bulletin')),
-              ),
-            ),
+            Expanded(child: carteParents),
+            const SizedBox(width: 12),
+            Expanded(child: carteNotes),
           ],
-        ),
-      ),
-      _CarteEspace(
-        enfant: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              tr('Saisie Notes'),
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: CouleursTheme.encre(context),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              tr('Moyennes pondérées'),
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: CouleursTheme.encre(context),
-              ),
-            ),
-            const SizedBox(height: 8),
-            if (avecMoyenne.isEmpty)
-              Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: Center(
-                  child: Text(
-                    'Aucune note.',
-                    style: TextStyle(color: CouleursTheme.doux(context)),
-                  ),
-                ),
-              )
-            else
-              for (final suivi in avecMoyenne) ...[
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Row(
-                    children: [
-                      Expanded(child: Text(suivi.membreNom)),
-                      Text(
-                        formaterMoyenne(suivi.moyenneAnnuelle!),
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ],
-                  ),
-                ),
-                const Divider(height: 1),
-              ],
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton(
-                onPressed: _ajouterNote,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: CouleursTheme.encre(context),
-                  side: BorderSide(
-                    color: CouleursTheme.encre(context),
-                  ),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: Text(tr('Saisir une note')),
-              ),
-            ),
-          ],
-        ),
-      ),
+        )
+      else ...[
+        carteParents,
+        carteNotes,
+      ],
     ];
   }
 
@@ -2935,6 +3122,43 @@ class _PastillesOnglets extends StatelessWidget {
       ('Accueil et validation', [(3, 'Scolarité'), (5, 'Cours')]),
       ('Publier', [(4, 'Média')]),
     ];
+    Widget groupe(int g) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr(groupes[g].$1).toUpperCase(),
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.0,
+              color: _bleuSmart,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (index, libelle) in groupes[g].$2) ...[
+                if (index != groupes[g].$2.first.$1) const SizedBox(width: 8),
+                _Puce(
+                  libelle: libelle,
+                  choisie: onglet == index,
+                  onTap: () => onChoisir(index),
+                ),
+              ],
+            ],
+          ),
+        ],
+      );
+    }
+
+    Widget separateur() => Container(
+          width: 1,
+          height: 52,
+          margin: const EdgeInsets.symmetric(horizontal: 12),
+          color: CouleursTheme.ligne(context),
+        );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
@@ -2942,52 +3166,47 @@ class _PastillesOnglets extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: CouleursTheme.ligne(context)),
       ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (var g = 0; g < groupes.length; g++) ...[
-              if (g > 0) ...[
-                const SizedBox(width: 12),
-                Container(
-                  width: 1,
-                  height: 52,
-                  color: CouleursTheme.ligne(context),
+      // Desktop : les trois groupes s'étalent sur la
+      // largeur utile, sans défilement ni moitié vide.
+      // Le seuil suit la largeur propre de la carte,
+      // réduite par le titre à sa gauche. Téléphone :
+      // défilement horizontal inchangé.
+      child: LayoutBuilder(
+        builder: (context, contraintes) {
+          if (contraintes.maxWidth >= 720) {
+            // Étalés quand ils tiennent, défilants sinon,
+            // grande police comprise, jamais de débordement.
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minWidth: contraintes.maxWidth),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    groupe(0),
+                    separateur(),
+                    groupe(1),
+                    separateur(),
+                    groupe(2),
+                  ],
                 ),
-                const SizedBox(width: 12),
-              ],
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    tr(groupes[g].$1).toUpperCase(),
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.0,
-                      color: _bleuSmart,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      for (final (index, libelle) in groupes[g].$2) ...[
-                        if (index != groupes[g].$2.first.$1)
-                          const SizedBox(width: 8),
-                        _Puce(
-                          libelle: libelle,
-                          choisie: onglet == index,
-                          onTap: () => onChoisir(index),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
               ),
-            ],
-          ],
-        ),
+            );
+          }
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var g = 0; g < groupes.length; g++) ...[
+                  if (g > 0) separateur(),
+                  groupe(g),
+                ],
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -3054,31 +3273,34 @@ class _CarteEspace extends StatelessWidget {
   }
 }
 
-/// Carte solde bleu nuit, chiffres en or.
+/// Carte solde bleu nuit, chiffres en or. Desktop :
+/// [stats] étale les chiffres réels déjà connus,
+/// entrées et dépenses, à droite du solde, la carte
+/// ne reste pas vide sur sa moitié droite.
 class _CarteSolde extends StatelessWidget {
   const _CarteSolde({
     required this.libelle,
     required this.valeur,
     this.note,
+    this.stats = const [],
   });
   final String libelle;
   final String valeur;
   final String? note;
 
+  /// Chiffres desktop, libellé et valeur déjà formatée.
+  final List<(String, String)> stats;
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: PaletteEspaceStructure.bleuNuit,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: CouleursTheme.ligne(context)),
-      ),
-      child: Column(
+    Widget colonne(String libelle, String valeur, double taille) {
+      return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             tr(libelle),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 13,
               color: Colors.white.withValues(alpha: 0.8),
@@ -3087,25 +3309,60 @@ class _CarteSolde extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             valeur,
-            style: const TextStyle(
-              fontSize: 28,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: taille,
               fontWeight: FontWeight.w800,
               color: PaletteEspaceStructure.or,
               fontFamily: 'JetBrains Mono',
             ),
           ),
-          if (note != null) ...[
-            const SizedBox(height: 4),
-            Text(
-              tr(note!),
-              style: TextStyle(
-                fontSize: 13,
-                color: Colors.white.withValues(alpha: 0.8),
-              ),
-            ),
-          ],
         ],
+      );
+    }
+
+    final principal = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        colonne(libelle, valeur, 28),
+        if (note != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            tr(note!),
+            style: TextStyle(
+              fontSize: 13,
+              color: Colors.white.withValues(alpha: 0.8),
+            ),
+          ),
+        ],
+      ],
+    );
+    return Container(
+      key: const ValueKey('carteSoldeAdmin'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: PaletteEspaceStructure.bleuNuit,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: CouleursTheme.ligne(context)),
       ),
+      child: stats.isEmpty
+          ? principal
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: principal),
+                for (final (libelleStat, valeurStat) in stats) ...[
+                  Container(
+                    width: 1,
+                    height: 56,
+                    margin: const EdgeInsets.symmetric(horizontal: 16),
+                    color: Colors.white.withValues(alpha: 0.24),
+                  ),
+                  Expanded(child: colonne(libelleStat, valeurStat, 22)),
+                ],
+              ],
+            ),
     );
   }
 }

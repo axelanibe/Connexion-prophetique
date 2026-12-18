@@ -203,7 +203,7 @@ Future<int?> choisirIndicatif(
     context: context,
     isScrollControlled: true,
     backgroundColor: Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFF122335)
+        ? const Color(0xFF0D2A52)
         : Colors.white,
     shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
@@ -220,7 +220,7 @@ Future<int?> choisirIndicatif(
                     fontWeight: FontWeight.w800,
                     color: Theme.of(ctx).brightness == Brightness.dark
                         ? Colors.white
-                        : const Color(0xFF084FAE))),
+                        : const Color(0xFF1463CC))),
             const SizedBox(height: 8),
             TextField(
               decoration: InputDecoration(
@@ -228,7 +228,7 @@ Future<int?> choisirIndicatif(
                 hintText: tr('Rechercher un pays ou un indicatif'),
                 filled: true,
                 fillColor: Theme.of(ctx).brightness == Brightness.dark
-                    ? const Color(0xFF0A141F)
+                    ? const Color(0xFF071633)
                     : Colors.white,
                 border:
                     OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
@@ -249,11 +249,11 @@ Future<int?> choisirIndicatif(
                                   color: Theme.of(ctx).brightness ==
                                           Brightness.dark
                                       ? Colors.white
-                                      : const Color(0xFF084FAE),
+                                      : const Color(0xFF1463CC),
                                   letterSpacing: 0.2)),
                           trailing: i == actuel
                               ? const Icon(Icons.check,
-                                  color: Color(0xFF0B5ED7))
+                                  color: Color(0xFF1877F2))
                               : null,
                           onTap: () => Navigator.pop(ctx, i),
                         ),
@@ -353,59 +353,46 @@ class _ChampIdentifiantConnexionState extends State<ChampIdentifiantConnexion> {
       ModeIdentifiant.telephone => TextInputType.phone,
       ModeIdentifiant.neutre => TextInputType.text,
     };
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      // L'indicatif ne sert qu'à un numéro : masqué en mode
-      // e-mail, comme avec le choix manuel d'avant. Visibility
-      // garde le menu dans l'arbre à la même place, le champ
-      // ne change pas de place et le clavier ne se referme pas.
-      Visibility(
-        visible: !enEmail,
-        maintainState: true,
-        child: SizedBox(
-          width: 124,
-          // Indicatif avec recherche, 22 nov. 2026 : 60 entrées,
-          // la feuille de recherche remplace le menu déroulant
-          // nu, même patron que la fonction à l'inscription.
-          child: InkWell(
-            onTap: () async {
-              final choisi = await choisirIndicatif(
-                  context, widget.codes, widget.indicatifIndex);
-              if (choisi != null) widget.onIndicatifChanged(choisi);
-            },
-            borderRadius: BorderRadius.circular(14),
-            child: InputDecorator(
-              decoration: widget.decoration(tr('Indicatif')),
-              child: Row(children: [
-                Expanded(
-                    child: Text(widget.codes[widget.indicatifIndex].$1,
-                        overflow: TextOverflow.ellipsis)),
-                const Icon(Icons.keyboard_arrow_down_outlined, size: 20),
-              ]),
-            ),
+    return TextField(
+      controller: widget.controller,
+      focusNode: widget.focusNode,
+      keyboardType: clavier,
+      textInputAction: TextInputAction.next,
+      autocorrect: false,
+      enableSuggestions: false,
+      autofillHints: switch (_mode) {
+        ModeIdentifiant.email => const [AutofillHints.email],
+        ModeIdentifiant.telephone => const [AutofillHints.telephoneNumber],
+        ModeIdentifiant.neutre => const [AutofillHints.username],
+      },
+      decoration: widget.decoration(label).copyWith(
+            prefixIcon: enEmail
+                ? const Icon(Icons.alternate_email_rounded)
+                : InkWell(
+                    onTap: () async {
+                      final choisi = await choisirIndicatif(
+                          context, widget.codes, widget.indicatifIndex);
+                      if (choisi != null) widget.onIndicatifChanged(choisi);
+                    },
+                    borderRadius: BorderRadius.circular(14),
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 14, right: 6),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Text(widget.codes[widget.indicatifIndex].$1,
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w800)),
+                        const Icon(Icons.keyboard_arrow_down_rounded, size: 19),
+                        const SizedBox(width: 4),
+                        Container(
+                            width: 1,
+                            height: 24,
+                            color: const Color(0xFFCCD0D5)),
+                      ]),
+                    ),
+                  ),
+            prefixIconConstraints:
+                const BoxConstraints(minWidth: 0, minHeight: 0),
           ),
-        ),
-      ),
-      Visibility(
-        visible: !enEmail,
-        maintainState: true,
-        child: const SizedBox(width: 8),
-      ),
-      Expanded(
-        child: TextField(
-          controller: widget.controller,
-          focusNode: widget.focusNode,
-          keyboardType: clavier,
-          textInputAction: TextInputAction.next,
-          autocorrect: false,
-          enableSuggestions: false,
-          autofillHints: switch (_mode) {
-            ModeIdentifiant.email => const [AutofillHints.email],
-            ModeIdentifiant.telephone => const [AutofillHints.telephoneNumber],
-            ModeIdentifiant.neutre => const [AutofillHints.username],
-          },
-          decoration: widget.decoration(label),
-        ),
-      ),
-    ]);
+    );
   }
 }

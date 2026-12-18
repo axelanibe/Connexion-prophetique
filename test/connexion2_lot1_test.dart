@@ -102,6 +102,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Témoignage de test.'), findsOneWidget);
+      await tester.ensureVisible(find.byTooltip('Options'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Options'));
       await tester.pumpAndSettle();
       expect(find.text('Modifier'), findsOneWidget);
@@ -125,8 +127,7 @@ void main() {
   });
 
   group('Lot 1 : bloquer un membre', () {
-    testWidgets('Bloquer puis Débloquer, avec confirmation',
-        (tester) async {
+    testWidgets('Bloquer puis Débloquer, avec confirmation', (tester) async {
       final service = FauxConnexionSalve();
       service.profil = ProfilConnexion(
         id: 'm1',
@@ -161,8 +162,7 @@ void main() {
   });
 
   group('Lot 1 : brouillon local', () {
-    testWidgets('le texte non publié revient à la réouverture',
-        (tester) async {
+    testWidgets('le texte non publié revient à la réouverture', (tester) async {
       SharedPreferences.setMockInitialValues({});
       final service = FauxConnexionSalve();
       Future<void> ouvrir() async {

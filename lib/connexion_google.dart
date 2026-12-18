@@ -42,10 +42,13 @@ class CompteGoogle {
 enum IssueConnexionGoogle {
   /// Jetons reçus, le membre est connecté.
   connecte,
+
   /// Second pas 2FA à saisir, sans jeton pour l'instant.
   doubleAuthentification,
+
   /// Mot de passe temporaire à changer avant tout usage.
   motDePasseTemporaire,
+
   /// Suppression demandée, annulable seulement.
   suppressionDemandee,
 }
@@ -93,7 +96,8 @@ class ConnexionGoogle {
     final jeton = auth.idToken;
     if (jeton == null || jeton.isEmpty) {
       await _connexion.signOut();
-      throw StateError(tr('Google n’a pas pu confirmer votre compte. Réessayez, ou continuez par e-mail.'));
+      throw StateError(tr(
+          'Google n’a pas pu confirmer votre compte. Réessayez, ou continuez par e-mail.'));
     }
     return CompteGoogle(
       email: compte.email,
@@ -118,26 +122,23 @@ class ConnexionGoogle {
 /// Sombre : surface bleu nuit, texte blanc, G or. L'or
 /// reste sous les 10 pour cent, règle 60-30-10.
 class BoutonConnexionGoogle extends StatelessWidget {
-  const BoutonConnexionGoogle({super.key, required this.enCours, this.onPressed});
+  const BoutonConnexionGoogle(
+      {super.key, required this.enCours, this.onPressed});
   final bool enCours;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
-    final sombre = Theme.of(context).brightness == Brightness.dark;
-    final encre = sombre ? Colors.white : const Color(0xFF14233C);
+    final encre = const Color(0xFF050505);
     return SizedBox(
       height: 56,
       width: double.infinity,
       child: OutlinedButton(
         key: const ValueKey('boutonGoogle'),
         style: OutlinedButton.styleFrom(
-          backgroundColor:
-              sombre ? const Color(0xFF122335) : Colors.white,
+          backgroundColor: Colors.white,
           foregroundColor: encre,
-          side: BorderSide(
-              color: sombre ? const Color(0xFF0B5ED7) : encre,
-              width: 1.5),
+          side: const BorderSide(color: Color(0xFFCCD0D5), width: 1.2),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         ),
@@ -150,13 +151,13 @@ class BoutonConnexionGoogle extends StatelessWidget {
               height: 28,
               decoration: const BoxDecoration(
                 shape: BoxShape.circle,
-                color: Color(0xFF084FAE),
+                color: Color(0xFFE7F3FF),
               ),
               alignment: Alignment.center,
               child: const Text(
                 'G',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: Color(0xFF1463CC),
                   fontSize: 17,
                   fontWeight: FontWeight.w800,
                 ),

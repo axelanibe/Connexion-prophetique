@@ -1190,28 +1190,103 @@ Widget basic(String title, List<Widget> children) {
   return Builder(builder: (context) {
     final sombre = CouleursTheme.estSombre(context);
     return Scaffold(
-      backgroundColor: CouleursTheme.fond(context),
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        leadingWidth: 84,
-        leading: ModalRoute.of(context)?.canPop == true
-            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
-            : null,
-        backgroundColor:
-            sombre ? PaletteNouvelle.fondSombre : PaletteNouvelle.blanc,
-        foregroundColor:
-            sombre ? PaletteNouvelle.encreSombre : PaletteNouvelle.encre,
-        title: Text(title),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(Cp.s3),
-        child: Center(
-            child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
+      backgroundColor:
+          sombre ? PaletteNouvelle.fondSombre : PaletteNouvelle.surface,
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: sombre
+                ? const [
+                    PaletteNouvelle.bleuProfond,
+                    PaletteNouvelle.fondSombre
+                  ]
+                : const [Color(0xFFDCEBFF), PaletteNouvelle.surface],
+          ),
+        ),
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: children,
-                ))),
+                  children: [
+                    if (ModalRoute.of(context)?.canPop == true)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: RetourEcrit(
+                            onRetour: () => Navigator.of(context).maybePop()),
+                      ),
+                    Row(children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(colors: [
+                            PaletteNouvelle.bleuProfond,
+                            PaletteNouvelle.bleu,
+                            PaletteNouvelle.bleuDoux,
+                          ]),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: const Text('CP',
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w900)),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('CONNEXION PROPHÉTIQUE',
+                                maxLines: 2,
+                                style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.2,
+                                    color: CouleursTheme.encre(context))),
+                            Text(tr('Former pour mieux servir'),
+                                style: TextStyle(
+                                    fontSize: 13,
+                                    color: CouleursTheme.encreSecondaire(
+                                        context))),
+                          ],
+                        ),
+                      ),
+                    ]),
+                    const SizedBox(height: 18),
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: CouleursTheme.carte(context),
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: CouleursTheme.ligne(context)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: PaletteNouvelle.bleuProfond
+                                .withValues(alpha: sombre ? 0.35 : 0.10),
+                            blurRadius: 24,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: children,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   });
@@ -3941,7 +4016,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       'Sans engagement. Bible, Média Chrétien, camps et prière ouverts, sans matricule.')
                   : tr(
                       'Quelques informations. Le Bureau valide, votre matricule et votre carte suivent.'))
-              : tr('Bible, prière et vie de la communauté, au même endroit.'),
+              : tr('Bible, prière et vie de la structure, au même endroit.'),
           style: Theme.of(context)
               .textTheme
               .bodyMedium
@@ -4468,7 +4543,7 @@ class _ProfilePageState extends State<ProfilePage> {
           child: Text(
             _busy
                 ? tr('En cours…')
-                : (_register ? tr('Créer mon compte') : tr('Se connecter')),
+                : (_register ? tr('Créer mon compte') : tr('Continuer')),
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           ),
         ),
@@ -4485,6 +4560,9 @@ class _ProfilePageState extends State<ProfilePage> {
                   .bodyMedium
                   ?.copyWith(color: CouleursTheme.encreSecondaire(context))),
           TextButton(
+            style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                minimumSize: const Size(0, 44)),
             onPressed: () => _panneauTexte(
               tr('Conditions'),
               tr('En créant un compte, vous acceptez les conditions de CONNEXION PROPHÉTIQUE. Le compte visiteur reste sans engagement.'),
@@ -4494,9 +4572,12 @@ class _ProfilePageState extends State<ProfilePage> {
           Text('·',
               style: TextStyle(color: CouleursTheme.encreSecondaire(context))),
           TextButton(
+            style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                minimumSize: const Size(0, 44)),
             onPressed: () => _panneauTexte(
               tr('Confidentialité'),
-              tr('Google partage seulement votre nom et votre e-mail. Vos données servent à votre compte, votre carte et la vie de la communauté. Elles ne sont pas vendues.'),
+              tr('Google partage seulement votre nom et votre e-mail. Vos données servent à votre compte, votre carte et la vie de la structure. Elles ne sont pas vendues.'),
             ),
             child: Text(tr('Confidentialité')),
           ),

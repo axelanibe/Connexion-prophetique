@@ -14,6 +14,13 @@
 // inscription pour plusieurs personnes se paie en six
 // échéances du plan, aucun paiement en une fois, aucun
 // montant montré payé sans validation du serveur.
+// Desktop, 18 déc. 2026 : à partir de 900 px de largeur
+// utile, la liste montre la prochaine activité en héros
+// borné, affiche et compte à rebours comme l'accueil,
+// puis les autres camps et retraites en grille de deux
+// colonnes. Le téléphone garde sa liste inchangée.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -406,6 +413,147 @@ class _PageCampsState extends State<PageCamps> {
     final camps = widget.activites.where((a) => a.type != 'retraite').toList();
     final retraites =
         widget.activites.where((a) => a.type == 'retraite').toList();
+    return LayoutBuilder(
+      builder: (context, contraintes) => contraintes.maxWidth >= 900
+          ? _listeDesktop(context, camps, retraites)
+          : _listeTelephone(context, camps, retraites),
+    );
+  }
+
+  /// Carte du règlement, téléphone et desktop.
+  Widget _carteReglement(BuildContext context) {
+    return Card(
+      color: CouleursTheme.carte(context),
+      margin: EdgeInsets.zero,
+      child: ListTile(
+        leading: Icon(
+          LucideIcons.bookOpen,
+          color: CouleursTheme.encre(context),
+        ),
+        title: Text(tr('Règlement intérieur du camp')),
+        subtitle: Text(tr('À lire avant le camp.')),
+        trailing: const Icon(LucideIcons.chevronRight, size: 18),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => const PageReglementCamp(),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Liste desktop, 900 px et plus : règlement à droite du
+  /// titre, prochaine activité en héros avec affiche et
+  /// compte à rebours, autres activités en deux colonnes.
+  /// Aucune activité n'est montrée deux fois, aucun
+  /// contenu ajouté hors des données de l'activité.
+  Widget _listeDesktop(
+    BuildContext context,
+    List<ActiviteAVenir> camps,
+    List<ActiviteAVenir> retraites,
+  ) {
+    final toutes = [...camps, ...retraites];
+    final maintenant = DateTime.now();
+    ActiviteAVenir? hero;
+    for (final activite in toutes) {
+      final debut = activite.dateDebut;
+      if (debut == null || !debut.isAfter(maintenant)) continue;
+      if (hero == null || debut.isBefore(hero.dateDebut!)) hero = activite;
+    }
+    hero ??= toutes.isEmpty ? null : toutes.first;
+    final autresCamps = camps.where((a) => !identical(a, hero)).toList();
+    final autresRetraites =
+        retraites.where((a) => !identical(a, hero)).toList();
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+          16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(
+                'Camps',
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  color: CouleursTheme.encre(context),
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            SizedBox(width: 420, child: _carteReglement(context)),
+          ],
+        ),
+        const SizedBox(height: 16),
+        if (widget.chargement && toutes.isEmpty)
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: SizedBox(width: 560, child: EtatChargement()),
+          )
+        else if (toutes.isEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SizedBox(
+              width: 560,
+              child: EtatVide(
+                icone: Icon(
+                  LucideIcons.tent,
+                  color: CouleursTheme.orIcone(context),
+                ),
+                texte: tr('Aucun camp ni retraite pour le moment.'),
+                actionLabel: tr('Actualiser'),
+                onAction: widget.onReessayer,
+              ),
+            ),
+          )
+        else ...[
+          _HeroCampDesktop(
+            activite: hero!,
+            onTap: () => setState(() => _selection = hero),
+            onSinscrire: () => _sinscrire(hero!),
+            estAdmin: widget.campsEstAdmin,
+            onModifierCamp: widget.onModifierCamp,
+          ),
+          if (autresCamps.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            _grilleDeuxColonnes([
+              for (final camp in autresCamps)
+                _CarteCamp(
+                  activite: camp,
+                  desktop: true,
+                  onTap: () => setState(() => _selection = camp),
+                  onSinscrire: () => _sinscrire(camp),
+                  estAdmin: widget.campsEstAdmin,
+                  onModifierCamp: widget.onModifierCamp,
+                ),
+            ]),
+          ],
+          if (autresRetraites.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            _TitreSection(tr('Retraites en cours')),
+            const SizedBox(height: 12),
+            _grilleDeuxColonnes([
+              for (final retraite in autresRetraites)
+                _CarteRetraite(
+                  activite: retraite,
+                  desktop: true,
+                  onTap: () => setState(() => _selection = retraite),
+                  onSinscrire: () => _sinscrire(retraite),
+                ),
+            ]),
+          ],
+        ],
+      ],
+    );
+  }
+
+  /// Liste téléphone, inchangée.
+  Widget _listeTelephone(
+    BuildContext context,
+    List<ActiviteAVenir> camps,
+    List<ActiviteAVenir> retraites,
+  ) {
     return ListView(
       padding: EdgeInsets.fromLTRB(
           16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
@@ -419,24 +567,7 @@ class _PageCampsState extends State<PageCamps> {
           ),
         ),
         const SizedBox(height: 12),
-        Card(
-          color: CouleursTheme.carte(context),
-          margin: EdgeInsets.zero,
-          child: ListTile(
-            leading: Icon(
-              LucideIcons.bookOpen,
-              color: CouleursTheme.encre(context),
-            ),
-            title: Text(tr('Règlement intérieur du camp')),
-            subtitle: Text(tr('À lire avant le camp.')),
-            trailing: const Icon(LucideIcons.chevronRight, size: 18),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => const PageReglementCamp(),
-              ),
-            ),
-          ),
-        ),
+        _carteReglement(context),
         const SizedBox(height: 12),
         if (widget.chargement && camps.isEmpty && retraites.isEmpty)
           const EtatChargement()
@@ -475,6 +606,348 @@ class _PageCampsState extends State<PageCamps> {
           ],
         ],
       ],
+    );
+  }
+}
+
+/// Grille desktop de deux colonnes, cartes de même
+/// hauteur par rangée. Une carte seule garde sa demi
+/// largeur, elle ne s'étire pas sur tout l'écran.
+Widget _grilleDeuxColonnes(List<Widget> cartes) {
+  return Column(
+    children: [
+      for (var i = 0; i < cartes.length; i += 2) ...[
+        if (i > 0) const SizedBox(height: 12),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: cartes[i]),
+              const SizedBox(width: 12),
+              Expanded(
+                child: i + 1 < cartes.length
+                    ? cartes[i + 1]
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ],
+  );
+}
+
+/// Héros desktop de la prochaine activité : affiche
+/// bornée à gauche, informations au centre, compte à
+/// rebours et inscription à droite. La hauteur suit
+/// l'affiche bornée, jamais un héros immense et vide.
+/// Mêmes données et mêmes touchers que la carte et le
+/// détail, rien d'inventé.
+class _HeroCampDesktop extends StatelessWidget {
+  const _HeroCampDesktop({
+    required this.activite,
+    this.onTap,
+    this.onSinscrire,
+    this.estAdmin = false,
+    this.onModifierCamp,
+  });
+  final ActiviteAVenir activite;
+  final VoidCallback? onTap;
+  final VoidCallback? onSinscrire;
+  final bool estAdmin;
+  final ValueChanged<ActiviteAVenir>? onModifierCamp;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = activite;
+    final debut = a.dateDebut;
+    final compteARebours =
+        debut != null && debut.isAfter(DateTime.now()) ? debut : null;
+    return LayoutBuilder(
+      builder: (context, contraintes) {
+        final large = contraintes.maxWidth >= 1100;
+        final largeurAffiche = large ? 320.0 : 260.0;
+        final hauteur = largeurAffiche * 1402 / 1122;
+        return InkWell(
+          key: const ValueKey('campDesktopHero'),
+          borderRadius: BorderRadius.circular(20),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: CouleursTheme.carte(context),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: CouleursTheme.ligne(context)),
+              boxShadow: [
+                BoxShadow(
+                  color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.06),
+                  blurRadius: 16,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: SizedBox(
+              height: hauteur,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: largeurAffiche,
+                    child: AfficheActivite(
+                      key: ValueKey('affiche-camps-desktop-${a.imageUrl}'),
+                      imageUrl: a.imageUrl,
+                      // Titre déjà au centre du héros, le
+                      // repli de l'affiche ne le répète pas.
+                      titre: '',
+                      dates: _ligneDatesLieu(a),
+                      assetSecours: a.estKairos &&
+                              a.imageId ==
+                                  '0ebba1d6-5785-4a00-8024-41807083bb70'
+                          ? 'assets/affiche_kairos_2027.jpg'
+                          : '',
+                    ),
+                  ),
+                  const SizedBox(width: 20),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (a.type == 'retraite') ...[
+                          Text(
+                            'RETRAITE',
+                            style: TextStyle(
+                              color: CouleursTheme.orTexte(context),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                        ],
+                        Text(
+                          a.titre,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: CouleursTheme.encre(context),
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          _ligneDatesLieu(a),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: CouleursTheme.encreSecondaire(context),
+                            fontSize: 15,
+                          ),
+                        ),
+                        if (a.description.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          Flexible(
+                            child: Text(
+                              a.description,
+                              maxLines: 8,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: CouleursTheme.encre(context),
+                                fontSize: 15,
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ],
+                        const Spacer(),
+                        if (a.tarifFcfa > 0 && !gardeIosPaiementsActive) ...[
+                          Text(
+                            '${tr('Tarif')} : ${fcfa(a.tarifFcfa)}',
+                            style: TextStyle(
+                              color: CouleursTheme.encre(context),
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                        ],
+                        if (a.nombrePlaces > 0)
+                          Text(
+                            '${a.inscrits} ${tr('inscrits')} · ${a.nombrePlaces} ${tr('places')}',
+                            style: TextStyle(
+                              color: CouleursTheme.encreSecondaire(context),
+                              fontSize: 14,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 20),
+                  SizedBox(
+                    width: large ? 300 : 240,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (compteARebours != null)
+                          _CompteAReboursCamp(cible: compteARebours)
+                        else if (a.enCours)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color:
+                                    PaletteNouvelle.or.withValues(alpha: 0.2),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                tr('En cours'),
+                                style: TextStyle(
+                                  color: CouleursTheme.orTexte(context),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ),
+                        const Spacer(),
+                        if (estAdmin && onModifierCamp != null) ...[
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Tooltip(
+                              message: tr('Modifier le camp'),
+                              child: TextButton.icon(
+                                onPressed: () => onModifierCamp!(a),
+                                icon: const Icon(Icons.edit_outlined, size: 18),
+                                label: Text(tr('Modifier le camp')),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: CouleursTheme.encre(context),
+                                  minimumSize: const Size(48, 48),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                        if (gardeIosPaiementsActive && a.tarifFcfa > 0)
+                          Text(
+                            tr(texteAccesCompteIos),
+                            style: TextStyle(
+                              color: CouleursTheme.encreSecondaire(context),
+                              fontSize: 13,
+                              height: 1.4,
+                            ),
+                          )
+                        else
+                          SizedBox(
+                            height: 52,
+                            child: FilledButton.icon(
+                              onPressed: onSinscrire,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: PaletteNouvelle.or,
+                                foregroundColor: Colors.white,
+                              ),
+                              icon:
+                                  const Icon(LucideIcons.arrowRight, size: 16),
+                              label: Text(tr('S’inscrire')),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Compte à rebours du héros desktop, même libellé et
+/// même format que celui de l'accueil, animé chaque
+/// seconde tant que la page est ouverte.
+class _CompteAReboursCamp extends StatefulWidget {
+  const _CompteAReboursCamp({required this.cible});
+  final DateTime cible;
+
+  @override
+  State<_CompteAReboursCamp> createState() => _CompteAReboursCampState();
+}
+
+class _CompteAReboursCampState extends State<_CompteAReboursCamp> {
+  Timer? _timer;
+  late Duration _restant;
+
+  @override
+  void initState() {
+    super.initState();
+    _restant = widget.cible.difference(DateTime.now());
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() => _restant -= const Duration(seconds: 1));
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _CompteAReboursCamp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.cible != widget.cible) {
+      _restant = widget.cible.difference(DateTime.now());
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final restant = _restant;
+    final jours = restant.inDays;
+    final heures = (restant.inHours % 24).toString().padLeft(2, '0');
+    final minutes = (restant.inMinutes % 60).toString().padLeft(2, '0');
+    final secondes = (restant.inSeconds % 60).toString().padLeft(2, '0');
+    return Container(
+      key: const ValueKey('compteAReboursCamp'),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: CouleursTheme.fondDoux(context),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: CouleursTheme.ligne(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr('Prochaine activité dans'),
+            style: TextStyle(
+              color: CouleursTheme.orTexte(context),
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            restant.isNegative
+                ? tr('En cours')
+                : jours > 0
+                    ? '$jours j $heures h $minutes min $secondes s'
+                    : '$heures h $minutes min $secondes s',
+            key: const ValueKey('compteAReboursCampValeur'),
+            style: TextStyle(
+              color: CouleursTheme.encre(context),
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -522,10 +995,15 @@ class _CarteCamp extends StatelessWidget {
     this.onSinscrire,
     this.estAdmin = false,
     this.onModifierCamp,
+    this.desktop = false,
   });
   final ActiviteAVenir activite;
   final VoidCallback? onTap;
   final VoidCallback? onSinscrire;
+
+  /// Desktop, grille de deux colonnes : bouton borné,
+  /// il ne s'étire pas sur toute la demi-largeur.
+  final bool desktop;
 
   /// Crayon de modification, administrateurs seulement.
   final bool estAdmin;
@@ -610,7 +1088,7 @@ class _CarteCamp extends StatelessWidget {
               )
             else
               SizedBox(
-                width: double.infinity,
+                width: desktop ? 260 : double.infinity,
                 height: 52,
                 child: FilledButton.icon(
                   onPressed: onSinscrire,
@@ -637,10 +1115,14 @@ class _CarteRetraite extends StatelessWidget {
     required this.activite,
     this.onTap,
     this.onSinscrire,
+    this.desktop = false,
   });
   final ActiviteAVenir activite;
   final VoidCallback? onTap;
   final VoidCallback? onSinscrire;
+
+  /// Desktop, grille de deux colonnes : bouton borné.
+  final bool desktop;
 
   @override
   Widget build(BuildContext context) {
@@ -701,7 +1183,7 @@ class _CarteRetraite extends StatelessWidget {
               )
             else
               SizedBox(
-                width: double.infinity,
+                width: desktop ? 260 : double.infinity,
                 height: 52,
                 child: FilledButton.icon(
                   onPressed: onSinscrire,
@@ -891,7 +1373,7 @@ class _DetailCampState extends State<_DetailCamp> {
     );
   }
 
-  Widget _sectionPlan(BuildContext context) {
+  Widget _sectionPlan(BuildContext context, {bool desktop = false}) {
     final plan = _plan!;
     final prochaine = (plan['prochaine_echeance'] as num?)?.toInt();
     final montantProchaine = _entier(plan, 'montant_prochaine_echeance');
@@ -967,7 +1449,7 @@ class _DetailCampState extends State<_DetailCamp> {
             montantProchaine > 0 &&
             !gardeIosPaiementsActive)
           SizedBox(
-            width: double.infinity,
+            width: desktop ? 340 : double.infinity,
             child: FilledButton(
               onPressed: widget.occupe ? null : widget.onPayerEcheance,
               style: FilledButton.styleFrom(
@@ -1006,11 +1488,197 @@ class _DetailCampState extends State<_DetailCamp> {
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, contraintes) =>
+          _detail(context, contraintes.maxWidth >= 900),
+    );
+  }
+
+  /// Détail téléphone inchangé. Desktop, 900 px et plus :
+  /// affiche bornée à gauche, informations et onglets à
+  /// droite, actions en deux colonnes, programme pleine
+  /// largeur. Mêmes fonctions, mêmes données.
+  Widget _detail(BuildContext context, bool desktop) {
     final a = widget.activite;
     final inscrite = widget.inscription;
     final dejaInscrit = inscrite != null;
     final badgeVisible = inscrite?.passVisible ?? false;
     final versementEnAttente = (inscrite?.versementEnAttenteMontant ?? 0) > 0;
+    final largeurBouton = desktop ? 340.0 : double.infinity;
+    final affiche = AfficheActivite(
+      key: ValueKey('affiche-detail-${a.imageUrl}'),
+      imageUrl: a.imageUrl,
+      titre: a.titre,
+      dates: _ligneDatesLieu(a),
+      assetSecours:
+          a.estKairos && a.imageId == '0ebba1d6-5785-4a00-8024-41807083bb70'
+              ? 'assets/affiche_kairos_2027.jpg'
+              : '',
+    );
+    final infos = <Widget>[
+      Text(
+        a.titre,
+        style: TextStyle(
+          fontSize: desktop ? 24 : 20,
+          fontWeight: FontWeight.w800,
+          color: CouleursTheme.encre(context),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        _ligneDatesLieu(a),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+            color: CouleursTheme.encreSecondaire(context), fontSize: 14),
+      ),
+      if (a.description.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        Text(
+          a.description,
+          style: TextStyle(
+            color: CouleursTheme.encre(context),
+            fontSize: 15,
+            height: 1.4,
+          ),
+        ),
+      ],
+      if (a.tarifFcfa > 0 && !gardeIosPaiementsActive) ...[
+        const SizedBox(height: 12),
+        Text(
+          '${tr('Tarif')} : ${fcfa(a.tarifFcfa)}',
+          style: TextStyle(
+            color: CouleursTheme.encre(context),
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+      if (a.nombrePlaces > 0) ...[
+        const SizedBox(height: 4),
+        Text(
+          '${a.inscrits} ${tr('inscrits')} · ${a.nombrePlaces} ${tr('places')}',
+          style: TextStyle(
+              color: CouleursTheme.encreSecondaire(context), fontSize: 14),
+        ),
+      ],
+    ];
+    final principal = <Widget>[
+      if (!widget.charge)
+        const EtatChargement(lignes: 2)
+      else if (!dejaInscrit && gardeIosPaiementsActive && a.tarifFcfa > 0)
+        const RappelAccesCompteIos()
+      else if (!dejaInscrit)
+        SizedBox(
+          width: largeurBouton,
+          height: 52,
+          child: FilledButton.icon(
+            onPressed: widget.occupe ? null : widget.onSinscrire,
+            style: FilledButton.styleFrom(
+              backgroundColor: PaletteNouvelle.or,
+              foregroundColor: Colors.white,
+            ),
+            icon: const Icon(LucideIcons.arrowRight, size: 18),
+            label: Text(tr('S’inscrire')),
+          ),
+        )
+      else if (badgeVisible) ...[
+        _TitreSection(tr('Mon badge')),
+        const SizedBox(height: 12),
+        BadgeCamp(inscription: inscrite, membre: widget.membre),
+      ] else ...[
+        Card(
+          color: CouleursTheme.carte(context),
+          margin: EdgeInsets.zero,
+          child: ListTile(
+            title: Text(tr('Inscription notée.')),
+            subtitle: Text(
+              tr(gardeIosPaiementsActive
+                  ? texteAccesCompteIos
+                  : 'Badge disponible après la validation complète du paiement.'),
+            ),
+          ),
+        ),
+        if (_planCharge && _plan == null && !gardeIosPaiementsActive) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            width: largeurBouton,
+            // Lot 7, diagnostic 10 déc. 2026 : libellé long
+            // gardé, deux lignes avec ellipsis à 320 px.
+            child: FilledButton(
+              onPressed: widget.occupe
+                  ? null
+                  : () => widget.onPayerVersement?.call(inscrite),
+              style: FilledButton.styleFrom(
+                backgroundColor: PaletteNouvelle.or,
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(52),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(LucideIcons.wallet, size: 18),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      versementEnAttente
+                          ? 'Payer le versement n°${inscrite.versementEnAttenteNumero} : ${fcfa(inscrite.versementEnAttenteMontant)}'
+                          : tr('Payer le versement suivant'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
+      if (dejaInscrit && _plan != null) ...[
+        const SizedBox(height: 20),
+        _sectionPlan(context, desktop: desktop),
+      ],
+    ];
+    final offrir =
+        a.evenementId.isNotEmpty && a.tarifFcfa > 0 && !gardeIosPaiementsActive;
+    final gerer = widget.estAdmin && widget.onGererProgramme != null;
+    final secondaires = <Widget>[
+      if (offrir)
+        SizedBox(
+          width: largeurBouton,
+          height: 52,
+          child: OutlinedButton.icon(
+            onPressed: widget.occupe ? null : widget.onOffrir,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: CouleursTheme.encre(context),
+              side: BorderSide(color: CouleursTheme.ligne(context)),
+            ),
+            icon: const Icon(LucideIcons.gift, size: 18),
+            label: Text(tr('Offrir ce camp')),
+          ),
+        ),
+      if (offrir && gerer) const SizedBox(height: 12),
+      if (gerer)
+        SizedBox(
+          width: largeurBouton,
+          height: 52,
+          child: OutlinedButton.icon(
+            onPressed: () => widget.onGererProgramme!(a),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: CouleursTheme.encre(context),
+              side: BorderSide(color: CouleursTheme.ligne(context)),
+            ),
+            icon: const Icon(LucideIcons.calendarCog, size: 18),
+            label: Text(tr('Gérer le programme')),
+          ),
+        ),
+    ];
+    Widget colonne(List<Widget> enfants) => Column(
+          crossAxisAlignment:
+              desktop ? CrossAxisAlignment.start : CrossAxisAlignment.stretch,
+          children: enfants,
+        );
     return ListView(
       padding: EdgeInsets.fromLTRB(
           16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
@@ -1022,182 +1690,62 @@ class _DetailCampState extends State<_DetailCamp> {
             child: Text(tr('Retour aux camps')),
           ),
         ),
-        AfficheActivite(
-          key: ValueKey('affiche-detail-${a.imageUrl}'),
-          imageUrl: a.imageUrl,
-          titre: a.titre,
-          dates: _ligneDatesLieu(a),
-          assetSecours:
-              a.estKairos && a.imageId == '0ebba1d6-5785-4a00-8024-41807083bb70'
-                  ? 'assets/affiche_kairos_2027.jpg'
-                  : '',
-        ),
-        const SizedBox(height: 12),
-        Text(
-          a.titre,
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-            color: CouleursTheme.encre(context),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          _ligneDatesLieu(a),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-              color: CouleursTheme.encreSecondaire(context), fontSize: 14),
-        ),
-        if (a.description.isNotEmpty) ...[
+        if (!desktop) ...[
+          affiche,
           const SizedBox(height: 12),
-          Text(
-            a.description,
-            style: TextStyle(
-              color: CouleursTheme.encre(context),
-              fontSize: 15,
-              height: 1.4,
-            ),
-          ),
-        ],
-        if (a.tarifFcfa > 0 && !gardeIosPaiementsActive) ...[
-          const SizedBox(height: 12),
-          Text(
-            '${tr('Tarif')} : ${fcfa(a.tarifFcfa)}',
-            style: TextStyle(
-              color: CouleursTheme.encre(context),
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-        if (a.nombrePlaces > 0) ...[
-          const SizedBox(height: 4),
-          Text(
-            '${a.inscrits} ${tr('inscrits')} · ${a.nombrePlaces} ${tr('places')}',
-            style: TextStyle(
-                color: CouleursTheme.encreSecondaire(context), fontSize: 14),
-          ),
-        ],
-        const SizedBox(height: 16),
-        _onglets(context),
-        const SizedBox(height: 16),
-        if (_ongletProgramme) ...[
-          if (_programmeOuvert)
-            ProgrammeCampLecture(
-              evenementId: a.evenementId,
-              chargerProgramme: widget.chargerProgramme,
-            ),
-        ] else ...[
-          if (!widget.charge)
-            const EtatChargement(lignes: 2)
-          else if (!dejaInscrit && gardeIosPaiementsActive && a.tarifFcfa > 0)
-            const RappelAccesCompteIos()
-          else if (!dejaInscrit)
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: FilledButton.icon(
-                onPressed: widget.occupe ? null : widget.onSinscrire,
-                style: FilledButton.styleFrom(
-                  backgroundColor: PaletteNouvelle.or,
-                  foregroundColor: Colors.white,
-                ),
-                icon: const Icon(LucideIcons.arrowRight, size: 18),
-                label: Text(tr('S’inscrire')),
+          ...infos,
+          const SizedBox(height: 16),
+          _onglets(context),
+          const SizedBox(height: 16),
+          if (_ongletProgramme) ...[
+            if (_programmeOuvert)
+              ProgrammeCampLecture(
+                evenementId: a.evenementId,
+                chargerProgramme: widget.chargerProgramme,
               ),
-            )
-          else if (badgeVisible) ...[
-            _TitreSection(tr('Mon badge')),
-            const SizedBox(height: 12),
-            BadgeCamp(inscription: inscrite, membre: widget.membre),
           ] else ...[
-            Card(
-              color: CouleursTheme.carte(context),
-              margin: EdgeInsets.zero,
-              child: ListTile(
-                title: Text(tr('Inscription notée.')),
-                subtitle: Text(
-                  tr(gardeIosPaiementsActive
-                      ? texteAccesCompteIos
-                      : 'Badge disponible après la validation complète du paiement.'),
-                ),
-              ),
-            ),
-            if (_planCharge && _plan == null && !gardeIosPaiementsActive) ...[
+            colonne(principal),
+            if (secondaires.isNotEmpty) ...[
               const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                // Lot 7, diagnostic 10 déc. 2026 : libellé long
-                // gardé, deux lignes avec ellipsis à 320 px.
-                child: FilledButton(
-                  onPressed: widget.occupe
-                      ? null
-                      : () => widget.onPayerVersement?.call(inscrite),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: PaletteNouvelle.or,
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size.fromHeight(52),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(LucideIcons.wallet, size: 18),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          versementEnAttente
-                              ? 'Payer le versement n°${inscrite.versementEnAttenteNumero} : ${fcfa(inscrite.versementEnAttenteMontant)}'
-                              : tr('Payer le versement suivant'),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    ],
-                  ),
+              colonne(secondaires),
+            ],
+          ],
+        ] else ...[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(width: 320, child: affiche),
+              const SizedBox(width: 20),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ...infos,
+                    const SizedBox(height: 16),
+                    _onglets(context),
+                  ],
                 ),
               ),
             ],
-          ],
-          if (dejaInscrit && _plan != null) ...[
-            const SizedBox(height: 20),
-            _sectionPlan(context),
-          ],
-          if (a.evenementId.isNotEmpty &&
-              a.tarifFcfa > 0 &&
-              !gardeIosPaiementsActive) ...[
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: OutlinedButton.icon(
-                onPressed: widget.occupe ? null : widget.onOffrir,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: CouleursTheme.encre(context),
-                  side: BorderSide(color: CouleursTheme.ligne(context)),
-                ),
-                icon: const Icon(LucideIcons.gift, size: 18),
-                label: Text(tr('Offrir ce camp')),
+          ),
+          const SizedBox(height: 16),
+          if (_ongletProgramme) ...[
+            if (_programmeOuvert)
+              ProgrammeCampLecture(
+                evenementId: a.evenementId,
+                chargerProgramme: widget.chargerProgramme,
               ),
+          ] else if (secondaires.isEmpty)
+            colonne(principal)
+          else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: colonne(principal)),
+                const SizedBox(width: 16),
+                Expanded(child: colonne(secondaires)),
+              ],
             ),
-          ],
-          if (widget.estAdmin && widget.onGererProgramme != null) ...[
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: OutlinedButton.icon(
-                onPressed: () => widget.onGererProgramme!(a),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: CouleursTheme.encre(context),
-                  side: BorderSide(color: CouleursTheme.ligne(context)),
-                ),
-                icon: const Icon(LucideIcons.calendarCog, size: 18),
-                label: Text(tr('Gérer le programme')),
-              ),
-            ),
-          ],
         ],
       ],
     );

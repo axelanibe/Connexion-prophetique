@@ -1324,8 +1324,8 @@ const Map<String, String> _en = {
   'Continuer par e-mail': 'Continue by e-mail',
   'Découvrir en visiteur': 'Discover as a visitor',
   'Bon retour': 'Welcome back',
-  'Bible, prière et vie de la communauté, au même endroit.':
-      'Bible, prayer and community life, in one place.',
+  'Bible, prière et vie de la structure, au même endroit.':
+      'Bible, prayer and the life of the structure, in one place.',
   'Sans engagement. Bible, Média Chrétien, camps et prière ouverts, sans matricule.':
       'No commitment. Bible, Christian Media, camps and prayer open, no member number.',
   'Quelques informations. Le Bureau valide, votre matricule et votre carte suivent.':
@@ -1353,8 +1353,8 @@ const Map<String, String> _en = {
   'Conditions': 'Terms',
   'En créant un compte, vous acceptez les conditions de CONNEXION PROPHÉTIQUE. Le compte visiteur reste sans engagement.':
       'By creating an account, you accept the terms of CONNEXION PROPHÉTIQUE. The visitor account stays commitment free.',
-  'Google partage seulement votre nom et votre e-mail. Vos données servent à votre compte, votre carte et la vie de la communauté. Elles ne sont pas vendues.':
-      'Google shares only your name and e-mail. Your data serves your account, your card and community life. It is never sold.',
+  'Google partage seulement votre nom et votre e-mail. Vos données servent à votre compte, votre carte et la vie de la structure. Elles ne sont pas vendues.':
+      'Google shares only your name and e-mail. Your data serves your account, your card and the life of the structure. It is never sold.',
   'Déjà membre ? Se connecter': 'Already a member? Sign in',
   'Pas encore de compte ? Devenir membre': 'No account yet? Become a member',
   'Politique de confidentialité publiée.': 'Privacy policy published.',

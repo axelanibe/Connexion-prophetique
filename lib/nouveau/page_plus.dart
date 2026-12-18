@@ -11,7 +11,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../app_models.dart' show Member;
 import '../i18n.dart';
-import 'avatar_membre.dart';
 import 'destinations.dart';
 import 'icone_media.dart';
 import 'palette.dart';
@@ -36,6 +35,8 @@ class _SectionPlus {
 
 final _sectionsMembre = [
   _SectionPlus('Mon compte', [
+    _EntreePlus('Mon profil', LucideIcons.users, DestinationNouvelle.profil,
+        sousTitre: 'Informations et photo'),
     _EntreePlus('Ma carte', LucideIcons.idCard, DestinationNouvelle.carte,
         sousTitre: 'Carte numérique et QR'),
     _EntreePlus('Cotisations', LucideIcons.circleDollarSign,
@@ -58,8 +59,8 @@ final _sectionsMembre = [
         sousTitre: 'Résultats scolaires'),
   ]),
   _SectionPlus('Vie spirituelle', [
-    _EntreePlus(
-        'Média Chrétien', LucideIcons.radio, DestinationNouvelle.mediaChretien,
+    _EntreePlus('Média Chrétien', Icons.podcasts_rounded,
+        DestinationNouvelle.mediaChretien,
         sousTitre: 'Parole Vivante, enseignements et directs',
         iconeMedia: true),
     _EntreePlus(
@@ -81,9 +82,11 @@ final _sectionsMembre = [
         sousTitre: 'Méditation du jour'),
   ]),
   _SectionPlus('Structure', [
-    _EntreePlus('Notre structure', LucideIcons.church, DestinationNouvelle.structure,
+    _EntreePlus(
+        'Notre structure', LucideIcons.church, DestinationNouvelle.structure,
         sousTitre: 'Former pour mieux servir'),
-    _EntreePlus('Le Bureau', LucideIcons.briefcase, DestinationNouvelle.bureau,
+    _EntreePlus(
+        'Le Bureau', Icons.work_outline_rounded, DestinationNouvelle.bureau,
         sousTitre: 'Bureau de la structure'),
     _EntreePlus('Nos établissements', Icons.apartment_outlined,
         DestinationNouvelle.etablissements,
@@ -93,11 +96,11 @@ final _sectionsMembre = [
     _EntreePlus(
         'Librairie', LucideIcons.shoppingBag, DestinationNouvelle.librairie,
         sousTitre: 'Livres de prière & ouvrages'),
-    _EntreePlus(
-        'Mes fonctions', LucideIcons.briefcase, DestinationNouvelle.fonctions,
+    _EntreePlus('Mes fonctions', Icons.work_outline_rounded,
+        DestinationNouvelle.fonctions,
         sousTitre: 'Responsabilités et affectations actives'),
-    _EntreePlus(
-        'Scan accueil', LucideIcons.scanLine, DestinationNouvelle.scanAccueil,
+    _EntreePlus('Scan accueil', Icons.qr_code_scanner_rounded,
+        DestinationNouvelle.scanAccueil,
         sousTitre: 'Présences, scan'),
     _EntreePlus(
         'Opportunité', Icons.lightbulb_outline, DestinationNouvelle.opportunite,
@@ -108,9 +111,9 @@ final _sectionsMembre = [
         'Nouveautés', LucideIcons.sparkles, DestinationNouvelle.nouveautes,
         sousTitre: 'Refonte smart et fonctions ajoutées'),
     _EntreePlus(
-        'Hors ligne', LucideIcons.wifiOff, DestinationNouvelle.horsLigne,
+        'Hors ligne', Icons.wifi_off_rounded, DestinationNouvelle.horsLigne,
         sousTitre: 'Bible, prière, carte et camp sans réseau'),
-    _EntreePlus('Accessibilité', LucideIcons.accessibility,
+    _EntreePlus('Accessibilité', Icons.accessibility_new_rounded,
         DestinationNouvelle.accessibilite,
         sousTitre: 'Gros textes, contraste, grandes touches'),
     _EntreePlus('Démarche administrative', LucideIcons.fileText,
@@ -129,9 +132,6 @@ final _sectionsMembre = [
 
 final _sectionsAdmin = [
   _SectionPlus('Administration', [
-    _EntreePlus('Tableau de bord', LucideIcons.layoutDashboard,
-        DestinationNouvelle.espaceStructure,
-        sousTitre: 'Actions requises et chiffres du moment'),
     _EntreePlus(
         'Statistiques', LucideIcons.barChart3, DestinationNouvelle.statistiques,
         sousTitre: 'Membres, présences, cotisations par période'),
@@ -141,22 +141,17 @@ final _sectionsAdmin = [
     _EntreePlus('Nos établissements', Icons.apartment_outlined,
         DestinationNouvelle.etablissements,
         sousTitre: 'Cellules et établissements'),
-    _EntreePlus(
-        'Scan accueil', LucideIcons.scanLine, DestinationNouvelle.scanAccueil,
-        sousTitre: 'Présences, scan des cartes'),
-    _EntreePlus('Camps', LucideIcons.tent, DestinationNouvelle.camps,
-        sousTitre: 'Inscriptions, programme, badges'),
     _EntreePlus('Élections', LucideIcons.vote, DestinationNouvelle.elections,
         sousTitre: 'Élections de la structure'),
-    _EntreePlus(
-        'Mes fonctions', LucideIcons.briefcase, DestinationNouvelle.fonctions,
+    _EntreePlus('Mes fonctions', Icons.work_outline_rounded,
+        DestinationNouvelle.fonctions,
         sousTitre: 'Responsabilités et affectations actives'),
   ]),
   _SectionPlus('Aide et réglages', [
     _EntreePlus(
         'Nouveautés', LucideIcons.sparkles, DestinationNouvelle.nouveautes,
         sousTitre: 'Refonte smart et fonctions ajoutées'),
-    _EntreePlus('Accessibilité', LucideIcons.accessibility,
+    _EntreePlus('Accessibilité', Icons.accessibility_new_rounded,
         DestinationNouvelle.accessibilite,
         sousTitre: 'Gros textes, contraste, grandes touches'),
     _EntreePlus(
@@ -259,48 +254,6 @@ class PagePlus extends StatelessWidget {
               ),
           ]),
         ),
-        if (membre != null) ...[
-          const SizedBox(height: 14),
-          Cascade(
-            rang: rang++,
-            child: CarteSmart(
-              onTap: () => onNaviguer(DestinationNouvelle.profil),
-              padding: const EdgeInsets.all(12),
-              child: Row(children: [
-                AvatarMembre(membre, radius: 26),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        membre!.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: CouleursTheme.encre(context),
-                        ),
-                      ),
-                      Text(
-                        '${tr('Voir mon profil')} · ${membre!.matricule}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: CouleursTheme.doux(context),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(LucideIcons.chevronRight,
-                    color: CouleursTheme.doux(context)),
-              ]),
-            ),
-          ),
-        ],
         if (estAdmin && onBasculeEspace != null) ...[
           const SizedBox(height: 14),
           Cascade(
@@ -308,32 +261,6 @@ class PagePlus extends StatelessWidget {
             child: _PorteEspace(
               modeAdmin: modeAdmin,
               onTap: () => onBasculeEspace!(!modeAdmin),
-            ),
-          ),
-        ],
-        if (onAssistant != null) ...[
-          const SizedBox(height: 14),
-          Cascade(
-            rang: rang++,
-            child: CarteSmart(
-              onTap: onAssistant,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Row(children: [
-                const IconeDouce(LucideIcons.sparkles),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    tr('Assistant CP'),
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: CouleursTheme.encre(context),
-                    ),
-                  ),
-                ),
-                Icon(LucideIcons.chevronRight,
-                    color: CouleursTheme.doux(context)),
-              ]),
             ),
           ),
         ],

@@ -82,7 +82,8 @@ void main() {
         reason: label,
       );
     }
-    expect(find.text('Assistant'), findsOneWidget);
+    expect(find.byTooltip('Assistant'), findsOneWidget);
+    expect(find.byIcon(Icons.grid_view_rounded), findsOneWidget);
     expect(find.byKey(const ValueKey('badgeMessagerie')), findsOneWidget);
     expect(find.byKey(const ValueKey('badgeNotifications')), findsOneWidget);
     expect(find.byType(FloatingActionButton), findsNothing);
@@ -264,7 +265,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Menu'), findsOneWidget);
-    expect(find.text('Test Membre'), findsOneWidget);
+    expect(find.text('Mon profil'), findsOneWidget);
     await expectLater(
       find.byType(PagePlus),
       matchesGoldenFile('goldens/refonte_smart_finale_plus_390.png'),
@@ -322,7 +323,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(theme: buildTheme(), home: _coquille()));
     await tester.pumpAndSettle();
     final pilule = tester.getRect(find.byKey(const ValueKey('piluleVerre')));
-    expect(pilule.width, lessThanOrEqualTo(640));
+    expect(pilule.width, lessThanOrEqualTo(720));
     expect((pilule.center.dx - 720).abs(), lessThan(2));
     await expectLater(
       find.byType(NouvelleCoquille),
