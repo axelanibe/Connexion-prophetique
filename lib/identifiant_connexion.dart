@@ -117,6 +117,36 @@ String messageErreurHumaineAuth(String message) {
   return m;
 }
 
+/// Salutation de l'écran de connexion selon l'heure locale,
+/// 18 déc. 2026 : Bonjour le matin, Bon après-midi, Bonsoir
+/// le soir, Bonne nuit la nuit. Remplace le Bon retour figé.
+/// Fonction pure, la traduction passe par tr() à l'écran.
+String salutationConnexion(DateTime maintenant) {
+  final h = maintenant.hour;
+  if (h >= 5 && h < 12) return 'Bonjour';
+  if (h >= 12 && h < 18) return 'Bon après-midi';
+  if (h >= 18 && h < 23) return 'Bonsoir';
+  return 'Bonne nuit';
+}
+
+/// Mots valorisants sous la salutation, 18 déc. 2026 : douze
+/// phrases courtes en rotation douce, un toucher avance. La
+/// devise Former pour mieux servir reste dans l'en-tête.
+const List<String> kPhrasesValorisantesConnexion = [
+  'Tu es un don de Dieu.',
+  'Tu es aimé de Dieu.',
+  'Ta vie a du prix pour Dieu.',
+  'Dieu prend soin de toi.',
+  'Tu comptes beaucoup pour Dieu.',
+  'Dieu marche avec toi.',
+  'Dieu te voit et te connaît.',
+  'Dieu est avec toi.',
+  'Ton histoire compte pour Dieu.',
+  'Dieu bénit tes pas.',
+  'Tu es une bénédiction.',
+  'Dieu renouvelle tes forces.',
+];
+
 /// Pays de la carte SIM, Android téléphone seulement, null
 /// partout ailleurs ou sans SIM, sans jamais lever d'erreur.
 Future<String?> paysSimAppareil() async {
@@ -368,30 +398,36 @@ class _ChampIdentifiantConnexionState extends State<ChampIdentifiantConnexion> {
       decoration: widget.decoration(label).copyWith(
             prefixIcon: enEmail
                 ? const Icon(Icons.alternate_email_rounded)
-                : InkWell(
-                    onTap: () async {
-                      final choisi = await choisirIndicatif(
-                          context, widget.codes, widget.indicatifIndex);
-                      if (choisi != null) widget.onIndicatifChanged(choisi);
-                    },
-                    borderRadius: BorderRadius.circular(14),
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: 14, right: 6),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Text(widget.codes[widget.indicatifIndex].$1,
-                            style:
-                                const TextStyle(fontWeight: FontWeight.w800)),
-                        const Icon(Icons.keyboard_arrow_down_rounded, size: 19),
-                        const SizedBox(width: 4),
-                        Container(
-                            width: 1,
-                            height: 24,
-                            color: const Color(0xFFCCD0D5)),
-                      ]),
+                : Semantics(
+                    button: true,
+                    label:
+                        '${tr('Indicatif')} ${widget.codes[widget.indicatifIndex].$1}',
+                    child: InkWell(
+                      onTap: () async {
+                        final choisi = await choisirIndicatif(
+                            context, widget.codes, widget.indicatifIndex);
+                        if (choisi != null) widget.onIndicatifChanged(choisi);
+                      },
+                      borderRadius: BorderRadius.circular(14),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Text(widget.codes[widget.indicatifIndex].$1,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w800)),
+                          const Icon(Icons.keyboard_arrow_down_rounded,
+                              size: 19),
+                          const SizedBox(width: 4),
+                          Container(
+                              width: 1,
+                              height: 24,
+                              color: const Color(0xFFCCD0D5)),
+                        ]),
+                      ),
                     ),
                   ),
             prefixIconConstraints:
-                const BoxConstraints(minWidth: 0, minHeight: 0),
+                const BoxConstraints(minWidth: 44, minHeight: 44),
           ),
     );
   }

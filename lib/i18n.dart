@@ -26,6 +26,59 @@ String tr(String frText) {
 }
 
 const Map<String, String> _en = {
+  // Accueil désengorgé, 18 déc. 2026.
+  'Bonjour': 'Good morning',
+  'Bon après-midi': 'Good afternoon',
+  'Bonsoir': 'Good evening',
+  'Bonne nuit': 'Good night',
+  'Mot du moment, toucher pour le suivant':
+      'Word of the moment, tap for the next one',
+  'Tu es un don de Dieu': 'You are a gift from God',
+  'Tu es aimé de Dieu': 'You are loved by God',
+  'Dieu a un plan pour ta vie': 'God has a plan for your life',
+  'Tu as du prix aux yeux de Dieu': 'You are precious in God’s eyes',
+  'Dieu marche avec toi': 'God walks with you',
+  'Tu n’es jamais seul, Dieu est là': 'You are never alone, God is here',
+  'Ta vie a un sens': 'Your life has meaning',
+  'Dieu te relève chaque jour': 'God lifts you up every day',
+  'Tu es une bénédiction pour les autres': 'You are a blessing to others',
+  'La grâce de Dieu t’accompagne': 'God’s grace is with you',
+  'Dieu entend ta prière': 'God hears your prayer',
+  'Avance avec confiance, Dieu te guide':
+      'Move forward with confidence, God guides you',
+  'Partager sur WhatsApp': 'Share on WhatsApp',
+  'WhatsApp indisponible sur cet appareil.':
+      'WhatsApp is not available on this device.',
+  // Connexion, mots valorisants, 18 déc. 2026.
+  // Salutations horaires déjà traduites ci-dessus.
+  'Tu es un don de Dieu.': 'You are a gift from God.',
+  'Tu es aimé de Dieu.': 'You are loved by God.',
+  'Ta vie a du prix pour Dieu.': 'Your life is precious to God.',
+  'Dieu prend soin de toi.': 'God takes care of you.',
+  'Tu comptes beaucoup pour Dieu.': 'You matter greatly to God.',
+  'Dieu marche avec toi.': 'God walks with you.',
+  'Dieu te voit et te connaît.': 'God sees you and knows you.',
+  'Dieu est avec toi.': 'God is with you.',
+  'Ton histoire compte pour Dieu.': 'Your story matters to God.',
+  'Dieu bénit tes pas.': 'God blesses your steps.',
+  'Tu es une bénédiction.': 'You are a blessing.',
+  'Dieu renouvelle tes forces.': 'God renews your strength.',
+  'Toucher pour un autre mot': 'Tap for another word',
+  // Désengorgement Plus et Connexion, 18 déc. 2026.
+  'Contenus': 'Content',
+  'Démarche': 'Request',
+  'Accessibilité et réglages du compte': 'Accessibility and account settings',
+  'Prière et témoignages': 'Prayer and testimonies',
+  'Membres et cellules': 'Members and cells',
+  'Témoignages validés': 'Approved testimonies',
+  'Témoignages approuvés par le Bureau': 'Testimonies approved by the Board',
+  'Découvrir des membres': 'Discover members',
+  'Membres de la structure': 'Members of the organisation',
+  'Cellules et établissements': 'Cells and branches',
+  'Nos cellules, nos établissements': 'Our cells, our branches',
+  'Prier ensemble': 'Pray together',
+  'Prière, membres, cellules et accompagnement':
+      'Prayer, members, cells and support',
   // Refonte smart finale, 17 déc. 2026.
   'Accessibilité': 'Accessibility',
   'Espace admin': 'Admin space',

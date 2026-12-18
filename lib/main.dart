@@ -3121,8 +3121,12 @@ class _PresentationApresInscriptionPageState
 
 // Navigation par largeur, 17 nov. 2026, corrigé : sur écran
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key, this.initialRegister = true});
+  const ProfilePage({super.key, this.initialRegister = true, this.maintenant});
   final bool initialRegister;
+
+  /// Heure locale de la salutation, null en usage réel.
+  /// Les tests la fixent pour des captures stables.
+  final DateTime? maintenant;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -3190,6 +3194,40 @@ class _ProfilePageState extends State<ProfilePage> {
     // le mode (inscription ou connexion) ; les appels existants
     // sans paramètre ouvrent la connexion.
     _register = widget.initialRegister;
+    // Première phrase du jour, rotation ensuite.
+    _indexPhrase = (_maintenant.day + _maintenant.month) %
+        kPhrasesValorisantesConnexion.length;
+  }
+
+  DateTime get _maintenant => widget.maintenant ?? DateTime.now();
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Rotation douce seulement sans mouvement réduit.
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _minuteurPhrase?.cancel();
+      _minuteurPhrase = null;
+    } else {
+      _minuteurPhrase ??=
+          Timer.periodic(const Duration(seconds: 6), (_) => _avancerPhrase());
+    }
+  }
+
+  void _avancerPhrase() {
+    if (!mounted) return;
+    setState(() => _indexPhrase =
+        (_indexPhrase + 1) % kPhrasesValorisantesConnexion.length);
+  }
+
+  void _toucherPhrase() {
+    _avancerPhrase();
+    // Le toucher relance le délai, jamais de saut double.
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      _minuteurPhrase?.cancel();
+      _minuteurPhrase =
+          Timer.periodic(const Duration(seconds: 6), (_) => _avancerPhrase());
+    }
   }
 
   // Inscription et connexion serveur, comme sur la version web :
@@ -3218,6 +3256,9 @@ class _ProfilePageState extends State<ProfilePage> {
   // l'indicatif revient. Échec Google : l'erreur montre
   // Réessayer et Continuer par e-mail, sans mot technique.
   bool _erreurGoogle = false;
+  // Mot valorisant sous la salutation, rotation douce.
+  int _indexPhrase = 0;
+  Timer? _minuteurPhrase;
   final _focusIdentifiant = FocusNode();
   ModeIdentifiant _modeIdentifiant = ModeIdentifiant.neutre;
   String? _fonctionChoisie;
@@ -3242,6 +3283,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   void dispose() {
+    _minuteurPhrase?.cancel();
     _name.dispose();
     _focusIdentifiant.dispose();
     _identifiant.dispose();
@@ -3914,6 +3956,59 @@ class _ProfilePageState extends State<ProfilePage> {
     return annulee == true;
   }
 
+  /// Mot valorisant sous la salutation, 18 déc. 2026 :
+  /// pastille bleu pâle, cible 44, toucher avance, fondu
+  /// doux sauf mouvement réduit, changement net alors.
+  Widget _phraseValorisante(BuildContext context) {
+    final reduit = MediaQuery.disableAnimationsOf(context);
+    final phrase = tr(kPhrasesValorisantesConnexion[_indexPhrase]);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Semantics(
+        button: true,
+        label: phrase,
+        hint: tr('Toucher pour un autre mot'),
+        child: IntrinsicWidth(
+          child: InkWell(
+            key: const ValueKey('phraseValorisante'),
+            onTap: _toucherPhrase,
+            borderRadius: BorderRadius.circular(22),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 44),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: CouleursTheme.pastille(context),
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: AnimatedSwitcher(
+                duration:
+                    reduit ? Duration.zero : const Duration(milliseconds: 450),
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                            begin: const Offset(0, 0.18), end: Offset.zero)
+                        .animate(animation),
+                    child: child,
+                  ),
+                ),
+                child: Text(
+                  phrase,
+                  key: ValueKey('phrase-$_indexPhrase-$currentLang'),
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: CouleursTheme.accentTexte(context),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Champ unique d'identification, lot C comptes, 12 déc.
   /// 2026 : indicatif +225 d'abord, +1 en choix dans la
   /// feuille, lettre tapée bascule en e-mail et masque
@@ -3998,16 +4093,16 @@ class _ProfilePageState extends State<ProfilePage> {
     // ou par e-mail, visiteur ou membre, confidentialité
     // courte en bas. Bleu nuit, blanc pur et or, 60-30-10.
     return basic(tr('Bienvenue'), [
-      Text(
-          _register
-              ? (_parcours == 'decouvrir'
-                  ? tr('Découvrir en visiteur')
-                  : tr('Devenir membre'))
-              : tr('Bon retour'),
-          style: Theme.of(context)
-              .textTheme
-              .titleLarge
-              ?.copyWith(color: CouleursTheme.encre(context))),
+      // Salutation selon l'heure locale, 18 déc. 2026,
+      // jamais de Bon retour figé, aucun titre doublon
+      // avec les pastilles visiteur et membre.
+      Text(tr(salutationConnexion(_maintenant)),
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              fontSize: 27,
+              fontWeight: FontWeight.w800,
+              color: CouleursTheme.encre(context))),
+      const SizedBox(height: Cp.s1),
+      _phraseValorisante(context),
       const SizedBox(height: Cp.s1),
       Text(
           _register
@@ -4021,12 +4116,12 @@ class _ProfilePageState extends State<ProfilePage> {
               .textTheme
               .bodyMedium
               ?.copyWith(color: CouleursTheme.encreSecondaire(context))),
-      const SizedBox(height: Cp.s3),
+      const SizedBox(height: Cp.s2),
       BoutonConnexionGoogle(
         enCours: _googleEnCours,
         onPressed: _googleEnCours ? null : _seConnecterGoogle,
       ),
-      const SizedBox(height: Cp.s2),
+      const SizedBox(height: Cp.s1),
       Row(children: [
         const Expanded(child: Divider()),
         Padding(
@@ -4039,8 +4134,12 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
         const Expanded(child: Divider()),
       ]),
-      const SizedBox(height: Cp.s2),
+      const SizedBox(height: Cp.s1),
       SegmentedButton<bool>(
+        style: SegmentedButton.styleFrom(
+          minimumSize: const Size(0, 48),
+          tapTargetSize: MaterialTapTargetSize.padded,
+        ),
         segments: [
           ButtonSegment(
               value: true,
@@ -4067,6 +4166,7 @@ class _ProfilePageState extends State<ProfilePage> {
           runSpacing: 8,
           children: [
             ChoiceChip(
+              materialTapTargetSize: MaterialTapTargetSize.padded,
               label: Text(tr('Découvrir en visiteur')),
               selected: _parcours == 'decouvrir',
               onSelected: (_) => setState(() {
@@ -4075,6 +4175,7 @@ class _ProfilePageState extends State<ProfilePage> {
               }),
             ),
             ChoiceChip(
+              materialTapTargetSize: MaterialTapTargetSize.padded,
               label: Text(tr('Devenir membre')),
               selected: _parcours == 'membre',
               onSelected: (_) => setState(() {
@@ -4085,7 +4186,7 @@ class _ProfilePageState extends State<ProfilePage> {
           ],
         ),
       ],
-      const SizedBox(height: Cp.s3),
+      const SizedBox(height: Cp.s2),
       if (_register) ...[
         // Inscription allégée, lot C comptes, 12 déc. 2026 :
         // nom, identification, pays, mot de passe. Groupe
@@ -4240,6 +4341,9 @@ class _ProfilePageState extends State<ProfilePage> {
         Align(
           alignment: Alignment.centerRight,
           child: TextButton(
+            style: TextButton.styleFrom(
+                minimumSize: const Size(44, 44),
+                tapTargetSize: MaterialTapTargetSize.padded),
             onPressed: () {
               final emailC = TextEditingController(
                   text: _modeIdentifiant == ModeIdentifiant.email
@@ -4529,7 +4633,7 @@ class _ProfilePageState extends State<ProfilePage> {
           ]),
         ),
       ],
-      const SizedBox(height: Cp.s3),
+      const SizedBox(height: Cp.s2),
       SizedBox(
         height: 56,
         child: FilledButton(
@@ -4562,24 +4666,26 @@ class _ProfilePageState extends State<ProfilePage> {
           TextButton(
             style: TextButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 6),
-                minimumSize: const Size(0, 44)),
+                minimumSize: const Size(44, 44),
+                tapTargetSize: MaterialTapTargetSize.padded),
             onPressed: () => _panneauTexte(
               tr('Conditions'),
               tr('En créant un compte, vous acceptez les conditions de CONNEXION PROPHÉTIQUE. Le compte visiteur reste sans engagement.'),
             ),
-            child: Text(tr('Conditions')),
+            child: Text(tr('Conditions'), maxLines: 1, softWrap: false),
           ),
           Text('·',
               style: TextStyle(color: CouleursTheme.encreSecondaire(context))),
           TextButton(
             style: TextButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 6),
-                minimumSize: const Size(0, 44)),
+                minimumSize: const Size(44, 44),
+                tapTargetSize: MaterialTapTargetSize.padded),
             onPressed: () => _panneauTexte(
               tr('Confidentialité'),
               tr('Google partage seulement votre nom et votre e-mail. Vos données servent à votre compte, votre carte et la vie de la structure. Elles ne sont pas vendues.'),
             ),
-            child: Text(tr('Confidentialité')),
+            child: Text(tr('Confidentialité'), maxLines: 1, softWrap: false),
           ),
         ],
       ),
