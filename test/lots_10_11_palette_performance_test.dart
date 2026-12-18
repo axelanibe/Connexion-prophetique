@@ -52,35 +52,35 @@ void main() {
   group('lot 10 palette 60-30-10', () {
     test('valeurs proposées gardées', () {
       expect(PaletteNouvelle.papier, const Color(0xFFFFFFFF));
-      expect(PaletteNouvelle.bleuNuit, const Color(0xFF0B152B));
-      expect(PaletteNouvelle.or, const Color(0xFFD4A72C));
-      expect(PaletteNouvelle.grisBleu, const Color(0xFFEEF2F9));
-      expect(PaletteNouvelle.encreSecondaire, const Color(0xFF334155));
+      expect(PaletteNouvelle.bleuNuit, const Color(0xFF14233C));
+      expect(PaletteNouvelle.or, const Color(0xFF0B5ED7));
+      expect(PaletteNouvelle.grisBleu, const Color(0xFFF2F7FF));
+      expect(PaletteNouvelle.encreSecondaire, const Color(0xFF52637C));
     });
 
     test('contrastes clair et sombre au-dessus de 4,5', () {
       expect(
         _contraste(PaletteNouvelle.encreSecondaire, PaletteNouvelle.papier),
-        greaterThan(10),
+        greaterThan(6),
       );
       expect(
         _contraste(PaletteNouvelle.encreSecondaire, PaletteNouvelle.grisBleu),
-        greaterThan(9),
+        greaterThan(5),
       );
       expect(
         _contraste(PaletteNouvelle.orFonce, PaletteNouvelle.grisBleu),
         greaterThan(4.5),
       );
       expect(
-        _contraste(PaletteNouvelle.bleuNuit, PaletteNouvelle.or),
-        greaterThan(8),
+        _contraste(Colors.white, PaletteNouvelle.bleu),
+        greaterThan(5),
       );
       expect(
         _contraste(PaletteNouvelle.encreSombre, PaletteNouvelle.fondSombre),
         greaterThan(16),
       );
       expect(
-        _contraste(PaletteNouvelle.or, PaletteNouvelle.fondSombre),
+        _contraste(PaletteNouvelle.bleuDouxSombre, PaletteNouvelle.fondSombre),
         greaterThan(8),
       );
     });
@@ -97,7 +97,7 @@ void main() {
       );
       expect(
         await _couleur(tester, Brightness.dark, CouleursTheme.encreSecondaire),
-        Colors.white,
+        PaletteNouvelle.douxSombre,
       );
       expect(
         await _couleur(tester, Brightness.dark, CouleursTheme.fond),

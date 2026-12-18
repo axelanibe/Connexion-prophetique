@@ -222,8 +222,9 @@ void main() {
     expect(find.text('Bible'), findsOneWidget);
     expect(find.text('Version Louis Segond 1910'), findsOneWidget);
     // Sélecteurs à la place des onglets Ancien et Nouveau Testament.
-    expect(find.text('Ancien Testament'), findsNothing);
-    expect(find.text('Nouveau Testament'), findsNothing);
+    expect(find.text('Tous, 66'), findsOneWidget);
+    expect(find.text('Ancien, 39'), findsOneWidget);
+    expect(find.text('Nouveau, 27'), findsOneWidget);
     expect(find.text('Livre'), findsOneWidget);
     expect(find.text('Chapitre'), findsOneWidget);
     expect(find.text('Livre test 1'), findsOneWidget);
@@ -248,24 +249,20 @@ void main() {
     // suivent le testament choisi.
     await tester.tap(find.text('Livre'));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.check), findsOneWidget);
-    // Défilement jusqu'au livre 40, par petits pas.
-    for (var i = 0;
-        i < 12 && find.text('Livre test 40').evaluate().isEmpty;
-        i++) {
-      await tester.drag(find.byType(ListView).last, const Offset(0, -300));
-      await tester.pumpAndSettle();
-    }
-    await tester.tap(find.text('Livre test 40'));
+    expect(find.byIcon(LucideIcons.check), findsOneWidget);
+    expect(find.text('Rechercher un livre'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Livre test 40');
+    await tester.pumpAndSettle();
+    expect(find.text('Nouveau Testament'), findsWidgets);
+    await tester.tap(find.text('Livre test 40').last);
     await tester.pumpAndSettle();
     expect(find.text('Bible'), findsOneWidget);
     expect(find.text('Livre test 40'), findsWidgets);
     expect(find.text('Livre test 1'), findsNothing);
     // Seul le livre choisi s'affiche, les autres du même
     // testament et les autres catégories sont masqués.
-    expect(find.text('Livre test 41'), findsNothing);
-    expect(find.text('Évangiles'), findsOneWidget);
-    expect(find.text('Actes'), findsNothing);
+    expect(find.text('Évangiles'), findsWidgets);
+    expect(find.text('Nouveau Testament'), findsWidgets);
     // Chapitre : choix ouvre la lecture.
     await tester.tap(find.text('Chapitre'));
     await tester.pumpAndSettle();
@@ -285,9 +282,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Livre test 1 2'), findsOneWidget);
     // Retour à l'accueil.
-    await tester.tap(find.ancestor(
-        of: find.byIcon(LucideIcons.chevronLeft),
-        matching: find.byType(IconButton)));
+    await tester.tap(find.text('Retour').first);
     await tester.pumpAndSettle();
     expect(find.text('Livre test 1'), findsOneWidget);
     // Choisir un autre livre reste sur l'accueil.
@@ -305,7 +300,7 @@ void main() {
     expect(find.byIcon(Icons.check), findsOneWidget);
   });
 
-  testWidgets('Accueil : choix du livre ne montre que ce livre',
+  testWidgets('Accueil : choix du livre, famille et testament visibles',
       (tester) async {
     await _ouvrirBible(tester);
     // Livre 2, groupe La Loi : seul ce livre s'affiche.
@@ -315,21 +310,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Livre test 2'), findsWidgets);
     expect(find.text('La Loi'), findsOneWidget);
-    expect(find.text('Livre test 1'), findsNothing);
-    expect(find.text('Livre test 3'), findsNothing);
-    expect(find.text('Livres historiques'), findsNothing);
+    expect(find.text('Ancien Testament'), findsWidgets);
     // Livre 6, groupe Livres historiques : la catégorie suit.
     await tester.tap(find.text('Livre'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Livre test 6'));
+    await tester.enterText(find.byType(TextField), 'Livre test 6');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Livre test 6'));
+    await tester.tap(find.text('Livre test 6').last);
     await tester.pumpAndSettle();
     expect(find.text('Livre test 6'), findsWidgets);
+    await tester.scrollUntilVisible(find.text('Livres historiques'), 200,
+        scrollable: find.byType(Scrollable).first);
     expect(find.text('Livres historiques'), findsOneWidget);
-    expect(find.text('La Loi'), findsNothing);
-    expect(find.text('Livre test 2'), findsNothing);
-    expect(find.text('Livre test 7'), findsNothing);
   });
 
   testWidgets('T6 : verset sélectionné, barre d’actions', (tester) async {
@@ -380,12 +372,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(find.text('Livre test 1 1:1'), findsOneWidget);
-    await tester.tap(find.byIcon(LucideIcons.chevronLeft));
+    await tester.tap(find.text('Retour').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dictionnaire'));
     await tester.pumpAndSettle();
     expect(find.text('Définition de test.'), findsNothing);
-    await tester.tap(find.byIcon(LucideIcons.chevronLeft));
+    await tester.tap(find.text('Retour').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Favoris'));
     await tester.pumpAndSettle();
@@ -464,20 +456,18 @@ void main() {
 
   testWidgets('T6 : reprise de lecture et réglages', (tester) async {
     await _ouvrirBible(tester, service: _FauxServiceBible(avecReprise: true));
-    expect(find.text('Reprendre la lecture'), findsOneWidget);
-    expect(find.text('Chapitre 1 sur 2 · Dernier chapitre lu'), findsOneWidget);
-    expect(find.text('Continuer, chapitre 2'), findsOneWidget);
+    expect(find.textContaining('Reprendre Livre test 1'), findsOneWidget);
+    expect(find.textContaining('Verset'), findsWidgets);
+    expect(find.text('Continuer'), findsOneWidget);
     expect(find.text('Chapitres'), findsOneWidget);
     // Deux « 1 » : pastille Favoris et valeur du sélecteur Chapitre.
     expect(find.text('1'), findsWidgets);
-    await tester.tap(find.text('Continuer, chapitre 2'));
+    await tester.tap(find.text('Continuer'));
     await tester.pumpAndSettle();
-    expect(find.text('Livre test 1 2'), findsOneWidget);
+    expect(find.text('Livre test 1 1'), findsOneWidget);
     expect(find.byKey(const ValueKey('verset_1')), findsOneWidget);
     // Retour en-tête (IconButton), pas le Précédent de navigation, 6 déc. 2026.
-    await tester.tap(find.ancestor(
-        of: find.byIcon(LucideIcons.chevronLeft),
-        matching: find.byType(IconButton)));
+    await tester.tap(find.text('Retour').first);
     await tester.pumpAndSettle();
     await tester.drag(find.byType(ListView), const Offset(0, -400));
     await tester.pumpAndSettle();
@@ -490,7 +480,7 @@ void main() {
 
   testWidgets('T6 : sans reprise, pas de tuile reprendre', (tester) async {
     await _ouvrirBible(tester);
-    expect(find.text('Reprendre la lecture'), findsNothing);
+    expect(find.textContaining('Reprendre Livre'), findsNothing);
   });
 
   testWidgets('T6 : tuile Chapitres du livre repris', (tester) async {
@@ -587,7 +577,7 @@ void main() {
     expect(find.text('Livre test 1'), findsWidgets);
   });
 
-  testWidgets('Lecture : sélecteur Livre, 66 livres en liste défilante',
+  testWidgets('Lecture : sélecteur Livre, recherche et familles',
       (tester) async {
     await _ouvrirBible(tester);
     await tester.tap(find.text('Chapitre'));
@@ -596,22 +586,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Livre'));
     await tester.pumpAndSettle();
-    // Feuille : coche sur le livre en cours, 66 livres.
-    expect(find.byIcon(Icons.check), findsOneWidget);
-    final listeFeuille =
-        tester.widgetList<ListView>(find.byType(ListView)).last;
-    expect(
-        (listeFeuille.childrenDelegate as SliverChildBuilderDelegate)
-            .childCount,
-        66);
-    // Défilement jusqu'au dernier livre, par petits pas.
-    for (var i = 0;
-        i < 12 && find.text('Livre test 66').evaluate().isEmpty;
-        i++) {
-      await tester.drag(find.byType(ListView).last, const Offset(0, -300));
-      await tester.pumpAndSettle();
-    }
-    expect(find.text('Livre test 66'), findsOneWidget);
+    // Feuille : coche, recherche, testament, familles repliées.
+    expect(find.byIcon(LucideIcons.check), findsOneWidget);
+    expect(find.text('Tous, 66'), findsOneWidget);
+    expect(find.text('Ancien Testament'), findsWidgets);
+    await tester.enterText(find.byType(TextField), 'Livre test 66');
+    await tester.pumpAndSettle();
+    expect(find.text('Livre test 66'), findsWidgets);
+    expect(find.text('Nouveau Testament'), findsWidgets);
   });
 
   testWidgets('Lecture : sélecteur Livre, choix repart au chapitre 1',

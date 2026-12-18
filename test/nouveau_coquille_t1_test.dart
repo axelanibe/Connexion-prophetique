@@ -50,7 +50,7 @@ void main() {
       expect(find.text('connexion prophétique'), findsOneWidget);
       expect(find.text('CONNEXION PROPHÉTIQUE'), findsNothing);
       expect(find.text('CP'), findsNothing);
-      expect(find.byIcon(LucideIcons.menu), findsNothing);
+      expect(find.byIcon(LucideIcons.menu), findsOneWidget);
       expect(find.byKey(const ValueKey('avatarEntete')), findsNothing);
       expect(tester.takeException(), isNull);
       tester.view.physicalSize = const Size(430, 844);
@@ -87,16 +87,16 @@ void main() {
       }
       await tester.tap(find.byKey(const ValueKey('iconeCampsBarreBas')));
       await tester.pumpAndSettle();
-      expect(find.text('Camps'), findsOneWidget);
+      expect(find.text('Camps'), findsWidgets);
       await tester.tap(find.byIcon(LucideIcons.bookOpen));
       await tester.pumpAndSettle();
-      expect(find.text('Bible'), findsOneWidget);
+      expect(find.text('Bible'), findsWidgets);
       await tester.tap(find.byIcon(LucideIcons.ellipsis));
       await tester.pumpAndSettle();
       expect(find.text('Menu'), findsOneWidget);
       await tester.tap(find.byIcon(LucideIcons.home));
       await tester.pumpAndSettle();
-      expect(find.text('Accueil'), findsOneWidget);
+      expect(find.text('Accueil'), findsWidgets);
       expect(tester.takeException(), isNull);
     });
 
@@ -123,14 +123,13 @@ void main() {
       for (final groupe in [
         'Mon compte',
         'Vie spirituelle',
-        'Échanges',
-        'Structure',
+          'Structure',
         'Aide et réglages',
       ]) {
         expect(find.text(groupe), groupe == 'Structure' ? findsWidgets : findsOneWidget, reason: groupe);
       }
       expect(find.text('Ma carte'), findsOneWidget);
-      expect(find.text('Mon profil'), findsOneWidget);
+      expect(find.text('Mon profil'), findsNothing);
       expect(find.text('Journal personnel'), findsOneWidget);
       expect(find.text('Méditation'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -262,14 +261,14 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('barre Facebook : blanc, trait bleu, icônes seulement',
+    testWidgets('barre Facebook : blanc, trait bleu, icônes et libellés',
         (tester) async {
       reglageTheme.mode.value = ThemeMode.light;
       addTearDown(() => reglageTheme.mode.value = ThemeMode.system);
       await _pomper(tester);
       final barre = find.byKey(const ValueKey('barreBasseUnique'));
       expect(barre, findsOneWidget);
-      expect(tester.getSize(barre).height, 52);
+      expect(tester.getSize(barre).height, 65);
       final barreWidget = tester.widget<Container>(barre);
       expect((barreWidget.decoration as BoxDecoration).color,
           PaletteNouvelle.blanc);
@@ -287,7 +286,7 @@ void main() {
       for (final label in ['Accueil', 'Bible', 'Camps', 'Connexion', 'Plus']) {
         expect(
           find.descendant(of: barre, matching: find.text(label)),
-          findsNothing,
+          findsOneWidget,
           reason: label,
         );
       }

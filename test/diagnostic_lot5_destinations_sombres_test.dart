@@ -136,8 +136,8 @@ void main() {
     test('thème sombre central du lot 1 intact', () {
       final theme = buildThemeSombre();
       expect(theme.brightness, Brightness.dark);
-      expect(theme.colorScheme.primary, PaletteNouvelle.or);
-      expect(theme.colorScheme.onPrimary, PaletteNouvelle.bleuNuit);
+      expect(theme.colorScheme.primary, PaletteNouvelle.bleuDoux);
+      expect(theme.colorScheme.onPrimary, Colors.white);
       expect(theme.colorScheme.surface, PaletteNouvelle.fondSombre);
       expect(theme.colorScheme.onSurface, PaletteNouvelle.encreSombre);
     });

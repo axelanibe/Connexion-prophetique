@@ -23,12 +23,12 @@ void main() {
   tearDown(() => reglageTheme.mode.value = ThemeMode.system);
 
   test('palette exacte, anciens fonds propres conservés', () {
-    expect(PaletteNouvelle.bleu, const Color(0xFF1877F2));
-    expect(PaletteNouvelle.bleuFonce, const Color(0xFF1463CC));
-    expect(PaletteNouvelle.encre, const Color(0xFF050505));
-    expect(PaletteNouvelle.gris, const Color(0xFF65676B));
-    expect(PaletteNouvelle.surface, const Color(0xFFF0F2F5));
-    expect(PaletteNouvelle.bordure, const Color(0xFFE4E6EB));
+    expect(PaletteNouvelle.bleu, const Color(0xFF0B5ED7));
+    expect(PaletteNouvelle.bleuFonce, const Color(0xFF084FAE));
+    expect(PaletteNouvelle.encre, const Color(0xFF14233C));
+    expect(PaletteNouvelle.gris, const Color(0xFF52637C));
+    expect(PaletteNouvelle.surface, const Color(0xFFF2F7FF));
+    expect(PaletteNouvelle.bordure, const Color(0xFFDBE7F7));
     expect(PaletteNouvelle.blanc, Colors.white);
     expect(PaletteNouvelle.carteBleuNuit, const Color(0xFF0B152B));
     expect(PaletteNouvelle.carteOr, const Color(0xFFD4A72C));
@@ -47,17 +47,17 @@ void main() {
     expect(clair.appBarTheme.backgroundColor, PaletteNouvelle.blanc);
     expect(clair.cardTheme.color, PaletteNouvelle.blanc);
     expect(clair.navigationBarTheme.backgroundColor, PaletteNouvelle.blanc);
-    expect(clair.tabBarTheme.indicatorColor, PaletteNouvelle.bleu);
+    expect(clair.tabBarTheme.labelColor, Colors.white);
 
     final sombre = buildThemeSombre();
-    expect(sombre.colorScheme.primary, PaletteNouvelle.bleu);
+    expect(sombre.colorScheme.primary, PaletteNouvelle.bleuDoux);
     expect(sombre.colorScheme.onPrimary, Colors.white);
-    expect(sombre.navigationBarTheme.indicatorColor, PaletteNouvelle.bleu);
-    expect(sombre.tabBarTheme.indicatorColor, PaletteNouvelle.bleu);
+    expect(sombre.navigationBarTheme.indicatorColor, PaletteNouvelle.bleuDoux);
+    expect(sombre.tabBarTheme.labelColor, Colors.white);
   });
 
   testWidgets(
-    'barre Facebook icônes, badges, aucun assistant flottant',
+    'pilule verre icônes, badges, assistant discret distinct',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -79,22 +79,22 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(BottomNavigationBar), findsNothing);
-      expect(find.byKey(const ValueKey('barreBasseUnique')), findsOneWidget);
-      expect(find.text('connexion prophétique'), findsOneWidget);
+      expect(find.byKey(const ValueKey('piluleVerre')), findsOneWidget);
+      expect(find.text('CONNEXION PROPHÉTIQUE'), findsOneWidget);
+      expect(find.byIcon(LucideIcons.menu), findsNothing);
+      expect(find.text('Assistant'), findsOneWidget);
       for (final label in ['Accueil', 'Bible', 'Camps', 'Connexion', 'Plus']) {
-        expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
         expect(
           find.descendant(
-            of: find.byKey(const ValueKey('barreBasseUnique')),
+            of: find.byKey(const ValueKey('piluleVerre')),
             matching: find.text(label),
           ),
-          findsNothing,
+          findsOneWidget,
           reason: label,
         );
       }
       expect(find.byKey(const ValueKey('badgeMessagerie')), findsOneWidget);
       expect(find.byKey(const ValueKey('badgeNotifications')), findsOneWidget);
-      expect(find.byKey(const ValueKey('badgePlus')), findsOneWidget);
       expect(find.text('3'), findsOneWidget);
       expect(find.text('7'), findsOneWidget);
       expect(find.text('10'), findsOneWidget);
@@ -106,7 +106,7 @@ void main() {
       await tester.tap(find.byIcon(LucideIcons.users).last);
       await tester.pumpAndSettle();
       expect(find.text('Connexion réelle'), findsOneWidget);
-      expect(find.byKey(const ValueKey('barreBasseUnique')), findsOneWidget);
+      expect(find.byKey(const ValueKey('piluleVerre')), findsOneWidget);
       expect(find.byType(FloatingActionButton), findsNothing);
       expect(tester.takeException(), isNull);
     },

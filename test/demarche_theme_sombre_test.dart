@@ -77,7 +77,7 @@ void main() {
           expect(couleur, isNot(const Color(0xFF475569)));
         }
         final onglets = tester.widget<TabBar>(find.byType(TabBar));
-        expect(onglets.labelColor, PaletteNouvelle.bleuNuit);
+        expect(onglets.labelColor, Colors.white);
         expect(
           onglets.unselectedLabelColor,
           PaletteNouvelle.douxSombre,
@@ -133,10 +133,10 @@ void main() {
       const fondDoux = PaletteNouvelle.fondDouxSombre;
       expect(_contraste(PaletteNouvelle.encreSombre, carte), greaterThan(4.5));
       expect(_contraste(PaletteNouvelle.douxSombre, carte), greaterThan(4.5));
-      expect(_contraste(PaletteNouvelle.or, carte), greaterThan(4.5));
-      expect(_contraste(PaletteNouvelle.or, fondDoux), greaterThan(4.5));
+      expect(_contraste(PaletteNouvelle.bleuDouxSombre, carte), greaterThan(4.5));
+      expect(_contraste(PaletteNouvelle.bleuDouxSombre, fondDoux), greaterThan(4.5));
       expect(
-        _contraste(PaletteNouvelle.bleuNuit, PaletteNouvelle.or),
+        _contraste(Colors.white, PaletteNouvelle.bleu),
         greaterThan(4.5),
       );
       expect(

@@ -145,13 +145,13 @@ void main() {
 
   test('palette : défauts refonte smart, fonds propres gardés', () {
     final defauts = DesignConfig.defaults();
-    expect(defauts.encre, const Color(0xFF050505));
-    expect(defauts.bleu, const Color(0xFF1877F2));
-    expect(defauts.bleuFonce, const Color(0xFF1463CC));
-    expect(defauts.surface, const Color(0xFFF0F2F5));
-    expect(PaletteNouvelle.bleu, const Color(0xFF1877F2));
-    expect(PaletteNouvelle.gris, const Color(0xFF65676B));
-    expect(PaletteNouvelle.bordure, const Color(0xFFE4E6EB));
+    expect(defauts.encre, const Color(0xFF14233C));
+    expect(defauts.bleu, const Color(0xFF0B5ED7));
+    expect(defauts.bleuFonce, const Color(0xFF084FAE));
+    expect(defauts.surface, const Color(0xFFF2F7FF));
+    expect(PaletteNouvelle.bleu, const Color(0xFF0B5ED7));
+    expect(PaletteNouvelle.gris, const Color(0xFF52637C));
+    expect(PaletteNouvelle.bordure, const Color(0xFFDBE7F7));
     expect(PaletteNouvelle.papier, const Color(0xFFFFFFFF));
     // Carte membre et affiches, fonds propres inchangés.
     expect(PaletteNouvelle.carteBleuNuit, const Color(0xFF0B152B));
@@ -172,8 +172,8 @@ void main() {
     expect(migree.surface, PaletteNouvelle.surface);
     expect(DesignConfig.fromJson({'fond': '#F5F6FA'}).fond,
         PaletteNouvelle.surface);
-    expect(designConfigDefaults['fond'], '#F0F2F5');
-    expect(PaletteNouvelle.fondSombre, const Color(0xFF0A141F));
+    expect(designConfigDefaults['fond'], '#F2F7FF');
+    expect(PaletteNouvelle.fondSombre, const Color(0xFF071633));
   });
 
   test('icônes exactes : les chemins de la maquette, au trait près', () {
@@ -227,10 +227,11 @@ void main() {
       return tester.widget<SvgPicture>(find.byType(SvgPicture)).colorFilter;
     }
 
-    const bleu = ColorFilter.mode(Color(0xFF1877F2), BlendMode.srcIn);
+    const bleu = ColorFilter.mode(Color(0xFF0B5ED7), BlendMode.srcIn);
+    const bleuSombre = ColorFilter.mode(Color(0xFF7AB8FF), BlendMode.srcIn);
     expect(
       await filtre(const IconeLoupeHorloge(taille: 18), Brightness.dark),
-      bleu,
+      bleuSombre,
     );
     expect(
       await filtre(const IconeLoupeHorloge(taille: 18), Brightness.light),
@@ -293,7 +294,7 @@ void main() {
       }
       return tester.widgetList<Container>(find.byType(Container)).where((c) {
         final d = c.decoration;
-        return d is BoxDecoration && d.color == const Color(0xFF24384E);
+        return d is BoxDecoration && d.color == const Color(0xFF123A6B);
       }).length;
     }
 
@@ -310,7 +311,7 @@ void main() {
     // Scan accueil reste filtré pour un membre.
     expect(
       await nombrePastillesSombres(PagePlus(onNaviguer: (_) {})),
-      29,
+      27,
     );
   });
 
@@ -410,10 +411,10 @@ void main() {
   test('mode sombre : thème sombre complet, valeurs de la maquette', () {
     final sombre = buildThemeSombre();
     expect(sombre.brightness, Brightness.dark);
-    expect(sombre.scaffoldBackgroundColor, const Color(0xFF0A141F));
-    expect(sombre.cardTheme.color, const Color(0xFF122335));
-    expect(sombre.colorScheme.onSurface, const Color(0xFFEDF1F5));
-    expect(sombre.colorScheme.secondary, const Color(0xFF1877F2));
+    expect(sombre.scaffoldBackgroundColor, const Color(0xFF071633));
+    expect(sombre.cardTheme.color, const Color(0xFF0D2A52));
+    expect(sombre.colorScheme.onSurface, const Color(0xFFF2F7FF));
+    expect(sombre.colorScheme.secondary, const Color(0xFF2E8CFF));
   });
 
   test('mode sombre : réglage persisté, système par défaut', () {
@@ -451,7 +452,7 @@ void main() {
     expect(find.text('PSAUME 119, 105'), findsOneWidget);
     expect(find.text('Partager'), findsOneWidget);
     expect(find.text('CONNEXION PROPHÉTIQUE'), findsOneWidget);
-    expect(find.text('← Prière du jour'), findsOneWidget);
+    expect(find.text('Retour'), findsOneWidget);
   });
 
   testWidgets('accueil : le lien ouvre la carte du verset', (tester) async {
