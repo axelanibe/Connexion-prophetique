@@ -234,7 +234,7 @@ class _PageJeuxBibliquesState extends State<PageJeuxBibliques> {
                 )),
         style: FilledButton.styleFrom(
           backgroundColor: PaletteNouvelle.or,
-          foregroundColor: PaletteNouvelle.bleuNuit,
+          foregroundColor: Colors.white,
           textStyle:
               const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
         ),
@@ -828,7 +828,7 @@ class _PageJeuxBibliquesState extends State<PageJeuxBibliques> {
               onPressed: _action ? null : onAction,
               style: FilledButton.styleFrom(
                   backgroundColor: PaletteNouvelle.or,
-                  foregroundColor: PaletteNouvelle.bleuNuit,
+                  foregroundColor: Colors.white,
                   textStyle: const TextStyle(fontWeight: FontWeight.w800)),
               child: Text(action),
             ),
@@ -1247,7 +1247,7 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
               onPressed: _suivant,
               style: FilledButton.styleFrom(
                   backgroundColor: PaletteNouvelle.or,
-                  foregroundColor: PaletteNouvelle.bleuNuit,
+                  foregroundColor: Colors.white,
                   textStyle: const TextStyle(fontWeight: FontWeight.w800)),
               child: Text(tr('Suivant')),
             ),
@@ -1374,7 +1374,7 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
             onPressed: () => Navigator.of(context).pop(),
             style: FilledButton.styleFrom(
                 backgroundColor: PaletteNouvelle.or,
-                foregroundColor: PaletteNouvelle.bleuNuit,
+                foregroundColor: Colors.white,
                 textStyle: const TextStyle(fontWeight: FontWeight.w800)),
             child: Text(tr('Terminer')),
           ),

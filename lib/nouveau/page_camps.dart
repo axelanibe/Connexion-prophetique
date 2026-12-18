@@ -614,7 +614,7 @@ class _CarteCamp extends StatelessWidget {
                 onPressed: onSinscrire,
                 style: FilledButton.styleFrom(
                   backgroundColor: PaletteNouvelle.or,
-                  foregroundColor: PaletteNouvelle.bleuNuit,
+                  foregroundColor: Colors.white,
                 ),
                 icon: const Icon(LucideIcons.arrowRight, size: 16),
                 label: Text(tr('S’inscrire')),
@@ -707,7 +707,7 @@ class _CarteRetraite extends StatelessWidget {
                 onPressed: onSinscrire,
                 style: FilledButton.styleFrom(
                   backgroundColor: PaletteNouvelle.or,
-                  foregroundColor: PaletteNouvelle.bleuNuit,
+                  foregroundColor: Colors.white,
                 ),
                 icon: const Icon(LucideIcons.arrowRight, size: 16),
                 label: Text(tr('S’inscrire')),
@@ -968,7 +968,7 @@ class _DetailCampState extends State<_DetailCamp> {
               onPressed: widget.occupe ? null : widget.onPayerEcheance,
               style: FilledButton.styleFrom(
                 backgroundColor: PaletteNouvelle.or,
-                foregroundColor: PaletteNouvelle.bleuNuit,
+                foregroundColor: Colors.white,
                 minimumSize: const Size.fromHeight(52),
               ),
               child: Row(
@@ -1098,7 +1098,7 @@ class _DetailCampState extends State<_DetailCamp> {
                 onPressed: widget.occupe ? null : widget.onSinscrire,
                 style: FilledButton.styleFrom(
                   backgroundColor: PaletteNouvelle.or,
-                  foregroundColor: PaletteNouvelle.bleuNuit,
+                  foregroundColor: Colors.white,
                 ),
                 icon: const Icon(LucideIcons.arrowRight, size: 18),
                 label: Text(tr('S’inscrire')),
@@ -1133,7 +1133,7 @@ class _DetailCampState extends State<_DetailCamp> {
                       : () => widget.onPayerVersement?.call(inscrite),
                   style: FilledButton.styleFrom(
                     backgroundColor: PaletteNouvelle.or,
-                    foregroundColor: PaletteNouvelle.bleuNuit,
+                    foregroundColor: Colors.white,
                     minimumSize: const Size.fromHeight(52),
                   ),
                   child: Row(

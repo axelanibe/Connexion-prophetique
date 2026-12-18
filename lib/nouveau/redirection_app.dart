@@ -198,7 +198,7 @@ class BanniereRedirectionApp extends StatelessWidget {
                 onPressed: onOuvrir,
                 style: FilledButton.styleFrom(
                   backgroundColor: PaletteNouvelle.or,
-                  foregroundColor: PaletteNouvelle.bleuNuit,
+                  foregroundColor: Colors.white,
                   minimumSize: const Size(0, 48),
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   textStyle: const TextStyle(fontWeight: FontWeight.w700),
@@ -240,7 +240,7 @@ class BoutonOuvrirAppEntete extends StatelessWidget {
         onPressed: onOuvrir,
         style: FilledButton.styleFrom(
           backgroundColor: PaletteNouvelle.or,
-          foregroundColor: PaletteNouvelle.bleuNuit,
+          foregroundColor: Colors.white,
           minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 12),
           textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),

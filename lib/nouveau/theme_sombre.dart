@@ -50,6 +50,7 @@ ThemeData buildThemeSombre() {
   final ButtonStyle boutonsPleins = ButtonStyle(
     backgroundColor: _couleurSombre(bleu),
     foregroundColor: _couleurSombre(Colors.white),
+    textStyle: WidgetStateProperty.all(const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
     shape: WidgetStateProperty.all(
       RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),

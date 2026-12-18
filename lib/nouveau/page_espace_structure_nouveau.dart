@@ -1569,7 +1569,7 @@ class _PageEspaceStructureNouveauState
             onPressed: _creerEtablissement,
             style: FilledButton.styleFrom(
               backgroundColor: PaletteNouvelle.or,
-              foregroundColor: PaletteNouvelle.bleuNuit,
+              foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               textStyle:
                   const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),

@@ -147,7 +147,7 @@ class CartePublicationConnexion extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
       decoration: BoxDecoration(
         color: CouleursTheme.carte(context),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.zero,
         border: Border.all(color: CouleursTheme.ligne(context)),
       ),
       child: Column(
@@ -677,7 +677,7 @@ class _CarteEpinglee extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: CouleursTheme.carte(context),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.zero,
         border: Border.all(color: PaletteNouvelle.or.withValues(alpha: 0.6)),
       ),
       child: Column(

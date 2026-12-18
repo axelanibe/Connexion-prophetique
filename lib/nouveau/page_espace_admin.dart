@@ -4438,7 +4438,7 @@ class _PageActualitesAdminState extends State<PageActualitesAdmin> {
         child: FilledButton.icon(
           style: FilledButton.styleFrom(
             backgroundColor: const Color(0xFF1877F2),
-            foregroundColor: PaletteNouvelle.bleuNuit,
+            foregroundColor: Colors.white,
           ),
           onPressed: () async {
             await Navigator.of(context).push(
@@ -5085,7 +5085,7 @@ class _ProchainCamp extends StatelessWidget {
               // Lot 4, diagnostic 10 déc. 2026 : blanc sur or,
               // 2,24 pour 1. Bleu nuit sur or, 8,10 pour 1
               // en sombre et 5,00 pour 1 en clair.
-              foregroundColor: PaletteNouvelle.bleuNuit,
+              foregroundColor: Colors.white,
             ),
             onPressed: () async {
               final ok = await formulaireCamp(context, service);

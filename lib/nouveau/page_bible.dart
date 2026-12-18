@@ -2834,7 +2834,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
       child: ListTile(
         leading: CircleAvatar(
           backgroundColor: PaletteNouvelle.bleuNuit,
-          foregroundColor: PaletteNouvelle.or,
+          foregroundColor: Colors.white,
           child: Text(personnage.nom.isEmpty ? '' : personnage.nom[0],
               style: const TextStyle(fontWeight: FontWeight.w800)),
         ),
@@ -3046,7 +3046,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                   CircleAvatar(
                     radius: 30,
                     backgroundColor: PaletteNouvelle.bleuNuit,
-                    foregroundColor: PaletteNouvelle.or,
+                    foregroundColor: Colors.white,
                     child: Text(
                         personnage.nom.isEmpty
                             ? ''
@@ -3853,7 +3853,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
       child: ListTile(
         leading: CircleAvatar(
           backgroundColor: PaletteNouvelle.bleuNuit,
-          foregroundColor: PaletteNouvelle.or,
+          foregroundColor: Colors.white,
           child: Text(fiche.nom[0],
               style: const TextStyle(fontWeight: FontWeight.w800)),
         ),
@@ -3943,7 +3943,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                   CircleAvatar(
                     radius: 30,
                     backgroundColor: PaletteNouvelle.bleuNuit,
-                    foregroundColor: PaletteNouvelle.or,
+                    foregroundColor: Colors.white,
                     child: Text(fiche.nom[0],
                         style: const TextStyle(
                             fontSize: 26, fontWeight: FontWeight.w800)),
