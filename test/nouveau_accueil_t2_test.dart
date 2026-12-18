@@ -87,7 +87,7 @@ Future<void> _pomper(
         onQuestionSuivante: onQuestionSuivante,
         quizJourFait: quizJourFait,
         onSearch: onSearch,
-        onPublier: onPublier,
+        onPublier: onPublier ?? () {},
         onStructure: onStructure,
         bandeStories: const SizedBox.shrink(),
       ),
@@ -99,15 +99,20 @@ Future<void> _pomper(
 
 void main() {
   group('T2, nouvel Accueil', () {
-    testWidgets('toutes les sections présentes, à 390 px, sans débordement', (tester) async {
+    testWidgets('toutes les sections présentes, à 390 px, sans débordement',
+        (tester) async {
       await _pomper(tester);
-      expect(find.text('Rechercher un verset, un membre, un événement...'), findsOneWidget);
-      expect(find.text('PRIÈRE DU JOUR'), findsOneWidget);
+      expect(find.text('Quoi de neuf ?'), findsOneWidget);
+      expect(find.text('En direct'), findsOneWidget);
+      expect(find.text('Photo'), findsWidgets);
+      expect(find.text('Prière'), findsWidgets);
+      expect(find.text('PRIÈRE DU JOUR'), findsWidgets);
       expect(find.text('Texte de test du verset.'), findsOneWidget);
       expect(find.text('Philippiens 4, 6'), findsOneWidget);
       expect(find.text('Écouter'), findsOneWidget);
       expect(find.text('Partager'), findsOneWidget);
-      expect(find.text('Ouvrir dans la Bible'), findsOneWidget);
+      expect(find.text('Bible'), findsWidgets);
+      expect(find.text('Amen'), findsOneWidget);
       expect(find.text('Quiz Bible'), findsOneWidget);
       expect(find.text('Commencer'), findsOneWidget);
       // Carte d'appel, session mélangée : le badge montre
@@ -162,7 +167,9 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('quiz : Commencer montre la question, répondre appelle le rappel', (tester) async {
+    testWidgets(
+        'quiz : Commencer montre la question, répondre appelle le rappel',
+        (tester) async {
       var reponses = <int>[];
       await _pomper(tester, onRepondre: (i) => reponses.add(i));
       expect(find.text('Question de test ?'), findsNothing);
@@ -176,7 +183,8 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('quiz : après la réponse, Question suivante apparaît', (tester) async {
+    testWidgets('quiz : après la réponse, Question suivante apparaît',
+        (tester) async {
       var suivants = 0;
       await _pomper(
         tester,
@@ -202,7 +210,8 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('quiz terminé : score et Rejouer demain, sans rejouer', (tester) async {
+    testWidgets('quiz terminé : score et Rejouer demain, sans rejouer',
+        (tester) async {
       await _pomper(
         tester,
         quiz: const QuizAccueil(
@@ -231,7 +240,10 @@ void main() {
 
     testWidgets('sections masquées sans données', (tester) async {
       await _pomper(tester, verset: null, quiz: null, activites: const []);
-      expect(find.text('Rechercher un verset, un membre, un événement...'), findsOneWidget);
+      expect(find.text('Quoi de neuf ?'), findsOneWidget);
+      expect(find.text('En direct'), findsOneWidget);
+      expect(find.text('Photo'), findsWidgets);
+      expect(find.text('Prière'), findsWidgets);
       expect(find.text('PRIÈRE DU JOUR'), findsNothing);
       expect(find.text('Quiz Bible'), findsNothing);
       expect(find.text('Activités à venir'), findsNothing);
@@ -242,48 +254,55 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('bouton Publier : masqué sans rappel, ouvre Publier avec rappel',
+    testWidgets('composer Facebook : pilule et Photo ouvrent Publier',
         (tester) async {
       await _pomper(tester);
-      expect(find.byIcon(LucideIcons.penLine), findsNothing);
+      expect(find.text('Quoi de neuf ?'), findsOneWidget);
       var publies = 0;
       await _pomper(tester, onPublier: () => publies++);
-      expect(find.byIcon(LucideIcons.penLine), findsOneWidget);
-      await tester.tap(find.byIcon(LucideIcons.penLine));
+      await tester.tap(find.text('Quoi de neuf ?'));
       await tester.pump();
       expect(publies, 1);
+      await tester.tap(find.text('Photo').first);
+      await tester.pump();
+      expect(publies, 2);
       expect(tester.takeException(), isNull);
     });
 
     testWidgets('compte à rebours : avance chaque seconde', (tester) async {
       await _pomper(tester);
-      final avant = tester.widget<Text>(find.byKey(const ValueKey('compteAReboursValeur'))).data;
+      final avant = tester
+          .widget<Text>(find.byKey(const ValueKey('compteAReboursValeur')))
+          .data;
       await tester.pump(const Duration(seconds: 2));
-      final apres = tester.widget<Text>(find.byKey(const ValueKey('compteAReboursValeur'))).data;
+      final apres = tester
+          .widget<Text>(find.byKey(const ValueKey('compteAReboursValeur')))
+          .data;
       expect(avant, isNotNull);
       expect(apres, isNot(avant));
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('rappels : recherche et tuiles', (tester) async {
-      var recherches = 0;
+    testWidgets('rappels : composer et tuiles', (tester) async {
+      var publies = 0;
       var structures = 0;
       await _pomper(
         tester,
-        onSearch: () => recherches++,
+        onPublier: () => publies++,
         onStructure: () => structures++,
       );
-      await tester.tap(find.text('Rechercher un verset, un membre, un événement...'));
+      await tester.tap(find.text('Quoi de neuf ?'));
       await tester.pump();
       await tester.ensureVisible(find.textContaining('Structure'));
       await tester.tap(find.textContaining('Structure'));
       await tester.pump();
-      expect(recherches, 1);
+      expect(publies, 1);
       expect(structures, 1);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('coquille : onglet Accueil montre la page fournie', (tester) async {
+    testWidgets('coquille : onglet Accueil montre la page fournie',
+        (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);

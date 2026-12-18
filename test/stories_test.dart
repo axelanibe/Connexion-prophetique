@@ -110,7 +110,8 @@ void main() {
       final story = Story.fromJson({
         'id': 'x',
         'url': 'https://exemple/x',
-        'expire_le': DateTime.now().subtract(const Duration(hours: 1)).toIso8601String(),
+        'expire_le':
+            DateTime.now().subtract(const Duration(hours: 1)).toIso8601String(),
       });
       expect(story.expiree, true);
     });
@@ -123,7 +124,8 @@ void main() {
         'verset_reference': 'Psaume 23, 1',
       });
       expect(story.aVerset, true);
-      expect(story.versetTexte, 'L’Éternel est mon berger, je ne manque de rien.');
+      expect(
+          story.versetTexte, 'L’Éternel est mon berger, je ne manque de rien.');
       expect(story.versetReference, 'Psaume 23, 1');
     });
 
@@ -207,8 +209,16 @@ void main() {
   group('Regroupement par auteur, réécriture 22 nov. 2026', () {
     test('deux stories du même auteur, un seul groupe', () {
       final stories = [
-        Story(id: 'a', type: 'photo', url: 'https://exemple/a', auteurNom: 'ANIBE AXEL'),
-        Story(id: 'b', type: 'video', url: 'https://exemple/b', auteurNom: 'ANIBE AXEL'),
+        Story(
+            id: 'a',
+            type: 'photo',
+            url: 'https://exemple/a',
+            auteurNom: 'ANIBE AXEL'),
+        Story(
+            id: 'b',
+            type: 'video',
+            url: 'https://exemple/b',
+            auteurNom: 'ANIBE AXEL'),
       ];
       final groupes = grouperStoriesParAuteur(stories);
       expect(groupes.length, 1);
@@ -218,9 +228,21 @@ void main() {
 
     test('deux auteurs, deux groupes, dans l’ordre de la plus récente', () {
       final stories = [
-        Story(id: 'a', type: 'photo', url: 'https://exemple/a', auteurNom: 'ANIBE AXEL'),
-        Story(id: 'b', type: 'photo', url: 'https://exemple/b', auteurNom: 'MEL EMMANUEL'),
-        Story(id: 'c', type: 'photo', url: 'https://exemple/c', auteurNom: 'ANIBE AXEL'),
+        Story(
+            id: 'a',
+            type: 'photo',
+            url: 'https://exemple/a',
+            auteurNom: 'ANIBE AXEL'),
+        Story(
+            id: 'b',
+            type: 'photo',
+            url: 'https://exemple/b',
+            auteurNom: 'MEL EMMANUEL'),
+        Story(
+            id: 'c',
+            type: 'photo',
+            url: 'https://exemple/c',
+            auteurNom: 'ANIBE AXEL'),
       ];
       final groupes = grouperStoriesParAuteur(stories);
       expect(groupes.length, 2);
@@ -248,7 +270,8 @@ void main() {
 
     test('réseau en échec, liste vide sans lever', () async {
       final client = ApiClient(
-        client: MockClient((request) async => throw http.ClientException('hors ligne')),
+        client: MockClient(
+            (request) async => throw http.ClientException('hors ligne')),
       );
       final stories = await client.fetchStories();
       expect(stories, isEmpty);
@@ -258,23 +281,30 @@ void main() {
       const id = '11111111-1111-1111-1111-111111111111';
       final client = ApiClient(
         client: MockClient((request) async => http.Response(
-          jsonEncode({'stories': [
-            {
-              'id': id,
-              'type': 'photo',
-              'url': 'https://connexion-prophetique.onrender.com/stories/$id/media',
-              'auteur_nom': 'ANIBE AXEL',
-              'etablissement_nom': 'Céleste',
-              'expire_le': DateTime.now().add(const Duration(hours: 2)).toIso8601String(),
-            },
-          ], 'r2': true}),
-          200,
-        )),
+              jsonEncode({
+                'stories': [
+                  {
+                    'id': id,
+                    'type': 'photo',
+                    'url':
+                        'https://connexion-prophetique.onrender.com/stories/$id/media',
+                    'auteur_nom': 'ANIBE AXEL',
+                    'etablissement_nom': 'Céleste',
+                    'expire_le': DateTime.now()
+                        .add(const Duration(hours: 2))
+                        .toIso8601String(),
+                  },
+                ],
+                'r2': true
+              }),
+              200,
+            )),
       );
       final stories = await client.fetchStories();
       expect(stories.length, 1);
       final url = stories.first['url'] as String;
-      expect(url, 'https://connexion-prophetique.onrender.com/stories/$id/media');
+      expect(
+          url, 'https://connexion-prophetique.onrender.com/stories/$id/media');
       expect(url.contains('r2.cloudflarestorage.com'), isFalse);
     });
   });
@@ -284,7 +314,8 @@ void main() {
       return ApiClient(
         client: MockClient((request) async {
           if (request.url.path == '/stories') {
-            return http.Response(jsonEncode({'stories': stories, 'r2': true}), statut);
+            return http.Response(
+                jsonEncode({'stories': stories, 'r2': true}), statut);
           }
           return http.Response('Introuvable', 404);
         }),
@@ -298,7 +329,8 @@ void main() {
         'url': 'https://exemple/a?sig=1',
         'auteur_nom': 'ANIBE AXEL',
         'etablissement_nom': 'Céleste',
-        'expire_le': DateTime.now().add(const Duration(hours: 2)).toIso8601String(),
+        'expire_le':
+            DateTime.now().add(const Duration(hours: 2)).toIso8601String(),
       },
       {
         'id': 'b',
@@ -306,13 +338,18 @@ void main() {
         'url': 'https://exemple/b?sig=1',
         'auteur_nom': 'MEL EMMANUEL',
         'etablissement_nom': '',
-        'expire_le': DateTime.now().add(const Duration(hours: 2)).toIso8601String(),
+        'expire_le':
+            DateTime.now().add(const Duration(hours: 2)).toIso8601String(),
       },
     ];
 
-    testWidgets('deux stories, deux cercles avec les prénoms, sans bouton publier', (tester) async {
+    testWidgets(
+        'deux stories, deux cercles avec les prénoms, sans bouton publier',
+        (tester) async {
       await tester.pumpWidget(MaterialApp(
-        home: Scaffold(body: StoriesStrip(client: clientAvec(deuxStories), peutPublier: false)),
+        home: Scaffold(
+            body: StoriesStrip(
+                client: clientAvec(deuxStories), peutPublier: false)),
       ));
       await tester.pumpAndSettle();
       expect(find.text('ANIBE'), findsOneWidget);
@@ -326,33 +363,31 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       await tester.pumpWidget(MaterialApp(
-        home: Scaffold(body: StoriesStrip(client: clientAvec([]), peutPublier: true)),
+        home: Scaffold(
+            body: StoriesStrip(client: clientAvec([]), peutPublier: true)),
       ));
       await tester.pumpAndSettle();
-      expect(find.text('Publier'), findsOneWidget);
+      expect(find.text('Créer une story'), findsOneWidget);
       expect(find.byIcon(LucideIcons.camera), findsOneWidget);
     });
 
-    testWidgets('libellé Story / Témoignage sur deux lignes, comme la maquette', (tester) async {
+    testWidgets('carte Créer une story Facebook', (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       await tester.pumpWidget(MaterialApp(
-        home: Scaffold(body: StoriesStrip(client: clientAvec([]), peutPublier: true)),
+        home: Scaffold(
+            body: StoriesStrip(client: clientAvec([]), peutPublier: true)),
       ));
       await tester.pumpAndSettle();
-      expect(find.text('Story /'), findsOneWidget);
-      expect(find.text('Témoignage'), findsOneWidget);
-      expect(find.ancestor(of: find.text('Témoignage'), matching: find.byType(FittedBox)), findsNothing);
-      final hautPremiere = tester.getTopLeft(find.text('Story /')).dy;
-      final hautSeconde = tester.getTopLeft(find.text('Témoignage')).dy;
-      expect(hautSeconde, greaterThan(hautPremiere));
+      expect(find.text('Créer une story'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
     testWidgets('membre sans story, bande cachée', (tester) async {
       await tester.pumpWidget(MaterialApp(
-        home: Scaffold(body: StoriesStrip(client: clientAvec([]), peutPublier: false)),
+        home: Scaffold(
+            body: StoriesStrip(client: clientAvec([]), peutPublier: false)),
       ));
       await tester.pumpAndSettle();
       expect(find.text('Publier'), findsNothing);
@@ -361,13 +396,17 @@ void main() {
 
     testWidgets('serveur en erreur, bande cachée sans planter', (tester) async {
       await tester.pumpWidget(MaterialApp(
-        home: Scaffold(body: StoriesStrip(client: clientAvec([], statut: 500), peutPublier: false)),
+        home: Scaffold(
+            body: StoriesStrip(
+                client: clientAvec([], statut: 500), peutPublier: false)),
       ));
       await tester.pumpAndSettle();
       expect(find.text('Publier'), findsNothing);
     });
 
-    testWidgets('une ligne mal formée, les autres stories s’affichent quand même', (tester) async {
+    testWidgets(
+        'une ligne mal formée, les autres stories s’affichent quand même',
+        (tester) async {
       final melange = [
         {
           'id': 'a',
@@ -375,19 +414,23 @@ void main() {
           'url': 'https://exemple/a?sig=1',
           'auteur_nom': 'ANIBE AXEL',
           'etablissement_nom': 'Céleste',
-          'expire_le': DateTime.now().add(const Duration(hours: 2)).toIso8601String(),
+          'expire_le':
+              DateTime.now().add(const Duration(hours: 2)).toIso8601String(),
         },
         'ligne mal formée, pas un objet',
       ];
       await tester.pumpWidget(MaterialApp(
-        home: Scaffold(body: StoriesStrip(client: clientAvec(melange), peutPublier: false)),
+        home: Scaffold(
+            body:
+                StoriesStrip(client: clientAvec(melange), peutPublier: false)),
       ));
       await tester.pumpAndSettle();
       expect(find.text('ANIBE'), findsOneWidget);
       expect(find.byIcon(Icons.play_arrow), findsOneWidget);
     });
 
-    testWidgets('deux stories du même auteur, un seul cercle ANIBE', (tester) async {
+    testWidgets('deux stories du même auteur, un seul cercle ANIBE',
+        (tester) async {
       final deuxMemeAuteur = [
         {
           'id': 'a',
@@ -395,7 +438,8 @@ void main() {
           'url': 'https://exemple/a?sig=1',
           'auteur_nom': 'ANIBE AXEL',
           'etablissement_nom': 'Céleste',
-          'expire_le': DateTime.now().add(const Duration(hours: 2)).toIso8601String(),
+          'expire_le':
+              DateTime.now().add(const Duration(hours: 2)).toIso8601String(),
         },
         {
           'id': 'b',
@@ -403,11 +447,14 @@ void main() {
           'url': 'https://exemple/b?sig=1',
           'auteur_nom': 'ANIBE AXEL',
           'etablissement_nom': 'Céleste',
-          'expire_le': DateTime.now().add(const Duration(hours: 2)).toIso8601String(),
+          'expire_le':
+              DateTime.now().add(const Duration(hours: 2)).toIso8601String(),
         },
       ];
       await tester.pumpWidget(MaterialApp(
-        home: Scaffold(body: StoriesStrip(client: clientAvec(deuxMemeAuteur), peutPublier: false)),
+        home: Scaffold(
+            body: StoriesStrip(
+                client: clientAvec(deuxMemeAuteur), peutPublier: false)),
       ));
       await tester.pumpAndSettle();
       expect(find.text('ANIBE'), findsOneWidget);
@@ -436,7 +483,8 @@ void main() {
           ),
         ];
 
-    Future<void> ouvrirVisionneuse(WidgetTester tester, _ClientVisionneuseFaux client) async {
+    Future<void> ouvrirVisionneuse(
+        WidgetTester tester, _ClientVisionneuseFaux client) async {
       await tester.pumpWidget(MaterialApp(
         home: StoryViewerPage(
           stories: deuxStories(),
@@ -451,10 +499,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
     }
 
-    testWidgets('verset affiché, Écouter, Prier avec compteur, Répondre', (tester) async {
+    testWidgets('verset affiché, Écouter, Prier avec compteur, Répondre',
+        (tester) async {
       final client = _ClientVisionneuseFaux();
       await ouvrirVisionneuse(tester, client);
-      expect(find.text('« L’Éternel est mon berger, je ne manque de rien. »'), findsOneWidget);
+      expect(find.text('« L’Éternel est mon berger, je ne manque de rien. »'),
+          findsOneWidget);
       expect(find.text('PSAUME 23, 1'), findsOneWidget);
       expect(find.text('Écouter le verset'), findsOneWidget);
       expect(find.text('Prier avec l’auteur · 24'), findsOneWidget);
@@ -462,7 +512,8 @@ void main() {
       expect(find.text('ANIBE'), findsOneWidget);
     });
 
-    testWidgets('story Verset : texte dans l’image, pas de doublon en dessous', (tester) async {
+    testWidgets('story Verset : texte dans l’image, pas de doublon en dessous',
+        (tester) async {
       final client = _ClientVisionneuseFaux();
       await tester.pumpWidget(MaterialApp(
         home: StoryViewerPage(
@@ -486,7 +537,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       // Le texte et la référence sont dans l'image, pas
       // de deuxième affichage en dessous.
-      expect(find.text('« L’Éternel est mon berger, je ne manque de rien. »'), findsNothing);
+      expect(find.text('« L’Éternel est mon berger, je ne manque de rien. »'),
+          findsNothing);
       expect(find.text('PSAUMES 23:1'), findsNothing);
       // Les boutons restent, Écouter joue la référence
       // stockée.
@@ -515,12 +567,14 @@ void main() {
       expect(client.appelsPrier, 1);
     });
 
-    testWidgets('réponse audio : enregistrement puis envoi, 5 s', (tester) async {
+    testWidgets('réponse audio : enregistrement puis envoi, 5 s',
+        (tester) async {
       final client = _ClientVisionneuseFaux();
       await ouvrirVisionneuse(tester, client);
       await tester.tap(find.text('Répondre en audio'));
       await tester.pumpAndSettle();
-      expect(find.text('30 s au plus. Seul l’auteur l’entendra.'), findsOneWidget);
+      expect(
+          find.text('30 s au plus. Seul l’auteur l’entendra.'), findsOneWidget);
       await tester.tap(find.text('Enregistrer'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Arrêter'), findsOneWidget);
