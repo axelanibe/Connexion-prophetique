@@ -15,8 +15,13 @@ import 'partage_verset.dart';
 import '../i18n.dart';
 
 class PageCarteVerset extends StatefulWidget {
-  const PageCarteVerset({super.key, required this.verset});
+  const PageCarteVerset(
+      {super.key, required this.verset, this.onPartagerStory});
   final VersetPriere verset;
+
+  /// Partage en story, création préremplie avec le verset
+  /// exact. Null, bouton story absent.
+  final VoidCallback? onPartagerStory;
 
   @override
   State<PageCarteVerset> createState() => _PageCarteVersetState();
@@ -25,6 +30,15 @@ class PageCarteVerset extends StatefulWidget {
 class _PageCarteVersetState extends State<PageCarteVerset> {
   final _cleFrontiere = GlobalKey();
   var _occupe = false;
+
+  Future<void> _partagerWhatsApp() async {
+    final ok = await partagerVersetWhatsApp(widget.verset);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('WhatsApp indisponible sur cet appareil.'))),
+      );
+    }
+  }
 
   Future<void> _partager() async {
     if (_occupe) return;
@@ -180,6 +194,36 @@ class _PageCarteVersetState extends State<PageCarteVerset> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 8),
+                Row(children: [
+                  if (widget.onPartagerStory != null) ...[
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: widget.onPartagerStory,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(color: Colors.white54),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
+                        icon: const Icon(Icons.auto_stories_outlined, size: 18),
+                        label: Text(tr('Partager en story')),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _partagerWhatsApp,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: const BorderSide(color: Colors.white54),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      icon: const Icon(Icons.message_outlined, size: 18),
+                      label: Text(tr('Partager sur WhatsApp')),
+                    ),
+                  ),
+                ]),
               ],
             ),
           ),

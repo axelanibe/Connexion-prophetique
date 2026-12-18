@@ -307,8 +307,10 @@ class _StoriesStripState extends State<StoriesStrip> {
     // plus récente, le lecteur s'ouvre dessus et défile ensuite
     // dans toutes les stories.
     final groupes = grouperStoriesParAuteur(_stories);
+    // Bande compacte en haut de l'accueil, sous la
+    // recherche. Cartes 68 sur 96, Publier gardé.
     return SizedBox(
-      height: 140,
+      height: 104,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(0, 4, 0, 4),
@@ -337,8 +339,8 @@ class _CerclePublier extends StatelessWidget {
       child: GestureDetector(
           onTap: onTap,
           child: Container(
-              width: 82,
-              height: 124,
+              width: 68,
+              height: 96,
               decoration: BoxDecoration(
                   color: CouleursTheme.carte(context),
                   borderRadius: BorderRadius.circular(18),
@@ -355,37 +357,37 @@ class _CerclePublier extends StatelessWidget {
                     left: 0,
                     right: 0,
                     top: 0,
-                    bottom: 38,
+                    bottom: 30,
                     child: Container(
                         color: const Color(0xFFE2EBF8),
                         alignment: Alignment.center,
                         child: const Icon(LucideIcons.camera,
-                            size: 34, color: Color(0xFF084FAE)))),
+                            size: 26, color: Color(0xFF084FAE)))),
                 Positioned(
                     left: 0,
                     right: 0,
-                    bottom: 27,
+                    bottom: 20,
                     child: Center(
                         child: Container(
-                            width: 34,
-                            height: 34,
+                            width: 28,
+                            height: 28,
                             decoration: BoxDecoration(
                                 color: const Color(0xFF0B5ED7),
                                 shape: BoxShape.circle,
                                 border:
                                     Border.all(color: Colors.white, width: 4)),
                             child: const Icon(LucideIcons.plus,
-                                color: Colors.white, size: 22)))),
+                                color: Colors.white, size: 18)))),
                 Positioned(
                     left: 8,
                     right: 8,
-                    bottom: 8,
+                    bottom: 5,
                     child: Text(tr('Publier'),
                         maxLines: 2,
                         textAlign: TextAlign.center,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 11.5,
                             fontWeight: FontWeight.w700,
                             color: CouleursTheme.encre(context)))),
               ]))));
@@ -408,8 +410,8 @@ class _CercleStory extends StatelessWidget {
     return GestureDetector(
         onTap: onTap,
         child: Container(
-            width: 82,
-            height: 124,
+            width: 68,
+            height: 96,
             decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(18),
                 boxShadow: [
@@ -482,15 +484,15 @@ class _CercleStory extends StatelessWidget {
                               fontWeight: FontWeight.w800,
                               color: Color(0xFF084FAE))))),
               Positioned(
-                  left: 10,
-                  right: 8,
-                  bottom: 10,
+                  left: 8,
+                  right: 6,
+                  bottom: 7,
                   child: Text(nom,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 13,
+                          fontSize: 11.5,
                           fontWeight: FontWeight.w700,
                           shadows: [
                             Shadow(color: Colors.black54, blurRadius: 4)

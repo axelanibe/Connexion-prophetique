@@ -104,18 +104,20 @@ void main() {
       expect(find.text('Accès rapides'), findsOneWidget);
       expect(find.text('Ma carte'), findsWidgets);
       expect(find.text('Activités à venir'), findsOneWidget);
-      expect(_y(tester, 'Maintenant'),
-          lessThan(_y(tester, 'Reprendre la Bible')));
+      expect(
+          _y(tester, 'Maintenant'), lessThan(_y(tester, 'Reprendre la Bible')));
       expect(_y(tester, 'Reprendre la Bible'),
-          lessThan(_y(tester, 'Premiers pas de test')));
-      expect(_y(tester, 'Premiers pas de test'),
           lessThan(_y(tester, 'Aujourd’hui')));
-      expect(_y(tester, 'Aujourd’hui'),
-          lessThan(_y(tester, 'Accès rapides')));
+      // Premiers pas retirés de l'accueil désengorgé.
+      expect(find.text('Premiers pas de test'), findsNothing);
+      expect(find.text('Photo'), findsNothing);
+      expect(find.text('En direct'), findsNothing);
+      expect(find.text('Actualité'), findsNothing);
+      expect(_y(tester, 'Aujourd’hui'), lessThan(_y(tester, 'Accès rapides')));
       expect(_y(tester, 'Accès rapides'),
           lessThan(_y(tester, 'Activités à venir')));
       expect(find.text('Cotisations'), findsNothing);
-      expect(find.text('Shalom, Axel'), findsOneWidget);
+      expect(find.text('Bonjour, Axel'), findsOneWidget);
       // En cours une seule fois, dans Maintenant, pas au bas.
       expect(find.text('Retraite en cours'), findsOneWidget);
       expect(find.text('En cours'), findsOneWidget);
@@ -123,7 +125,7 @@ void main() {
       // Fonctions existantes gardées dans Aujourd'hui.
       expect(find.text('PRIÈRE DU JOUR'), findsOneWidget);
       expect(find.text('Écouter'), findsOneWidget);
-      expect(find.text('Bible'), findsWidgets);
+      expect(find.text('Lire'), findsOneWidget);
       expect(find.text('Jeux bibliques'), findsWidgets);
       await tester.tap(find.text('Retraite en cours'));
       await tester.pump();
@@ -135,8 +137,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('sections sans données absentes',
-        (tester) async {
+    testWidgets('sections sans données absentes', (tester) async {
       await _pomper(
         tester,
         avecVerset: false,
@@ -160,8 +161,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('tout en cours, aucun doublon au bas',
-        (tester) async {
+    testWidgets('tout en cours, aucun doublon au bas', (tester) async {
       var voirTout = 0;
       await _pomper(
         tester,

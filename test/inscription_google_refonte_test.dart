@@ -34,7 +34,8 @@ void main() {
     reglageTheme.mode.value = sombre ? ThemeMode.dark : ThemeMode.light;
     addTearDown(() => reglageTheme.mode.value = ThemeMode.system);
     await tester.pumpWidget(MaterialApp(
-      home: ProfilePage(initialRegister: register),
+      home: ProfilePage(
+          initialRegister: register, maintenant: DateTime(2026, 12, 18, 9)),
     ));
     await tester.pumpAndSettle();
   }
@@ -60,7 +61,8 @@ void main() {
     testWidgets('Bienvenue 320 px, ${sombre ? 'sombre' : 'clair'}',
         (tester) async {
       await monter(tester, sombre: sombre);
-      expect(find.text('Bienvenue'), findsOneWidget);
+      expect(find.text('Bonjour'), findsOneWidget);
+      expect(find.text('Bon retour'), findsNothing);
       expect(find.text('Mon profil'), findsNothing);
       expect(find.text('Continuer avec Google'), findsOneWidget);
       expect(find.text('ou'), findsOneWidget);
@@ -135,9 +137,8 @@ void main() {
     expect(find.text('+225'), findsOneWidget);
     await tester.enterText(
         find.widgetWithText(TextField, 'Mot de passe'), 'court');
-    await tester.ensureVisible(
-        find.widgetWithText(FilledButton, 'Se connecter'));
-    await tester.tap(find.widgetWithText(FilledButton, 'Se connecter'));
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Continuer'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Continuer'));
     await tester.pumpAndSettle();
     // Mot de passe court accepté en connexion, numéro normalisé.
     expect(corps['identifiant'], '+2250749369433');

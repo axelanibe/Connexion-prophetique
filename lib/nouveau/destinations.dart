@@ -40,6 +40,10 @@ enum DestinationNouvelle {
   // Lot D, 11 déc. 2026 : scan de carte hors ligne, rôle
   // accueil seulement, entrée dans Plus pour ce rôle.
   scanAccueil('Scan accueil'),
+  // Désengorgement, 18 déc. 2026 : témoignages approuvés
+  // par le Bureau, rubrique Média Chrétien existante,
+  // ouverte depuis l'onglet Connexion sans fil social.
+  temoignages('Témoignages validés'),
   // Refonte smart finale, 17 déc. 2026.
   nouveautes('Nouveautés'),
   accessibilite('Accessibilité'),

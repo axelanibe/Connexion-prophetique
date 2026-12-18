@@ -65,7 +65,8 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
-    await tester.pumpWidget(MaterialApp(theme: buildTheme(), home: _coquille()));
+    await tester
+        .pumpWidget(MaterialApp(theme: buildTheme(), home: _coquille()));
     await tester.pumpAndSettle();
     expect(find.text('CONNEXION PROPHÉTIQUE'), findsOneWidget);
     expect(find.text('CP'), findsOneWidget);
@@ -133,7 +134,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('membre ordinaire sans porte admin, Bureau réel',
+  testWidgets('membre ordinaire sans porte admin, Plus huit entrées',
       (tester) async {
     tester.view.physicalSize = const Size(390, 2400);
     tester.view.devicePixelRatio = 1;
@@ -142,16 +143,16 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: buildTheme(),
-        home: Scaffold(body: PagePlus(onNaviguer: (d) => ouverte = d, membre: _membre)),
+        home: Scaffold(
+            body: PagePlus(onNaviguer: (d) => ouverte = d, membre: _membre)),
       ),
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('porteEspace')), findsNothing);
     expect(find.text('Espace structure'), findsNothing);
-    await tester.scrollUntilVisible(find.text('Le Bureau'), 300,
-        scrollable: find.byType(Scrollable).first);
-    await tester.tap(find.text('Le Bureau'));
-    expect(ouverte, DestinationNouvelle.bureau);
+    expect(find.text('Le Bureau'), findsNothing);
+    await tester.tap(find.text('Ma carte'));
+    expect(ouverte, DestinationNouvelle.carte);
     expect(tester.takeException(), isNull);
   });
 
@@ -219,8 +220,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Shalom, Axel'), findsOneWidget);
-    expect(find.text('Former pour mieux servir'), findsOneWidget);
+    expect(find.text('Bonjour, Axel'), findsOneWidget);
+    // Devise retirée de l'accueil, gardée ailleurs.
+    expect(find.text('Former pour mieux servir'), findsNothing);
+    expect(find.text('Photo'), findsNothing);
+    expect(find.text('En direct'), findsNothing);
     expect(find.text('Quoi de neuf, Axel ?'), findsNothing);
     expect(find.text('Rechercher un verset, un membre, un événement'),
         findsOneWidget);
@@ -235,6 +239,10 @@ void main() {
     await tester.scrollUntilVisible(find.text('Partager'), 300,
         scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('Partager'));
+    await tester.pumpAndSettle();
+    // Choix de partage, story, WhatsApp, partage existant.
+    expect(find.text('Partager sur WhatsApp'), findsOneWidget);
+    await tester.tap(find.text('Partager').last);
     await tester.pump();
     expect(partager, 1);
     tester.view.physicalSize = const Size(390, 844);
@@ -302,7 +310,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Nouveautés'), findsWidgets);
-    expect(find.text('Refonte smart, identité propre, fonctions gardées'), findsOneWidget);
+    expect(find.text('Refonte smart, identité propre, fonctions gardées'),
+        findsOneWidget);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -315,12 +324,12 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('desktop 1440, contenu centré, pilule centrée',
-      (tester) async {
+  testWidgets('desktop 1440, contenu centré, pilule centrée', (tester) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
-    await tester.pumpWidget(MaterialApp(theme: buildTheme(), home: _coquille()));
+    await tester
+        .pumpWidget(MaterialApp(theme: buildTheme(), home: _coquille()));
     await tester.pumpAndSettle();
     final pilule = tester.getRect(find.byKey(const ValueKey('piluleVerre')));
     expect(pilule.width, lessThanOrEqualTo(720));

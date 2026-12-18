@@ -1,9 +1,11 @@
 // Premiers pas, lot 9, 11 déc. 2026, maquette validée.
-// Après la visite guidée, une checklist courte sur l'accueil.
-// Profil, établissement, chaîne de prière, camp. La
-// progression suit les données réelles du compte. Le bouton
-// Masquer range la carte pour ce compte sur cet appareil.
-// Terminée, elle disparaît d'elle-même. Jamais de blocage.
+// Désengorgement 18 déc. 2026, retirés de l'accueil.
+// Inscription et première connexion seulement, jamais
+// pour un membre établi. Checklist courte, profil,
+// établissement, chaîne de prière, camp. Progression
+// réelle du compte. Masquer range la carte pour ce
+// compte sur cet appareil. Terminée, elle disparaît
+// d'elle-même. Jamais de blocage.
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -39,6 +41,40 @@ Future<bool> premiersPasMasques(String? compteId) async {
   }
 }
 
+/// Éligible aux premiers pas, inscription récente
+/// seulement. Membre établi, inscription ancienne,
+/// jamais. Fenêtre de sept jours après l'inscription,
+/// le temps de la première connexion. Date future,
+/// horloge décalée, éligible sans blocage.
+bool premiersPasEligible(DateTime? inscription, {DateTime? maintenant}) {
+  if (inscription == null) return false;
+  final now = maintenant ?? DateTime.now();
+  if (inscription.isAfter(now)) return true;
+  return now.difference(inscription) <= const Duration(days: 7);
+}
+
+/// Clé locale des premiers pas déjà montrés, propre au
+/// compte. Montrés une fois, à la première connexion,
+/// jamais remontrés ensuite sur cet appareil.
+String clePremiersPasVus(String? compteId) =>
+    'premiers_pas_vus_${(compteId ?? '').isEmpty ? 'local' : compteId}';
+
+Future<bool> premiersPasDejaVus(String? compteId) async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(clePremiersPasVus(compteId)) == true;
+  } catch (_) {
+    return false;
+  }
+}
+
+Future<void> marquerPremiersPasVus(String? compteId) async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(clePremiersPasVus(compteId), true);
+  } catch (_) {}
+}
+
 Future<void> masquerPremiersPas(String? compteId) async {
   try {
     final prefs = await SharedPreferences.getInstance();
@@ -46,8 +82,9 @@ Future<void> masquerPremiersPas(String? compteId) async {
   } catch (_) {}
 }
 
-/// Carte Premiers pas de l'accueil. Elle se montre seulement
-/// après la visite guidée, une fois. Masquée ou terminée,
+/// Carte Premiers pas, hors accueil. Elle se montre
+/// seulement après la visite guidée, à la première
+/// connexion d'un nouveau membre. Masquée ou terminée,
 /// elle ne prend aucune place.
 class CartePremiersPas extends StatefulWidget {
   const CartePremiersPas({

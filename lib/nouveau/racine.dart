@@ -141,7 +141,6 @@ class _RacineNouvelleState extends State<RacineNouvelle>
   int? _bibleChapitre;
   int? _bibleVerset;
   String? _repriseBibleTexte;
-  var _filtreConnexion = FiltreConnexion.tous;
   var _cleConnexion = 0;
 
   Quiz? _quizCourant;
@@ -215,6 +214,10 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       _chargerEtatCarte();
       _chargerPaiements();
       _chargerPremiersPas();
+      // Premiers pas, première connexion seulement, hors
+      // accueil désengorgé. Membre établi, jamais.
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _montrerPremiersPas());
     }
     _chargerInvitationVisiteur();
     _ouvrirLienProfondInitial();
@@ -542,7 +545,44 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     if (mounted) setState(() {});
   }
 
-  Widget _cartePremiersPas() {
+  /// Premiers pas à la première connexion d'un nouveau
+  /// membre seulement, feuille unique hors accueil.
+  /// Inscription récente, jamais vus, jamais masqués.
+  /// Membre établi, rien. Marqués vus avant l'affichage,
+  /// une seule fois sur cet appareil pour ce compte.
+  Future<void> _montrerPremiersPas() async {
+    final membre = widget.membre;
+    if (!mounted || membre == null || api.estVisiteur) return;
+    if (!premiersPasEligible(membre.since)) return;
+    if (await premiersPasDejaVus(api.membreId)) return;
+    if (await premiersPasMasques(api.membreId)) return;
+    if (!mounted) return;
+    await marquerPremiersPasVus(api.membreId);
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _cartePremiersPas(avantOuvrir: () => Navigator.of(c).pop()),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () => Navigator.of(c).pop(),
+                child: Text(tr('Plus tard')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _cartePremiersPas({VoidCallback? avantOuvrir}) {
     final membre = widget.membre;
     final profilFait = membre != null &&
         membre.name.trim().isNotEmpty &&
@@ -558,26 +598,37 @@ class _RacineNouvelleState extends State<RacineNouvelle>
           cle: 'profil',
           titre: tr('Compléter mon profil'),
           fait: profilFait,
-          onOuvrir: () => _ouvrirDestination(DestinationNouvelle.profil),
+          onOuvrir: () {
+            avantOuvrir?.call();
+            _ouvrirDestination(DestinationNouvelle.profil);
+          },
         ),
         EtapePremiersPas(
           cle: 'etablissement',
           titre: tr('Choisir mon établissement'),
           fait: etabFait,
-          onOuvrir: () =>
-              _ouvrirDestination(DestinationNouvelle.etablissements),
+          onOuvrir: () {
+            avantOuvrir?.call();
+            _ouvrirDestination(DestinationNouvelle.etablissements);
+          },
         ),
         EtapePremiersPas(
           cle: 'chaine_priere',
           titre: tr('Prendre un créneau de prière'),
           fait: _serviceT9.mesHeures.isNotEmpty,
-          onOuvrir: () => _ouvrirDestination(DestinationNouvelle.chainePriere),
+          onOuvrir: () {
+            avantOuvrir?.call();
+            _ouvrirDestination(DestinationNouvelle.chainePriere);
+          },
         ),
         EtapePremiersPas(
           cle: 'camp',
           titre: tr('M’inscrire à un camp'),
           fait: _serviceT9.inscriptions.isNotEmpty,
-          onOuvrir: () => _ouvrirDestination(DestinationNouvelle.camps),
+          onOuvrir: () {
+            avantOuvrir?.call();
+            _ouvrirDestination(DestinationNouvelle.camps);
+          },
         ),
       ],
     );
@@ -949,6 +1000,22 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     await partagerVerset(context, verset);
   }
 
+  /// Verset du jour en story, création préremplie avec
+  /// le texte exact affiché, comme la méditation.
+  void _partagerVersetEnStory() {
+    final verset = _versetPriere;
+    if (verset == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CreationStoryPage(
+          client: api,
+          versetTexteInitial: verset.texte,
+          versetReferenceInitial: verset.reference,
+        ),
+      ),
+    );
+  }
+
   /// Carte image du verset, plein écran, maquette design.
   void _ouvrirCarteVerset() {
     final verset = _versetPriere;
@@ -956,7 +1023,10 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => PageCarteVerset(verset: verset),
+        builder: (_) => PageCarteVerset(
+          verset: verset,
+          onPartagerStory: _partagerVersetEnStory,
+        ),
       ),
     );
   }
@@ -1098,21 +1168,14 @@ class _RacineNouvelleState extends State<RacineNouvelle>
         visiteur: _role.estVisiteur,
         nomMembre: widget.membre?.name ?? '',
         onComposer: _role.estVisiteur ? null : () => _allerOnglet(3),
-        onDirect: () => _ouvrirDestination(DestinationNouvelle.mediaChretien),
-        onPhoto: _role.estVisiteur ? null : () => _allerOnglet(3),
+        // Photo, Actualité, En direct retirés de l'accueil
+        // désengorgé. Fonctions gardées ailleurs.
         onSearch: _ouvrirRecherche,
-        onPublier: api.role == 'admin_general' ||
-                api.role == 'admin_etablissement'
-            ? () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => PagePublierActualite(service: _serviceT18),
-                  ),
-                )
-            : null,
         versetPriere: _versetPriere,
         enEcoute: _enEcoute,
         onEcouter: _ecouterPriere,
         onPartager: _partagerPriere,
+        onPartagerStory: _role.estVisiteur ? null : _partagerVersetEnStory,
         onVoirCarte: _ouvrirCarteVerset,
         onOuvrirBible: () {
           final verset = _versetPriere;
@@ -1146,11 +1209,12 @@ class _RacineNouvelleState extends State<RacineNouvelle>
         onMaCarte: _role.estVisiteur
             ? null
             : () => _ouvrirDestination(DestinationNouvelle.carte),
+        onDon: () => _ouvrirDestination(DestinationNouvelle.donEntraide),
         campsEstAdmin:
             api.role == 'admin_general' || api.role == 'admin_etablissement',
         onAjouterCamp: () => _ajouterCamp(context),
         onModifierCamp: (a) => _modifierCamp(context, a),
-        premiersPas: _role.estVisiteur ? null : _cartePremiersPas(),
+        // Premiers pas hors accueil, première connexion.
         activites: [
           for (final a in _activites)
             a.avecTap(() {
@@ -1196,7 +1260,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
         child: PageConnexion(
           service: _serviceConnexion,
           onRetour: _allerAccueil,
-          filtreInitial: _filtreConnexion,
+          onNaviguer: _ouvrirDestination,
         ),
       ),
       messagerie: PageMessagerie(
@@ -1389,6 +1453,19 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       mediaChretien: PageMediaChretien(
         service: _serviceMedia,
         onRetour: _allerAccueil,
+        paroleVivante: PageParoleVivante(
+          service: _serviceParole,
+          onRetour: _allerAccueil,
+          embarque: true,
+        ),
+      ),
+      // Témoignages validés, désengorgement 18 déc. 2026 :
+      // rubrique Média Chrétien existante, témoignages
+      // approuvés seulement, retour vers l'onglet Connexion.
+      temoignages: PageMediaChretien(
+        service: _serviceMedia,
+        rubriqueInitiale: RubriqueMedia.temoignages,
+        onRetour: () => _allerOnglet(3),
         paroleVivante: PageParoleVivante(
           service: _serviceParole,
           onRetour: _allerAccueil,

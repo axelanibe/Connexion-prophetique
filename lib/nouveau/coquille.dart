@@ -88,12 +88,14 @@ class NouvelleCoquille extends StatefulWidget {
     this.roleCompte,
     this.scanAccueil,
     this.statistiques,
+    this.temoignages,
     this.onDestinationRefusee,
   });
 
   final String? roleCompte;
   final Widget? scanAccueil;
   final Widget? statistiques;
+  final Widget? temoignages;
   final void Function(DestinationNouvelle destination)? onDestinationRefusee;
   final Member? membre;
   final EtatCarte? etatCarte;
@@ -399,6 +401,8 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
         widget.paroleVivante!,
       DestinationNouvelle.mediaChretien when widget.mediaChretien != null =>
         widget.mediaChretien!,
+      DestinationNouvelle.temoignages when widget.temoignages != null =>
+        widget.temoignages!,
       DestinationNouvelle.elections when widget.elections != null =>
         widget.elections!,
       DestinationNouvelle.competitions when widget.competitions != null =>
@@ -446,7 +450,9 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
       (_destination == DestinationNouvelle.paroleVivante &&
           widget.paroleVivante != null) ||
       (_destination == DestinationNouvelle.mediaChretien &&
-          widget.mediaChretien != null);
+          widget.mediaChretien != null) ||
+      (_destination == DestinationNouvelle.temoignages &&
+          widget.temoignages != null);
 
   @override
   Widget build(BuildContext context) {

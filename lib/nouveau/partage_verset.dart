@@ -9,6 +9,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'page_accueil.dart' show VersetPriere;
 import 'palette.dart';
@@ -46,12 +47,35 @@ Future<bool> partagerImageVersetCapturee(
   }
 }
 
+/// Texte WhatsApp du verset, texte exact et référence,
+/// rien d'ajouté. Pure, testable sans ouvrir WhatsApp.
+String texteWhatsAppVerset(VersetPriere verset) =>
+    '${verset.texte}\n${verset.reference}';
+
+/// Lien WhatsApp du verset, encodé. Pure, testable.
+Uri uriWhatsAppVerset(VersetPriere verset) => Uri.parse(
+      'https://wa.me/?text=${Uri.encodeComponent(texteWhatsAppVerset(verset))}',
+    );
+
+/// Partage direct sur WhatsApp, verset exact affiché.
+/// Vrai si WhatsApp s'est ouvert, faux sinon. Aucun
+/// numéro, le membre choisit le destinataire.
+Future<bool> partagerVersetWhatsApp(VersetPriere verset) async {
+  try {
+    return await launchUrl(
+      uriWhatsAppVerset(verset),
+      mode: LaunchMode.externalApplication,
+    );
+  } catch (_) {
+    return false;
+  }
+}
+
 /// Aperçu du verset en image, avec partage et téléchargement.
 /// Le contexte doit rester celui de l'écran qui appelle, pour
 /// que la feuille de partage et les messages s'affichent au
 /// bon endroit.
-Future<void> partagerVerset(
-    BuildContext context, VersetPriere verset) {
+Future<void> partagerVerset(BuildContext context, VersetPriere verset) {
   return showDialog<void>(
     context: context,
     builder: (context) => _DialoguePartageVerset(verset: verset),
@@ -63,12 +87,10 @@ class _DialoguePartageVerset extends StatefulWidget {
   final VersetPriere verset;
 
   @override
-  State<_DialoguePartageVerset> createState() =>
-      _DialoguePartageVersetState();
+  State<_DialoguePartageVerset> createState() => _DialoguePartageVersetState();
 }
 
-class _DialoguePartageVersetState
-    extends State<_DialoguePartageVerset> {
+class _DialoguePartageVersetState extends State<_DialoguePartageVerset> {
   final _cleFrontiere = GlobalKey();
   var _occupe = false;
 
@@ -87,7 +109,8 @@ class _DialoguePartageVersetState
         widget.verset,
         _cleFrontiere,
       );
-      if (!ok && mounted) _dire(tr('Impossible de partager l’image du verset.'));
+      if (!ok && mounted)
+        _dire(tr('Impossible de partager l’image du verset.'));
     } finally {
       if (mounted) setState(() => _occupe = false);
     }

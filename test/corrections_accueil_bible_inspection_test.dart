@@ -94,7 +94,9 @@ void main() {
     await tester.pumpAndSettle();
     // Publier admin, cercle story seul, pas de pilule héros.
     expect(find.text('Publier'), findsNothing);
-    expect(find.text('Actualité'), findsOneWidget);
+    expect(find.text('Actualité'), findsNothing);
+    expect(find.text('Photo'), findsNothing);
+    expect(find.text('En direct'), findsNothing);
     // Bible une fois, Reprendre gardé, Lire distinct.
     expect(find.text('Bible'), findsNothing);
     expect(find.text('Reprendre la Bible'), findsOneWidget);

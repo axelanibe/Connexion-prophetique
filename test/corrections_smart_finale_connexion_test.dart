@@ -23,11 +23,14 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: buildTheme(),
-        home: const ProfilePage(initialRegister: false),
+        home: ProfilePage(
+            initialRegister: false, maintenant: DateTime(2026, 12, 18, 9)),
       ),
     );
     await tester.pumpAndSettle();
     expect(find.text('CONNEXION PROPHÉTIQUE'), findsOneWidget);
+    expect(find.text('Bonjour'), findsOneWidget);
+    expect(find.text('Bon retour'), findsNothing);
     expect(find.text('Former pour mieux servir'), findsOneWidget);
     expect(find.textContaining('vie de la structure'), findsOneWidget);
     expect(find.textContaining('communauté'), findsNothing);
@@ -50,7 +53,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: buildTheme(),
-        home: const ProfilePage(initialRegister: false),
+        home: ProfilePage(
+            initialRegister: false, maintenant: DateTime(2026, 12, 18, 9)),
       ),
     );
     await tester.pumpAndSettle();
