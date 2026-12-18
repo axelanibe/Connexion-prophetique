@@ -19,7 +19,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../api.dart';
 import '../app_models.dart' show Member;
-import 'activites_venir.dart' show AfficheActivite;
+import 'activites_venir.dart' show AfficheActivite, lieuPropre;
 import 'badge_camp.dart';
 import 'etat_vide.dart';
 import 'garde_ios_paiements.dart';
@@ -48,6 +48,8 @@ class PageCamps extends StatefulWidget {
     this.onGererProgramme,
     this.chargerProgramme,
     this.chargerPlan,
+    this.chargement = false,
+    this.onReessayer,
   });
 
   /// Camps et retraites de l'accueil, avec leurs identifiants
@@ -82,6 +84,8 @@ class PageCamps extends StatefulWidget {
   final Future<Map<String, dynamic>> Function(String evenementId)?
       chargerProgramme;
   final Future<Map<String, dynamic>> Function(String evenementId)? chargerPlan;
+  final bool chargement;
+  final VoidCallback? onReessayer;
 
   @override
   State<PageCamps> createState() => _PageCampsState();
@@ -434,19 +438,17 @@ class _PageCampsState extends State<PageCamps> {
           ),
         ),
         const SizedBox(height: 12),
-        if (camps.isEmpty && retraites.isEmpty)
+        if (widget.chargement && camps.isEmpty && retraites.isEmpty)
+          const EtatChargement()
+        else if (camps.isEmpty && retraites.isEmpty)
           EtatVide(
             icone: Icon(
               LucideIcons.tent,
               color: CouleursTheme.orIcone(context),
             ),
             texte: tr('Aucun camp ni retraite pour le moment.'),
-            actionLabel: tr('Lire le règlement du camp'),
-            onAction: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => const PageReglementCamp(),
-              ),
-            ),
+            actionLabel: tr('Actualiser'),
+            onAction: widget.onReessayer,
           )
         else ...[
           for (final camp in camps) ...[
@@ -565,15 +567,15 @@ class _CarteCamp extends StatelessWidget {
                   ),
                 ),
                 if (estAdmin && onModifierCamp != null)
-                  IconButton(
-                    onPressed: () => onModifierCamp!(activite),
-                    icon: const Icon(Icons.edit_outlined, size: 20),
-                    tooltip: tr('Modifier le camp'),
-                    color: CouleursTheme.encreSecondaire(context),
-                    padding: const EdgeInsets.all(4),
-                    constraints: const BoxConstraints(
-                      minWidth: 40,
-                      minHeight: 40,
+                  Tooltip(
+                    message: tr('Modifier le camp'),
+                    child: TextButton.icon(
+                      onPressed: () => onModifierCamp!(activite),
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      label: Text(tr('Modifier le camp')),
+                      style: TextButton.styleFrom(
+                          foregroundColor: CouleursTheme.encre(context),
+                          minimumSize: const Size(48, 48)),
                     ),
                   ),
               ],
@@ -607,19 +609,19 @@ class _CarteCamp extends StatelessWidget {
                     height: 1.4),
               )
             else
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: FilledButton.icon(
-                onPressed: onSinscrire,
-                style: FilledButton.styleFrom(
-                  backgroundColor: PaletteNouvelle.or,
-                  foregroundColor: Colors.white,
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: FilledButton.icon(
+                  onPressed: onSinscrire,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: PaletteNouvelle.or,
+                    foregroundColor: Colors.white,
+                  ),
+                  icon: const Icon(LucideIcons.arrowRight, size: 16),
+                  label: Text(tr('S’inscrire')),
                 ),
-                icon: const Icon(LucideIcons.arrowRight, size: 16),
-                label: Text(tr('S’inscrire')),
               ),
-            ),
           ],
         ),
       ),
@@ -694,25 +696,23 @@ class _CarteRetraite extends StatelessWidget {
             if (gardeIosPaiementsActive && activite.tarifFcfa > 0)
               Text(
                 tr(texteAccesCompteIos),
-                style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 13,
-                    height: 1.4),
+                style:
+                    TextStyle(color: Colors.white, fontSize: 13, height: 1.4),
               )
             else
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: FilledButton.icon(
-                onPressed: onSinscrire,
-                style: FilledButton.styleFrom(
-                  backgroundColor: PaletteNouvelle.or,
-                  foregroundColor: Colors.white,
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: FilledButton.icon(
+                  onPressed: onSinscrire,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: PaletteNouvelle.or,
+                    foregroundColor: Colors.white,
+                  ),
+                  icon: const Icon(LucideIcons.arrowRight, size: 16),
+                  label: Text(tr('S’inscrire')),
                 ),
-                icon: const Icon(LucideIcons.arrowRight, size: 16),
-                label: Text(tr('S’inscrire')),
               ),
-            ),
           ],
         ),
       ),
@@ -728,7 +728,9 @@ String _ligneDatesLieu(ActiviteAVenir a) {
       : fin == null || fin == debut
           ? _dateCourte(debut)
           : '${_dateCourte(debut)} ${tr('au')} ${_dateCourte(fin)}';
-  final lieu = a.lieu.isEmpty ? tr('Lieu à confirmer') : a.lieu;
+  final lieuPropreTexte = lieuPropre(a.lieu, '');
+  final lieu =
+      lieuPropreTexte.isEmpty ? tr('Lieu à confirmer') : lieuPropreTexte;
   return '$dates · $lieu';
 }
 
@@ -923,20 +925,20 @@ class _DetailCampState extends State<_DetailCamp> {
                     ),
                   )
                 else ...[
-                Text(
-                  '${tr('Total du plan')} : ${fcfa(_entier(plan, 'total_fcfa'))}',
-                  style: TextStyle(
-                    color: CouleursTheme.encre(context),
-                    fontWeight: FontWeight.w800,
+                  Text(
+                    '${tr('Total du plan')} : ${fcfa(_entier(plan, 'total_fcfa'))}',
+                    style: TextStyle(
+                      color: CouleursTheme.encre(context),
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${tr('Confirmé')} : ${fcfa(_entier(plan, 'paye_confirme_fcfa'))}'
-                  ' · ${tr('Reste à valider')} : ${fcfa(_entier(plan, 'reste_fcfa'))}',
-                  style:
-                      TextStyle(color: CouleursTheme.encreSecondaire(context)),
-                ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${tr('Confirmé')} : ${fcfa(_entier(plan, 'paye_confirme_fcfa'))}'
+                    ' · ${tr('Reste à valider')} : ${fcfa(_entier(plan, 'reste_fcfa'))}',
+                    style: TextStyle(
+                        color: CouleursTheme.encreSecondaire(context)),
+                  ),
                 ],
                 for (final ligne in lignes) ...[
                   const SizedBox(height: 6),
@@ -961,7 +963,9 @@ class _DetailCampState extends State<_DetailCamp> {
           ),
         ),
         const SizedBox(height: 12),
-        if (prochaine != null && montantProchaine > 0 && !gardeIosPaiementsActive)
+        if (prochaine != null &&
+            montantProchaine > 0 &&
+            !gardeIosPaiementsActive)
           SizedBox(
             width: double.infinity,
             child: FilledButton(
@@ -1013,10 +1017,9 @@ class _DetailCampState extends State<_DetailCamp> {
       children: [
         Align(
           alignment: Alignment.centerLeft,
-          child: TextButton.icon(
+          child: TextButton(
             onPressed: widget.onRetour,
-            icon: const Icon(LucideIcons.chevronLeft, size: 18),
-            label: Text(tr('Retour aux camps')),
+            child: Text(tr('Retour aux camps')),
           ),
         ),
         AfficheActivite(
@@ -1024,10 +1027,10 @@ class _DetailCampState extends State<_DetailCamp> {
           imageUrl: a.imageUrl,
           titre: a.titre,
           dates: _ligneDatesLieu(a),
-          assetSecours: a.estKairos &&
-                  a.imageId == '0ebba1d6-5785-4a00-8024-41807083bb70'
-              ? 'assets/affiche_kairos_2027.jpg'
-              : '',
+          assetSecours:
+              a.estKairos && a.imageId == '0ebba1d6-5785-4a00-8024-41807083bb70'
+                  ? 'assets/affiche_kairos_2027.jpg'
+                  : '',
         ),
         const SizedBox(height: 12),
         Text(
@@ -1161,7 +1164,9 @@ class _DetailCampState extends State<_DetailCamp> {
             const SizedBox(height: 20),
             _sectionPlan(context),
           ],
-          if (a.evenementId.isNotEmpty && a.tarifFcfa > 0 && !gardeIosPaiementsActive) ...[
+          if (a.evenementId.isNotEmpty &&
+              a.tarifFcfa > 0 &&
+              !gardeIosPaiementsActive) ...[
             const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,

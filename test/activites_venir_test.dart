@@ -335,8 +335,7 @@ void main() {
           tester.widget<FilledButton>(find.byType(FilledButton));
       expect(bouton.style?.backgroundColor?.resolve({}),
           PaletteNouvelle.or);
-      expect(bouton.style?.foregroundColor?.resolve({}),
-          PaletteNouvelle.bleuNuit);
+      expect(bouton.style?.foregroundColor?.resolve({}), Colors.white);
       expect(tester.getSize(find.byType(FilledButton)).height, 52);
       await tester.tap(find.text("S'inscrire à l'événement"));
       await tester.pump();
@@ -464,11 +463,11 @@ void main() {
     }
 
     test('palette camp, bleu nuit blanc or, 3 accents', () {
-      expect(CouleursCamp.bleuNuit, const Color(0xFF0B152B));
+      expect(CouleursCamp.bleuNuit, const Color(0xFF14233C));
       expect(CouleursCamp.blanc, Colors.white);
-      expect(CouleursCamp.or, const Color(0xFFD4A72C));
+      expect(CouleursCamp.or, const Color(0xFF0B5ED7));
       expect(CouleursCamp.fondClair, Colors.white);
-      expect(CouleursCamp.fondSombre, const Color(0xFF0B152B));
+      expect(CouleursCamp.fondSombre, const Color(0xFF14233C));
       final anciennes = {
         Color(0xFF2A0059),
         Color(0xFF190036),
@@ -498,7 +497,7 @@ void main() {
       // 8 catégories, 3 accents de bordure en clair.
       expect(categoriesCamp, hasLength(8));
       expect(bordures, {
-        CouleursCamp.bleuNuit,
+        PaletteNouvelle.bleuFonce,
         CouleursCamp.or,
         CouleursCamp.encreDouce,
       });

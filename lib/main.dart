@@ -40,6 +40,7 @@ import 'nouveau/racine.dart';
 import 'nouveau/redirection_app.dart';
 import 'nouveau/reglages_appareil.dart';
 import 'nouveau/reglage_theme.dart';
+import 'nouveau/smart.dart' show TransitionPageDouce;
 import 'nouveau/theme_sombre.dart';
 import 'nouveau/service_t9.dart';
 import 'push_notifications.dart';
@@ -54,6 +55,7 @@ import 'visite_guidee.dart';
 import 'web_assets.dart';
 import 'appels_screens.dart' deferred as appels;
 import 'mot_de_passe_force.dart' deferred as motDePasseForce;
+import 'nouveau/smart.dart' show RetourEcrit;
 
 export 'app_models.dart';
 
@@ -130,7 +132,8 @@ Future<void> main() async {
     api.restoreToken(), // jetons serveur conservés sur l'appareil
     app.load(), // restaure profil, plan de 21 jours et journal
     textSize.load(), // taille du texte de lecture, conservée sur l'appareil
-    notifSettings.load(), // réglages des notifications par catégorie, sur l'appareil
+    notifSettings
+        .load(), // réglages des notifications par catégorie, sur l'appareil
     choixSons.charger(), // choix des sons, gardés sur l'appareil seulement
     reglagesAppareil.load(), // son, vibration et sons dans l'application
     configService.load(), // version minimale en cache, repli hors ligne
@@ -174,7 +177,8 @@ Future<void> main() async {
   // exemple google-services.json manquant, ne bloque jamais le
   // démarrage, les notifications internes et locales continuent.
   unawaited(PushNotifications.instance.init());
-  BibleSync.instance.attach(); // favoris, surlignages et taille synchronisés, 31 oct. 2026
+  BibleSync.instance
+      .attach(); // favoris, surlignages et taille synchronisés, 31 oct. 2026
   runApp(const ConnexionProphetiqueApp());
   // Suppression de secours de l'indicateur de chargement, 31 oct. 2026 :
   // le 31 oct. au soir, une ancienne page gardée en cache hors ligne a
@@ -286,7 +290,7 @@ ThemeData buildTheme([DesignConfig? config]) {
     ),
   );
   final formeBouton = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(6),
+    borderRadius: BorderRadius.circular(14),
   );
   return ThemeData(
     useMaterial3: true,
@@ -341,7 +345,8 @@ ThemeData buildTheme([DesignConfig? config]) {
       style: FilledButton.styleFrom(
         backgroundColor: design.bleu,
         foregroundColor: PaletteNouvelle.blanc,
-        textStyle: const TextStyle(color: PaletteNouvelle.blanc, fontWeight: FontWeight.w700),
+        textStyle: const TextStyle(
+            color: PaletteNouvelle.blanc, fontWeight: FontWeight.w700),
         shape: formeBouton,
       ),
     ),
@@ -349,7 +354,8 @@ ThemeData buildTheme([DesignConfig? config]) {
       style: ElevatedButton.styleFrom(
         backgroundColor: design.bleu,
         foregroundColor: PaletteNouvelle.blanc,
-        textStyle: const TextStyle(color: PaletteNouvelle.blanc, fontWeight: FontWeight.w700),
+        textStyle: const TextStyle(
+            color: PaletteNouvelle.blanc, fontWeight: FontWeight.w700),
         elevation: 0,
         shape: formeBouton,
       ),
@@ -381,11 +387,11 @@ ThemeData buildTheme([DesignConfig? config]) {
       ),
     ),
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
-      TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
-      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-      TargetPlatform.windows: FadeUpwardsPageTransitionsBuilder(),
-      TargetPlatform.macOS: FadeUpwardsPageTransitionsBuilder(),
-      TargetPlatform.linux: FadeUpwardsPageTransitionsBuilder(),
+      TargetPlatform.android: TransitionPageDouce(),
+      TargetPlatform.iOS: TransitionPageDouce(),
+      TargetPlatform.windows: TransitionPageDouce(),
+      TargetPlatform.macOS: TransitionPageDouce(),
+      TargetPlatform.linux: TransitionPageDouce(),
     }),
     dividerTheme: const DividerThemeData(
       color: PaletteNouvelle.bordure,
@@ -393,9 +399,21 @@ ThemeData buildTheme([DesignConfig? config]) {
       thickness: 1,
     ),
     tabBarTheme: TabBarThemeData(
-      labelColor: design.bleuFonce,
+      labelColor: PaletteNouvelle.blanc,
       unselectedLabelColor: PaletteNouvelle.gris,
-      indicatorColor: design.bleu,
+      dividerColor: Colors.transparent,
+      indicator: BoxDecoration(
+        color: design.bleu,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      indicatorSize: TabBarIndicatorSize.tab,
+    ),
+    scrollbarTheme: ScrollbarThemeData(
+      thumbColor: WidgetStateProperty.all(
+        PaletteNouvelle.bleuDoux.withValues(alpha: 0.65),
+      ),
+      thickness: WidgetStateProperty.all(6),
+      radius: const Radius.circular(999),
     ),
   );
 }
@@ -419,7 +437,8 @@ ThemeData buildTheme([DesignConfig? config]) {
 Future<void> _programmerVersetEtRappels() async {
   try {
     // iOS ajouté le 7 nov. 2026, mêmes réglages Darwin que le verset.
-    if (defaultTargetPlatform != TargetPlatform.android && defaultTargetPlatform != TargetPlatform.iOS) return;
+    if (defaultTargetPlatform != TargetPlatform.android &&
+        defaultTargetPlatform != TargetPlatform.iOS) return;
     await DailyVerseNotifications.instance.init();
     final granted = await DailyVerseNotifications.instance.permissionGranted();
     if (granted) {
@@ -441,7 +460,8 @@ Future<void> _programmerVersetEtRappels() async {
 Future<void> scheduleBirthdayIfSoon() async {
   try {
     if (!app.dailyVerseNotif) return;
-    if (defaultTargetPlatform != TargetPlatform.android && defaultTargetPlatform != TargetPlatform.iOS) return;
+    if (defaultTargetPlatform != TargetPlatform.android &&
+        defaultTargetPlatform != TargetPlatform.iOS) return;
     final birth = app.member?.dateNaissance;
     if (birth == null) return;
     await DailyVerseNotifications.instance.scheduleBirthday(app.lang, birth);
@@ -460,9 +480,11 @@ Future<void> scheduleBirthdayIfSoon() async {
 Future<void> scheduleCotisationIfDue() async {
   try {
     if (!app.dailyVerseNotif) return;
-    if (defaultTargetPlatform != TargetPlatform.android && defaultTargetPlatform != TargetPlatform.iOS) return;
+    if (defaultTargetPlatform != TargetPlatform.android &&
+        defaultTargetPlatform != TargetPlatform.iOS) return;
     if (app.hasCotisationReminder) {
-      await DailyVerseNotifications.instance.scheduleCotisationReminder(app.lang);
+      await DailyVerseNotifications.instance
+          .scheduleCotisationReminder(app.lang);
     } else {
       await DailyVerseNotifications.instance.cancelCotisationReminder();
     }
@@ -481,7 +503,8 @@ Future<void> scheduleCotisationIfDue() async {
 /// les rappels.
 Future<void> scheduleRappelsIfEnabled() async {
   try {
-    if (defaultTargetPlatform != TargetPlatform.android && defaultTargetPlatform != TargetPlatform.iOS) return;
+    if (defaultTargetPlatform != TargetPlatform.android &&
+        defaultTargetPlatform != TargetPlatform.iOS) return;
     if (app.priereMatinNotif) {
       await DailyVerseNotifications.instance.schedulePrayerReminder(app.lang);
     } else {
@@ -534,7 +557,8 @@ class AppState extends ChangeNotifier {
   /// Rappel de cotisation du mois en cours, 29 oct. 2026 : vrai
   /// quand le serveur a émis la ligne de rappel, donc à partir du
   /// 15 et tant que la cotisation n'est pas soldée.
-  bool get hasCotisationReminder => notifications.any((n) => (n['type'] ?? '') == 'cotisation_rappel');
+  bool get hasCotisationReminder =>
+      notifications.any((n) => (n['type'] ?? '') == 'cotisation_rappel');
 
   Future<void> refreshNotifications() async {
     if (!api.isConnected) return;
@@ -543,11 +567,13 @@ class AppState extends ChangeNotifier {
       final list = data['notifications'];
       if (list is List) notifications = list.cast<Map<String, dynamic>>();
       final nonLues = (data['non_lues'] as num?)?.toInt();
-      unreadNotifications = nonLues ?? notifications.where((n) => n['lue'] != true).length;
+      unreadNotifications =
+          nonLues ?? notifications.where((n) => n['lue'] != true).length;
       notifyListeners();
       unawaited(scheduleCotisationIfDue());
     } catch (_) {}
   }
+
   Future<void> markNotificationRead(String id) async {
     final i = notifications.indexWhere((n) => (n['id'] ?? '').toString() == id);
     if (i >= 0 && notifications[i]['lue'] != true) {
@@ -563,6 +589,7 @@ class AppState extends ChangeNotifier {
       } catch (_) {}
     }
   }
+
   Future<void> markAllNotificationsRead() async {
     for (var i = 0; i < notifications.length; i++) {
       notifications[i] = {...notifications[i], 'lue': true};
@@ -591,7 +618,12 @@ class AppState extends ChangeNotifier {
 
   // Établissements, repli local : la liste du serveur, gardée
   // d'une synchro à l'autre pour le formulaire d'inscription.
-  final etabs = <Etab>[Etab('ISPAM'), Etab('Céleste'), Etab('La Silhouette'), Etab('BNC')];
+  final etabs = <Etab>[
+    Etab('ISPAM'),
+    Etab('Céleste'),
+    Etab('La Silhouette'),
+    Etab('BNC')
+  ];
 
   // Notification du verset du jour, 27 oct. 2026 : activée par
   // défaut, l'utilisateur peut l'éteindre depuis la page Bible.
@@ -600,6 +632,7 @@ class AppState extends ChangeNotifier {
     dailyVerseNotif = v;
     changed();
   }
+
   // Rappels prière du matin et Bible non lue, 3 nov. 2026 :
   // activés par défaut comme le verset du jour, réglés depuis
   // la page Réglages des notifications, téléphone seulement.
@@ -634,9 +667,44 @@ class AppState extends ChangeNotifier {
       if (m == null) {
         await prefs.remove('member');
       } else {
-        await prefs.setString('member', jsonEncode({'name': m.name, 'mat': m.matricule, 'etab': m.etab, 'fonction': m.fonction, 'ministere': m.ministere, 'photo': m.photoPath, 'photoData': m.photoData, 'since': m.since.toIso8601String(), 'validUntil': m.validUntilOverride?.toIso8601String(), 'birth': m.dateNaissance?.toIso8601String(), 'tel': m.telephone, 'anneeAdhesion': m.anneeAdhesion, 'statutAdhesion': m.statutAdhesion, 'ville': m.ville, 'email': m.email}));
+        await prefs.setString(
+            'member',
+            jsonEncode({
+              'name': m.name,
+              'mat': m.matricule,
+              'etab': m.etab,
+              'fonction': m.fonction,
+              'ministere': m.ministere,
+              'photo': m.photoPath,
+              'photoData': m.photoData,
+              'since': m.since.toIso8601String(),
+              'validUntil': m.validUntilOverride?.toIso8601String(),
+              'birth': m.dateNaissance?.toIso8601String(),
+              'tel': m.telephone,
+              'anneeAdhesion': m.anneeAdhesion,
+              'statutAdhesion': m.statutAdhesion,
+              'ville': m.ville,
+              'email': m.email
+            }));
       }
-      await prefs.setStringList('etabs', etabs.map((e) => jsonEncode({'name': e.name, 'id': e.id, 'imagePath': e.imagePath, 'imageUrl': e.imageUrl, 'activities': e.activities.map((a) => {'title': a.title, 'imagePath': a.imagePath, 'imageUrl': a.imageUrl, 'serverId': a.serverId}).toList()})).toList());
+      await prefs.setStringList(
+          'etabs',
+          etabs
+              .map((e) => jsonEncode({
+                    'name': e.name,
+                    'id': e.id,
+                    'imagePath': e.imagePath,
+                    'imageUrl': e.imageUrl,
+                    'activities': e.activities
+                        .map((a) => {
+                              'title': a.title,
+                              'imagePath': a.imagePath,
+                              'imageUrl': a.imageUrl,
+                              'serverId': a.serverId
+                            })
+                        .toList()
+                  }))
+              .toList());
       await prefs.setString('pays_residence', paysResidence);
       await prefs.setBool('daily_verse_notif', dailyVerseNotif);
       await prefs.setBool('priere_matin_notif', priereMatinNotif);
@@ -650,7 +718,10 @@ class AppState extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       final savedLang = prefs.getString('lang');
-      if (savedLang == 'fr' || savedLang == 'en') { lang = savedLang!; setCurrentLang(lang); }
+      if (savedLang == 'fr' || savedLang == 'en') {
+        lang = savedLang!;
+        setCurrentLang(lang);
+      }
       paysResidence = prefs.getString('pays_residence') ?? '';
       dailyVerseNotif = prefs.getBool('daily_verse_notif') ?? true;
       priereMatinNotif = prefs.getBool('priere_matin_notif') ?? true;
@@ -659,7 +730,22 @@ class AppState extends ChangeNotifier {
       if (m != null) {
         final j = jsonDecode(m) as Map<String, dynamic>;
         final validSaved = j['validUntil'] as String?;
-        member = Member(j['name'] as String, j['mat'] as String, j['etab'] as String, DateTime.parse(j['since'] as String), fonction: (j['fonction'] as String?) ?? '', ministere: (j['ministere'] as String?) ?? '', photoPath: (j['photo'] as String?) ?? '', photoData: (j['photoData'] as String?) ?? '', validUntilOverride: validSaved == null ? null : DateTime.tryParse(validSaved), dateNaissance: (j['birth'] as String?) == null ? null : DateTime.tryParse(j['birth'] as String), telephone: (j['tel'] as String?) ?? '', anneeAdhesion: (j['anneeAdhesion'] as num?)?.toInt(), statutAdhesion: (j['statutAdhesion'] as String?) ?? '', ville: (j['ville'] as String?) ?? '', email: (j['email'] as String?) ?? '');
+        member = Member(j['name'] as String, j['mat'] as String,
+            j['etab'] as String, DateTime.parse(j['since'] as String),
+            fonction: (j['fonction'] as String?) ?? '',
+            ministere: (j['ministere'] as String?) ?? '',
+            photoPath: (j['photo'] as String?) ?? '',
+            photoData: (j['photoData'] as String?) ?? '',
+            validUntilOverride:
+                validSaved == null ? null : DateTime.tryParse(validSaved),
+            dateNaissance: (j['birth'] as String?) == null
+                ? null
+                : DateTime.tryParse(j['birth'] as String),
+            telephone: (j['tel'] as String?) ?? '',
+            anneeAdhesion: (j['anneeAdhesion'] as num?)?.toInt(),
+            statutAdhesion: (j['statutAdhesion'] as String?) ?? '',
+            ville: (j['ville'] as String?) ?? '',
+            email: (j['email'] as String?) ?? '');
       }
       final savedEtabs = prefs.getStringList('etabs');
       if (savedEtabs != null && savedEtabs.isNotEmpty) {
@@ -668,11 +754,18 @@ class AppState extends ChangeNotifier {
           ..addAll(savedEtabs.map((x) {
             try {
               final j = jsonDecode(x) as Map<String, dynamic>;
-              final e = Etab((j['name'] ?? '').toString(), id: (j['id'] ?? '').toString(), imagePath: (j['imagePath'] ?? '').toString(), imageUrl: (j['imageUrl'] ?? '').toString());
+              final e = Etab((j['name'] ?? '').toString(),
+                  id: (j['id'] ?? '').toString(),
+                  imagePath: (j['imagePath'] ?? '').toString(),
+                  imageUrl: (j['imageUrl'] ?? '').toString());
               final acts = j['activities'];
               if (acts is List) {
                 for (final a in acts) {
-                  if (a is Map) e.activities.add(ActivityItem((a['title'] ?? '').toString(), imagePath: (a['imagePath'] ?? '').toString(), imageUrl: (a['imageUrl'] ?? '').toString(), serverId: (a['serverId'] ?? '').toString()));
+                  if (a is Map)
+                    e.activities.add(ActivityItem((a['title'] ?? '').toString(),
+                        imagePath: (a['imagePath'] ?? '').toString(),
+                        imageUrl: (a['imageUrl'] ?? '').toString(),
+                        serverId: (a['serverId'] ?? '').toString()));
                 }
               }
               return e;
@@ -693,6 +786,7 @@ class AppState extends ChangeNotifier {
     isAdminGeneral = role == 'admin_general';
     notifyListeners();
   }
+
   Future<bool> syncServerProfile() async {
     if (!api.isConnected) return false;
     // Lot C : un visiteur n'a pas de fiche membre. La synchro
@@ -707,11 +801,14 @@ class AppState extends ChangeNotifier {
       if (matricule.isEmpty || name.isEmpty) return false;
       final etab = (moi['etablissement'] ?? '').toString();
       final valide = DateTime.tryParse((moi['valide_jusqua'] ?? '').toString());
-      final inscrit = DateTime.tryParse((moi['inscrit_le'] ?? '').toString()) ?? DateTime.now();
+      final inscrit = DateTime.tryParse((moi['inscrit_le'] ?? '').toString()) ??
+          DateTime.now();
       final old = member;
       final serverPhoto = (moi['photo'] ?? '').toString();
       final serverFonction = (moi['fonction'] ?? '').toString();
-      if (serverFonction.isEmpty && (old?.fonction ?? '').isNotEmpty && kFonctions.contains(old!.fonction)) {
+      if (serverFonction.isEmpty &&
+          (old?.fonction ?? '').isNotEmpty &&
+          kFonctions.contains(old!.fonction)) {
         unawaited(api.updateFonction(old.fonction));
       }
       // Correctif anniversaire, 4 nov. 2026 : avant, cette
@@ -725,13 +822,16 @@ class AppState extends ChangeNotifier {
       final birthRaw = (moi['date_naissance'] ?? '').toString();
       final birth = birthRaw.isEmpty ? null : DateTime.tryParse(birthRaw);
       final anneeRaw = moi['annee_adhesion'];
-      final anneeServeur = anneeRaw is num ? anneeRaw.toInt() : int.tryParse((anneeRaw ?? '').toString());
+      final anneeServeur = anneeRaw is num
+          ? anneeRaw.toInt()
+          : int.tryParse((anneeRaw ?? '').toString());
       member = Member(
         name,
         matricule,
         etab.isEmpty ? (old?.etab ?? '') : etab,
         inscrit,
-        fonction: serverFonction.isNotEmpty ? serverFonction : (old?.fonction ?? ''),
+        fonction:
+            serverFonction.isNotEmpty ? serverFonction : (old?.fonction ?? ''),
         ministere: old?.ministere ?? '',
         photoPath: serverPhoto.isNotEmpty ? '' : (old?.photoPath ?? ''),
         photoData: serverPhoto,
@@ -760,7 +860,8 @@ class AppState extends ChangeNotifier {
       // renvoie son fuseau courant au serveur, sans GPS, sans pays
       // deviné. Si l'appareil a changé de fuseau, le serveur est
       // mis à jour ; sinon la mise à jour est sans effet.
-      unawaited(api.updateFuseau(fuseauAppareilLabel(), fuseauDecalageMinutes()));
+      unawaited(
+          api.updateFuseau(fuseauAppareilLabel(), fuseauDecalageMinutes()));
       return true;
     } catch (_) {
       return false;
@@ -769,35 +870,53 @@ class AppState extends ChangeNotifier {
 
   /// Membre créé depuis la réponse serveur d'inscription ou de connexion.
   Future<void> setServerMember(Map<String, dynamic> moi,
-      {String fonction = '', String ministere = '', String photoPath = ''}) async {
+      {String fonction = '',
+      String ministere = '',
+      String photoPath = ''}) async {
     final matricule = (moi['matricule'] ?? '').toString();
     final name = (moi['nom_complet'] ?? '').toString();
     final etab = (moi['etablissement'] ?? '').toString();
     final valide = DateTime.tryParse((moi['valide_jusqua'] ?? '').toString());
-    final inscrit = DateTime.tryParse((moi['inscrit_le'] ?? '').toString()) ?? DateTime.now();
+    final inscrit = DateTime.tryParse((moi['inscrit_le'] ?? '').toString()) ??
+        DateTime.now();
     // Photo serveur d'abord : un membre qui se reconnecte retrouve
     // la photo envoyée avant, même si la déconnexion a effacé le
     // profil local. Sans photo serveur, on garde celle du formulaire.
     final serverPhoto = (moi['photo'] ?? '').toString();
     final serverFonction = (moi['fonction'] ?? '').toString();
-    final oldFonction = member?.matricule == matricule ? (member?.fonction ?? '') : '';
+    final oldFonction =
+        member?.matricule == matricule ? (member?.fonction ?? '') : '';
     // Date de naissance venue du serveur, 29 oct. 2026 : seuls le
     // mois et le jour seront comparés, jamais l'année ni un âge.
     // Une chaîne vide ou absente donne null, pas d'erreur.
     final birthRaw = (moi['date_naissance'] ?? '').toString();
     final birth = birthRaw.isEmpty ? null : DateTime.tryParse(birthRaw);
     final anneeRaw2 = moi['annee_adhesion'];
-    final anneeServeur2 = anneeRaw2 is num ? anneeRaw2.toInt() : int.tryParse((anneeRaw2 ?? '').toString());
+    final anneeServeur2 = anneeRaw2 is num
+        ? anneeRaw2.toInt()
+        : int.tryParse((anneeRaw2 ?? '').toString());
     // Pays de résidence venu du serveur, cartes 64 et 127 : la
     // colonne existe depuis la carte 127. Un pays serveur non
     // vide l'emporte, sinon le pays local choisi à l'inscription
     // est gardé, jamais effacé ici. La valeur serveur, en
     // majuscules, est ramenée à l'entrée canonique de la liste.
     final paysServeur = (moi['pays_residence'] ?? moi['pays'] ?? '').toString();
-    if (paysServeur.isNotEmpty) paysResidence = paysResidenceCanonique(paysServeur);
+    if (paysServeur.isNotEmpty)
+      paysResidence = paysResidenceCanonique(paysServeur);
     member = Member(name, matricule, etab, inscrit,
-        fonction: serverFonction.isNotEmpty ? serverFonction : (fonction.isNotEmpty ? fonction : oldFonction), ministere: ministere,
-        photoPath: serverPhoto.isNotEmpty ? '' : photoPath, photoData: serverPhoto, validUntilOverride: valide, dateNaissance: birth, telephone: (moi['telephone'] ?? '').toString(), anneeAdhesion: anneeServeur2, statutAdhesion: (moi['statut_adhesion'] ?? '').toString(), ville: (moi['ville'] ?? '').toString(), email: (moi['email'] ?? '').toString());
+        fonction: serverFonction.isNotEmpty
+            ? serverFonction
+            : (fonction.isNotEmpty ? fonction : oldFonction),
+        ministere: ministere,
+        photoPath: serverPhoto.isNotEmpty ? '' : photoPath,
+        photoData: serverPhoto,
+        validUntilOverride: valide,
+        dateNaissance: birth,
+        telephone: (moi['telephone'] ?? '').toString(),
+        anneeAdhesion: anneeServeur2,
+        statutAdhesion: (moi['statut_adhesion'] ?? '').toString(),
+        ville: (moi['ville'] ?? '').toString(),
+        email: (moi['email'] ?? '').toString());
     final role = api.role;
     isAdmin = role == 'admin_general' || role == 'admin_etablissement';
     isAdminGeneral = role == 'admin_general';
@@ -808,6 +927,7 @@ class AppState extends ChangeNotifier {
     // courriel d'anniversaire, sans GPS, sans pays deviné.
     unawaited(api.updateFuseau(fuseauAppareilLabel(), fuseauDecalageMinutes()));
   }
+
   Future<bool> uploadMemberPhotoData(String dataUrl) async {
     if (member == null) return false;
     try {
@@ -821,7 +941,15 @@ class AppState extends ChangeNotifier {
       return false;
     }
   }
-  void updateLocalProfile({String? fonction, String? ministere, DateTime? dateNaissance, bool clearBirth = false, int? anneeAdhesion, String? telephone, String? paysResidence}) {
+
+  void updateLocalProfile(
+      {String? fonction,
+      String? ministere,
+      DateTime? dateNaissance,
+      bool clearBirth = false,
+      int? anneeAdhesion,
+      String? telephone,
+      String? paysResidence}) {
     if (member == null) return;
     final m = member!;
     // Pays de résidence, carte 64 : gardé ici aussi, pour que
@@ -830,7 +958,18 @@ class AppState extends ChangeNotifier {
     // Tranche carte, 4 nov. 2026 : le telephone et l'annee d'adhesion
     // sont conserves ici, sinon chaque mise a jour locale les
     // effacait, le telephone n'etant meme pas repris avant.
-    member = Member(m.name, m.matricule, m.etab, m.since, fonction: fonction ?? m.fonction, ministere: ministere ?? m.ministere, photoPath: m.photoPath, photoData: m.photoData, validUntilOverride: m.validUntilOverride, dateNaissance: clearBirth ? null : (dateNaissance ?? m.dateNaissance), telephone: telephone ?? m.telephone, anneeAdhesion: anneeAdhesion ?? m.anneeAdhesion, statutAdhesion: m.statutAdhesion, ville: m.ville, email: m.email);
+    member = Member(m.name, m.matricule, m.etab, m.since,
+        fonction: fonction ?? m.fonction,
+        ministere: ministere ?? m.ministere,
+        photoPath: m.photoPath,
+        photoData: m.photoData,
+        validUntilOverride: m.validUntilOverride,
+        dateNaissance: clearBirth ? null : (dateNaissance ?? m.dateNaissance),
+        telephone: telephone ?? m.telephone,
+        anneeAdhesion: anneeAdhesion ?? m.anneeAdhesion,
+        statutAdhesion: m.statutAdhesion,
+        ville: m.ville,
+        email: m.email);
     notifyListeners();
     _save();
   }
@@ -849,7 +988,8 @@ class AppState extends ChangeNotifier {
         } catch (_) {
           ok = false;
         }
-        if (!ok && attempt == 0) await Future.delayed(const Duration(seconds: 3));
+        if (!ok && attempt == 0)
+          await Future.delayed(const Duration(seconds: 3));
       }
       if (!ok) return;
       await syncServerProfile();
@@ -858,12 +998,19 @@ class AppState extends ChangeNotifier {
         final cache = CacheContenus(api);
         final etabsJson = await cache.chargerEtablissements();
         if (etabsJson.isNotEmpty) {
-          final anciennesActivites = {for (final e in etabs) if (e.id.isNotEmpty) e.id: e.activities};
+          final anciennesActivites = {
+            for (final e in etabs)
+              if (e.id.isNotEmpty) e.id: e.activities
+          };
           etabs.clear();
           for (final e in etabsJson) {
             final id = (e['id'] ?? '').toString();
             final name = (e['nom'] ?? '').toString();
-            final etab = Etab(name, id: id, imageUrl: (e['image_id'] ?? '').toString().isEmpty ? '' : '$kApiBaseUrl/fichiers/${e['image_id']}');
+            final etab = Etab(name,
+                id: id,
+                imageUrl: (e['image_id'] ?? '').toString().isEmpty
+                    ? ''
+                    : '$kApiBaseUrl/fichiers/${e['image_id']}');
             final anciennes = id.isEmpty ? null : anciennesActivites[id];
             if (anciennes != null) etab.activities.addAll(anciennes);
             etabs.add(etab);
@@ -912,8 +1059,16 @@ final app = AppState();
 // (renouvellement en échec répété), sans contexte à portée.
 final GlobalKey<NavigatorState> cleNavigateurApp = GlobalKey<NavigatorState>();
 
-void go(BuildContext c, Widget page) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => page));
-const _cheminsConnus = {'', '/', '/index.html', '/bible', '/librairie', '/carte'};
+void go(BuildContext c, Widget page) =>
+    Navigator.of(c).push(MaterialPageRoute(builder: (_) => page));
+const _cheminsConnus = {
+  '',
+  '/',
+  '/index.html',
+  '/bible',
+  '/librairie',
+  '/carte'
+};
 
 bool cheminAppConnu(String chemin) {
   var c = chemin;
@@ -949,7 +1104,8 @@ class _ChargementDifferePageState extends State<_ChargementDifferePage> {
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
-          builder: (_) => _ErreurChargementDifferePage(page: widget.page, charger: widget.charger),
+          builder: (_) => _ErreurChargementDifferePage(
+              page: widget.page, charger: widget.charger),
         ),
       );
       return;
@@ -978,13 +1134,20 @@ class _ChargementDifferePageState extends State<_ChargementDifferePage> {
 }
 
 class _ErreurChargementDifferePage extends StatelessWidget {
-  const _ErreurChargementDifferePage({required this.page, required this.charger});
+  const _ErreurChargementDifferePage(
+      {required this.page, required this.charger});
   final Widget Function() page;
   final Future<void> Function() charger;
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: ModalRoute.of(context)?.canPop == true
+            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+            : null,
+      ),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -999,7 +1162,8 @@ class _ErreurChargementDifferePage extends StatelessWidget {
               ElevatedButton(
                 onPressed: () => Navigator.of(context).pushReplacement(
                   MaterialPageRoute(
-                    builder: (_) => _ChargementDifferePage(page: page, charger: charger),
+                    builder: (_) =>
+                        _ChargementDifferePage(page: page, charger: charger),
                   ),
                 ),
                 child: Text(tr('Réessayer')),
@@ -1012,11 +1176,11 @@ class _ErreurChargementDifferePage extends StatelessWidget {
   }
 }
 
-
 void toast(BuildContext c, String m) =>
     ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(m)));
 Widget live(Widget Function(BuildContext) build) =>
     ListenableBuilder(listenable: app, builder: (c, _) => build(c));
+
 /// Cadre fin, tranche T11 : l'ancienne coquille (tiroir, onglets,
 /// barre du haut) a disparu avec l'ancienne version. Il ne reste
 /// qu'un Scaffold avec une barre de titre et le corps, pour les
@@ -1028,6 +1192,11 @@ Widget basic(String title, List<Widget> children) {
     return Scaffold(
       backgroundColor: CouleursTheme.fond(context),
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: ModalRoute.of(context)?.canPop == true
+            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+            : null,
         backgroundColor:
             sombre ? PaletteNouvelle.fondSombre : PaletteNouvelle.blanc,
         foregroundColor:
@@ -1036,10 +1205,13 @@ Widget basic(String title, List<Widget> children) {
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(Cp.s3),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: children,
-        ),
+        child: Center(
+            child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: children,
+                ))),
       ),
     );
   });
@@ -1063,8 +1235,9 @@ bool get _compteConnecte => app.member != null || api.estVisiteur;
 /// connecté, membre ou visiteur, le formulaire sinon. Le
 /// visiteur voit le contenu public seulement, la coquille
 /// et le serveur ferment le reste.
-Widget _accueilOuConnexion() =>
-    _compteConnecte ? _racineNouvelle() : const ProfilePage(initialRegister: false);
+Widget _accueilOuConnexion() => _compteConnecte
+    ? _racineNouvelle()
+    : const ProfilePage(initialRegister: false);
 
 /// Après une fusion de comptes, lot C comptes, 12 déc.
 /// 2026 : les jetons sont déjà ceux du compte gardé, le
@@ -1120,7 +1293,7 @@ class ConnexionProphetiqueApp extends StatelessWidget {
         // aussi configService, pour afficher l'écran de mise à jour
         // obligatoire dès que la synchronisation le déclenche.
         listenable: Listenable.merge(
-            [textSize, app, configService, langueNotifier]),
+            [textSize, app, configService, langueNotifier, reglageTheme.mode]),
         // Responsive global, 4 nov. 2026 : base 360 px, adaptation
         // texte minimale. Les largeurs fixes existantes ne sont pas
         // converties, seuls les nouveaux widgets UX utilisent .h/.w,
@@ -1130,33 +1303,38 @@ class ConnexionProphetiqueApp extends StatelessWidget {
           minTextAdapt: true,
           splitScreenMode: true,
           builder: (context, _) => MaterialApp(
-          navigatorKey: cleNavigateurApp,
-          title: 'Connexion Prophétique',
-          debugShowCheckedModeBanner: false,
-          theme: buildTheme(),
-          scrollBehavior: AppScrollBehavior(),
-          builder: (context, child) {
-            // scale(1.0) donne le facteur systeme effectif ; on le
-            // multiplie par le facteur du reglage, sans le remplacer.
-            final facteur = MediaQuery.of(context).textScaler.scale(1.0) * textSize.factor;
-            // Mise à jour obligatoire, 16 nov. 2026 : quand la
-            // version installée est inférieure à la version minimale
-            // du serveur, l'écran de mise à jour remplace tout le
-            // contenu, sans barre du bas ni retour possible. Le
-            // réglage de taille du texte s'applique aussi à cet écran.
-            final contenu = configService.mustUpdate
-                ? UpdateRequiredScreen(updateUrl: configService.current.updateUrl)
-                : (child ?? const SizedBox.shrink());
-            return MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                textScaler: TextScaler.linear(facteur),
-              ),
-              child: contenu,
-            );
-          },
-          home: const SplashScreen(),
+            navigatorKey: cleNavigateurApp,
+            title: 'Connexion Prophétique',
+            debugShowCheckedModeBanner: false,
+            theme: buildTheme(),
+            darkTheme: buildThemeSombre(),
+            themeMode:
+                reglageTheme.sombreEffectif ? ThemeMode.dark : ThemeMode.light,
+            scrollBehavior: AppScrollBehavior(),
+            builder: (context, child) {
+              // scale(1.0) donne le facteur systeme effectif ; on le
+              // multiplie par le facteur du reglage, sans le remplacer.
+              final facteur = MediaQuery.of(context).textScaler.scale(1.0) *
+                  textSize.factor;
+              // Mise à jour obligatoire, 16 nov. 2026 : quand la
+              // version installée est inférieure à la version minimale
+              // du serveur, l'écran de mise à jour remplace tout le
+              // contenu, sans barre du bas ni retour possible. Le
+              // réglage de taille du texte s'applique aussi à cet écran.
+              final contenu = configService.mustUpdate
+                  ? UpdateRequiredScreen(
+                      updateUrl: configService.current.updateUrl)
+                  : (child ?? const SizedBox.shrink());
+              return MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: TextScaler.linear(facteur),
+                ),
+                child: contenu,
+              );
+            },
+            home: const SplashScreen(),
+          ),
         ),
-      ),
       );
 }
 
@@ -1167,7 +1345,8 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
   bool _navigated = false;
   late final AnimationController _controller;
   late final Animation<double> _logoOpacity;
@@ -1182,15 +1361,22 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     // démarrage. Le logo, le trait et le texte s'affichent donc
     // d'emblée à pleine opacité, sans fondu, puis passage à l'accueil
     // comme avant (1,8 s au total).
-    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
-    _logoOpacity = Tween<double>(begin: 0, end: 1).animate(CurvedAnimation(parent: _controller, curve: const Interval(0, 0.5, curve: Curves.easeOut)));
+    _controller = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 1400));
+    _logoOpacity = Tween<double>(begin: 0, end: 1).animate(CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0, 0.5, curve: Curves.easeOut)));
     // Pas d'agrandissement pendant l'animation, 27 oct. 2026 : le
     // scale 0,92 vers 1,0 forçait l'image à être redessinée à une
     // taille intermédiaire, ce qui floutait les traits fins du C
     // et faisait disparaître la flamme. Fondu seul, taille finale
     // dès le premier affichage, donc net dès le départ.
-    _lineOpacity = Tween<double>(begin: 0, end: 1).animate(CurvedAnimation(parent: _controller, curve: const Interval(0.45, 0.75, curve: Curves.easeOut)));
-    _textOpacity = Tween<double>(begin: 0, end: 1).animate(CurvedAnimation(parent: _controller, curve: const Interval(0.6, 1, curve: Curves.easeOut)));
+    _lineOpacity = Tween<double>(begin: 0, end: 1).animate(CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.45, 0.75, curve: Curves.easeOut)));
+    _textOpacity = Tween<double>(begin: 0, end: 1).animate(CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.6, 1, curve: Curves.easeOut)));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final reduceMotion = MediaQuery.of(context).disableAnimations;
       // Affichage d'emblée, sans fondu : voir le commentaire ci-dessus.
@@ -1245,9 +1431,12 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     // qui la porte, comme les autorisations. La page marque
     // elle-même le drapeau, puis mène à la suite, autorisations,
     // ouverture, connexion.
-    if (presentationActive(isWeb: kIsWeb, dejaVue: await presentationDejaVue())) {
+    if (presentationActive(
+        isWeb: kIsWeb, dejaVue: await presentationDejaVue())) {
       next = const PresentationApresInscriptionPage(premiereInstallation: true);
-    } else if (!kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS)) {
+    } else if (!kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS)) {
       // Écran de bienvenue des autorisations, 29 oct. 2026 : téléphone
       // seulement, premier lancement seulement. iOS ajouté le 7 nov.
       // 2026. Ni Android ni iOS ne permettent de demander les
@@ -1258,7 +1447,9 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
         final prefs = await SharedPreferences.getInstance();
         if (prefs.getBool('permissions_bienvenue_vues') != true) {
           next = const PermissionsWelcomePage();
-        } else if (defaultTargetPlatform == TargetPlatform.android && !_compteConnecte && prefs.getBool('ouverture_vue') != true) {
+        } else if (defaultTargetPlatform == TargetPlatform.android &&
+            !_compteConnecte &&
+            prefs.getBool('ouverture_vue') != true) {
           next = const OuverturePage();
         } else if (!_compteConnecte) {
           // Vitrine web seulement, 1er nov. 2026 : sur application,
@@ -1295,7 +1486,8 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     // l'afficher plus grand sur un écran dense le rendrait flou.
     // Un fichier logo plus grand, fourni par la structure,
     // permettrait de relever ce plafond sans perte de netteté.
-    final logoWidth = (MediaQuery.of(context).size.width * 0.7).clamp(240.0, 420.0);
+    final logoWidth =
+        (MediaQuery.of(context).size.width * 0.7).clamp(240.0, 420.0);
     return GestureDetector(
       onTap: _goHome,
       child: Scaffold(
@@ -1319,20 +1511,30 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                       filterQuality: FilterQuality.high,
                       fallback: Text('Connexion\nProphétique',
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w700))),
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 30,
+                              fontWeight: FontWeight.w700))),
                 ),
                 const SizedBox(height: Cp.s3),
                 AnimatedBuilder(
                   animation: _controller,
-                  builder: (_, child) => Opacity(opacity: _lineOpacity.value, child: child),
-                  child: Container(width: 64, height: 3, color: PaletteNouvelle.or),
+                  builder: (_, child) =>
+                      Opacity(opacity: _lineOpacity.value, child: child),
+                  child: Container(
+                      width: 64, height: 3, color: PaletteNouvelle.or),
                 ),
                 const SizedBox(height: Cp.s2),
                 AnimatedBuilder(
                   animation: _controller,
-                  builder: (_, child) => Opacity(opacity: _textOpacity.value, child: child),
+                  builder: (_, child) =>
+                      Opacity(opacity: _textOpacity.value, child: child),
                   child: Text(tr('Former pour mieux servir'),
-                      style: TextStyle(color: PaletteNouvelle.or, fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+                      style: TextStyle(
+                          color: PaletteNouvelle.or,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.5)),
                 ),
               ],
             ),
@@ -1355,6 +1557,11 @@ class PageNonTrouvee extends StatelessWidget {
     return Scaffold(
       backgroundColor: Cp.surface,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: ModalRoute.of(context)?.canPop == true
+            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+            : null,
         backgroundColor: Cp.blanc,
         foregroundColor: Cp.encre,
         title: Text(tr('Page non trouvée')),
@@ -1422,10 +1629,15 @@ Future<bool> demanderPermissionAuMoment(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(titre),
-        content: Text(tr('Cette autorisation est refusée sur ce téléphone. Active-la dans les réglages du téléphone pour utiliser cette fonctionnalité.')),
+        content: Text(tr(
+            'Cette autorisation est refusée sur ce téléphone. Active-la dans les réglages du téléphone pour utiliser cette fonctionnalité.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Plus tard'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Ouvrir les réglages'))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(tr('Plus tard'))),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(tr('Ouvrir les réglages'))),
         ],
       ),
     );
@@ -1443,8 +1655,12 @@ Future<bool> demanderPermissionAuMoment(
         title: Text(titre),
         content: Text(explication),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Annuler'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Continuer'))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(tr('Annuler'))),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(tr('Continuer'))),
         ],
       ),
     );
@@ -1457,16 +1673,19 @@ Future<bool> demanderPermissionAuMoment(
   }
   if (statut.isGranted || statut == PermissionStatus.limited) return true;
   if (context.mounted) {
-    toast(context, tr('Autorisation refusée : tu pourras l’activer plus tard dans les réglages du téléphone.'));
+    toast(context,
+        tr('Autorisation refusée : tu pourras l’activer plus tard dans les réglages du téléphone.'));
   }
   return false;
 }
 
-Future<bool> demanderCameraAuMoment(BuildContext context) => demanderPermissionAuMoment(
+Future<bool> demanderCameraAuMoment(BuildContext context) =>
+    demanderPermissionAuMoment(
       context,
       Permission.camera,
       titre: tr('Appareil photo'),
-      explication: tr('Pour scanner le QR code de la carte d’un membre, l’application a besoin de l’appareil photo.'),
+      explication: tr(
+          'Pour scanner le QR code de la carte d’un membre, l’application a besoin de l’appareil photo.'),
     );
 
 // Écran de bienvenue des autorisations, 29 oct. 2026 : affiché une
@@ -1491,7 +1710,8 @@ class PermissionsWelcomePage extends StatefulWidget {
   State<PermissionsWelcomePage> createState() => _PermissionsWelcomePageState();
 }
 
-class _PermissionsWelcomePageState extends State<PermissionsWelcomePage> with WidgetsBindingObserver {
+class _PermissionsWelcomePageState extends State<PermissionsWelcomePage>
+    with WidgetsBindingObserver {
   PermissionStatus? _notif;
   bool _busy = false;
   // Carte 1, 21 nov. 2026 : vrai une fois la demande unique de
@@ -1550,7 +1770,11 @@ class _PermissionsWelcomePageState extends State<PermissionsWelcomePage> with Wi
         // Carte 98, 8 nov. 2026 : une seule demande, à
         // l'installation. Si le drapeau est déjà vrai, la demande
         // a déjà eu lieu, on relit seulement le statut.
-        if (!DailyVerseNotifications.instance.nouvelleDemandeNotificationAutorisee(demandeFaite: prefs.getBool('verset_notif_permission_demandee') ?? false)) {
+        if (!DailyVerseNotifications.instance
+            .nouvelleDemandeNotificationAutorisee(
+                demandeFaite:
+                    prefs.getBool('verset_notif_permission_demandee') ??
+                        false)) {
           await _refresh();
           return;
         }
@@ -1592,7 +1816,10 @@ class _PermissionsWelcomePageState extends State<PermissionsWelcomePage> with Wi
       // au tout premier lancement, l'écran des autorisations est
       // suivi de l'écran d'ouverture quand aucun membre n'est
       // connecté et que l'écran n'a pas encore été vu.
-      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android && !_compteConnecte && prefs.getBool('ouverture_vue') != true) {
+      if (!kIsWeb &&
+          defaultTargetPlatform == TargetPlatform.android &&
+          !_compteConnecte &&
+          prefs.getBool('ouverture_vue') != true) {
         next = const OuverturePage();
       }
     } catch (_) {}
@@ -1607,7 +1834,8 @@ class _PermissionsWelcomePageState extends State<PermissionsWelcomePage> with Wi
   String _statusLabel(PermissionStatus? s) {
     if (s == null) return tr('À demander');
     if (s.isGranted || s == PermissionStatus.limited) return tr('Autorisée');
-    if (s.isPermanentlyDenied || s == PermissionStatus.restricted) return tr('Refusée définitivement');
+    if (s.isPermanentlyDenied || s == PermissionStatus.restricted)
+      return tr('Refusée définitivement');
     return tr('Refusée');
   }
 
@@ -1618,8 +1846,10 @@ class _PermissionsWelcomePageState extends State<PermissionsWelcomePage> with Wi
     required PermissionStatus? status,
     required Permission permission,
   }) {
-    final granted = status != null && (status.isGranted || status == PermissionStatus.limited);
-    final blocked = status != null && (status.isPermanentlyDenied || status == PermissionStatus.restricted);
+    final granted = status != null &&
+        (status.isGranted || status == PermissionStatus.limited);
+    final blocked = status != null &&
+        (status.isPermanentlyDenied || status == PermissionStatus.restricted);
     // Carte 1, 21 nov. 2026 : refusée après la demande unique,
     // on ne redemande jamais, on renvoie vers les réglages du
     // téléphone. Avant la demande, le bouton reste « Autoriser ».
@@ -1632,21 +1862,37 @@ class _PermissionsWelcomePageState extends State<PermissionsWelcomePage> with Wi
           Row(children: [
             Icon(icon, color: Cp.navy),
             const SizedBox(width: Cp.s1),
-            Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
-            if (granted) const Icon(Icons.check_circle_outlined, color: Cp.goldDeep),
+            Expanded(
+                child: Text(title,
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w800))),
+            if (granted)
+              const Icon(Icons.check_circle_outlined, color: Cp.goldDeep),
           ]),
           const SizedBox(height: Cp.s1),
           Text(text, style: Theme.of(context).textTheme.bodyMedium),
           const SizedBox(height: Cp.s1),
           Row(children: [
-            Text(_statusLabel(status), style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Cp.inkMuted)),
+            Text(_statusLabel(status),
+                style: Theme.of(context)
+                    .textTheme
+                    .bodyMedium
+                    ?.copyWith(color: Cp.inkMuted)),
             const Spacer(),
             if (granted)
-              Text(tr('Autorisée'), style: const TextStyle(color: Cp.goldDeep, fontWeight: FontWeight.w700))
+              Text(tr('Autorisée'),
+                  style: const TextStyle(
+                      color: Cp.goldDeep, fontWeight: FontWeight.w700))
             else if (blocked || refuseApresDemande)
-              FilledButton(onPressed: () => openAppSettings(), child: Text(tr('Activer dans les réglages')))
+              FilledButton(
+                  onPressed: () => openAppSettings(),
+                  child: Text(tr('Activer dans les réglages')))
             else
-              FilledButton(onPressed: () => _request(permission), child: Text(tr('Autoriser'))),
+              FilledButton(
+                  onPressed: () => _request(permission),
+                  child: Text(tr('Autoriser'))),
           ]),
         ]),
       ),
@@ -1656,14 +1902,21 @@ class _PermissionsWelcomePageState extends State<PermissionsWelcomePage> with Wi
   @override
   Widget build(BuildContext context) {
     return basic(tr('Bienvenue'), [
-      Text(tr(defaultTargetPlatform == TargetPlatform.iOS ? 'Pour recevoir tes rappels, l’application a besoin d’une seule autorisation au lancement : les notifications. iOS ne permet pas de la demander pendant l’installation, c’est donc ici qu’elle se demande.' : 'Pour recevoir tes rappels, l’application a besoin d’une seule autorisation au lancement : les notifications. Android ne permet pas de la demander pendant l’installation, c’est donc ici qu’elle se demande.'), style: Theme.of(context).textTheme.bodyMedium),
+      Text(
+          tr(defaultTargetPlatform == TargetPlatform.iOS
+              ? 'Pour recevoir tes rappels, l’application a besoin d’une seule autorisation au lancement : les notifications. iOS ne permet pas de la demander pendant l’installation, c’est donc ici qu’elle se demande.'
+              : 'Pour recevoir tes rappels, l’application a besoin d’une seule autorisation au lancement : les notifications. Android ne permet pas de la demander pendant l’installation, c’est donc ici qu’elle se demande.'),
+          style: Theme.of(context).textTheme.bodyMedium),
       const SizedBox(height: Cp.s1),
-      Text(tr('Tu peux refuser : elle ne sera plus jamais demandée, tu pourras l’activer toi-même dans les réglages du téléphone. Le micro et la caméra, eux, ne sont demandés qu’au moment où tu en as besoin, à l’acceptation d’un appel et à la bascule en vidéo.'), style: Theme.of(context).textTheme.bodyMedium),
+      Text(
+          tr('Tu peux refuser : elle ne sera plus jamais demandée, tu pourras l’activer toi-même dans les réglages du téléphone. Le micro et la caméra, eux, ne sont demandés qu’au moment où tu en as besoin, à l’acceptation d’un appel et à la bascule en vidéo.'),
+          style: Theme.of(context).textTheme.bodyMedium),
       const SizedBox(height: Cp.s2),
       _permCard(
         icon: Icons.notifications_outlined,
         title: tr('Notifications'),
-        text: tr('Verset du jour chaque matin à 7 h, anniversaires, rappels de cotisation et alertes de paiement.'),
+        text: tr(
+            'Verset du jour chaque matin à 7 h, anniversaires, rappels de cotisation et alertes de paiement.'),
         status: _notif,
         permission: Permission.notification,
       ),
@@ -1673,14 +1926,19 @@ class _PermissionsWelcomePageState extends State<PermissionsWelcomePage> with Wi
         height: 52,
         child: FilledButton(
           onPressed: _busy ? null : _requestNotification,
-          child: Text(_busy ? tr('En cours…') : tr('Autoriser les notifications')),
+          child:
+              Text(_busy ? tr('En cours…') : tr('Autoriser les notifications')),
         ),
       ),
       const SizedBox(height: Cp.s1),
       Row(children: [
-        Expanded(child: OutlinedButton(onPressed: _finish, child: Text(tr('Passer')))),
+        Expanded(
+            child:
+                OutlinedButton(onPressed: _finish, child: Text(tr('Passer')))),
         const SizedBox(width: Cp.s2),
-        Expanded(child: FilledButton(onPressed: _finish, child: Text(tr('Continuer')))),
+        Expanded(
+            child:
+                FilledButton(onPressed: _finish, child: Text(tr('Continuer')))),
       ]),
     ]);
   }
@@ -1709,7 +1967,8 @@ class OuverturePage extends StatelessWidget {
   Future<void> _sInscrire(BuildContext context) async {
     await _marquerVue();
     if (!context.mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfilePage(initialRegister: true)));
+    await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => const ProfilePage(initialRegister: true)));
     if (!context.mounted) return;
     if (_compteConnecte) {
       Navigator.of(context).pushReplacement(PageRouteBuilder(
@@ -1723,7 +1982,8 @@ class OuverturePage extends StatelessWidget {
   Future<void> _seConnecter(BuildContext context) async {
     await _marquerVue();
     if (!context.mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfilePage(initialRegister: false)));
+    await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => const ProfilePage(initialRegister: false)));
     if (!context.mounted) return;
     if (_compteConnecte) {
       Navigator.of(context).pushReplacement(PageRouteBuilder(
@@ -1769,7 +2029,10 @@ class OuverturePage extends StatelessWidget {
             // le haut est possible sur les écrans larges, où le
             // haut coupé n'est que du ciel nettoyé.
             Positioned.fill(
-              child: Image.asset('assets/ouverture_priere.jpg', fit: BoxFit.fitWidth, alignment: Alignment.bottomCenter, filterQuality: FilterQuality.high),
+              child: Image.asset('assets/ouverture_priere.jpg',
+                  fit: BoxFit.fitWidth,
+                  alignment: Alignment.bottomCenter,
+                  filterQuality: FilterQuality.high),
             ),
             // Courbes décoratives de la maquette, 1er nov. 2026 :
             // bleu en haut à gauche, arc violet en haut
@@ -1779,14 +2042,16 @@ class OuverturePage extends StatelessWidget {
               top: 0,
               width: size.width * 0.44,
               height: photoHeight * 0.30,
-              child: const IgnorePointer(child: CustomPaint(painter: _SwooshHautPainter())),
+              child: const IgnorePointer(
+                  child: CustomPaint(painter: _SwooshHautPainter())),
             ),
             Positioned(
               right: 0,
               top: 0,
               width: size.width * 0.30,
               height: photoHeight * 0.34,
-              child: const IgnorePointer(child: CustomPaint(painter: _ArcHautPainter())),
+              child: const IgnorePointer(
+                  child: CustomPaint(painter: _ArcHautPainter())),
             ),
           ]),
         ),
@@ -1807,57 +2072,112 @@ class OuverturePage extends StatelessWidget {
                       return SingleChildScrollView(
                         padding: const EdgeInsets.fromLTRB(28, 28, 28, 20),
                         child: ConstrainedBox(
-                          constraints: BoxConstraints(minHeight: constraints.hasBoundedHeight ? (constraints.maxHeight - 48).clamp(0.0, double.infinity).toDouble() : 0.0),
+                          constraints: BoxConstraints(
+                              minHeight: constraints.hasBoundedHeight
+                                  ? (constraints.maxHeight - 48)
+                                      .clamp(0.0, double.infinity)
+                                      .toDouble()
+                                  : 0.0),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                    Text(tr('Bienvenue sur'), style: TextStyle(color: Cp.ink, fontSize: bienvenueSize, fontWeight: FontWeight.w800)),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(tr('Connexion Prophétique'), textAlign: TextAlign.center, style: TextStyle(color: bleu, fontSize: titreSize, fontWeight: FontWeight.w900)),
-                    ),
-                    const SizedBox(height: 8),
-                    Container(width: size.width * 0.45, height: 5, decoration: BoxDecoration(color: Cp.danger, borderRadius: BorderRadius.circular(2.5))),
-                    const SizedBox(height: 14),
-                    Text(tr('Une structure chrétienne unie pour prier, apprendre et partager la foi.'), textAlign: TextAlign.center, style: TextStyle(color: Cp.ink, fontSize: sousTitreSize, fontWeight: FontWeight.w600, height: 1.35)),
-                    const SizedBox(height: 24),
-                    SizedBox(
-                      width: double.infinity,
-                      height: hauteurBouton,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [Color(0xFF0B152B), Color(0xFF0B152B)],
-                          ),
-                          borderRadius: BorderRadius.circular(hauteurBouton / 2),
-                        ),
-                        child: FilledButton(
-                          style: FilledButton.styleFrom(backgroundColor: Colors.transparent, shadowColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(hauteurBouton / 2))),
-                          onPressed: () => _sInscrire(context),
-                          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                            Text(tr("S'inscrire"), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-                            const SizedBox(width: 8),
-                            const Icon(Icons.chevron_right_outlined, size: 28),
-                          ]),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      height: hauteurBouton,
-                      child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(foregroundColor: Cp.ink, side: const BorderSide(color: bleu, width: 1.5), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(hauteurBouton / 2))),
-                        onPressed: () => _seConnecter(context),
-                        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          const Icon(Icons.login, size: 24),
-                          const SizedBox(width: 8),
-                          Text(tr('Se connecter'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                        ]),
-                      ),
-                    ),
+                              Text(tr('Bienvenue sur'),
+                                  style: TextStyle(
+                                      color: Cp.ink,
+                                      fontSize: bienvenueSize,
+                                      fontWeight: FontWeight.w800)),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(tr('Connexion Prophétique'),
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                        color: bleu,
+                                        fontSize: titreSize,
+                                        fontWeight: FontWeight.w900)),
+                              ),
+                              const SizedBox(height: 8),
+                              Container(
+                                  width: size.width * 0.45,
+                                  height: 5,
+                                  decoration: BoxDecoration(
+                                      color: Cp.danger,
+                                      borderRadius:
+                                          BorderRadius.circular(2.5))),
+                              const SizedBox(height: 14),
+                              Text(tr('Une structure chrétienne unie pour prier, apprendre et partager la foi.'),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                      color: Cp.ink,
+                                      fontSize: sousTitreSize,
+                                      fontWeight: FontWeight.w600,
+                                      height: 1.35)),
+                              const SizedBox(height: 24),
+                              SizedBox(
+                                width: double.infinity,
+                                height: hauteurBouton,
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        Color(0xFF0B152B),
+                                        Color(0xFF0B152B)
+                                      ],
+                                    ),
+                                    borderRadius: BorderRadius.circular(
+                                        hauteurBouton / 2),
+                                  ),
+                                  child: FilledButton(
+                                    style: FilledButton.styleFrom(
+                                        backgroundColor: Colors.transparent,
+                                        shadowColor: Colors.transparent,
+                                        shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                                hauteurBouton / 2))),
+                                    onPressed: () => _sInscrire(context),
+                                    child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Text(tr("S'inscrire"),
+                                              style: const TextStyle(
+                                                  fontSize: 20,
+                                                  fontWeight: FontWeight.w700)),
+                                          const SizedBox(width: 8),
+                                          const Icon(
+                                              Icons.chevron_right_outlined,
+                                              size: 28),
+                                        ]),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              SizedBox(
+                                width: double.infinity,
+                                height: hauteurBouton,
+                                child: OutlinedButton(
+                                  style: OutlinedButton.styleFrom(
+                                      foregroundColor: Cp.ink,
+                                      side: const BorderSide(
+                                          color: bleu, width: 1.5),
+                                      shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                              hauteurBouton / 2))),
+                                  onPressed: () => _seConnecter(context),
+                                  child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        const Icon(Icons.login, size: 24),
+                                        const SizedBox(width: 8),
+                                        Text(tr('Se connecter'),
+                                            style: const TextStyle(
+                                                fontSize: 18,
+                                                fontWeight: FontWeight.w700)),
+                                      ]),
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -1875,7 +2195,8 @@ class OuverturePage extends StatelessWidget {
               left: 0,
               right: 0,
               height: vagueHauteur,
-              child: const IgnorePointer(child: CustomPaint(painter: _VagueOuverturePainter())),
+              child: const IgnorePointer(
+                  child: CustomPaint(painter: _VagueOuverturePainter())),
             ),
             Positioned(
               top: -vagueHauteur * 0.54 - pastille / 2,
@@ -1883,7 +2204,10 @@ class OuverturePage extends StatelessWidget {
               child: Container(
                 width: pastille,
                 height: pastille,
-                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: PaletteNouvelle.or, width: 3), color: const Color(0xFF0B0B0B)),
+                decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: PaletteNouvelle.or, width: 3),
+                    color: const Color(0xFF0B0B0B)),
                 padding: const EdgeInsets.all(4),
                 child: ClipOval(
                   child: WebAssetImage(
@@ -1892,7 +2216,14 @@ class OuverturePage extends StatelessWidget {
                     width: pastille - 8,
                     height: pastille - 8,
                     fit: BoxFit.cover,
-                    fallback: const Center(child: Text('CP', style: TextStyle(color: PaletteNouvelle.or, fontSize: 26, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic, fontFamily: 'serif'))),
+                    fallback: const Center(
+                        child: Text('CP',
+                            style: TextStyle(
+                                color: PaletteNouvelle.or,
+                                fontSize: 26,
+                                fontWeight: FontWeight.w700,
+                                fontStyle: FontStyle.italic,
+                                fontFamily: 'serif'))),
                   ),
                 ),
               ),
@@ -1903,8 +2234,6 @@ class OuverturePage extends StatelessWidget {
     );
   }
 }
-
-
 
 // Vague de la maquette, 1er nov. 2026 (complément) : large ruban
 // ondulé, bord supérieur or, corps bleu et violet.
@@ -1949,6 +2278,7 @@ class _VagueOuverturePainter extends CustomPainter {
       ..close();
     canvas.drawPath(whitePath, Paint()..color = Colors.white);
   }
+
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
@@ -1968,6 +2298,7 @@ class _SwooshHautPainter extends CustomPainter {
       ..close();
     canvas.drawPath(bluePath, Paint()..color = const Color(0xFF0B152B));
   }
+
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
@@ -1990,6 +2321,7 @@ class _ArcHautPainter extends CustomPainter {
       ..quadraticBezierTo(w * 0.45, h * 0.70, 0, h * 0.92);
     canvas.drawPath(arcPath, arcPaint);
   }
+
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
@@ -2030,6 +2362,7 @@ class _DecorBasPainter extends CustomPainter {
       ..quadraticBezierTo(w * 0.10, h - 2, w * 0.20, h);
     canvas.drawPath(redArc, redPaint);
   }
+
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
@@ -2059,8 +2392,10 @@ class _DecorBasPainter extends CustomPainter {
 // Les tailles de texte suivent le réglage global, déjà appliqué
 // par le MediaQuery de l'application, donc aucun facteur local
 // n'est ajouté ici.
-const String kPresentationApresInscriptionFlag = 'presentation_apres_inscription_vue';
-const String kPresentationPremiereInstallationFlag = 'presentation_premiere_installation_vue';
+const String kPresentationApresInscriptionFlag =
+    'presentation_apres_inscription_vue';
+const String kPresentationPremiereInstallationFlag =
+    'presentation_premiere_installation_vue';
 
 // Carte 99, 8 nov. 2026 : les 6 étapes de la présentation, dans
 // l'ordre, avec l'onglet de la miniature, -1 pour Donner, page
@@ -2068,12 +2403,20 @@ const String kPresentationPremiereInstallationFlag = 'presentation_premiere_inst
 // même ordre, avec les mêmes titres. La page Plus est supprimée,
 // 19 nov. 2026, décision d'Axel : elle n'a plus d'écran ici.
 const List<int> kPresentation99Onglets = [0, 1, 2, 3, 4, -1];
-const List<String> kPresentation99Titres = ['Accueil', 'Bible', 'Librairie', 'Structure', 'Témoignages', 'Donner'];
+const List<String> kPresentation99Titres = [
+  'Accueil',
+  'Bible',
+  'Librairie',
+  'Structure',
+  'Témoignages',
+  'Donner'
+];
 
 /// Carte 99, 8 nov. 2026 : la présentation de première installation
 /// ne s'active que sur APK, jamais sur le web, et une seule fois
 /// par appareil.
-bool presentationActive({required bool isWeb, required bool dejaVue}) => !isWeb && !dejaVue;
+bool presentationActive({required bool isWeb, required bool dejaVue}) =>
+    !isWeb && !dejaVue;
 
 /// Lecture du drapeau de la présentation, faux en cas d'erreur.
 Future<bool> presentationDejaVue() async {
@@ -2086,15 +2429,18 @@ Future<bool> presentationDejaVue() async {
 }
 
 class PresentationApresInscriptionPage extends StatefulWidget {
-  const PresentationApresInscriptionPage({super.key, this.revoir = false, this.premiereInstallation = false});
+  const PresentationApresInscriptionPage(
+      {super.key, this.revoir = false, this.premiereInstallation = false});
   final bool revoir;
   final bool premiereInstallation;
 
   @override
-  State<PresentationApresInscriptionPage> createState() => _PresentationApresInscriptionPageState();
+  State<PresentationApresInscriptionPage> createState() =>
+      _PresentationApresInscriptionPageState();
 }
 
-class _PresentationApresInscriptionPageState extends State<PresentationApresInscriptionPage> {
+class _PresentationApresInscriptionPageState
+    extends State<PresentationApresInscriptionPage> {
   final _controleur = PageController();
   int _index = 0;
   bool _termine = false;
@@ -2114,13 +2460,16 @@ class _PresentationApresInscriptionPageState extends State<PresentationApresInsc
   // d'ouverture, réservé à l'APK.
   Future<Widget> _destinationApresPresentation() async {
     if (_compteConnecte) return _racineNouvelle();
-    if (!kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS)) {
+    if (!kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS)) {
       try {
         final prefs = await SharedPreferences.getInstance();
         if (prefs.getBool('permissions_bienvenue_vues') != true) {
           return const PermissionsWelcomePage();
         }
-        if (defaultTargetPlatform == TargetPlatform.android && prefs.getBool('ouverture_vue') != true) {
+        if (defaultTargetPlatform == TargetPlatform.android &&
+            prefs.getBool('ouverture_vue') != true) {
           return const OuverturePage();
         }
       } catch (_) {}
@@ -2164,7 +2513,8 @@ class _PresentationApresInscriptionPageState extends State<PresentationApresInsc
     if (_index >= 5) {
       _terminer();
     } else {
-      _controleur.nextPage(duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+      _controleur.nextPage(
+          duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
     }
   }
 
@@ -2175,7 +2525,13 @@ class _PresentationApresInscriptionPageState extends State<PresentationApresInsc
   // l'interface réelle de l'écran ; en bas, la barre des 5 onglets,
   // l'onglet de l'écran en bleu, les autres en gris.
   Widget _cadreTelephone({required int onglet, required Widget corps}) {
-    const onglets = [Icons.home_outlined, Icons.menu_book_outlined, LucideIcons.bookmark, Icons.group_outlined, Icons.badge_outlined];
+    const onglets = [
+      Icons.home_outlined,
+      Icons.menu_book_outlined,
+      LucideIcons.bookmark,
+      Icons.group_outlined,
+      Icons.badge_outlined
+    ];
     return Container(
       width: 220,
       height: 300,
@@ -2195,23 +2551,39 @@ class _PresentationApresInscriptionPageState extends State<PresentationApresInsc
               Container(
                 width: 16,
                 height: 16,
-                decoration: const BoxDecoration(color: Cp.gold, shape: BoxShape.circle),
-                child: const Center(child: Text('CP', style: TextStyle(color: Cp.navy, fontSize: 7, fontWeight: FontWeight.w800))),
+                decoration:
+                    const BoxDecoration(color: Cp.gold, shape: BoxShape.circle),
+                child: const Center(
+                    child: Text('CP',
+                        style: TextStyle(
+                            color: Cp.navy,
+                            fontSize: 7,
+                            fontWeight: FontWeight.w800))),
               ),
               const SizedBox(width: 6),
               const Expanded(
-                child: Text('CONNEXION PROPHÉTIQUE', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w700)),
+                child: Text('CONNEXION PROPHÉTIQUE',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 8,
+                        fontWeight: FontWeight.w700)),
               ),
             ]),
           ),
-          Expanded(child: Padding(padding: const EdgeInsets.all(10), child: corps)),
+          Expanded(
+              child: Padding(padding: const EdgeInsets.all(10), child: corps)),
           Container(
-            decoration: const BoxDecoration(border: Border(top: BorderSide(color: Cp.line))),
+            decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: Cp.line))),
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                for (var i = 0; i < onglets.length; i++) Icon(onglets[i], size: 18, color: i == onglet ? Cp.goldDeep : Cp.inkMuted),
+                for (var i = 0; i < onglets.length; i++)
+                  Icon(onglets[i],
+                      size: 18, color: i == onglet ? Cp.goldDeep : Cp.inkMuted),
               ],
             ),
           ),
@@ -2224,11 +2596,20 @@ class _PresentationApresInscriptionPageState extends State<PresentationApresInsc
   Widget _trait(double largeur, {Color couleur = Cp.line, double hauteur = 8}) {
     return Align(
       alignment: Alignment.centerLeft,
-      child: Container(width: largeur, height: hauteur, decoration: BoxDecoration(color: couleur, borderRadius: BorderRadius.circular(4))),
+      child: Container(
+          width: largeur,
+          height: hauteur,
+          decoration: BoxDecoration(
+              color: couleur, borderRadius: BorderRadius.circular(4))),
     );
   }
 
-  Widget _ecran({required int onglet, required Widget apercu, required String titre, required String quoi, required String comment}) {
+  Widget _ecran(
+      {required int onglet,
+      required Widget apercu,
+      required String titre,
+      required String quoi,
+      required String comment}) {
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(Cp.s2, Cp.s2, Cp.s2, Cp.s2),
       child: Column(
@@ -2237,11 +2618,17 @@ class _PresentationApresInscriptionPageState extends State<PresentationApresInsc
           const SizedBox(height: Cp.s2),
           _cadreTelephone(onglet: onglet, corps: apercu),
           const SizedBox(height: Cp.s2),
-          Text(titre, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
+          Text(titre,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: Cp.s2),
-          Text(quoi, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium),
+          Text(quoi,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium),
           const SizedBox(height: Cp.s1),
-          Text(comment, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium),
+          Text(comment,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium),
         ],
       ),
     );
@@ -2258,7 +2645,8 @@ class _PresentationApresInscriptionPageState extends State<PresentationApresInsc
             children: [
               Align(
                 alignment: Alignment.centerRight,
-                child: TextButton(onPressed: _terminer, child: Text(tr('Passer'))),
+                child:
+                    TextButton(onPressed: _terminer, child: Text(tr('Passer'))),
               ),
               Expanded(
                 child: PageView(
@@ -2274,202 +2662,349 @@ class _PresentationApresInscriptionPageState extends State<PresentationApresInsc
                     // pour dire comment l'utiliser.
                     _ecran(
                       onglet: 0,
-                      apercu: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Container(
-                          width: double.infinity,
-                          decoration: BoxDecoration(color: Cp.gold.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(12)),
-                          padding: const EdgeInsets.all(10),
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            _trait(120, couleur: Cp.goldDeep, hauteur: 10),
-                            const SizedBox(height: 6),
-                            _trait(160),
+                      apercu: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                  color: Cp.gold.withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(12)),
+                              padding: const EdgeInsets.all(10),
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _trait(120,
+                                        couleur: Cp.goldDeep, hauteur: 10),
+                                    const SizedBox(height: 6),
+                                    _trait(160),
+                                    const SizedBox(height: 4),
+                                    _trait(140),
+                                  ]),
+                            ),
+                            const SizedBox(height: 10),
+                            const Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceEvenly,
+                                children: [
+                                  Icon(Icons.menu_book_outlined,
+                                      color: Cp.goldDeep, size: 20),
+                                  Icon(Icons.play_circle_outlined,
+                                      color: Cp.goldDeep, size: 20),
+                                  Icon(Icons.share_outlined,
+                                      color: Cp.goldDeep, size: 20),
+                                ]),
+                            const SizedBox(height: 10),
+                            _trait(170),
                             const SizedBox(height: 4),
-                            _trait(140),
+                            _trait(150),
                           ]),
-                        ),
-                        const SizedBox(height: 10),
-                        const Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                          Icon(Icons.menu_book_outlined, color: Cp.goldDeep, size: 20),
-                          Icon(Icons.play_circle_outlined, color: Cp.goldDeep, size: 20),
-                          Icon(Icons.share_outlined, color: Cp.goldDeep, size: 20),
-                        ]),
-                        const SizedBox(height: 10),
-                        _trait(170),
-                        const SizedBox(height: 4),
-                        _trait(150),
-                      ]),
                       titre: tr('Accueil'),
-                      quoi: tr('Tout commence ici : ta méditation du jour et tes actualités.'),
-                      comment: tr('Lis la méditation en entier, écoute-la, puis partage-la.'),
+                      quoi: tr(
+                          'Tout commence ici : ta méditation du jour et tes actualités.'),
+                      comment: tr(
+                          'Lis la méditation en entier, écoute-la, puis partage-la.'),
                     ),
                     _ecran(
                       onglet: 1,
-                      apercu: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        _trait(110, couleur: Cp.navy, hauteur: 11),
-                        const SizedBox(height: 10),
-                        _trait(170),
-                        const SizedBox(height: 5),
-                        _trait(165),
-                        const SizedBox(height: 5),
-                        _trait(175),
-                        const SizedBox(height: 5),
-                        _trait(150),
-                        const SizedBox(height: 5),
-                        _trait(170),
-                        const SizedBox(height: 5),
-                        _trait(90, couleur: Cp.goldDeep, hauteur: 9),
-                      ]),
+                      apercu: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _trait(110, couleur: Cp.navy, hauteur: 11),
+                            const SizedBox(height: 10),
+                            _trait(170),
+                            const SizedBox(height: 5),
+                            _trait(165),
+                            const SizedBox(height: 5),
+                            _trait(175),
+                            const SizedBox(height: 5),
+                            _trait(150),
+                            const SizedBox(height: 5),
+                            _trait(170),
+                            const SizedBox(height: 5),
+                            _trait(90, couleur: Cp.goldDeep, hauteur: 9),
+                          ]),
                       titre: tr('Bible'),
-                      quoi: tr('La Bible complète, Louis Segond et King James.'),
-                      comment: tr('Lis en texte continu, cherche un passage, touche un mot pour son sens.'),
+                      quoi:
+                          tr('La Bible complète, Louis Segond et King James.'),
+                      comment: tr(
+                          'Lis en texte continu, cherche un passage, touche un mot pour son sens.'),
                     ),
                     _ecran(
                       onglet: 2,
-                      apercu: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Row(children: [
-                          const Icon(Icons.play_circle_outlined, color: Cp.goldDeep, size: 34),
-                          const SizedBox(width: 8),
-                          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            _trait(110, hauteur: 10),
-                            const SizedBox(height: 5),
-                            _trait(80),
-                          ])),
-                        ]),
-                        const SizedBox(height: 12),
-                        Row(children: [
-                          Container(width: 34, height: 48, decoration: BoxDecoration(color: Cp.navy, borderRadius: BorderRadius.circular(4))),
-                          const SizedBox(width: 8),
-                          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            _trait(100, hauteur: 10),
-                            const SizedBox(height: 5),
-                            _trait(70),
-                          ])),
-                        ]),
-                        const SizedBox(height: 12),
-                        _trait(160),
-                      ]),
+                      apercu: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(children: [
+                              const Icon(Icons.play_circle_outlined,
+                                  color: Cp.goldDeep, size: 34),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                  child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                    _trait(110, hauteur: 10),
+                                    const SizedBox(height: 5),
+                                    _trait(80),
+                                  ])),
+                            ]),
+                            const SizedBox(height: 12),
+                            Row(children: [
+                              Container(
+                                  width: 34,
+                                  height: 48,
+                                  decoration: BoxDecoration(
+                                      color: Cp.navy,
+                                      borderRadius: BorderRadius.circular(4))),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                  child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                    _trait(100, hauteur: 10),
+                                    const SizedBox(height: 5),
+                                    _trait(70),
+                                  ])),
+                            ]),
+                            const SizedBox(height: 12),
+                            _trait(160),
+                          ]),
                       titre: tr('Librairie'),
                       quoi: tr('Les enseignements à écouter et les livres.'),
-                      comment: tr(gardeIosPaiementsActive ? 'Écoute un enseignement et lis les livres reconnus par ton compte.' : 'Écoute un enseignement, achète un livre comme LE VOYAGEUR à 500 FCFA.'),
+                      comment: tr(gardeIosPaiementsActive
+                          ? 'Écoute un enseignement et lis les livres reconnus par ton compte.'
+                          : 'Écoute un enseignement, achète un livre comme LE VOYAGEUR à 500 FCFA.'),
                     ),
                     _ecran(
                       onglet: 3,
-                      apercu: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Container(
-                          width: double.infinity,
-                          decoration: BoxDecoration(color: Cp.navy, borderRadius: BorderRadius.circular(12)),
-                          padding: const EdgeInsets.all(10),
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            const Text('KAIROS 2027', style: TextStyle(color: Cp.gold, fontSize: 12, fontWeight: FontWeight.w800)),
-                            const SizedBox(height: 6),
-                            _trait(130, couleur: Colors.white70),
-                            const SizedBox(height: 4),
-                            _trait(100, couleur: Colors.white70),
+                      apercu: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                  color: Cp.navy,
+                                  borderRadius: BorderRadius.circular(12)),
+                              padding: const EdgeInsets.all(10),
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text('KAIROS 2027',
+                                        style: TextStyle(
+                                            color: Cp.gold,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w800)),
+                                    const SizedBox(height: 6),
+                                    _trait(130, couleur: Colors.white70),
+                                    const SizedBox(height: 4),
+                                    _trait(100, couleur: Colors.white70),
+                                  ]),
+                            ),
+                            const SizedBox(height: 10),
+                            Container(
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                  color: Cp.gold,
+                                  borderRadius: BorderRadius.circular(20)),
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Center(
+                                  child: Text(tr('S’inscrire'),
+                                      style: const TextStyle(
+                                          color: Cp.navy,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800))),
+                            ),
+                            const SizedBox(height: 10),
+                            _trait(150),
                           ]),
-                        ),
-                        const SizedBox(height: 10),
-                        Container(
-                          width: double.infinity,
-                          decoration: BoxDecoration(color: Cp.gold, borderRadius: BorderRadius.circular(20)),
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: Center(child: Text(tr('S’inscrire'), style: const TextStyle(color: Cp.navy, fontSize: 11, fontWeight: FontWeight.w800))),
-                        ),
-                        const SizedBox(height: 10),
-                        _trait(150),
-                      ]),
                       titre: tr('Structure'),
-                      quoi: tr('Établissements, camps et présences, tout est ici.'),
-                      comment: tr(gardeIosPaiementsActive ? 'Retrouve les camps et ton inscription reconnue par ton compte.' : 'Inscris-toi : ton pass se crée quand le total est payé.'),
+                      quoi: tr(
+                          'Établissements, camps et présences, tout est ici.'),
+                      comment: tr(gardeIosPaiementsActive
+                          ? 'Retrouve les camps et ton inscription reconnue par ton compte.'
+                          : 'Inscris-toi : ton pass se crée quand le total est payé.'),
                     ),
                     _ecran(
                       onglet: 4,
-                      apercu: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Container(
-                          width: double.infinity,
-                          decoration: BoxDecoration(color: Cp.navy, borderRadius: BorderRadius.circular(12), border: Border.all(color: Cp.gold)),
-                          padding: const EdgeInsets.all(10),
-                          child: Column(children: [
-                            Row(children: [
-                              Container(
-                                width: 26,
-                                height: 26,
-                                decoration: const BoxDecoration(color: Cp.gold, shape: BoxShape.circle),
-                                child: const Center(child: Text('CP', style: TextStyle(color: Cp.navy, fontSize: 9, fontWeight: FontWeight.w800))),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                _trait(90, couleur: Colors.white),
-                                const SizedBox(height: 4),
-                                _trait(70, couleur: Cp.gold),
-                              ])),
-                            ]),
-                            const SizedBox(height: 10),
-                            Row(children: [
-                              Container(
-                                width: 40,
-                                height: 40,
-                                color: Colors.white,
-                                padding: const EdgeInsets.all(3),
-                                child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                                    Container(width: 10, height: 10, color: Cp.navy),
-                                    Container(width: 10, height: 10, color: Cp.navy),
-                                    Container(width: 10, height: 10, color: Cp.navy),
-                                  ]),
-                                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                                    Container(width: 10, height: 10, color: Cp.navy),
-                                    Container(width: 10, height: 10, color: Colors.white),
-                                    Container(width: 10, height: 10, color: Cp.navy),
-                                  ]),
-                                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                                    Container(width: 10, height: 10, color: Cp.navy),
-                                    Container(width: 10, height: 10, color: Cp.navy),
-                                    Container(width: 10, height: 10, color: Cp.navy),
-                                  ]),
+                      apercu: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                  color: Cp.navy,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: Cp.gold)),
+                              padding: const EdgeInsets.all(10),
+                              child: Column(children: [
+                                Row(children: [
+                                  Container(
+                                    width: 26,
+                                    height: 26,
+                                    decoration: const BoxDecoration(
+                                        color: Cp.gold, shape: BoxShape.circle),
+                                    child: const Center(
+                                        child: Text('CP',
+                                            style: TextStyle(
+                                                color: Cp.navy,
+                                                fontSize: 9,
+                                                fontWeight: FontWeight.w800))),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                      child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                        _trait(90, couleur: Colors.white),
+                                        const SizedBox(height: 4),
+                                        _trait(70, couleur: Cp.gold),
+                                      ])),
                                 ]),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                _trait(90, couleur: Colors.white70),
-                                const SizedBox(height: 4),
-                                _trait(70, couleur: Colors.white70),
-                              ])),
-                            ]),
+                                const SizedBox(height: 10),
+                                Row(children: [
+                                  Container(
+                                    width: 40,
+                                    height: 40,
+                                    color: Colors.white,
+                                    padding: const EdgeInsets.all(3),
+                                    child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment
+                                                      .spaceBetween,
+                                              children: [
+                                                Container(
+                                                    width: 10,
+                                                    height: 10,
+                                                    color: Cp.navy),
+                                                Container(
+                                                    width: 10,
+                                                    height: 10,
+                                                    color: Cp.navy),
+                                                Container(
+                                                    width: 10,
+                                                    height: 10,
+                                                    color: Cp.navy),
+                                              ]),
+                                          Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment
+                                                      .spaceBetween,
+                                              children: [
+                                                Container(
+                                                    width: 10,
+                                                    height: 10,
+                                                    color: Cp.navy),
+                                                Container(
+                                                    width: 10,
+                                                    height: 10,
+                                                    color: Colors.white),
+                                                Container(
+                                                    width: 10,
+                                                    height: 10,
+                                                    color: Cp.navy),
+                                              ]),
+                                          Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment
+                                                      .spaceBetween,
+                                              children: [
+                                                Container(
+                                                    width: 10,
+                                                    height: 10,
+                                                    color: Cp.navy),
+                                                Container(
+                                                    width: 10,
+                                                    height: 10,
+                                                    color: Cp.navy),
+                                                Container(
+                                                    width: 10,
+                                                    height: 10,
+                                                    color: Cp.navy),
+                                              ]),
+                                        ]),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                      child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                        _trait(90, couleur: Colors.white70),
+                                        const SizedBox(height: 4),
+                                        _trait(70, couleur: Colors.white70),
+                                      ])),
+                                ]),
+                              ]),
+                            ),
+                            const SizedBox(height: 10),
+                            _trait(150),
                           ]),
-                        ),
-                        const SizedBox(height: 10),
-                        _trait(150),
-                      ]),
                       titre: tr('Carte de membre'),
-                      quoi: tr('Ta carte, ton matricule et ton QR, rien d’autre.'),
-                      comment: tr('Ta carte numérique et ton QR sont gratuits et actifs immédiatement.'),
+                      quoi: tr(
+                          'Ta carte, ton matricule et ton QR, rien d’autre.'),
+                      comment: tr(
+                          'Ta carte numérique et ton QR sont gratuits et actifs immédiatement.'),
                     ),
                     _ecran(
                       onglet: -1,
-                      apercu: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        _trait(100, couleur: Cp.navy, hauteur: 11),
-                        const SizedBox(height: 10),
-                        Container(
-                          width: double.infinity,
-                          decoration: BoxDecoration(border: Border.all(color: Cp.line), borderRadius: BorderRadius.circular(12)),
-                          padding: const EdgeInsets.all(10),
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(gardeIosPaiementsActive ? tr('Entraide') : '1 000 FCFA', style: const TextStyle(color: Cp.navy, fontSize: 16, fontWeight: FontWeight.w800)),
-                            const SizedBox(height: 4),
-                            _trait(110),
+                      apercu: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _trait(100, couleur: Cp.navy, hauteur: 11),
+                            const SizedBox(height: 10),
+                            Container(
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                  border: Border.all(color: Cp.line),
+                                  borderRadius: BorderRadius.circular(12)),
+                              padding: const EdgeInsets.all(10),
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                        gardeIosPaiementsActive
+                                            ? tr('Entraide')
+                                            : '1 000 FCFA',
+                                        style: const TextStyle(
+                                            color: Cp.navy,
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w800)),
+                                    const SizedBox(height: 4),
+                                    _trait(110),
+                                  ]),
+                            ),
+                            const SizedBox(height: 10),
+                            Container(
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                  color: Cp.gold,
+                                  borderRadius: BorderRadius.circular(20)),
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Center(
+                                  child: Text(
+                                      tr(gardeIosPaiementsActive
+                                          ? 'Voir l’entraide'
+                                          : 'Donner par Wave'),
+                                      style: const TextStyle(
+                                          color: Cp.navy,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800))),
+                            ),
                           ]),
-                        ),
-                        const SizedBox(height: 10),
-                        Container(
-                          width: double.infinity,
-                          decoration: BoxDecoration(color: Cp.gold, borderRadius: BorderRadius.circular(20)),
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: Center(child: Text(tr(gardeIosPaiementsActive ? 'Voir l’entraide' : 'Donner par Wave'), style: const TextStyle(color: Cp.navy, fontSize: 11, fontWeight: FontWeight.w800))),
-                        ),
-                      ]),
                       titre: tr('Donner'),
-                      quoi: tr(gardeIosPaiementsActive ? 'L’entraide et les demandes privées.' : 'Les dons, dîmes et offrandes.'),
-                      comment: tr(gardeIosPaiementsActive ? texteAccesCompteIos : 'Donne par Wave : le montant est affiché avant l’ouverture, la structure valide après contrôle.'),
+                      quoi: tr(gardeIosPaiementsActive
+                          ? 'L’entraide et les demandes privées.'
+                          : 'Les dons, dîmes et offrandes.'),
+                      comment: tr(gardeIosPaiementsActive
+                          ? texteAccesCompteIos
+                          : 'Donne par Wave : le montant est affiché avant l’ouverture, la structure valide après contrôle.'),
                     ),
                   ],
                 ),
@@ -2642,8 +3177,29 @@ class _ProfilePageState extends State<ProfilePage> {
   InputDecoration _dec(String label) => InputDecoration(
         labelText: label,
         filled: true,
-        fillColor: reglageTheme.sombreEffectif ? PaletteNouvelle.carteSombre : Colors.white,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(Cp.radiusTile)),
+        fillColor: reglageTheme.sombreEffectif
+            ? PaletteNouvelle.carteSombre
+            : Colors.white,
+        labelStyle: TextStyle(
+            color: reglageTheme.sombreEffectif
+                ? PaletteNouvelle.encreSombre
+                : PaletteNouvelle.encre),
+        border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(Cp.radiusTile),
+            borderSide: BorderSide(
+                color: reglageTheme.sombreEffectif
+                    ? PaletteNouvelle.ligneSombre
+                    : PaletteNouvelle.bordureForte)),
+        enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(Cp.radiusTile),
+            borderSide: BorderSide(
+                color: reglageTheme.sombreEffectif
+                    ? PaletteNouvelle.ligneSombre
+                    : PaletteNouvelle.bordureForte)),
+        focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(Cp.radiusTile),
+            borderSide:
+                const BorderSide(color: PaletteNouvelle.bleu, width: 1.5)),
       );
 
   // Choix d'une fonction sans longue liste, 28 oct. 2026 : un
@@ -2657,9 +3213,15 @@ class _ProfilePageState extends State<ProfilePage> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Cp.paper,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Cp.radiusCard))),
+      shape: const RoundedRectangleBorder(
+          borderRadius:
+              BorderRadius.vertical(top: Radius.circular(Cp.radiusCard))),
       builder: (ctx) => StatefulBuilder(builder: (ctx, setS) {
-        final filtered = query.isEmpty ? kFonctions : kFonctions.where((f) => sansAccents(f).contains(sansAccents(query))).toList();
+        final filtered = query.isEmpty
+            ? kFonctions
+            : kFonctions
+                .where((f) => sansAccents(f).contains(sansAccents(query)))
+                .toList();
         // Feuille haute, 29 oct. 2026 : 85 % de la hauteur de
         // l'écran, pour montrer beaucoup plus d'éléments que
         // l'ancienne hauteur fixe de 420 px, qui ouvrait la
@@ -2668,9 +3230,14 @@ class _ProfilePageState extends State<ProfilePage> {
         return SizedBox(
           height: MediaQuery.of(ctx).size.height * 0.85,
           child: Padding(
-            padding: EdgeInsets.fromLTRB(Cp.s2, Cp.s2, Cp.s2, MediaQuery.of(ctx).viewInsets.bottom + Cp.s2),
+            padding: EdgeInsets.fromLTRB(Cp.s2, Cp.s2, Cp.s2,
+                MediaQuery.of(ctx).viewInsets.bottom + Cp.s2),
             child: Column(children: [
-              Text(tr('Fonction'), style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: Cp.navy)),
+              Text(tr('Fonction'),
+                  style: Theme.of(ctx)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w800, color: Cp.navy)),
               const SizedBox(height: Cp.s1),
               TextField(
                 decoration: InputDecoration(
@@ -2678,7 +3245,8 @@ class _ProfilePageState extends State<ProfilePage> {
                   hintText: tr('Rechercher une fonction'),
                   filled: true,
                   fillColor: Cp.card,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(Cp.radiusTile)),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(Cp.radiusTile)),
                 ),
                 onChanged: (v) => setS(() => query = v),
               ),
@@ -2689,8 +3257,16 @@ class _ProfilePageState extends State<ProfilePage> {
                     : ListView(children: [
                         for (final f in filtered)
                           ListTile(
-                            title: Text(f, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Cp.navy, letterSpacing: 0.2)),
-                            trailing: f == _fonctionChoisie ? const Icon(Icons.check, color: PaletteNouvelle.bleuFonce) : null,
+                            title: Text(f,
+                                style: const TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w600,
+                                    color: Cp.navy,
+                                    letterSpacing: 0.2)),
+                            trailing: f == _fonctionChoisie
+                                ? const Icon(Icons.check,
+                                    color: PaletteNouvelle.bleuFonce)
+                                : null,
                             onTap: () => Navigator.pop(ctx, f),
                           ),
                       ]),
@@ -2711,7 +3287,8 @@ class _ProfilePageState extends State<ProfilePage> {
   Future<void> _seConnecterGoogle() async {
     final google = ConnexionGoogle();
     if (!google.configuree) {
-      setState(() => _error = tr('À configurer : la connexion Google n’est pas encore activée.'));
+      setState(() => _error =
+          tr('À configurer : la connexion Google n’est pas encore activée.'));
       return;
     }
     setState(() {
@@ -2748,7 +3325,8 @@ class _ProfilePageState extends State<ProfilePage> {
     } catch (_) {
       if (mounted) {
         setState(() {
-          _error = tr('Google n’a pas pu confirmer votre compte. Réessayez, ou continuez par e-mail.');
+          _error = tr(
+              'Google n’a pas pu confirmer votre compte. Réessayez, ou continuez par e-mail.');
           _erreurGoogle = true;
         });
       }
@@ -2761,7 +3339,8 @@ class _ProfilePageState extends State<ProfilePage> {
   /// pas 2FA, changement de mot de passe temporaire,
   /// suppression à annuler, puis profil et racine, comme
   /// après login(). Renvoie faux quand le membre s'arrête.
-  Future<bool> _terminerConnexionGoogle(Map<String, dynamic> data, CompteGoogle compte) async {
+  Future<bool> _terminerConnexionGoogle(
+      Map<String, dynamic> data, CompteGoogle compte) async {
     final issue = interpreterReponseGoogle(data);
     if (issue == IssueConnexionGoogle.doubleAuthentification) {
       final confirme = await Navigator.of(context).push<bool>(
@@ -2776,7 +3355,8 @@ class _ProfilePageState extends State<ProfilePage> {
       try {
         await motDePasseForce.loadLibrary();
       } catch (_) {
-        toast(context, tr('Impossible de charger cette page. Vérifiez votre connexion, puis réessayez.'));
+        toast(context,
+            tr('Impossible de charger cette page. Vérifiez votre connexion, puis réessayez.'));
         return false;
       }
       final changed = await Navigator.of(context).push<bool>(
@@ -2834,7 +3414,8 @@ class _ProfilePageState extends State<ProfilePage> {
             ListTile(
               leading: const Icon(Icons.link_outlined),
               title: Text(tr('Lier à mon compte existant')),
-              subtitle: Text(tr('Ton compte Google sera lié à ton compte existant.')),
+              subtitle:
+                  Text(tr('Ton compte Google sera lié à ton compte existant.')),
               onTap: () => Navigator.pop(ctx, 'lier'),
             ),
             ListTile(
@@ -2866,7 +3447,8 @@ class _ProfilePageState extends State<ProfilePage> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(tr('Saisis le mot de passe de ton compte existant pour le lier à Google.')),
+              Text(tr(
+                  'Saisis le mot de passe de ton compte existant pour le lier à Google.')),
               const SizedBox(height: Cp.s2),
               TextField(
                 controller: motDePasse,
@@ -2876,8 +3458,12 @@ class _ProfilePageState extends State<ProfilePage> {
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Annuler'))),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Lier'))),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(tr('Annuler'))),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(tr('Lier'))),
           ],
         ),
       );
@@ -2891,10 +3477,12 @@ class _ProfilePageState extends State<ProfilePage> {
         );
         await _terminerConnexionGoogle(data, compte);
       } on ApiException catch (e) {
-        if (mounted) setState(() => _error = tr(messageErreurHumaineAuth(e.message)));
+        if (mounted)
+          setState(() => _error = tr(messageErreurHumaineAuth(e.message)));
       } catch (_) {
         if (mounted) {
-          setState(() => _error = tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez. Aucun compte local n’est créé.'));
+          setState(() => _error = tr(
+              'Serveur injoignable. Vérifiez votre connexion, puis réessayez. Aucun compte local n’est créé.'));
         }
       }
     } finally {
@@ -2925,8 +3513,12 @@ class _ProfilePageState extends State<ProfilePage> {
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Annuler'))),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Continuer'))),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(tr('Annuler'))),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(tr('Continuer'))),
           ],
         ),
       );
@@ -2939,10 +3531,12 @@ class _ProfilePageState extends State<ProfilePage> {
         );
         await _terminerConnexionGoogle(data, compte);
       } on ApiException catch (e) {
-        if (mounted) setState(() => _error = tr(messageErreurHumaineAuth(e.message)));
+        if (mounted)
+          setState(() => _error = tr(messageErreurHumaineAuth(e.message)));
       } catch (_) {
         if (mounted) {
-          setState(() => _error = tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez. Aucun compte local n’est créé.'));
+          setState(() => _error = tr(
+              'Serveur injoignable. Vérifiez votre connexion, puis réessayez. Aucun compte local n’est créé.'));
         }
       }
     } finally {
@@ -2984,10 +3578,12 @@ class _ProfilePageState extends State<ProfilePage> {
       if (_register) {
         final name = nomCompletMajuscules(_name.text);
         final mail = _identifiant.text.trim();
-        if (name.isEmpty) throw ApiException(tr('Renseignez votre nom complet.'));
+        if (name.isEmpty)
+          throw ApiException(tr('Renseignez votre nom complet.'));
         // Carte 101, 8 nov. 2026 : un seul mot ne suffit pas pour
         // identifier la personne, la demande n'est pas envoyée.
-        if (!nomCompletDeuxMots(name)) throw ApiException(tr('Écris ton prénom et ton nom.'));
+        if (!nomCompletDeuxMots(name))
+          throw ApiException(tr('Écris ton prénom et ton nom.'));
         // E-mail obligatoire, règle du 7 déc. 2026 gardée,
         // lot C comptes : le champ unique en mode numéro
         // explique la limite, rien n'est envoyé. Le code de
@@ -3054,18 +3650,21 @@ class _ProfilePageState extends State<ProfilePage> {
         switch (_modeIdentifiant) {
           case ModeIdentifiant.email:
             if (!identifiantEmailValide(saisie)) {
-              throw ApiException(tr('Vérifiez votre e-mail. Il semble incomplet.'));
+              throw ApiException(
+                  tr('Vérifiez votre e-mail. Il semble incomplet.'));
             }
             ident = saisie;
           case ModeIdentifiant.telephone:
             if (!identifiantTelephoneValide(saisie)) {
-              throw ApiException(tr('Vérifiez votre numéro. Il semble incomplet.'));
+              throw ApiException(
+                  tr('Vérifiez votre numéro. Il semble incomplet.'));
             }
             ident = normalizePhone(saisie, _dialCode);
           case ModeIdentifiant.neutre:
             throw ApiException(tr('Saisissez votre e-mail ou votre numéro.'));
         }
-        final logged = await api.login(ident, password, rememberMe: _rememberMe);
+        final logged =
+            await api.login(ident, password, rememberMe: _rememberMe);
         // MO-25, 22 nov. 2026 : double authentification, le serveur
         // renvoie double_authentification_requise avec un identifiant,
         // sans jetons. L'écran de saisie du code s'ouvre, et sans code
@@ -3087,11 +3686,13 @@ class _ProfilePageState extends State<ProfilePage> {
           try {
             await motDePasseForce.loadLibrary();
           } catch (_) {
-            toast(context, tr('Impossible de charger cette page. Vérifiez votre connexion, puis réessayez.'));
+            toast(context,
+                tr('Impossible de charger cette page. Vérifiez votre connexion, puis réessayez.'));
             return;
           }
           final changed = await Navigator.of(context).push<bool>(
-            MaterialPageRoute(builder: (_) => motDePasseForce.ForcedPasswordPage()),
+            MaterialPageRoute(
+                builder: (_) => motDePasseForce.ForcedPasswordPage()),
           );
           if (changed != true) return;
         }
@@ -3100,7 +3701,8 @@ class _ProfilePageState extends State<ProfilePage> {
         // sa propre demande ne se reconnecte que pour annuler.
         // L'application montre seulement ce choix, jamais le
         // profil normal, tant que la suppression n'est pas annulee.
-        if (logged['suppression_demandee'] == true || _suppressionEnCours(moi)) {
+        if (logged['suppression_demandee'] == true ||
+            _suppressionEnCours(moi)) {
           final annulee = await _proposerAnnulationSuppression();
           if (!annulee) {
             app.logout();
@@ -3114,15 +3716,16 @@ class _ProfilePageState extends State<ProfilePage> {
       // matricule inventé, la racine publique s'ouvre, avec
       // l'invitation douce. Favoris, notes et progression de
       // l'appareil restent intacts sur le même compte.
-      if (api.estVisiteur &&
-          (moi['matricule'] ?? '').toString().isEmpty) {
+      if (api.estVisiteur && (moi['matricule'] ?? '').toString().isEmpty) {
         unawaited(app.syncFromServer());
         if (mounted) {
           toast(
               context,
               _register && _parcours == 'membre'
-                  ? tr('Demande envoyée. Le Bureau la valide, vous gardez l’accès public en attendant.')
-                  : tr('Bienvenue. Le contenu public est ouvert, sans engagement.'));
+                  ? tr(
+                      'Demande envoyée. Le Bureau la valide, vous gardez l’accès public en attendant.')
+                  : tr(
+                      'Bienvenue. Le contenu public est ouvert, sans engagement.'));
           Navigator.of(context).pushAndRemoveUntil(
             MaterialPageRoute(builder: (_) => _racineNouvelle()),
             (_) => false,
@@ -3130,10 +3733,12 @@ class _ProfilePageState extends State<ProfilePage> {
         }
         return;
       }
-      await app.setServerMember(moi, fonction: _fonctionChoisie ?? '', photoPath: '');
+      await app.setServerMember(moi,
+          fonction: _fonctionChoisie ?? '', photoPath: '');
       // Pays de résidence, cartes 64 et 127 : gardé en local après
       // l'inscription, en repli si la réponse ne le renvoie pas.
-      if (_register && _paysResidence != null && _paysResidence!.isNotEmpty) app.setPaysResidence(_paysResidence!);
+      if (_register && _paysResidence != null && _paysResidence!.isNotEmpty)
+        app.setPaysResidence(_paysResidence!);
       // Programmer la notification locale si le jour J est dans les
       // 7 prochains jours.
       unawaited(scheduleBirthdayIfSoon());
@@ -3150,9 +3755,13 @@ class _ProfilePageState extends State<ProfilePage> {
           final prefs = await SharedPreferences.getInstance();
           // Carte 99, 8 nov. 2026 : présentation APK seulement,
           // jamais sur le web, même juste après l'inscription.
-          if (presentationActive(isWeb: kIsWeb, dejaVue: prefs.getBool(kPresentationApresInscriptionFlag) == true)) {
+          if (presentationActive(
+              isWeb: kIsWeb,
+              dejaVue:
+                  prefs.getBool(kPresentationApresInscriptionFlag) == true)) {
             await Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const PresentationApresInscriptionPage()),
+              MaterialPageRoute(
+                  builder: (_) => const PresentationApresInscriptionPage()),
             );
           }
         } catch (_) {}
@@ -3170,10 +3779,12 @@ class _ProfilePageState extends State<ProfilePage> {
         );
       }
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = tr(messageErreurHumaineAuth(e.message)));
+      if (mounted)
+        setState(() => _error = tr(messageErreurHumaineAuth(e.message)));
     } catch (_) {
       if (mounted) {
-        setState(() => _error = tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez. Aucun compte local n’est créé.'));
+        setState(() => _error = tr(
+            'Serveur injoignable. Vérifiez votre connexion, puis réessayez. Aucun compte local n’est créé.'));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -3196,20 +3807,27 @@ class _ProfilePageState extends State<ProfilePage> {
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
         title: Text(tr('Suppression demandée')),
-        content: Text(tr('Ton compte est désactivé pendant 30 jours. Tu peux annuler la suppression maintenant, ou te déconnecter.')),
+        content: Text(tr(
+            'Ton compte est désactivé pendant 30 jours. Tu peux annuler la suppression maintenant, ou te déconnecter.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Se déconnecter'))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(tr('Se déconnecter'))),
           FilledButton(
             onPressed: () async {
               try {
                 await api.annulerSuppressionCompte();
-                if (mounted) toast(context, tr('Suppression annulée. Ton compte est réactivé.'));
+                if (mounted)
+                  toast(context,
+                      tr('Suppression annulée. Ton compte est réactivé.'));
                 if (ctx.mounted) Navigator.pop(ctx, true);
               } on ApiException catch (e) {
                 if (mounted) toast(context, e.message);
                 if (ctx.mounted) Navigator.pop(ctx, false);
               } catch (_) {
-                if (mounted) toast(context, tr('Impossible d’annuler la suppression. Vérifie ta connexion, puis réessaie.'));
+                if (mounted)
+                  toast(context,
+                      tr('Impossible d’annuler la suppression. Vérifie ta connexion, puis réessaie.'));
                 if (ctx.mounted) Navigator.pop(ctx, false);
               }
             },
@@ -3249,22 +3867,33 @@ class _ProfilePageState extends State<ProfilePage> {
   void _panneauTexte(String titre, String texte) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: reglageTheme.sombreEffectif ? PaletteNouvelle.carteSombre : Colors.white,
+      backgroundColor: reglageTheme.sombreEffectif
+          ? PaletteNouvelle.carteSombre
+          : Colors.white,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(titre, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: CouleursTheme.encre(ctx))),
-            const SizedBox(height: Cp.s1),
-            Text(texte, style: TextStyle(color: CouleursTheme.encre(ctx))),
-            const SizedBox(height: Cp.s2),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Compris'))),
-            ),
-          ]),
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(titre,
+                    style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: CouleursTheme.encre(ctx))),
+                const SizedBox(height: Cp.s1),
+                Text(texte, style: TextStyle(color: CouleursTheme.encre(ctx))),
+                const SizedBox(height: Cp.s2),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: Text(tr('Compris'))),
+                ),
+              ]),
         ),
       ),
     );
@@ -3300,17 +3929,23 @@ class _ProfilePageState extends State<ProfilePage> {
                   ? tr('Découvrir en visiteur')
                   : tr('Devenir membre'))
               : tr('Bon retour'),
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              color: CouleursTheme.encre(context))),
+          style: Theme.of(context)
+              .textTheme
+              .titleLarge
+              ?.copyWith(color: CouleursTheme.encre(context))),
       const SizedBox(height: Cp.s1),
       Text(
-        _register
-            ? (_parcours == 'decouvrir'
-                ? tr('Sans engagement. Bible, Média Chrétien, camps et prière ouverts, sans matricule.')
-                : tr('Quelques informations. Le Bureau valide, votre matricule et votre carte suivent.'))
-            : tr('Bible, prière et vie de la communauté, au même endroit.'),
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: CouleursTheme.encreSecondaire(context))),
+          _register
+              ? (_parcours == 'decouvrir'
+                  ? tr(
+                      'Sans engagement. Bible, Média Chrétien, camps et prière ouverts, sans matricule.')
+                  : tr(
+                      'Quelques informations. Le Bureau valide, votre matricule et votre carte suivent.'))
+              : tr('Bible, prière et vie de la communauté, au même endroit.'),
+          style: Theme.of(context)
+              .textTheme
+              .bodyMedium
+              ?.copyWith(color: CouleursTheme.encreSecondaire(context))),
       const SizedBox(height: Cp.s3),
       BoutonConnexionGoogle(
         enCours: _googleEnCours,
@@ -3322,16 +3957,24 @@ class _ProfilePageState extends State<ProfilePage> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Text(tr('ou'),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: CouleursTheme.encreSecondaire(context))),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: CouleursTheme.encreSecondaire(context))),
         ),
         const Expanded(child: Divider()),
       ]),
       const SizedBox(height: Cp.s2),
       SegmentedButton<bool>(
         segments: [
-          ButtonSegment(value: true, label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Créer un compte')))),
-          ButtonSegment(value: false, label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Se connecter')))),
+          ButtonSegment(
+              value: true,
+              label: FittedBox(
+                  fit: BoxFit.scaleDown, child: Text(tr('Créer un compte')))),
+          ButtonSegment(
+              value: false,
+              label: FittedBox(
+                  fit: BoxFit.scaleDown, child: Text(tr('Se connecter')))),
         ],
         selected: {_register},
         onSelectionChanged: (sel) => setState(() {
@@ -3389,8 +4032,10 @@ class _ProfilePageState extends State<ProfilePage> {
           const SizedBox(height: Cp.s1),
           Text(
             tr('L’inscription demande un e-mail. Le code de vérification y est envoyé, un numéro seul ne suffit pas. Déjà un compte avec ce numéro ? Connectez-vous avec ce numéro, puis ajoutez votre e-mail dans les Paramètres.'),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: CouleursTheme.encreSecondaire(context)),
+            style: Theme.of(context)
+                .textTheme
+                .bodyMedium
+                ?.copyWith(color: CouleursTheme.encreSecondaire(context)),
           ),
         ],
         const SizedBox(height: Cp.s2),
@@ -3399,7 +4044,10 @@ class _ProfilePageState extends State<ProfilePage> {
         DropdownButtonFormField<String>(
           value: _paysResidence,
           isExpanded: true,
-          items: [for (final p in kPaysResidence) DropdownMenuItem(value: p, child: Text(p))],
+          items: [
+            for (final p in kPaysResidence)
+              DropdownMenuItem(value: p, child: Text(p))
+          ],
           onChanged: (v) => setState(() => _paysResidence = v),
           decoration: _dec(tr('Pays de résidence')),
         ),
@@ -3410,7 +4058,12 @@ class _ProfilePageState extends State<ProfilePage> {
           DropdownButtonFormField<String>(
             value: _etab,
             isExpanded: true,
-            items: [for (final e in app.etabs) DropdownMenuItem(value: e.name, child: Text(etabDisplayName(e.name))), DropdownMenuItem(value: 'Autre', child: Text(tr('Autre')))],
+            items: [
+              for (final e in app.etabs)
+                DropdownMenuItem(
+                    value: e.name, child: Text(etabDisplayName(e.name))),
+              DropdownMenuItem(value: 'Autre', child: Text(tr('Autre')))
+            ],
             onChanged: (v) => setState(() => _etab = v),
             decoration: _dec(tr('Établissement')),
           ),
@@ -3426,25 +4079,44 @@ class _ProfilePageState extends State<ProfilePage> {
             children: [
               Card(
                 child: ListTile(
-                  leading: const Icon(Icons.workspace_premium_outlined, color: PaletteNouvelle.bleuFonce),
-                  title: Text(tr('Devenir partenaire'), style: TextStyle(fontWeight: _fonctionChoisie == 'Plateforme' ? FontWeight.w800 : FontWeight.w600, color: CouleursTheme.encre(context))),
-                  subtitle: Text(tr(gardeIosPaiementsActive ? 'Publier vos enseignements, validation par la structure.' : 'Publier vos enseignements, 100 000 FCFA par an, validation par la structure.')),
-                  trailing: _fonctionChoisie == 'Plateforme' ? const Icon(Icons.check_circle_outlined, color: PaletteNouvelle.bleuFonce) : null,
-                  onTap: () => setState(() => _fonctionChoisie = _fonctionChoisie == 'Plateforme' ? null : 'Plateforme'),
+                  leading: const Icon(Icons.workspace_premium_outlined,
+                      color: PaletteNouvelle.bleuFonce),
+                  title: Text(tr('Devenir partenaire'),
+                      style: TextStyle(
+                          fontWeight: _fonctionChoisie == 'Plateforme'
+                              ? FontWeight.w800
+                              : FontWeight.w600,
+                          color: CouleursTheme.encre(context))),
+                  subtitle: Text(tr(gardeIosPaiementsActive
+                      ? 'Publier vos enseignements, validation par la structure.'
+                      : 'Publier vos enseignements, 100 000 FCFA par an, validation par la structure.')),
+                  trailing: _fonctionChoisie == 'Plateforme'
+                      ? const Icon(Icons.check_circle_outlined,
+                          color: PaletteNouvelle.bleuFonce)
+                      : null,
+                  onTap: () => setState(() => _fonctionChoisie =
+                      _fonctionChoisie == 'Plateforme' ? null : 'Plateforme'),
                 ),
               ),
               const SizedBox(height: Cp.s2),
               Card(
                 child: ListTile(
                   title: Text(_fonctionChoisie ?? tr('Fonction')),
-                  subtitle: _fonctionChoisie == null ? Text(tr('Touchez pour rechercher, puis choisir une seule fonction.')) : null,
+                  subtitle: _fonctionChoisie == null
+                      ? Text(tr(
+                          'Touchez pour rechercher, puis choisir une seule fonction.'))
+                      : null,
                   trailing: const Icon(Icons.keyboard_arrow_down_outlined),
                   onTap: _pickFonction,
                 ),
               ),
               if (_fonctionChoisie == 'Plateforme') ...[
                 const SizedBox(height: Cp.s1),
-                Text(tr(gardeIosPaiementsActive ? 'Fonction Plateforme : aucun établissement ne vous sera proposé. Votre accès reconnu par votre compte reste affiché ici.' : 'Fonction Plateforme : aucun établissement ne vous sera proposé. Après votre inscription, vous souscrirez à l’abonnement Plateforme, 100 000 FCFA par an, pour mettre vos enseignements en ligne.'), style: Theme.of(context).textTheme.bodyMedium),
+                Text(
+                    tr(gardeIosPaiementsActive
+                        ? 'Fonction Plateforme : aucun établissement ne vous sera proposé. Votre accès reconnu par votre compte reste affiché ici.'
+                        : 'Fonction Plateforme : aucun établissement ne vous sera proposé. Après votre inscription, vous souscrirez à l’abonnement Plateforme, 100 000 FCFA par an, pour mettre vos enseignements en ligne.'),
+                    style: Theme.of(context).textTheme.bodyMedium),
               ],
             ],
           ),
@@ -3511,34 +4183,58 @@ class _ProfilePageState extends State<ProfilePage> {
                   builder: (ctx, setDialog) => AlertDialog(
                     title: Text(tr('Mot de passe oublié ?')),
                     content: SingleChildScrollView(
-                      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        if (etape == 1) ...[
-                          Text(tr('Saisis l’e-mail de ton compte : un code à 6 chiffres, valable 15 minutes, te sera envoyé.')),
-                          const SizedBox(height: Cp.s2),
-                          TextField(controller: emailC, keyboardType: TextInputType.emailAddress, decoration: _dec(tr('E-mail'))),
-                          const SizedBox(height: Cp.s1),
-                          Text(tr('Sans e-mail sur ton compte, contacte la structure : un administrateur général te remettra un mot de passe temporaire.')),
-                        ] else ...[
-                          Text(tr('Saisis le code reçu par e-mail, puis ton nouveau mot de passe.')),
-                          const SizedBox(height: Cp.s2),
-                          TextField(controller: codeC, keyboardType: TextInputType.number, decoration: _dec(tr('Code à 6 chiffres'))),
-                          const SizedBox(height: Cp.s2),
-                          TextField(controller: nouveauC, obscureText: true, decoration: _dec(tr('Nouveau mot de passe (au moins 8 caractères)'))),
-                          const SizedBox(height: Cp.s2),
-                          TextField(controller: confirmationC, obscureText: true, decoration: _dec(tr('Confirmer le nouveau mot de passe'))),
-                        ],
-                        if (info != null) ...[
-                          const SizedBox(height: Cp.s2),
-                          Text(info!, style: const TextStyle(color: Cp.navy)),
-                        ],
-                        if (erreur != null) ...[
-                          const SizedBox(height: Cp.s2),
-                          Text(erreur!, style: const TextStyle(color: Cp.danger)),
-                        ],
-                      ]),
+                      child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (etape == 1) ...[
+                              Text(tr(
+                                  'Saisis l’e-mail de ton compte : un code à 6 chiffres, valable 15 minutes, te sera envoyé.')),
+                              const SizedBox(height: Cp.s2),
+                              TextField(
+                                  controller: emailC,
+                                  keyboardType: TextInputType.emailAddress,
+                                  decoration: _dec(tr('E-mail'))),
+                              const SizedBox(height: Cp.s1),
+                              Text(tr(
+                                  'Sans e-mail sur ton compte, contacte la structure : un administrateur général te remettra un mot de passe temporaire.')),
+                            ] else ...[
+                              Text(tr(
+                                  'Saisis le code reçu par e-mail, puis ton nouveau mot de passe.')),
+                              const SizedBox(height: Cp.s2),
+                              TextField(
+                                  controller: codeC,
+                                  keyboardType: TextInputType.number,
+                                  decoration: _dec(tr('Code à 6 chiffres'))),
+                              const SizedBox(height: Cp.s2),
+                              TextField(
+                                  controller: nouveauC,
+                                  obscureText: true,
+                                  decoration: _dec(tr(
+                                      'Nouveau mot de passe (au moins 8 caractères)'))),
+                              const SizedBox(height: Cp.s2),
+                              TextField(
+                                  controller: confirmationC,
+                                  obscureText: true,
+                                  decoration: _dec(
+                                      tr('Confirmer le nouveau mot de passe'))),
+                            ],
+                            if (info != null) ...[
+                              const SizedBox(height: Cp.s2),
+                              Text(info!,
+                                  style: const TextStyle(color: Cp.navy)),
+                            ],
+                            if (erreur != null) ...[
+                              const SizedBox(height: Cp.s2),
+                              Text(erreur!,
+                                  style: const TextStyle(color: Cp.danger)),
+                            ],
+                          ]),
                     ),
                     actions: [
-                      TextButton(onPressed: enCours ? null : () => Navigator.pop(ctx), child: Text(tr('Annuler'))),
+                      TextButton(
+                          onPressed: enCours ? null : () => Navigator.pop(ctx),
+                          child: Text(tr('Annuler'))),
                       // Renvoyer le code, carte 46 : nouvelle demande,
                       // donc nouvel envoi, ancien code invalidé, nouveau
                       // valable 30 minutes, limite serveur de 5 demandes
@@ -3555,10 +4251,12 @@ class _ProfilePageState extends State<ProfilePage> {
                                   });
                                   try {
                                     codeC.clear();
-                                    await api.requestPasswordResetCode(emailC.text.trim());
+                                    await api.requestPasswordResetCode(
+                                        emailC.text.trim());
                                     setDialog(() {
                                       enCours = false;
-                                      info = tr('Un nouveau code a été envoyé.');
+                                      info =
+                                          tr('Un nouveau code a été envoyé.');
                                     });
                                   } on ApiException catch (e) {
                                     setDialog(() {
@@ -3568,7 +4266,8 @@ class _ProfilePageState extends State<ProfilePage> {
                                   } catch (_) {
                                     setDialog(() {
                                       enCours = false;
-                                      erreur = tr('Serveur injoignable. Vérifie ta connexion, puis réessaie.');
+                                      erreur = tr(
+                                          'Serveur injoignable. Vérifie ta connexion, puis réessaie.');
                                     });
                                   }
                                 },
@@ -3581,7 +4280,8 @@ class _ProfilePageState extends State<ProfilePage> {
                               : () async {
                                   final email = emailC.text.trim();
                                   if (email.isEmpty || !email.contains('@')) {
-                                    setDialog(() => erreur = tr('Saisis un e-mail valide.'));
+                                    setDialog(() => erreur =
+                                        tr('Saisis un e-mail valide.'));
                                     return;
                                   }
                                   setDialog(() {
@@ -3593,7 +4293,8 @@ class _ProfilePageState extends State<ProfilePage> {
                                     setDialog(() {
                                       enCours = false;
                                       etape = 2;
-                                      info = tr('Si un compte est associé à cet e-mail, un code a été envoyé.');
+                                      info = tr(
+                                          'Si un compte est associé à cet e-mail, un code a été envoyé.');
                                     });
                                   } on ApiException catch (e) {
                                     setDialog(() {
@@ -3603,11 +4304,14 @@ class _ProfilePageState extends State<ProfilePage> {
                                   } catch (_) {
                                     setDialog(() {
                                       enCours = false;
-                                      erreur = tr('Serveur injoignable. Vérifie ta connexion, puis réessaie.');
+                                      erreur = tr(
+                                          'Serveur injoignable. Vérifie ta connexion, puis réessaie.');
                                     });
                                   }
                                 },
-                          child: Text(enCours ? tr('En cours…') : tr('Envoyer le code')),
+                          child: Text(enCours
+                              ? tr('En cours…')
+                              : tr('Envoyer le code')),
                         )
                       else
                         FilledButton(
@@ -3616,16 +4320,20 @@ class _ProfilePageState extends State<ProfilePage> {
                               : () async {
                                   final code = codeC.text.trim();
                                   final nouveau = nouveauC.text;
-                                  if (code.length != 6 || int.tryParse(code) == null) {
-                                    setDialog(() => erreur = tr('Saisis le code à 6 chiffres reçu par e-mail.'));
+                                  if (code.length != 6 ||
+                                      int.tryParse(code) == null) {
+                                    setDialog(() => erreur = tr(
+                                        'Saisis le code à 6 chiffres reçu par e-mail.'));
                                     return;
                                   }
                                   if (nouveau.length < 8) {
-                                    setDialog(() => erreur = tr('Le nouveau mot de passe doit avoir au moins 8 caractères.'));
+                                    setDialog(() => erreur = tr(
+                                        'Le nouveau mot de passe doit avoir au moins 8 caractères.'));
                                     return;
                                   }
                                   if (nouveau != confirmationC.text) {
-                                    setDialog(() => erreur = tr('Les deux mots de passe ne correspondent pas.'));
+                                    setDialog(() => erreur = tr(
+                                        'Les deux mots de passe ne correspondent pas.'));
                                     return;
                                   }
                                   setDialog(() {
@@ -3640,7 +4348,9 @@ class _ProfilePageState extends State<ProfilePage> {
                                     // Rester connecté respectée. Le membre
                                     // est connecté directement, sans
                                     // retaper son nouveau mot de passe.
-                                    await api.resetPasswordWithCode(emailC.text.trim(), code, nouveau, rememberMe: _rememberMe);
+                                    await api.resetPasswordWithCode(
+                                        emailC.text.trim(), code, nouveau,
+                                        rememberMe: _rememberMe);
                                     if (ctx.mounted) Navigator.pop(ctx);
                                     if (!mounted) return;
                                     try {
@@ -3648,8 +4358,11 @@ class _ProfilePageState extends State<ProfilePage> {
                                       await app.setServerMember(moi);
                                       unawaited(app.syncFromServer());
                                       if (mounted) {
-                                        Navigator.of(context).pushAndRemoveUntil(
-                                          MaterialPageRoute(builder: (_) => _racineNouvelle()),
+                                        Navigator.of(context)
+                                            .pushAndRemoveUntil(
+                                          MaterialPageRoute(
+                                              builder: (_) =>
+                                                  _racineNouvelle()),
                                           (_) => false,
                                         );
                                       }
@@ -3661,10 +4374,15 @@ class _ProfilePageState extends State<ProfilePage> {
                                         showDialog(
                                           context: context,
                                           builder: (ctx2) => AlertDialog(
-                                            title: Text(tr('Mot de passe changé')),
-                                            content: Text(tr('Connecte-toi avec ton nouveau mot de passe.')),
+                                            title:
+                                                Text(tr('Mot de passe changé')),
+                                            content: Text(tr(
+                                                'Connecte-toi avec ton nouveau mot de passe.')),
                                             actions: [
-                                              FilledButton(onPressed: () => Navigator.pop(ctx2), child: Text(tr('Compris'))),
+                                              FilledButton(
+                                                  onPressed: () =>
+                                                      Navigator.pop(ctx2),
+                                                  child: Text(tr('Compris'))),
                                             ],
                                           ),
                                         );
@@ -3678,11 +4396,14 @@ class _ProfilePageState extends State<ProfilePage> {
                                   } catch (_) {
                                     setDialog(() {
                                       enCours = false;
-                                      erreur = tr('Serveur injoignable. Vérifie ta connexion, puis réessaie.');
+                                      erreur = tr(
+                                          'Serveur injoignable. Vérifie ta connexion, puis réessaie.');
                                     });
                                   }
                                 },
-                          child: Text(enCours ? tr('En cours…') : tr('Changer mon mot de passe')),
+                          child: Text(enCours
+                              ? tr('En cours…')
+                              : tr('Changer mon mot de passe')),
                         ),
                     ],
                   ),
@@ -3702,12 +4423,14 @@ class _ProfilePageState extends State<ProfilePage> {
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: Cp.danger),
           ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Icon(Icons.error_outline, color: Cp.danger, size: 20),
               const SizedBox(width: Cp.s1),
-              Expanded(child: Text(_error!,
-                  style: TextStyle(color: CouleursTheme.encre(context)))),
+              Expanded(
+                  child: Text(_error!,
+                      style: TextStyle(color: CouleursTheme.encre(context)))),
             ]),
             if (_erreurGoogle) ...[
               const SizedBox(height: Cp.s1),
@@ -3738,8 +4461,8 @@ class _ProfilePageState extends State<ProfilePage> {
           style: FilledButton.styleFrom(
             backgroundColor: PaletteNouvelle.bleu,
             foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(28)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
           ),
           onPressed: _busy ? null : _submit,
           child: Text(
@@ -3757,8 +4480,10 @@ class _ProfilePageState extends State<ProfilePage> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Text(tr('Vos données restent privées.'),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: CouleursTheme.encreSecondaire(context))),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: CouleursTheme.encreSecondaire(context))),
           TextButton(
             onPressed: () => _panneauTexte(
               tr('Conditions'),
@@ -3767,8 +4492,7 @@ class _ProfilePageState extends State<ProfilePage> {
             child: Text(tr('Conditions')),
           ),
           Text('·',
-              style: TextStyle(
-                  color: CouleursTheme.encreSecondaire(context))),
+              style: TextStyle(color: CouleursTheme.encreSecondaire(context))),
           TextButton(
             onPressed: () => _panneauTexte(
               tr('Confidentialité'),
@@ -3778,31 +4502,24 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
         ],
       ),
-      Center(
-        child: TextButton(
-          onPressed: () => setState(() {
-            _register = !_register;
-            if (_register) _parcours = 'membre';
-            _error = null;
-            _erreurGoogle = false;
-          }),
-          child: Text(_register
-              ? tr('Déjà membre ? Se connecter')
-              : tr('Pas encore de compte ? Devenir membre')),
-        ),
-      ),
     ]);
   }
 }
+
 Future<void> supprimerMonCompte(BuildContext context) async {
   final continuer = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: Text(tr('Supprimer mon compte ?')),
-      content: Text(tr('Ton compte est désactivé pendant 30 jours, tu peux te reconnecter pour annuler, après 30 jours tes données sont totalement effacées, paiements et audit conservés affichés compte supprimé, matricule jamais réutilisé.')),
+      content: Text(tr(
+          'Ton compte est désactivé pendant 30 jours, tu peux te reconnecter pour annuler, après 30 jours tes données sont totalement effacées, paiements et audit conservés affichés compte supprimé, matricule jamais réutilisé.')),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Annuler'))),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Continuer'))),
+        TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('Annuler'))),
+        FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr('Continuer'))),
       ],
     ),
   );
@@ -3817,7 +4534,8 @@ Future<void> supprimerMonCompte(BuildContext context) async {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(tr('Saisis ton mot de passe pour confirmer la suppression.')),
+              Text(
+                  tr('Saisis ton mot de passe pour confirmer la suppression.')),
               const SizedBox(height: Cp.s2),
               TextField(
                 controller: motDePasse,
@@ -3827,15 +4545,20 @@ Future<void> supprimerMonCompte(BuildContext context) async {
                   labelText: tr('Mot de passe'),
                   filled: true,
                   fillColor: Cp.card,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(Cp.radiusTile)),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(Cp.radiusTile)),
                 ),
               ),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Annuler'))),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(tr('Annuler'))),
             FilledButton(
-              onPressed: motDePasse.text.isEmpty ? null : () => Navigator.pop(ctx, true),
+              onPressed: motDePasse.text.isEmpty
+                  ? null
+                  : () => Navigator.pop(ctx, true),
               child: Text(tr('Supprimer définitivement')),
             ),
           ],
@@ -3849,7 +4572,9 @@ Future<void> supprimerMonCompte(BuildContext context) async {
       if (context.mounted) toast(context, e.message);
       return;
     } catch (_) {
-      if (context.mounted) toast(context, tr('Impossible de supprimer ton compte. Vérifie ta connexion, puis réessaie.'));
+      if (context.mounted)
+        toast(context,
+            tr('Impossible de supprimer ton compte. Vérifie ta connexion, puis réessaie.'));
       return;
     }
     app.logout();
@@ -3912,7 +4637,24 @@ const List<String> kFonctions = [
 /// retrouve « Trésorier ».
 String sansAccents(String v) {
   var out = v.toLowerCase();
-  const repl = {'à': 'a', 'â': 'a', 'ä': 'a', 'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e', 'î': 'i', 'ï': 'i', 'ô': 'o', 'ö': 'o', 'ù': 'u', 'û': 'u', 'ü': 'u', 'ç': 'c', 'ÿ': 'y'};
+  const repl = {
+    'à': 'a',
+    'â': 'a',
+    'ä': 'a',
+    'é': 'e',
+    'è': 'e',
+    'ê': 'e',
+    'ë': 'e',
+    'î': 'i',
+    'ï': 'i',
+    'ô': 'o',
+    'ö': 'o',
+    'ù': 'u',
+    'û': 'u',
+    'ü': 'u',
+    'ç': 'c',
+    'ÿ': 'y'
+  };
   repl.forEach((k, r) => out = out.replaceAll(k, r));
   return out;
 }

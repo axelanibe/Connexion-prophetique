@@ -165,13 +165,13 @@ class _PageComptaEtatsState extends State<PageComptaEtats>
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       child: Text(
                         '${tr('Présentation adaptée à un organisme sans but lucratif, actif net et fonds associatifs, pas un bilan de société commerciale. Montants en')} $_devise, ${tr('devise choisie, CAD par défaut.')}',
-                        style:
-                            const TextStyle(fontSize: 13, color: Colors.black54),
+                        style: const TextStyle(
+                            fontSize: 13, color: Colors.black54),
                       ),
                     ),
                     TabBar(
                       controller: _onglets,
-                      labelColor: const Color(0xFF1463CC),
+                      labelColor: const Color(0xFF084FAE),
                       tabs: [
                         Tab(text: tr('Bilan')),
                         Tab(text: tr('Résultat')),

@@ -30,6 +30,7 @@ import 'main.dart';
 import 'sauvegarde_app.dart';
 import 'stockage_auth.dart';
 import 'tiroir_intelligent.dart';
+import 'nouveau/smart.dart' show RetourEcrit;
 
 /// Durée maximale d'un enregistrement local : 60 minutes, pour
 /// borner le stockage sur l'appareil.
@@ -1099,6 +1100,11 @@ class _MagnetophonePageState extends State<MagnetophonePage> {
     return Scaffold(
       backgroundColor: Cp.paper,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: ModalRoute.of(context)?.canPop == true
+            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+            : null,
         backgroundColor: Cp.navy,
         foregroundColor: Colors.white,
         title: Text(tr('Magnétophone')),

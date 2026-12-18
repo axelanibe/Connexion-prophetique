@@ -21,12 +21,13 @@ import 'package:share_plus/share_plus.dart';
 
 import 'api.dart';
 import 'i18n.dart';
+import 'nouveau/smart.dart' show RetourEcrit;
 
 // Palette de l'application, mêmes valeurs que HomeWeb.
-const _nuit = Color(0xFF1463CC);
+const _nuit = Color(0xFF14233C);
 const _fond = Color(0xFFFFFFFF);
 const _grisTexte = Color(0xFF5E687C);
-const _or = Color(0xFF1877F2);
+const _or = Color(0xFF0B5ED7);
 const _rouge = Color(0xFFE11D48);
 
 /// Cibles d'un J'aime ou d'un commentaire.
@@ -482,6 +483,11 @@ class _MonMurPageState extends State<MonMurPage> {
     return Scaffold(
       backgroundColor: _fond,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: ModalRoute.of(context)?.canPop == true
+            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+            : null,
         backgroundColor: _nuit,
         foregroundColor: Colors.white,
         title: Text(tr('Mon mur')),

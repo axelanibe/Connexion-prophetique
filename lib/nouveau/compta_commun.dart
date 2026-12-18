@@ -1,6 +1,6 @@
 // Widgets partagés du module Comptabilité, 28 nov. 2026.
-// Palette de l'application, #1463CC et #1877F2, fond
-// papier #F5F6FA, or foncé #1463CC. Icônes Lucide seulement.
+// Palette de l'application, #084FAE et #0B5ED7, fond
+// papier #F5F6FA, or foncé #084FAE. Icônes Lucide seulement.
 // État vide simple partout : une icône, une ligne, une action,
 // jamais une page blanche.
 import 'package:flutter/material.dart';
@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../i18n.dart';
 import 'modeles_compta.dart';
 import 'palette.dart';
+import 'smart.dart' show RetourEcrit;
 
 /// Affiche un message court en bas d'écran.
 void messageCompta(BuildContext context, String texte) {
@@ -35,6 +36,11 @@ class ComptaScaffold extends StatelessWidget {
     return Scaffold(
       backgroundColor: PaletteNouvelle.papier,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: ModalRoute.of(context)?.canPop == true
+            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+            : null,
         title: Text(
           tr(titre),
           style: const TextStyle(color: PaletteNouvelle.bleuNuit),
@@ -192,7 +198,8 @@ class ComptaVide extends StatelessWidget {
 
 /// État d'erreur de chargement, avec réessai.
 class ComptaErreur extends StatelessWidget {
-  const ComptaErreur({super.key, required this.texte, required this.onReessayer});
+  const ComptaErreur(
+      {super.key, required this.texte, required this.onReessayer});
   final String texte;
   final VoidCallback onReessayer;
 
@@ -253,7 +260,8 @@ class ComptaBadgeStatut extends StatelessWidget {
           BoxDecoration(color: fond, borderRadius: BorderRadius.circular(999)),
       child: Text(
         texte,
-        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: encre),
+        style:
+            TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: encre),
       ),
     );
   }
@@ -297,8 +305,7 @@ class ComptaEtapes extends StatelessWidget {
           Expanded(
             child: Container(
               margin: EdgeInsets.only(right: i < 5 ? 4 : 0),
-              padding:
-                  const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
               decoration: BoxDecoration(
                 color: i < etapeCourante
                     ? PaletteNouvelle.bleuNuit
@@ -359,8 +366,7 @@ class ComptaLigne extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     sousTitre!,
-                    style:
-                        const TextStyle(fontSize: 13, color: Colors.black54),
+                    style: const TextStyle(fontSize: 13, color: Colors.black54),
                   ),
                 ],
               ],

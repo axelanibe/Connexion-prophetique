@@ -67,6 +67,13 @@ import 'grille.dart';
 import 'page_fusion_comptes.dart';
 import 'palette.dart';
 import 'reglage_theme.dart';
+import 'smart.dart'
+    show
+        RetourEcrit,
+        contrasteRenforce,
+        grandesTouches,
+        reglerContraste,
+        reglerGrandesTouches;
 
 /// Fond des pastilles, maquette (#EEF2F9 en clair,
 /// #24384E en sombre).
@@ -166,7 +173,7 @@ Widget _ongletsPilule(
           borderRadius: BorderRadius.circular(999),
         ),
         indicatorSize: TabBarIndicatorSize.tab,
-        labelColor: PaletteNouvelle.bleuNuit,
+        labelColor: Colors.white,
         unselectedLabelColor: CouleursTheme.doux(context),
         labelStyle: const TextStyle(
           fontSize: 12.5,
@@ -251,8 +258,7 @@ class _PageParametresState extends State<PageParametres> {
       final prefs = await SharedPreferences.getInstance();
       if (!mounted) return;
       var actif2fa = prefs.getBool('2fa_actif') ?? false;
-      final nouvelleDemande =
-          prefs.getBool('notif_nouvelle_demande') ?? false;
+      final nouvelleDemande = prefs.getBool('notif_nouvelle_demande') ?? false;
       // Vrai état serveur quand la session est connectée,
       // 3 déc. 2026 : l'interrupteur local seul se
       // désynchronisait. Sans serveur, on garde la valeur
@@ -719,6 +725,17 @@ class _PageParametresState extends State<PageParametres> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(
+                  Grille.margePage, 12, Grille.margePage, 0),
+              child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(tr('Paramètres'),
+                      style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          color: CouleursTheme.encre(context)))),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
                 Grille.margePage,
                 12,
                 Grille.margePage,
@@ -750,6 +767,11 @@ class _PageParametresState extends State<PageParametres> {
     return Scaffold(
       backgroundColor: CouleursTheme.fond(context),
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: ModalRoute.of(context)?.canPop == true
+            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+            : null,
         backgroundColor: CouleursTheme.carte(context),
         foregroundColor: CouleursTheme.encre(context),
         elevation: 1,
@@ -823,6 +845,34 @@ class _PageParametresState extends State<PageParametres> {
                 niveau: textSize.level,
                 onChoisir: (niveau) => textSize.setLevel(niveau),
               ),
+            ),
+          ),
+          _TitreSection(tr('Accessibilité')),
+          _CarteMaquette(
+            child: Column(
+              children: [
+                ValueListenableBuilder<bool>(
+                  valueListenable: contrasteRenforce,
+                  builder: (context, valeur, _) => SwitchListTile(
+                    title: Text(tr('Contraste renforcé')),
+                    subtitle: Text(tr('Textes et bordures plus nets')),
+                    value: valeur,
+                    onChanged: reglerContraste,
+                    activeColor: PaletteNouvelle.bleu,
+                  ),
+                ),
+                Divider(height: 1, color: _ligne(context)),
+                ValueListenableBuilder<bool>(
+                  valueListenable: grandesTouches,
+                  builder: (context, valeur, _) => SwitchListTile(
+                    title: Text(tr('Grandes touches')),
+                    subtitle: Text(tr('Boutons et navigation plus grands')),
+                    value: valeur,
+                    onChanged: reglerGrandesTouches,
+                    activeColor: PaletteNouvelle.bleu,
+                  ),
+                ),
+              ],
             ),
           ),
           _TitreSection(tr('Langue')),
@@ -963,8 +1013,8 @@ class _PageParametresState extends State<PageParametres> {
                               for (var h = 0; h < 24; h++)
                                 DropdownMenuItem(
                                   value: h,
-                                  child: Text(
-                                      '${h.toString().padLeft(2, '0')} h'),
+                                  child:
+                                      Text('${h.toString().padLeft(2, '0')} h'),
                                 ),
                             ],
                             onChanged: (h) {
@@ -986,8 +1036,8 @@ class _PageParametresState extends State<PageParametres> {
                               for (var h = 0; h < 24; h++)
                                 DropdownMenuItem(
                                   value: h,
-                                  child: Text(
-                                      '${h.toString().padLeft(2, '0')} h'),
+                                  child:
+                                      Text('${h.toString().padLeft(2, '0')} h'),
                                 ),
                             ],
                             onChanged: (h) {
@@ -1050,7 +1100,8 @@ class _PageParametresState extends State<PageParametres> {
               children: [
                 Text(
                   etape == 1
-                      ? tr('Saisissez votre e-mail. Un code de vérification y sera envoyé.')
+                      ? tr(
+                          'Saisissez votre e-mail. Un code de vérification y sera envoyé.')
                       : tr('Saisissez le code reçu par e-mail.'),
                 ),
                 const SizedBox(height: 12),
@@ -1119,7 +1170,8 @@ class _PageParametresState extends State<PageParametres> {
                           if (mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
-                                content: Text(tr('E-mail ajouté à votre compte.')),
+                                content:
+                                    Text(tr('E-mail ajouté à votre compte.')),
                               ),
                             );
                           }
@@ -1134,9 +1186,7 @@ class _PageParametresState extends State<PageParametres> {
               child: Text(
                 occupe
                     ? tr('En cours…')
-                    : (etape == 1
-                        ? tr('Envoyer le code')
-                        : tr('Confirmer')),
+                    : (etape == 1 ? tr('Envoyer le code') : tr('Confirmer')),
               ),
             ),
           ],
@@ -1197,7 +1247,8 @@ class _PageParametresState extends State<PageParametres> {
                 _LigneSecurite(
                   icone: Icons.alternate_email_outlined,
                   titre: tr('E-mail du compte'),
-                  sousTitre: tr('Ajouter ou changer, code de vérification envoyé'),
+                  sousTitre:
+                      tr('Ajouter ou changer, code de vérification envoyé'),
                   fin: const Icon(Icons.chevron_right),
                   onTap: _ajouterEmail,
                 ),
@@ -1248,7 +1299,8 @@ class _PageParametresState extends State<PageParametres> {
                   titre: tr('Exporter mes données'),
                   sousTitre: _exportEnCours
                       ? tr('Export en cours…')
-                      : tr('Un seul fichier, profil, carte, cotisations, inscriptions, notes, favoris et progression'),
+                      : tr(
+                          'Un seul fichier, profil, carte, cotisations, inscriptions, notes, favoris et progression'),
                   fin: const Icon(Icons.chevron_right),
                   onTap: _exportEnCours ? null : _exporterDonnees,
                 ),
@@ -1280,8 +1332,7 @@ class _PageParametresState extends State<PageParametres> {
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton(
-                    onPressed:
-                        _viderCacheEnCours ? null : _viderCacheLocal,
+                    onPressed: _viderCacheEnCours ? null : _viderCacheLocal,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: _rougeDanger,
                       side: const BorderSide(color: Color(0xFFEEC5C2)),
@@ -1326,9 +1377,7 @@ class _TitreSection extends StatelessWidget {
           Text(
             titre.toUpperCase(),
             style: TextStyle(
-              color: gris
-                  ? _grisTitre(context)
-                  : CouleursTheme.encre(context),
+              color: gris ? _grisTitre(context) : CouleursTheme.encre(context),
               fontSize: 12.8,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.9,
@@ -1358,22 +1407,18 @@ class _CarteMaquette extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: CouleursTheme.carte(context),
-        border: Border.all(color: _ligne(context)),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0D0D1B3E),
-            blurRadius: 3,
-            offset: Offset(0, 1),
-          ),
-        ],
-      ),
+    return Material(
+      color: CouleursTheme.carte(context),
+      borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
-      padding: padding,
-      child: child,
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border.all(color: _ligne(context)),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        padding: padding,
+        child: child,
+      ),
     );
   }
 }
@@ -1584,7 +1629,7 @@ class _SegmentTaille extends StatelessWidget {
                     boxShadow: niveau == i && !sombre
                         ? const [
                             BoxShadow(
-                              color: Color(0x40B47B17),
+                              color: Color(0x330B5ED7),
                               blurRadius: 4,
                               offset: Offset(0, 1),
                             ),
@@ -1601,7 +1646,7 @@ class _SegmentTaille extends StatelessWidget {
                       // pastille sombre, au lieu du gris fixe
                       // #54626F à 2,55 pour 1.
                       color: niveau == i
-                          ? PaletteNouvelle.bleuNuit
+                          ? Colors.white
                           : CouleursTheme.doux(context),
                     ),
                   ),
@@ -1733,9 +1778,7 @@ class _PiluleRole extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: sombre
-            ? PaletteNouvelle.ligneSombre
-            : const Color(0xFFEEF1F6),
+        color: sombre ? PaletteNouvelle.ligneSombre : const Color(0xFFEEF1F6),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
@@ -1771,8 +1814,7 @@ class _DialogueActivation2fa extends StatefulWidget {
   final Future<bool> Function(String code) onConfirmer;
 
   @override
-  State<_DialogueActivation2fa> createState() =>
-      _DialogueActivation2faState();
+  State<_DialogueActivation2fa> createState() => _DialogueActivation2faState();
 }
 
 class _DialogueActivation2faState extends State<_DialogueActivation2fa> {

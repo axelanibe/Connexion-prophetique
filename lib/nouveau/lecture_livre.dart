@@ -14,6 +14,7 @@ import '../app_models.dart';
 import '../pdf_view.dart';
 import 'palette.dart';
 import '../i18n.dart';
+import 'smart.dart' show RetourEcrit;
 
 Future<void> ouvrirLivreAchete(
   BuildContext c,
@@ -27,7 +28,8 @@ Future<void> ouvrirLivreAchete(
   }
 
   if (!estAchete) {
-    dire(tr('Ce livre est verrouillé. Il s’ouvre après la confirmation du paiement.'));
+    dire(tr(
+        'Ce livre est verrouillé. Il s’ouvre après la confirmation du paiement.'));
     return;
   }
   if (livre.serverId.isEmpty) {
@@ -39,7 +41,8 @@ Future<void> ouvrirLivreAchete(
   try {
     octets = await api.fetchLivreFile(livre.serverId);
   } catch (_) {
-    dire(tr('Ouverture impossible pour le moment. Vérifiez votre connexion, puis réessayez.'));
+    dire(tr(
+        'Ouverture impossible pour le moment. Vérifiez votre connexion, puis réessayez.'));
     return;
   }
   if (octets.isEmpty) {
@@ -66,6 +69,11 @@ Future<void> ouvrirLivreAchete(
     MaterialPageRoute(
       builder: (context) => Scaffold(
         appBar: AppBar(
+          automaticallyImplyLeading: false,
+          leadingWidth: 84,
+          leading: ModalRoute.of(context)?.canPop == true
+              ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+              : null,
           title: Text(livre.title,
               style: TextStyle(color: CouleursTheme.encre(context))),
           backgroundColor: CouleursTheme.carte(context),

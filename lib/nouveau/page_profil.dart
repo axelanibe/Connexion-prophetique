@@ -357,18 +357,32 @@ class _PageMonProfilNouvelleState extends State<PageMonProfilNouvelle> {
         if (widget.depuisCarte)
           Align(
             alignment: Alignment.centerLeft,
-            child: TextButton.icon(
+            child: TextButton(
               key: const ValueKey('retourCarte'),
               onPressed: widget.onRetourCarte,
-              icon: Icon(Icons.arrow_back, color: CouleursTheme.encre(context)),
-              label: Text(tr('Retour vers la carte'),
+              child: Text(tr('Retour vers la carte'),
                   style: TextStyle(color: CouleursTheme.encre(context))),
             ),
           ),
+        Text(tr('Mon profil'),
+            style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                color: CouleursTheme.encre(context))),
+        const SizedBox(height: 16),
         Center(
           child: Column(
             children: [
               AvatarMembre(m, radius: 48),
+              const SizedBox(height: 8),
+              Text(m.name,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: CouleursTheme.encre(context))),
+              Text(m.matricule,
+                  style: TextStyle(color: CouleursTheme.doux(context))),
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: _changerPhoto,

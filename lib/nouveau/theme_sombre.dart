@@ -1,9 +1,10 @@
 // Thème sombre, refonte smart du 17 déc. 2026. Surfaces
-// sombres conservées, accent bleu e-System #1877F2. Il ne
+// sombres conservées, accent bleu e-System #0B5ED7. Il ne
 // s'applique qu'aux écrans convertis, par la coquille.
 import 'package:flutter/material.dart';
 
 import '../ux_global.dart';
+import 'smart.dart' show TransitionPageDouce;
 import 'palette.dart';
 
 /// Lot 1, diagnostic 10 déc. 2026 : couleur de bouton en sombre,
@@ -15,16 +16,16 @@ WidgetStateProperty<Color?> _couleurSombre(Color couleur) =>
     );
 
 /// Thème sombre, refonte smart du 17 déc. 2026. Surfaces
-/// sombres conservées, accent bleu e-System #1877F2.
+/// sombres conservées, accent bleu e-System #0B5ED7.
 ThemeData buildThemeSombre() {
-  const fond = Color(0xFF0A141F);
-  const carte = Color(0xFF122335);
-  const encre = Color(0xFFEDF1F5);
+  const fond = PaletteNouvelle.fondSombre;
+  const carte = PaletteNouvelle.carteSombre;
+  const encre = PaletteNouvelle.encreSombre;
   // Texte secondaire : blanc en sombre, comme les titres,
 // consigne d'Axel du 3 déc. 2026, comme dans Muse et Facebook.
-  const doux = Color(0xFFFFFFFF);
-  const ligne = Color(0xFF24384E);
-  const bleu = PaletteNouvelle.bleu;
+  const doux = PaletteNouvelle.douxSombre;
+  const ligne = PaletteNouvelle.ligneSombre;
+  const bleu = PaletteNouvelle.bleuDoux;
   final scheme = ColorScheme(
     brightness: Brightness.dark,
     primary: bleu,
@@ -50,7 +51,8 @@ ThemeData buildThemeSombre() {
   final ButtonStyle boutonsPleins = ButtonStyle(
     backgroundColor: _couleurSombre(bleu),
     foregroundColor: _couleurSombre(Colors.white),
-    textStyle: WidgetStateProperty.all(const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+    textStyle: WidgetStateProperty.all(
+        const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
     shape: WidgetStateProperty.all(
       RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
@@ -118,17 +120,29 @@ ThemeData buildThemeSombre() {
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
     ),
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
-      TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
-      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-      TargetPlatform.windows: FadeUpwardsPageTransitionsBuilder(),
-      TargetPlatform.macOS: FadeUpwardsPageTransitionsBuilder(),
-      TargetPlatform.linux: FadeUpwardsPageTransitionsBuilder(),
+      TargetPlatform.android: TransitionPageDouce(),
+      TargetPlatform.iOS: TransitionPageDouce(),
+      TargetPlatform.windows: TransitionPageDouce(),
+      TargetPlatform.macOS: TransitionPageDouce(),
+      TargetPlatform.linux: TransitionPageDouce(),
     }),
     dividerTheme: const DividerThemeData(color: ligne, space: 1, thickness: 1),
-    tabBarTheme: const TabBarThemeData(
-      labelColor: encre,
+    tabBarTheme: TabBarThemeData(
+      labelColor: Colors.white,
       unselectedLabelColor: doux,
-      indicatorColor: bleu,
+      dividerColor: Colors.transparent,
+      indicator: BoxDecoration(
+        color: PaletteNouvelle.bleu,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      indicatorSize: TabBarIndicatorSize.tab,
+    ),
+    scrollbarTheme: ScrollbarThemeData(
+      thumbColor: WidgetStateProperty.all(
+        PaletteNouvelle.bleuDoux.withValues(alpha: 0.65),
+      ),
+      thickness: WidgetStateProperty.all(6),
+      radius: const Radius.circular(999),
     ),
   );
 }

@@ -37,6 +37,7 @@ import 'service_t14.dart';
 import 'service_t18.dart';
 import 'texte_riche.dart';
 import 'grille.dart';
+import 'smart.dart' show RetourEcrit;
 
 /// Boutons du lot Espace structure : action principale bleu nuit
 /// à texte blanc, action secondaire or foncé à texte blanc.
@@ -110,9 +111,7 @@ Widget _ongletsPilule({
       // pour 1. Texte bleu nuit sur or, 8,10 pour 1 en sombre
       // et 5,00 pour 1 en clair. Un appelant avec un fond
       // actif bleu nuit garde le texte blanc, 18,16 pour 1.
-      labelColor: couleurActive == PaletteNouvelle.bleuNuit
-          ? Colors.white
-          : PaletteNouvelle.bleuNuit,
+      labelColor: Colors.white,
       unselectedLabelColor: CouleursTheme.doux(context),
       labelStyle: const TextStyle(
         fontSize: 12.5,
@@ -283,21 +282,9 @@ class PageAdmin extends StatelessWidget {
       // titre en blanc, foregroundColor ne le change pas, il
       // faut un style explicite bleu nuit sur le titre.
       appBar: AppBar(
+        leadingWidth: 84,
         leading: ModalRoute.of(context)?.canPop == true
-            ? IconButton(
-                onPressed: () => Navigator.of(context).maybePop(),
-                icon: Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: CouleursTheme.ligne(context),
-                    ),
-                  ),
-                  child: const Icon(Icons.chevron_left, size: 22),
-                ),
-              )
+            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
             : null,
         title: Row(
           children: [
@@ -443,9 +430,8 @@ class _TitreSectionMaquette extends StatelessWidget {
               // Lot 4, diagnostic 10 déc. 2026 : or icône
               // #B47B17 sur papier, 3,36 pour 1. Or du thème,
               // foncé en clair, 4,68 pour 1, vif en sombre.
-              color: or
-                  ? CouleursTheme.orTexte(context)
-                  : const Color(0xFF475569),
+              color:
+                  or ? CouleursTheme.orTexte(context) : const Color(0xFF475569),
               fontSize: 12.8,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.9,
@@ -950,9 +936,8 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
       final cle = nom.isEmpty ? 'Structure' : nom;
       final montant = (ligne['montant_fcfa'] as num?)?.toInt() ?? 0;
       final (e, d) = parEtab[cle] ?? (0, 0);
-      parEtab[cle] = ligne['categorie'] == 'depense'
-          ? (e, d + montant)
-          : (e + montant, d);
+      parEtab[cle] =
+          ligne['categorie'] == 'depense' ? (e, d + montant) : (e + montant, d);
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1197,9 +1182,7 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
                     onPressed: _modifierObjectif,
                     style: styleBouton,
                     child: Text(
-                      actif
-                          ? tr('Modifier')
-                          : tr('Créer un objectif de don'),
+                      actif ? tr('Modifier') : tr('Créer un objectif de don'),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -1305,7 +1288,8 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
               titre: tr('Nouvelle opération'),
               sousTitre: tr('Enregistrer une recette ou une dépense'),
               trailing: const _ChevronMaquette(),
-              onTap: () => _aller(context, PageComptaNouvelle(service: service)),
+              onTap: () =>
+                  _aller(context, PageComptaNouvelle(service: service)),
             ),
             _LigneCompta(
               pastille: Icon(
@@ -1375,7 +1359,7 @@ class _PageComptabiliteAdminState extends State<PageComptabiliteAdmin>
           enfants: [
             _LigneCompta(
               pastille: Icon(
-                Icons.menu,
+                Icons.list_alt_outlined,
                 size: 18,
                 color: CouleursTheme.orIcone(context),
               ),
@@ -1441,7 +1425,7 @@ class _CarteSynthese extends StatelessWidget {
   final VoidCallback onTap;
 
   /// Pastille d'action sous la valeur, maquette 1er déc. 2026,
-  /// corrigée 6 déc. 2026 : texte bleu nuit #1463CC sur
+  /// corrigée 6 déc. 2026 : texte bleu nuit #084FAE sur
   /// pastille gris bleu #EEF2F9, l'or devient bleu nuit sur
   /// cette page, même action que la carte, le statut reste
   /// dans le libellé et le chiffre.
@@ -1800,7 +1784,9 @@ class _PageHistoriqueComptaState extends State<PageHistoriqueCompta> {
     if (!mounted) return;
     _message(
       context,
-      ok ? tr('Paiement réintégré, à valider.') : tr('Réintégration impossible.'),
+      ok
+          ? tr('Paiement réintégré, à valider.')
+          : tr('Réintégration impossible.'),
     );
     if (ok) _charger();
   }
@@ -2080,7 +2066,8 @@ class _PageFileValidationState extends State<PageFileValidation> {
       motif: motif.text.trim().isEmpty ? null : motif.text.trim(),
     );
     if (!mounted) return;
-    _message(context, refuse ? tr('Paiement refusé.') : tr('Refus impossible.'));
+    _message(
+        context, refuse ? tr('Paiement refusé.') : tr('Refus impossible.'));
     if (refuse) _charger();
   }
 
@@ -2095,7 +2082,8 @@ class _PageFileValidationState extends State<PageFileValidation> {
           context,
           AlertDialog(
             title: Text(tr('Tout valider')),
-            content: Text('${tr('Valider les')} $nombre ${tr('paiements en attente ?')}'),
+            content: Text(
+                '${tr('Valider les')} $nombre ${tr('paiements en attente ?')}'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(false),
@@ -2149,7 +2137,8 @@ class _PageFileValidationState extends State<PageFileValidation> {
                       child: FilledButton.icon(
                         onPressed: _toutValider,
                         icon: const Icon(Icons.check_circle_outlined),
-                        label: Text('${tr('Tout valider')} (${enAttente.length})'),
+                        label:
+                            Text('${tr('Tout valider')} (${enAttente.length})'),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -2194,14 +2183,12 @@ class _PageFileValidationState extends State<PageFileValidation> {
                   if (widget.service.demandesCartePhysique.isEmpty)
                     _CarteVide(tr('Aucune demande de carte physique.'))
                   else
-                    for (final demande
-                        in widget.service.demandesCartePhysique)
+                    for (final demande in widget.service.demandesCartePhysique)
                       _Ligne(
                         titre:
                             '${demande.nomMembre} · ${demande.statut == StatutCartePhysique.prete ? tr('Prête') : tr('En attente')}',
                         sousTitre: [
-                          if (demande.matricule.isNotEmpty)
-                            demande.matricule,
+                          if (demande.matricule.isNotEmpty) demande.matricule,
                           if (demande.etablissement.isNotEmpty)
                             demande.etablissement,
                           tr('Retrait au siège'),
@@ -2408,14 +2395,10 @@ class _PastilleFormat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: actif
-          ? PaletteNouvelle.bleuNuit
-          : CouleursTheme.carte(context),
+      color: actif ? PaletteNouvelle.bleuNuit : CouleursTheme.carte(context),
       shape: RoundedRectangleBorder(
         side: BorderSide(
-          color: actif
-              ? PaletteNouvelle.or
-              : CouleursTheme.ligne(context),
+          color: actif ? PaletteNouvelle.or : CouleursTheme.ligne(context),
           width: 1,
         ),
         borderRadius: BorderRadius.circular(12),
@@ -2430,9 +2413,7 @@ class _PastilleFormat extends StatelessWidget {
               Icon(
                 icone,
                 size: 20,
-                color: actif
-                    ? Colors.white
-                    : PaletteNouvelle.bleuNuit,
+                color: actif ? Colors.white : PaletteNouvelle.bleuNuit,
               ),
               const SizedBox(height: 4),
               Text(
@@ -2441,11 +2422,8 @@ class _PastilleFormat extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 12,
-                  fontWeight:
-                      actif ? FontWeight.w700 : FontWeight.w600,
-                  color: actif
-                      ? Colors.white
-                      : PaletteNouvelle.bleuNuit,
+                  fontWeight: actif ? FontWeight.w700 : FontWeight.w600,
+                  color: actif ? Colors.white : PaletteNouvelle.bleuNuit,
                 ),
               ),
             ],
@@ -2457,7 +2435,8 @@ class _PastilleFormat extends StatelessWidget {
 }
 
 class PagePublierActualite extends StatefulWidget {
-  const PagePublierActualite({super.key, required this.service, this.aModifier});
+  const PagePublierActualite(
+      {super.key, required this.service, this.aModifier});
   final ServiceT18 service;
 
   /// Actualité à modifier, ou brouillon à reprendre : le
@@ -2565,8 +2544,7 @@ class _PagePublierActualiteState extends State<PagePublierActualite>
     _titre.text = a.titre;
     _texte.text = a.texte;
     _categorie = _categories.contains(a.categorie) ? a.categorie : 'Actualité';
-    _audience =
-        _audiences.any((e) => e.$1 == a.audience) ? a.audience : 'tous';
+    _audience = _audiences.any((e) => e.$1 == a.audience) ? a.audience : 'tous';
     _epingle = a.epingle;
     _notifier = a.notifier;
     _etablissementId = a.etablissementId.isEmpty ? null : a.etablissementId;
@@ -2657,8 +2635,7 @@ class _PagePublierActualiteState extends State<PagePublierActualite>
       epingle: _epingle,
       notifier: _notifier,
       dateEvenement: _mode == 'evenement' ? _dateEvenementComplete : null,
-      lieuEvenement:
-          _mode == 'evenement' ? _lieu.text.trim() : null,
+      lieuEvenement: _mode == 'evenement' ? _lieu.text.trim() : null,
       imageId: imageId,
     );
     if (!mounted) return;
@@ -2675,7 +2652,8 @@ class _PagePublierActualiteState extends State<PagePublierActualite>
   String _textePublication() {
     if (_mode == 'audio') {
       if (_destination == 'Annonce audio') return tr('Annonce audio publiée.');
-      if (_destination == 'Enseignement') return tr('Enseignement audio publié.');
+      if (_destination == 'Enseignement')
+        return tr('Enseignement audio publié.');
       return tr('Audio publié dans les actualités.');
     }
     if (_mode == 'video') return tr('Capsule vidéo publiée.');
@@ -2820,8 +2798,7 @@ class _PagePublierActualiteState extends State<PagePublierActualite>
         _ => tr('Ajouter une photo'),
       };
 
-  String? get _nomGalerie =>
-      _mode == 'video' ? _videoNom : _imageNom;
+  String? get _nomGalerie => _mode == 'video' ? _videoNom : _imageNom;
 
   Future<void> _choisirGalerie() async {
     if (_mode == 'video') {
@@ -2918,8 +2895,7 @@ class _PagePublierActualiteState extends State<PagePublierActualite>
                 imageNom: _estActualite ? _imageNom : null,
                 dateEvenement:
                     _mode == 'evenement' ? _dateEvenementComplete : null,
-                lieuEvenement:
-                    _mode == 'evenement' ? _lieu.text.trim() : null,
+                lieuEvenement: _mode == 'evenement' ? _lieu.text.trim() : null,
                 orateur: _mode == 'audio' ? _orateur.text.trim() : null,
                 duree: _mode == 'audio' ? _duree.text.trim() : null,
                 videoNom: _mode == 'video' ? _videoNom : null,
@@ -2978,11 +2954,9 @@ class _PagePublierActualiteState extends State<PagePublierActualite>
                 .firstOrNull
                 ?.nom ??
             tr('Structure');
-    final audience = tr(_audiences
-            .where((a) => a.$1 == _audience)
-            .firstOrNull
-            ?.$2 ??
-        'Tous les membres');
+    final audience = tr(
+        _audiences.where((a) => a.$1 == _audience).firstOrNull?.$2 ??
+            'Tous les membres');
     return '$etablissement · $audience · $_destination';
   }
 
@@ -3435,603 +3409,608 @@ class _PagePublierActualiteState extends State<PagePublierActualite>
         padding: EdgeInsets.fromLTRB(
             20, 20, 20, 32 + MediaQuery.paddingOf(context).bottom),
         children: [
-              // Carte compositeur, maquette 1er déc. 2026 : avatar
-              // CP et compte officiel, format, texte, galerie,
-              // blocs par format.
-              Card(
-                elevation: 0,
-                color: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: CouleursTheme.ligne(context)),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-              Row(
+          // Carte compositeur, maquette 1er déc. 2026 : avatar
+          // CP et compte officiel, format, texte, galerie,
+          // blocs par format.
+          Card(
+            elevation: 0,
+            color: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: CouleursTheme.ligne(context)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: PaletteNouvelle.bleuNuit,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: const Color(0xB3D4A11E),
-                        width: 1.5,
-                      ),
-                    ),
-                    child: const Text(
-                      'CP',
-                      style: TextStyle(
-                        fontFamily: 'Cinzel',
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFFE5C158),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'CONNEXION PROPHÉTIQUE',
-                          style: TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                        Text(
-                          tr('Compte officiel de la structure'),
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: Colors.black54,
+                  Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: PaletteNouvelle.bleuNuit,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: const Color(0xB3D4A11E),
+                            width: 1.5,
                           ),
                         ),
+                        child: const Text(
+                          'CP',
+                          style: TextStyle(
+                            fontFamily: 'Cinzel',
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFFE5C158),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'CONNEXION PROPHÉTIQUE',
+                              style: TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                            Text(
+                              tr('Compte officiel de la structure'),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: Colors.black54,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  // Format de publication, maquette du 8 déc. 2026 :
+                  // quatre pastilles, Texte, Audio, Vidéo, Événement,
+                  // la pastille active est bleu nuit, les autres
+                  // sont claires. Le choix change le mode et remet
+                  // la destination sur celle du format, comme avant.
+                  Row(
+                    children: [
+                      for (final f in _formats)
+                        Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(
+                              right: f.$1 == 'evenement' ? 0 : 8,
+                            ),
+                            child: _PastilleFormat(
+                              actif: _mode == f.$1,
+                              icone: _iconesFormats[f.$1]!,
+                              libelle: _libelleCourtFormat(f.$1),
+                              onTap: () => _choisirMode(f.$1),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  if (_estActualite)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => _entourer('**', '**'),
+                            child: Text(tr('Gras'),
+                                overflow: TextOverflow.ellipsis),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => _entourer('_', '_'),
+                            child: Text(tr('Italique'),
+                                overflow: TextOverflow.ellipsis),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: _insererListe,
+                            child: Text(tr('Liste'),
+                                overflow: TextOverflow.ellipsis),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text('${_texte.text.length} / 5 000'),
                       ],
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              // Format de publication, maquette du 8 déc. 2026 :
-              // quatre pastilles, Texte, Audio, Vidéo, Événement,
-              // la pastille active est bleu nuit, les autres
-              // sont claires. Le choix change le mode et remet
-              // la destination sur celle du format, comme avant.
-              Row(
-                children: [
-                  for (final f in _formats)
-                    Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.only(
-                          right: f.$1 == 'evenement' ? 0 : 8,
-                        ),
-                        child: _PastilleFormat(
-                          actif: _mode == f.$1,
-                          icone: _iconesFormats[f.$1]!,
-                          libelle: _libelleCourtFormat(f.$1),
-                          onTap: () => _choisirMode(f.$1),
-                        ),
+                  if (_estActualite) const SizedBox(height: 12),
+                  if (_mode == 'texte' || _mode == 'evenement')
+                    TextFormField(
+                      controller: _texte,
+                      onChanged: (_) => setState(() {}),
+                      maxLines: 6,
+                      maxLength: 5000,
+                      buildCounter: (context,
+                              {required currentLength,
+                              required isFocused,
+                              maxLength}) =>
+                          null,
+                      decoration: InputDecoration(
+                        hintText: tr('Écris ton actualité ici…'),
+                        border: const OutlineInputBorder(),
                       ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              if (_estActualite)
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => _entourer('**', '**'),
-                        child: Text(tr('Gras'),
-                            overflow: TextOverflow.ellipsis),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => _entourer('_', '_'),
-                        child: Text(tr('Italique'),
-                            overflow: TextOverflow.ellipsis),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: _insererListe,
-                        child: Text(tr('Liste'),
-                            overflow: TextOverflow.ellipsis),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text('${_texte.text.length} / 5 000'),
-                  ],
-                ),
-              if (_estActualite) const SizedBox(height: 12),
-              if (_mode == 'texte' || _mode == 'evenement')
-                TextFormField(
-                  controller: _texte,
-                  onChanged: (_) => setState(() {}),
-                  maxLines: 6,
-                  maxLength: 5000,
-                  buildCounter: (context,
-                          {required currentLength,
-                          required isFocused,
-                          maxLength}) =>
-                      null,
-                  decoration: InputDecoration(
-                    hintText: tr('Écris ton actualité ici…'),
-                    border: const OutlineInputBorder(),
-                  ),
-                  validator: (v) => (v ?? '').trim().isEmpty
-                      ? tr('Le texte est obligatoire.')
-                      : null,
-                ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: _choisirGalerie,
-                icon: const Icon(Icons.image_outlined),
-                label: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _libelleGalerie,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const Icon(Icons.keyboard_arrow_right, size: 18),
-                  ],
-                ),
-              ),
-              if (_nomGalerie != null) ...[
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    const Icon(Icons.image_outlined, size: 16),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        _nomGalerie!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13),
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close, size: 20),
-                      onPressed: _retirerGalerie,
-                    ),
-                  ],
-                ),
-              ],
-              if (_mode == 'audio') ...[
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _choisirAudio,
-                        icon: const Icon(Icons.audio_file_outlined),
-                        label: Text(
-                          _audioNom ?? tr('Importer audio'),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _enCours ? null : _enregistrerAudio,
-                        icon: Icon(
-                          _enregistrementEnCours
-                              ? Icons.stop
-                              : Icons.mic_outlined,
-                          color: _enregistrementEnCours ? Colors.red : null,
-                        ),
-                        label: Text(
-                          _enregistrementEnCours ? tr('Arrêter') : tr('Enregistrer'),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                if (_audioNom != null)
-                  TextButton(
-                    onPressed: () => setState(() {
-                      _audioOctets = null;
-                      _audioNom = null;
-                    }),
-                    child: Text(tr('Retirer le fichier')),
-                  ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _orateur,
-                        decoration: InputDecoration(
-                          labelText: tr('Orateur'),
-                          helperText: tr('Par exemple Enseignement.'),
-                          border: const OutlineInputBorder(),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _duree,
-                        decoration: InputDecoration(
-                          labelText: tr('Durée'),
-                          helperText: tr('Par exemple 18:30.'),
-                          border: const OutlineInputBorder(),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _lien,
-                  decoration: InputDecoration(
-                    labelText: tr('Lien audio (facultatif, sans fichier)'),
-                    helperText: tr('Un fichier audio ou un lien, au choix.'),
-                    border: const OutlineInputBorder(),
-                  ),
-                  validator: (v) =>
-                      _audioOctets == null && (v ?? '').trim().isEmpty
-                          ? tr('Choisis un fichier audio ou un lien.')
+                      validator: (v) => (v ?? '').trim().isEmpty
+                          ? tr('Le texte est obligatoire.')
                           : null,
-                ),
-              ],
-              if (_mode == 'video') ...[
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: _choisirMiniature,
-                  icon: const Icon(Icons.image_outlined),
-                  label: Text(_miniatureNom ?? tr('Miniature de la vidéo')),
-                ),
-                if (_miniatureNom != null)
-                  TextButton(
-                    onPressed: () => setState(() {
-                      _miniatureOctets = null;
-                      _miniatureNom = null;
-                    }),
-                    child: Text(tr('Retirer la miniature')),
-                  ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _lien,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    labelText: tr('Lien de la vidéo'),
-                    helperText:
-                        tr('Lien complet, par exemple YouTube, ou un fichier MP4.'),
-                    border: const OutlineInputBorder(),
-                  ),
-                  validator: (v) {
-                    final lien = (v ?? '').trim();
-                    if (lien.isEmpty && _videoOctets == null) {
-                      return tr('Choisis un fichier MP4 ou un lien.');
-                    }
-                    if (lien.isNotEmpty &&
-                        !lien.startsWith('http://') &&
-                        !lien.startsWith('https://')) {
-                      return tr('Le lien doit commencer par http:// ou https://.');
-                    }
-                    return null;
-                  },
-                ),
-              ],
-              if (_mode == 'evenement') ...[
-                const SizedBox(height: 12),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(tr('Date *')),
-                  subtitle: Text(
-                    _dateEvenement == null
-                        ? tr('Choisir une date')
-                        : afficherDate(_dateEvenement!),
-                  ),
-                  trailing: _dateEvenement == null
-                      ? TextButton(
-                          onPressed: () async {
-                            final d = await _choisirDate(
-                              context,
-                              DateTime.now(),
-                            );
-                            if (d != null) {
-                              setState(() => _dateEvenement = d);
-                            }
-                          },
-                          child: Text(tr('Choisir')),
-                        )
-                      : TextButton(
-                          onPressed: () =>
-                              setState(() => _dateEvenement = null),
-                          child: Text(tr('Retirer')),
-                        ),
-                ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(tr('Horaire')),
-                  subtitle: Text(
-                    _heureEvenement == null
-                        ? tr('Choisir une heure')
-                        : _heureEvenement!.format(context),
-                  ),
-                  trailing: _heureEvenement == null
-                      ? TextButton(
-                          onPressed: () async {
-                            final h = await showTimePicker(
-                              context: context,
-                              initialTime: TimeOfDay.now(),
-                            );
-                            if (h != null) {
-                              setState(() => _heureEvenement = h);
-                            }
-                          },
-                          child: Text(tr('Choisir')),
-                        )
-                      : TextButton(
-                          onPressed: () =>
-                              setState(() => _heureEvenement = null),
-                          child: Text(tr('Retirer')),
-                        ),
-                ),
-                TextFormField(
-                  controller: _lieu,
-                  decoration: InputDecoration(
-                    labelText: tr('Lieu *'),
-                    border: const OutlineInputBorder(),
-                  ),
-                  validator: (v) =>
-                      _mode == 'evenement' && (v ?? '').trim().isEmpty
-                          ? tr('Le lieu est obligatoire.')
-                          : null,
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(tr('Inscription en ligne')),
-                  value: _inscriptionEnLigne,
-                  onChanged: (v) => setState(() => _inscriptionEnLigne = v),
-                ),
-                if (_destination == 'Camp') ...[
-                  const SizedBox(height: 8),
-                  TextFormField(
-                    controller: _tarif,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      labelText: tr('Tarif'),
-                      hintText: '15 000 FCFA',
-                      border: const OutlineInputBorder(),
                     ),
-                  ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
-                    onPressed: _choisirAffiche,
+                    onPressed: _choisirGalerie,
                     icon: const Icon(Icons.image_outlined),
-                    label: Text(_afficheNom ?? tr('Affiche')),
-                  ),
-                  if (_afficheNom != null)
-                    TextButton(
-                      onPressed: () => setState(() {
-                        _afficheNom = null;
-                      }),
-                      child: Text(tr('Retirer l’affiche')),
+                    label: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _libelleGalerie,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const Icon(Icons.keyboard_arrow_right, size: 18),
+                      ],
                     ),
-                ],
-              ],
-              // Fin de la carte compositeur.
+                  ),
+                  if (_nomGalerie != null) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        const Icon(Icons.image_outlined, size: 16),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            _nomGalerie!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 13),
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close, size: 20),
+                          onPressed: _retirerGalerie,
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (_mode == 'audio') ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _choisirAudio,
+                            icon: const Icon(Icons.audio_file_outlined),
+                            label: Text(
+                              _audioNom ?? tr('Importer audio'),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _enCours ? null : _enregistrerAudio,
+                            icon: Icon(
+                              _enregistrementEnCours
+                                  ? Icons.stop
+                                  : Icons.mic_outlined,
+                              color: _enregistrementEnCours ? Colors.red : null,
+                            ),
+                            label: Text(
+                              _enregistrementEnCours
+                                  ? tr('Arrêter')
+                                  : tr('Enregistrer'),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_audioNom != null)
+                      TextButton(
+                        onPressed: () => setState(() {
+                          _audioOctets = null;
+                          _audioNom = null;
+                        }),
+                        child: Text(tr('Retirer le fichier')),
+                      ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: _orateur,
+                            decoration: InputDecoration(
+                              labelText: tr('Orateur'),
+                              helperText: tr('Par exemple Enseignement.'),
+                              border: const OutlineInputBorder(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextFormField(
+                            controller: _duree,
+                            decoration: InputDecoration(
+                              labelText: tr('Durée'),
+                              helperText: tr('Par exemple 18:30.'),
+                              border: const OutlineInputBorder(),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _lien,
+                      decoration: InputDecoration(
+                        labelText: tr('Lien audio (facultatif, sans fichier)'),
+                        helperText:
+                            tr('Un fichier audio ou un lien, au choix.'),
+                        border: const OutlineInputBorder(),
+                      ),
+                      validator: (v) =>
+                          _audioOctets == null && (v ?? '').trim().isEmpty
+                              ? tr('Choisis un fichier audio ou un lien.')
+                              : null,
+                    ),
+                  ],
+                  if (_mode == 'video') ...[
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: _choisirMiniature,
+                      icon: const Icon(Icons.image_outlined),
+                      label: Text(_miniatureNom ?? tr('Miniature de la vidéo')),
+                    ),
+                    if (_miniatureNom != null)
+                      TextButton(
+                        onPressed: () => setState(() {
+                          _miniatureOctets = null;
+                          _miniatureNom = null;
+                        }),
+                        child: Text(tr('Retirer la miniature')),
+                      ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _lien,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        labelText: tr('Lien de la vidéo'),
+                        helperText: tr(
+                            'Lien complet, par exemple YouTube, ou un fichier MP4.'),
+                        border: const OutlineInputBorder(),
+                      ),
+                      validator: (v) {
+                        final lien = (v ?? '').trim();
+                        if (lien.isEmpty && _videoOctets == null) {
+                          return tr('Choisis un fichier MP4 ou un lien.');
+                        }
+                        if (lien.isNotEmpty &&
+                            !lien.startsWith('http://') &&
+                            !lien.startsWith('https://')) {
+                          return tr(
+                              'Le lien doit commencer par http:// ou https://.');
+                        }
+                        return null;
+                      },
+                    ),
+                  ],
+                  if (_mode == 'evenement') ...[
+                    const SizedBox(height: 12),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(tr('Date *')),
+                      subtitle: Text(
+                        _dateEvenement == null
+                            ? tr('Choisir une date')
+                            : afficherDate(_dateEvenement!),
+                      ),
+                      trailing: _dateEvenement == null
+                          ? TextButton(
+                              onPressed: () async {
+                                final d = await _choisirDate(
+                                  context,
+                                  DateTime.now(),
+                                );
+                                if (d != null) {
+                                  setState(() => _dateEvenement = d);
+                                }
+                              },
+                              child: Text(tr('Choisir')),
+                            )
+                          : TextButton(
+                              onPressed: () =>
+                                  setState(() => _dateEvenement = null),
+                              child: Text(tr('Retirer')),
+                            ),
+                    ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(tr('Horaire')),
+                      subtitle: Text(
+                        _heureEvenement == null
+                            ? tr('Choisir une heure')
+                            : _heureEvenement!.format(context),
+                      ),
+                      trailing: _heureEvenement == null
+                          ? TextButton(
+                              onPressed: () async {
+                                final h = await showTimePicker(
+                                  context: context,
+                                  initialTime: TimeOfDay.now(),
+                                );
+                                if (h != null) {
+                                  setState(() => _heureEvenement = h);
+                                }
+                              },
+                              child: Text(tr('Choisir')),
+                            )
+                          : TextButton(
+                              onPressed: () =>
+                                  setState(() => _heureEvenement = null),
+                              child: Text(tr('Retirer')),
+                            ),
+                    ),
+                    TextFormField(
+                      controller: _lieu,
+                      decoration: InputDecoration(
+                        labelText: tr('Lieu *'),
+                        border: const OutlineInputBorder(),
+                      ),
+                      validator: (v) =>
+                          _mode == 'evenement' && (v ?? '').trim().isEmpty
+                              ? tr('Le lieu est obligatoire.')
+                              : null,
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(tr('Inscription en ligne')),
+                      value: _inscriptionEnLigne,
+                      onChanged: (v) => setState(() => _inscriptionEnLigne = v),
+                    ),
+                    if (_destination == 'Camp') ...[
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        controller: _tarif,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: tr('Tarif'),
+                          hintText: '15 000 FCFA',
+                          border: const OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: _choisirAffiche,
+                        icon: const Icon(Icons.image_outlined),
+                        label: Text(_afficheNom ?? tr('Affiche')),
+                      ),
+                      if (_afficheNom != null)
+                        TextButton(
+                          onPressed: () => setState(() {
+                            _afficheNom = null;
+                          }),
+                          child: Text(tr('Retirer l’affiche')),
+                        ),
                     ],
-                  ),
-                ),
+                  ],
+                  // Fin de la carte compositeur.
+                ],
               ),
-              // Section Diffusion, maquette 1er déc. 2026 : Titre,
-              // Catégorie, Établissement, Audience, Destination,
-              // puis Épingler, Notification push et Programmer.
-              Padding(
-                padding: const EdgeInsets.only(top: 16, bottom: 8, left: 2),
-                child: Text(
-                  tr('Diffusion'),
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: CouleursTheme.doux(context),
-                  ),
-                ),
+            ),
+          ),
+          // Section Diffusion, maquette 1er déc. 2026 : Titre,
+          // Catégorie, Établissement, Audience, Destination,
+          // puis Épingler, Notification push et Programmer.
+          Padding(
+            padding: const EdgeInsets.only(top: 16, bottom: 8, left: 2),
+            child: Text(
+              tr('Diffusion'),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: CouleursTheme.doux(context),
               ),
-              Card(
-                elevation: 0,
-                color: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: CouleursTheme.ligne(context)),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+            ),
+          ),
+          Card(
+            elevation: 0,
+            color: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: CouleursTheme.ligne(context)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextFormField(
+                    controller: _titre,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      labelText: tr('Titre *'),
+                      border: const OutlineInputBorder(),
+                    ),
+                    validator: (v) => (v ?? '').trim().isEmpty
+                        ? tr('Le titre est obligatoire.')
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-              TextFormField(
-                controller: _titre,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  labelText: tr('Titre *'),
-                  border: const OutlineInputBorder(),
-                ),
-                validator: (v) => (v ?? '').trim().isEmpty
-                    ? tr('Le titre est obligatoire.')
-                    : null,
-              ),
-              const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      value: _categorie,
-                      isExpanded: true,
-                      decoration: InputDecoration(
-                        labelText: tr('Catégorie'),
-                        border: const OutlineInputBorder(),
-                      ),
-                      items: [
-                        for (final c in _categories)
-                          DropdownMenuItem(
-                            value: c,
-                            child: Text(tr(c)),
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          value: _categorie,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: tr('Catégorie'),
+                            border: const OutlineInputBorder(),
                           ),
-                      ],
-                      onChanged: (v) =>
-                          setState(() => _categorie = v ?? 'Actualité'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: DropdownButtonFormField<String?>(
-                      value: _etablissementId,
-                      isExpanded: true,
-                      decoration: InputDecoration(
-                        labelText: tr('Établissement'),
-                        border: const OutlineInputBorder(),
-                      ),
-                      items: [
-                        DropdownMenuItem(
-                          value: null,
-                          child: Text(tr('Structure')),
+                          items: [
+                            for (final c in _categories)
+                              DropdownMenuItem(
+                                value: c,
+                                child: Text(tr(c)),
+                              ),
+                          ],
+                          onChanged: (v) =>
+                              setState(() => _categorie = v ?? 'Actualité'),
                         ),
-                        for (final e in widget.service.etablissements)
-                          DropdownMenuItem(value: e.id, child: Text(e.nom)),
-                      ],
-                      onChanged: (v) =>
-                          setState(() => _etablissementId = v),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      value: _audience,
-                      isExpanded: true,
-                      decoration: InputDecoration(
-                        labelText: tr('Audience'),
-                        border: const OutlineInputBorder(),
                       ),
-                      items: [
-                        for (final a in _audiences)
-                          DropdownMenuItem(
-                            value: a.$1,
-                            child: Text(tr(a.$2)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: DropdownButtonFormField<String?>(
+                          value: _etablissementId,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: tr('Établissement'),
+                            border: const OutlineInputBorder(),
                           ),
-                      ],
-                      onChanged: (v) =>
-                          setState(() => _audience = v ?? 'tous'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      value: _destination,
-                      isExpanded: true,
-                      decoration: InputDecoration(
-                        labelText: tr(
-                          _mode == 'evenement'
-                              ? 'Événement'
-                              : 'Destination',
+                          items: [
+                            DropdownMenuItem(
+                              value: null,
+                              child: Text(tr('Structure')),
+                            ),
+                            for (final e in widget.service.etablissements)
+                              DropdownMenuItem(value: e.id, child: Text(e.nom)),
+                          ],
+                          onChanged: (v) =>
+                              setState(() => _etablissementId = v),
                         ),
-                        border: const OutlineInputBorder(),
                       ),
-                      items: [
-                        for (final d in _optionsDestination(_mode))
-                          DropdownMenuItem(value: d, child: Text(tr(d))),
-                      ],
-                      onChanged: (v) => setState(
-                        () =>
-                            _destination = v ?? _destinationParDefaut(_mode),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(tr('Épingler')),
-                value: _epingle,
-                onChanged: (v) => setState(() => _epingle = v),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(tr('Notification push')),
-                value: _notifier,
-                onChanged: (v) => setState(() => _notifier = v),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(tr('Programmer')),
-                subtitle: Text(
-                  _programmeeLe == null
-                      ? tr('Publication immédiate')
-                      : 'Programmée pour le ${afficherDate(_programmeeLe!)}',
-                ),
-                trailing: _programmeeLe == null
-                    ? TextButton(
-                        onPressed: () async {
-                          final d = await _choisirDate(
-                            context,
-                            DateTime.now(),
-                          );
-                          if (d != null) {
-                            setState(() => _programmeeLe = d);
-                          }
-                        },
-                        child: Text(tr('Programmer')),
-                      )
-                    : TextButton(
-                        onPressed: () => setState(() => _programmeeLe = null),
-                        child: Text(tr('Retirer')),
-                      ),
-              ),
                     ],
                   ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              // Voir et Publier, maquette 1er déc. 2026 : Voir
-              // ouvre l'aperçu en feuille, pas de bouton Brouillon.
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: _enCours ? null : _voir,
-                      child: Text(tr('Voir')),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 2,
-                    child: FilledButton(
-                      onPressed: _enCours ? null : _publier,
-                      child: Text(
-                        _enCours
-                            ? tr('Publication…')
-                            : _enModification
-                                ? tr('Enregistrer les modifications')
-                                : tr('Publier'),
+                  const SizedBox(height: 12),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          value: _audience,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: tr('Audience'),
+                            border: const OutlineInputBorder(),
+                          ),
+                          items: [
+                            for (final a in _audiences)
+                              DropdownMenuItem(
+                                value: a.$1,
+                                child: Text(tr(a.$2)),
+                              ),
+                          ],
+                          onChanged: (v) =>
+                              setState(() => _audience = v ?? 'tous'),
+                        ),
                       ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          value: _destination,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: tr(
+                              _mode == 'evenement'
+                                  ? 'Événement'
+                                  : 'Destination',
+                            ),
+                            border: const OutlineInputBorder(),
+                          ),
+                          items: [
+                            for (final d in _optionsDestination(_mode))
+                              DropdownMenuItem(value: d, child: Text(tr(d))),
+                          ],
+                          onChanged: (v) => setState(
+                            () => _destination =
+                                v ?? _destinationParDefaut(_mode),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(tr('Épingler')),
+                    value: _epingle,
+                    onChanged: (v) => setState(() => _epingle = v),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(tr('Notification push')),
+                    value: _notifier,
+                    onChanged: (v) => setState(() => _notifier = v),
+                  ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(tr('Programmer')),
+                    subtitle: Text(
+                      _programmeeLe == null
+                          ? tr('Publication immédiate')
+                          : 'Programmée pour le ${afficherDate(_programmeeLe!)}',
                     ),
+                    trailing: _programmeeLe == null
+                        ? TextButton(
+                            onPressed: () async {
+                              final d = await _choisirDate(
+                                context,
+                                DateTime.now(),
+                              );
+                              if (d != null) {
+                                setState(() => _programmeeLe = d);
+                              }
+                            },
+                            child: Text(tr('Programmer')),
+                          )
+                        : TextButton(
+                            onPressed: () =>
+                                setState(() => _programmeeLe = null),
+                            child: Text(tr('Retirer')),
+                          ),
                   ),
                 ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          // Voir et Publier, maquette 1er déc. 2026 : Voir
+          // ouvre l'aperçu en feuille, pas de bouton Brouillon.
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: _enCours ? null : _voir,
+                  child: Text(tr('Voir')),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                flex: 2,
+                child: FilledButton(
+                  onPressed: _enCours ? null : _publier,
+                  child: Text(
+                    _enCours
+                        ? tr('Publication…')
+                        : _enModification
+                            ? tr('Enregistrer les modifications')
+                            : tr('Publier'),
+                  ),
+                ),
               ),
             ],
           ),
-      );
+        ],
+      ),
+    );
   }
 }
 
@@ -4437,7 +4416,7 @@ class _PageActualitesAdminState extends State<PageActualitesAdmin> {
         width: double.infinity,
         child: FilledButton.icon(
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFF1877F2),
+            backgroundColor: const Color(0xFF0B5ED7),
             foregroundColor: Colors.white,
           ),
           onPressed: () async {
@@ -4481,9 +4460,8 @@ class _PageActualitesAdminState extends State<PageActualitesAdmin> {
             if (a.lieuEvenement != null && a.lieuEvenement!.isNotEmpty)
               a.lieuEvenement!,
           ].join(' · ');
-    final corps = a.texte.length > 140
-        ? '${a.texte.substring(0, 140)}…'
-        : a.texte;
+    final corps =
+        a.texte.length > 140 ? '${a.texte.substring(0, 140)}…' : a.texte;
     return Card(
       elevation: 0,
       color: Colors.white,
@@ -4548,9 +4526,8 @@ class _PageActualitesAdminState extends State<PageActualitesAdmin> {
   Widget build(BuildContext context) {
     // Liste sans les brouillons, maquette 1er déc. 2026 : les
     // brouillons vivent dans l'onglet Brouillons de Publier.
-    final publiees = widget.service.actualitesAdmin
-        .where((a) => !a.brouillon)
-        .toList();
+    final publiees =
+        widget.service.actualitesAdmin.where((a) => !a.brouillon).toList();
     final enEchec = widget.service.erreurActualitesAdmin;
     return _themeBoutonsLot(
       context,
@@ -4740,6 +4717,11 @@ class _PageCampAdminState extends State<PageCampAdmin> {
           backgroundColor: PaletteNouvelle.papier,
           // Même barre que PageAdmin, avec les onglets en plus.
           appBar: AppBar(
+            automaticallyImplyLeading: false,
+            leadingWidth: 84,
+            leading: ModalRoute.of(context)?.canPop == true
+                ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+                : null,
             title: Text(
               tr('Camp'),
               style: TextStyle(color: PaletteNouvelle.bleuNuit),
@@ -4998,8 +4980,7 @@ Future<bool> formulaireCamp(
     _message(context, tr('Le nom est obligatoire.'));
     return false;
   }
-  final tarifFcfa =
-      int.tryParse(tarif.text.replaceAll(RegExp(r'[^0-9]'), ''));
+  final tarifFcfa = int.tryParse(tarif.text.replaceAll(RegExp(r'[^0-9]'), ''));
   String? imageId;
   if (imageOctets != null) {
     try {
@@ -5146,7 +5127,7 @@ class _ProchainCamp extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF1877F2),
+                        color: Color(0xFF0B5ED7),
                       ),
                     ),
                     IconButton(
@@ -5522,7 +5503,8 @@ class _PageInscriptionsCampState extends State<PageInscriptionsCamp> {
                 ),
                 if (i.badgeId.isNotEmpty) Text('Badge : ${i.badgeId}'),
                 const Divider(),
-                Text('${tr('Versements validés :')} ${i.versementsValides} ${tr('sur')} 6'),
+                Text(
+                    '${tr('Versements validés :')} ${i.versementsValides} ${tr('sur')} 6'),
                 Text('${tr('Payé :')} ${formaterFcfa(i.montantPaye)}'),
                 Text('Restant : ${formaterFcfa(i.montantRestant)}'),
                 if (i.prochainVersementNumero != null)
@@ -5668,8 +5650,7 @@ class _PageInscriptionsCampState extends State<PageInscriptionsCamp> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton(
-                      onPressed:
-                          _campId == null ? null : _scannerInscriptions,
+                      onPressed: _campId == null ? null : _scannerInscriptions,
                       child: Text(tr('Scanner QR espèces')),
                     ),
                   ),
@@ -5992,7 +5973,8 @@ class _PageInscriptionCampState extends State<PageInscriptionCamp> {
             const SizedBox(height: 16),
             FilledButton(
               onPressed: _enCours ? null : _inscrire,
-              child: Text(_enCours ? tr('Inscription…') : tr('Inscrire au camp')),
+              child:
+                  Text(_enCours ? tr('Inscription…') : tr('Inscrire au camp')),
             ),
           ],
         ),
@@ -6042,10 +6024,8 @@ class _PageBadgesCampState extends State<PageBadgesCamp> {
   @override
   Widget build(BuildContext context) {
     final service = widget.service;
-    final nomCamp = service.evenements
-        .where((e) => e.id == _campId)
-        .firstOrNull
-        ?.nom;
+    final nomCamp =
+        service.evenements.where((e) => e.id == _campId).firstOrNull?.nom;
     final contenu = !_charge
         ? const Center(child: CircularProgressIndicator())
         : ListView(
@@ -6097,8 +6077,7 @@ class _PageBadgesCampState extends State<PageBadgesCamp> {
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
                                     i.nomComplet,
@@ -6194,8 +6173,7 @@ class _ContenuPresencesAdmin extends StatefulWidget {
   final ServiceT18 service;
 
   @override
-  State<_ContenuPresencesAdmin> createState() =>
-      _ContenuPresencesAdminState();
+  State<_ContenuPresencesAdmin> createState() => _ContenuPresencesAdminState();
 }
 
 class _ContenuPresencesAdminState extends State<_ContenuPresencesAdmin> {
@@ -6671,9 +6649,8 @@ class _PageDocumentsAdminState extends State<PageDocumentsAdmin>
 
   void _insererDebutLigne(String marqueur) {
     final texte = _contenu.text;
-    var curseur = _contenu.selection.isValid
-        ? _contenu.selection.start
-        : texte.length;
+    var curseur =
+        _contenu.selection.isValid ? _contenu.selection.start : texte.length;
     curseur = curseur.clamp(0, texte.length);
     final debutLigne = texte.lastIndexOf('\n', curseur - 1) + 1;
     final nouveau =
@@ -6714,10 +6691,8 @@ class _PageDocumentsAdminState extends State<PageDocumentsAdmin>
     _planifierSauvegarde();
   }
 
-  int _nombreMots() => _contenu.text
-      .split(RegExp(r'\s+'))
-      .where((m) => m.isNotEmpty)
-      .length;
+  int _nombreMots() =>
+      _contenu.text.split(RegExp(r'\s+')).where((m) => m.isNotEmpty).length;
 
   List<DocumentStructure> _documentsFiltres() {
     final recherche = _recherche.trim().toLowerCase();
@@ -6783,8 +6758,7 @@ class _PageDocumentsAdminState extends State<PageDocumentsAdmin>
               onglets: [
                 Tab(text: tr('Rédiger / Ajouter')),
                 Tab(
-                  text:
-                      '${tr('Documents publiés')} (${documents.length})',
+                  text: '${tr('Documents publiés')} (${documents.length})',
                 ),
               ],
             ),
@@ -6903,8 +6877,7 @@ class _PageDocumentsAdminState extends State<PageDocumentsAdmin>
                 DropdownButtonFormField<String>(
                   value: _type,
                   isExpanded: true,
-                  decoration:
-                      InputDecoration(labelText: tr('Type')),
+                  decoration: InputDecoration(labelText: tr('Type')),
                   items: [
                     for (final t in typesDocument)
                       DropdownMenuItem(
@@ -7181,8 +7154,7 @@ class _PageDocumentsAdminState extends State<PageDocumentsAdmin>
                     const SizedBox(width: 12),
                     Expanded(
                       child: FilledButton(
-                        onPressed:
-                            _enregistrement ? null : _publier,
+                        onPressed: _enregistrement ? null : _publier,
                         child: Text(tr('Publier le document')),
                       ),
                     ),
@@ -7670,7 +7642,8 @@ class _FeuilleLectureDocumentState extends State<_FeuilleLectureDocument> {
                 ),
               ],
               selected: {_modeApercuPdf},
-              onSelectionChanged: (v) => setState(() => _modeApercuPdf = v.first),
+              onSelectionChanged: (v) =>
+                  setState(() => _modeApercuPdf = v.first),
             ),
           ),
           const SizedBox(height: 8),
@@ -7798,7 +7771,9 @@ class _FeuilleLectureDocumentState extends State<_FeuilleLectureDocument> {
             child: ListTile(
               leading: const Icon(Icons.insert_drive_file_outlined),
               title: Text(
-                _doc.nomFichier.isEmpty ? tr('Fichier importé') : _doc.nomFichier,
+                _doc.nomFichier.isEmpty
+                    ? tr('Fichier importé')
+                    : _doc.nomFichier,
               ),
               trailing: IconButton(
                 icon: const Icon(Icons.download_outlined),
@@ -7831,7 +7806,7 @@ class _FeuilleLectureDocumentState extends State<_FeuilleLectureDocument> {
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w800,
-              color: Color(0xFF1463CC),
+              color: Color(0xFF084FAE),
             ),
           ),
           const Text(
@@ -7839,25 +7814,25 @@ class _FeuilleLectureDocumentState extends State<_FeuilleLectureDocument> {
             style: TextStyle(fontSize: 10, color: Color(0xFF64748B)),
           ),
           const SizedBox(height: 8),
-          Container(height: 2, color: const Color(0xFF1877F2)),
+          Container(height: 2, color: const Color(0xFF0B5ED7)),
           const SizedBox(height: 12),
           Text(
             '${tr(_doc.type)}  ·  ${tr('Réf')} ${_doc.ref}  ·  ${_dateCourteDocument(_doc.publieLe)}  ·  ${_doc.visibilite == 'bureau' ? tr('Bureau national') : tr('Tous les membres')}',
-            style: const TextStyle(fontSize: 11, color: Color(0xFF1463CC)),
+            style: const TextStyle(fontSize: 11, color: Color(0xFF084FAE)),
           ),
           const SizedBox(height: 12),
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              border: Border.all(color: const Color(0xFF1877F2)),
+              border: Border.all(color: const Color(0xFF0B5ED7)),
             ),
             child: Text(
               _doc.titre,
               style: const TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w800,
-                color: Color(0xFF1463CC),
+                color: Color(0xFF084FAE),
               ),
             ),
           ),
@@ -7876,7 +7851,7 @@ class _FeuilleLectureDocumentState extends State<_FeuilleLectureDocument> {
             style: const TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF1463CC),
+              color: Color(0xFF084FAE),
             ),
           ),
           const SizedBox(height: 4),
@@ -7909,8 +7884,7 @@ class PageDictionnaireAdmin extends StatefulWidget {
   final ServiceT18 service;
 
   @override
-  State<PageDictionnaireAdmin> createState() =>
-      _PageDictionnaireAdminState();
+  State<PageDictionnaireAdmin> createState() => _PageDictionnaireAdminState();
 }
 
 class _PageDictionnaireAdminState extends State<PageDictionnaireAdmin> {
@@ -7966,8 +7940,7 @@ class _PageDictionnaireAdminState extends State<PageDictionnaireAdmin> {
     if (mounted) setState(() => _charge = true);
   }
 
-  String _dateCourte(DateTime date) =>
-      '${date.day}/${date.month}/${date.year}';
+  String _dateCourte(DateTime date) => '${date.day}/${date.month}/${date.year}';
 
   void _viderFormulaireMot() {
     _mot.clear();
@@ -7995,8 +7968,7 @@ class _PageDictionnaireAdminState extends State<PageDictionnaireAdmin> {
   }
 
   Future<void> _enregistrerMot() async {
-    if (_mot.text.trim().isEmpty ||
-        _definitionMot.text.trim().isEmpty) {
+    if (_mot.text.trim().isEmpty || _definitionMot.text.trim().isEmpty) {
       _message(context, tr('Indiquez le mot et sa définition.'));
       return;
     }
@@ -8034,8 +8006,7 @@ class _PageDictionnaireAdminState extends State<PageDictionnaireAdmin> {
   }
 
   Future<void> _enregistrerPerso() async {
-    if (_nomPerso.text.trim().isEmpty ||
-        _resumePerso.text.trim().isEmpty) {
+    if (_nomPerso.text.trim().isEmpty || _resumePerso.text.trim().isEmpty) {
       _message(context, tr('Indiquez le nom et le résumé d’étude.'));
       return;
     }
@@ -8109,8 +8080,7 @@ class _PageDictionnaireAdminState extends State<PageDictionnaireAdmin> {
       '« ${mot.mot} » ne sera plus visible.',
     );
     if (!ok) return;
-    final supprime =
-        await widget.service.supprimerMotDictionnaire(mot.id);
+    final supprime = await widget.service.supprimerMotDictionnaire(mot.id);
     if (!mounted) return;
     _message(
       context,
@@ -8126,14 +8096,12 @@ class _PageDictionnaireAdminState extends State<PageDictionnaireAdmin> {
       '« ${personnage.nom} » ne sera plus visible.',
     );
     if (!ok) return;
-    final supprime = await widget.service
-        .supprimerPersonnageBiblique(personnage.id);
+    final supprime =
+        await widget.service.supprimerPersonnageBiblique(personnage.id);
     if (!mounted) return;
     _message(
       context,
-      supprime
-          ? tr('Personnage retiré.')
-          : tr('Suppression impossible.'),
+      supprime ? tr('Personnage retiré.') : tr('Suppression impossible.'),
     );
     if (supprime) setState(() {});
   }
@@ -8189,12 +8157,10 @@ class _PageDictionnaireAdminState extends State<PageDictionnaireAdmin> {
                   padding: EdgeInsets.fromLTRB(
                       20, 16, 20, 32 + MediaQuery.paddingOf(context).bottom),
                   children: [
-                    _TitreSectionMaquette(
-                        tr('Ajouter un mot au dictionnaire')),
+                    _TitreSectionMaquette(tr('Ajouter un mot au dictionnaire')),
                     Text(
                       tr('Le mot est enregistré sur le serveur. Il devient visible chez les membres après synchronisation.'),
-                      style: TextStyle(
-                          color: CouleursTheme.doux(context)),
+                      style: TextStyle(color: CouleursTheme.doux(context)),
                     ),
                     const SizedBox(height: 12),
                     _champAdmin(_mot, tr('Mot')),
@@ -8211,19 +8177,16 @@ class _PageDictionnaireAdminState extends State<PageDictionnaireAdmin> {
                           'Araméen',
                           'Latin',
                         ])
-                          DropdownMenuItem(
-                              value: langue, child: Text(langue)),
+                          DropdownMenuItem(value: langue, child: Text(langue)),
                       ],
                       onChanged: (v) {
                         if (v != null) setState(() => _langueMot = v);
                       },
                     ),
                     const SizedBox(height: 12),
-                    _champAdmin(
-                        _translitterationMot, tr('Translittération')),
+                    _champAdmin(_translitterationMot, tr('Translittération')),
                     _champAdmin(_ecritureMot, tr('Écriture originale')),
-                    _champAdmin(_definitionMot, tr('Définition'),
-                        lignes: 3),
+                    _champAdmin(_definitionMot, tr('Définition'), lignes: 3),
                     _champAdmin(_referenceMot, tr('Référence biblique')),
                     _champAdmin(_strongMot, tr('Numéro Strong')),
                     _champAdmin(_livreMot, tr('Livre')),
@@ -8235,36 +8198,30 @@ class _PageDictionnaireAdminState extends State<PageDictionnaireAdmin> {
                     ),
                     if (_motEnCours != null)
                       TextButton(
-                        onPressed: () =>
-                            setState(_viderFormulaireMot),
+                        onPressed: () => setState(_viderFormulaireMot),
                         child: Text(tr('Annuler la modification')),
                       ),
-                    _TitreSectionMaquette(
-                        tr('Ajouter un personnage biblique')),
+                    _TitreSectionMaquette(tr('Ajouter un personnage biblique')),
                     Text(
                       tr('La fiche d’étude est enregistrée sur le serveur. Elle devient visible chez les membres après synchronisation.'),
-                      style: TextStyle(
-                          color: CouleursTheme.doux(context)),
+                      style: TextStyle(color: CouleursTheme.doux(context)),
                     ),
                     const SizedBox(height: 12),
                     _champAdmin(_nomPerso, tr('Nom')),
                     _champAdmin(_periodePerso, tr('Période')),
                     _champAdmin(_livrePerso, tr('Livre principal')),
-                    _champAdmin(_resumePerso, tr('Résumé d’étude'),
-                        lignes: 3),
+                    _champAdmin(_resumePerso, tr('Résumé d’étude'), lignes: 3),
                     _champAdmin(_leconPerso, tr('Leçon principale')),
                     _champAdmin(_referencePerso, tr('Référence')),
                     SwitchListTile(
                       title: Text(tr('Ancien Testament')),
                       value: _ancienPerso,
-                      onChanged: (v) =>
-                          setState(() => _ancienPerso = v),
+                      onChanged: (v) => setState(() => _ancienPerso = v),
                     ),
                     SwitchListTile(
                       title: Text(tr('Femme')),
                       value: _femmePerso,
-                      onChanged: (v) =>
-                          setState(() => _femmePerso = v),
+                      onChanged: (v) => setState(() => _femmePerso = v),
                     ),
                     FilledButton(
                       onPressed: _enregistrerPerso,
@@ -8274,15 +8231,13 @@ class _PageDictionnaireAdminState extends State<PageDictionnaireAdmin> {
                     ),
                     if (_persoEnCours != null)
                       TextButton(
-                        onPressed: () =>
-                            setState(_viderFormulairePerso),
+                        onPressed: () => setState(_viderFormulairePerso),
                         child: Text(tr('Annuler la modification')),
                       ),
                     _TitreSectionMaquette(tr('Contenu sur le serveur')),
                     Text(
                       tr('Les entrées sont publiées aussitôt. Les membres les reçoivent à leur prochaine synchronisation.'),
-                      style: TextStyle(
-                          color: CouleursTheme.doux(context)),
+                      style: TextStyle(color: CouleursTheme.doux(context)),
                     ),
                     const SizedBox(height: 12),
                     if (mots.isEmpty && personnages.isEmpty)
@@ -8304,8 +8259,7 @@ class _PageDictionnaireAdminState extends State<PageDictionnaireAdmin> {
                                   onPressed: () => _chargerMot(mot),
                                 ),
                                 IconButton(
-                                  icon:
-                                      const Icon(Icons.delete_outlined),
+                                  icon: const Icon(Icons.delete_outlined),
                                   onPressed: () => _supprimerMot(mot),
                                 ),
                               ],
@@ -8326,14 +8280,11 @@ class _PageDictionnaireAdminState extends State<PageDictionnaireAdmin> {
                               children: [
                                 IconButton(
                                   icon: const Icon(Icons.edit_outlined),
-                                  onPressed: () =>
-                                      _chargerPerso(personnage),
+                                  onPressed: () => _chargerPerso(personnage),
                                 ),
                                 IconButton(
-                                  icon:
-                                      const Icon(Icons.delete_outlined),
-                                  onPressed: () =>
-                                      _supprimerPerso(personnage),
+                                  icon: const Icon(Icons.delete_outlined),
+                                  onPressed: () => _supprimerPerso(personnage),
                                 ),
                               ],
                             ),
@@ -8379,8 +8330,7 @@ class _ContenuAttestationsAdmin extends StatefulWidget {
       _ContenuAttestationsAdminState();
 }
 
-class _ContenuAttestationsAdminState
-    extends State<_ContenuAttestationsAdmin> {
+class _ContenuAttestationsAdminState extends State<_ContenuAttestationsAdmin> {
   var _charge = false;
   String _type = 'participation';
   final _activite = TextEditingController();
@@ -9064,7 +9014,8 @@ class _PageAdministrateursState extends State<PageAdministrateurs> {
         },
       );
       if (!mounted) return;
-      _message(context, defini ? tr('Rôle défini.') : tr('Définition impossible.'));
+      _message(
+          context, defini ? tr('Rôle défini.') : tr('Définition impossible.'));
       if (defini) setState(() {});
       return;
     }
@@ -9151,7 +9102,8 @@ class _PageAdministrateursState extends State<PageAdministrateurs> {
       fonctionAdmin: fonctionAdmin.trim().isEmpty ? null : fonctionAdmin.trim(),
     );
     if (!mounted) return;
-    _message(context, defini ? tr('Rôle défini.') : tr('Définition impossible.'));
+    _message(
+        context, defini ? tr('Rôle défini.') : tr('Définition impossible.'));
     if (defini) setState(() {});
   }
 
@@ -9364,7 +9316,8 @@ class _PageNominationsAdminState extends State<PageNominationsAdmin> {
       evenementId: evenementId,
     );
     if (!mounted) return;
-    _message(context, cree ? tr('Nomination créée.') : tr('Création impossible.'));
+    _message(
+        context, cree ? tr('Nomination créée.') : tr('Création impossible.'));
     if (cree) setState(() {});
   }
 
@@ -9890,8 +9843,7 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire>
   final _matriceTexte = TextEditingController();
   var _matriceTrimestre = 1;
   var _matriceExtraite = false;
-  List<({LigneMatrice ligne, SuiviScolaire suivi})> _matriceReconnus =
-      const [];
+  List<({LigneMatrice ligne, SuiviScolaire suivi})> _matriceReconnus = const [];
   var _matriceIgnorees = 0;
 
   @override
@@ -9937,8 +9889,7 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire>
     setState(() {
       _charge = true;
       final visibles = _visibles;
-      if (_selectionId == null ||
-          !visibles.any((s) => s.id == _selectionId)) {
+      if (_selectionId == null || !visibles.any((s) => s.id == _selectionId)) {
         _selectionId = visibles.isEmpty ? null : visibles.first.id;
       }
     });
@@ -10144,7 +10095,8 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire>
                       border: OutlineInputBorder(),
                     ),
                     items: [
-                      DropdownMenuItem(value: 'admis', child: Text(tr('Admis'))),
+                      DropdownMenuItem(
+                          value: 'admis', child: Text(tr('Admis'))),
                       DropdownMenuItem(
                         value: 'ajourne',
                         child: Text(tr('Ajourné')),
@@ -10426,9 +10378,8 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire>
   }) {
     final style = TextStyle(
       fontWeight: entete ? FontWeight.w800 : FontWeight.w400,
-      color: entete
-          ? CouleursTheme.doux(context)
-          : CouleursTheme.encre(context),
+      color:
+          entete ? CouleursTheme.doux(context) : CouleursTheme.encre(context),
       fontSize: 13,
     );
     return Padding(
@@ -10889,12 +10840,9 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire>
                   width: 44,
                   child: Text(
                     () {
-                      final texte = _saisieControleurs[m.code]
-                              ?.text
-                              .trim() ??
-                          '';
-                      final v =
-                          double.tryParse(texte.replaceAll(',', '.'));
+                      final texte =
+                          _saisieControleurs[m.code]?.text.trim() ?? '';
+                      final v = double.tryParse(texte.replaceAll(',', '.'));
                       if (v == null || v < 0 || v > 20) return '—';
                       return _formatPoints(v * m.coefficient);
                     }(),
@@ -11041,8 +10989,7 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire>
         controller: _matriceTexte,
         maxLines: 8,
         decoration: InputDecoration(
-          hintText:
-              'MATRICULE;NOM ET PRENOMS;FR;MATH;ANG;HG;SVT;PC;EDHC;EPS',
+          hintText: 'MATRICULE;NOM ET PRENOMS;FR;MATH;ANG;HG;SVT;PC;EDHC;EPS',
           border: const OutlineInputBorder(),
           filled: true,
           fillColor: Colors.white,
@@ -11106,8 +11053,7 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire>
           width: double.infinity,
           height: 52,
           child: FilledButton(
-            onPressed:
-                _matriceReconnus.isEmpty ? null : _validerMatrice,
+            onPressed: _matriceReconnus.isEmpty ? null : _validerMatrice,
             child: Text(
               '${tr('Valider et publier')} (${_matriceReconnus.length})',
             ),
@@ -11126,104 +11072,104 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire>
       enfant: !_charge
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-                padding: EdgeInsets.fromLTRB(
-                  20,
-                  16,
-                  20,
-                  32 + MediaQuery.paddingOf(context).bottom,
-                ),
-                children: [
-                  TextField(
-                    controller: _recherche,
-                    decoration: InputDecoration(
-                      hintText: tr('Rechercher un élève…'),
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
-                      ),
-                      suffixIcon: const Icon(Icons.search),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                16,
+                20,
+                32 + MediaQuery.paddingOf(context).bottom,
+              ),
+              children: [
+                TextField(
+                  controller: _recherche,
+                  decoration: InputDecoration(
+                    hintText: tr('Rechercher un élève…'),
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
                     ),
-                    onChanged: (v) => setState(() => _filtreRecherche = v),
+                    suffixIcon: const Icon(Icons.search),
+                  ),
+                  onChanged: (v) => setState(() => _filtreRecherche = v),
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  value: _etablissementId,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: tr('Établissement'),
+                    border: OutlineInputBorder(),
+                    filled: true,
+                    fillColor: Colors.white,
+                  ),
+                  items: [
+                    DropdownMenuItem(
+                      value: null,
+                      child: Text(tr('Tous les établissements')),
+                    ),
+                    for (final e in widget.service.etablissements)
+                      DropdownMenuItem(value: e.id, child: Text(e.nom)),
+                  ],
+                  onChanged: (v) {
+                    _etablissementId = v;
+                    _charger();
+                  },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(tr('Membres du Bureau seulement')),
+                  value: _bureauSeulement,
+                  onChanged: (v) {
+                    _bureauSeulement = v;
+                    _charger();
+                  },
+                ),
+                if (aAccompagner > 0) ...[
+                  Text(
+                    '$aAccompagner ${tr('suivi(s) à accompagner, avec une moyenne en dessous de 10 sur 20.')}',
+                    style: const TextStyle(
+                      color: Color(0xFFB45309),
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: 8),
-                  DropdownButtonFormField<String>(
-                    value: _etablissementId,
-                    isExpanded: true,
-                    decoration: InputDecoration(
-                      labelText: tr('Établissement'),
-                      border: OutlineInputBorder(),
-                      filled: true,
-                      fillColor: Colors.white,
-                    ),
-                    items: [
-                      DropdownMenuItem(
-                        value: null,
-                        child: Text(tr('Tous les établissements')),
-                      ),
-                      for (final e in widget.service.etablissements)
-                        DropdownMenuItem(value: e.id, child: Text(e.nom)),
-                    ],
-                    onChanged: (v) {
-                      _etablissementId = v;
-                      _charger();
-                    },
-                  ),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(tr('Membres du Bureau seulement')),
-                    value: _bureauSeulement,
-                    onChanged: (v) {
-                      _bureauSeulement = v;
-                      _charger();
-                    },
-                  ),
-                  if (aAccompagner > 0) ...[
-                    Text(
-                      '$aAccompagner ${tr('suivi(s) à accompagner, avec une moyenne en dessous de 10 sur 20.')}',
-                      style: const TextStyle(
-                        color: Color(0xFFB45309),
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: _creer,
-                          icon: const Icon(Icons.school_outlined),
-                          label: Text(tr('Nouveau suivi')),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: _exporterCsv,
-                          icon: const Icon(Icons.file_download_outlined),
-                          label: Text(tr('Exporter CSV')),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  _ongletsPilule(
-                    context: context,
-                    controleur: _controleurOnglets,
-                    onglets: [
-                      Tab(text: tr('Vue Parents')),
-                      Tab(text: tr('Saisie Notes')),
-                      Tab(text: tr('Matrice Auto')),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  if (_onglet == 0) ..._contenuVueParents(),
-                  if (_onglet == 1) ..._contenuSaisie(),
-                  if (_onglet == 2) ..._contenuMatrice(),
                 ],
-              ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: _creer,
+                        icon: const Icon(Icons.school_outlined),
+                        label: Text(tr('Nouveau suivi')),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _exporterCsv,
+                        icon: const Icon(Icons.file_download_outlined),
+                        label: Text(tr('Exporter CSV')),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                _ongletsPilule(
+                  context: context,
+                  controleur: _controleurOnglets,
+                  onglets: [
+                    Tab(text: tr('Vue Parents')),
+                    Tab(text: tr('Saisie Notes')),
+                    Tab(text: tr('Matrice Auto')),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (_onglet == 0) ..._contenuVueParents(),
+                if (_onglet == 1) ..._contenuSaisie(),
+                if (_onglet == 2) ..._contenuMatrice(),
+              ],
+            ),
     );
   }
 }
@@ -11305,8 +11251,8 @@ class _FeuilleMatieresState extends State<_FeuilleMatieres> {
       },
     );
     if (!mounted) return;
-    _message(
-        context, ok ? tr('Matière enregistrée.') : tr('Enregistrement impossible.'));
+    _message(context,
+        ok ? tr('Matière enregistrée.') : tr('Enregistrement impossible.'));
     if (ok) {
       _matiere.clear();
       _moyenne.clear();
@@ -11340,7 +11286,8 @@ class _FeuilleMatieresState extends State<_FeuilleMatieres> {
               widget.suivi.anneeScolaire,
               if (generale != null)
                 '${tr('Moyenne générale :')} ${generale.toStringAsFixed(2)}',
-              if (widget.suivi.rang != null) '${tr('Rang :')} ${widget.suivi.rang}',
+              if (widget.suivi.rang != null)
+                '${tr('Rang :')} ${widget.suivi.rang}',
             ].join(' · '),
             style: const TextStyle(color: Colors.black54),
           ),
@@ -11484,8 +11431,8 @@ class _FeuilleAbsencesState extends State<_FeuilleAbsences> {
       },
     );
     if (!mounted) return;
-    _message(
-        context, ok ? tr('Absence enregistrée.') : tr('Enregistrement impossible.'));
+    _message(context,
+        ok ? tr('Absence enregistrée.') : tr('Enregistrement impossible.'));
     if (ok) {
       _date = null;
       _motif.clear();
@@ -11656,7 +11603,8 @@ class _FeuilleNotesState extends State<_FeuilleNotes> {
         note < 0 ||
         note > 20 ||
         _date == null) {
-      _message(context, tr('Indiquez la matière, une note de 0 à 20 et la date.'));
+      _message(
+          context, tr('Indiquez la matière, une note de 0 à 20 et la date.'));
       return;
     }
     final coefficient =
@@ -11673,7 +11621,8 @@ class _FeuilleNotesState extends State<_FeuilleNotes> {
       },
     );
     if (!mounted) return;
-    _message(context, ok ? tr('Note enregistrée.') : tr('Enregistrement impossible.'));
+    _message(context,
+        ok ? tr('Note enregistrée.') : tr('Enregistrement impossible.'));
     if (ok) {
       _matiere.clear();
       _note.clear();
@@ -11742,7 +11691,9 @@ class _FeuilleNotesState extends State<_FeuilleNotes> {
                         if (mounted) {
                           _message(
                             context,
-                            ok ? tr('Note retirée.') : tr('Retrait impossible.'),
+                            ok
+                                ? tr('Note retirée.')
+                                : tr('Retrait impossible.'),
                           );
                           if (ok) _charger();
                         }
@@ -11774,9 +11725,11 @@ class _FeuilleNotesState extends State<_FeuilleNotes> {
                     border: OutlineInputBorder(),
                   ),
                   items: [
-                    DropdownMenuItem(value: 'devoir', child: Text(tr('Devoir'))),
                     DropdownMenuItem(
-                        value: 'interrogation', child: Text(tr('Interrogation'))),
+                        value: 'devoir', child: Text(tr('Devoir'))),
+                    DropdownMenuItem(
+                        value: 'interrogation',
+                        child: Text(tr('Interrogation'))),
                   ],
                   onChanged: (v) => setState(() => _type = v ?? 'devoir'),
                 ),
@@ -11967,7 +11920,8 @@ class _PageTremplinBureauState extends State<PageTremplinBureau> {
     if (!ok) return;
     final retire = await widget.service.retirerOffreLocale(o.id);
     if (!mounted) return;
-    _message(context, retire ? tr('Offre retirée.') : tr('Retrait impossible.'));
+    _message(
+        context, retire ? tr('Offre retirée.') : tr('Retrait impossible.'));
     if (retire) setState(() {});
   }
 
@@ -12046,8 +12000,7 @@ class _PagePlanningResponsablesState extends State<PagePlanningResponsables> {
       '${d.day.toString().padLeft(2, '0')}';
 
   /// Date « 06/12/2026 », avec zéros initiaux, maquette.
-  String _dateJJMMAAAA(DateTime d) =>
-      '${d.day.toString().padLeft(2, '0')}/'
+  String _dateJJMMAAAA(DateTime d) => '${d.day.toString().padLeft(2, '0')}/'
       '${d.month.toString().padLeft(2, '0')}/${d.year}';
 
   /// Date « 6 déc. 2026 » de la feuille de création, maquette.
@@ -12355,8 +12308,7 @@ class _PagePlanningResponsablesState extends State<PagePlanningResponsables> {
                                   : p.membreNom,
                           ].join(' · '),
                           trailing:
-                              p.membreId.isEmpty &&
-                                      p.personneExterneId.isEmpty
+                              p.membreId.isEmpty && p.personneExterneId.isEmpty
                                   ? null
                                   : IconButton(
                                       icon: const Icon(Icons.edit_outlined),

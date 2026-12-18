@@ -39,11 +39,13 @@ class Rx {
   // lecteur audio (environ 64 px) quand il est affiché, 30 oct.
   // 2026 : le bas de page reste entièrement visible, même avec un
   // audio en cours. Téléphone : 0, aucun changement visible.
-  static double bottomClearance(BuildContext context) => isWide(context) ? 150.0 : 0.0;
+  static double bottomClearance(BuildContext context) =>
+      isWide(context) ? 150.0 : 0.0;
 
   // Colonnes de la grille Découvrir : 2 sur téléphone et tablette,
   // 3 sur ordinateur, où la colonne centrée laisse respirer les tuiles.
-  static int decouvrirColumns(BuildContext context) => isDesktop(context) ? 3 : 2;
+  static int decouvrirColumns(BuildContext context) =>
+      isDesktop(context) ? 3 : 2;
 
   // Points de rupture de la mise en page adaptative, 16 nov. 2026,
   // alignés sur 1000 le 19 nov. 2026 : téléphone moins de 600 px,
@@ -53,20 +55,24 @@ class Rx {
   // deux côtés, 1000 px au plus sur ordinateur seulement. Avant,
   // la tablette était centrée à 720 px, Enquête du 19 nov.
   static double maxContentWidthFor(double width) =>
-      width < 1000 ? double.infinity : 1000.0;
+      width < 1000 ? double.infinity : 1080.0;
 
-  static double maxContentWidth(BuildContext context) => maxContentWidthFor(width(context));
+  static double maxContentWidth(BuildContext context) =>
+      maxContentWidthFor(width(context));
 
   /// Nombre de colonnes d'une grille selon la largeur, 16 nov. 2026,
   /// rupture alignée sur 1000 le 19 nov. 2026, comme ci-dessus.
   /// Les nombres sont donnés à chaque appel, pour ne pas figer une
   /// grille : Découvrir garde 2 colonnes sur téléphone et tablette,
   /// 3 sur ordinateur.
-  static int columnsForWidth(double width, {required int phone, required int tablet, required int desktop}) =>
+  static int columnsForWidth(double width,
+          {required int phone, required int tablet, required int desktop}) =>
       width < 600 ? phone : (width < 1000 ? tablet : desktop);
 
-  static int columns(BuildContext context, {required int phone, required int tablet, required int desktop}) =>
-      columnsForWidth(width(context), phone: phone, tablet: tablet, desktop: desktop);
+  static int columns(BuildContext context,
+          {required int phone, required int tablet, required int desktop}) =>
+      columnsForWidth(width(context),
+          phone: phone, tablet: tablet, desktop: desktop);
 }
 
 /// Défilement ordinateur, 30 oct. 2026 : molette, pavé tactile,
@@ -85,18 +91,21 @@ class AppScrollBehavior extends MaterialScrollBehavior {
       };
 
   @override
-  Widget buildScrollbar(BuildContext context, Widget child, ScrollableDetails details) {
-    final vertical = details.direction == AxisDirection.down || details.direction == AxisDirection.up;
-    if (vertical && details.controller != null && Rx.isDesktop(context)) {
-      return Scrollbar(
-        controller: details.controller,
-        thumbVisibility: true,
-        thickness: 10,
-        radius: const Radius.circular(8),
-        child: child,
-      );
+  Widget buildScrollbar(
+      BuildContext context, Widget child, ScrollableDetails details) {
+    // Barre fine bleu doux sur ordinateur seulement,
+    // jamais de barre grise sur téléphone.
+    if (MediaQuery.sizeOf(context).width < 1000 ||
+        details.direction != AxisDirection.down) {
+      return child;
     }
-    return super.buildScrollbar(context, child, details);
+    return Scrollbar(
+      controller: details.controller,
+      thumbVisibility: true,
+      thickness: 6,
+      radius: const Radius.circular(999),
+      child: child,
+    );
   }
 }
 
@@ -178,7 +187,7 @@ class KeyboardScroll extends StatelessWidget {
 }
 
 /// Centrage ordinateur : au delà de 1000 px de large, le contenu est
-/// centré dans une colonne de 1100 px au plus, avec des marges
+/// centré dans une colonne de 1080 px au plus, avec des marges
 /// automatiques de chaque côté. En dessous, l'enfant est rendu tel
 /// quel, sans aucun changement. La hauteur reste celle du parent,
 /// pour que les listes défilantes gardent une hauteur bornée.
@@ -192,7 +201,7 @@ class WideCenter extends StatelessWidget {
       final maxW = constraints.maxWidth;
       final maxH = constraints.maxHeight;
       if (maxW <= 1000 || maxH.isInfinite) return child;
-      final w = maxW < 1100.0 ? maxW : 1100.0;
+      final w = maxW < 1080.0 ? maxW : 1080.0;
       return Align(
         alignment: Alignment.topCenter,
         child: SizedBox(width: w, height: maxH, child: child),

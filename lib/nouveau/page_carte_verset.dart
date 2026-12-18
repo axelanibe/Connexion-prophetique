@@ -38,7 +38,8 @@ class _PageCarteVersetState extends State<PageCarteVerset> {
     setState(() => _occupe = false);
     if (!ok) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('Impossible de partager l’image du verset.'))),
+        SnackBar(
+            content: Text(tr('Impossible de partager l’image du verset.'))),
       );
     }
   }
@@ -83,7 +84,7 @@ class _PageCarteVersetState extends State<PageCarteVerset> {
                         borderRadius: BorderRadius.circular(999),
                       ),
                     ),
-                    child: Text(tr('← Prière du jour')),
+                    child: Text(tr('Retour')),
                   ),
                 ),
                 Expanded(
@@ -129,8 +130,7 @@ class _PageCarteVersetState extends State<PageCarteVerset> {
                                 style: TextStyle(
                                   fontFamily: 'Cinzel',
                                   color: const Color(0xFFFFF9EA),
-                                  fontSize:
-                                      verset.texte.length > 160 ? 20 : 26,
+                                  fontSize: verset.texte.length > 160 ? 20 : 26,
                                   fontWeight: FontWeight.w600,
                                   height: 1.5,
                                 ),

@@ -186,8 +186,7 @@ class CartePublicationConnexion extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              color: CouleursTheme.doux(context),
-                              fontSize: 12),
+                              color: CouleursTheme.doux(context), fontSize: 12),
                         ),
                     ],
                   ),
@@ -199,8 +198,7 @@ class CartePublicationConnexion extends StatelessWidget {
                 // Icône seule sous 360 px.
                 if (MediaQuery.sizeOf(context).width < 360)
                   IconButton(
-                    tooltip:
-                        p.suiviParMoi ? tr('Suivi') : tr('Suivre'),
+                    tooltip: p.suiviParMoi ? tr('Suivi') : tr('Suivre'),
                     onPressed: onSuivre,
                     icon: Icon(
                       p.suiviParMoi
@@ -248,8 +246,7 @@ class CartePublicationConnexion extends StatelessWidget {
                   if (v == 'supprimer') onSupprimer?.call();
                 },
                 itemBuilder: (_) => [
-                  PopupMenuItem(
-                      value: 'signaler', child: Text(tr('Signaler'))),
+                  PopupMenuItem(value: 'signaler', child: Text(tr('Signaler'))),
                   if (p.estAuteur) ...[
                     PopupMenuItem(
                         value: 'modifier', child: Text(tr('Modifier'))),
@@ -263,8 +260,7 @@ class CartePublicationConnexion extends StatelessWidget {
           if (p.epinglee) ...[
             const SizedBox(height: 8),
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
                 color: PaletteNouvelle.or.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(12),
@@ -368,8 +364,7 @@ class _LigneReactions extends StatelessWidget {
           tooltip: tr('Partager'),
           padding: const EdgeInsets.all(4),
           constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-          icon: Icon(LucideIcons.share2,
-              color: CouleursTheme.encre(context)),
+          icon: Icon(LucideIcons.share2, color: CouleursTheme.encre(context)),
           onPressed: onPartager,
         ),
       ],
@@ -492,8 +487,7 @@ class _PhotosPublicationState extends State<_PhotosPublication> {
         const SizedBox(height: 4),
         Text(
           '${_page + 1} sur ${widget.photos.length}',
-          style: TextStyle(
-              color: CouleursTheme.doux(context), fontSize: 12),
+          style: TextStyle(color: CouleursTheme.doux(context), fontSize: 12),
         ),
       ],
     );
@@ -587,7 +581,8 @@ class _LecteurVideoState extends State<_LecteurVideo> {
       controleur.play();
     }).catchError((Object e) {
       if (!mounted) return;
-      setState(() => _erreur = tr('La vidéo ne peut pas être lue pour le moment.'));
+      setState(
+          () => _erreur = tr('La vidéo ne peut pas être lue pour le moment.'));
     });
   }
 

@@ -62,8 +62,7 @@ void main() {
     for (final groupe in [
       'Mon compte',
       'Vie spirituelle',
-      'Échanges',
-      'Structure',
+      'Notre structure',
       'Aide et réglages',
     ]) {
       await tester.scrollUntilVisible(find.text(groupe).first, 300, scrollable: find.byType(Scrollable).first);
@@ -78,7 +77,7 @@ void main() {
       'Média Chrétien',
       'Librairie',
       'Mes fonctions',
-      'Espace structure',
+      'Notre structure',
       'Démarche administrative',
       'Aide et contact',
     ];

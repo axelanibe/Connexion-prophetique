@@ -220,7 +220,7 @@ Future<int?> choisirIndicatif(
                     fontWeight: FontWeight.w800,
                     color: Theme.of(ctx).brightness == Brightness.dark
                         ? Colors.white
-                        : const Color(0xFF1463CC))),
+                        : const Color(0xFF084FAE))),
             const SizedBox(height: 8),
             TextField(
               decoration: InputDecoration(
@@ -249,11 +249,11 @@ Future<int?> choisirIndicatif(
                                   color: Theme.of(ctx).brightness ==
                                           Brightness.dark
                                       ? Colors.white
-                                      : const Color(0xFF1463CC),
+                                      : const Color(0xFF084FAE),
                                   letterSpacing: 0.2)),
                           trailing: i == actuel
                               ? const Icon(Icons.check,
-                                  color: Color(0xFF1877F2))
+                                  color: Color(0xFF0B5ED7))
                               : null,
                           onTap: () => Navigator.pop(ctx, i),
                         ),
@@ -362,7 +362,7 @@ class _ChampIdentifiantConnexionState extends State<ChampIdentifiantConnexion> {
         visible: !enEmail,
         maintainState: true,
         child: SizedBox(
-          width: 108,
+          width: 124,
           // Indicatif avec recherche, 22 nov. 2026 : 60 entrées,
           // la feuille de recherche remplace le menu déroulant
           // nu, même patron que la fonction à l'inscription.

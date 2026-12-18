@@ -37,7 +37,7 @@ class _LecteurDirectState extends State<LecteurDirect> {
     if (!integrationDirectAutorisee(widget.urlIntegration)) return;
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(const Color(0xFF1463CC))
+      ..setBackgroundColor(const Color(0xFF084FAE))
       ..setNavigationDelegate(
         NavigationDelegate(
           onNavigationRequest: (requete) {

@@ -10,7 +10,7 @@
 // est sur l'écran de bienvenue. Passer, Ne plus afficher et
 // Terminer marquent le drapeau comme vu, puis mènent à la suite
 // normale du démarrage, sans rien changer d'autre.
-// Palette bleu nuit #1463CC et or #1877F2, comme la maquette.
+// Palette bleu nuit #084FAE et or #0B5ED7, comme la maquette.
 // Aucune donnée réelle n'est affichée, seulement le rôle de
 // chaque espace, en une phrase courte.
 import 'package:flutter/material.dart';
@@ -282,7 +282,7 @@ class _VisiteGuideePageState extends State<VisiteGuideePage> {
                           onPressed: _suivant,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.white,
-                            foregroundColor: Color(0xFF1463CC),
+                            foregroundColor: Color(0xFF084FAE),
                             minimumSize: const Size(140, 48),
                           ),
                           child: Text(

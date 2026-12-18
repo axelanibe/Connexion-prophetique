@@ -18,8 +18,8 @@ import 'palette.dart';
 
 const _orDoux = Color(0xFFFDF8EA);
 const _papier = Color(0xFFFFFFFF);
-const _bleuNuit = Color(0xFF1463CC);
-const _orVif = Color(0xFF1877F2);
+const _bleuNuit = Color(0xFF14233C);
+const _orVif = Color(0xFF0B5ED7);
 
 class ReglageTheme {
   static const cleStockage = 'theme_mode';
@@ -112,7 +112,7 @@ class SectionTheme extends StatelessWidget {
                 }
 
                 const ecart = EdgeInsets.only(left: 4.5, right: 4.5);
-                if (contraintes.maxWidth < 360) {
+                if (contraintes.maxWidth < 520) {
                   return Column(
                     children: [
                       Row(
@@ -236,17 +236,13 @@ class _CarteTheme extends StatelessWidget {
                   Icon(icone, size: 16, color: CouleursTheme.orIcone(context)),
                   const SizedBox(width: 6),
                   Expanded(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        tr(titre),
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 13.4,
-                          fontWeight: FontWeight.w700,
-                          color: CouleursTheme.encre(context),
-                        ),
+                    child: Text(
+                      tr(titre),
+                      maxLines: 2,
+                      style: TextStyle(
+                        fontSize: 13.4,
+                        fontWeight: FontWeight.w700,
+                        color: CouleursTheme.encre(context),
                       ),
                     ),
                   ),
@@ -287,17 +283,12 @@ class _MiniApercu extends StatelessWidget {
   Widget build(BuildContext context) {
     final sombre = variante == _VarianteApercu.sombre;
     final automatique = variante == _VarianteApercu.automatique;
-    final fondCorps = sombre
-        ? _bleuNuit
-        : _papier;
-    final couleurLigne = sombre
-        ? const Color(0xFF334155)
-        : const Color(0xFFCBD5E1);
-    final couleurPremiere = sombre
-        ? CouleursTheme.doux(context)
-        : const Color(0xFF94A3B8);
-    Widget ligne(double fraction, Color couleur) =>
-        FractionallySizedBox(
+    final fondCorps = sombre ? _bleuNuit : _papier;
+    final couleurLigne =
+        sombre ? const Color(0xFF334155) : const Color(0xFFCBD5E1);
+    final couleurPremiere =
+        sombre ? CouleursTheme.doux(context) : const Color(0xFF94A3B8);
+    Widget ligne(double fraction, Color couleur) => FractionallySizedBox(
           widthFactor: fraction,
           alignment: Alignment.centerLeft,
           child: Container(
@@ -435,8 +426,7 @@ class _ApercuCp extends StatelessWidget {
                 Flexible(
                   child: Text(
                     tr('CONNEXION PROPHÉTIQUE'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    maxLines: 2,
                     style: const TextStyle(
                       fontSize: 12.8,
                       fontWeight: FontWeight.w800,
@@ -486,7 +476,7 @@ class _ApercuCp extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13.8,
                       fontWeight: FontWeight.w700,
-                      color: _bleuNuit,
+                      color: Colors.white,
                     ),
                   ),
                 ),

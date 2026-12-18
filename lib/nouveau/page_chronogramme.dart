@@ -23,6 +23,7 @@ import '../ux_global.dart';
 import 'modeles_t18.dart';
 import 'palette.dart';
 import 'service_t18.dart';
+import 'smart.dart' show RetourEcrit;
 
 List<String> get _joursSemaine => [
       tr('lundi'),
@@ -101,8 +102,8 @@ bool _heureValide(String s) => RegExp(r'^([01]\d|2[0-3]):[0-5]\d$').hasMatch(s);
 bool _jourValide(String s) =>
     RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(s) && DateTime.tryParse(s) != null;
 
-/// Palette du camp, 11 déc. 2026 : bleu nuit #1463CC,
-/// blanc pur et or #1877F2 seulement, neutres gris bleu
+/// Palette du camp, 11 déc. 2026 : bleu nuit #084FAE,
+/// blanc pur et or #0B5ED7 seulement, neutres gris bleu
 /// et encre douce admis. Violet royal, aubergine, prune
 /// et ambre retirés partout, programme compris.
 abstract final class CouleursCamp {
@@ -164,71 +165,71 @@ const List<CategorieCamp> categoriesCamp = [
   CategorieCamp(
     cle: 'teaching',
     libelle: 'Enseignement',
-    bordureClair: Color(0xFF1463CC),
+    bordureClair: Color(0xFF084FAE),
     bordureSombre: Color(0xFFFFFFFF),
-    pastilleFondClair: Color(0xFF1463CC),
+    pastilleFondClair: Color(0xFF084FAE),
     pastilleTexteClair: Colors.white,
     pastilleFondSombre: Color(0xFFFFFFFF),
-    pastilleTexteSombre: Color(0xFF1463CC),
+    pastilleTexteSombre: Color(0xFF084FAE),
     fondClair: Color(0xFFFFFFFF),
     fondSombre: Color(0xFF122335),
   ),
   CategorieCamp(
     cle: 'workshop',
     libelle: 'Atelier',
-    bordureClair: Color(0xFF1877F2),
-    bordureSombre: Color(0xFF1877F2),
-    pastilleFondClair: Color(0xFF1877F2),
-    pastilleTexteClair: Color(0xFF1463CC),
-    pastilleFondSombre: Color(0xFF1877F2),
-    pastilleTexteSombre: Color(0xFF1463CC),
+    bordureClair: Color(0xFF0B5ED7),
+    bordureSombre: Color(0xFF0B5ED7),
+    pastilleFondClair: Color(0xFF0B5ED7),
+    pastilleTexteClair: Colors.white,
+    pastilleFondSombre: Color(0xFF0B5ED7),
+    pastilleTexteSombre: Colors.white,
     fondClair: Color(0xFFEEF2F9),
-    fondSombre: Color(0xFF1463CC),
+    fondSombre: Color(0xFF084FAE),
   ),
   CategorieCamp(
     cle: 'prayer',
     libelle: 'Prière',
-    bordureClair: Color(0xFF1463CC),
+    bordureClair: Color(0xFF084FAE),
     bordureSombre: Color(0xFFFFFFFF),
-    pastilleFondClair: Color(0xFF1463CC),
+    pastilleFondClair: Color(0xFF084FAE),
     pastilleTexteClair: Colors.white,
     pastilleFondSombre: Color(0xFFFFFFFF),
-    pastilleTexteSombre: Color(0xFF1463CC),
+    pastilleTexteSombre: Color(0xFF084FAE),
     fondClair: Color(0xFFFFFFFF),
     fondSombre: Color(0xFF122335),
   ),
   CategorieCamp(
     cle: 'worship',
     libelle: 'Culte / Soirée',
-    bordureClair: Color(0xFF1877F2),
-    bordureSombre: Color(0xFF1877F2),
-    pastilleFondClair: Color(0xFF1877F2),
-    pastilleTexteClair: Color(0xFF1463CC),
-    pastilleFondSombre: Color(0xFF1877F2),
-    pastilleTexteSombre: Color(0xFF1463CC),
+    bordureClair: Color(0xFF0B5ED7),
+    bordureSombre: Color(0xFF0B5ED7),
+    pastilleFondClair: Color(0xFF0B5ED7),
+    pastilleTexteClair: Colors.white,
+    pastilleFondSombre: Color(0xFF0B5ED7),
+    pastilleTexteSombre: Colors.white,
     fondClair: Color(0xFFEEF2F9),
-    fondSombre: Color(0xFF1463CC),
+    fondSombre: Color(0xFF084FAE),
   ),
   CategorieCamp(
     cle: 'outreach',
     libelle: 'Évangélisation',
-    bordureClair: Color(0xFF1463CC),
+    bordureClair: Color(0xFF084FAE),
     bordureSombre: Color(0xFFFFFFFF),
-    pastilleFondClair: Color(0xFF1463CC),
+    pastilleFondClair: Color(0xFF084FAE),
     pastilleTexteClair: Colors.white,
     pastilleFondSombre: Color(0xFFFFFFFF),
-    pastilleTexteSombre: Color(0xFF1463CC),
+    pastilleTexteSombre: Color(0xFF084FAE),
     fondClair: Color(0xFFFFFFFF),
     fondSombre: Color(0xFF122335),
   ),
   CategorieCamp(
     cle: 'activity',
     libelle: 'Activité',
-    bordureClair: Color(0xFF334155),
+    bordureClair: Color(0xFF52637C),
     bordureSombre: Color(0xFF94A3B8),
     pastilleFondClair: Color(0xFFEEF2F9),
-    pastilleTexteClair: Color(0xFF1463CC),
-    pastilleFondSombre: Color(0xFF334155),
+    pastilleTexteClair: Color(0xFF084FAE),
+    pastilleFondSombre: Color(0xFF52637C),
     pastilleTexteSombre: Colors.white,
     fondClair: Color(0xFFF8FAFC),
     fondSombre: Color(0xFF0F172A),
@@ -236,11 +237,11 @@ const List<CategorieCamp> categoriesCamp = [
   CategorieCamp(
     cle: 'meal_rest',
     libelle: 'Repas / Repos',
-    bordureClair: Color(0xFF334155),
+    bordureClair: Color(0xFF52637C),
     bordureSombre: Color(0xFF94A3B8),
     pastilleFondClair: Color(0xFFEEF2F9),
-    pastilleTexteClair: Color(0xFF1463CC),
-    pastilleFondSombre: Color(0xFF334155),
+    pastilleTexteClair: Color(0xFF084FAE),
+    pastilleFondSombre: Color(0xFF52637C),
     pastilleTexteSombre: Colors.white,
     fondClair: Color(0xFFF8FAFC),
     fondSombre: Color(0xFF0F172A),
@@ -248,11 +249,11 @@ const List<CategorieCamp> categoriesCamp = [
   CategorieCamp(
     cle: 'daily',
     libelle: 'Quotidien',
-    bordureClair: Color(0xFF334155),
+    bordureClair: Color(0xFF52637C),
     bordureSombre: Color(0xFF94A3B8),
     pastilleFondClair: Color(0xFFEEF2F9),
-    pastilleTexteClair: Color(0xFF1463CC),
-    pastilleFondSombre: Color(0xFF334155),
+    pastilleTexteClair: Color(0xFF084FAE),
+    pastilleFondSombre: Color(0xFF52637C),
     pastilleTexteSombre: Colors.white,
     fondClair: Color(0xFFF8FAFC),
     fondSombre: Color(0xFF0F172A),
@@ -361,29 +362,29 @@ const List<CouleurBadgeIntervenant> couleursBadgeIntervenant = [
   CouleurBadgeIntervenant(
     cle: 'royal',
     libelle: 'Bleu nuit',
-    couleur: Color(0xFF1463CC),
-    avatarFond: Color(0xFF1463CC),
-    avatarTexte: Color(0xFF1877F2),
+    couleur: Color(0xFF084FAE),
+    avatarFond: Color(0xFF084FAE),
+    avatarTexte: Colors.white,
   ),
   CouleurBadgeIntervenant(
     cle: 'or',
     libelle: 'Or',
-    couleur: Color(0xFF1877F2),
-    avatarFond: Color(0xFF1877F2),
-    avatarTexte: Color(0xFF1463CC),
+    couleur: Color(0xFF0B5ED7),
+    avatarFond: Color(0xFF0B5ED7),
+    avatarTexte: Color(0xFF084FAE),
   ),
   CouleurBadgeIntervenant(
     cle: 'emeraude',
     libelle: 'Gris bleu',
     couleur: Color(0xFF94A3B8),
     avatarFond: Color(0xFF94A3B8),
-    avatarTexte: Color(0xFF1463CC),
+    avatarTexte: Color(0xFF084FAE),
   ),
   CouleurBadgeIntervenant(
     cle: 'indigo',
     libelle: 'Encre douce',
-    couleur: Color(0xFF334155),
-    avatarFond: Color(0xFF334155),
+    couleur: Color(0xFF52637C),
+    avatarFond: Color(0xFF52637C),
     avatarTexte: Colors.white,
   ),
   CouleurBadgeIntervenant(
@@ -391,14 +392,14 @@ const List<CouleurBadgeIntervenant> couleursBadgeIntervenant = [
     libelle: 'Blanc',
     couleur: Colors.white,
     avatarFond: Colors.white,
-    avatarTexte: Color(0xFF1463CC),
+    avatarTexte: Color(0xFF084FAE),
   ),
   CouleurBadgeIntervenant(
     cle: 'azur',
     libelle: 'Gris bleu clair',
     couleur: Color(0xFFEEF2F9),
     avatarFond: Color(0xFFEEF2F9),
-    avatarTexte: Color(0xFF1463CC),
+    avatarTexte: Color(0xFF084FAE),
   ),
 ];
 
@@ -932,7 +933,7 @@ class _TableauChronogrammeState extends State<TableauChronogramme> {
     final colonnes = _colonnes;
     final jourActif = _jourActif;
     // Fond clair du programme, blanc pur #FFFFFF. Fond
-    // sombre bleu nuit #1463CC en mode sombre.
+    // sombre bleu nuit #084FAE en mode sombre.
     return ColoredBox(
       color: CouleursTheme.estSombre(context)
           ? CouleursCamp.fondSombre
@@ -2973,6 +2974,11 @@ class PageChronogrammeLecture extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: ModalRoute.of(context)?.canPop == true
+            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+            : null,
         title: Text('Programme · $titre'),
         backgroundColor: CouleursTheme.fond(context),
         foregroundColor: CouleursTheme.encre(context),
@@ -3464,6 +3470,11 @@ class _PageChronogrammeAdminState extends State<PageChronogrammeAdmin> {
     final service = widget.service;
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: ModalRoute.of(context)?.canPop == true
+            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+            : null,
         title: Text('Programme · ${widget.nomCamp}'),
         backgroundColor: CouleursTheme.fond(context),
         foregroundColor: CouleursTheme.encre(context),

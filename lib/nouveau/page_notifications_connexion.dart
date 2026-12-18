@@ -4,7 +4,6 @@
 // types du mur). Un toucher ouvre le détail de la publication
 // ou le profil du suiveur, selon le lien.
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../print_doc.dart';
 import 'carte_publication.dart';
@@ -12,6 +11,7 @@ import 'modeles_connexion.dart';
 import 'modeles_t18.dart';
 import 'palette.dart';
 import '../i18n.dart';
+import 'smart.dart';
 
 enum _FiltreNotifications { toutes, mentions, activite }
 
@@ -22,6 +22,7 @@ class PageNotificationsConnexion extends StatefulWidget {
     this.onOuvrirPublication,
     this.onOuvrirProfil,
     this.onOuvrirCotisation,
+    this.onReglages,
   });
   final ServiceConnexion service;
   final ValueChanged<String>? onOuvrirPublication;
@@ -30,6 +31,9 @@ class PageNotificationsConnexion extends StatefulWidget {
   /// Ouvre le paiement de la cotisation, depuis le rappel
   /// de cotisation, correction de suivi 27 nov. 2026.
   final VoidCallback? onOuvrirCotisation;
+
+  /// Réglages des catégories, Paramètres Notifications.
+  final VoidCallback? onReglages;
 
   @override
   State<PageNotificationsConnexion> createState() =>
@@ -295,62 +299,41 @@ class _PageNotificationsConnexionState
       appBar: AppBar(
         backgroundColor: CouleursTheme.carte(context),
         elevation: 1,
-        leading: IconButton(
-          icon: Icon(LucideIcons.chevronLeft,
-              color: CouleursTheme.encre(context)),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+        leadingWidth: 84,
+        leading: RetourEcrit(onRetour: () => Navigator.of(context).maybePop()),
         title: Text(
           tr('Notifications'),
           style: TextStyle(
               color: CouleursTheme.encre(context), fontWeight: FontWeight.w800),
         ),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: TextButton(
-              onPressed: _toutMarquerLu,
-              child: Text(tr('Tout marquer lu'),
-                  style: TextStyle(color: CouleursTheme.encre(context))),
-            ),
+          TextButton(
+            onPressed: _toutMarquerLu,
+            child: Text(tr('Tout marquer lu')),
           ),
+          if (widget.onReglages != null)
+            IconButton(
+              onPressed: widget.onReglages,
+              tooltip: tr('Réglages des notifications'),
+              icon: Icon(Icons.settings_outlined,
+                  color: CouleursTheme.accentIcone(context)),
+            ),
+          const SizedBox(width: 8),
         ],
       ),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final (filtre, libelle) in [
-                  (_FiltreNotifications.toutes, 'Toutes'),
-                  (_FiltreNotifications.mentions, 'Mentions'),
-                  (_FiltreNotifications.activite, tr('Activité')),
-                ])
-                  ChoiceChip(
-                    label: Text(libelle),
-                    selected: _filtre == filtre,
-                    // Lot 5, diagnostic 10 déc. 2026 : puce
-                    // sélectionnée bleu nuit sur fond sombre,
-                    // 1,02 pour 1, et libellé bleu nuit hors
-                    // sélection invisible. Or et bleu nuit en
-                    // sombre, comme les onglets pilule du lot 4.
-                    selectedColor: CouleursTheme.estSombre(context)
-                        ? PaletteNouvelle.or
-                        : PaletteNouvelle.bleuNuit,
-                    labelStyle: TextStyle(
-                      color: _filtre == filtre
-                          ? (CouleursTheme.estSombre(context)
-                              ? PaletteNouvelle.bleuNuit
-                              : Colors.white)
-                          : CouleursTheme.encre(context),
-                      fontWeight: FontWeight.w700,
-                    ),
-                    onSelected: (_) => setState(() => _filtre = filtre),
-                  ),
-              ],
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: PiluleOnglets(
+                libelles: [tr('Toutes'), tr('Mentions'), tr('Activité')],
+                actif: _filtre.index,
+                onChoisir: (choix) => setState(
+                  () => _filtre = _FiltreNotifications.values[choix],
+                ),
+              ),
             ),
           ),
           Expanded(

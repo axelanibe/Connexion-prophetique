@@ -21,6 +21,7 @@ import 'roles_acces.dart';
 
 class _Entree {
   const _Entree(this.titre, this.icone, this.destination, {this.iconeWidget});
+
   /// Clé française, traduite par tr() à l'affichage seulement,
   /// sinon la bascule de langue ne la retraduit pas.
   final String titre;
@@ -36,17 +37,19 @@ class _Entree {
 // profil reste atteint par la photo de l'en-tête.
 final _entreesMonEspace = [
   _Entree('Ma carte', LucideIcons.idCard, DestinationNouvelle.carte),
-  _Entree('Journal personnel', LucideIcons.bookOpen, DestinationNouvelle.journal),
+  _Entree(
+      'Journal personnel', LucideIcons.bookOpen, DestinationNouvelle.journal),
   _Entree(
     'Opportunité',
     LucideIcons.search,
     DestinationNouvelle.opportunite,
-    iconeWidget:
-        const IconeLoupeHorloge(taille: 18),
+    iconeWidget: const IconeLoupeHorloge(taille: 18),
   ),
   _Entree('Encadrement', LucideIcons.heart, DestinationNouvelle.suivi),
-  _Entree('Démarche administrative', LucideIcons.fileText, DestinationNouvelle.demarche),
-  _Entree('Mes résultats scolaires', LucideIcons.graduationCap, DestinationNouvelle.resultatsScolaires),
+  _Entree('Démarche administrative', LucideIcons.fileText,
+      DestinationNouvelle.demarche),
+  _Entree('Mes résultats scolaires', LucideIcons.graduationCap,
+      DestinationNouvelle.resultatsScolaires),
 ];
 
 final _entreesQuotidien = [
@@ -59,7 +62,8 @@ final _entreesQuotidien = [
     DestinationNouvelle.chainePriere,
   ),
   _Entree('Élections', LucideIcons.vote, DestinationNouvelle.elections),
-  _Entree('Don et entraide', LucideIcons.heartHandshake, DestinationNouvelle.donEntraide),
+  _Entree('Don et entraide', LucideIcons.heartHandshake,
+      DestinationNouvelle.donEntraide),
 ];
 
 final _entreesBas = [
@@ -128,59 +132,61 @@ class _TiroirNouveauState extends State<TiroirNouveau> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-          // Lot C : pas de carte de membre pour un visiteur,
-          // il n'en a pas. L'invitation vit sur l'accueil.
-          if (!_role.estVisiteur)
-            _CarteMembre(
-              membre: widget.membre,
-              onTap: () => _aller(DestinationNouvelle.carte),
-              etatCarte: widget.etatCarte,
-            ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: tr('Rechercher…'),
-                prefixIcon: Icon(LucideIcons.search,
-                    color: CouleursTheme.doux(context)),
-                filled: true,
-                fillColor: CouleursTheme.fond(context),
-                contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(20),
-                  borderSide: BorderSide.none,
-                ),
+            // Lot C : pas de carte de membre pour un visiteur,
+            // il n'en a pas. L'invitation vit sur l'accueil.
+            if (!_role.estVisiteur)
+              _CarteMembre(
+                membre: widget.membre,
+                onTap: () => _aller(DestinationNouvelle.carte),
+                etatCarte: widget.etatCarte,
               ),
-              onChanged: (v) => setState(() => _recherche = v),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+              child: TextField(
+                decoration: InputDecoration(
+                  hintText: tr('Rechercher…'),
+                  prefixIcon: Icon(LucideIcons.search,
+                      color: CouleursTheme.doux(context)),
+                  filled: true,
+                  fillColor: CouleursTheme.fond(context),
+                  contentPadding:
+                      const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+                onChanged: (v) => setState(() => _recherche = v),
+              ),
             ),
-          ),
-          if (rechercheActive)
-            ...filtrees.map((e) => _TuileEntree(e, onTap: () => _aller(e.destination)))
-          else ...[
-            if (_autorisees(_entreesMonEspace).isNotEmpty) ...[
-              _TitreGroupe(tr('Mon espace')),
-              ..._autorisees(_entreesMonEspace)
-                  .map((e) => _TuileEntree(e, onTap: () => _aller(e.destination))),
-            ],
-            if (_autorisees(_entreesQuotidien).isNotEmpty) ...[
-              _TitreGroupe(tr('Au quotidien')),
-              ..._autorisees(_entreesQuotidien)
-                  .map((e) => _TuileEntree(e, onTap: () => _aller(e.destination))),
+            if (rechercheActive)
+              ...filtrees.map(
+                  (e) => _TuileEntree(e, onTap: () => _aller(e.destination)))
+            else ...[
+              if (_autorisees(_entreesMonEspace).isNotEmpty) ...[
+                _TitreGroupe(tr('Mon espace')),
+                ..._autorisees(_entreesMonEspace).map(
+                    (e) => _TuileEntree(e, onTap: () => _aller(e.destination))),
+              ],
+              if (_autorisees(_entreesQuotidien).isNotEmpty) ...[
+                _TitreGroupe(tr('Au quotidien')),
+                ..._autorisees(_entreesQuotidien).map(
+                    (e) => _TuileEntree(e, onTap: () => _aller(e.destination))),
+              ],
+              const Divider(height: 1),
+              ..._autorisees(_entreesBas).map(
+                  (e) => _TuileEntree(e, onTap: () => _aller(e.destination))),
             ],
             const Divider(height: 1),
-            ..._autorisees(_entreesBas)
-                .map((e) => _TuileEntree(e, onTap: () => _aller(e.destination))),
-          ],
-          const Divider(height: 1),
-          ListTile(
-            leading: Icon(LucideIcons.logOut,
-                color: CouleursTheme.encre(context)),
-            title: Text(tr('Se déconnecter')),
-            onTap: () {
-              Navigator.of(context).pop();
-              widget.onDeconnexion?.call();
-            },
-          ),
+            ListTile(
+              leading:
+                  Icon(LucideIcons.logOut, color: CouleursTheme.encre(context)),
+              title: Text(tr('Se déconnecter')),
+              onTap: () {
+                Navigator.of(context).pop();
+                widget.onDeconnexion?.call();
+              },
+            ),
           ],
         ),
       ),

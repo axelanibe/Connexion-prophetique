@@ -19,6 +19,7 @@ import 'modeles_cours_bibliques.dart';
 import 'palette.dart';
 import 'service_cours_bibliques.dart';
 import 'verset_exact_quiz.dart';
+import 'smart.dart' show RetourEcrit;
 
 /// Texte et étiquette d'un verset, injectables pour les
 /// tests. Par défaut, la Bible embarquée, texte exact.
@@ -102,7 +103,13 @@ class _PageCoursBibliquesState extends State<PageCoursBibliques> {
   Widget build(BuildContext context) {
     final totale = progressionTotaleCours(_terminees);
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Cours bibliques'))),
+      appBar: AppBar(
+          automaticallyImplyLeading: false,
+          leadingWidth: 84,
+          leading: ModalRoute.of(context)?.canPop == true
+              ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+              : null,
+          title: Text(tr('Cours bibliques'))),
       body: !_charge
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -168,7 +175,8 @@ class _PageCoursBibliquesState extends State<PageCoursBibliques> {
                     minHeight: 8,
                     borderRadius: BorderRadius.circular(4),
                   ),
-                  for (final theme in themesCoursBibliques.where((t) => _publies.any((c) => c['id'] == t.id))) ...[
+                  for (final theme in themesCoursBibliques
+                      .where((t) => _publies.any((c) => c['id'] == t.id))) ...[
                     const SizedBox(height: 20),
                     _EnteteTheme(theme: theme, terminees: _terminees),
                     const SizedBox(height: 8),
@@ -185,23 +193,29 @@ class _PageCoursBibliquesState extends State<PageCoursBibliques> {
                   if (_publies.any((c) => c['type'] == 'externe')) ...[
                     const SizedBox(height: 24),
                     Text(tr('Cours externes'),
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: CouleursTheme.encre(context))),
+                        style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: CouleursTheme.encre(context))),
                     const SizedBox(height: 8),
-                    for (final cours in _publies.where((c) => c['type'] == 'externe'))
+                    for (final cours
+                        in _publies.where((c) => c['type'] == 'externe'))
                       Card(
                         color: CouleursTheme.carte(context),
                         margin: const EdgeInsets.only(bottom: 8),
                         child: ListTile(
                           leading: const Icon(LucideIcons.externalLink),
                           title: Text('${cours['titre'] ?? ''}'),
-                          subtitle: Text('${cours['source'] ?? ''} · ${cours['format'] ?? ''}\n${tr('Droit')} : ${cours['droit'] ?? ''}\n${tr('Doctrine')} : ${cours['doctrine'] ?? ''}'),
+                          subtitle: Text(
+                              '${cours['source'] ?? ''} · ${cours['format'] ?? ''}\n${tr('Droit')} : ${cours['droit'] ?? ''}\n${tr('Doctrine')} : ${cours['doctrine'] ?? ''}'),
                           isThreeLine: true,
                           trailing: const Icon(LucideIcons.chevronRight),
                           onTap: () async {
                             final lien = '${cours['lien'] ?? ''}';
                             final uri = Uri.tryParse(lien);
                             if (uri != null && uri.scheme == 'https') {
-                              await launchUrl(uri, mode: LaunchMode.externalApplication);
+                              await launchUrl(uri,
+                                  mode: LaunchMode.externalApplication);
                             }
                           },
                         ),
@@ -209,7 +223,8 @@ class _PageCoursBibliquesState extends State<PageCoursBibliques> {
                   ],
                   if (_publies.isEmpty) ...[
                     const SizedBox(height: 16),
-                    Text(tr('Aucun cours publié pour le moment. Le Bureau relit les cours avant publication.')),
+                    Text(tr(
+                        'Aucun cours publié pour le moment. Le Bureau relit les cours avant publication.')),
                   ],
                 ],
               ],
@@ -424,7 +439,13 @@ class _PageLeconCoursBibliqueState extends State<PageLeconCoursBiblique> {
     final lecon = widget.lecon;
     final texte = _bibleChargee ? _texte(lecon.reference) : null;
     return Scaffold(
-      appBar: AppBar(title: Text(lecon.titre)),
+      appBar: AppBar(
+          automaticallyImplyLeading: false,
+          leadingWidth: 84,
+          leading: ModalRoute.of(context)?.canPop == true
+              ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+              : null,
+          title: Text(lecon.titre)),
       body: ListView(
         padding: EdgeInsets.fromLTRB(
             16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),

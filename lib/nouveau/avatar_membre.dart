@@ -9,10 +9,12 @@ import 'palette.dart';
 /// Initiales, deux mots au plus : première lettre du premier
 /// et du dernier mot, en capitales.
 String initialesDe(String nom) {
-  final mots = nom.trim().split(RegExp(r'\s+')).where((m) => m.isNotEmpty).toList();
+  final mots =
+      nom.trim().split(RegExp(r'\s+')).where((m) => m.isNotEmpty).toList();
   if (mots.isEmpty) return '';
   if (mots.length == 1) return mots.first.characters.first.toUpperCase();
-  return (mots.first.characters.first + mots.last.characters.first).toUpperCase();
+  return (mots.first.characters.first + mots.last.characters.first)
+      .toUpperCase();
 }
 
 /// Photo d'un membre en échange, ou ses initiales, 5 déc. 2026 :
@@ -37,7 +39,7 @@ class AvatarPhoto extends StatelessWidget {
     }
     return CircleAvatar(
       radius: radius,
-      backgroundColor: PaletteNouvelle.bleuNuit,
+      backgroundColor: PaletteNouvelle.bleu,
       child: Text(
         initiales ?? initialesDe(nom),
         style: const TextStyle(
@@ -63,7 +65,7 @@ class AvatarMembre extends StatelessWidget {
     }
     return CircleAvatar(
       radius: radius,
-      backgroundColor: PaletteNouvelle.bleuNuit,
+      backgroundColor: PaletteNouvelle.bleu,
       child: m == null
           ? Icon(Icons.person, size: radius, color: Colors.white)
           : Text(

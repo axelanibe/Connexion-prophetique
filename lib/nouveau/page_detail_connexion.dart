@@ -10,6 +10,7 @@ import 'carte_publication.dart';
 import 'modeles_connexion.dart';
 import 'palette.dart';
 import '../i18n.dart';
+import 'smart.dart' show RetourEcrit;
 
 class PageDetailConnexion extends StatefulWidget {
   const PageDetailConnexion({
@@ -140,7 +141,8 @@ class _PageDetailConnexionState extends State<PageDetailConnexion> {
   Future<void> _signalerCommentaire(CommentaireConnexion c) async {
     final motif = await showModalBottomSheet<String>(
       context: context,
-      builder: (_) => _FeuilleMotifsDetail(titre: tr('Signaler ce commentaire')),
+      builder: (_) =>
+          _FeuilleMotifsDetail(titre: tr('Signaler ce commentaire')),
     );
     if (motif == null || !mounted) return;
     try {
@@ -149,7 +151,8 @@ class _PageDetailConnexionState extends State<PageDetailConnexion> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-            content: Text(tr('Signalement envoyé. La structure va l’examiner.'))),
+            content:
+                Text(tr('Signalement envoyé. La structure va l’examiner.'))),
       );
     } catch (_) {
       if (!mounted) return;
@@ -169,8 +172,7 @@ class _PageDetailConnexionState extends State<PageDetailConnexion> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(tr('Le commentaire n’a pas pu être supprimé.'))),
+        SnackBar(content: Text(tr('Le commentaire n’a pas pu être supprimé.'))),
       );
     }
   }
@@ -185,10 +187,8 @@ class _PageDetailConnexionState extends State<PageDetailConnexion> {
       appBar: AppBar(
         backgroundColor: CouleursTheme.carte(context),
         elevation: 1,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: CouleursTheme.encre(context)),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+        leadingWidth: 84,
+        leading: RetourEcrit(onRetour: () => Navigator.of(context).maybePop()),
         title: Text(
           tr('Publication'),
           style: TextStyle(
@@ -325,7 +325,8 @@ class _CarteCommentaire extends StatelessWidget {
               ),
               if (date.isNotEmpty)
                 Text(date,
-                    style: TextStyle(color: CouleursTheme.doux(context), fontSize: 12)),
+                    style: TextStyle(
+                        color: CouleursTheme.doux(context), fontSize: 12)),
               PopupMenuButton<String>(
                 tooltip: 'Options',
                 icon: Icon(Icons.more_vert,
@@ -335,8 +336,7 @@ class _CarteCommentaire extends StatelessWidget {
                   if (v == 'supprimer') onSupprimer?.call();
                 },
                 itemBuilder: (_) => [
-                  PopupMenuItem(
-                      value: 'signaler', child: Text(tr('Signaler'))),
+                  PopupMenuItem(value: 'signaler', child: Text(tr('Signaler'))),
                   if (onSupprimer != null)
                     PopupMenuItem(
                         value: 'supprimer', child: Text(tr('Supprimer'))),
@@ -346,8 +346,8 @@ class _CarteCommentaire extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(c.texte,
-              style: TextStyle(
-                  color: CouleursTheme.encre(context), height: 1.4)),
+              style:
+                  TextStyle(color: CouleursTheme.encre(context), height: 1.4)),
           if (onRepondre != null)
             Align(
               alignment: Alignment.centerLeft,

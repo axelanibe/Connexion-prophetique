@@ -23,9 +23,10 @@ import 'api.dart';
 import 'app_models.dart';
 import 'i18n.dart';
 import 'presence_culte.dart';
+import 'nouveau/smart.dart' show RetourEcrit;
 
 // Palette de l'application, mêmes valeurs que HomeWeb.
-const _nuit = Color(0xFF1463CC);
+const _nuit = Color(0xFF14233C);
 const _fond = Color(0xFFFFFFFF);
 const _grisTexte = Color(0xFF5E687C);
 const _rouge = Color(0xFFE11D48);
@@ -403,6 +404,11 @@ class _ChronogrammePageState extends State<ChronogrammePage> {
     return Scaffold(
       backgroundColor: _fond,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: ModalRoute.of(context)?.canPop == true
+            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+            : null,
         title: Text(tr('Programme du camp')),
         backgroundColor: _nuit,
         foregroundColor: Colors.white,
@@ -1191,6 +1197,11 @@ class _CellulesPageState extends State<CellulesPage> {
     return Scaffold(
       backgroundColor: _fond,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: ModalRoute.of(context)?.canPop == true
+            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+            : null,
         title: Text(tr('Cellules')),
         backgroundColor: _nuit,
         foregroundColor: Colors.white,

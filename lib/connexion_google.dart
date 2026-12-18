@@ -125,7 +125,7 @@ class BoutonConnexionGoogle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sombre = Theme.of(context).brightness == Brightness.dark;
-    final encre = sombre ? Colors.white : const Color(0xFF1463CC);
+    final encre = sombre ? Colors.white : const Color(0xFF14233C);
     return SizedBox(
       height: 56,
       width: double.infinity,
@@ -136,7 +136,7 @@ class BoutonConnexionGoogle extends StatelessWidget {
               sombre ? const Color(0xFF122335) : Colors.white,
           foregroundColor: encre,
           side: BorderSide(
-              color: sombre ? const Color(0xFF1877F2) : encre,
+              color: sombre ? const Color(0xFF0B5ED7) : encre,
               width: 1.5),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
@@ -150,13 +150,13 @@ class BoutonConnexionGoogle extends StatelessWidget {
               height: 28,
               decoration: const BoxDecoration(
                 shape: BoxShape.circle,
-                color: Color(0xFF1463CC),
+                color: Color(0xFF084FAE),
               ),
               alignment: Alignment.center,
               child: const Text(
                 'G',
                 style: TextStyle(
-                  color: Color(0xFF1877F2),
+                  color: Colors.white,
                   fontSize: 17,
                   fontWeight: FontWeight.w800,
                 ),

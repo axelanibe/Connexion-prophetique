@@ -17,6 +17,7 @@ import 'page_matchs.dart';
 import 'page_questionnaires_camp.dart';
 import 'palette.dart';
 import 'themes_jeux.dart';
+import 'smart.dart' show RetourEcrit;
 
 class PageCompetitions extends StatefulWidget {
   const PageCompetitions({
@@ -53,6 +54,7 @@ class PageCompetitions extends StatefulWidget {
   @override
   State<PageCompetitions> createState() => _PageCompetitionsState();
 }
+
 class _PageCompetitionsState extends State<PageCompetitions> {
   var _chargement = true;
   var _erreur = false;
@@ -145,11 +147,16 @@ class _PageCompetitionsState extends State<PageCompetitions> {
       });
     }
   }
+
   /// Mode organisateur : saisons, camps Kairos et délégations,
   /// pour les formulaires de création. Les compétitions ne sont
   /// plus listées ici, elles vivent dans PageListeCompetitions.
   Future<void> _charger() async {
-    if (mounted) setState(() { _chargement = true; _erreur = false; });
+    if (mounted)
+      setState(() {
+        _chargement = true;
+        _erreur = false;
+      });
     try {
       final saisons = await api.fetchCompetitionSaisons();
       var campsNationaux = <Map<String, dynamic>>[];
@@ -170,9 +177,13 @@ class _PageCompetitionsState extends State<PageCompetitions> {
       });
     } catch (_) {
       if (!mounted) return;
-      setState(() { _chargement = false; _erreur = true; });
+      setState(() {
+        _chargement = false;
+        _erreur = true;
+      });
     }
   }
+
   void _message(String texte) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texte)));
   }
@@ -226,16 +237,26 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      _indicateurSynthese(tr('Épreuves'), synthese['total_epreuves']),
-                      _indicateurSynthese(tr('Homologuées'), synthese['homologues']),
-                      _indicateurSynthese(tr('En attente'), synthese['en_attente_homologation']),
-                      _indicateurSynthese(tr('Inscriptions aux épreuves'), synthese['participants_competition']),
-                      _indicateurSynthese(tr('Résultats quiz'), synthese['resultats_quiz_soumis']),
-                      _indicateurSynthese(tr('Tentatives quiz en cours'), synthese['tentatives_quiz_en_cours']),
-                      _indicateurSynthese(tr('Contestations quiz en attente'), synthese['contestations_quiz_en_attente']),
-                      _indicateurSynthese(tr('Matchs validés'), synthese['rencontres_validees']),
-                      _indicateurSynthese(tr('Matchs non résolus'), synthese['rencontres_non_resolues']),
-                      _indicateurSynthese(tr('Décisions de qualification'), synthese['decisions_qualification']),
+                      _indicateurSynthese(
+                          tr('Épreuves'), synthese['total_epreuves']),
+                      _indicateurSynthese(
+                          tr('Homologuées'), synthese['homologues']),
+                      _indicateurSynthese(tr('En attente'),
+                          synthese['en_attente_homologation']),
+                      _indicateurSynthese(tr('Inscriptions aux épreuves'),
+                          synthese['participants_competition']),
+                      _indicateurSynthese(tr('Résultats quiz'),
+                          synthese['resultats_quiz_soumis']),
+                      _indicateurSynthese(tr('Tentatives quiz en cours'),
+                          synthese['tentatives_quiz_en_cours']),
+                      _indicateurSynthese(tr('Contestations quiz en attente'),
+                          synthese['contestations_quiz_en_attente']),
+                      _indicateurSynthese(tr('Matchs validés'),
+                          synthese['rencontres_validees']),
+                      _indicateurSynthese(tr('Matchs non résolus'),
+                          synthese['rencontres_non_resolues']),
+                      _indicateurSynthese(tr('Décisions de qualification'),
+                          synthese['decisions_qualification']),
                     ],
                   ),
                   const SizedBox(height: 16),
@@ -244,7 +265,8 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                   if (epreuves.isEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
-                      child: Text(tr('Aucune épreuve n’est encore rattachée à cet événement.')),
+                      child: Text(tr(
+                          'Aucune épreuve n’est encore rattachée à cet événement.')),
                     ),
                   for (final epreuve in epreuves)
                     ListTile(
@@ -258,8 +280,8 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                         epreuve['discipline'] == 'quiz_biblique'
                             ? '${epreuve['resultats_quiz_soumis'] ?? 0} ${tr('résultats')}'
                             : epreuve['discipline'] == 'football'
-                            ? '${epreuve['rencontres_validees'] ?? 0} ${tr('matchs')}'
-                            : '${epreuve['participants_competition'] ?? 0} ${tr('participants')}',
+                                ? '${epreuve['rencontres_validees'] ?? 0} ${tr('matchs')}'
+                                : '${epreuve['participants_competition'] ?? 0} ${tr('participants')}',
                         textAlign: TextAlign.end,
                       ),
                     ),
@@ -295,7 +317,8 @@ class _PageCompetitionsState extends State<PageCompetitions> {
 
   Future<void> _creerCompetition() async {
     if (_saisons.isEmpty) {
-      _message(tr('Aucune saison disponible. Demandez à l’administration nationale d’ouvrir une saison.'));
+      _message(tr(
+          'Aucune saison disponible. Demandez à l’administration nationale d’ouvrir une saison.'));
       return;
     }
     final titre = TextEditingController();
@@ -304,7 +327,8 @@ class _PageCompetitionsState extends State<PageCompetitions> {
     var discipline = 'quiz_biblique';
     var modeFootball = 'competitif';
     String? evenementId;
-    final delegationsResponsable = _delegations.where((d) => d['est_responsable'] == true).toList();
+    final delegationsResponsable =
+        _delegations.where((d) => d['est_responsable'] == true).toList();
     String? delegationId = delegationsResponsable.isNotEmpty
         ? delegationsResponsable.first['id'].toString()
         : null;
@@ -317,34 +341,46 @@ class _PageCompetitionsState extends State<PageCompetitions> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextField(controller: titre, maxLength: 160,
-                  decoration: InputDecoration(labelText: tr('Titre'))),
-                TextField(controller: description, maxLines: 3, maxLength: 1000,
-                  decoration: InputDecoration(labelText: tr('Description'))),
+                TextField(
+                    controller: titre,
+                    maxLength: 160,
+                    decoration: InputDecoration(labelText: tr('Titre'))),
+                TextField(
+                    controller: description,
+                    maxLines: 3,
+                    maxLength: 1000,
+                    decoration: InputDecoration(labelText: tr('Description'))),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   value: saisonId,
                   decoration: InputDecoration(labelText: tr('Saison')),
-                  items: _saisons.map((s) => DropdownMenuItem(
-                    value: s['id'].toString(),
-                    child: Text(s['nom']?.toString() ?? ''),
-                  )).toList(),
-                  onChanged: (v) { if (v != null) rafraichir(() => saisonId = v); },
+                  items: _saisons
+                      .map((s) => DropdownMenuItem(
+                            value: s['id'].toString(),
+                            child: Text(s['nom']?.toString() ?? ''),
+                          ))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) rafraichir(() => saisonId = v);
+                  },
                 ),
-                if (api.role == 'admin_general' && _campsNationaux.isNotEmpty) ...[
+                if (api.role == 'admin_general' &&
+                    _campsNationaux.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String?>(
                     value: evenementId,
-                    decoration: InputDecoration(labelText: tr('Rattacher au Camp National')),
+                    decoration: InputDecoration(
+                        labelText: tr('Rattacher au Camp National')),
                     items: [
                       DropdownMenuItem<String?>(
                         value: null,
                         child: Text(tr('Compétition indépendante')),
                       ),
-                      ..._campsNationaux.map((camp) => DropdownMenuItem<String?>(
-                        value: camp['id']?.toString(),
-                        child: Text(camp['nom']?.toString() ?? ''),
-                      )),
+                      ..._campsNationaux
+                          .map((camp) => DropdownMenuItem<String?>(
+                                value: camp['id']?.toString(),
+                                child: Text(camp['nom']?.toString() ?? ''),
+                              )),
                     ],
                     onChanged: (v) => rafraichir(() {
                       evenementId = v;
@@ -352,18 +388,24 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                     }),
                   ),
                 ],
-                if (delegationsResponsable.isNotEmpty && evenementId == null) ...[
+                if (delegationsResponsable.isNotEmpty &&
+                    evenementId == null) ...[
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String?>(
                     value: delegationId,
-                    decoration: InputDecoration(labelText: tr('Délégation organisatrice')),
+                    decoration: InputDecoration(
+                        labelText: tr('Délégation organisatrice')),
                     items: [
-                      if (api.role == 'admin_general' || api.fonctionAdmin == 'responsable_competitions')
-                        DropdownMenuItem<String?>(value: null, child: Text(tr('Compétition de structure'))),
-                      ...delegationsResponsable.map((d) => DropdownMenuItem<String?>(
-                        value: d['id'].toString(),
-                        child: Text(d['nom']?.toString() ?? ''),
-                      )),
+                      if (api.role == 'admin_general' ||
+                          api.fonctionAdmin == 'responsable_competitions')
+                        DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text(tr('Compétition de structure'))),
+                      ...delegationsResponsable
+                          .map((d) => DropdownMenuItem<String?>(
+                                value: d['id'].toString(),
+                                child: Text(d['nom']?.toString() ?? ''),
+                              )),
                     ],
                     onChanged: (v) => rafraichir(() => delegationId = v),
                   ),
@@ -373,39 +415,57 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                   value: discipline,
                   decoration: InputDecoration(labelText: tr('Discipline')),
                   items: [
-                    DropdownMenuItem(value: 'quiz_biblique', child: Text(tr('Quiz biblique'))),
-                    DropdownMenuItem(value: 'football', child: Text(tr('Football'))),
+                    DropdownMenuItem(
+                        value: 'quiz_biblique',
+                        child: Text(tr('Quiz biblique'))),
+                    DropdownMenuItem(
+                        value: 'football', child: Text(tr('Football'))),
                     DropdownMenuItem(value: 'autre', child: Text(tr('Autre'))),
                   ],
-                  onChanged: (v) { if (v != null) rafraichir(() => discipline = v); },
+                  onChanged: (v) {
+                    if (v != null) rafraichir(() => discipline = v);
+                  },
                 ),
                 if (discipline == 'football') ...[
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     value: modeFootball,
-                    decoration: InputDecoration(labelText: tr('Type de football')),
+                    decoration:
+                        InputDecoration(labelText: tr('Type de football')),
                     items: [
-                      DropdownMenuItem(value: 'recreatif', child: Text(tr('Récréatif — matchs amicaux'))),
-                      DropdownMenuItem(value: 'competitif', child: Text(tr('Compétitif — tournoi / championnat'))),
+                      DropdownMenuItem(
+                          value: 'recreatif',
+                          child: Text(tr('Récréatif — matchs amicaux'))),
+                      DropdownMenuItem(
+                          value: 'competitif',
+                          child:
+                              Text(tr('Compétitif — tournoi / championnat'))),
                     ],
-                    onChanged: (v) { if (v != null) rafraichir(() => modeFootball = v); },
+                    onChanged: (v) {
+                      if (v != null) rafraichir(() => modeFootball = v);
+                    },
                   ),
                   const SizedBox(height: 6),
                   Text(
                     modeFootball == 'recreatif'
-                        ? tr('Les matchs récréatifs restent hors homologation et du classement national.')
-                        : tr('Le football compétitif peut suivre le parcours de validation et d’homologation.'),
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF54626F)),
+                        ? tr(
+                            'Les matchs récréatifs restent hors homologation et du classement national.')
+                        : tr(
+                            'Le football compétitif peut suivre le parcours de validation et d’homologation.'),
+                    style:
+                        const TextStyle(fontSize: 12, color: Color(0xFF54626F)),
                   ),
                 ],
               ],
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false),
-              child: Text(tr('Annuler'))),
-            FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
-              child: Text(tr('Créer'))),
+            TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(tr('Annuler'))),
+            FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(tr('Créer'))),
           ],
         ),
       ),
@@ -448,7 +508,9 @@ class _PageCompetitionsState extends State<PageCompetitions> {
       _message(tr('Compétition créée.'));
       await _charger();
     } catch (e) {
-      _message(e is ApiException ? e.message : tr('Création impossible pour le moment.'));
+      _message(e is ApiException
+          ? e.message
+          : tr('Création impossible pour le moment.'));
     } finally {
       titre.dispose();
       description.dispose();
@@ -467,25 +529,29 @@ class _PageCompetitionsState extends State<PageCompetitions> {
               ? Text(tr('Aucune délégation créée.'))
               : ListView(
                   shrinkWrap: true,
-                  children: _delegations.map((d) => ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.account_tree_outlined),
-                    title: Text(d['nom']?.toString() ?? ''),
-                    subtitle: Text('${d['niveau'] ?? ''} · ${d['code'] ?? ''}'),
-                    trailing: IconButton(
-                      tooltip: tr('Affecter un membre'),
-                      icon: const Icon(Icons.person_add_alt_1),
-                      onPressed: () {
-                        Navigator.pop(dialogContext);
-                        _affecterMembreDelegation(d);
-                      },
-                    ),
-                  )).toList(),
+                  children: _delegations
+                      .map((d) => ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.account_tree_outlined),
+                            title: Text(d['nom']?.toString() ?? ''),
+                            subtitle: Text(
+                                '${d['niveau'] ?? ''} · ${d['code'] ?? ''}'),
+                            trailing: IconButton(
+                              tooltip: tr('Affecter un membre'),
+                              icon: const Icon(Icons.person_add_alt_1),
+                              onPressed: () {
+                                Navigator.pop(dialogContext);
+                                _affecterMembreDelegation(d);
+                              },
+                            ),
+                          ))
+                      .toList(),
                 ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext),
-            child: Text(tr('Fermer'))),
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(tr('Fermer'))),
           FilledButton.icon(
             onPressed: () {
               Navigator.pop(dialogContext);
@@ -508,48 +574,65 @@ class _PageCompetitionsState extends State<PageCompetitions> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, rafraichir) {
-          final parents = _delegations.where((d) =>
-            (niveau == 'regional' && d['niveau'] == 'national') ||
-            (niveau == 'local' && d['niveau'] == 'regional')).toList();
-          if (!parents.any((d) => d['id'].toString() == parentId)) parentId = null;
+          final parents = _delegations
+              .where((d) =>
+                  (niveau == 'regional' && d['niveau'] == 'national') ||
+                  (niveau == 'local' && d['niveau'] == 'regional'))
+              .toList();
+          if (!parents.any((d) => d['id'].toString() == parentId))
+            parentId = null;
           return AlertDialog(
             title: Text(tr('Créer une délégation')),
             content: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                TextField(controller: code, textCapitalization: TextCapitalization.characters,
-                  decoration: InputDecoration(labelText: tr('Code unique'))),
-                TextField(controller: nom,
-                  decoration: InputDecoration(labelText: tr('Nom de la délégation'))),
+                TextField(
+                    controller: code,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: InputDecoration(labelText: tr('Code unique'))),
+                TextField(
+                    controller: nom,
+                    decoration:
+                        InputDecoration(labelText: tr('Nom de la délégation'))),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   value: niveau,
                   decoration: InputDecoration(labelText: tr('Niveau')),
                   items: [
-                    DropdownMenuItem(value: 'national', child: Text(tr('National'))),
-                    DropdownMenuItem(value: 'regional', child: Text(tr('Régional'))),
+                    DropdownMenuItem(
+                        value: 'national', child: Text(tr('National'))),
+                    DropdownMenuItem(
+                        value: 'regional', child: Text(tr('Régional'))),
                     DropdownMenuItem(value: 'local', child: Text(tr('Local'))),
                   ],
-                  onChanged: (v) => rafraichir(() { niveau = v ?? 'national'; parentId = null; }),
+                  onChanged: (v) => rafraichir(() {
+                    niveau = v ?? 'national';
+                    parentId = null;
+                  }),
                 ),
                 if (niveau != 'national') ...[
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     value: parentId,
-                    decoration: InputDecoration(labelText: tr('Délégation parente')),
-                    items: parents.map((d) => DropdownMenuItem(
-                      value: d['id'].toString(),
-                      child: Text(d['nom']?.toString() ?? ''),
-                    )).toList(),
+                    decoration:
+                        InputDecoration(labelText: tr('Délégation parente')),
+                    items: parents
+                        .map((d) => DropdownMenuItem(
+                              value: d['id'].toString(),
+                              child: Text(d['nom']?.toString() ?? ''),
+                            ))
+                        .toList(),
                     onChanged: (v) => rafraichir(() => parentId = v),
                   ),
                 ],
               ]),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(dialogContext, false),
-                child: Text(tr('Annuler'))),
-              FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
-                child: Text(tr('Enregistrer'))),
+              TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: Text(tr('Annuler'))),
+              FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  child: Text(tr('Enregistrer'))),
             ],
           );
         },
@@ -558,8 +641,10 @@ class _PageCompetitionsState extends State<PageCompetitions> {
     if (ok == true && mounted) {
       try {
         await api.creerDelegation(
-          code: code.text.trim(), nom: nom.text.trim(),
-          niveau: niveau, parentId: parentId,
+          code: code.text.trim(),
+          nom: nom.text.trim(),
+          niveau: niveau,
+          parentId: parentId,
         );
         _message(tr('Délégation créée.'));
         await _charger();
@@ -571,9 +656,11 @@ class _PageCompetitionsState extends State<PageCompetitions> {
     nom.dispose();
   }
 
-  Future<void> _affecterMembreDelegation(Map<String, dynamic> delegation) async {
+  Future<void> _affecterMembreDelegation(
+      Map<String, dynamic> delegation) async {
     try {
-      final membres = await api.fetchAdminMembres(inclureSansEtablissement: true);
+      final membres =
+          await api.fetchAdminMembres(inclureSansEtablissement: true);
       if (!mounted) return;
       if (membres.isEmpty) {
         _message(tr('Aucun membre disponible.'));
@@ -593,11 +680,14 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                 value: membreId,
                 isExpanded: true,
                 decoration: InputDecoration(labelText: tr('Membre')),
-                items: membres.map((m) => DropdownMenuItem(
-                  value: m['id'].toString(),
-                  child: Text('${m['nom_complet'] ?? ''} · ${m['matricule'] ?? ''}',
-                    overflow: TextOverflow.ellipsis),
-                )).toList(),
+                items: membres
+                    .map((m) => DropdownMenuItem(
+                          value: m['id'].toString(),
+                          child: Text(
+                              '${m['nom_complet'] ?? ''} · ${m['matricule'] ?? ''}',
+                              overflow: TextOverflow.ellipsis),
+                        ))
+                    .toList(),
                 onChanged: (v) => rafraichir(() => membreId = v),
               ),
               CheckboxListTile(
@@ -609,21 +699,27 @@ class _PageCompetitionsState extends State<PageCompetitions> {
               ),
             ]),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(dialogContext, false),
-                child: Text(tr('Annuler'))),
-              FilledButton(onPressed: membreId == null ? null : () => Navigator.pop(dialogContext, true),
-                child: Text(tr('Confirmer'))),
+              TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: Text(tr('Annuler'))),
+              FilledButton(
+                  onPressed: membreId == null
+                      ? null
+                      : () => Navigator.pop(dialogContext, true),
+                  child: Text(tr('Confirmer'))),
             ],
           ),
         ),
       );
       if (ok == true && membreId != null) {
         await api.affecterMembreDelegation(
-          delegationId: delegation['id'].toString(), membreId: membreId!,
+          delegationId: delegation['id'].toString(),
+          membreId: membreId!,
         );
         if (responsable) {
           await api.nommerResponsableDelegation(
-            delegationId: delegation['id'].toString(), membreId: membreId!,
+            delegationId: delegation['id'].toString(),
+            membreId: membreId!,
           );
         }
         _message(tr('Affectation enregistrée.'));
@@ -688,7 +784,9 @@ class _PageCompetitionsState extends State<PageCompetitions> {
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextField(controller: nom, decoration: InputDecoration(labelText: tr('Nom'))),
+                TextField(
+                    controller: nom,
+                    decoration: InputDecoration(labelText: tr('Nom'))),
                 champDate(
                   controleur: debut,
                   libelle: tr('Date de début'),
@@ -701,24 +799,29 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                 ),
                 if (erreurOrdre != null) ...[
                   const SizedBox(height: 8),
-                  Text(erreurOrdre!, style: const TextStyle(color: Color(0xFFB3261E))),
+                  Text(erreurOrdre!,
+                      style: const TextStyle(color: Color(0xFFB3261E))),
                 ],
               ],
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(dialogContext, false),
-                child: Text(tr('Annuler'))),
+              TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: Text(tr('Annuler'))),
               FilledButton(
-                onPressed: () {
-                  if (dateDebut != null && dateFin != null && dateFin!.isBefore(dateDebut!)) {
-                    actualiser(() {
-                      erreurOrdre = tr('La date de fin doit être après la date de début.');
-                    });
-                    return;
-                  }
-                  Navigator.pop(dialogContext, true);
-                },
-                child: Text(tr('Créer'))),
+                  onPressed: () {
+                    if (dateDebut != null &&
+                        dateFin != null &&
+                        dateFin!.isBefore(dateDebut!)) {
+                      actualiser(() {
+                        erreurOrdre = tr(
+                            'La date de fin doit être après la date de début.');
+                      });
+                      return;
+                    }
+                    Navigator.pop(dialogContext, true);
+                  },
+                  child: Text(tr('Créer'))),
             ],
           );
         },
@@ -727,15 +830,21 @@ class _PageCompetitionsState extends State<PageCompetitions> {
     if (ok == true && mounted) {
       try {
         await api.creerCompetitionSaison(
-          nom: nom.text.trim(), dateDebut: debut.text.trim(), dateFin: fin.text.trim(),
+          nom: nom.text.trim(),
+          dateDebut: debut.text.trim(),
+          dateFin: fin.text.trim(),
         );
         _message(tr('Saison créée.'));
         await _charger();
       } catch (e) {
-        _message(e is ApiException ? e.message : tr('Création impossible pour le moment.'));
+        _message(e is ApiException
+            ? e.message
+            : tr('Création impossible pour le moment.'));
       }
     }
-    nom.dispose(); debut.dispose(); fin.dispose();
+    nom.dispose();
+    debut.dispose();
+    fin.dispose();
   }
 
   Future<void> _consulterQualifications() async {
@@ -750,15 +859,24 @@ class _PageCompetitionsState extends State<PageCompetitions> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, actualiser) {
           Future<void> charger() async {
-            actualiser(() { chargement = true; erreur = null; });
+            actualiser(() {
+              chargement = true;
+              erreur = null;
+            });
             try {
-              final rows = await api.fetchQualificationsCompetitionSaison(saisonId);
+              final rows =
+                  await api.fetchQualificationsCompetitionSaison(saisonId);
               if (!dialogContext.mounted) return;
-              actualiser(() { decisions = rows; chargement = false; });
+              actualiser(() {
+                decisions = rows;
+                chargement = false;
+              });
             } catch (e) {
               if (!dialogContext.mounted) return;
               actualiser(() {
-                erreur = e is ApiException ? e.message : tr('Impossible de charger les décisions.');
+                erreur = e is ApiException
+                    ? e.message
+                    : tr('Impossible de charger les décisions.');
                 chargement = false;
               });
             }
@@ -779,10 +897,12 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                     value: saisonId,
                     isExpanded: true,
                     decoration: InputDecoration(labelText: tr('Saison')),
-                    items: _saisons.map((s) => DropdownMenuItem(
-                      value: s['id'].toString(),
-                      child: Text(s['nom']?.toString() ?? ''),
-                    )).toList(),
+                    items: _saisons
+                        .map((s) => DropdownMenuItem(
+                              value: s['id'].toString(),
+                              child: Text(s['nom']?.toString() ?? ''),
+                            ))
+                        .toList(),
                     onChanged: (v) {
                       if (v == null) return;
                       saisonId = v;
@@ -794,16 +914,19 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                     },
                   ),
                   const SizedBox(height: 12),
-                  if (chargement) const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: CircularProgressIndicator(),
-                  ),
+                  if (chargement)
+                    const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: CircularProgressIndicator(),
+                    ),
                   if (!chargement && erreur != null)
-                    Text(erreur!, style: const TextStyle(color: Color(0xFFB3261E))),
+                    Text(erreur!,
+                        style: const TextStyle(color: Color(0xFFB3261E))),
                   if (!chargement && erreur == null && decisions.isEmpty)
                     Padding(
                       padding: const EdgeInsets.all(20),
-                      child: Text(tr('Aucune décision enregistrée pour cette saison.')),
+                      child: Text(
+                          tr('Aucune décision enregistrée pour cette saison.')),
                     ),
                   if (!chargement && decisions.isNotEmpty)
                     Flexible(
@@ -814,10 +937,15 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                         itemBuilder: (_, index) {
                           final d = decisions[index];
                           final discipline = d['discipline'] == 'quiz_biblique'
-                              ? tr('Quiz biblique') : tr('Football');
+                              ? tr('Quiz biblique')
+                              : tr('Football');
                           final candidat = d['cible_type'] == 'membre'
-                              ? d['membre']?.toString() ?? d['membre_id']?.toString() ?? ''
-                              : d['equipe']?.toString() ?? d['equipe_id']?.toString() ?? '';
+                              ? d['membre']?.toString() ??
+                                  d['membre_id']?.toString() ??
+                                  ''
+                              : d['equipe']?.toString() ??
+                                  d['equipe_id']?.toString() ??
+                                  '';
                           final decision = switch (d['decision']) {
                             'qualifie' => tr('Qualifié'),
                             'non_qualifie' => tr('Non qualifié'),
@@ -872,52 +1000,92 @@ class _PageCompetitionsState extends State<PageCompetitions> {
       void Function(void Function()) actualiser,
     ) async {
       final versionRequete = ++requeteCandidats;
-      actualiser(() { chargement = true; candidatsCharges = false; erreur = null; candidats = []; candidatId = null; });
+      actualiser(() {
+        chargement = true;
+        candidatsCharges = false;
+        erreur = null;
+        candidats = [];
+        candidatId = null;
+      });
       try {
-        final competition = competitions.firstWhere((c) => c['id'].toString() == id);
+        final competition =
+            competitions.firstWhere((c) => c['id'].toString() == id);
         if (competition['discipline'] == 'quiz_biblique') {
           cibleType = 'membre';
           final tentatives = await api.fetchTentativesQuizAdministration(id);
           final uniques = <String, Map<String, dynamic>>{};
           for (final t in tentatives) {
             final membreId = t['membre_id']?.toString() ?? '';
-            if (membreId.isEmpty || !['soumise', 'expiree'].contains(t['statut']) || t['score'] == null) continue;
-            uniques.putIfAbsent(membreId, () => {'id': membreId, 'nom': t['nom_complet']?.toString() ?? membreId});
+            if (membreId.isEmpty ||
+                !['soumise', 'expiree'].contains(t['statut']) ||
+                t['score'] == null) continue;
+            uniques.putIfAbsent(
+                membreId,
+                () => {
+                      'id': membreId,
+                      'nom': t['nom_complet']?.toString() ?? membreId
+                    });
           }
-          candidats = uniques.values.toList()..sort((a, b) => a['nom'].toString().compareTo(b['nom'].toString()));
+          candidats = uniques.values.toList()
+            ..sort(
+                (a, b) => a['nom'].toString().compareTo(b['nom'].toString()));
         } else if (competition['discipline'] == 'football') {
           cibleType = 'equipe';
           // Le classement ne contient que les équipes de la compétition ;
           // seules celles ayant joué au moins une rencontre validée sont candidates.
           final classement = await api.fetchClassementFootball(id);
           candidats = classement
-              .where((e) => (e['joues'] as num?)?.toInt() != null && (e['joues'] as num).toInt() > 0)
+              .where((e) =>
+                  (e['joues'] as num?)?.toInt() != null &&
+                  (e['joues'] as num).toInt() > 0)
               .map((e) => {
                     'id': e['equipe_id'].toString(),
                     'nom': e['nom']?.toString() ?? e['equipe_id'].toString(),
                   })
               .toList();
         }
-        if (!dialogContext.mounted || versionRequete != requeteCandidats) return;
-        actualiser(() { candidatId = candidats.isEmpty ? null : candidats.first['id'].toString(); chargement = false; candidatsCharges = true; });
+        if (!dialogContext.mounted || versionRequete != requeteCandidats)
+          return;
+        actualiser(() {
+          candidatId =
+              candidats.isEmpty ? null : candidats.first['id'].toString();
+          chargement = false;
+          candidatsCharges = true;
+        });
       } catch (e) {
-        if (!dialogContext.mounted || versionRequete != requeteCandidats) return;
-        actualiser(() { erreur = e is ApiException ? e.message : tr('Impossible de charger les candidats.'); chargement = false; candidatsCharges = true; });
+        if (!dialogContext.mounted || versionRequete != requeteCandidats)
+          return;
+        actualiser(() {
+          erreur = e is ApiException
+              ? e.message
+              : tr('Impossible de charger les candidats.');
+          chargement = false;
+          candidatsCharges = true;
+        });
       }
     }
 
     try {
       competitions = (await api.fetchCompetitions(saisonId: saisonId))
-        .where((c) => c['statut'] == 'terminee' && c['statut_homologation'] == 'homologuee' && c['compte_classement_national'] == true &&
-          ['quiz_biblique', 'football'].contains(c['discipline'])).toList();
-      if (competitions.isNotEmpty) competitionId = competitions.first['id'].toString();
+          .where((c) =>
+              c['statut'] == 'terminee' &&
+              c['statut_homologation'] == 'homologuee' &&
+              c['compte_classement_national'] == true &&
+              ['quiz_biblique', 'football'].contains(c['discipline']))
+          .toList();
+      if (competitions.isNotEmpty)
+        competitionId = competitions.first['id'].toString();
       chargement = false;
       await showDialog<void>(
         context: context,
         builder: (dialogContext) => StatefulBuilder(
           builder: (dialogContext, actualiser) {
-            if (competitionId != null && !candidatsCharges && !chargement && erreur == null) {
-              Future.microtask(() => chargerCandidats(competitionId!, dialogContext, actualiser));
+            if (competitionId != null &&
+                !candidatsCharges &&
+                !chargement &&
+                erreur == null) {
+              Future.microtask(() =>
+                  chargerCandidats(competitionId!, dialogContext, actualiser));
             }
             return AlertDialog(
               title: Text(tr('Enregistrer une décision de qualification')),
@@ -928,95 +1096,211 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       DropdownButtonFormField<String>(
-                        value: saisonId, isExpanded: true,
+                        value: saisonId,
+                        isExpanded: true,
                         decoration: InputDecoration(labelText: tr('Saison')),
-                        items: _saisons.map((s) => DropdownMenuItem(value: s['id'].toString(), child: Text(s['nom']?.toString() ?? ''))).toList(),
-                        onChanged: enregistrement ? null : (v) async {
-                          if (v == null) return;
-                          requeteCandidats++;
-                          actualiser(() { saisonId = v; competitionId = null; competitions = []; candidats = []; candidatId = null; chargement = true; candidatsCharges = false; erreur = null; });
-                          try {
-                            final rows = await api.fetchCompetitions(saisonId: v);
-                            actualiser(() {
-                              competitions = rows.where((c) => c['statut'] == 'terminee' && c['statut_homologation'] == 'homologuee' && c['compte_classement_national'] == true &&
-                                ['quiz_biblique', 'football'].contains(c['discipline'])).toList();
-                              competitionId = competitions.isEmpty ? null : competitions.first['id'].toString();
-                              candidatsCharges = false;
-                              chargement = false;
-                            });
-                            if (competitionId != null) await chargerCandidats(competitionId!, dialogContext, actualiser);
-                          } catch (e) {
-                            actualiser(() { erreur = e is ApiException ? e.message : tr('Impossible de charger les compétitions.'); chargement = false; });
-                          }
-                        },
+                        items: _saisons
+                            .map((s) => DropdownMenuItem(
+                                value: s['id'].toString(),
+                                child: Text(s['nom']?.toString() ?? '')))
+                            .toList(),
+                        onChanged: enregistrement
+                            ? null
+                            : (v) async {
+                                if (v == null) return;
+                                requeteCandidats++;
+                                actualiser(() {
+                                  saisonId = v;
+                                  competitionId = null;
+                                  competitions = [];
+                                  candidats = [];
+                                  candidatId = null;
+                                  chargement = true;
+                                  candidatsCharges = false;
+                                  erreur = null;
+                                });
+                                try {
+                                  final rows =
+                                      await api.fetchCompetitions(saisonId: v);
+                                  actualiser(() {
+                                    competitions = rows
+                                        .where((c) =>
+                                            c['statut'] == 'terminee' &&
+                                            c['statut_homologation'] ==
+                                                'homologuee' &&
+                                            c['compte_classement_national'] ==
+                                                true &&
+                                            ['quiz_biblique', 'football']
+                                                .contains(c['discipline']))
+                                        .toList();
+                                    competitionId = competitions.isEmpty
+                                        ? null
+                                        : competitions.first['id'].toString();
+                                    candidatsCharges = false;
+                                    chargement = false;
+                                  });
+                                  if (competitionId != null)
+                                    await chargerCandidats(competitionId!,
+                                        dialogContext, actualiser);
+                                } catch (e) {
+                                  actualiser(() {
+                                    erreur = e is ApiException
+                                        ? e.message
+                                        : tr(
+                                            'Impossible de charger les compétitions.');
+                                    chargement = false;
+                                  });
+                                }
+                              },
                       ),
                       const SizedBox(height: 12),
-                      if (competitions.isEmpty && !chargement) Text(tr('Aucune compétition terminée et homologuée pour cette saison.')),
+                      if (competitions.isEmpty && !chargement)
+                        Text(tr(
+                            'Aucune compétition terminée et homologuée pour cette saison.')),
                       if (competitions.isNotEmpty)
                         DropdownButtonFormField<String>(
-                          value: competitionId, isExpanded: true,
-                          decoration: InputDecoration(labelText: tr('Compétition source')),
-                          items: competitions.map((c) => DropdownMenuItem(
-                            value: c['id'].toString(),
-                            child: Text('${c['titre'] ?? ''} · ${c['discipline'] == 'football' ? tr('Football') : tr('Quiz biblique')}', overflow: TextOverflow.ellipsis),
-                          )).toList(),
-                          onChanged: enregistrement ? null : (v) {
-                            if (v == null) return;
-                            actualiser(() { competitionId = v; candidats = []; candidatId = null; chargement = true; candidatsCharges = false; erreur = null; });
-                            chargerCandidats(v, dialogContext, actualiser);
-                          },
+                          value: competitionId,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                              labelText: tr('Compétition source')),
+                          items: competitions
+                              .map((c) => DropdownMenuItem(
+                                    value: c['id'].toString(),
+                                    child: Text(
+                                        '${c['titre'] ?? ''} · ${c['discipline'] == 'football' ? tr('Football') : tr('Quiz biblique')}',
+                                        overflow: TextOverflow.ellipsis),
+                                  ))
+                              .toList(),
+                          onChanged: enregistrement
+                              ? null
+                              : (v) {
+                                  if (v == null) return;
+                                  actualiser(() {
+                                    competitionId = v;
+                                    candidats = [];
+                                    candidatId = null;
+                                    chargement = true;
+                                    candidatsCharges = false;
+                                    erreur = null;
+                                  });
+                                  chargerCandidats(
+                                      v, dialogContext, actualiser);
+                                },
                         ),
-                      if (chargement) const Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()),
-                      if (erreur != null) Text(erreur!, style: const TextStyle(color: Color(0xFFB3261E))),
+                      if (chargement)
+                        const Padding(
+                            padding: EdgeInsets.all(16),
+                            child: CircularProgressIndicator()),
+                      if (erreur != null)
+                        Text(erreur!,
+                            style: const TextStyle(color: Color(0xFFB3261E))),
                       if (!chargement && candidats.isNotEmpty)
                         DropdownButtonFormField<String>(
-                          value: candidatId, isExpanded: true,
-                          decoration: InputDecoration(labelText: cibleType == 'membre' ? tr('Participant') : tr('Équipe')),
-                          items: candidats.map((c) => DropdownMenuItem(value: c['id'].toString(), child: Text(c['nom'].toString(), overflow: TextOverflow.ellipsis))).toList(),
-                          onChanged: enregistrement ? null : (v) => actualiser(() => candidatId = v),
+                          value: candidatId,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                              labelText: cibleType == 'membre'
+                                  ? tr('Participant')
+                                  : tr('Équipe')),
+                          items: candidats
+                              .map((c) => DropdownMenuItem(
+                                  value: c['id'].toString(),
+                                  child: Text(c['nom'].toString(),
+                                      overflow: TextOverflow.ellipsis)))
+                              .toList(),
+                          onChanged: enregistrement
+                              ? null
+                              : (v) => actualiser(() => candidatId = v),
                         ),
-                      if (!chargement && competitionId != null && candidats.isEmpty && erreur == null)
-                        Text(tr('Aucun candidat éligible trouvé pour cette compétition.')),
+                      if (!chargement &&
+                          competitionId != null &&
+                          candidats.isEmpty &&
+                          erreur == null)
+                        Text(tr(
+                            'Aucun candidat éligible trouvé pour cette compétition.')),
                       const SizedBox(height: 12),
                       DropdownButtonFormField<String>(
-                        value: decision, decoration: InputDecoration(labelText: tr('Décision')),
+                        value: decision,
+                        decoration: InputDecoration(labelText: tr('Décision')),
                         items: [
-                          DropdownMenuItem(value: 'qualifie', child: Text(tr('Qualifié'))),
-                          DropdownMenuItem(value: 'non_qualifie', child: Text(tr('Non qualifié'))),
-                          DropdownMenuItem(value: 'reserve', child: Text(tr('Réserve'))),
+                          DropdownMenuItem(
+                              value: 'qualifie', child: Text(tr('Qualifié'))),
+                          DropdownMenuItem(
+                              value: 'non_qualifie',
+                              child: Text(tr('Non qualifié'))),
+                          DropdownMenuItem(
+                              value: 'reserve', child: Text(tr('Réserve'))),
                         ],
-                        onChanged: enregistrement ? null : (v) { if (v != null) actualiser(() => decision = v); },
+                        onChanged: enregistrement
+                            ? null
+                            : (v) {
+                                if (v != null) actualiser(() => decision = v);
+                              },
                       ),
                       const SizedBox(height: 12),
-                      TextField(controller: motif, minLines: 3, maxLines: 5, enabled: !enregistrement,
-                        onChanged: (_) => actualiser(() {}),
-                        decoration: InputDecoration(labelText: tr('Motif obligatoire'), hintText: tr('Précisez la justification de la décision.'), border: const OutlineInputBorder())),
+                      TextField(
+                          controller: motif,
+                          minLines: 3,
+                          maxLines: 5,
+                          enabled: !enregistrement,
+                          onChanged: (_) => actualiser(() {}),
+                          decoration: InputDecoration(
+                              labelText: tr('Motif obligatoire'),
+                              hintText: tr(
+                                  'Précisez la justification de la décision.'),
+                              border: const OutlineInputBorder())),
                       const SizedBox(height: 8),
-                      Text(tr('La décision est manuelle et historisée. Aucun quota ni classement automatique n’est appliqué.'), style: Theme.of(dialogContext).textTheme.bodySmall),
+                      Text(
+                          tr('La décision est manuelle et historisée. Aucun quota ni classement automatique n’est appliqué.'),
+                          style: Theme.of(dialogContext).textTheme.bodySmall),
                     ],
                   ),
                 ),
               ),
               actions: [
-                TextButton(onPressed: enregistrement ? null : () => Navigator.pop(dialogContext), child: Text(tr('Annuler'))),
+                TextButton(
+                    onPressed: enregistrement
+                        ? null
+                        : () => Navigator.pop(dialogContext),
+                    child: Text(tr('Annuler'))),
                 FilledButton(
-                  onPressed: enregistrement || chargement || competitionId == null || candidatId == null || motif.text.trim().length < 5 ? null : () async {
-                    actualiser(() => enregistrement = true);
-                    try {
-                      await api.enregistrerQualificationCompetitionSaison(
-                        saisonId: saisonId, competitionId: competitionId!, cibleType: cibleType,
-                        membreId: cibleType == 'membre' ? candidatId : null,
-                        equipeId: cibleType == 'equipe' ? candidatId : null,
-                        decision: decision, motif: motif.text.trim(),
-                      );
-                      if (dialogContext.mounted) Navigator.pop(dialogContext);
-                      _message(tr('Décision de qualification enregistrée.'));
-                    } catch (e) {
-                      actualiser(() => enregistrement = false);
-                      _message(e is ApiException ? e.message : tr('Enregistrement impossible.'));
-                    }
-                  },
-                  child: enregistrement ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(tr('Enregistrer')),
+                  onPressed: enregistrement ||
+                          chargement ||
+                          competitionId == null ||
+                          candidatId == null ||
+                          motif.text.trim().length < 5
+                      ? null
+                      : () async {
+                          actualiser(() => enregistrement = true);
+                          try {
+                            await api.enregistrerQualificationCompetitionSaison(
+                              saisonId: saisonId,
+                              competitionId: competitionId!,
+                              cibleType: cibleType,
+                              membreId:
+                                  cibleType == 'membre' ? candidatId : null,
+                              equipeId:
+                                  cibleType == 'equipe' ? candidatId : null,
+                              decision: decision,
+                              motif: motif.text.trim(),
+                            );
+                            if (dialogContext.mounted)
+                              Navigator.pop(dialogContext);
+                            _message(
+                                tr('Décision de qualification enregistrée.'));
+                          } catch (e) {
+                            actualiser(() => enregistrement = false);
+                            _message(e is ApiException
+                                ? e.message
+                                : tr('Enregistrement impossible.'));
+                          }
+                        },
+                  child: enregistrement
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2))
+                      : Text(tr('Enregistrer')),
                 ),
               ],
             );
@@ -1024,13 +1308,13 @@ class _PageCompetitionsState extends State<PageCompetitions> {
         ),
       );
     } catch (e) {
-      _message(e is ApiException ? e.message : tr('Chargement des compétitions impossible.'));
+      _message(e is ApiException
+          ? e.message
+          : tr('Chargement des compétitions impossible.'));
     } finally {
       motif.dispose();
     }
   }
-
-
 
   Future<void> _changerPhaseSaison() async {
     if (api.role != 'admin_general' || _saisons.isEmpty) return;
@@ -1047,13 +1331,16 @@ class _PageCompetitionsState extends State<PageCompetitions> {
               DropdownButtonFormField<String>(
                 value: saisonId,
                 decoration: InputDecoration(labelText: tr('Saison')),
-                items: _saisons.map((s) => DropdownMenuItem(
-                  value: s['id'].toString(),
-                  child: Text(s['nom']?.toString() ?? ''),
-                )).toList(),
+                items: _saisons
+                    .map((s) => DropdownMenuItem(
+                          value: s['id'].toString(),
+                          child: Text(s['nom']?.toString() ?? ''),
+                        ))
+                    .toList(),
                 onChanged: (v) {
                   if (v == null) return;
-                  final saison = _saisons.firstWhere((s) => s['id'].toString() == v);
+                  final saison =
+                      _saisons.firstWhere((s) => s['id'].toString() == v);
                   actualiser(() {
                     saisonId = v;
                     phase = saison['phase']?.toString() ?? 'preparation';
@@ -1065,12 +1352,21 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                 value: phase,
                 decoration: InputDecoration(labelText: tr('Phase annuelle')),
                 items: [
-                  DropdownMenuItem(value: 'preparation', child: Text(tr('Préparation'))),
-                  DropdownMenuItem(value: 'competitions_delegations', child: Text(tr('Compétitions des délégations'))),
-                  DropdownMenuItem(value: 'qualifications_nationales', child: Text(tr('Qualifications nationales'))),
-                  DropdownMenuItem(value: 'finales_camp_national', child: Text(tr('Finales du Camp National'))),
+                  DropdownMenuItem(
+                      value: 'preparation', child: Text(tr('Préparation'))),
+                  DropdownMenuItem(
+                      value: 'competitions_delegations',
+                      child: Text(tr('Compétitions des délégations'))),
+                  DropdownMenuItem(
+                      value: 'qualifications_nationales',
+                      child: Text(tr('Qualifications nationales'))),
+                  DropdownMenuItem(
+                      value: 'finales_camp_national',
+                      child: Text(tr('Finales du Camp National'))),
                 ],
-                onChanged: (v) { if (v != null) actualiser(() => phase = v); },
+                onChanged: (v) {
+                  if (v != null) actualiser(() => phase = v);
+                },
               ),
               const SizedBox(height: 8),
               Text(
@@ -1080,8 +1376,12 @@ class _PageCompetitionsState extends State<PageCompetitions> {
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Annuler'))),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Enregistrer'))),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(tr('Annuler'))),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(tr('Enregistrer'))),
           ],
         ),
       ),
@@ -1101,7 +1401,8 @@ class _PageCompetitionsState extends State<PageCompetitions> {
 
   Future<void> _archiverSaison() async {
     if (api.role != 'admin_general' || _saisons.isEmpty) return;
-    final candidates = _saisons.where((s) => s['statut'] != 'archivee').toList();
+    final candidates =
+        _saisons.where((s) => s['statut'] != 'archivee').toList();
     if (candidates.isEmpty) {
       _message(tr('Toutes les saisons sont déjà archivées.'));
       return;
@@ -1115,22 +1416,28 @@ class _PageCompetitionsState extends State<PageCompetitions> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(tr('L’archivage est possible uniquement si toutes les compétitions sont terminées ou annulées et si aucune homologation ne reste en attente. Les résultats homologués resteront consultables dans les archives.')),
+              Text(tr(
+                  'L’archivage est possible uniquement si toutes les compétitions sont terminées ou annulées et si aucune homologation ne reste en attente. Les résultats homologués resteront consultables dans les archives.')),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 value: saisonId,
                 decoration: InputDecoration(labelText: tr('Saison à archiver')),
-                items: candidates.map((s) => DropdownMenuItem(
-                  value: s['id'].toString(),
-                  child: Text(s['nom']?.toString() ?? ''),
-                )).toList(),
-                onChanged: (v) { if (v != null) actualiser(() => saisonId = v); },
+                items: candidates
+                    .map((s) => DropdownMenuItem(
+                          value: s['id'].toString(),
+                          child: Text(s['nom']?.toString() ?? ''),
+                        ))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) actualiser(() => saisonId = v);
+                },
               ),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false),
-              child: Text(tr('Annuler'))),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(tr('Annuler'))),
             FilledButton.icon(
               onPressed: () => Navigator.pop(ctx, true),
               icon: const Icon(Icons.archive_outlined),
@@ -1144,16 +1451,20 @@ class _PageCompetitionsState extends State<PageCompetitions> {
     setState(() => _action = true);
     try {
       await api.changerStatutCompetitionSaison(saisonId, 'archivee');
-      _message(tr('Saison archivée. Ses résultats restent accessibles via le filtre des saisons.'));
+      _message(tr(
+          'Saison archivée. Ses résultats restent accessibles via le filtre des saisons.'));
       await _charger();
     } catch (e) {
-      _message(e is ApiException ? e.message : tr('Archivage impossible pour le moment.'));
+      _message(e is ApiException
+          ? e.message
+          : tr('Archivage impossible pour le moment.'));
     } finally {
       if (mounted) setState(() => _action = false);
     }
   }
 
   @override
+
   /// Onglet affiché : 0 Jouer, 1 Compétitions, 2 Classements.
   /// L'administration ne vit plus dans ces onglets : elle est
   /// dans la section Organiser, en bas de page, pour les
@@ -1166,6 +1477,11 @@ class _PageCompetitionsState extends State<PageCompetitions> {
       return Scaffold(
         backgroundColor: CouleursTheme.fond(context),
         appBar: AppBar(
+          automaticallyImplyLeading: false,
+          leadingWidth: 84,
+          leading: ModalRoute.of(context)?.canPop == true
+              ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+              : null,
           title: Text(tr('Jeux et Compétitions')),
           // Titre blanc du thème global sur fond blanc : illisible.
           // Style explicite, encre du thème, bleu nuit en clair.
@@ -1197,7 +1513,8 @@ class _PageCompetitionsState extends State<PageCompetitions> {
                     ),
                   ]),
                 )
-              else if (_organisateurVisible) ..._sectionOrganiser(),
+              else if (_organisateurVisible)
+                ..._sectionOrganiser(),
             ],
           ),
         ),
@@ -1248,8 +1565,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
               tr('Joue pour recevoir des suggestions.'),
               style: TextStyle(color: CouleursTheme.doux(context)),
             ),
-          for (final suggestion in _suggestions)
-            _carteSuggestion(suggestion),
+          for (final suggestion in _suggestions) _carteSuggestion(suggestion),
         ],
       ),
     );
@@ -1458,9 +1774,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
             shape: BoxShape.circle,
           ),
           child: Icon(
-            quiz == null
-                ? Icons.emoji_events_outlined
-                : Icons.quiz_outlined,
+            quiz == null ? Icons.emoji_events_outlined : Icons.quiz_outlined,
             color: PaletteNouvelle.bleuNuit,
           ),
         ),
@@ -1515,6 +1829,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
       _message(tr('Impossible d’ouvrir la compétition.'));
     }
   }
+
   Widget _titreSection(String titre) => Text(
         titre,
         style: TextStyle(
@@ -1711,8 +2026,7 @@ class _PageListeCompetitionsState extends State<PageListeCompetitions> {
       setState(() {
         _competitions = competitions;
         _matchs = matchs
-            .where((m) =>
-                m['statut'] == 'accepte' || m['statut'] == 'en_cours')
+            .where((m) => m['statut'] == 'accepte' || m['statut'] == 'en_cours')
             .toList();
         _chargement = false;
       });
@@ -1748,11 +2062,15 @@ class _PageListeCompetitionsState extends State<PageListeCompetitions> {
     return Scaffold(
       backgroundColor: CouleursTheme.fond(context),
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: ModalRoute.of(context)?.canPop == true
+            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+            : null,
         title: Text(tr('Compétitions')),
         // Titre blanc du thème global sur fond blanc : illisible.
         // Style explicite, encre du thème, bleu nuit en clair.
-        titleTextStyle:
-            Ux.title(size: 18, color: CouleursTheme.encre(context)),
+        titleTextStyle: Ux.title(size: 18, color: CouleursTheme.encre(context)),
         backgroundColor: CouleursTheme.fond(context),
         foregroundColor: CouleursTheme.encre(context),
         elevation: 0,
@@ -1910,9 +2228,7 @@ class _PageListeCompetitionsState extends State<PageListeCompetitions> {
               ]),
               const SizedBox(height: 8),
               Text(
-                discipline == 'football'
-                    ? tr('Football')
-                    : tr('Quiz biblique'),
+                discipline == 'football' ? tr('Football') : tr('Quiz biblique'),
                 style: TextStyle(color: CouleursTheme.doux(context)),
               ),
               const SizedBox(height: 4),

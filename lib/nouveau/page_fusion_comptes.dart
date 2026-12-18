@@ -12,6 +12,7 @@ import '../i18n.dart';
 import '../identifiant_connexion.dart';
 import '../indicatif_pays.dart';
 import 'palette.dart';
+import 'smart.dart' show RetourEcrit;
 
 /// Service de fusion, injecté en test. Le service réel
 /// passe par l'API, jetons du compte gardé enregistrés
@@ -304,6 +305,11 @@ class _PageFusionComptesState extends State<PageFusionComptes> {
     return Scaffold(
       backgroundColor: CouleursTheme.fond(context),
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: ModalRoute.of(context)?.canPop == true
+            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+            : null,
         backgroundColor: CouleursTheme.carte(context),
         foregroundColor: CouleursTheme.encre(context),
         title: Text(tr('Fusionner mes comptes')),

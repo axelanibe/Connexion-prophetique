@@ -204,7 +204,7 @@ void main() {
     expect(find.text('Établissement'), findsOneWidget);
     expect(find.text('Fonction'), findsOneWidget);
     expect(find.text('Date de naissance'), findsOneWidget);
-    expect(find.text('Axel Test'), findsOneWidget);
+    expect(find.text('Axel Test'), findsWidgets);
     expect(find.text('10/5/1990'), findsOneWidget);
     expect(find.text('Retour vers la carte'), findsNothing);
     await tester.drag(find.byType(ListView), const Offset(0, -500));
@@ -215,6 +215,8 @@ void main() {
     expect(find.text('Pays de résidence'), findsOneWidget);
     expect(find.text('Groupe sanguin'), findsOneWidget);
     expect(find.text('Non renseigné'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Enregistrer'), 200,
+        scrollable: find.byType(Scrollable).first);
     expect(find.text('Enregistrer'), findsOneWidget);
     expect(find.text('Ma carte'), findsOneWidget);
   });
@@ -326,7 +328,7 @@ void main() {
       },
     );
     expect(find.text('Carte numérique active'), findsNWidgets(2));
-    expect(find.text('Axel Test'), findsOneWidget);
+    expect(find.text('Axel Test'), findsWidgets);
     expect(find.text('CP-AA-2526'), findsOneWidget);
     await tester
         .ensureVisible(find.text('Payer la carte physique • 1 000 FCFA'));
@@ -339,7 +341,7 @@ void main() {
     final service = _FauxServiceProfil(paiementCartePhysiqueEnAttente: true);
     await _pomperCarte(tester, service);
     expect(find.text('Carte numérique active'), findsNWidgets(2));
-    expect(find.text('Axel Test'), findsOneWidget);
+    expect(find.text('Axel Test'), findsWidgets);
     await tester.ensureVisible(find.byKey(const ValueKey('blocCartePhysique')));
     await tester.pumpAndSettle();
     expect(find.text('Mes paiements'), findsOneWidget);
@@ -350,7 +352,7 @@ void main() {
       (tester) async {
     final service = _FauxServiceProfil(cartePhysiquePayee: true);
     await _pomperCarte(tester, service);
-    expect(find.text('Axel Test'), findsOneWidget);
+    expect(find.text('Axel Test'), findsWidgets);
     expect(find.text('CP-AA-2526'), findsOneWidget);
     expect(find.text('...'), findsOneWidget);
     expect(find.text('Membre depuis 2025'), findsNothing);
@@ -365,13 +367,13 @@ void main() {
     // six cellules, Groupe sanguin et Membre depuis.
     expect(find.byKey(const ValueKey('versoCarte')), findsOneWidget);
     expect(find.byKey(const ValueKey('rectoCarte')), findsNothing);
-    expect(find.text('Axel Test'), findsOneWidget);
+    expect(find.text('Axel Test'), findsWidgets);
     expect(find.text('CONTACT'), findsNothing);
     expect(find.text('GROUPE SANGUIN'), findsOneWidget);
     expect(find.text('MEMBRE DEPUIS'), findsOneWidget);
     await tester.tap(find.byType(CartePremium));
     await tester.pumpAndSettle();
-    expect(find.text('Axel Test'), findsOneWidget);
+    expect(find.text('Axel Test'), findsWidgets);
   });
 
   testWidgets('carte visible : établissement serveur gardé', (tester) async {

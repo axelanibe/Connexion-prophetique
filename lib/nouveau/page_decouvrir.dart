@@ -11,6 +11,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'modeles_connexion.dart';
 import 'palette.dart';
 import '../i18n.dart';
+import 'smart.dart' show RetourEcrit;
 
 class PageDecouvrir extends StatefulWidget {
   const PageDecouvrir({super.key, required this.service});
@@ -104,6 +105,11 @@ class _PageDecouvrirState extends State<PageDecouvrir> {
     return Scaffold(
       backgroundColor: CouleursTheme.fond(context),
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: ModalRoute.of(context)?.canPop == true
+            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+            : null,
         title: Text(tr('Découvrir'),
             style: TextStyle(
                 color: CouleursTheme.encre(context),
@@ -113,16 +119,31 @@ class _PageDecouvrirState extends State<PageDecouvrir> {
         elevation: 1,
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: EdgeInsets.fromLTRB(
+            MediaQuery.sizeOf(context).width > 1080
+                ? (MediaQuery.sizeOf(context).width - 1080) / 2 + 16
+                : 16,
+            12,
+            MediaQuery.sizeOf(context).width > 1080
+                ? (MediaQuery.sizeOf(context).width - 1080) / 2 + 16
+                : 16,
+            24),
         children: [
           TextField(
             textInputAction: TextInputAction.search,
             onChanged: _rechercherEnDirect,
             decoration: InputDecoration(
               hintText: tr('Rechercher un membre…'),
-              helperText: tr('Dès 1 lettre, un prénom ou un mot du nom suffit.'),
+              helperText:
+                  tr('Dès 1 lettre, un prénom ou un mot du nom suffit.'),
               prefixIcon: Icon(LucideIcons.search),
-              border: OutlineInputBorder(),
+              border: OutlineInputBorder(
+                  borderSide: BorderSide(color: CouleursTheme.ligne(context))),
+              enabledBorder: OutlineInputBorder(
+                  borderSide: BorderSide(color: CouleursTheme.ligne(context))),
+              focusedBorder: const OutlineInputBorder(
+                  borderSide:
+                      BorderSide(color: PaletteNouvelle.bleu, width: 1.5)),
               filled: true,
               fillColor: CouleursTheme.carte(context),
             ),
@@ -179,15 +200,11 @@ class _PageDecouvrirState extends State<PageDecouvrir> {
                 margin: const EdgeInsets.only(bottom: 8),
                 child: ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: CouleursTheme.estSombre(context)
-                        ? PaletteNouvelle.or
-                        : PaletteNouvelle.bleuNuit,
+                    backgroundColor: PaletteNouvelle.bleuFonce,
                     child: Text(
                       _initiales(m.nomComplet),
                       style: TextStyle(
-                        color: CouleursTheme.estSombre(context)
-                            ? PaletteNouvelle.bleuNuit
-                            : Colors.white,
+                        color: Colors.white,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -208,17 +225,12 @@ class _PageDecouvrirState extends State<PageDecouvrir> {
                     style: FilledButton.styleFrom(
                       backgroundColor: m.suiviParMoi
                           ? CouleursTheme.pastille(context)
-                          : (CouleursTheme.estSombre(context)
-                              ? PaletteNouvelle.or
-                              : PaletteNouvelle.bleuNuit),
+                          : PaletteNouvelle.bleuFonce,
                       foregroundColor: m.suiviParMoi
                           ? CouleursTheme.encre(context)
-                          : (CouleursTheme.estSombre(context)
-                              ? PaletteNouvelle.bleuNuit
-                              : Colors.white),
+                          : Colors.white,
                       side: m.suiviParMoi
-                          ? BorderSide(
-                              color: CouleursTheme.ligne(context))
+                          ? BorderSide(color: CouleursTheme.ligne(context))
                           : null,
                     ),
                     child: Text(m.suiviParMoi ? tr('Suivi') : tr('Suivre')),

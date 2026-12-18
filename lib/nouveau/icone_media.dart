@@ -36,12 +36,11 @@ class _PeintreMediaChretien extends CustomPainter {
       Rect.fromLTWH(3 * e, 3 * e, 58 * e, 58 * e),
       Radius.circular(14 * e),
     );
-    canvas.drawRRect(
-        tuile, Paint()..color = const Color(0xFF1463CC));
+    canvas.drawRRect(tuile, Paint()..color = const Color(0xFF084FAE));
     canvas.drawRRect(
       tuile,
       Paint()
-        ..color = const Color(0xFF1877F2)
+        ..color = const Color(0xFF0B5ED7)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 3 * e,
     );
@@ -63,13 +62,12 @@ class _PeintreMediaChretien extends CustomPainter {
     // C or, ouverture à droite. Départ bas droite,
     // parcours bas, gauche, haut, arrivée haut droite.
     canvas.drawArc(
-      Rect.fromCircle(
-          center: Offset(44 * e, 32.5 * e), radius: 10.5 * e),
+      Rect.fromCircle(center: Offset(44 * e, 32.5 * e), radius: 10.5 * e),
       0.85,
       4.58,
       false,
       Paint()
-        ..color = const Color(0xFF1877F2)
+        ..color = const Color(0xFF0B5ED7)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 6 * e
         ..strokeCap = StrokeCap.round,
@@ -97,8 +95,7 @@ class IconeScanAccueil extends StatelessWidget {
         width: taille,
         height: taille,
         child: CustomPaint(
-          painter: _PeintreScanAccueil(
-              couleur ?? const Color(0xFF1463CC)),
+          painter: _PeintreScanAccueil(couleur ?? const Color(0xFF084FAE)),
         ),
       ),
     );
@@ -135,8 +132,7 @@ class _PeintreScanAccueil extends CustomPainter {
       );
     }
     // Ligne de lecture au centre.
-    canvas.drawLine(
-        Offset(6 * e, 12 * e), Offset(18 * e, 12 * e), trait);
+    canvas.drawLine(Offset(6 * e, 12 * e), Offset(18 * e, 12 * e), trait);
   }
 
   @override

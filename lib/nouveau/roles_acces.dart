@@ -56,6 +56,9 @@ const destinationsVisiteur = <DestinationNouvelle>{
   DestinationNouvelle.aPropos,
   DestinationNouvelle.aide,
   DestinationNouvelle.parametres,
+  DestinationNouvelle.nouveautes,
+  DestinationNouvelle.accessibilite,
+  DestinationNouvelle.horsLigne,
 };
 
 /// Destination ouvrable par ce rôle. Le scan d'accueil, lot D,
@@ -64,6 +67,14 @@ const destinationsVisiteur = <DestinationNouvelle>{
 bool destinationAutorisee(RoleCompte role, DestinationNouvelle destination) {
   if (destination == DestinationNouvelle.scanAccueil) {
     return role.estAccueil;
+  }
+  // Membre et admin séparés, refonte smart finale :
+  // l'espace admin et ses statistiques sont réservés au
+  // rôle structure. Un membre ne voit aucune porte admin,
+  // le serveur reste la seule autorité.
+  if (destination == DestinationNouvelle.espaceStructure ||
+      destination == DestinationNouvelle.statistiques) {
+    return role == RoleCompte.structure;
   }
   if (role.estVisiteur) return destinationsVisiteur.contains(destination);
   return true;
@@ -85,3 +96,14 @@ List<DestinationNouvelle> ongletsPourRole(RoleCompte role) => role.estVisiteur
         DestinationNouvelle.connexion,
         DestinationNouvelle.plus,
       ];
+
+/// Onglets de l'espace admin, séparé de l'espace membre.
+/// Tableau, Membres, Camps, Scan, Plus. Chaque entrée
+/// ouvre une page réelle existante, aucune porte morte.
+const ongletsAdmin = <DestinationNouvelle>[
+  DestinationNouvelle.espaceStructure,
+  DestinationNouvelle.structure,
+  DestinationNouvelle.camps,
+  DestinationNouvelle.scanAccueil,
+  DestinationNouvelle.plus,
+];

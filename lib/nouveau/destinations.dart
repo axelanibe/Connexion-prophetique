@@ -39,7 +39,12 @@ enum DestinationNouvelle {
   resultatsScolaires('Mes résultats scolaires'),
   // Lot D, 11 déc. 2026 : scan de carte hors ligne, rôle
   // accueil seulement, entrée dans Plus pour ce rôle.
-  scanAccueil('Scan accueil');
+  scanAccueil('Scan accueil'),
+  // Refonte smart finale, 17 déc. 2026.
+  nouveautes('Nouveautés'),
+  accessibilite('Accessibilité'),
+  horsLigne('Hors ligne'),
+  statistiques('Statistiques');
 
   const DestinationNouvelle(this.titre);
   final String titre;

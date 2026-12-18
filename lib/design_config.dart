@@ -40,10 +40,10 @@ const Map<String, int> designNavIndex = {
 // gardent leurs noms pour compatibilité. Leurs valeurs
 // générales sont encre, bleu, bleu foncé et surface.
 const Map<String, dynamic> designConfigDefaults = {
-  'bleuNuit': '#050505',
-  'or': '#1877F2',
-  'orFonce': '#1463CC',
-  'fond': '#F0F2F5',
+  'bleuNuit': '#14233C',
+  'or': '#0B5ED7',
+  'orFonce': '#084FAE',
+  'fond': '#F2F7FF',
   'titreVieSpirituelle': 'Ma vie spirituelle',
   'titreExplorer': 'Explorer',
   'titreDecouvrir': 'Découvrir',
@@ -105,9 +105,10 @@ Color _fondDepuisJson(Object? v, Color repli) => _couleurDepuisJson(
       v,
       repli,
       const {
-        '#FFFFFF': Color(0xFFF0F2F5),
-        '#F5F6FA': Color(0xFFF0F2F5),
-        '#F4F6F9': Color(0xFFF0F2F5),
+        '#FFFFFF': Color(0xFFF2F7FF),
+        '#F5F6FA': Color(0xFFF2F7FF),
+        '#F4F6F9': Color(0xFFF2F7FF),
+        '#F0F2F5': Color(0xFFF2F7FF),
       },
     );
 
@@ -126,10 +127,10 @@ class DesignConfig {
   });
 
   factory DesignConfig.defaults() => DesignConfig(
-        bleuNuit: const Color(0xFF050505),
-        or: const Color(0xFF1877F2),
-        orFonce: const Color(0xFF1463CC),
-        fond: const Color(0xFFF0F2F5),
+        bleuNuit: const Color(0xFF14233C),
+        or: const Color(0xFF0B5ED7),
+        orFonce: const Color(0xFF084FAE),
+        fond: const Color(0xFFF2F7FF),
         titreVieSpirituelle: 'Ma vie spirituelle',
         titreExplorer: 'Explorer',
         titreDecouvrir: 'Découvrir',
@@ -146,19 +147,20 @@ class DesignConfig {
         json['bleuNuit'],
         defauts.bleuNuit,
         const {
-          '#0B152B': Color(0xFF050505),
-          '#0B1F3A': Color(0xFF050505),
+          '#0B152B': Color(0xFF14233C),
+          '#0B1F3A': Color(0xFF14233C),
+          '#050505': Color(0xFF14233C),
         },
       ),
       or: _couleurDepuisJson(
         json['or'],
         defauts.or,
-        const {'#D4A72C': Color(0xFF1877F2)},
+        const {'#D4A72C': Color(0xFF0B5ED7), '#1877F2': Color(0xFF0B5ED7)},
       ),
       orFonce: _couleurDepuisJson(
         json['orFonce'],
         defauts.orFonce,
-        const {'#8A6A12': Color(0xFF1463CC)},
+        const {'#8A6A12': Color(0xFF084FAE), '#1463CC': Color(0xFF084FAE)},
       ),
       fond: _fondDepuisJson(json['fond'], defauts.fond),
       titreVieSpirituelle: _titreValide(json['titreVieSpirituelle'])

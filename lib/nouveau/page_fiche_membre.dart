@@ -16,6 +16,7 @@ import 'page_carte.dart';
 import 'palette.dart';
 import 'service_t14.dart';
 import '../i18n.dart';
+import 'smart.dart' show RetourEcrit;
 
 class PageFicheMembreAdmin extends StatefulWidget {
   const PageFicheMembreAdmin({
@@ -45,8 +46,7 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
 
   Future<void> _charger() async {
     await widget.service.chargerEtablissements();
-    final detail =
-        await widget.service.chargerDetailMembre(widget.membreId);
+    final detail = await widget.service.chargerDetailMembre(widget.membreId);
     if (mounted) {
       setState(() {
         _detail = detail;
@@ -97,7 +97,8 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
       context: context,
       builder: (c) => AlertDialog(
         title: Text(tr('Valider l’adhésion ?')),
-        content: Text(tr('Le certificat PDF sera créé et envoyé par e-mail au membre.')),
+        content: Text(
+            tr('Le certificat PDF sera créé et envoyé par e-mail au membre.')),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(c, false),
@@ -133,8 +134,7 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
       return;
     }
     setState(() => _occupe = true);
-    final fait =
-        await widget.service.suspendreAdhesion(widget.membreId, motif);
+    final fait = await widget.service.suspendreAdhesion(widget.membreId, motif);
     if (!mounted) return;
     setState(() => _occupe = false);
     if (fait) {
@@ -192,7 +192,8 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
       context: context,
       builder: (c) => AlertDialog(
         title: Text('Supprimer ${detail.nomComplet} ?'),
-        content: Text(tr('Suppression définitive du compte. Les paiements et les traces restent sous Compte supprimé, le matricule ne sera jamais réutilisé.'),
+        content: Text(
+          tr('Suppression définitive du compte. Les paiements et les traces restent sous Compte supprimé, le matricule ne sera jamais réutilisé.'),
         ),
         actions: [
           TextButton(
@@ -244,8 +245,14 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
     return Scaffold(
       backgroundColor: PaletteNouvelle.papier,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: ModalRoute.of(context)?.canPop == true
+            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+            : null,
         backgroundColor: Colors.white,
-        title: Text(tr('Fiche membre'),
+        title: Text(
+          tr('Fiche membre'),
           style: TextStyle(color: PaletteNouvelle.bleuNuit),
         ),
         iconTheme: const IconThemeData(color: PaletteNouvelle.bleuNuit),
@@ -288,8 +295,8 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
                         if (detail.etablissement.isNotEmpty)
                           detail.etablissement,
                       ].join(' · '),
-                      style:
-                          TextStyle(color: CouleursTheme.doux(context), fontSize: 14),
+                      style: TextStyle(
+                          color: CouleursTheme.doux(context), fontSize: 14),
                     ),
                     if (detail.validiteTexte.isNotEmpty) ...[
                       const SizedBox(height: 4),
@@ -300,8 +307,7 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
                       ),
                     ],
                     const SizedBox(height: 16),
-                    if (detail.telephone.isNotEmpty ||
-                        detail.email.isNotEmpty)
+                    if (detail.telephone.isNotEmpty || detail.email.isNotEmpty)
                       Card(
                         color: CouleursTheme.carte(context),
                         margin: const EdgeInsets.only(bottom: 16),
@@ -342,7 +348,8 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(tr('Adhésion'),
+                            Text(
+                              tr('Adhésion'),
                               style: TextStyle(fontWeight: FontWeight.w700),
                             ),
                             const SizedBox(height: 4),
@@ -354,21 +361,16 @@ class _PageFicheMembreAdminState extends State<PageFicheMembreAdmin> {
                               children: [
                                 if (!detail.adhesionValidee)
                                   FilledButton.icon(
-                                    onPressed: _occupe
-                                        ? null
-                                        : _validerAdhesion,
-                                    icon: const Icon(
-                                        Icons.verified_outlined),
-                                    label:
-                                        Text(tr('Valider l’adhésion')),
+                                    onPressed:
+                                        _occupe ? null : _validerAdhesion,
+                                    icon: const Icon(Icons.verified_outlined),
+                                    label: Text(tr('Valider l’adhésion')),
                                   ),
                                 if (detail.adhesionValidee)
                                   OutlinedButton.icon(
-                                    onPressed: _occupe
-                                        ? null
-                                        : _suspendreAdhesion,
-                                    icon:
-                                        const Icon(Icons.block_outlined),
+                                    onPressed:
+                                        _occupe ? null : _suspendreAdhesion,
+                                    icon: const Icon(Icons.block_outlined),
                                     label: Text(tr('Suspendre')),
                                   ),
                               ],
@@ -475,15 +477,13 @@ class _CorrigerMembreDialogState extends State<CorrigerMembreDialog> {
 
   List<DropdownMenuItem<String>> get _etablissementItems {
     final items = <DropdownMenuItem<String>>[
-      DropdownMenuItem(
-          value: '', child: Text(tr('Aucun établissement'))),
+      DropdownMenuItem(value: '', child: Text(tr('Aucun établissement'))),
     ];
     final etabs = widget.etablissements;
     if (_etablissementId.isNotEmpty &&
         !etabs.any((e) => e.id == _etablissementId)) {
       items.add(DropdownMenuItem(
-          value: _etablissementId,
-          child: Text(widget.etablissementInitial)));
+          value: _etablissementId, child: Text(widget.etablissementInitial)));
     }
     for (final e in etabs) {
       items.add(DropdownMenuItem(value: e.id, child: Text(e.nom)));
@@ -496,8 +496,7 @@ class _CorrigerMembreDialogState extends State<CorrigerMembreDialog> {
     final choisie = await showDatePicker(
       context: context,
       initialDate: _naissance ??
-          DateTime(
-              maintenant.year - 30, maintenant.month, maintenant.day),
+          DateTime(maintenant.year - 30, maintenant.month, maintenant.day),
       firstDate: DateTime(1900),
       lastDate: maintenant,
     );
@@ -516,8 +515,7 @@ class _CorrigerMembreDialogState extends State<CorrigerMembreDialog> {
     });
     final ok = await widget.onEnregistrer(
       nom: nom,
-      naissanceIso:
-          _naissance == null ? null : isoDepuisDate(_naissance!),
+      naissanceIso: _naissance == null ? null : isoDepuisDate(_naissance!),
       etablissementId: _etablissementId.isEmpty ? null : _etablissementId,
     );
     if (!mounted) return;
@@ -543,8 +541,7 @@ class _CorrigerMembreDialogState extends State<CorrigerMembreDialog> {
               key: const ValueKey('corriger-membre-nom'),
               controller: _nomCtrl,
               textCapitalization: TextCapitalization.characters,
-              decoration:
-                  InputDecoration(labelText: tr('Nom complet')),
+              decoration: InputDecoration(labelText: tr('Nom complet')),
             ),
             const SizedBox(height: 16),
             Row(
@@ -567,11 +564,9 @@ class _CorrigerMembreDialogState extends State<CorrigerMembreDialog> {
             DropdownButtonFormField<String>(
               value: _etablissementId,
               isExpanded: true,
-              decoration:
-                  InputDecoration(labelText: tr('Établissement')),
+              decoration: InputDecoration(labelText: tr('Établissement')),
               items: _etablissementItems,
-              onChanged: (v) =>
-                  setState(() => _etablissementId = v ?? ''),
+              onChanged: (v) => setState(() => _etablissementId = v ?? ''),
             ),
             if (_erreur != null) ...[
               const SizedBox(height: 8),
@@ -588,9 +583,8 @@ class _CorrigerMembreDialogState extends State<CorrigerMembreDialog> {
       ),
       actions: [
         TextButton(
-            onPressed: _enregistrement
-                ? null
-                : () => Navigator.pop(context, false),
+            onPressed:
+                _enregistrement ? null : () => Navigator.pop(context, false),
             child: Text(tr('Annuler'))),
         FilledButton(
             onPressed: _enregistrement ? null : _enregistrer,
@@ -625,8 +619,7 @@ class _SuspendreDialogState extends State<_SuspendreDialog> {
       content: TextField(
         controller: _motifCtrl,
         maxLength: 300,
-        decoration:
-            InputDecoration(labelText: tr('Motif (obligatoire)')),
+        decoration: InputDecoration(labelText: tr('Motif (obligatoire)')),
       ),
       actions: [
         TextButton(
@@ -651,6 +644,11 @@ class _PageCarteMembre extends StatelessWidget {
     return Scaffold(
       backgroundColor: PaletteNouvelle.papier,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: ModalRoute.of(context)?.canPop == true
+            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+            : null,
         backgroundColor: Colors.white,
         title: Text(
           'Carte de ${membre.name}',

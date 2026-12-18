@@ -367,11 +367,11 @@ void main() {
             body: StoriesStrip(client: clientAvec([]), peutPublier: true)),
       ));
       await tester.pumpAndSettle();
-      expect(find.text('Créer une story'), findsOneWidget);
+      expect(find.text('Publier'), findsOneWidget);
       expect(find.byIcon(LucideIcons.camera), findsOneWidget);
     });
 
-    testWidgets('carte Créer une story Facebook', (tester) async {
+    testWidgets('carte Publier smart', (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -380,7 +380,7 @@ void main() {
             body: StoriesStrip(client: clientAvec([]), peutPublier: true)),
       ));
       await tester.pumpAndSettle();
-      expect(find.text('Créer une story'), findsOneWidget);
+      expect(find.text('Publier'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

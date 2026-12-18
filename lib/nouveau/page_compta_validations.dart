@@ -123,8 +123,7 @@ class _PageComptaValidationsState extends State<PageComptaValidations>
     if (_erreur.isNotEmpty) {
       return ComptaErreur(texte: _erreur, onReessayer: _charger);
     }
-    final items =
-        _items.where((t) => t.statut == statutAttendu).toList();
+    final items = _items.where((t) => t.statut == statutAttendu).toList();
     if (items.isEmpty) {
       return ComptaVide(
         icone: LucideIcons.checkCheck,
@@ -150,8 +149,7 @@ class _PageComptaValidationsState extends State<PageComptaValidations>
                   const SizedBox(height: 2),
                   Text(
                     '${formaterMontant(t.montantMinor, t.devise)} · ${t.departement}',
-                    style:
-                        const TextStyle(fontSize: 13, color: Colors.black54),
+                    style: const TextStyle(fontSize: 13, color: Colors.black54),
                   ),
                   const SizedBox(height: 10),
                   Row(
@@ -190,7 +188,7 @@ class _PageComptaValidationsState extends State<PageComptaValidations>
           ),
           TabBar(
             controller: _onglets,
-            labelColor: const Color(0xFF1463CC),
+            labelColor: const Color(0xFF084FAE),
             tabs: [
               Tab(text: tr('En attente du comptable')),
               Tab(text: tr('En attente de l’administrateur général')),

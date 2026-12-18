@@ -10,6 +10,7 @@ import 'carte_publication.dart';
 import 'modeles_connexion.dart';
 import 'palette.dart';
 import '../i18n.dart';
+import 'smart.dart';
 
 class PageProfilConnexion extends StatefulWidget {
   const PageProfilConnexion({
@@ -168,23 +169,21 @@ class _PageProfilConnexionState extends State<PageProfilConnexion> {
   Widget build(BuildContext context) {
     final profil = _profil;
     return Scaffold(
-      backgroundColor: PaletteNouvelle.papier,
+      backgroundColor: CouleursTheme.fond(context),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: CouleursTheme.carte(context),
         elevation: 1,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: PaletteNouvelle.bleuNuit),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: const Text(
-          'Profil',
+        leadingWidth: 84,
+        leading: RetourEcrit(onRetour: () => Navigator.of(context).maybePop()),
+        title: Text(
+          tr('Profil public'),
           style: TextStyle(
-              color: PaletteNouvelle.bleuNuit, fontWeight: FontWeight.w800),
+              color: CouleursTheme.encre(context), fontWeight: FontWeight.w800),
         ),
       ),
       body: _chargement
           ? const Center(
-              child: CircularProgressIndicator(color: PaletteNouvelle.bleuNuit))
+              child: CircularProgressIndicator(color: PaletteNouvelle.bleu))
           : _erreur != null || profil == null
               ? Center(
                   child: Padding(
@@ -208,20 +207,10 @@ class _PageProfilConnexionState extends State<PageProfilConnexion> {
                           () => widget.service.chargerAbonnements(profil.id)),
                     ),
                     const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        _Onglet(
-                          libelle: 'Publications',
-                          actif: _onglet == 0,
-                          onTap: () => setState(() => _onglet = 0),
-                        ),
-                        const SizedBox(width: 8),
-                        _Onglet(
-                          libelle: tr('À propos'),
-                          actif: _onglet == 1,
-                          onTap: () => setState(() => _onglet = 1),
-                        ),
-                      ],
+                    PiluleOnglets(
+                      libelles: [tr('Publications'), tr('À propos')],
+                      actif: _onglet,
+                      onChoisir: (choix) => setState(() => _onglet = choix),
                     ),
                     const SizedBox(height: 12),
                     if (_onglet == 0) ...[
@@ -229,8 +218,8 @@ class _PageProfilConnexionState extends State<PageProfilConnexion> {
                         Padding(
                           padding: EdgeInsets.symmetric(vertical: 24),
                           child: Center(
-                              child:
-                                  Text(tr('Aucune publication pour le moment.'))),
+                              child: Text(
+                                  tr('Aucune publication pour le moment.'))),
                         ),
                       for (final p in _publications) ...[
                         CartePublicationConnexion(
@@ -279,8 +268,16 @@ class _EnteteProfil extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: PaletteNouvelle.bleuNuit,
-        borderRadius: BorderRadius.circular(16),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            PaletteNouvelle.bleuNuitProfond,
+            PaletteNouvelle.bleuProfond,
+            PaletteNouvelle.bleu,
+          ],
+        ),
+        borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
         children: [
@@ -295,8 +292,7 @@ class _EnteteProfil extends StatelessWidget {
           ),
           if (profil.fonction.isNotEmpty)
             Text(profil.fonction,
-                style:
-                    const TextStyle(color: PaletteNouvelle.or, fontSize: 14)),
+                style: const TextStyle(color: Color(0xFFBFD9FF), fontSize: 14)),
           if (profil.etablissementNom.isNotEmpty)
             Text(profil.etablissementNom,
                 style: const TextStyle(color: Colors.white70, fontSize: 13)),
@@ -331,7 +327,9 @@ class _EnteteProfil extends StatelessWidget {
               style: FilledButton.styleFrom(
                 backgroundColor:
                     profil.suiviParMoi ? Colors.white : PaletteNouvelle.or,
-                foregroundColor: profil.suiviParMoi ? PaletteNouvelle.bleuFonce : Colors.white,
+                foregroundColor: profil.suiviParMoi
+                    ? PaletteNouvelle.bleuFonce
+                    : Colors.white,
               ),
               onPressed: suiviEnCours ? null : onSuivi,
               child: Text(profil.suiviParMoi ? tr('Suivi') : tr('Suivre')),
@@ -379,28 +377,6 @@ class _Compteur extends StatelessWidget {
   }
 }
 
-class _Onglet extends StatelessWidget {
-  const _Onglet(
-      {required this.libelle, required this.actif, required this.onTap});
-  final String libelle;
-  final bool actif;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: FilledButton(
-        style: FilledButton.styleFrom(
-          backgroundColor: actif ? PaletteNouvelle.bleuNuit : Colors.white,
-          foregroundColor: actif ? Colors.white : PaletteNouvelle.bleuNuit,
-        ),
-        onPressed: onTap,
-        child: Text(libelle),
-      ),
-    );
-  }
-}
-
 class _APropos extends StatelessWidget {
   const _APropos({required this.profil});
   final ProfilConnexion profil;
@@ -408,7 +384,8 @@ class _APropos extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lignes = <(String, String)>[
-      if (profil.presentation.isNotEmpty) (tr('Présentation'), profil.presentation),
+      if (profil.presentation.isNotEmpty)
+        (tr('Présentation'), profil.presentation),
       if (profil.etablissementNom.isNotEmpty)
         (tr('Établissement'), profil.etablissementNom),
       if (profil.fonction.isNotEmpty) (tr('Fonction'), profil.fonction),
@@ -418,9 +395,9 @@ class _APropos extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE3E7EE)),
+        color: CouleursTheme.carte(context),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: CouleursTheme.ligne(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -462,7 +439,7 @@ class _FeuilleMembres extends StatelessWidget {
                 style: const TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
-                    color: PaletteNouvelle.bleuNuit)),
+                    color: PaletteNouvelle.bleu)),
             const SizedBox(height: 8),
             ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 320),

@@ -30,7 +30,7 @@ import 'veille_reseau.dart';
 import '../i18n.dart';
 
 /// Bleu e-System, refonte smart, accent seulement.
-const _bleuSmart = Color(0xFF1877F2);
+const _bleuSmart = Color(0xFF0B5ED7);
 
 class PageConnexion extends StatefulWidget {
   const PageConnexion({
@@ -637,7 +637,15 @@ class _PageConnexionState extends State<PageConnexion> {
         bottom: false,
         child: Column(
           children: [
-            _Bande(onRetour: widget.onRetour),
+            Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(tr('Connexion'),
+                        style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                            color: CouleursTheme.encre(context))))),
             _Recherche(
               controleur: _recherche,
               onSoumettre: _rechercher,
@@ -692,7 +700,8 @@ class _PageConnexionState extends State<PageConnexion> {
                               onEnregistrements: _ouvrirEnregistrements,
                               onNotifications: _ouvrirNotifications,
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 16),
+                            const _TitreGroupe(titre: 'Filtrer le fil'),
                             _Filtres(
                                 filtre: _filtre, onChoisir: _changerFiltre),
                             const SizedBox(height: 12),
@@ -706,6 +715,13 @@ class _PageConnexionState extends State<PageConnexion> {
                                 actionLabel: tr('Actualiser'),
                                 onAction: _charger,
                               ),
+                            if (_publications.isEmpty && _epinglees.isEmpty)
+                              Center(
+                                  child: TextButton.icon(
+                                      onPressed: _ouvrirDecouvrir,
+                                      icon: const Icon(LucideIcons.users),
+                                      label:
+                                          Text(tr('Découvrir des membres')))),
                             for (final p in _epinglees) ...[
                               CartePublicationConnexion(publication: p),
                               const SizedBox(height: 12),
@@ -743,43 +759,6 @@ class _PageConnexionState extends State<PageConnexion> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Bande propre : retour à gauche, titre Connexion.
-/// Découvrir, Enregistrements et Notifications vivent
-/// dans le groupe Explorer, libellés visibles, refonte
-/// smart 17 déc. 2026.
-class _Bande extends StatelessWidget {
-  const _Bande({required this.onRetour});
-  final VoidCallback? onRetour;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: CouleursTheme.carte(context),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-      child: Row(
-        children: [
-          IconButton(
-            tooltip: tr('Retour'),
-            icon: Icon(LucideIcons.arrowLeft,
-                color: CouleursTheme.encre(context)),
-            onPressed: onRetour,
-          ),
-          Expanded(
-            child: Text(
-              'Connexion',
-              style: TextStyle(
-                  fontFamily: 'Cinzel',
-                  color: CouleursTheme.encre(context),
-                  fontSize: 25,
-                  fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -1015,7 +994,7 @@ class _Compositeur extends StatelessWidget {
           TextField(
             controller: controleur,
             maxLines: null,
-            minLines: 2,
+            minLines: 1,
             // Le bouton Publier se réveille quand le texte
             // n'est plus vide.
             onChanged: (_) => onTexteChange(),

@@ -4,6 +4,7 @@ import '../api.dart';
 import '../i18n.dart';
 import '../ux_global.dart';
 import 'palette.dart';
+import 'smart.dart' show RetourEcrit;
 
 /// Palmarès national séparé par discipline.
 /// Chaque épreuve conserve son propre classement homologué :
@@ -36,7 +37,11 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
   }
 
   Future<void> _charger() async {
-    if (mounted) setState(() { _chargement = true; _erreur = false; });
+    if (mounted)
+      setState(() {
+        _chargement = true;
+        _erreur = false;
+      });
     try {
       final resultatsFiltres = await Future.wait([
         api.fetchCompetitionDelegations(),
@@ -54,13 +59,19 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
       }
       final delegationId = delegations.any(
         (d) => d['id']?.toString() == _delegationId,
-      ) ? _delegationId : 'toutes';
+      )
+          ? _delegationId
+          : 'toutes';
       final saisonId = saisons.any(
         (s) => s['id']?.toString() == _saisonId,
-      ) ? _saisonId : 'toutes';
+      )
+          ? _saisonId
+          : 'toutes';
       final evenementId = evenementsKairos.any(
         (e) => e['id']?.toString() == _evenementId,
-      ) ? _evenementId : 'tous';
+      )
+          ? _evenementId
+          : 'tous';
       final data = await api.fetchClassementsNationaux(
         saisonId: saisonId == 'toutes' ? null : saisonId,
         discipline: _discipline == 'tous' ? null : _discipline,
@@ -73,9 +84,12 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
       List<Map<String, dynamic>> lire(String cle) {
         final valeur = classements[cle];
         if (valeur is! List) return <Map<String, dynamic>>[];
-        return valeur.whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e)).toList();
+        return valeur
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
       }
+
       if (!mounted) return;
       setState(() {
         _delegations = delegations;
@@ -90,15 +104,20 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
       });
     } catch (_) {
       if (!mounted) return;
-      setState(() { _chargement = false; _erreur = true; });
+      setState(() {
+        _chargement = false;
+        _erreur = true;
+      });
     }
   }
 
   List<Map<String, dynamic>> _lignes(Map<String, dynamic> epreuve) {
     final value = epreuve['classement'];
     if (value is! List) return <Map<String, dynamic>>[];
-    return value.whereType<Map>()
-        .map((e) => Map<String, dynamic>.from(e)).toList();
+    return value
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
   }
 
   String _libelleSaison(Map<String, dynamic> saison) {
@@ -133,11 +152,15 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
       // comme en clair.
       backgroundColor: CouleursTheme.fond(context),
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: ModalRoute.of(context)?.canPop == true
+            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+            : null,
         title: Text(tr('Palmarès')),
         // Titre blanc du thème global sur fond blanc : illisible.
         // Style explicite, bleu nuit, lisible sur fond blanc.
-        titleTextStyle:
-            Ux.title(size: 18, color: CouleursTheme.encre(context)),
+        titleTextStyle: Ux.title(size: 18, color: CouleursTheme.encre(context)),
         backgroundColor: CouleursTheme.carte(context),
         foregroundColor: CouleursTheme.encre(context),
       ),
@@ -204,7 +227,8 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
                   for (final evenement in _evenementsKairos)
                     DropdownMenuItem(
                       value: evenement['id']?.toString() ?? '',
-                      child: Text(evenement['nom']?.toString() ?? 'Camp National'),
+                      child:
+                          Text(evenement['nom']?.toString() ?? 'Camp National'),
                     ),
                 ],
                 onChanged: (value) {
@@ -230,7 +254,8 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
                   for (final delegation in _delegations)
                     DropdownMenuItem(
                       value: delegation['id']?.toString() ?? '',
-                      child: Text(delegation['nom']?.toString() ?? 'Délégation'),
+                      child:
+                          Text(delegation['nom']?.toString() ?? 'Délégation'),
                     ),
                 ],
                 onChanged: (value) {
@@ -246,8 +271,10 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
                 child: Center(child: CircularProgressIndicator()),
               ),
             if (_erreur)
-              Center(child: Column(children: [
-                Text(tr('Impossible de charger les classements.'), style: TextStyle(color: CouleursTheme.encre(context))),
+              Center(
+                  child: Column(children: [
+                Text(tr('Impossible de charger les classements.'),
+                    style: TextStyle(color: CouleursTheme.encre(context))),
                 TextButton(onPressed: _charger, child: Text(tr('Réessayer'))),
               ])),
             if (!_chargement && !_erreur) ...[
@@ -260,14 +287,16 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
               if (afficherFootball) ...[
                 _titreDiscipline('Football'),
                 if (_football.isEmpty)
-                  _vide('Aucun classement de football homologué pour le moment.'),
+                  _vide(
+                      'Aucun classement de football homologué pour le moment.'),
                 for (final epreuve in _football) _carteFootball(epreuve),
               ],
             ],
             const SizedBox(height: 12),
             Text(
               tr('Les résultats non homologués ne sont pas publiés. Les disciplines possèdent des classements indépendants.'),
-              style: TextStyle(fontSize: 12, color: CouleursTheme.doux(context)),
+              style:
+                  TextStyle(fontSize: 12, color: CouleursTheme.doux(context)),
             ),
           ],
         ),
@@ -276,36 +305,45 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
   }
 
   Widget _titreDiscipline(String titre) => Padding(
-    padding: const EdgeInsets.only(bottom: 10, top: 8),
-    child: Text(titre, style: TextStyle(
-      fontSize: 19, fontWeight: FontWeight.w800,
-      color: CouleursTheme.encre(context),
-    )),
-  );
+        padding: const EdgeInsets.only(bottom: 10, top: 8),
+        child: Text(titre,
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+              color: CouleursTheme.encre(context),
+            )),
+      );
 
   Widget _vide(String texte) => Padding(
-    padding: const EdgeInsets.only(bottom: 14),
-    child: Text(texte, style: TextStyle(color: CouleursTheme.doux(context))),
-  );
+        padding: const EdgeInsets.only(bottom: 14),
+        child:
+            Text(texte, style: TextStyle(color: CouleursTheme.doux(context))),
+      );
 
   /// En-tête d'épreuve : titre, saison et délégation, plus
   /// le nombre de participants au classement.
-  Widget _enteteEpreuve(Map<String, dynamic> epreuve, int participants) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(epreuve['titre']?.toString() ?? 'Compétition',
-        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700,
-          color: CouleursTheme.encre(context))),
-      const SizedBox(height: 4),
-      Text([
-        if ((epreuve['saison'] ?? '').toString().isNotEmpty)
-          epreuve['saison'].toString(),
-        if ((epreuve['delegation'] ?? '').toString().isNotEmpty)
-          epreuve['delegation'].toString(),
-        '$participants participant(s)',
-      ].join(' · '), style: TextStyle(fontSize: 12, color: CouleursTheme.doux(context))),
-    ],
-  );
+  Widget _enteteEpreuve(Map<String, dynamic> epreuve, int participants) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(epreuve['titre']?.toString() ?? 'Compétition',
+              style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: CouleursTheme.encre(context))),
+          const SizedBox(height: 4),
+          Text(
+              [
+                if ((epreuve['saison'] ?? '').toString().isNotEmpty)
+                  epreuve['saison'].toString(),
+                if ((epreuve['delegation'] ?? '').toString().isNotEmpty)
+                  epreuve['delegation'].toString(),
+                '$participants participant(s)',
+              ].join(' · '),
+              style:
+                  TextStyle(fontSize: 12, color: CouleursTheme.doux(context))),
+        ],
+      );
 
   Widget _carteQuiz(Map<String, dynamic> epreuve) {
     final lignes = _lignes(epreuve);
@@ -323,7 +361,8 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
           _enteteEpreuve(epreuve, lignes.length),
           Divider(height: 22, color: CouleursTheme.ligne(context)),
           if (lignes.isEmpty)
-            Text(tr('Aucun résultat enregistré.'), style: TextStyle(color: CouleursTheme.doux(context)))
+            Text(tr('Aucun résultat enregistré.'),
+                style: TextStyle(color: CouleursTheme.doux(context)))
           else
             for (final ligne in lignes)
               ListTile(
@@ -334,13 +373,14 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
                   backgroundColor: CouleursTheme.pastille(context),
                   foregroundColor: CouleursTheme.encre(context),
                   child: Text('${ligne['rang'] ?? '-'}',
-                    style: const TextStyle(fontSize: 12)),
+                      style: const TextStyle(fontSize: 12)),
                 ),
                 title: Text(ligne['nom_complet']?.toString() ?? 'Participant',
                     style: TextStyle(color: CouleursTheme.encre(context))),
                 trailing: Text(
                   '${ligne['score'] ?? 0} / ${ligne['total'] ?? 0}',
-                  style: TextStyle(fontWeight: FontWeight.w800,
+                  style: TextStyle(
+                      fontWeight: FontWeight.w800,
                       color: CouleursTheme.encre(context)),
                 ),
               ),
@@ -365,7 +405,8 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
           _enteteEpreuve(epreuve, lignes.length),
           Divider(height: 22, color: CouleursTheme.ligne(context)),
           if (lignes.isEmpty)
-            Text(tr('Aucun résultat homologué enregistré.'), style: TextStyle(color: CouleursTheme.doux(context)))
+            Text(tr('Aucun résultat homologué enregistré.'),
+                style: TextStyle(color: CouleursTheme.doux(context)))
           else
             for (final ligne in lignes)
               Padding(
@@ -376,17 +417,20 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
                     backgroundColor: CouleursTheme.pastille(context),
                     foregroundColor: CouleursTheme.encre(context),
                     child: Text('${ligne['rang'] ?? '-'}',
-                      style: const TextStyle(fontSize: 12)),
+                        style: const TextStyle(fontSize: 12)),
                   ),
                   const SizedBox(width: 10),
-                  Expanded(child: Text(
+                  Expanded(
+                      child: Text(
                     ligne['nom']?.toString() ?? 'Équipe',
-                    style: TextStyle(fontWeight: FontWeight.w600,
+                    style: TextStyle(
+                        fontWeight: FontWeight.w600,
                         color: CouleursTheme.encre(context)),
                   )),
                   Text('${ligne['points'] ?? 0} pts',
-                    style: TextStyle(fontWeight: FontWeight.w800,
-                        color: CouleursTheme.encre(context))),
+                      style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: CouleursTheme.encre(context))),
                 ]),
               ),
         ]),

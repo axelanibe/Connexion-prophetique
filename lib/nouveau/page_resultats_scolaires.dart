@@ -15,6 +15,7 @@ import 'modeles_t18.dart';
 import 'niveaux_ci.dart';
 import 'palette.dart';
 import '../i18n.dart';
+import 'smart.dart' show RetourEcrit;
 
 class PageMesResultatsScolaires extends StatefulWidget {
   const PageMesResultatsScolaires({super.key});
@@ -24,8 +25,7 @@ class PageMesResultatsScolaires extends StatefulWidget {
       _PageMesResultatsScolairesState();
 }
 
-class _PageMesResultatsScolairesState
-    extends State<PageMesResultatsScolaires> {
+class _PageMesResultatsScolairesState extends State<PageMesResultatsScolaires> {
   var _charge = false;
   var _erreur = false;
   List<SuiviScolaire> _suivis = [];
@@ -68,7 +68,8 @@ class _PageMesResultatsScolairesState
         Grille.basPage + MediaQuery.paddingOf(context).bottom,
       ),
       children: [
-        Text(tr('Mes résultats scolaires'),
+        Text(
+          tr('Mes résultats scolaires'),
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w700,
@@ -76,7 +77,8 @@ class _PageMesResultatsScolairesState
           ),
         ),
         const SizedBox(height: 4),
-        Text(tr('Mes moyennes par trimestre, pour moi seulement.'),
+        Text(
+          tr('Mes moyennes par trimestre, pour moi seulement.'),
           style: TextStyle(color: CouleursTheme.doux(context)),
         ),
         const SizedBox(height: Grille.section),
@@ -307,6 +309,11 @@ class _PageBulletinState extends State<_PageBulletin> {
     return Scaffold(
       backgroundColor: CouleursTheme.fond(context),
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: ModalRoute.of(context)?.canPop == true
+            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+            : null,
         backgroundColor: CouleursTheme.carte(context),
         foregroundColor: CouleursTheme.encre(context),
         title: Text(tr('Bulletin'),
@@ -429,8 +436,7 @@ class _PageBulletinState extends State<_PageBulletin> {
                       ])
                         Expanded(
                           child: Padding(
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 4),
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
                             child: Column(
                               children: [
                                 Text(
