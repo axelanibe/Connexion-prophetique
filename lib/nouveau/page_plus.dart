@@ -1,4 +1,10 @@
-// Page Plus, refonte smart finale, 17 déc. 2026.
+// Page Plus, désengorgement validé, 18 déc. 2026.
+// Membre réduit à huit entrées essentielles, en trois
+// groupes courts. Les autres fonctions restent ouvertes
+// par la recherche globale, l'onglet Connexion et
+// l'accueil, aucune donnée ni écran supprimé.
+// Accessibilité et Bible hors ligne vivent déjà dans
+// Paramètres, aucun doublon ici.
 // Membre et admin séparés : chaque espace a son menu.
 // Bascule par une porte unique ici, Espace admin pour
 // l'administrateur, Espace membre pour revenir.
@@ -35,98 +41,31 @@ class _SectionPlus {
 
 final _sectionsMembre = [
   _SectionPlus('Mon compte', [
-    _EntreePlus('Mon profil', LucideIcons.users, DestinationNouvelle.profil,
-        sousTitre: 'Informations et photo'),
     _EntreePlus('Ma carte', LucideIcons.idCard, DestinationNouvelle.carte,
         sousTitre: 'Carte numérique et QR'),
+    _EntreePlus('Mon profil', LucideIcons.users, DestinationNouvelle.profil,
+        sousTitre: 'Informations et photo'),
     _EntreePlus('Cotisations', LucideIcons.circleDollarSign,
         DestinationNouvelle.cotisations,
         sousTitre: '1 000 FCFA par mois'),
-    _EntreePlus(
-        'Abonnement', LucideIcons.creditCard, DestinationNouvelle.abonnement,
-        sousTitre: 'Statut, renouvellement et historique'),
-    _EntreePlus('Mes présences', LucideIcons.calendarCheck,
-        DestinationNouvelle.presences,
-        sousTitre: 'Historique de participation aux réunions'),
-    _EntreePlus(
-        'Mes documents', LucideIcons.folderDown, DestinationNouvelle.documents,
-        sousTitre: 'Attestations, reçus et fichiers officiels'),
-    _EntreePlus('Journal personnel', Icons.note_alt_outlined,
-        DestinationNouvelle.journal,
-        sousTitre: 'Notes personnelles'),
-    _EntreePlus('Mes résultats scolaires', LucideIcons.graduationCap,
-        DestinationNouvelle.resultatsScolaires,
-        sousTitre: 'Résultats scolaires'),
   ]),
-  _SectionPlus('Vie spirituelle', [
+  _SectionPlus('Contenus', [
     _EntreePlus('Média Chrétien', Icons.podcasts_rounded,
         DestinationNouvelle.mediaChretien,
         sousTitre: 'Parole Vivante, enseignements et directs',
         iconeMedia: true),
     _EntreePlus(
-        'Jeux bibliques', LucideIcons.trophy, DestinationNouvelle.competitions,
-        sousTitre: 'Quiz, duels et défis de cellule'),
-    _EntreePlus(
-        'Chaîne de prière', LucideIcons.link, DestinationNouvelle.chainePriere,
-        sousTitre: 'Prier ensemble'),
-    _EntreePlus('Don et entraide', LucideIcons.handHeart,
-        DestinationNouvelle.donEntraide,
-        sousTitre: 'Donner et demander aide'),
-    _EntreePlus('Croissance spirituelle', LucideIcons.sprout,
-        DestinationNouvelle.croissance,
-        sousTitre: 'Méditations, enseignements et suivi'),
-    _EntreePlus('Encadrement', LucideIcons.users, DestinationNouvelle.suivi,
-        sousTitre: 'Encadrement spirituel'),
-    _EntreePlus(
-        'Méditation', LucideIcons.bookOpen, DestinationNouvelle.meditation,
-        sousTitre: 'Méditation du jour'),
-  ]),
-  _SectionPlus('Structure', [
-    _EntreePlus(
-        'Notre structure', LucideIcons.church, DestinationNouvelle.structure,
-        sousTitre: 'Former pour mieux servir'),
-    _EntreePlus(
-        'Le Bureau', Icons.work_outline_rounded, DestinationNouvelle.bureau,
-        sousTitre: 'Bureau de la structure'),
-    _EntreePlus('Nos établissements', Icons.apartment_outlined,
-        DestinationNouvelle.etablissements,
-        sousTitre: 'Cellules et établissements'),
-    _EntreePlus('Élections', LucideIcons.vote, DestinationNouvelle.elections,
-        sousTitre: 'Élections de la structure'),
-    _EntreePlus(
         'Librairie', LucideIcons.shoppingBag, DestinationNouvelle.librairie,
         sousTitre: 'Livres de prière & ouvrages'),
-    _EntreePlus('Mes fonctions', Icons.work_outline_rounded,
-        DestinationNouvelle.fonctions,
-        sousTitre: 'Responsabilités et affectations actives'),
-    _EntreePlus('Scan accueil', Icons.qr_code_scanner_rounded,
-        DestinationNouvelle.scanAccueil,
-        sousTitre: 'Présences, scan'),
-    _EntreePlus(
-        'Opportunité', Icons.lightbulb_outline, DestinationNouvelle.opportunite,
-        sousTitre: 'Opportunités'),
   ]),
   _SectionPlus('Aide et réglages', [
-    _EntreePlus(
-        'Nouveautés', LucideIcons.sparkles, DestinationNouvelle.nouveautes,
-        sousTitre: 'Refonte smart et fonctions ajoutées'),
-    _EntreePlus(
-        'Hors ligne', Icons.wifi_off_rounded, DestinationNouvelle.horsLigne,
-        sousTitre: 'Bible, prière, carte et camp sans réseau'),
-    _EntreePlus('Accessibilité', Icons.accessibility_new_rounded,
-        DestinationNouvelle.accessibilite,
-        sousTitre: 'Gros textes, contraste, grandes touches'),
-    _EntreePlus('Démarche administrative', LucideIcons.fileText,
-        DestinationNouvelle.demarche,
+    _EntreePlus('Démarche', LucideIcons.fileText, DestinationNouvelle.demarche,
         sousTitre: 'Absences, autorisations et requêtes'),
-    _EntreePlus(
-        'Aide et contact', LucideIcons.helpCircle, DestinationNouvelle.aide,
+    _EntreePlus('Aide', LucideIcons.helpCircle, DestinationNouvelle.aide,
         sousTitre: 'FAQ et support technique'),
     _EntreePlus(
         'Paramètres', LucideIcons.settings, DestinationNouvelle.parametres,
-        sousTitre: 'Réglages du compte'),
-    _EntreePlus('À propos', LucideIcons.info, DestinationNouvelle.aPropos,
-        sousTitre: 'CONNEXION PROPHÉTIQUE'),
+        sousTitre: 'Accessibilité et réglages du compte'),
   ]),
 ];
 
@@ -148,20 +87,11 @@ final _sectionsAdmin = [
         sousTitre: 'Responsabilités et affectations actives'),
   ]),
   _SectionPlus('Aide et réglages', [
-    _EntreePlus(
-        'Nouveautés', LucideIcons.sparkles, DestinationNouvelle.nouveautes,
-        sousTitre: 'Refonte smart et fonctions ajoutées'),
-    _EntreePlus('Accessibilité', Icons.accessibility_new_rounded,
-        DestinationNouvelle.accessibilite,
-        sousTitre: 'Gros textes, contraste, grandes touches'),
-    _EntreePlus(
-        'Aide et contact', LucideIcons.helpCircle, DestinationNouvelle.aide,
+    _EntreePlus('Aide', LucideIcons.helpCircle, DestinationNouvelle.aide,
         sousTitre: 'FAQ et support technique'),
     _EntreePlus(
         'Paramètres', LucideIcons.settings, DestinationNouvelle.parametres,
-        sousTitre: 'Réglages du compte'),
-    _EntreePlus('À propos', LucideIcons.info, DestinationNouvelle.aPropos,
-        sousTitre: 'CONNEXION PROPHÉTIQUE'),
+        sousTitre: 'Accessibilité et réglages du compte'),
   ]),
 ];
 

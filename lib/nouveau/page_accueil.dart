@@ -1,10 +1,13 @@
-// Accueil refonte smart finale, 17 déc. 2026.
-// Identité propre, héros bleu, recherche flottante,
-// stories taille raisonnable, Maintenant selon rôle et
-// moment, raccourcis uniques, un seul rappel Premiers
-// pas, Reprendre la Bible, Prière immersive, Jeux
-// bibliques gardés. Cotisation retirée de l'accueil,
-// gardée dans Plus. Fonctions toutes gardées.
+// Accueil désengorgé, 18 déc. 2026. Essentiel seulement.
+// Salutation selon le moment, mot valorisant qui tourne,
+// recherche, stories compactes en haut, Maintenant,
+// Reprendre la Bible, Prière du jour partageable en
+// story et WhatsApp, Jeux, raccourcis, camp résumé.
+// Photo, Actualité, En direct et Premiers pas retirés
+// de l'accueil. Premiers pas, première connexion
+// seulement, hors accueil. Devise gardée ailleurs.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -13,7 +16,35 @@ import '../stories.dart' show StoriesStrip;
 import 'activites_venir.dart';
 import 'carte_quiz.dart';
 import 'palette.dart';
+import 'partage_verset.dart' show partagerVersetWhatsApp;
 import 'smart.dart';
+
+/// Salutation selon l'heure locale. Matin, après-midi,
+/// soir, nuit. Clé française, traduite par tr().
+String salutationAccueil(int heure) {
+  if (heure >= 5 && heure < 12) return 'Bonjour';
+  if (heure >= 12 && heure < 18) return 'Bon après-midi';
+  if (heure >= 18 && heure < 23) return 'Bonsoir';
+  return 'Bonne nuit';
+}
+
+/// Mots valorisants de l'accueil, à la place de Shalom et
+/// de la devise. Douze phrases, rotation douce, le toucher
+/// avance. Clés françaises, traduites par tr().
+const List<String> motsValorisantsAccueil = [
+  'Tu es un don de Dieu',
+  'Tu es aimé de Dieu',
+  'Dieu a un plan pour ta vie',
+  'Tu as du prix aux yeux de Dieu',
+  'Dieu marche avec toi',
+  'Tu n’es jamais seul, Dieu est là',
+  'Ta vie a un sens',
+  'Dieu te relève chaque jour',
+  'Tu es une bénédiction pour les autres',
+  'La grâce de Dieu t’accompagne',
+  'Dieu entend ta prière',
+  'Avance avec confiance, Dieu te guide',
+];
 
 /// Verset de la Prière du jour, fourni par l'application.
 /// Texte lu dans la Bible au moment de l'affichage, jamais
@@ -161,6 +192,8 @@ class PageAccueil extends StatefulWidget {
     this.premiersPas,
     this.visiteur = false,
     this.onMaCarte,
+    this.onDon,
+    this.onPartagerStory,
     this.nomMembre = '',
     this.onComposer,
     this.onDirect,
@@ -173,6 +206,10 @@ class PageAccueil extends StatefulWidget {
 
   final bool visiteur;
   final VoidCallback? onSearch;
+
+  /// Gardé pour compatibilité des appels. Actualité
+  /// retirée de l'accueil, désengorgement validé.
+  /// Jamais affichée ici, fonction gardée ailleurs.
   final VoidCallback? onPublier;
   final VersetPriere? versetPriere;
   final bool enEcoute;
@@ -201,10 +238,25 @@ class PageAccueil extends StatefulWidget {
   final ValueChanged<ActiviteAVenir>? onModifierCamp;
   final List<ActiviteAVenir> activites;
   final Widget? bandeStories;
+
+  /// Gardé pour compatibilité des appels. Premiers pas
+  /// retirés de l'accueil, première connexion seulement,
+  /// hors accueil. Jamais affichés ici.
   final Widget? premiersPas;
   final VoidCallback? onMaCarte;
+
+  /// Raccourci Don de l'accueil, essentiel gardé.
+  final VoidCallback? onDon;
+
+  /// Partage du verset du jour en story, création de
+  /// story préremplie avec le verset exact affiché.
+  final VoidCallback? onPartagerStory;
   final String nomMembre;
   final VoidCallback? onComposer;
+
+  /// Gardés pour compatibilité des appels. En direct et
+  /// Photo retirés de l'accueil, désengorgement validé.
+  /// Jamais affichés ici, fonctions gardées ailleurs.
   final VoidCallback? onDirect;
   final VoidCallback? onPhoto;
 
@@ -231,6 +283,48 @@ class _EntreeAccueil {
 class _PageAccueilState extends State<PageAccueil> {
   bool _amen = false;
   bool _priereMasquee = false;
+
+  /// Mot valorisant courant. Départ selon le jour de
+  /// l'année, il change chaque jour sans hasard.
+  int _motIndex = () {
+    final now = DateTime.now();
+    final jour = now.difference(DateTime(now.year)).inDays;
+    return jour % motsValorisantsAccueil.length;
+  }();
+  Timer? _rotationMots;
+  bool _mouvementReduit = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Mouvement réduit respecté, aucune rotation auto.
+    // Le toucher avance toujours, changement net.
+    final reduit = mouvementReduit(context);
+    if (reduit != _mouvementReduit || _rotationMots == null) {
+      _mouvementReduit = reduit;
+      _demarrerRotation();
+    }
+  }
+
+  void _demarrerRotation() {
+    _rotationMots?.cancel();
+    _rotationMots = null;
+    if (_mouvementReduit) return;
+    _rotationMots = Timer.periodic(const Duration(seconds: 7), (_) {
+      if (mounted) _motSuivant(relancer: false);
+    });
+  }
+
+  void _motSuivant({bool relancer = true}) {
+    setState(() => _motIndex = (_motIndex + 1) % motsValorisantsAccueil.length);
+    if (relancer) _demarrerRotation();
+  }
+
+  @override
+  void dispose() {
+    _rotationMots?.cancel();
+    super.dispose();
+  }
 
   String get _prenom {
     final mots = widget.nomMembre
@@ -275,6 +369,7 @@ class _PageAccueilState extends State<PageAccueil> {
         _EntreeAccueil(tr('Structure'), LucideIcons.church, widget.onStructure);
     final camps =
         _EntreeAccueil(tr('Camps'), LucideIcons.tent, widget.onVoirCamps);
+    final don = _EntreeAccueil(tr('Don'), LucideIcons.handCoins, widget.onDon);
     if (widget.visiteur) {
       return [
         media,
@@ -288,6 +383,7 @@ class _PageAccueilState extends State<PageAccueil> {
         priere,
         if (!_repriseVisible) bible,
         carte,
+        don,
         media,
         structure,
         if (!_activiteVisible) camps,
@@ -298,6 +394,7 @@ class _PageAccueilState extends State<PageAccueil> {
         if (!_repriseVisible) bible,
         media,
         carte,
+        don,
         structure,
         chaine,
         if (!_activiteVisible) camps,
@@ -307,6 +404,7 @@ class _PageAccueilState extends State<PageAccueil> {
       chaine,
       media,
       carte,
+      don,
       structure,
       if (!_repriseVisible) bible,
       if (!_activiteVisible) camps,
@@ -359,7 +457,7 @@ class _PageAccueilState extends State<PageAccueil> {
             // vide, elle se replie seule, sauf le cercle
             // Publier admin qui reste visible.
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 132),
+              constraints: const BoxConstraints(maxHeight: 108),
               child: widget.bandeStories ?? const StoriesStrip(),
             ),
           ),
@@ -397,18 +495,9 @@ class _PageAccueilState extends State<PageAccueil> {
             ),
           ),
         ],
-        // Un seul rappel, Premiers pas. Aucune cotisation,
-        // aucun second bandeau sur l'accueil.
-        if (widget.premiersPas != null) ...[
-          const SizedBox(height: 18),
-          Cascade(
-            rang: rang++,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: widget.premiersPas!,
-            ),
-          ),
-        ],
+        // Premiers pas retirés de l'accueil. Première
+        // connexion seulement, hors accueil. Aucun
+        // bandeau de rappel ici, accueil désengorgé.
         if (verset != null && !_priereMasquee) ...[
           const SizedBox(height: 18),
           Cascade(
@@ -438,7 +527,7 @@ class _PageAccueilState extends State<PageAccueil> {
                     verset: verset,
                     enEcoute: widget.enEcoute,
                     onEcouter: widget.onEcouter,
-                    onPartager: widget.onPartager,
+                    onPartager: () => _choisirPartageVerset(context, verset),
                     onVoirCarte: widget.onVoirCarte,
                     onOuvrirBible: widget.onOuvrirBible,
                     amen: _amen,
@@ -551,17 +640,13 @@ class _PageAccueilState extends State<PageAccueil> {
     // stories ouvre Story ou Témoignage, la pilule du héros
     // se retire. Membre, pas de cercle story, la pilule
     // reste son entrée Publier.
+    // Photo, Actualité, En direct retirés de l'accueil.
+    // Publier seul reste, une pilule, essentiel gardé.
     final actions = <(IconData, String, VoidCallback?)>[
       if (!widget.visiteur &&
           !widget.campsEstAdmin &&
           widget.onComposer != null)
         (LucideIcons.penLine, tr('Publier'), widget.onComposer),
-      if (!widget.visiteur && widget.onPhoto != null)
-        (LucideIcons.image, tr('Photo'), widget.onPhoto),
-      if (widget.onDirect != null)
-        (LucideIcons.video, tr('En direct'), widget.onDirect),
-      if (widget.campsEstAdmin && widget.onPublier != null)
-        (LucideIcons.megaphone, tr('Actualité'), widget.onPublier),
     ];
     return Stack(
       clipBehavior: Clip.none,
@@ -589,8 +674,9 @@ class _PageAccueilState extends State<PageAccueil> {
                 widget.visiteur
                     ? tr('Bienvenue')
                     : _prenom.isEmpty
-                        ? tr('Shalom')
-                        : '${tr('Shalom')}, $_prenom',
+                        ? tr(salutationAccueil(
+                            widget.heure ?? DateTime.now().hour))
+                        : '${tr(salutationAccueil(widget.heure ?? DateTime.now().hour))}, $_prenom',
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 24,
@@ -599,12 +685,35 @@ class _PageAccueilState extends State<PageAccueil> {
                 ),
               ),
               const SizedBox(height: 4),
-              Text(
-                tr('Former pour mieux servir'),
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.9),
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
+              // Mot valorisant à la place de Shalom et de la
+              // devise. Devise gardée ailleurs. Rotation
+              // douce, toucher avance, mouvement réduit net.
+              Semantics(
+                button: true,
+                label: tr('Mot du moment, toucher pour le suivant'),
+                child: InkWell(
+                  onTap: () => _motSuivant(),
+                  borderRadius: BorderRadius.circular(8),
+                  child: AnimatedSwitcher(
+                    duration: _mouvementReduit
+                        ? Duration.zero
+                        : const Duration(milliseconds: 450),
+                    transitionBuilder: (child, animation) =>
+                        FadeTransition(opacity: animation, child: child),
+                    child: Align(
+                      key: ValueKey(_motIndex),
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        tr(motsValorisantsAccueil[_motIndex]),
+                        key: const ValueKey('motValorisant'),
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.92),
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
               if (actions.isNotEmpty) ...[
@@ -707,6 +816,56 @@ class _PageAccueilState extends State<PageAccueil> {
           ),
       ],
     );
+  }
+
+  /// Partage du verset du jour, choix clair. Story
+  /// préremplie, WhatsApp direct, ou partage existant.
+  /// Verset exact affiché, aucune donnée inventée.
+  Future<void> _choisirPartageVerset(
+      BuildContext context, VersetPriere verset) async {
+    final choix = await showModalBottomSheet<String>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (widget.onPartagerStory != null)
+              ListTile(
+                leading: const Icon(LucideIcons.circlePlus),
+                title: Text(tr('Partager en story')),
+                onTap: () => Navigator.of(c).pop('story'),
+              ),
+            ListTile(
+              leading: const Icon(LucideIcons.messageCircle),
+              title: Text(tr('Partager sur WhatsApp')),
+              onTap: () => Navigator.of(c).pop('whatsapp'),
+            ),
+            if (widget.onPartager != null)
+              ListTile(
+                leading: const Icon(LucideIcons.share2),
+                title: Text(tr('Partager')),
+                onTap: () => Navigator.of(c).pop('partager'),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (choix == null || !mounted) return;
+    if (choix == 'story') {
+      widget.onPartagerStory?.call();
+      return;
+    }
+    if (choix == 'whatsapp') {
+      final ok = await partagerVersetWhatsApp(verset);
+      if (!ok && mounted) {
+        ScaffoldMessenger.of(this.context).showSnackBar(
+          SnackBar(
+              content: Text(tr('WhatsApp indisponible sur cet appareil.'))),
+        );
+      }
+      return;
+    }
+    widget.onPartager?.call();
   }
 
   /// Rangée de tuiles égales, même largeur, même hauteur,
