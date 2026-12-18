@@ -1,26 +1,42 @@
-// Refonte smart, 17 déc. 2026. Palette validée par Axel,
-// même bleu et même design que e-System Church : blanc
-// dominant, cartes blanches, surface grise douce, bordures
-// fines, encre presque noire, bleu vif en accent.
+// Refonte smart finale, 17 déc. 2026. Identité propre
+// CONNEXION PROPHÉTIQUE, maquette refonte-smart-maquette.
+// Bleu profond et bleu doux, blanc dominant, cartes
+// blanches, surface bleutée douce, bordures fines, encre
+// bleu nuit lisible. Aucun bleu de réseau social.
 import 'package:flutter/material.dart';
 
-/// Couleurs générales de la refonte smart.
+import 'smart.dart' show contrasteRenforce;
+
+/// Couleurs générales de la refonte smart finale.
 ///
 /// Les anciens noms bleuNuit, or et orFonce restent réservés
 /// aux fonds propres déjà codés ailleurs, carte membre et
 /// affiches comprises. Ils ne servent plus aux surfaces
-/// générales. Les écrans généraux lisent bleu, bleuFonce,
-/// encre, gris, surface, bordure et blanc, ou CouleursTheme.
+/// générales. Les écrans généraux lisent bleu, bleuDoux,
+/// bleuFonce, encre, gris, surface, bordure et blanc, ou
+/// CouleursTheme.
 abstract final class PaletteNouvelle {
-  static const bleu = Color(0xFF1877F2);
-  static const bleuFonce = Color(0xFF1463CC);
-  static const encre = Color(0xFF050505);
-  static const gris = Color(0xFF65676B);
-  static const surface = Color(0xFFF0F2F5);
-  static const bordure = Color(0xFFE4E6EB);
-  static const bordureForte = Color(0xFFCED0D4);
-  static const bleuPale = Color(0xFFE7F3FF);
-  static const bleuProfond = Color(0xFF0B3D91);
+  /// Bleu principal, actions et repères actifs.
+  static const bleu = Color(0xFF0B5ED7);
+
+  /// Bleu doux, icônes et lumière des héros.
+  static const bleuDoux = Color(0xFF2E8CFF);
+
+  /// Bleu doux clair, textes et icônes en sombre, contraste.
+  static const bleuDouxSombre = Color(0xFF7AB8FF);
+
+  /// Bleu foncé, textes bleus sur fond clair.
+  static const bleuFonce = Color(0xFF084FAE);
+
+  /// Bleu profond, héros et cartes immersives.
+  static const bleuProfond = Color(0xFF0A2547);
+  static const bleuNuitProfond = Color(0xFF071633);
+  static const encre = Color(0xFF14233C);
+  static const gris = Color(0xFF52637C);
+  static const surface = Color(0xFFF2F7FF);
+  static const bordure = Color(0xFFDBE7F7);
+  static const bordureForte = Color(0xFFB9CDE8);
+  static const bleuPale = Color(0xFFE2EBF8);
   static const blanc = Color(0xFFFFFFFF);
   static const papier = blanc;
 
@@ -30,7 +46,7 @@ abstract final class PaletteNouvelle {
   static const carteOrFonce = Color(0xFF8A6A12);
 
   /// Anciens noms généraux migrés refonte smart.
-  static const bleuNuit = bleuFonce;
+  static const bleuNuit = encre;
   static const or = bleu;
   static const orFonce = bleuFonce;
 
@@ -39,24 +55,27 @@ abstract final class PaletteNouvelle {
   static const encreSecondaire = gris;
   static const rougeBadge = Color(0xFFE41E3F);
 
-  /// Mode sombre conservé, accent bleu refonte smart.
-  static const fondSombre = Color(0xFF0A141F);
-  static const carteSombre = Color(0xFF122335);
-  static const encreSombre = Color(0xFFEDF1F5);
-  static const douxSombre = Color(0xFFFFFFFF);
-  static const ligneSombre = Color(0xFF24384E);
-  static const fondDouxSombre = Color(0xFF16324F);
+  /// Mode sombre conservé, accent bleu doux lisible.
+  static const fondSombre = Color(0xFF071633);
+  static const carteSombre = Color(0xFF0D2A52);
+  static const encreSombre = Color(0xFFF2F7FF);
+  static const douxSombre = Color(0xFFCFE2FB);
+  static const ligneSombre = Color(0xFF1D4A7A);
+  static const fondDouxSombre = Color(0xFF123A6B);
 
   /// Acier des heures couvertes de l'anneau de prière.
   static const acierCouvert = Color(0xFF7D93B5);
 
   /// Fond de l'anneau de prière en sombre.
-  static const anneauFondSombre = Color(0xFF182B42);
+  static const anneauFondSombre = Color(0xFF0D2A52);
 }
 
 /// Couleurs générales qui suivent le thème ambiant.
-/// En clair, palette refonte smart exacte. En sombre,
-/// surfaces sombres conservées et accent bleu.
+/// En clair, palette refonte smart finale exacte. En
+/// sombre, surfaces bleu profond et accent bleu doux.
+/// Contraste renforcé, accessibilité : textes secondaires
+/// et bordures passent en encre pleine, jamais de gris
+/// pâle illisible.
 abstract final class CouleursTheme {
   static bool estSombre(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark;
@@ -70,33 +89,43 @@ abstract final class CouleursTheme {
   static Color encre(BuildContext context) =>
       estSombre(context) ? PaletteNouvelle.encreSombre : PaletteNouvelle.encre;
 
-  static Color doux(BuildContext context) =>
-      estSombre(context) ? PaletteNouvelle.douxSombre : PaletteNouvelle.gris;
+  static Color doux(BuildContext context) {
+    if (contrasteRenforce.value) return encre(context);
+    return estSombre(context)
+        ? PaletteNouvelle.douxSombre
+        : PaletteNouvelle.gris;
+  }
 
-  static Color ligne(BuildContext context) => estSombre(context)
-      ? PaletteNouvelle.ligneSombre
-      : PaletteNouvelle.bordure;
+  static Color ligne(BuildContext context) {
+    if (contrasteRenforce.value) {
+      return estSombre(context)
+          ? PaletteNouvelle.douxSombre
+          : PaletteNouvelle.bordureForte;
+    }
+    return estSombre(context)
+        ? PaletteNouvelle.ligneSombre
+        : PaletteNouvelle.bordure;
+  }
 
   /// Bleu des textes et des chiffres. Bleu foncé en clair
-  /// pour le contraste, bleu vif en sombre.
+  /// pour le contraste, bleu doux en sombre.
   static Color accentTexte(BuildContext context) =>
-      estSombre(context) ? PaletteNouvelle.bleu : PaletteNouvelle.bleuFonce;
+      estSombre(context) ? PaletteNouvelle.bleuDouxSombre : PaletteNouvelle.bleuFonce;
 
-  /// Bleu des icônes et des repères actifs.
-  static Color accentIcone(BuildContext context) => PaletteNouvelle.bleu;
+  /// Bleu unique des icônes, doux sur fond pâle.
+  static Color accentIcone(BuildContext context) =>
+      estSombre(context) ? PaletteNouvelle.bleuDouxSombre : PaletteNouvelle.bleu;
 
   /// Ancien nom gardé pour les écrans non migrés.
-  /// La valeur est le bleu refonte smart, jamais l'or.
   static Color orTexte(BuildContext context) => accentTexte(context);
 
   /// Ancien nom gardé pour les écrans non migrés.
-  /// La valeur est le bleu refonte smart, jamais l'or.
   static Color orIcone(BuildContext context) => accentIcone(context);
 
   /// Fond des pastilles et des zones douces.
   static Color pastille(BuildContext context) => estSombre(context)
-      ? PaletteNouvelle.ligneSombre
-      : PaletteNouvelle.surface;
+      ? PaletteNouvelle.fondDouxSombre
+      : PaletteNouvelle.bleuPale;
 
   /// Texte secondaire général.
   static Color encreSecondaire(BuildContext context) => doux(context);

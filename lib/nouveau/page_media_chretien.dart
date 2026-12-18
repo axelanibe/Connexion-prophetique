@@ -18,6 +18,7 @@ import 'lecteur_direct.dart';
 import 'modeles_media.dart';
 import 'palette.dart';
 import 'service_media.dart';
+import 'smart.dart' show RetourEcrit;
 
 class PageMediaChretien extends StatefulWidget {
   const PageMediaChretien({
@@ -141,11 +142,7 @@ class _PageMediaChretienState extends State<PageMediaChretien> {
       padding: const EdgeInsets.fromLTRB(8, 10, 16, 4),
       child: Row(
         children: [
-          IconButton(
-            icon: Icon(Icons.chevron_left,
-                color: CouleursTheme.encre(context), size: 28),
-            onPressed: widget.onRetour,
-          ),
+          if (widget.onRetour != null) RetourEcrit(onRetour: widget.onRetour!),
           const IconeMediaChretien(taille: 38),
           const SizedBox(width: 10),
           Expanded(
@@ -763,9 +760,7 @@ class _PageMediaChretienState extends State<PageMediaChretien> {
         color: CouleursTheme.carte(context),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: grand
-              ? PaletteNouvelle.or
-              : CouleursTheme.ligne(context),
+          color: grand ? PaletteNouvelle.or : CouleursTheme.ligne(context),
         ),
       ),
       child: Column(

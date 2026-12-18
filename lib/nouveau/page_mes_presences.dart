@@ -24,8 +24,7 @@ class PresenceMembre {
     this.activiteType,
   });
 
-  factory PresenceMembre.depuisJson(Map<String, dynamic> j) =>
-      PresenceMembre(
+  factory PresenceMembre.depuisJson(Map<String, dynamic> j) => PresenceMembre(
         activiteId: (j['activite_id'] ?? '').toString(),
         statut: (j['statut'] ?? '').toString(),
         methode: (j['methode'] ?? '').toString(),

@@ -813,11 +813,17 @@ class _PageJournalState extends State<PageJournal> {
                   return Column(
                     children: [
                       Row(
-                        children: [tuile(0, dernier: false), tuile(1, dernier: true)],
+                        children: [
+                          tuile(0, dernier: false),
+                          tuile(1, dernier: true)
+                        ],
                       ),
                       const SizedBox(height: 8),
                       Row(
-                        children: [tuile(2, dernier: false), tuile(3, dernier: true)],
+                        children: [
+                          tuile(2, dernier: false),
+                          tuile(3, dernier: true)
+                        ],
                       ),
                     ],
                   );
@@ -1219,7 +1225,7 @@ class _PageJournalState extends State<PageJournal> {
           alignment: Alignment.centerLeft,
           child: TextButton(
             onPressed: _fermerFormulaire,
-            child: Text(tr('← Retour à la liste')),
+            child: Text(tr('Retour à la liste')),
           ),
         ),
         Card(

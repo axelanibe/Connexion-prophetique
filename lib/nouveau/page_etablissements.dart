@@ -10,6 +10,7 @@ import 'modeles_t18.dart';
 import 'page_cellules.dart';
 import 'palette.dart';
 import 'service_t18.dart';
+import 'smart.dart' show RetourEcrit;
 
 /// Boutons du lot Espace structure : action principale bleu nuit
 /// à texte blanc, action secondaire or foncé à texte blanc.
@@ -239,6 +240,11 @@ class _PageEtablissementsState extends State<PageEtablissements> {
       Scaffold(
         backgroundColor: CouleursTheme.fond(context),
         appBar: AppBar(
+          automaticallyImplyLeading: false,
+          leadingWidth: 84,
+          leading: ModalRoute.of(context)?.canPop == true
+              ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+              : null,
           title: Text(
             tr('Nos établissements'),
             style: TextStyle(color: CouleursTheme.encre(context)),
@@ -527,6 +533,11 @@ class _PageFicheEtablissementState extends State<PageFicheEtablissement> {
       Scaffold(
         backgroundColor: CouleursTheme.fond(context),
         appBar: AppBar(
+          automaticallyImplyLeading: false,
+          leadingWidth: 84,
+          leading: ModalRoute.of(context)?.canPop == true
+              ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+              : null,
           title: Text(
             widget.etablissement.nom,
             // Lot 7, diagnostic 10 déc. 2026 : nom long sans

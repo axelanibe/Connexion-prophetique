@@ -20,6 +20,7 @@ import 'lecteur_quiz.dart';
 import 'modeles_jeux.dart';
 import 'palette.dart';
 import 'verset_exact_quiz.dart';
+import 'smart.dart' show RetourEcrit;
 
 class PageJeuxBibliques extends StatefulWidget {
   const PageJeuxBibliques({
@@ -99,8 +100,7 @@ class _PageJeuxBibliquesState extends State<PageJeuxBibliques> {
 
   void _message(String texte) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(texte)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texte)));
   }
 
   Future<void> _agir(Future<void> Function() action) async {
@@ -177,8 +177,8 @@ class _PageJeuxBibliquesState extends State<PageJeuxBibliques> {
 
   Widget _carteProgression() {
     final points = (_progression['points'] as num?)?.toInt() ?? 0;
-    final niveau = (_progression['niveau'] as num?)?.toInt() ??
-        niveauMembreJeux(points);
+    final niveau =
+        (_progression['niveau'] as num?)?.toInt() ?? niveauMembreJeux(points);
     final serie = (_progression['serie_jours'] as num?)?.toInt() ?? 0;
     final badge = '${_progression['libelle'] ?? badgePourPoints(points)}';
     return Container(
@@ -191,18 +191,17 @@ class _PageJeuxBibliquesState extends State<PageJeuxBibliques> {
         const Icon(LucideIcons.trophy, color: PaletteNouvelle.or, size: 32),
         const SizedBox(width: 12),
         Expanded(
-          child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(tr(badge),
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 16)),
-                Text(
-                    '${tr('Niveau')} $niveau · $points ${tr('points de connaissance')} · ${tr('Série')} $serie ${tr('jours')}',
-                    style: const TextStyle(color: Colors.white70)),
-              ]),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tr(badge),
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16)),
+            Text(
+                '${tr('Niveau')} $niveau · $points ${tr('points de connaissance')} · ${tr('Série')} $serie ${tr('jours')}',
+                style: const TextStyle(color: Colors.white70)),
+          ]),
         ),
         if (_chargement)
           const SizedBox(
@@ -235,8 +234,7 @@ class _PageJeuxBibliquesState extends State<PageJeuxBibliques> {
         style: FilledButton.styleFrom(
           backgroundColor: PaletteNouvelle.or,
           foregroundColor: Colors.white,
-          textStyle:
-              const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+          textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
         ),
         icon: const Icon(LucideIcons.play),
         label: Text(widget.quizJourFait
@@ -248,12 +246,24 @@ class _PageJeuxBibliquesState extends State<PageJeuxBibliques> {
 
   Widget _grilleRubriques() {
     final rubriques = <(IconData, String, String, VoidCallback)>[
-      (LucideIcons.users, 'Personnages', 'Quiz par personnage',
-          _ouvrirPersonnages),
-      (LucideIcons.bookOpen, 'Versets à mémoriser', 'Texte exact par sujet',
-          _ouvrirVersets),
-      (LucideIcons.calendarDays, 'Défi de la semaine',
-          'Participation de la semaine', _ouvrirDefiSemaine),
+      (
+        LucideIcons.users,
+        'Personnages',
+        'Quiz par personnage',
+        _ouvrirPersonnages
+      ),
+      (
+        LucideIcons.bookOpen,
+        'Versets à mémoriser',
+        'Texte exact par sujet',
+        _ouvrirVersets
+      ),
+      (
+        LucideIcons.calendarDays,
+        'Défi de la semaine',
+        'Participation de la semaine',
+        _ouvrirDefiSemaine
+      ),
     ];
     return GridView.count(
       crossAxisCount: 2,
@@ -307,15 +317,20 @@ class _PageJeuxBibliquesState extends State<PageJeuxBibliques> {
     final banque = isEn ? QuizService.seedQuizzesEn : QuizService.seedQuizzesFr;
     Navigator.of(context).push(MaterialPageRoute(
       builder: (ctx) => Scaffold(
-        appBar: AppBar(title: Text(tr('Personnages'))),
+        appBar: AppBar(
+            automaticallyImplyLeading: false,
+            leadingWidth: 84,
+            leading: ModalRoute.of(context)?.canPop == true
+                ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+                : null,
+            title: Text(tr('Personnages'))),
         body: ListView.builder(
           itemCount: banque.length,
           itemBuilder: (_, i) => ListTile(
             minTileHeight: 56,
             leading: const Icon(LucideIcons.user),
             title: Text(banque[i].character),
-            subtitle:
-                Text('${banque[i].questions.length} ${tr('questions')}'),
+            subtitle: Text('${banque[i].questions.length} ${tr('questions')}'),
             trailing: const Icon(LucideIcons.chevronRight),
             onTap: () => Navigator.of(ctx).push(MaterialPageRoute(
               builder: (_) => LecteurQuiz(
@@ -334,7 +349,13 @@ class _PageJeuxBibliquesState extends State<PageJeuxBibliques> {
   void _ouvrirVersets() {
     Navigator.of(context).push(MaterialPageRoute(
       builder: (ctx) => Scaffold(
-        appBar: AppBar(title: Text(tr('Versets à mémoriser'))),
+        appBar: AppBar(
+            automaticallyImplyLeading: false,
+            leadingWidth: 84,
+            leading: ModalRoute.of(context)?.canPop == true
+                ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+                : null,
+            title: Text(tr('Versets à mémoriser'))),
         body: ListView.builder(
           itemCount: sujetsVersets.length,
           itemBuilder: (_, i) {
@@ -453,30 +474,36 @@ class _PageJeuxBibliquesState extends State<PageJeuxBibliques> {
                 '${duel['adversaire_id'] ?? ''}' == api.membreId
             ? Wrap(spacing: 6, children: [
                 FilledButton(
-                  onPressed: _action ? null : () => _actionDuel(duel, 'accepter'),
+                  onPressed:
+                      _action ? null : () => _actionDuel(duel, 'accepter'),
                   child: Text(tr('Accepter')),
                 ),
                 OutlinedButton(
-                  onPressed: _action ? null : () => _actionDuel(duel, 'refuser'),
+                  onPressed:
+                      _action ? null : () => _actionDuel(duel, 'refuser'),
                   child: Text(tr('Refuser')),
                 ),
               ])
             : PopupMenuButton<String>(
-          onSelected: (choix) => _actionDuel(duel, choix),
-          itemBuilder: (_) => [
-            if (statut == 'invite') ...[
-              PopupMenuItem(value: 'accepter', child: Text(tr('Accepter'))),
-              PopupMenuItem(
-                  value: 'refuser', child: Text(tr('Refuser sans pénalité'))),
-            ],
-            if (statut == 'en_cours' || statut == 'accepte')
-              PopupMenuItem(value: 'jouer', child: Text(tr('Jouer'))),
-            if (statut == 'termine')
-              PopupMenuItem(value: 'revanche', child: Text(tr('Revanche'))),
-            if (code.isNotEmpty)
-              PopupMenuItem(value: 'copier', child: Text(tr('Copier le code'))),
-          ],
-        ),
+                onSelected: (choix) => _actionDuel(duel, choix),
+                itemBuilder: (_) => [
+                  if (statut == 'invite') ...[
+                    PopupMenuItem(
+                        value: 'accepter', child: Text(tr('Accepter'))),
+                    PopupMenuItem(
+                        value: 'refuser',
+                        child: Text(tr('Refuser sans pénalité'))),
+                  ],
+                  if (statut == 'en_cours' || statut == 'accepte')
+                    PopupMenuItem(value: 'jouer', child: Text(tr('Jouer'))),
+                  if (statut == 'termine')
+                    PopupMenuItem(
+                        value: 'revanche', child: Text(tr('Revanche'))),
+                  if (code.isNotEmpty)
+                    PopupMenuItem(
+                        value: 'copier', child: Text(tr('Copier le code'))),
+                ],
+              ),
       ),
     );
   }
@@ -567,7 +594,6 @@ class _PageJeuxBibliquesState extends State<PageJeuxBibliques> {
       await _charger();
     });
   }
-
 
   Future<void> _creerCodeSecours() => _agir(() async {
         final duel = await api.jeuxCreerDuel(langue: _langue);
@@ -737,8 +763,8 @@ class _PageJeuxBibliquesState extends State<PageJeuxBibliques> {
   }
 
   Widget _carteAide(Map<String, dynamic> aide) {
-    final question = (aide['question'] as Map?)?.cast<String, dynamic>() ??
-        aide;
+    final question =
+        (aide['question'] as Map?)?.cast<String, dynamic>() ?? aide;
     final choix = [
       for (final c in (question['choix'] as List? ?? const [])) '$c',
     ];
@@ -809,8 +835,7 @@ class _PageJeuxBibliquesState extends State<PageJeuxBibliques> {
     );
   }
 
-  Widget _carteMessage(String texte,
-      {String? action, VoidCallback? onAction}) {
+  Widget _carteMessage(String texte, {String? action, VoidCallback? onAction}) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -882,9 +907,8 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
   QuestionJeux get _question =>
       _questions[widget.mode == 'paliers' ? 0 : _index];
   int get _totalAffiche => widget.mode == 'paliers' ? 15 : _questions.length;
-  int get _limite => widget.mode == 'paliers'
-      ? tempsLimitePalier(_index + 1)
-      : 20;
+  int get _limite =>
+      widget.mode == 'paliers' ? tempsLimitePalier(_index + 1) : 20;
 
   @override
   void initState() {
@@ -1038,8 +1062,8 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
   Future<void> _joker(String type) async {
     if (_jokersUtilises.contains(type) || _choisie != null) return;
     try {
-      final reponse = await api.jeuxPaliersJoker(_id,
-          type: type, questionId: _question.id);
+      final reponse =
+          await api.jeuxPaliersJoker(_id, type: type, questionId: _question.id);
       if (!mounted) return;
       setState(() {
         _jokersUtilises = {..._jokersUtilises, type};
@@ -1133,8 +1157,12 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
             ? PaletteNouvelle.bleuNuit
             : CouleursTheme.fond(context),
         appBar: AppBar(
+          automaticallyImplyLeading: false,
+          leadingWidth: 84,
+          leading: _termine && ModalRoute.of(context)?.canPop == true
+              ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+              : null,
           title: Text(widget.titre),
-          automaticallyImplyLeading: _termine,
           backgroundColor: widget.mode == 'paliers'
               ? PaletteNouvelle.bleuNuit
               : CouleursTheme.fond(context),
@@ -1189,9 +1217,8 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
         LinearProgressIndicator(
           value: (_index + 1) / _totalAffiche,
           minHeight: 6,
-          backgroundColor: sombre
-              ? Colors.white24
-              : CouleursTheme.ligne(context),
+          backgroundColor:
+              sombre ? Colors.white24 : CouleursTheme.ligne(context),
           valueColor: const AlwaysStoppedAnimation(PaletteNouvelle.or),
         ),
         if (widget.mode == 'paliers') ...[
@@ -1323,9 +1350,7 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
             backgroundColor: fond,
             side: BorderSide(
                 color: bord ??
-                    (sombre
-                        ? Colors.white38
-                        : CouleursTheme.ligne(context))),
+                    (sombre ? Colors.white38 : CouleursTheme.ligne(context))),
             foregroundColor: texte,
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -1339,9 +1364,8 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
   }
 
   Widget _resultat() {
-    final niveau = widget.mode == 'paliers'
-        ? niveauGardePalier(_score)
-        : _score;
+    final niveau =
+        widget.mode == 'paliers' ? niveauGardePalier(_score) : _score;
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 32, 20, 24),
       children: [

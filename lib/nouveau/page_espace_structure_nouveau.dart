@@ -5,7 +5,7 @@
 // (Tableau de Bord, Bureau, Finances), Accueil et
 // validation (Scolarité, Cours), Publier (Média).
 // Aucun onglet retiré, aucun doublon, aucune porte morte.
-// Carte blanche, bleu e-System #1877F2 en accent.
+// Carte blanche, bleu e-System #0B5ED7 en accent.
 // Données du serveur seulement, aucun contenu de
 // démonstration. Les champs sans donnée réelle restent
 // vides ou à confirmer.
@@ -32,9 +32,10 @@ import 'service_compta.dart';
 import 'service_t14.dart';
 import 'service_t18.dart';
 import 'service_t9.dart';
+import 'smart.dart' show RetourEcrit;
 
 /// Bleu e-System, refonte smart, accent seulement.
-const _bleuSmart = Color(0xFF1877F2);
+const _bleuSmart = Color(0xFF0B5ED7);
 
 /// Palette de l'Espace structure, alignée sur
 /// l'application, lot F, 11 déc. 2026, maquette
@@ -1507,6 +1508,11 @@ class _PageEspaceStructureNouveauState
       child: Scaffold(
         backgroundColor: PaletteEspaceStructure.fondEcran(context),
         appBar: AppBar(
+          automaticallyImplyLeading: false,
+          leadingWidth: 84,
+          leading: ModalRoute.of(context)?.canPop == true
+              ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+              : null,
           title: Text(
             tr('Espace structure'),
             style: TextStyle(color: CouleursTheme.encre(context)),
@@ -1685,10 +1691,9 @@ class _PageEspaceStructureNouveauState
       if (!widget.poussee)
         Align(
           alignment: Alignment.centerLeft,
-          child: TextButton.icon(
+          child: TextButton(
             onPressed: _fermerBureau,
-            icon: const Icon(Icons.arrow_back, size: 18),
-            label: Text(tr('Bureaux')),
+            child: Text(tr('Bureaux')),
             style: TextButton.styleFrom(
               foregroundColor: CouleursTheme.encre(context),
               padding: EdgeInsets.zero,

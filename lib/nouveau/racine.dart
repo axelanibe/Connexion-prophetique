@@ -72,7 +72,6 @@ import 'page_election_membre.dart';
 import 'page_jeux_bibliques.dart';
 import 'page_espace_admin.dart';
 import 'page_etablissements.dart';
-import 'page_espace_structure_nouveau.dart';
 import 'page_structure.dart';
 import 'page_conversation_messagerie.dart';
 import 'page_encadrement.dart';
@@ -94,7 +93,9 @@ import 'service_profil.dart';
 import 'service_t14.dart';
 import 'service_t18.dart';
 import 'service_t9.dart';
+import 'smart_pages.dart';
 import 'veille_reseau.dart';
+import 'smart.dart' show RetourEcrit;
 
 class RacineNouvelle extends StatefulWidget {
   const RacineNouvelle({
@@ -133,10 +134,13 @@ class _RacineNouvelleState extends State<RacineNouvelle>
   late final CacheContenus _cache;
 
   var _activites = <ActiviteAVenir>[];
+  var _activitesChargement = true;
   VersetPriere? _versetPriere;
   var _enEcoute = false;
   int? _bibleLivre;
   int? _bibleChapitre;
+  int? _bibleVerset;
+  String? _repriseBibleTexte;
   var _filtreConnexion = FiltreConnexion.tous;
   var _cleConnexion = 0;
 
@@ -198,6 +202,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     _quizCourant = _sessionDuJour();
     _chargerQuizJourFait();
     _chargerVersetPriere();
+    _chargerRepriseBible();
     // La langue change sans redémarrage : le verset du jour
     // est rechargé dans la nouvelle langue, au lieu de rester
     // dans l'ancienne.
@@ -252,6 +257,23 @@ class _RacineNouvelleState extends State<RacineNouvelle>
         },
       );
     }
+  }
+
+  Future<void> _chargerRepriseBible() async {
+    try {
+      final reprise = await _serviceBible.reprise(currentLang);
+      if (!mounted || reprise == null) return;
+      await BibleService.instance.load();
+      if (!mounted) return;
+      setState(() {
+        _repriseBibleTexte =
+            '${BibleService.instance.bookName(currentLang, reprise.book)} '
+            '${reprise.chapter}, ${tr('verset')} ${reprise.verse}';
+        _bibleLivre = reprise.book;
+        _bibleChapitre = reprise.chapter;
+        _bibleVerset = reprise.verse;
+      });
+    } catch (_) {}
   }
 
   Future<void> _chargerBadgeNotifications() async {
@@ -601,7 +623,10 @@ class _RacineNouvelleState extends State<RacineNouvelle>
     }
     final lignes = await _cache.chargerEvenements();
     if (!mounted) return;
-    setState(() => _activites = activitesDepuisEvenements(lignes));
+    setState(() {
+      _activites = activitesDepuisEvenements(lignes);
+      _activitesChargement = false;
+    });
   }
 
   /// Ajout d'un camp depuis l'accueil, même formulaire que
@@ -1005,11 +1030,15 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       MaterialPageRoute(
         builder: (_) => PageRechercheGlobale(
           serviceConnexion: _serviceConnexion,
+          role: _role,
           // Librairie vit dans Plus depuis le 11 déc. 2026,
           // la recherche ouvre sa destination directement.
-          onOuvrirLivre: (_) =>
-              _ouvrirDestination(DestinationNouvelle.librairie),
+          onOuvrirLivre: (_) {
+            Navigator.of(context).pop();
+            _ouvrirDestination(DestinationNouvelle.librairie);
+          },
           onOuvrirVerset: (livre, chapitre) {
+            Navigator.of(context).pop();
             setState(() {
               _bibleLivre = livre;
               _bibleChapitre = chapitre;
@@ -1018,7 +1047,14 @@ class _RacineNouvelleState extends State<RacineNouvelle>
           },
           // Connexion est le quatrième onglet depuis le
           // 11 déc. 2026, Camps au centre.
-          onOuvrirActualite: () => _allerOnglet(3),
+          onOuvrirActualite: () {
+            Navigator.of(context).pop();
+            _allerOnglet(3);
+          },
+          onOuvrirDestination: (d) {
+            Navigator.of(context).pop();
+            _ouvrirDestination(d);
+          },
         ),
       ),
     );
@@ -1096,18 +1132,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
             ajouterQuestionQuiz(context, onChange: _chargerQuizAjoutes),
         onGererQuestionsQuiz: () =>
             gererQuestionsQuiz(context, onChange: _chargerQuizAjoutes),
-        onStructure: () => Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => PageEspaceStructureNouveau(
-              service: _serviceT9,
-              serviceT14: _serviceT14,
-              serviceT18: _serviceT18,
-              onOuvrirCamps: () =>
-                  _ouvrirDestination(DestinationNouvelle.camps),
-              poussee: true,
-            ),
-          ),
-        ),
+        onStructure: () => _ouvrirDestination(DestinationNouvelle.structure),
         onChainePriere: () =>
             _ouvrirDestination(DestinationNouvelle.chainePriere),
         onCotisations: () =>
@@ -1115,6 +1140,9 @@ class _RacineNouvelleState extends State<RacineNouvelle>
         onParoleVivante: () =>
             _ouvrirDestination(DestinationNouvelle.mediaChretien),
         onVoirCamps: () => _ouvrirDestination(DestinationNouvelle.camps),
+        repriseBible: _repriseBibleTexte,
+        onReprendreBible: () => _allerOnglet(1),
+        onJeux: () => _ouvrirDestination(DestinationNouvelle.competitions),
         onMaCarte: _role.estVisiteur
             ? null
             : () => _ouvrirDestination(DestinationNouvelle.carte),
@@ -1141,6 +1169,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       scanAccueil: PageScanAccueil(
         agent: widget.membre?.matricule ?? widget.membre?.name ?? '',
       ),
+      statistiques: PageStatistiquesAdmin(service: _serviceT18),
       onDestinationRefusee: (_) {
         // Lot C : destination membre touchée par un visiteur,
         // invitation douce, aucun blocage du contenu public.
@@ -1181,6 +1210,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
         builder: (context) => PageNotificationsConnexion(
           service: _serviceConnexion,
           onOuvrirCotisation: _payerCotisation,
+          onReglages: () => _ouvrirDestination(DestinationNouvelle.parametres),
           onOuvrirPublication: (id) async {
             try {
               final publication = await _serviceConnexion.chargerDetail(id);
@@ -1214,6 +1244,7 @@ class _RacineNouvelleState extends State<RacineNouvelle>
         lang: currentLang,
         livreInitial: _bibleLivre,
         chapitreInitial: _bibleChapitre,
+        versetInitial: _bibleVerset,
       ),
       librairie: PageLibrairieNouvelle(
         service: _serviceLibrairie,
@@ -1265,6 +1296,12 @@ class _RacineNouvelleState extends State<RacineNouvelle>
               builder: (context) => Scaffold(
                 backgroundColor: CouleursTheme.carte(context),
                 appBar: AppBar(
+                  automaticallyImplyLeading: false,
+                  leadingWidth: 84,
+                  leading: ModalRoute.of(context)?.canPop == true
+                      ? RetourEcrit(
+                          onRetour: () => Navigator.of(context).maybePop())
+                      : null,
                   title: Text(
                     'Journal personnel',
                     style: TextStyle(color: CouleursTheme.encre(context)),
@@ -1360,6 +1397,11 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       ),
       camps: PageCamps(
         activites: _activites,
+        chargement: _activitesChargement,
+        onReessayer: () {
+          setState(() => _activitesChargement = true);
+          _chargerActivites();
+        },
         service: _serviceT9,
         evenementInitialId: _campOuvertId,
         onInitialConsomme: () => _campOuvertId = null,

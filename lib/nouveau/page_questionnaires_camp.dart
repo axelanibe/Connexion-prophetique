@@ -9,14 +9,14 @@ import '../i18n.dart';
 import '../services.dart';
 import '../ux_global.dart';
 import 'palette.dart';
+import 'smart.dart' show RetourEcrit;
 
 /// Écran admin, ouvert depuis Organiser dans l'Espace structure.
 class PageQuestionnairesCamp extends StatefulWidget {
   const PageQuestionnairesCamp({super.key});
 
   @override
-  State<PageQuestionnairesCamp> createState() =>
-      _PageQuestionnairesCampState();
+  State<PageQuestionnairesCamp> createState() => _PageQuestionnairesCampState();
 }
 
 class _PageQuestionnairesCampState extends State<PageQuestionnairesCamp> {
@@ -35,19 +35,21 @@ class _PageQuestionnairesCampState extends State<PageQuestionnairesCamp> {
   }
 
   Future<void> _charger() async {
-    if (mounted) setState(() { _chargement = true; _erreur = null; });
+    if (mounted)
+      setState(() {
+        _chargement = true;
+        _erreur = null;
+      });
     try {
       final evenements = await api.fetchEvenements();
       final camps = evenements
-          .where((e) =>
-              e['type'] == 'camp' || e['type'] == 'retraite')
+          .where((e) => e['type'] == 'camp' || e['type'] == 'retraite')
           .toList();
       final competitions = await api.fetchCompetitions();
       final quiz = competitions
           .where((c) =>
               c['discipline'] == 'quiz_biblique' &&
-              ['ouverte', 'en_cours', 'terminee']
-                  .contains(c['statut']))
+              ['ouverte', 'en_cours', 'terminee'].contains(c['statut']))
           .toList();
       if (!mounted) return;
       setState(() {
@@ -134,11 +136,10 @@ class _PageQuestionnairesCampState extends State<PageQuestionnairesCamp> {
   }
 
   Future<void> _choisirAjout() async {
-    final personnages = (isEn
-            ? QuizService.seedQuizzesEn
-            : QuizService.seedQuizzesFr)
-        .map((q) => q.character)
-        .toList();
+    final personnages =
+        (isEn ? QuizService.seedQuizzesEn : QuizService.seedQuizzesFr)
+            .map((q) => q.character)
+            .toList();
     final choix = await showModalBottomSheet<(String, String)?>(
       context: context,
       isScrollControlled: true,
@@ -173,8 +174,7 @@ class _PageQuestionnairesCampState extends State<PageQuestionnairesCamp> {
               ListTile(
                 title: Text(nom),
                 trailing: const Icon(Icons.add),
-                onTap: () =>
-                    Navigator.pop(feuilleContext, ('personnage', nom)),
+                onTap: () => Navigator.pop(feuilleContext, ('personnage', nom)),
               ),
             const SizedBox(height: 16),
             Text(
@@ -206,11 +206,15 @@ class _PageQuestionnairesCampState extends State<PageQuestionnairesCamp> {
     return Scaffold(
       backgroundColor: CouleursTheme.fond(context),
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: ModalRoute.of(context)?.canPop == true
+            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+            : null,
         title: Text(tr('Questionnaires du camp')),
         // Titre blanc du thème global sur fond blanc : illisible.
         // Style explicite, encre du thème, bleu nuit en clair.
-        titleTextStyle:
-            Ux.title(size: 18, color: CouleursTheme.encre(context)),
+        titleTextStyle: Ux.title(size: 18, color: CouleursTheme.encre(context)),
         backgroundColor: CouleursTheme.fond(context),
         foregroundColor: CouleursTheme.encre(context),
         elevation: 0,
@@ -320,8 +324,7 @@ class _PageQuestionnairesCampState extends State<PageQuestionnairesCamp> {
                     ),
                     trailing: IconButton(
                       icon: const Icon(Icons.delete_outline),
-                      onPressed:
-                          _action ? null : () => _retirer(questionnaire),
+                      onPressed: _action ? null : () => _retirer(questionnaire),
                     ),
                   ),
                 ),

@@ -13,13 +13,13 @@ import '../ux_global.dart';
 import 'lecteur_quiz.dart';
 import 'palette.dart';
 import 'regles_match.dart';
+import 'smart.dart' show RetourEcrit;
 
 /// Questions d'un match, depuis les indices de la banque locale.
 /// La banque est dans le même ordre en français et en anglais.
 Quiz quizMatch(List<int> indices, String langue) {
-  final banque = langue == 'en'
-      ? QuizService.seedQuizzesEn
-      : QuizService.seedQuizzesFr;
+  final banque =
+      langue == 'en' ? QuizService.seedQuizzesEn : QuizService.seedQuizzesFr;
   final questions = banque.expand((q) => q.questions).toList();
   return Quiz(
     id: 'match-$langue',
@@ -57,10 +57,18 @@ class _PageMatchsState extends State<PageMatchs> {
   }
 
   Future<void> _charger() async {
-    if (mounted) setState(() { _chargement = true; _erreur = null; });
+    if (mounted)
+      setState(() {
+        _chargement = true;
+        _erreur = null;
+      });
     try {
       final matchs = await api.fetchMatchs();
-      if (mounted) setState(() { _matchs = matchs; _chargement = false; });
+      if (mounted)
+        setState(() {
+          _matchs = matchs;
+          _chargement = false;
+        });
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -76,8 +84,7 @@ class _PageMatchsState extends State<PageMatchs> {
   @override
   Widget build(BuildContext context) {
     final aRepondre = _matchs
-        .where((m) =>
-            m['statut'] == 'en_attente' && m['mon_role'] == 'defie')
+        .where((m) => m['statut'] == 'en_attente' && m['mon_role'] == 'defie')
         .toList();
     final enCours = _matchs
         .where((m) => m['statut'] == 'accepte' || m['statut'] == 'en_cours')
@@ -88,11 +95,15 @@ class _PageMatchsState extends State<PageMatchs> {
     return Scaffold(
       backgroundColor: CouleursTheme.fond(context),
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: ModalRoute.of(context)?.canPop == true
+            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+            : null,
         title: Text(tr('Matchs')),
         // Titre blanc du thème global sur fond blanc : illisible.
         // Style explicite, encre du thème, bleu nuit en clair.
-        titleTextStyle:
-            Ux.title(size: 18, color: CouleursTheme.encre(context)),
+        titleTextStyle: Ux.title(size: 18, color: CouleursTheme.encre(context)),
         backgroundColor: CouleursTheme.fond(context),
         foregroundColor: CouleursTheme.encre(context),
         elevation: 0,
@@ -194,14 +205,12 @@ class _PageMatchsState extends State<PageMatchs> {
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         subtitle: Text(
-          [if (matricule.isNotEmpty) matricule, statut]
-              .join(' · '),
+          [if (matricule.isNotEmpty) matricule, statut].join(' · '),
         ),
         trailing: const Icon(Icons.chevron_right),
         onTap: () async {
           await Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) =>
-                PageDetailMatch(matchId: match['id'].toString()),
+            builder: (_) => PageDetailMatch(matchId: match['id'].toString()),
           ));
           _charger();
         },
@@ -253,9 +262,8 @@ class _PageNouveauMatchState extends State<PageNouveauMatch> {
       final moi = api.membreId;
       if (mounted) {
         setState(() {
-          _resultats = resultats
-              .where((m) => m['id']?.toString() != moi)
-              .toList();
+          _resultats =
+              resultats.where((m) => m['id']?.toString() != moi).toList();
           _rechercheEnCours = false;
         });
       }
@@ -314,11 +322,15 @@ class _PageNouveauMatchState extends State<PageNouveauMatch> {
     return Scaffold(
       backgroundColor: CouleursTheme.fond(context),
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: ModalRoute.of(context)?.canPop == true
+            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+            : null,
         title: Text(tr('Nouveau match')),
         // Titre blanc du thème global sur fond blanc : illisible.
         // Style explicite, encre du thème, bleu nuit en clair.
-        titleTextStyle:
-            Ux.title(size: 18, color: CouleursTheme.encre(context)),
+        titleTextStyle: Ux.title(size: 18, color: CouleursTheme.encre(context)),
         backgroundColor: CouleursTheme.fond(context),
         foregroundColor: CouleursTheme.encre(context),
         elevation: 0,
@@ -350,7 +362,9 @@ class _PageNouveauMatchState extends State<PageNouveauMatch> {
                 child: CircularProgressIndicator(),
               ),
             ),
-          if (!_rechercheEnCours && _recherche.text.trim().isNotEmpty && _resultats.isEmpty)
+          if (!_rechercheEnCours &&
+              _recherche.text.trim().isNotEmpty &&
+              _resultats.isEmpty)
             Card(
               elevation: 0,
               color: CouleursTheme.carte(context),
@@ -416,8 +430,7 @@ class _PageDetailMatchState extends State<PageDetailMatch> {
   String? _erreur;
   Map<String, dynamic> _match = {};
 
-  bool get _jeSuisDefiant =>
-      _match['defiant_id']?.toString() == api.membreId;
+  bool get _jeSuisDefiant => _match['defiant_id']?.toString() == api.membreId;
   bool get _jaiJoue => _jeSuisDefiant
       ? _match['niveau_defiant'] != null
       : _match['niveau_defie'] != null;
@@ -454,10 +467,18 @@ class _PageDetailMatchState extends State<PageDetailMatch> {
   }
 
   Future<void> _charger() async {
-    if (mounted) setState(() { _chargement = true; _erreur = null; });
+    if (mounted)
+      setState(() {
+        _chargement = true;
+        _erreur = null;
+      });
     try {
       final match = await api.fetchMatch(widget.matchId);
-      if (mounted) setState(() { _match = match; _chargement = false; });
+      if (mounted)
+        setState(() {
+          _match = match;
+          _chargement = false;
+        });
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -486,9 +507,8 @@ class _PageDetailMatchState extends State<PageDetailMatch> {
       }
       await _charger();
     } catch (e) {
-      _message(e is ApiException
-          ? e.message
-          : tr('Impossible pour le moment.'));
+      _message(
+          e is ApiException ? e.message : tr('Impossible pour le moment.'));
     } finally {
       if (mounted) setState(() => _action = false);
     }
@@ -520,9 +540,8 @@ class _PageDetailMatchState extends State<PageDetailMatch> {
               score: score,
             );
           } catch (e) {
-            _message(e is ApiException
-                ? e.message
-                : tr('Résultat non enregistré.'));
+            _message(
+                e is ApiException ? e.message : tr('Résultat non enregistré.'));
           }
           await _charger();
         },
@@ -541,11 +560,15 @@ class _PageDetailMatchState extends State<PageDetailMatch> {
     return Scaffold(
       backgroundColor: CouleursTheme.fond(context),
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: ModalRoute.of(context)?.canPop == true
+            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+            : null,
         title: Text(tr('Match')),
         // Titre blanc du thème global sur fond blanc : illisible.
         // Style explicite, encre du thème, bleu nuit en clair.
-        titleTextStyle:
-            Ux.title(size: 18, color: CouleursTheme.encre(context)),
+        titleTextStyle: Ux.title(size: 18, color: CouleursTheme.encre(context)),
         backgroundColor: CouleursTheme.fond(context),
         foregroundColor: CouleursTheme.encre(context),
         elevation: 0,

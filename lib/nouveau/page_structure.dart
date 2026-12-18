@@ -31,11 +31,12 @@ import 'palette.dart';
 import 'service_t14.dart';
 import 'service_t18.dart';
 import 'service_t9.dart';
+import 'smart.dart' show RetourEcrit;
 
 /// Boutons du lot Espace structure : action principale bleu nuit
 /// à texte blanc, action secondaire or du thème à texte or du
 /// thème. Lot 4, diagnostic 10 déc. 2026 : or foncé fixe
-/// #1463CC sur carte sombre, 3,15 pour 1. Or du thème, vif en
+/// #084FAE sur carte sombre, 3,15 pour 1. Or du thème, vif en
 /// sombre, 8,27 pour 1, foncé en clair, 5,06 pour 1.
 /// Les états désactivés gardent leurs couleurs par défaut (la
 /// résolution à null laisse la place au style par défaut) et les
@@ -920,6 +921,11 @@ class _PageBureauState extends State<PageBureau> {
     return Scaffold(
       backgroundColor: CouleursTheme.fond(context),
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: ModalRoute.of(context)?.canPop == true
+            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+            : null,
         backgroundColor: CouleursTheme.carte(context),
         title: Text(
           tr('Le Bureau'),
@@ -1271,6 +1277,11 @@ class _PageEspaceStructureState extends State<PageEspaceStructure> {
       Scaffold(
         backgroundColor: fondEcran,
         appBar: AppBar(
+          automaticallyImplyLeading: false,
+          leadingWidth: 84,
+          leading: ModalRoute.of(context)?.canPop == true
+              ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+              : null,
           title: Text(
             tr('Espace structure'),
             style: TextStyle(color: CouleursTheme.encre(context)),
@@ -2014,9 +2025,8 @@ class _PageGererMembresState extends State<PageGererMembres> {
                 titre: apercu == null
                     ? tr('Gérer les membres')
                     : _titreApercu(apercu),
-                enfant: apercu == null
-                    ? _corpsPrincipal()
-                    : _corpsApercu(apercu),
+                enfant:
+                    apercu == null ? _corpsPrincipal() : _corpsApercu(apercu),
               ),
               if (apercu == null) ...[
                 _voileRoue(),
@@ -2175,8 +2185,8 @@ class _PageGererMembresState extends State<PageGererMembres> {
   /// Un nœud de la roue, pastille à gauche et cercle à droite.
   /// Le cercle touche l'arc par son bord droit, la pastille
   /// s'étend vers la gauche, comme dans le prototype.
-  Widget _noeudRoue(int index, double ancrageX, double ancrageY,
-      double largeur) {
+  Widget _noeudRoue(
+      int index, double ancrageX, double ancrageY, double largeur) {
     final (apercu, icone) = _actionsRoue[index];
     final emplacement = (index + _rotation) % _actionsRoue.length;
     final angle = _anglesRoue[emplacement] * math.pi / 180;
@@ -2220,9 +2230,9 @@ class _PageGererMembresState extends State<PageGererMembres> {
                       vertical: 7,
                     ),
                     decoration: BoxDecoration(
-                      // Sombre dans les deux modes : #1463CC,
+                      // Sombre dans les deux modes : #084FAE,
                       // bordure or fine, titre blanc,
-                      // sous-titre #1877F2.
+                      // sous-titre #0B5ED7.
                       color: PaletteNouvelle.bleuNuit,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
@@ -2324,61 +2334,61 @@ class _PageGererMembresState extends State<PageGererMembres> {
         onPanEnd: (_) => _persisterPositionRoue(),
         onLongPress: _reinitialiserPositionRoue,
         child: SizedBox(
-        width: 50,
-        height: 50,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Material(
-              color: PaletteNouvelle.bleuNuit,
-              shape: CircleBorder(
-                side: const BorderSide(
-                  color: PaletteNouvelle.or,
-                  width: 2.5,
+          width: 50,
+          height: 50,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Material(
+                color: PaletteNouvelle.bleuNuit,
+                shape: CircleBorder(
+                  side: const BorderSide(
+                    color: PaletteNouvelle.or,
+                    width: 2.5,
+                  ),
                 ),
-              ),
-              elevation: 8,
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: _basculerRoue,
-                child: Center(
-                  child: AnimatedRotation(
-                    turns: _roueOuverte ? 0.125 : 0,
-                    duration: const Duration(milliseconds: 200),
-                    child: _iconeRoue(),
+                elevation: 8,
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: _basculerRoue,
+                  child: Center(
+                    child: AnimatedRotation(
+                      turns: _roueOuverte ? 0.125 : 0,
+                      duration: const Duration(milliseconds: 200),
+                      child: _iconeRoue(),
+                    ),
                   ),
                 ),
               ),
-            ),
-            if (filtreActif)
-              Positioned(
-                top: -1,
-                right: -1,
-                child: Container(
-                      constraints: const BoxConstraints(
-                        minWidth: 16,
-                        minHeight: 16,
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 3),
-                      decoration: BoxDecoration(
-                        color: PaletteNouvelle.or,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.white, width: 2),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        '$compteur',
-                        style: const TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.w800,
-                          color: PaletteNouvelle.bleuNuit,
-                          decoration: TextDecoration.none,
-                        ),
+              if (filtreActif)
+                Positioned(
+                  top: -1,
+                  right: -1,
+                  child: Container(
+                    constraints: const BoxConstraints(
+                      minWidth: 16,
+                      minHeight: 16,
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    decoration: BoxDecoration(
+                      color: PaletteNouvelle.or,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.white, width: 2),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      '$compteur',
+                      style: const TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                        color: PaletteNouvelle.bleuNuit,
+                        decoration: TextDecoration.none,
                       ),
                     ),
-              ),
-          ],
-        ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -2480,20 +2490,7 @@ class _PageGererMembresState extends State<PageGererMembres> {
       children: [
         Row(
           children: [
-            IconButton(
-              onPressed: () => setState(() => _apercu = null),
-              icon: Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: CouleursTheme.ligne(context),
-                  ),
-                ),
-                child: const Icon(Icons.chevron_left, size: 22),
-              ),
-            ),
+            RetourEcrit(onRetour: () => setState(() => _apercu = null)),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -2596,8 +2593,7 @@ class _PageGererMembresState extends State<PageGererMembres> {
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: DataTable(
-          headingRowColor:
-              WidgetStateProperty.all(PaletteNouvelle.bleuNuit),
+          headingRowColor: WidgetStateProperty.all(PaletteNouvelle.bleuNuit),
           headingTextStyle: const TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.w700,
@@ -2996,7 +2992,7 @@ class _PageFichesImprimablesState extends State<PageFichesImprimables> {
     final membres = widget.service.membresAdmin;
     final tampon = StringBuffer(
       '<html><head><meta charset="utf-8"><style>'
-      'body{font-family:sans-serif;color:#1463CC}'
+      'body{font-family:sans-serif;color:#084FAE}'
       'h1{font-size:18px}h2{font-size:15px;margin:24px 0 4px}'
       'p{margin:2px 0;font-size:13px}'
       '.fiche{page-break-inside:avoid}</style></head><body>'
