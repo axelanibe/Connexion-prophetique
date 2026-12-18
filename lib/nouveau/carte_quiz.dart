@@ -111,8 +111,7 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
       disabledBackgroundColor: sombre
           ? PaletteNouvelle.or.withValues(alpha: 0.45)
           : PaletteNouvelle.bleuNuit.withValues(alpha: 0.35),
-      disabledForegroundColor:
-          sombre ? PaletteNouvelle.bleuNuit : Colors.white,
+      disabledForegroundColor: sombre ? PaletteNouvelle.bleuNuit : Colors.white,
       textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
     );
@@ -149,17 +148,22 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
                   color: PaletteNouvelle.bleuNuit,
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Icon(LucideIcons.circleHelp, color: PaletteNouvelle.or, size: 24),
+                child: const Icon(LucideIcons.circleHelp,
+                    color: PaletteNouvelle.or, size: 24),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   tr('Quiz Bible'),
-                  style: TextStyle(color: CouleursTheme.encre(context), fontSize: 18, fontWeight: FontWeight.w800),
+                  style: TextStyle(
+                      color: CouleursTheme.encre(context),
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800),
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
                   color: CouleursTheme.pastille(context),
                   borderRadius: BorderRadius.circular(20),
@@ -168,7 +172,10 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
                   // Session mélangée : le badge montre le
                   // nombre de questions, plus de numéro de quiz.
                   '${quiz.nombreQuestions} questions',
-                  style: TextStyle(color: CouleursTheme.orTexte(context), fontSize: 12, fontWeight: FontWeight.w800),
+                  style: TextStyle(
+                      color: CouleursTheme.orTexte(context),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800),
                 ),
               ),
             ],
@@ -189,7 +196,8 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
             height: 52,
             child: FilledButton(
               style: _styleBoutonQuiz(),
-              onPressed: dejaJoue ? null : () => setState(() => _commence = true),
+              onPressed:
+                  dejaJoue ? null : () => setState(() => _commence = true),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -234,12 +242,19 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
               children: [
                 Text(
                   tr('QUIZ DU MOMENT'),
-                  style: TextStyle(color: PaletteNouvelle.or, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 3),
+                  style: TextStyle(
+                      color: PaletteNouvelle.or,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 3),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   'Personnage : ${quiz.personnage}',
-                  style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 6),
                 Text(
@@ -266,7 +281,11 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
               children: [
                 Text(
                   quiz.question,
-                  style: TextStyle(color: CouleursTheme.encre(context), fontSize: 17, fontWeight: FontWeight.w700, height: 1.3),
+                  style: TextStyle(
+                      color: CouleursTheme.encre(context),
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      height: 1.3),
                 ),
                 const SizedBox(height: 16),
                 for (var i = 0; i < quiz.choix.length; i++) ...[
@@ -278,7 +297,9 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
                         : (i == quiz.bonneReponse
                             ? 1
                             : (i == quiz.reponseChoisie ? 2 : 0)),
-                    diminue: repondu && i != quiz.bonneReponse && i != quiz.reponseChoisie,
+                    diminue: repondu &&
+                        i != quiz.bonneReponse &&
+                        i != quiz.reponseChoisie,
                     onTap: repondu ? null : () => widget.onRepondre?.call(i),
                   ),
                   if (i < quiz.choix.length - 1) const SizedBox(height: 10),
@@ -298,7 +319,9 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
                     child: FilledButton(
                       style: _styleBoutonQuiz(),
                       onPressed: widget.onQuestionSuivante,
-                      child: Text(quiz.estDerniere ? tr('Voir mon score') : tr('Question suivante')),
+                      child: Text(quiz.estDerniere
+                          ? tr('Voir mon score')
+                          : tr('Question suivante')),
                     ),
                   ),
                 ],
@@ -353,12 +376,18 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
         children: [
           Text(
             tr('Quiz Bible'),
-            style: TextStyle(color: CouleursTheme.encre(context), fontSize: 18, fontWeight: FontWeight.w800),
+            style: TextStyle(
+                color: CouleursTheme.encre(context),
+                fontSize: 18,
+                fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 8),
           Text(
             'Score : ${quiz.scoreFinal} / ${quiz.totalFinal}',
-            style: TextStyle(color: CouleursTheme.encre(context), fontSize: 16, fontWeight: FontWeight.w700),
+            style: TextStyle(
+                color: CouleursTheme.encre(context),
+                fontSize: 16,
+                fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 16),
           SizedBox(
@@ -367,7 +396,8 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
             child: FilledButton(
               style: _styleBoutonQuiz(),
               onPressed: null,
-              child: Text(tr('Rejouer demain'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+              child: Text(tr('Rejouer demain'),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
             ),
           ),
         ],
@@ -445,18 +475,27 @@ class _Choix extends StatelessWidget {
                 ),
                 child: Text(
                   lettre,
-                  style: TextStyle(color: couleurLettre, fontSize: 14, fontWeight: FontWeight.w800),
+                  style: TextStyle(
+                      color: couleurLettre,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   texte,
-                  style: TextStyle(color: couleurLettre, fontSize: 15, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                      color: couleurLettre,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600),
                 ),
               ),
-              if (etat == 1) Icon(Icons.check_circle_outlined, color: couleurLettre, size: 20),
-              if (etat == 2) Icon(Icons.cancel_outlined, color: couleurLettre, size: 20),
+              if (etat == 1)
+                Icon(Icons.check_circle_outlined,
+                    color: couleurLettre, size: 20),
+              if (etat == 2)
+                Icon(Icons.cancel_outlined, color: couleurLettre, size: 20),
             ],
           ),
         ),

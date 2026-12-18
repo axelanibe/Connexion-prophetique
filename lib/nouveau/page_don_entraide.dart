@@ -180,7 +180,8 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
       return;
     }
     if (!api.isConnected) {
-      _dire(tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez.'));
+      _dire(
+          tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez.'));
       return;
     }
     setState(() => _occupe = true);
@@ -199,9 +200,7 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
         reference,
         montant,
         titreProduit: tr('Don'),
-        sousTitre: _objet.text.trim().isEmpty
-            ? tr('Don')
-            : _objet.text.trim(),
+        sousTitre: _objet.text.trim().isEmpty ? tr('Don') : _objet.text.trim(),
       );
     } catch (_) {
       if (mounted) {
@@ -215,7 +214,8 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
     if (gardeIosPaiementsActive) return;
     if (_occupe) return;
     if (!api.isConnected) {
-      _dire(tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez.'));
+      _dire(
+          tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez.'));
       return;
     }
     setState(() => _occupe = true);
@@ -225,7 +225,8 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
       if (reference.isEmpty) {
         if (mounted) {
           setState(() => _occupe = false);
-          _dire(tr('Cotisation impossible pour le moment. Réessaie plus tard.'));
+          _dire(
+              tr('Cotisation impossible pour le moment. Réessaie plus tard.'));
         }
         return;
       }
@@ -251,7 +252,8 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
       return;
     }
     if (!api.isConnected) {
-      _dire(tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez.'));
+      _dire(
+          tr('Serveur injoignable. Vérifiez votre connexion, puis réessayez.'));
       return;
     }
     setState(() => _occupe = true);
@@ -409,97 +411,97 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
         if (gardeIosPaiementsActive)
           const RappelAccesCompteIos()
         else
-        Card(
-          color: CouleursTheme.carte(context),
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(Grille.carte),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tr('Faire un don ou cotiser'),
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _montant,
-                  keyboardType: TextInputType.number,
-                  style: TextStyle(color: CouleursTheme.encre(context)),
-                  decoration: InputDecoration(
-                    labelText: tr('Montant · FCFA'),
-                    hintText: tr('Montant libre'),
-                    border: const OutlineInputBorder(),
-                    filled: true,
-                    fillColor: CouleursTheme.carte(context),
+          Card(
+            color: CouleursTheme.carte(context),
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(Grille.carte),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr('Faire un don ou cotiser'),
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
-                ),
-                const SizedBox(height: Grille.tuile),
-                TextField(
-                  controller: _objet,
-                  style: TextStyle(color: CouleursTheme.encre(context)),
-                  decoration: InputDecoration(
-                    labelText: tr('Objet du don (facultatif)'),
-                    hintText: tr('Don libre, Camp, Action sociale…'),
-                    border: const OutlineInputBorder(),
-                    filled: true,
-                    fillColor: CouleursTheme.carte(context),
-                  ),
-                ),
-                const SizedBox(height: Grille.tuile),
-                Row(
-                  children: [
-                    Expanded(
-                      child: SizedBox(
-                        height: 52,
-                        child: FilledButton(
-                          onPressed: _occupe ? null : _faireDon,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: CouleursTheme.orIcone(context),
-                            // Lot 4, diagnostic 10 déc. 2026 : blanc
-                            // sur or, 2,24 pour 1. Bleu nuit sur or,
-                            // 8,10 pour 1 en sombre, 5,00 pour 1
-                            // en clair.
-                            foregroundColor: Colors.white,
-                          ),
-                          child: Text(tr('Continuer')),
-                        ),
-                      ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _montant,
+                    keyboardType: TextInputType.number,
+                    style: TextStyle(color: CouleursTheme.encre(context)),
+                    decoration: InputDecoration(
+                      labelText: tr('Montant · FCFA'),
+                      hintText: tr('Montant libre'),
+                      border: const OutlineInputBorder(),
+                      filled: true,
+                      fillColor: CouleursTheme.carte(context),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: SizedBox(
-                        height: 52,
-                        child: OutlinedButton.icon(
-                          onPressed: _occupe ? null : _payerCotisation,
-                          icon: const Icon(LucideIcons.wallet, size: 16),
-                          // Point 9, 8 déc. 2026 : le libellé
-                          // tient sur une seule ligne, sans
-                          // couper le mot. Ajustement vers le
-                          // bas et marge horizontale réduite.
-                          // Le F seul passait à la ligne.
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
+                  ),
+                  const SizedBox(height: Grille.tuile),
+                  TextField(
+                    controller: _objet,
+                    style: TextStyle(color: CouleursTheme.encre(context)),
+                    decoration: InputDecoration(
+                      labelText: tr('Objet du don (facultatif)'),
+                      hintText: tr('Don libre, Camp, Action sociale…'),
+                      border: const OutlineInputBorder(),
+                      filled: true,
+                      fillColor: CouleursTheme.carte(context),
+                    ),
+                  ),
+                  const SizedBox(height: Grille.tuile),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SizedBox(
+                          height: 52,
+                          child: FilledButton(
+                            onPressed: _occupe ? null : _faireDon,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: CouleursTheme.orIcone(context),
+                              // Lot 4, diagnostic 10 déc. 2026 : blanc
+                              // sur or, 2,24 pour 1. Bleu nuit sur or,
+                              // 8,10 pour 1 en sombre, 5,00 pour 1
+                              // en clair.
+                              foregroundColor: Colors.white,
                             ),
-                          ),
-                          label: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              tr('Cotisation : 1 000 F'),
-                              maxLines: 1,
-                              softWrap: false,
-                            ),
+                            child: Text(tr('Continuer')),
                           ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: SizedBox(
+                          height: 52,
+                          child: OutlinedButton.icon(
+                            onPressed: _occupe ? null : _payerCotisation,
+                            icon: const Icon(LucideIcons.wallet, size: 16),
+                            // Point 9, 8 déc. 2026 : le libellé
+                            // tient sur une seule ligne, sans
+                            // couper le mot. Ajustement vers le
+                            // bas et marge horizontale réduite.
+                            // Le F seul passait à la ligne.
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                            ),
+                            label: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                tr('Cotisation : 1 000 F'),
+                                maxLines: 1,
+                                softWrap: false,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
         const SizedBox(height: 12),
         if (!_charge)
           const EtatChargement(lignes: 2)
@@ -731,10 +733,11 @@ class _CarteCollecte extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             if (!gardeIosPaiementsActive)
-            Text(
-              '${_milliers(total)} FCFA sur ${_milliers(cible)} FCFA · $donateurs ${tr('donateurs')}',
-              style: TextStyle(color: CouleursTheme.doux(context), fontSize: 13),
-            ),
+              Text(
+                '${_milliers(total)} FCFA sur ${_milliers(cible)} FCFA · $donateurs ${tr('donateurs')}',
+                style:
+                    TextStyle(color: CouleursTheme.doux(context), fontSize: 13),
+              ),
             const SizedBox(height: Grille.tuile),
             LinearProgressIndicator(
               value: progression,
@@ -744,23 +747,23 @@ class _CarteCollecte extends StatelessWidget {
               borderRadius: BorderRadius.circular(4),
             ),
             if (!gardeIosPaiementsActive) ...[
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                for (final montant in [1000, 2500, 5000])
-                  Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        right: montant == 5000 ? 0 : 8,
-                      ),
-                      child: OutlinedButton(
-                        onPressed: () => onMontant(montant),
-                        child: Text('+ ${_montantF(montant)}'),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  for (final montant in [1000, 2500, 5000])
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          right: montant == 5000 ? 0 : 8,
+                        ),
+                        child: OutlinedButton(
+                          onPressed: () => onMontant(montant),
+                          child: Text('+ ${_montantF(montant)}'),
+                        ),
                       ),
                     ),
-                  ),
-              ],
-            ),
+                ],
+              ),
             ],
           ],
         ),
@@ -851,11 +854,11 @@ class _JaugeObjectif extends StatelessWidget {
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             if (!gardeIosPaiementsActive) ...[
-            const SizedBox(height: 6),
-            Text(
-              '${_milliers(total)} / ${_milliers(cible)}\u00A0F',
-              style: TextStyle(color: CouleursTheme.doux(context)),
-            ),
+              const SizedBox(height: 6),
+              Text(
+                '${_milliers(total)} / ${_milliers(cible)}\u00A0F',
+                style: TextStyle(color: CouleursTheme.doux(context)),
+              ),
             ],
             const SizedBox(height: Grille.tuile),
             LinearProgressIndicator(
@@ -886,9 +889,7 @@ class _LigneDon extends StatelessWidget {
   Widget build(BuildContext context) {
     final montant = (don['montant_fcfa'] as num?)?.toInt() ?? 0;
     final objet = (don['objet'] ?? don['motif'] ?? '').toString();
-    final titre = objet.isEmpty
-        ? tr('Don')
-        : objet;
+    final titre = objet.isEmpty ? tr('Don') : objet;
     return Card(
       color: CouleursTheme.carte(context),
       margin: const EdgeInsets.only(bottom: Grille.tuile),
@@ -904,10 +905,10 @@ class _LigneDon extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             if (!gardeIosPaiementsActive)
-            Text(
-              _montantF(montant),
-              style: const TextStyle(fontWeight: FontWeight.w800),
-            ),
+              Text(
+                _montantF(montant),
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
             if (onRecu != null) ...[
               const SizedBox(width: 4),
               TextButton(
@@ -1004,9 +1005,8 @@ class _LigneDemande extends StatelessWidget {
                           etapes[i],
                           style: TextStyle(
                             fontSize: 12,
-                            fontWeight: i == _etape
-                                ? FontWeight.w800
-                                : FontWeight.w400,
+                            fontWeight:
+                                i == _etape ? FontWeight.w800 : FontWeight.w400,
                             color: CouleursTheme.encre(context),
                           ),
                         ),

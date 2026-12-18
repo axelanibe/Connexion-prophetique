@@ -1462,7 +1462,8 @@ class BlocContexteCarte extends StatelessWidget {
               color: PaletteNouvelle.carteOr.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(donnees.icone, color: PaletteNouvelle.carteOr, size: 18),
+            child:
+                Icon(donnees.icone, color: PaletteNouvelle.carteOr, size: 18),
           ),
           const SizedBox(width: 12),
           Expanded(

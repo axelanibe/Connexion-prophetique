@@ -16,6 +16,7 @@ import '../ux_global.dart';
 import 'palette.dart';
 import 'regles_match.dart';
 import 'verset_exact_quiz.dart';
+import 'smart.dart' show RetourEcrit;
 
 /// Lecteur autonome : l'état du jeu vit ici, pas dans la page.
 /// [onTermine] est appelé une seule fois, à l'arrivée sur le résultat.
@@ -168,6 +169,11 @@ class _LecteurQuizState extends State<LecteurQuiz> {
       child: Scaffold(
         backgroundColor: CouleursTheme.fond(context),
         appBar: AppBar(
+          automaticallyImplyLeading: false,
+          leadingWidth: 84,
+          leading: ModalRoute.of(context)?.canPop == true
+              ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+              : null,
           title: Text(widget.titre),
           // Titre blanc du thème global sur fond blanc : illisible.
           // Style explicite, encre du thème, bleu nuit en clair.

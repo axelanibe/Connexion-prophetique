@@ -45,7 +45,7 @@ class _PageComptaNouvelleState extends State<PageComptaNouvelle>
         children: [
           TabBar(
             controller: _onglets,
-            labelColor: const Color(0xFF1463CC),
+            labelColor: const Color(0xFF084FAE),
             tabs: [
               Tab(text: tr('Recette')),
               Tab(text: tr('Dépense')),
@@ -73,8 +73,7 @@ class _PageComptaNouvelleState extends State<PageComptaNouvelle>
 }
 
 class _FormulaireOperation extends StatefulWidget {
-  const _FormulaireOperation(
-      {required this.service, required this.estDepense});
+  const _FormulaireOperation({required this.service, required this.estDepense});
   final ServiceCompta service;
   final bool estDepense;
 
@@ -174,9 +173,8 @@ class _FormulaireOperationState extends State<_FormulaireOperation> {
           categorie: _categorie,
           dateOperation: _date.text.trim(),
           departementId: _departementId,
-          activite: _activite.text.trim().isEmpty
-              ? null
-              : _activite.text.trim(),
+          activite:
+              _activite.text.trim().isEmpty ? null : _activite.text.trim(),
           compteId: _compteId,
           libelle: _libelle.text.trim(),
           beneficiaire: _beneficiaire.text.trim().isEmpty
@@ -192,9 +190,8 @@ class _FormulaireOperationState extends State<_FormulaireOperation> {
           categorie: _categorie,
           dateOperation: _date.text.trim(),
           departementId: _departementId,
-          activite: _activite.text.trim().isEmpty
-              ? null
-              : _activite.text.trim(),
+          activite:
+              _activite.text.trim().isEmpty ? null : _activite.text.trim(),
           compteId: _compteId,
           libelle: _libelle.text.trim(),
           justificatifOctets: _justificatifOctets,
@@ -306,8 +303,9 @@ class _FormulaireOperationState extends State<_FormulaireOperation> {
               for (final c in _comptes)
                 DropdownMenuItem(value: c.id, child: Text(c.nom)),
             ],
-            validator: (v) =>
-                v == null || v.isEmpty ? tr('Le compte est obligatoire.') : null,
+            validator: (v) => v == null || v.isEmpty
+                ? tr('Le compte est obligatoire.')
+                : null,
             onChanged: (v) {
               if (v == null) return;
               setState(() => _compteId = v);
@@ -326,8 +324,7 @@ class _FormulaireOperationState extends State<_FormulaireOperation> {
                 child: Text(tr('Sans département')),
               ),
               for (final d in _departements)
-                DropdownMenuItem<String?>(
-                    value: d.id, child: Text(d.nom)),
+                DropdownMenuItem<String?>(value: d.id, child: Text(d.nom)),
             ],
             onChanged: (v) => setState(() => _departementId = v),
           ),

@@ -20,11 +20,43 @@ import '../i18n.dart';
 /// terminés écartés par la page. L'image vient de image_id.
 /// Sans date, l'activité porte « À confirmer », sauf repli
 /// dates_texte, motif strict « JJ au JJ Mois AAAA ».
+String lieuPropre(String lieu, String pays) {
+  String normaliser(String texte) {
+    const avec = 'àâäéèêëîïôöùûüçÀÂÄÉÈÊËÎÏÔÖÙÛÜÇ';
+    const sans = 'aaaeeeeiioouuucAAAEEEEIIOOUUUC';
+    var sortie = texte.toLowerCase();
+    for (var i = 0; i < avec.length; i++) {
+      sortie = sortie.replaceAll(avec[i], sans[i]);
+    }
+    return sortie.replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
+  }
+
+  final vus = <String>{};
+  final parties = <String>[];
+  for (final partie in [...lieu.split(RegExp(r'[,;·|/]')), pays]) {
+    final propre = partie.trim();
+    final cle = normaliser(propre);
+    if (propre.isEmpty || cle.isEmpty) continue;
+    // Lieu triplé corrigé : doublon exact, accents,
+    // casse, ponctuation et partie déjà contenue dans
+    // une partie gardée sont écartés.
+    if (!vus.add(cle)) continue;
+    if (vus.any((v) => v != cle && v.contains(cle))) continue;
+    parties.add(propre);
+  }
+  return parties.join(', ');
+}
+
 List<ActiviteAVenir> activitesDepuisEvenements(
     List<Map<String, dynamic>> lignes) {
   final activites = <ActiviteAVenir>[];
   for (final ligne in lignes) {
-    final type = (ligne['type'] ?? '').toString();
+    final typeBrut = (ligne['type'] ?? '').toString().trim().toLowerCase();
+    final type = typeBrut.contains('retraite')
+        ? 'retraite'
+        : typeBrut.contains('camp')
+            ? 'camp'
+            : typeBrut;
     if (type != 'camp' && type != 'retraite') continue;
     final titre = (ligne['nom'] ?? '').toString();
     if (titre.isEmpty) continue;
@@ -53,7 +85,7 @@ List<ActiviteAVenir> activitesDepuisEvenements(
       nombrePlaces: (ligne['nombre_places'] as num?)?.toInt() ?? 0,
       dateDebut: dateDebut,
       dateFin: dateFin,
-      lieu: [lieu, pays].where((s) => s.isNotEmpty).join(', '),
+      lieu: lieuPropre(lieu, pays),
       imageUrl: imageId.isEmpty ? '' : '$kApiBaseUrl/fichiers/$imageId',
       estKairos: ligne['est_kairos'] == true,
       datesTexte: datesTexte,
@@ -444,8 +476,7 @@ class _CarteActivite extends StatelessWidget {
                 dates: _ligneDates(a),
                 lieu: a.lieu,
                 assetSecours: a.estKairos &&
-                        a.imageId ==
-                            '0ebba1d6-5785-4a00-8024-41807083bb70'
+                        a.imageId == '0ebba1d6-5785-4a00-8024-41807083bb70'
                     ? 'assets/affiche_kairos_2027.jpg'
                     : '',
               ),
@@ -468,15 +499,15 @@ class _CarteActivite extends StatelessWidget {
                         ),
                       ),
                       if (estAdmin && onModifierCamp != null)
-                        IconButton(
-                          onPressed: () => onModifierCamp!(a),
-                          icon: const Icon(Icons.edit_outlined, size: 20),
-                          tooltip: tr('Modifier le camp'),
-                          color: CouleursTheme.doux(context),
-                          padding: const EdgeInsets.all(4),
-                          constraints: const BoxConstraints(
-                            minWidth: 40,
-                            minHeight: 40,
+                        Tooltip(
+                          message: tr('Modifier le camp'),
+                          child: TextButton.icon(
+                            onPressed: () => onModifierCamp!(a),
+                            icon: const Icon(Icons.edit_outlined, size: 18),
+                            label: Text(tr('Modifier le camp')),
+                            style: TextButton.styleFrom(
+                                foregroundColor: CouleursTheme.encre(context),
+                                minimumSize: const Size(48, 48)),
                           ),
                         ),
                     ],
@@ -494,7 +525,7 @@ class _CarteActivite extends StatelessWidget {
                         child: Text(
                           a.lieu.isEmpty
                               ? _ligneDates(a)
-                              : '${_ligneDates(a)} · ${a.lieu}',
+                              : '${_ligneDates(a)} · ${lieuPropre(a.lieu, '')}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(

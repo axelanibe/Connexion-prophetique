@@ -1,13 +1,14 @@
-// Coquille refonte smart, 17 déc. 2026.
-// En-tête blanc, bordure fine, monogramme CP bleu #1877F2,
-// encre #050505, badges messagerie et notifications quand
-// leurs compteurs sont fournis, photo vers Mon profil.
-// Une seule barre basse libellée Accueil, Bible, Camps,
-// Connexion, Plus pour un membre. Librairie vit dans Plus.
-// Assistant flottant sur Accueil seulement, jamais doublé
-// dans la barre basse.
-// Branchée dans lib/main.dart à la bascule T11, par la racine
-// lib/nouveau/racine.dart, qui fournit toutes les pages.
+// Coquille refonte smart finale, 17 déc. 2026.
+// Membre et admin séparés, principe e-System : chaque
+// espace a son accueil, sa pilule de navigation et son
+// menu Plus. Bascule par une porte unique dans Plus.
+// Hamburger retiré. Pilule unique en verre, cinq entrées
+// membre Accueil Bible Camps Connexion Plus, libellés
+// visibles, aucun recouvrement du contenu. Assistant
+// discret distinct, au-dessus de la pilule, jamais dans
+// la barre. En-tête titre entier, CP, messages, cloche,
+// avatar. Ouvrir l'application retiré. Retour écrit
+// sans flèche dans les destinations.
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -16,30 +17,26 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../app_models.dart' show Member;
+import '../appel_en_cours.dart';
+import '../i18n.dart';
+import 'avatar_membre.dart';
 import 'destinations.dart';
 import 'etats_ux.dart';
 import 'modeles_t15.dart';
 import 'page_neutre.dart';
 import 'page_parametres.dart';
 import 'page_plus.dart';
-import 'roles_acces.dart';
 import 'palette.dart';
-import 'redirection_app.dart';
 import 'reglage_theme.dart';
+import 'roles_acces.dart';
+import 'smart.dart';
+import 'smart_pages.dart';
 import 'theme_sombre.dart';
-import 'tiroir.dart';
 import 'veille_reseau.dart';
-import '../appel_en_cours.dart';
-import '../i18n.dart';
 
-// Marge basse de la coquille, point 17, 28 nov. 2026 : 120 px
-// pour que le bas de chaque liste reste au-dessus du bouton
-// flottant Assistant. Elle vit DANS le contenu défilant, via
-// la marge MediaQuery du corps, jamais hors de lui : hors du
-// défilement, elle peignait une bande opaque au-dessus de la
-// barre du bas. Les listes la reprennent en bas, soit par
-// leur marge par défaut, soit par MediaQuery.paddingOf.
-const double margeBasseCoquille = 120.0;
+/// Marge basse réservée dans le contenu défilant : pilule
+/// en verre plus Assistant discret, aucun recouvrement.
+const double margeBasseCoquille = 150.0;
 
 class NouvelleCoquille extends StatefulWidget {
   const NouvelleCoquille({
@@ -90,84 +87,31 @@ class NouvelleCoquille extends StatefulWidget {
     this.etatCarte,
     this.roleCompte,
     this.scanAccueil,
+    this.statistiques,
     this.onDestinationRefusee,
   });
 
-  /// Rôle du compte, lot C : visiteur, membre, accueil ou
-  /// structure, lu dans le jeton par la racine. Sans rôle,
-  /// comportement d'avant, membre supposé, comptes existants
-  /// jamais cassés. Le serveur reste la seule autorité.
   final String? roleCompte;
-
-  /// Page Scan accueil, lot D, rôle accueil seulement.
   final Widget? scanAccueil;
-
-  /// Destination fermée à ce rôle, lot C : la racine montre
-  /// l'invitation douce à devenir membre, sans blocage.
+  final Widget? statistiques;
   final void Function(DestinationNouvelle destination)? onDestinationRefusee;
   final Member? membre;
-
-  /// État de la carte, T15, pour la carte du tiroir. Sans
-  /// lui, la carte du tiroir s'affiche comme avant.
   final EtatCarte? etatCarte;
-
-  /// Nombre de messages non lus, même source que l'ancienne
-  /// bulle (MessagerieLectureService.instance.nonLusNotifier).
-  /// Pastille rouge affichée seulement si supérieur à 0.
   final ValueListenable<int>? nonLus;
-
-  /// Nombre de notifications non lues. Pastille rouge
-  /// affichée seulement si supérieur à 0. Sans source, la
-  /// cloche reste sans pastille, aucun nombre inventé.
   final ValueListenable<int>? notificationsNonLues;
   final VoidCallback? onMessagerie;
   final VoidCallback? onRecherche;
   final VoidCallback? onAssistant;
   final VoidCallback? onDeconnexion;
   final VoidCallback? onSupprimerCompte;
-
-  /// Après une fusion de comptes, lot C comptes : la racine
-  /// recharge le profil du compte gardé.
   final Future<void> Function(BuildContext context)? onCompteFusionne;
-
-  /// Page Accueil fournie par l'application, tranche T2.
-  /// Sans elle, l'onglet Accueil reste en état neutre.
-  /// L'application la construit avec ses données et ses
-  /// rappels, à la bascule T11.
   final Widget? accueil;
-
-  /// Page Connexion fournie par l'application, tranche T3.
-  /// La page porte sa propre bande avec retour, donc pas
-  /// d'en-tête coquille. La barre basse unique reste visible.
-  /// Sans elle, l'onglet reste en état neutre.
   final Widget? connexion;
-
-  /// Page Messagerie fournie par l'application, tranche T4.
-  /// Ouverte par la bulle de l'en-tête ou par la destination
-  /// Messagerie, elle porte ses propres onglets Appels et
-  /// Discussions. Sans elle, la destination reste neutre.
   final Widget? messagerie;
-
-  /// Page Bible fournie par l'application, tranche T6.
-  /// Sans elle, l'onglet Bible reste en état neutre.
   final Widget? bible;
-
-  /// Page Librairie fournie par l'application, tranche T7.
-  /// Ouverte depuis le menu Plus depuis le 11 déc. 2026.
-  /// Sans elle, la destination reste en état neutre.
   final Widget? librairie;
-
-  /// Page Mon profil fournie par l'application, tranche T8.
-  /// Ouverte par la photo de l'en-tête et par la carte du
-  /// tiroir. Sans elle, la destination reste en état neutre.
   final Widget? profil;
-
-  /// Page Ma carte fournie par l'application, tranche T8.
-  /// Sans elle, la destination reste en état neutre.
   final Widget? carte;
-
-  /// Pages nouvelles et retenues, tranche T9. Sans elles, les
-  /// destinations restent en état neutre.
   final Widget? chainePriere;
   final Widget? suivi;
   final Widget? opportunite;
@@ -178,11 +122,6 @@ class NouvelleCoquille extends StatefulWidget {
   final Widget? espaceStructure;
   final Widget? structure;
   final Widget? etablissements;
-
-  /// Destinations sans page dédiée pour l'instant, T11 :
-  /// notifications, journal, méditation, à propos, présences,
-  /// aide, cotisations, Parole vivante (T13). Sans elles,
-  /// l'état neutre, titre seulement, aucun contenu inventé.
   final Widget? notifications;
   final Widget? journal;
   final Widget? meditation;
@@ -194,79 +133,121 @@ class NouvelleCoquille extends StatefulWidget {
   final Widget? mediaChretien;
   final Widget? elections;
   final Widget? competitions;
-
-  /// Page Camps, tranche T20.
   final Widget? camps;
-
-  /// Pages des 9 points, 28 nov. 2026.
   final Widget? donEntraide;
   final Widget? demarche;
   final Widget? resultatsScolaires;
-
-  /// Bouton flottant, T11 : l'Assistant, présent sur toutes
-  /// les pages de la coquille.
   final Widget? boutonFlottant;
-
-  /// Veille réseau, tranche T10. Sans elle, l'instance partagée
-  /// sert : une seule écoute pour la coquille et les pages.
   final VeilleReseau? veille;
 
   @override
   State<NouvelleCoquille> createState() => NouvelleCoquilleState();
 }
 
-/// État public, T11 : la racine pilote la navigation (retour à
-/// l'accueil depuis la bande Connexion, ouverture de la Bible
-/// depuis la Prière du jour, tuiles de l'accueil) par la clé.
+/// État public : la racine pilote la navigation par la clé.
 class NouvelleCoquilleState extends State<NouvelleCoquille>
     with WidgetsBindingObserver {
   int _onglet = 0;
   DestinationNouvelle? _destination;
+  bool _espaceAdmin = false;
   late final VeilleReseau _veille;
-
-  /// Bouton Assistant visible, sauf pendant le défilement :
-  /// caché dès qu'un défilement commence, montré à nouveau
-  /// 300 ms après sa fin.
   bool _boutonVisible = true;
   Timer? _minuteurBouton;
-
-  /// Minuteur de bascule horaire, lot E, 4 déc. 2026 : en
-  /// Automatique, le sombre effectif change à 7 h et 18 h
-  /// sans que le réglage change. Le minuteur reconstruit la
-  /// coquille à la prochaine bascule, puis se reprogramme.
-  /// Sans lui, le thème ne changeait qu'à la prochaine
-  /// navigation ou interaction.
   Timer? _minuteurTheme;
+  int _cleBible = 0;
 
-  /// Redirection site vers application, 12 déc. 2026.
-  /// Web mobile seulement, ordinateur libre. La bannière
-  /// disparaît si Rester sur le site a été mémorisé, le
-  /// bouton de l'en-tête reste.
-  final _plateformeRedirection = plateformeRedirection();
-  LienProfond? get _lienRedirection =>
-      analyserLienProfond(Uri.base.path) ??
-      const LienProfond(DestinationNouvelle.accueil, chemin: '/');
-  bool _banniereRedirectionVisible = false;
+  RoleCompte get _role => RoleCompte.depuis(widget.roleCompte);
+  bool get _estAdmin => _role == RoleCompte.structure;
+  bool get espaceAdmin => _espaceAdmin && _estAdmin;
 
-  bool get _redirectionMobile =>
-      _plateformeRedirection != PlateformeRedirection.ordinateur;
+  List<DestinationNouvelle> get _onglets =>
+      espaceAdmin ? ongletsAdmin : ongletsPourRole(_role);
 
-  Future<void> _chargerRedirection() async {
-    if (!_redirectionMobile) return;
-    final rester = await resterSurSiteMemorise();
-    if (mounted && !rester) {
-      setState(() => _banniereRedirectionVisible = true);
+  static const _iconesParOnglet = <DestinationNouvelle, IconData?>{
+    DestinationNouvelle.accueil: LucideIcons.home,
+    DestinationNouvelle.bible: LucideIcons.bookOpen,
+    DestinationNouvelle.camps: null,
+    DestinationNouvelle.connexion: LucideIcons.users,
+    DestinationNouvelle.plus: LucideIcons.layoutGrid,
+    DestinationNouvelle.espaceStructure: LucideIcons.layoutDashboard,
+    DestinationNouvelle.structure: LucideIcons.users,
+    DestinationNouvelle.scanAccueil: LucideIcons.scanLine,
+  };
+
+  String _libelleOnglet(DestinationNouvelle destination) {
+    if (espaceAdmin) {
+      return switch (destination) {
+        DestinationNouvelle.espaceStructure => tr('Tableau'),
+        DestinationNouvelle.structure => tr('Membres'),
+        DestinationNouvelle.camps => tr('Camps'),
+        DestinationNouvelle.scanAccueil => tr('Scan'),
+        DestinationNouvelle.plus => tr('Plus'),
+        _ => tr(destination.titre),
+      };
     }
+    return tr(destination.titre);
   }
 
-  void _ouvrirApplicationRedirection() {
-    final lien = _lienRedirection;
-    if (lien != null) ouvrirApplication(_plateformeRedirection, lien);
+  void allerAccueil() {
+    setState(() {
+      _onglet = 0;
+      _destination = null;
+      _montrerBouton();
+    });
   }
 
-  void _resterSurSite() {
-    setState(() => _banniereRedirectionVisible = false);
-    memoriserResterSurSite();
+  void allerOnglet(int index) {
+    setState(() {
+      _onglet = index.clamp(0, _onglets.length - 1);
+      _destination = null;
+      _montrerBouton();
+      if (_onglets[_onglet] == DestinationNouvelle.bible) _cleBible++;
+    });
+  }
+
+  void ouvrirDestination(DestinationNouvelle destination) {
+    _ouvrir(destination);
+  }
+
+  /// Bascule membre admin, porte unique dans Plus.
+  void basculerEspace(bool admin) {
+    if (admin && !_estAdmin) return;
+    setState(() {
+      _espaceAdmin = admin;
+      _onglet = 0;
+      _destination = null;
+      _montrerBouton();
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _veille = widget.veille ?? VeilleReseau.partage;
+    _veille.enLigne.addListener(_surChangementLigne);
+    _veille.demarrer();
+    WidgetsBinding.instance.addObserver(this);
+    reglageTheme.mode.addListener(_programmerBasculeTheme);
+    _programmerBasculeTheme();
+    chargerAccessibilite();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    reglageTheme.mode.removeListener(_programmerBasculeTheme);
+    _minuteurTheme?.cancel();
+    _minuteurBouton?.cancel();
+    _veille.enLigne.removeListener(_surChangementLigne);
+    unawaited(_veille.arreter());
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      setState(() {});
+    }
   }
 
   void _programmerBasculeTheme() {
@@ -292,68 +273,6 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
     return sept.add(const Duration(days: 1));
   }
 
-  /// Retour à l'accueil, quel que soit l'onglet ou la destination.
-  void allerAccueil() {
-    setState(() {
-      _onglet = 0;
-      _destination = null;
-      _montrerBouton();
-    });
-  }
-
-  /// Ouverture d'un onglet, 0 Accueil, 1 Bible, 2 Camps,
-  /// 3 Connexion, 4 Plus. La Bible se reconstruit à chaque arrivée.
-  void allerOnglet(int index) {
-    setState(() {
-      _onglet = index.clamp(0, _onglets.length - 1);
-      _destination = null;
-      _montrerBouton();
-      if (_onglets[index] == DestinationNouvelle.bible) _cleBible++;
-    });
-  }
-
-  /// Ouverture d'une destination du tiroir ou de la page Plus.
-  void ouvrirDestination(DestinationNouvelle destination) {
-    _ouvrir(destination);
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _veille = widget.veille ?? VeilleReseau.partage;
-    _veille.enLigne.addListener(_surChangementLigne);
-    _veille.demarrer();
-    WidgetsBinding.instance.addObserver(this);
-    reglageTheme.mode.addListener(_programmerBasculeTheme);
-    _programmerBasculeTheme();
-    _chargerRedirection();
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    reglageTheme.mode.removeListener(_programmerBasculeTheme);
-    _minuteurTheme?.cancel();
-    _minuteurBouton?.cancel();
-    _veille.enLigne.removeListener(_surChangementLigne);
-    unawaited(_veille.arreter());
-    super.dispose();
-  }
-
-  /// Reprise de l'application : l'heure a pu passer une
-  /// bascule (7 h ou 18 h) pendant la pause, le thème
-  /// Automatique est réévalué, lot E, 4 déc. 2026.
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && mounted) {
-      setState(() {});
-    }
-  }
-
-  /// Défilement : le bouton Assistant se cache dès que le
-  /// défilement commence, et revient 300 ms après sa fin.
-  /// La navigation montre le bouton tout de suite, pour ne
-  /// jamais le laisser caché sur une page qui n'a pas défilé.
   bool _surDefilement(ScrollNotification notification) {
     if (notification is ScrollStartNotification ||
         notification is ScrollUpdateNotification) {
@@ -376,54 +295,20 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
     _boutonVisible = true;
   }
 
-  /// Toast transitoire à la perte du réseau seulement, jamais
-  /// de bandeau, jamais sur 401 ou 429 : la veille ne lit que
-  /// l'état du réseau, pas les réponses HTTP.
   void _surChangementLigne() {
-    // Lot 8, maquette validée : bandeau hors ligne
-    // persistant, à la place du toast transitoire.
     if (mounted) setState(() {});
   }
 
-  /// Clé de la page Bible, tranche T6 : chaque arrivée sur
-  /// l'onglet Bible reconstruit la page, donc aucun onglet
-  /// actif, aucune liste, remise à zéro à chaque arrivée.
-  int _cleBible = 0;
-
-  RoleCompte get _role => RoleCompte.depuis(widget.roleCompte);
-
-  /// Onglets selon le rôle, lot C : le visiteur n'a pas
-  /// l'onglet Connexion, mur des membres.
-  List<DestinationNouvelle> get _onglets => ongletsPourRole(_role);
-
-  // Icônes des onglets, null pour Camps : tente et croix en
-  // trait fin, dessinée par IconeCamps, aucune icône Lucide
-  // ne porte les deux.
-  static const _iconesParOnglet = <DestinationNouvelle, IconData?>{
-    DestinationNouvelle.accueil: LucideIcons.home,
-    DestinationNouvelle.bible: LucideIcons.bookOpen,
-    DestinationNouvelle.camps: null,
-    DestinationNouvelle.connexion: LucideIcons.users,
-    DestinationNouvelle.plus: LucideIcons.ellipsis,
-  };
-
-  List<IconData?> get _iconesOnglets =>
-      [for (final o in _onglets) _iconesParOnglet[o]];
-
-  void _allerAccueil() {
-    setState(() {
-      _onglet = 0;
-      _destination = null;
-      _montrerBouton();
-    });
-  }
-
   void _ouvrir(DestinationNouvelle destination) {
-    // Lot C : destination fermée à ce rôle, jamais ouverte,
-    // la racine montre l'invitation douce. Le serveur refuse
-    // aussi, l'affichage ne fait que suivre.
     if (!destinationAutorisee(_role, destination)) {
       widget.onDestinationRefusee?.call(destination);
+      return;
+    }
+    // Onglet de l'espace courant, ouvrir l'onglet plutôt
+    // qu'une destination doublée au-dessus de lui.
+    final rang = _onglets.indexOf(destination);
+    if (rang >= 0 && destination != DestinationNouvelle.plus) {
+      allerOnglet(rang);
       return;
     }
     setState(() {
@@ -441,20 +326,39 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
     });
   }
 
+  Widget _pagePlus() {
+    return PagePlus(
+      onNaviguer: _ouvrir,
+      role: _role,
+      membre: widget.membre,
+      nonLus: widget.nonLus,
+      notificationsNonLues: widget.notificationsNonLues,
+      onRecherche: widget.onRecherche,
+      onAssistant: widget.onAssistant,
+      modeAdmin: espaceAdmin,
+      estAdmin: _estAdmin,
+      onBasculeEspace: basculerEspace,
+      onDeconnexion: widget.onDeconnexion,
+    );
+  }
+
   Widget _pagePour(DestinationNouvelle destination) {
     return switch (destination) {
       DestinationNouvelle.parametres => PageParametres(
           onSupprimerCompte: widget.onSupprimerCompte,
           onCompteFusionne: widget.onCompteFusionne,
         ),
-      DestinationNouvelle.plus => PagePlus(
-          onNaviguer: _ouvrir,
-          role: _role,
-          membre: widget.membre,
-          nonLus: widget.nonLus,
-          notificationsNonLues: widget.notificationsNonLues,
-          onRecherche: widget.onRecherche,
-          onAssistant: widget.onAssistant),
+      DestinationNouvelle.plus => _pagePlus(),
+      DestinationNouvelle.nouveautes => PageNouveautes(onNaviguer: _ouvrir),
+      DestinationNouvelle.accessibilite => const PageAccessibilite(),
+      DestinationNouvelle.horsLigne =>
+        PageHorsLigne(onNaviguer: _ouvrir, veille: _veille),
+      DestinationNouvelle.statistiques when widget.statistiques != null =>
+        widget.statistiques!,
+      // Le Bureau vit dans Structure, onglet Bureau par
+      // défaut. Plus aucune impasse PageNeutre.
+      DestinationNouvelle.bureau when widget.structure != null =>
+        widget.structure!,
       DestinationNouvelle.messagerie when widget.messagerie != null =>
         widget.messagerie!,
       DestinationNouvelle.profil when widget.profil != null => widget.profil!,
@@ -511,6 +415,11 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
         widget.resultatsScolaires!,
       DestinationNouvelle.scanAccueil when widget.scanAccueil != null =>
         widget.scanAccueil!,
+      DestinationNouvelle.accueil when widget.accueil != null =>
+        widget.accueil!,
+      DestinationNouvelle.bible when widget.bible != null => widget.bible!,
+      DestinationNouvelle.connexion when widget.connexion != null =>
+        widget.connexion!,
       _ => PageNeutre(tr(destination.titre)),
     };
   }
@@ -518,123 +427,34 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
   Widget get _corps {
     final destination = _destination;
     if (destination != null) return _pagePour(destination);
-    final onglet = _onglets[_onglet];
-    if (onglet == DestinationNouvelle.plus)
-      return PagePlus(
-          onNaviguer: _ouvrir,
-          role: _role,
-          membre: widget.membre,
-          nonLus: widget.nonLus,
-          notificationsNonLues: widget.notificationsNonLues,
-          onRecherche: widget.onRecherche,
-          onAssistant: widget.onAssistant);
-    if (onglet == DestinationNouvelle.accueil && widget.accueil != null) {
-      return widget.accueil!;
-    }
+    final onglet = _onglets[_onglet.clamp(0, _onglets.length - 1)];
+    if (onglet == DestinationNouvelle.plus) return _pagePlus();
     if (onglet == DestinationNouvelle.bible && widget.bible != null) {
       return KeyedSubtree(
         key: ValueKey('bible$_cleBible'),
         child: widget.bible!,
       );
     }
-    if (onglet == DestinationNouvelle.connexion && widget.connexion != null) {
-      return widget.connexion!;
-    }
-    if (onglet == DestinationNouvelle.camps && widget.camps != null) {
-      return widget.camps!;
-    }
-    return PageNeutre(tr(onglet.titre));
+    return _pagePour(onglet);
   }
 
-  /// Connexion sans en-tête coquille, tranche T3 : la page
-  /// porte sa propre bande avec retour. Refonte smart, la
-  /// barre basse unique reste visible sous Connexion.
   bool get _pleinEcranConnexion =>
+      !espaceAdmin &&
       _destination == null &&
-      _onglets[_onglet] == DestinationNouvelle.connexion &&
+      _onglets[_onglet.clamp(0, _onglets.length - 1)] ==
+          DestinationNouvelle.connexion &&
       widget.connexion != null;
 
-  /// Plein écran Parole vivante, tranche T13 : même règle que
-  /// Connexion, la page porte sa propre bande avec retour et
-  /// sa propre barre d'onglets, plus le mini-lecteur flottant.
   bool get _pleinEcranParole =>
       (_destination == DestinationNouvelle.paroleVivante &&
           widget.paroleVivante != null) ||
       (_destination == DestinationNouvelle.mediaChretien &&
           widget.mediaChretien != null);
 
-  /// Écrans convertis au mode sombre, lot design : l'accueil
-  /// et les pages du lot, paramètres, chaîne de prière et
-  /// opportunité, plus Connexion, Messagerie et Bible, première
-  /// tranche, et Structure, dont les couleurs suivent le thème
-  /// depuis le calibrage. Librairie et Plus convertis le
-  /// 3 déc. 2026, Plus aussi comme destination, depuis le
-  /// tiroir. Fonctions, Abonnement, présences,
-  /// démarches, documents, Jeux et camps convertis lot E,
-  /// 4 déc. 2026. Lot 5, diagnostic 10 déc. 2026 : les
-  /// 17 destinations restantes sont converties, profil,
-  /// carte, journal, encadrement, méditation, à propos,
-  /// croissance, espace structure, aide, notifications,
-  /// établissements, bureau, cotisations, parole vivante,
-  /// élections, don et entraide, résultats scolaires. Le
-  /// bureau n'a pas de page propre, il rend PageNeutre,
-  /// déjà aux couleurs du thème. Les pages poussées par
-  /// Navigator, fiche établissement, bureau depuis À propos,
-  /// détail depuis les notifications, gardent le thème clair.
-  bool get _destinationConvertie {
-    final destination = _destination;
-    if (destination != null) {
-      return destination == DestinationNouvelle.parametres ||
-          destination == DestinationNouvelle.chainePriere ||
-          destination == DestinationNouvelle.opportunite ||
-          destination == DestinationNouvelle.structure ||
-          destination == DestinationNouvelle.messagerie ||
-          destination == DestinationNouvelle.plus ||
-          destination == DestinationNouvelle.fonctions ||
-          destination == DestinationNouvelle.abonnement ||
-          destination == DestinationNouvelle.presences ||
-          destination == DestinationNouvelle.demarche ||
-          destination == DestinationNouvelle.documents ||
-          destination == DestinationNouvelle.competitions ||
-          destination == DestinationNouvelle.camps ||
-          destination == DestinationNouvelle.librairie ||
-          destination == DestinationNouvelle.profil ||
-          destination == DestinationNouvelle.carte ||
-          destination == DestinationNouvelle.journal ||
-          destination == DestinationNouvelle.suivi ||
-          destination == DestinationNouvelle.meditation ||
-          destination == DestinationNouvelle.aPropos ||
-          destination == DestinationNouvelle.croissance ||
-          destination == DestinationNouvelle.espaceStructure ||
-          destination == DestinationNouvelle.aide ||
-          destination == DestinationNouvelle.notifications ||
-          destination == DestinationNouvelle.etablissements ||
-          destination == DestinationNouvelle.bureau ||
-          destination == DestinationNouvelle.cotisations ||
-          destination == DestinationNouvelle.paroleVivante ||
-          destination == DestinationNouvelle.mediaChretien ||
-          destination == DestinationNouvelle.elections ||
-          destination == DestinationNouvelle.donEntraide ||
-          destination == DestinationNouvelle.resultatsScolaires;
-    }
-    final onglet = _onglets[_onglet];
-    return onglet == DestinationNouvelle.accueil ||
-        onglet == DestinationNouvelle.bible ||
-        onglet == DestinationNouvelle.camps ||
-        onglet == DestinationNouvelle.connexion ||
-        onglet == DestinationNouvelle.plus;
-  }
-
   @override
   Widget build(BuildContext context) {
     final surPage = _destination != null;
     final pleinEcran = _pleinEcranConnexion || _pleinEcranParole;
-    // Retour système, tranche T10 : les destinations ne passent
-    // pas par le navigateur, le bouton retour du téléphone doit
-    // donc revenir en arrière au lieu de quitter. Une destination
-    // ouverte revient à l'onglet, un onglet autre que l'accueil
-    // revient à l'accueil, sur l'accueil le retour quitte.
-    // Transitions standard seulement, MaterialPageRoute partout.
     return PopScope(
       canPop: _destination == null && _onglet == 0,
       onPopInvokedWithResult: (aPop, _) {
@@ -642,369 +462,347 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
         if (_destination != null) {
           setState(() => _destination = null);
         } else if (_onglet != 0) {
-          _allerAccueil();
+          allerAccueil();
         }
       },
       child: ValueListenableBuilder<ThemeMode>(
         valueListenable: reglageTheme.mode,
         builder: (context, _, __) {
-          final sombre = reglageTheme.sombreEffectif;
-          final sombrePage = sombre && _destinationConvertie;
-          final corpsBrut = sombrePage
-              ? Theme(data: buildThemeSombre(), child: _corps)
-              : _corps;
-          final corps = Column(
-            children: [
-              if (_banniereRedirectionVisible && _lienRedirection != null)
-                BanniereRedirectionApp(
-                  lien: _lienRedirection!,
-                  sombre: sombre,
-                  onOuvrir: _ouvrirApplicationRedirection,
-                  onRester: _resterSurSite,
-                ),
-              BandeauHorsLigne(veille: _veille),
-              Expanded(child: corpsBrut),
-            ],
-          );
-          final tiroir = TiroirNouveau(
-            membre: widget.membre,
-            onNaviguer: _ouvrir,
-            onDeconnexion: widget.onDeconnexion,
-            etatCarte: widget.etatCarte,
-            role: _role,
-          );
-          return Scaffold(
-            backgroundColor: sombrePage
-                ? PaletteNouvelle.fondSombre
-                : PaletteNouvelle.surface,
-            drawer: sombre
-                ? Theme(data: buildThemeSombre(), child: tiroir)
-                : tiroir,
-            appBar: pleinEcran
-                ? null
-                : AppBar(
+          return ValueListenableBuilder<bool>(
+            valueListenable: contrasteRenforce,
+            builder: (context, _, __) {
+              return ValueListenableBuilder<bool>(
+                valueListenable: grandesTouches,
+                builder: (context, grandes, __) {
+                  final sombre = reglageTheme.sombreEffectif;
+                  // Thème cohérent partout, toutes les
+                  // destinations suivent le même thème.
+                  final themePage =
+                      sombre ? buildThemeSombre() : Theme.of(context);
+                  final corpsBrut = Theme(
+                    data: themePage.copyWith(
+                      materialTapTargetSize: grandes
+                          ? MaterialTapTargetSize.padded
+                          : MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: TransitionDouce(
+                      cle: '${espaceAdmin ? 'admin' : 'membre'}-'
+                          '${_destination?.name ?? _onglets[_onglet.clamp(0, _onglets.length - 1)].name}',
+                      child: _corps,
+                    ),
+                  );
+                  final corps = Column(
+                    children: [
+                      BandeauHorsLigne(veille: _veille),
+                      Expanded(
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 1080),
+                            child: corpsBrut,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                  return Scaffold(
                     backgroundColor: sombre
                         ? PaletteNouvelle.fondSombre
-                        : PaletteNouvelle.blanc,
-                    foregroundColor: sombre
-                        ? PaletteNouvelle.encreSombre
-                        : PaletteNouvelle.encre,
-                    elevation: 0,
-                    scrolledUnderElevation: 0,
-                    shape: Border(
-                      bottom: BorderSide(
-                        color: sombre
-                            ? PaletteNouvelle.ligneSombre
-                            : PaletteNouvelle.bordure,
-                      ),
-                    ),
-                    // En-tête allégé, lot D 12 déc. 2026 : pas
-                    // d'écart ajouté entre le hamburger et le
-                    // monogramme, le nom long ne vit que dès
-                    // 430 px. En mobile, CP seul, les actions et
-                    // le bouton Ouvrir l'app gardent leur place.
-                    titleSpacing: 12,
-                    leadingWidth: surPage ? 48 : 12,
-                    // Discussions porte son propre retour dans sa
-                    // bande : la coquille ne montre pas un second
-                    // chevron, le hamburger reste à la place.
-                    leading: surPage &&
-                            _destination != DestinationNouvelle.messagerie
-                        ? IconButton(
-                            icon: Icon(LucideIcons.chevronLeft,
-                                color: sombre
-                                    ? PaletteNouvelle.encreSombre
-                                    : PaletteNouvelle.encre),
-                            onPressed: () =>
-                                setState(() => _destination = null),
-                          )
-                        : null,
-                    title: Semantics(
-                      button: true,
-                      label: 'CONNEXION PROPHÉTIQUE',
-                      child: GestureDetector(
-                        onTap: _allerAccueil,
-                        child: Text(
-                          'connexion prophétique',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: MediaQuery.sizeOf(context).width < 360
-                                ? 16
-                                : 19,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.7,
-                            color: PaletteNouvelle.bleu,
-                          ),
-                        ),
-                      ),
-                    ),
-                    actions: [
-                      const SizedBox(width: 0),
-                      if (widget.onRecherche != null)
-                        _BoutonEnteteRond(
-                          tooltip: tr('Rechercher'),
-                          icone: LucideIcons.search,
-                          sombre: sombre,
-                          onTap: widget.onRecherche!,
-                        ),
-                      // Lot C : ni messagerie ni cloche pour le
-                      // visiteur, aucune notification de membre.
-                      if (!_role.estVisiteur) const SizedBox(width: 8),
-                      if (!_role.estVisiteur)
-                        _BoutonMessagerie(
-                          nonLus: widget.nonLus,
-                          couleur: sombre
-                              ? PaletteNouvelle.encreSombre
-                              : PaletteNouvelle.encre,
-                          onTap: () {
-                            if (widget.onMessagerie != null) {
-                              widget.onMessagerie!();
-                            } else {
-                              _ouvrir(DestinationNouvelle.messagerie);
-                            }
-                          },
-                        ),
-                      if (!_role.estVisiteur) const SizedBox(width: 8),
-                      if (!_role.estVisiteur)
-                        _BoutonNotifications(
-                          nonLues: widget.notificationsNonLues,
-                          couleur: sombre
-                              ? PaletteNouvelle.encreSombre
-                              : PaletteNouvelle.encre,
-                          onTap: () =>
-                              _ouvrir(DestinationNouvelle.notifications),
-                        ),
-                      const SizedBox(width: 12),
-                    ],
-                  ),
-            // Point 17, 28 nov. 2026 : la marge basse vit dans le
-            // contenu défilant, pas hors de lui. La marge MediaQuery
-            // du corps porte les 120 px : chaque liste les reprend
-            // en bas, le texte reste visible pendant tout le
-            // défilement et ne disparaît que derrière la barre du
-            // bas elle-même. Parole vivante est plein écran, sans
-            // barre ni bouton flottant, elle n'en a pas besoin.
-            // Le NotificationListener cache le bouton Assistant
-            // pendant le défilement, il le montre 300 ms après.
-            body: Stack(
-              fit: StackFit.expand,
-              children: [
-                NotificationListener<ScrollNotification>(
-                  onNotification: _surDefilement,
-                  child: _pleinEcranParole
-                      ? corps
-                      : MediaQuery(
-                          data: MediaQuery.of(context).copyWith(
-                            padding: MediaQuery.of(context).padding.copyWith(
-                                  bottom:
-                                      MediaQuery.of(context).padding.bottom +
-                                          margeBasseCoquille,
+                        : PaletteNouvelle.surface,
+                    appBar: pleinEcran
+                        ? null
+                        : PreferredSize(
+                            preferredSize:
+                                const Size.fromHeight(kToolbarHeight),
+                            child: ColoredBox(
+                              color: sombre
+                                  ? PaletteNouvelle.fondSombre
+                                  : PaletteNouvelle.blanc,
+                              child: Center(
+                                child: ConstrainedBox(
+                                  constraints:
+                                      const BoxConstraints(maxWidth: 1080),
+                                  child: _entete(context,
+                                      sombre: sombre, surPage: surPage),
                                 ),
+                              ),
+                            ),
                           ),
-                          child: corps,
+                    body: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        NotificationListener<ScrollNotification>(
+                          onNotification: _surDefilement,
+                          child: _pleinEcranParole
+                              ? corps
+                              : MediaQuery(
+                                  data: MediaQuery.of(context).copyWith(
+                                    padding:
+                                        MediaQuery.of(context).padding.copyWith(
+                                              bottom: MediaQuery.of(context)
+                                                      .padding
+                                                      .bottom +
+                                                  margeBasseCoquille,
+                                            ),
+                                  ),
+                                  child: corps,
+                                ),
                         ),
-                ),
-                const FenetreAppelReduit(),
-              ],
-            ),
-            // Le bouton flottant Assistant ne vit que sur
-            // l'accueil, sans destination ouverte : ailleurs il
-            // recouvrait le contenu, lignes du Plus, bouton
-            // Commencer du quiz, compte à rebours du camp.
-            // Une destination ouverte le masque, Messagerie
-            // comprise, où il doublonnait le bouton Nouvelle
-            // discussion, lot A, 4 déc. 2026. Sur Parole vivante
-            // il est masqué : il recouvrirait le mini-lecteur,
-            // tranche T13. Sur l'accueil, il s'efface en fondu
-            // pendant le défilement et n'intercepte plus les
-            // touchers quand il est caché.
-            floatingActionButton: null,
-            // Une seule barre basse. Connexion la garde. Seules
-            // Parole vivante et Média Chrétien, plein écran avec
-            // leur propre lecture, la masquent.
-            bottomNavigationBar: _pleinEcranParole
-                ? null
-                : _BarreBasseFacebook(
-                    onglets: _onglets,
-                    icones: _iconesOnglets,
-                    actif: _onglet.clamp(0, _onglets.length - 1),
-                    sombre: sombre,
-                    nonLus: widget.nonLus,
-                    notificationsNonLues: widget.notificationsNonLues,
-                    onTap: _choisirOnglet,
-                  ),
+                        if (widget.onAssistant != null &&
+                            !_pleinEcranParole &&
+                            _destination == null)
+                          Positioned(
+                            right: (MediaQuery.sizeOf(context).width - 1080) /
+                                        2 >
+                                    16
+                                ? (MediaQuery.sizeOf(context).width - 1080) /
+                                        2 +
+                                    16
+                                : 16,
+                            bottom: 96,
+                            child: AnimatedOpacity(
+                              opacity: _boutonVisible ? 1 : 0,
+                              duration: dureeDouce(context),
+                              child: IgnorePointer(
+                                ignoring: !_boutonVisible,
+                                child: _BoutonAssistant(
+                                  onTap: widget.onAssistant!,
+                                ),
+                              ),
+                            ),
+                          ),
+                        const FenetreAppelReduit(),
+                      ],
+                    ),
+                    floatingActionButton: null,
+                    bottomNavigationBar:
+                        _pleinEcranParole ? null : _pilule(sombre: sombre),
+                  );
+                },
+              );
+            },
           );
         },
       ),
     );
   }
-}
 
-class _BoutonEnteteRond extends StatelessWidget {
-  const _BoutonEnteteRond(
-      {required this.tooltip,
-      required this.icone,
-      required this.sombre,
-      required this.onTap});
-  final String tooltip;
-  final IconData icone;
-  final bool sombre;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(left: 8),
-        child: Material(
-          color: sombre ? PaletteNouvelle.carteSombre : PaletteNouvelle.bordure,
-          shape: const CircleBorder(),
-          child: InkWell(
+  AppBar _entete(BuildContext context,
+      {required bool sombre, required bool surPage}) {
+    final encre = sombre ? PaletteNouvelle.encreSombre : PaletteNouvelle.encre;
+    return AppBar(
+      backgroundColor:
+          sombre ? PaletteNouvelle.fondSombre : PaletteNouvelle.blanc,
+      foregroundColor: encre,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      shape: Border(
+        bottom: BorderSide(
+          color: sombre ? PaletteNouvelle.ligneSombre : PaletteNouvelle.bordure,
+        ),
+      ),
+      titleSpacing: surPage ? 0 : 12,
+      leadingWidth: surPage ? 84 : 0,
+      leading: surPage
+          ? RetourEcrit(
+              onRetour: () => setState(() => _destination = null),
+            )
+          : null,
+      automaticallyImplyLeading: false,
+      title: surPage
+          ? Text(
+              tr(_destination!.titre),
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w900,
+                color: encre,
+              ),
+            )
+          : Semantics(
+              button: true,
+              label: 'CONNEXION PROPHÉTIQUE',
+              child: GestureDetector(
+                onTap: allerAccueil,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [
+                          PaletteNouvelle.bleuProfond,
+                          PaletteNouvelle.bleu,
+                          PaletteNouvelle.bleuDoux,
+                        ],
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Text(
+                      'CP',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 9),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        espaceAdmin
+                            ? tr('Espace admin')
+                            : 'CONNEXION PROPHÉTIQUE',
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.2,
+                          color: encre,
+                        ),
+                      ),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+      actions: [
+        if (!_role.estVisiteur)
+          _BoutonMessagerie(
+            sombre: sombre,
+            nonLus: widget.nonLus,
+            onTap: () {
+              if (widget.onMessagerie != null) {
+                widget.onMessagerie!();
+              } else {
+                _ouvrir(DestinationNouvelle.messagerie);
+              }
+            },
+          ),
+        if (!_role.estVisiteur) const SizedBox(width: 8),
+        if (!_role.estVisiteur)
+          _BoutonNotifications(
+            sombre: sombre,
+            nonLues: widget.notificationsNonLues,
+            onTap: () => _ouvrir(DestinationNouvelle.notifications),
+          ),
+        if (!_role.estVisiteur) const SizedBox(width: 8),
+        if (!_role.estVisiteur)
+          Semantics(
+            button: true,
+            label: tr('Mon profil'),
+            child: InkWell(
               customBorder: const CircleBorder(),
-              onTap: onTap,
-              child: SizedBox(
-                  width: 40,
-                  height: 40,
-                  child: Icon(icone,
-                      size: 21,
-                      color: sombre
-                          ? PaletteNouvelle.encreSombre
-                          : PaletteNouvelle.encre))),
+              onTap: () => _ouvrir(DestinationNouvelle.profil),
+              child: AvatarMembre(widget.membre, radius: 20),
+            ),
+          ),
+        const SizedBox(width: 12),
+      ],
+    );
+  }
+
+  Widget _pilule({required bool sombre}) {
+    Widget construire(int badgePlus) {
+      return PiluleVerre(
+        entrees: [
+          for (final onglet in _onglets)
+            EntreePilule(
+              _libelleOnglet(onglet),
+              _iconesParOnglet[onglet],
+              badge: onglet == DestinationNouvelle.plus ? badgePlus : 0,
+            ),
+        ],
+        actif: _destination == null
+            ? _onglet.clamp(0, _onglets.length - 1)
+            : _onglets.length - 1,
+        onChoisir: _choisirOnglet,
+        iconePersonnalisee: (rang, couleur) =>
+            _onglets[rang] == DestinationNouvelle.camps
+                ? IconeCamps(
+                    key: const ValueKey('iconeCampsBarreBas'),
+                    couleur: couleur,
+                  )
+                : null,
+      );
+    }
+
+    final a = widget.nonLus;
+    final b = widget.notificationsNonLues;
+    if (a == null && b == null) return construire(0);
+    if (a != null && b != null) {
+      return ValueListenableBuilder<int>(
+        valueListenable: a,
+        builder: (_, x, __) => ValueListenableBuilder<int>(
+          valueListenable: b,
+          builder: (_, y, __) => construire(x + y),
         ),
       );
-}
-
-class _BarreBasseFacebook extends StatelessWidget {
-  const _BarreBasseFacebook(
-      {required this.onglets,
-      required this.icones,
-      required this.actif,
-      required this.sombre,
-      required this.onTap,
-      this.nonLus,
-      this.notificationsNonLues});
-  final List<DestinationNouvelle> onglets;
-  final List<IconData?> icones;
-  final int actif;
-  final bool sombre;
-  final ValueChanged<int> onTap;
-  final ValueListenable<int>? nonLus;
-  final ValueListenable<int>? notificationsNonLues;
-  @override
-  Widget build(BuildContext context) {
-    Widget barre(int badgePlus) => Container(
-          key: const ValueKey('barreBasseUnique'),
-          decoration: BoxDecoration(
-              color:
-                  sombre ? PaletteNouvelle.carteSombre : PaletteNouvelle.blanc,
-              border: Border(
-                  top: BorderSide(
-                      color: sombre
-                          ? PaletteNouvelle.ligneSombre
-                          : PaletteNouvelle.bordureForte))),
-          child: SafeArea(
-              top: false,
-              child: SizedBox(
-                  height: 51,
-                  child: Row(children: [
-                    for (var i = 0; i < onglets.length; i++)
-                      Expanded(
-                          child: Semantics(
-                              button: true,
-                              selected: i == actif,
-                              label: tr(onglets[i].titre),
-                              child: InkWell(
-                                  onTap: () => onTap(i),
-                                  child: Stack(
-                                      alignment: Alignment.center,
-                                      children: [
-                                        if (i == actif)
-                                          Positioned(
-                                              top: 0,
-                                              left: 12,
-                                              right: 12,
-                                              child: Container(
-                                                  height: 3,
-                                                  decoration: const BoxDecoration(
-                                                      color:
-                                                          PaletteNouvelle.bleu,
-                                                      borderRadius:
-                                                          BorderRadius.vertical(
-                                                              bottom: Radius
-                                                                  .circular(
-                                                                      3))))),
-                                        IconTheme(
-                                            data: IconThemeData(
-                                                size: 27,
-                                                color: i == actif
-                                                    ? PaletteNouvelle.bleu
-                                                    : (sombre
-                                                        ? PaletteNouvelle
-                                                            .encreSombre
-                                                        : PaletteNouvelle
-                                                            .gris)),
-                                            child: icones[i] == null
-                                                ? const IconeCamps(
-                                                    key: ValueKey(
-                                                        'iconeCampsBarreBas'))
-                                                : Icon(icones[i])),
-                                        if (onglets[i] == DestinationNouvelle.plus && badgePlus > 0)
-                                          Positioned(
-                                              top: 5,
-                                              right: 18,
-                                              child: Container(
-                                                  key: const ValueKey(
-                                                      'badgePlus'),
-                                                  constraints: const BoxConstraints(
-                                                      minWidth: 18,
-                                                      minHeight: 18),
-                                                  padding: const EdgeInsets.symmetric(
-                                                      horizontal: 4),
-                                                  decoration: BoxDecoration(
-                                                      color: PaletteNouvelle
-                                                          .rougeBadge,
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                              9),
-                                                      border: Border.all(
-                                                          color: Colors.white,
-                                                          width: 2)),
-                                                  alignment: Alignment.center,
-                                                  child: ExcludeSemantics(
-                                                      child: Text(badgePlus > 99 ? '99+' : '$badgePlus',
-                                                          style: const TextStyle(
-                                                              color: Colors.white,
-                                                              fontSize: 11,
-                                                              fontWeight: FontWeight.w800))))),
-                                      ])))),
-                  ]))),
-        );
-    final a = nonLus;
-    final b = notificationsNonLues;
-    if (a == null && b == null) return barre(0);
-    if (a != null && b != null)
-      return ValueListenableBuilder<int>(
-          valueListenable: a,
-          builder: (_, x, __) => ValueListenableBuilder<int>(
-              valueListenable: b, builder: (_, y, __) => barre(x + y)));
+    }
     final source = a ?? b!;
     return ValueListenableBuilder<int>(
-        valueListenable: source, builder: (_, x, __) => barre(x));
+      valueListenable: source,
+      builder: (_, x, __) => construire(x),
+    );
   }
 }
 
-/// Icône Camps de la barre du bas : tente et croix,
-/// trait fin cohérent avec
-/// les icônes Lucide voisines. La couleur vient du thème
-/// d'icônes de la barre, actif ou inactif, clair ou sombre,
-/// comme les autres onglets.
+/// Assistant discret distinct, pilule blanche bordure
+/// bleue, au-dessus de la navigation, sans écraser.
+class _BoutonAssistant extends StatelessWidget {
+  const _BoutonAssistant({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: CouleursTheme.carte(context),
+      elevation: 4,
+      shadowColor: PaletteNouvelle.bleuProfond.withValues(alpha: 0.2),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(999),
+        side: BorderSide(color: CouleursTheme.ligne(context)),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(LucideIcons.sparkles,
+                size: 18, color: CouleursTheme.accentIcone(context)),
+            const SizedBox(width: 7),
+            Text(
+              tr('Assistant'),
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w800,
+                color: CouleursTheme.encre(context),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Icône Camps, tente et croix, trait fin.
 class IconeCamps extends StatelessWidget {
-  const IconeCamps({super.key});
+  const IconeCamps({super.key, this.couleur});
+  final Color? couleur;
 
   @override
   Widget build(BuildContext context) {
     final theme = IconTheme.of(context);
     return CustomPaint(
       size: Size.square(theme.size ?? 24),
-      painter: _PeintreIconeCamps(theme.color ?? PaletteNouvelle.encre),
+      painter: _PeintreIconeCamps(
+        couleur ?? theme.color ?? PaletteNouvelle.encre,
+      ),
     );
   }
 }
@@ -1023,17 +821,14 @@ class _PeintreIconeCamps extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     Offset point(double x, double y) => Offset(x * echelle, y * echelle);
-    // Croix au sommet.
     canvas.drawLine(point(12, 2.5), point(12, 8), trait);
     canvas.drawLine(point(9.5, 5), point(14.5, 5), trait);
-    // Toit de la tente et sol.
     final tente = Path()
       ..moveTo(12 * echelle, 9 * echelle)
       ..lineTo(3 * echelle, 20.5 * echelle)
       ..lineTo(21 * echelle, 20.5 * echelle)
       ..close();
     canvas.drawPath(tente, trait);
-    // Porte de la tente.
     final porte = Path()
       ..moveTo(12 * echelle, 14.5 * echelle)
       ..lineTo(8.8 * echelle, 20.5 * echelle)
@@ -1046,28 +841,19 @@ class _PeintreIconeCamps extends CustomPainter {
   bool shouldRepaint(_PeintreIconeCamps ancien) => ancien.couleur != couleur;
 }
 
-/// Bulle Messenger exacte de la maquette, correctif global
-/// 27 nov. 2026 : bulle pleine avec éclair, récupérée telle
-/// quelle du fichier svg-exact-messagerie-maquette.svg. La
-/// tuile Témoignages garde la bulle contour Lucide, les deux
-/// icônes ne se confondent plus.
+/// Bulle messagerie, dessin gardé, couleur encre thème.
 const _svgMessagerie =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.36 2 2 6.13 2 11.7c0 2.91 1.19 5.44 3.14 7.17.16.14.25.35.25.57l.05 1.78c.02.57.61.94 1.13.71l1.98-.87c.17-.08.36-.09.54-.03.88.25 1.8.38 2.91.38 5.64 0 10-4.13 10-9.7S17.64 2 12 2Zm6.02 7.46-3.17 5.03c-.47.74-1.48.92-2.25.42l-2.36-1.9a.6.6 0 0 0-.75 0l-3.3 2.64c-.42.34-.97-.18-.71-.66l3.17-5.03c.47-.74 1.48-.92 2.25-.42l2.36 1.9c.22.18.53.18.75 0l3.3-2.64c.42-.34.97.18.71.66Z"/></svg>';
 
-/// Bulle messagerie : vrai nombre de non lus, pastille
-/// rouge masquée à 0, 99+ au-delà de 99.
 class _BoutonMessagerie extends StatelessWidget {
   const _BoutonMessagerie({
     required this.onTap,
+    this.sombre = false,
     this.nonLus,
-    this.couleur = PaletteNouvelle.encre,
   });
   final VoidCallback onTap;
+  final bool sombre;
   final ValueListenable<int>? nonLus;
-
-  /// Couleur de la bulle, encre en clair et en sombre.
-  /// Le dessin de la bulle ne change jamais.
-  final Color couleur;
 
   @override
   Widget build(BuildContext context) {
@@ -1076,15 +862,17 @@ class _BoutonMessagerie extends StatelessWidget {
       padding: const EdgeInsets.all(6),
       constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
       style: IconButton.styleFrom(
-          backgroundColor: PaletteNouvelle.bordure,
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+        backgroundColor:
+            sombre ? PaletteNouvelle.carteSombre : PaletteNouvelle.bleuPale,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
       iconSize: 22,
       icon: SvgPicture.string(
         _svgMessagerie,
         width: 22,
         height: 22,
         colorFilter: ColorFilter.mode(
-          couleur,
+          sombre ? PaletteNouvelle.encreSombre : PaletteNouvelle.encre,
           BlendMode.srcIn,
         ),
       ),
@@ -1111,12 +899,8 @@ class _BoutonMessagerie extends StatelessWidget {
   }
 }
 
-/// Pastille de compteur de l'en-tête. Elle reste dans la
-/// cible du bouton, ne capte aucun toucher et ne recouvre
-/// pas le bouton voisin.
 class _PastilleBadge extends StatelessWidget {
   const _PastilleBadge({required this.nombre, required this.cle});
-
   final int nombre;
   final Key cle;
 
@@ -1132,7 +916,7 @@ class _PastilleBadge extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 4),
           decoration: BoxDecoration(
             color: PaletteNouvelle.rougeBadge,
-            borderRadius: BorderRadius.circular(9),
+            borderRadius: BorderRadius.circular(999),
             border: Border.all(color: PaletteNouvelle.blanc, width: 1.5),
           ),
           alignment: Alignment.center,
@@ -1150,17 +934,14 @@ class _PastilleBadge extends StatelessWidget {
   }
 }
 
-/// Cloche notifications, même pastille que la messagerie.
-/// Sans compteur fourni, aucun nombre inventé.
 class _BoutonNotifications extends StatelessWidget {
   const _BoutonNotifications({
     required this.onTap,
-    required this.couleur,
+    this.sombre = false,
     this.nonLues,
   });
-
   final VoidCallback onTap;
-  final Color couleur;
+  final bool sombre;
   final ValueListenable<int>? nonLues;
 
   @override
@@ -1170,9 +951,15 @@ class _BoutonNotifications extends StatelessWidget {
       padding: const EdgeInsets.all(6),
       constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
       style: IconButton.styleFrom(
-          backgroundColor: PaletteNouvelle.bordure,
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-      icon: Icon(LucideIcons.bell, color: couleur, size: 22),
+        backgroundColor:
+            sombre ? PaletteNouvelle.carteSombre : PaletteNouvelle.bleuPale,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      icon: Icon(
+        LucideIcons.bell,
+        color: sombre ? PaletteNouvelle.encreSombre : PaletteNouvelle.encre,
+        size: 22,
+      ),
       onPressed: onTap,
     );
     final source = nonLues;

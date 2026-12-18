@@ -255,8 +255,7 @@ class _PageComptaJournalState extends State<PageComptaJournal>
           ),
           FilledButton(
             onPressed: () {
-              if (code.text.trim().isEmpty ||
-                  libelle.text.trim().isEmpty) {
+              if (code.text.trim().isEmpty || libelle.text.trim().isEmpty) {
                 messageCompta(context, tr('Code et libellé requis.'));
                 return;
               }
@@ -400,8 +399,7 @@ class _PageComptaJournalState extends State<PageComptaJournal>
     if (brut is List) {
       for (final e in brut) {
         if (e is Map) {
-          lignes.add(ComptaComptePlan.depuisJson(
-              Map<String, dynamic>.from(e)));
+          lignes.add(ComptaComptePlan.depuisJson(Map<String, dynamic>.from(e)));
         }
       }
     }
@@ -502,7 +500,7 @@ class _PageComptaJournalState extends State<PageComptaJournal>
                     ),
                     TabBar(
                       controller: _onglets,
-                      labelColor: const Color(0xFF1463CC),
+                      labelColor: const Color(0xFF084FAE),
                       tabs: [
                         Tab(text: tr('Journal')),
                         Tab(text: tr('Plan')),
@@ -579,29 +577,28 @@ class _DialogEcritureState extends State<_DialogEcriture> {
             const SizedBox(height: 8),
             TextField(
               controller: _debitCompte,
-              decoration: InputDecoration(
-                  labelText: tr('Compte débité, code')),
+              decoration: InputDecoration(labelText: tr('Compte débité, code')),
               onChanged: (_) => setState(() {}),
             ),
             TextField(
               controller: _debitMontant,
               keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                  labelText: tr('Débit, unités mineures')),
+              decoration:
+                  InputDecoration(labelText: tr('Débit, unités mineures')),
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: _creditCompte,
-              decoration: InputDecoration(
-                  labelText: tr('Compte crédité, code')),
+              decoration:
+                  InputDecoration(labelText: tr('Compte crédité, code')),
               onChanged: (_) => setState(() {}),
             ),
             TextField(
               controller: _creditMontant,
               keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                  labelText: tr('Crédit, unités mineures')),
+              decoration:
+                  InputDecoration(labelText: tr('Crédit, unités mineures')),
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 12),

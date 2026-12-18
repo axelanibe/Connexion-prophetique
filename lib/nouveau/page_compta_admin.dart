@@ -216,8 +216,8 @@ class _PageComptaAdminState extends State<PageComptaAdmin>
       final f = choix?.files.single;
       final octets = f?.bytes;
       if (octets == null || octets.isEmpty) return;
-      await widget.service.importerHistorique(
-          csvOctets: octets, csvNom: f!.name);
+      await widget.service
+          .importerHistorique(csvOctets: octets, csvNom: f!.name);
       if (!mounted) return;
       messageCompta(context, tr('Historique importé.'));
     } catch (e) {
@@ -240,8 +240,8 @@ class _PageComptaAdminState extends State<PageComptaAdmin>
             children: [
               TextField(
                 controller: membreId,
-                decoration: InputDecoration(
-                    labelText: tr('Identifiant du membre')),
+                decoration:
+                    InputDecoration(labelText: tr('Identifiant du membre')),
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
@@ -271,8 +271,7 @@ class _PageComptaAdminState extends State<PageComptaAdmin>
                     child: Text(tr('Sans département')),
                   ),
                   for (final d in _departements)
-                    DropdownMenuItem<String?>(
-                        value: d.id, child: Text(d.nom)),
+                    DropdownMenuItem<String?>(value: d.id, child: Text(d.nom)),
                 ],
                 onChanged: (v) => departementId = v,
               ),
@@ -421,16 +420,14 @@ class _PageComptaAdminState extends State<PageComptaAdmin>
           ComptaLigne(
               titre: tr('Devise par défaut'), sousTitre: p.deviseDefaut),
           ComptaLigne(
-              titre: tr('Devise de référence'),
-              sousTitre: p.deviseReference),
+              titre: tr('Devise de référence'), sousTitre: p.deviseReference),
           ComptaLigne(
             titre: tr('Exercice'),
             sousTitre: p.exercice.isEmpty ? tr('Non renseigné') : p.exercice,
           ),
           ComptaLigne(
             titre: tr('Seuils d’alerte budget'),
-            sousTitre:
-                '${p.seuil70} %, ${p.seuil90} %, ${p.seuil100} %',
+            sousTitre: '${p.seuil70} %, ${p.seuil90} %, ${p.seuil100} %',
           ),
           ComptaLigne(
             titre: tr('Périodes clôturées'),
@@ -441,8 +438,8 @@ class _PageComptaAdminState extends State<PageComptaAdmin>
         ],
         SwitchListTile(
           title: Text(tr('Eco, future devise régionale')),
-          subtitle: Text(
-              tr('Prêt en réglage, à activer le jour du lancement.')),
+          subtitle:
+              Text(tr('Prêt en réglage, à activer le jour du lancement.')),
           value: _ecoActif,
           onChanged: _basculerEco,
         ),
@@ -498,7 +495,7 @@ class _PageComptaAdminState extends State<PageComptaAdmin>
                   children: [
                     TabBar(
                       controller: _onglets,
-                      labelColor: const Color(0xFF1463CC),
+                      labelColor: const Color(0xFF084FAE),
                       tabs: [
                         Tab(text: tr('Rôles')),
                         Tab(text: tr('Audit')),

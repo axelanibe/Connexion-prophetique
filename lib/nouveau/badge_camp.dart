@@ -271,8 +271,8 @@ class BadgeCampRecto extends StatelessWidget {
                     top: BorderSide(color: PaletteNouvelle.carteOr, width: 2),
                     left: BorderSide(color: Color(0xFFE7CF7A)),
                     right: BorderSide(color: Color(0xFFE7CF7A)),
-                    bottom:
-                        BorderSide(color: PaletteNouvelle.carteBleuNuit, width: 2),
+                    bottom: BorderSide(
+                        color: PaletteNouvelle.carteBleuNuit, width: 2),
                   ),
                 ),
                 child: Column(
@@ -382,8 +382,7 @@ class BadgeCampRecto extends StatelessWidget {
             ],
             const Spacer(),
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 color: const Color(0xFFEEF1F6),
                 border: Border.all(color: const Color(0xFFD9DEE8)),
@@ -445,9 +444,8 @@ class BadgeCampVerso extends StatelessWidget {
       if (lieu.isNotEmpty) lieu,
     ].join(' · ');
     final matricule = _matriculeBadge(inscription, membre);
-    final adresse = matricule == '...'
-        ? ''
-        : adresseVerificationCarte(matricule);
+    final adresse =
+        matricule == '...' ? '' : adresseVerificationCarte(matricule);
     return _FaceBadge(
       enfant: Padding(
         padding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
@@ -545,8 +543,7 @@ class BadgeCampVerso extends StatelessWidget {
             const SizedBox(height: 12),
             Container(
               width: double.infinity,
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
                 color: Colors.white,
                 border: Border.all(color: const Color(0xFFD9DEE8)),
@@ -718,7 +715,8 @@ class _BadgeCampState extends State<BadgeCamp> {
         return;
       }
       final matricule = _matriculeBadge(widget.inscription, widget.membre);
-      final base = 'badge-camp-${matricule.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-')}';
+      final base =
+          'badge-camp-${matricule.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-')}';
       if (await saveToGallery(png, base)) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(

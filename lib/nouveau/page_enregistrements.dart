@@ -7,6 +7,7 @@ import 'carte_publication.dart';
 import 'modeles_connexion.dart';
 import 'palette.dart';
 import '../i18n.dart';
+import 'smart.dart' show RetourEcrit;
 
 class PageEnregistrementsConnexion extends StatefulWidget {
   const PageEnregistrementsConnexion({
@@ -78,10 +79,8 @@ class _PageEnregistrementsConnexionState
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 1,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: PaletteNouvelle.bleuNuit),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+        leadingWidth: 84,
+        leading: RetourEcrit(onRetour: () => Navigator.of(context).maybePop()),
         title: const Text(
           'Enregistrements',
           style: TextStyle(

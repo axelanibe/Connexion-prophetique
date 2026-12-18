@@ -28,6 +28,10 @@ class CacheContenus {
     final prefs = await SharedPreferences.getInstance();
     try {
       final liste = await _api.fetchEvenements();
+      if (liste.isEmpty) {
+        final cache = _lire(prefs, _cleEvenements);
+        if (cache.isNotEmpty) return cache;
+      }
       await prefs.setString(_cleEvenements, jsonEncode(liste));
       return liste;
     } catch (_) {
