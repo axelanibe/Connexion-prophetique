@@ -24,7 +24,7 @@ const _orVif = Color(0xFF0B5ED7);
 class ReglageTheme {
   static const cleStockage = 'theme_mode';
 
-  final ValueNotifier<ThemeMode> mode = ValueNotifier(ThemeMode.system);
+  final ValueNotifier<ThemeMode> mode = ValueNotifier(ThemeMode.light);
 
   Future<void> charger() async {
     final prefs = await SharedPreferences.getInstance();
@@ -43,7 +43,8 @@ class ReglageTheme {
   static ThemeMode _depuisTexte(String? texte) => switch (texte) {
         'clair' => ThemeMode.light,
         'sombre' => ThemeMode.dark,
-        _ => ThemeMode.system,
+        'systeme' => ThemeMode.system,
+        _ => ThemeMode.light,
       };
 
   static String versTexte(ThemeMode mode) => _versTexte(mode);

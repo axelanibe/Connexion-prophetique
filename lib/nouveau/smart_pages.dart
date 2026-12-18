@@ -127,7 +127,7 @@ class _PageNouveautesState extends State<PageNouveautes> {
         null,
       ),
       (
-        LucideIcons.wifiOff,
+        Icons.wifi_off_rounded,
         tr('Hors ligne'),
         tr('Bible, prière, carte et camp disponibles sans réseau'),
         DestinationNouvelle.horsLigne,
@@ -139,7 +139,7 @@ class _PageNouveautesState extends State<PageNouveautes> {
         DestinationNouvelle.notifications,
       ),
       (
-        LucideIcons.accessibility,
+        Icons.accessibility_new_rounded,
         tr('Accessibilité'),
         tr('Gros textes, contraste renforcé, grandes touches'),
         DestinationNouvelle.accessibilite,
@@ -252,7 +252,7 @@ class PageAccessibilite extends StatelessWidget {
         fin: Icon(
           mouvementReduit(context)
               ? LucideIcons.checkCircle2
-              : LucideIcons.circle,
+              : Icons.circle_outlined,
           color: CouleursTheme.accentIcone(context),
         ),
       ),
@@ -280,7 +280,7 @@ class PageHorsLigne extends StatelessWidget {
         valueListenable: veille.enLigne,
         builder: (context, enLigne, _) => CarteSmart(
           child: Row(children: [
-            IconeDouce(enLigne ? LucideIcons.wifi : LucideIcons.wifiOff),
+            IconeDouce(enLigne ? LucideIcons.wifi : Icons.wifi_off_rounded),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
