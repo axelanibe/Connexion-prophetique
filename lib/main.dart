@@ -286,7 +286,7 @@ ThemeData buildTheme([DesignConfig? config]) {
     ),
   );
   final formeBouton = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(14),
+    borderRadius: BorderRadius.circular(6),
   );
   return ThemeData(
     useMaterial3: true,
@@ -341,6 +341,7 @@ ThemeData buildTheme([DesignConfig? config]) {
       style: FilledButton.styleFrom(
         backgroundColor: design.bleu,
         foregroundColor: PaletteNouvelle.blanc,
+        textStyle: const TextStyle(color: PaletteNouvelle.blanc, fontWeight: FontWeight.w700),
         shape: formeBouton,
       ),
     ),
@@ -348,6 +349,7 @@ ThemeData buildTheme([DesignConfig? config]) {
       style: ElevatedButton.styleFrom(
         backgroundColor: design.bleu,
         foregroundColor: PaletteNouvelle.blanc,
+        textStyle: const TextStyle(color: PaletteNouvelle.blanc, fontWeight: FontWeight.w700),
         elevation: 0,
         shape: formeBouton,
       ),

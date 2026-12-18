@@ -77,7 +77,8 @@ List<VisiteGuideeEtape> etapesVisiteGuidee() {
     VisiteGuideeEtape(
       icone: Icons.volunteer_activism_outlined,
       titre: tr('Chaîne de prière'),
-      texte: tr('Prie avec les membres, jour et nuit. Les sujets privés restent par e-mail.'),
+      texte: tr(
+          'Prie avec les membres, jour et nuit. Les sujets privés restent par e-mail.'),
     ),
     VisiteGuideeEtape(
       icone: Icons.event_outlined,
@@ -92,7 +93,8 @@ List<VisiteGuideeEtape> etapesVisiteGuidee() {
     VisiteGuideeEtape(
       icone: Icons.chat_bubble_outline,
       titre: tr('Assistant CP'),
-      texte: tr('Pose ta question, l’assistant te répond et te guide dans l’application.'),
+      texte: tr(
+          'Pose ta question, l’assistant te répond et te guide dans l’application.'),
     ),
   ];
 }
@@ -110,8 +112,8 @@ class VisiteGuideePage extends StatefulWidget {
 }
 
 class _VisiteGuideePageState extends State<VisiteGuideePage> {
-  static const _bleuNuit = Color(0xFF1463CC);
-  static const _or = Color(0xFF1877F2);
+  static const _bleuNuit = Color(0xFF0B3D91);
+  static const _or = Color(0xFFFFFFFF);
 
   final _controleur = PageController();
   late final List<VisiteGuideeEtape> _etapes = etapesVisiteGuidee();
@@ -192,7 +194,8 @@ class _VisiteGuideePageState extends State<VisiteGuideePage> {
             child: Text(
               etape.texte,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white, fontSize: 16, height: 1.4),
+              style: const TextStyle(
+                  color: Colors.white, fontSize: 16, height: 1.4),
             ),
           ),
           const SizedBox(height: 24),
@@ -223,7 +226,7 @@ class _VisiteGuideePageState extends State<VisiteGuideePage> {
                         Text(
                           '${tr('Étape')} ${_index + 1} ${tr('sur')} ${_etapes.length}',
                           style: const TextStyle(
-                            color: _or,
+                            color: Colors.white70,
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
                           ),
@@ -231,7 +234,8 @@ class _VisiteGuideePageState extends State<VisiteGuideePage> {
                         const Spacer(),
                         TextButton(
                           onPressed: _terminer,
-                          style: TextButton.styleFrom(foregroundColor: Colors.white),
+                          style: TextButton.styleFrom(
+                              foregroundColor: Colors.white),
                           child: Text(tr('Passer la visite')),
                         ),
                       ],
@@ -267,7 +271,8 @@ class _VisiteGuideePageState extends State<VisiteGuideePage> {
                         if (_index > 0)
                           TextButton(
                             onPressed: _precedent,
-                            style: TextButton.styleFrom(foregroundColor: Colors.white),
+                            style: TextButton.styleFrom(
+                                foregroundColor: Colors.white),
                             child: Text(tr('Précédent')),
                           )
                         else
@@ -276,8 +281,8 @@ class _VisiteGuideePageState extends State<VisiteGuideePage> {
                         ElevatedButton(
                           onPressed: _suivant,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: _or,
-                            foregroundColor: _bleuNuit,
+                            backgroundColor: Colors.white,
+                            foregroundColor: Color(0xFF1463CC),
                             minimumSize: const Size(140, 48),
                           ),
                           child: Text(
@@ -299,7 +304,8 @@ class _VisiteGuideePageState extends State<VisiteGuideePage> {
                     child: _index == 0
                         ? TextButton(
                             onPressed: _terminer,
-                            style: TextButton.styleFrom(foregroundColor: Colors.white70),
+                            style: TextButton.styleFrom(
+                                foregroundColor: Colors.white70),
                             child: Text(tr('Ne plus afficher')),
                           )
                         : null,
