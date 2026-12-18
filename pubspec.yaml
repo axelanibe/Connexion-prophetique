@@ -30,7 +30,7 @@ dependencies:
   share_plus: ^11.1.0
   url_launcher: ^6.3.0
   webview_flutter: ^4.10.0
-  intl: ^0.20.3
+  intl: ^0.19.0
   image_picker: ^1.1.2
   # Sélecteur système des photos, correctif Play Console,
   # 3 déc. 2026 : image_picker_android et sa plateforme sont
