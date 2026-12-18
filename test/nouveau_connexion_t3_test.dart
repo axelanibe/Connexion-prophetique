@@ -931,7 +931,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('coquille : onglet Connexion plein écran, sans barre du bas',
+    testWidgets('coquille : onglet Connexion, en-tête et pilule gardés',
         (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
@@ -945,15 +945,15 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
-      expect(find.byType(BottomNavigationBar), findsOneWidget);
+      expect(find.byKey(const ValueKey('piluleVerre')), findsOneWidget);
       await tester.tap(find.byIcon(LucideIcons.users));
       await tester.pumpAndSettle();
       expect(find.text('Connexion'), findsOneWidget);
-      expect(find.byType(BottomNavigationBar), findsNothing);
-      expect(find.text('CONNEXION PROPHÉTIQUE'), findsNothing);
-      await tester.tap(find.byTooltip('Retour'));
+      expect(find.byKey(const ValueKey('piluleVerre')), findsOneWidget);
+      expect(find.text('CONNEXION PROPHÉTIQUE'), findsOneWidget);
+      await tester.tap(find.text('Accueil'));
       await tester.pumpAndSettle();
-      expect(retours, 1);
+      expect(retours, 0);
       expect(tester.takeException(), isNull);
     });
 
