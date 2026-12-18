@@ -241,54 +241,93 @@ class _PageAccueilState extends State<PageAccueil> {
     return mots.isEmpty ? '' : mots.first;
   }
 
-  /// Maintenant selon le rôle et le moment. Matin prière
-  /// et Bible, journée Bible et jeux, soir chaîne et
-  /// média. Visiteur, contenu public seulement.
-  List<_EntreeAccueil> get _maintenant {
+  /// Carte Reprendre la Bible visible, elle est la seule
+  /// entrée Bible de l'accueil. Sans elle, la tuile Bible
+  /// revient dans le pool, une seule fois.
+  bool get _repriseVisible =>
+      widget.repriseBible != null || widget.versetPriere != null;
+
+  /// Activité en cours ou à venir visible, elle est la
+  /// seule entrée Camps de l'accueil. Sans activité, la
+  /// tuile Camps revient dans le pool, une seule fois.
+  bool get _activiteVisible => widget.activites.any((a) => !a.terminee);
+
+  /// Pool unique des entrées, selon le rôle et le moment.
+  /// Jeux bibliques absent, sa section est toujours là.
+  /// Bible et Camps absents quand leur carte ou leur
+  /// section est là. Prière et Chaîne prière, même
+  /// destination, une seule des deux dans le pool.
+  /// Maintenant prend la tête, Accès rapides prend la
+  /// suite, aucun doublon entre les deux rangées.
+  List<_EntreeAccueil> get _pool {
     final heure = widget.heure ?? DateTime.now().hour;
     final priere = _EntreeAccueil(
         tr('Prière'), LucideIcons.handHeart, widget.onChainePriere);
-    final bible = _EntreeAccueil(tr('Bible'), LucideIcons.bookOpen,
-        widget.onReprendreBible ?? widget.onOuvrirBible);
     final chaine = _EntreeAccueil(
         tr('Chaîne prière'), LucideIcons.link, widget.onChainePriere);
+    final bible = _EntreeAccueil(tr('Bible'), LucideIcons.bookOpen,
+        widget.onReprendreBible ?? widget.onOuvrirBible);
     final carte =
         _EntreeAccueil(tr('Ma carte'), LucideIcons.idCard, widget.onMaCarte);
     final media = _EntreeAccueil(
         tr('Média Chrétien'), LucideIcons.radio, widget.onParoleVivante);
+    final structure =
+        _EntreeAccueil(tr('Structure'), LucideIcons.church, widget.onStructure);
     final camps =
         _EntreeAccueil(tr('Camps'), LucideIcons.tent, widget.onVoirCamps);
-    final jeux =
-        _EntreeAccueil(tr('Jeux bibliques'), LucideIcons.trophy, widget.onJeux);
-    if (widget.visiteur) return [bible, media, camps, chaine];
-    if (heure < 12) return [priere, bible, chaine, carte];
-    if (heure < 18) return [bible, jeux, media, carte];
-    return [chaine, priere, media, bible];
+    if (widget.visiteur) {
+      return [
+        media,
+        chaine,
+        if (!_activiteVisible) camps,
+        if (!_repriseVisible) bible,
+      ];
+    }
+    if (heure < 12) {
+      return [
+        priere,
+        if (!_repriseVisible) bible,
+        carte,
+        media,
+        structure,
+        if (!_activiteVisible) camps,
+      ];
+    }
+    if (heure < 18) {
+      return [
+        if (!_repriseVisible) bible,
+        media,
+        carte,
+        structure,
+        chaine,
+        if (!_activiteVisible) camps,
+      ];
+    }
+    return [
+      chaine,
+      media,
+      carte,
+      structure,
+      if (!_repriseVisible) bible,
+      if (!_activiteVisible) camps,
+    ];
   }
 
-  /// Raccourcis uniques, jamais un doublon de Maintenant.
+  /// Maintenant, tête du pool selon le moment.
+  List<_EntreeAccueil> get _maintenant {
+    final pool = _pool;
+    return pool.take(pool.length > 4 ? 3 : 2).toList();
+  }
+
+  /// Accès rapides, suite du pool, jamais un doublon de
+  /// Maintenant, jamais Jeux ni Camps en section.
   List<_EntreeAccueil> get _raccourcis {
-    final deja = _maintenant.map((e) => e.libelle).toSet();
-    final tous = <_EntreeAccueil>[
-      _EntreeAccueil(
-          tr('Média Chrétien'), LucideIcons.radio, widget.onParoleVivante),
-      if (!widget.visiteur)
-        _EntreeAccueil(
-            tr('Structure'), LucideIcons.church, widget.onStructure),
-      _EntreeAccueil(tr('Camps'), LucideIcons.tent, widget.onVoirCamps),
-      _EntreeAccueil(tr('Jeux bibliques'), LucideIcons.trophy, widget.onJeux),
-      _EntreeAccueil(
-          tr('Chaîne de prière'), LucideIcons.link, widget.onChainePriere),
-      if (!widget.visiteur)
-        _EntreeAccueil(tr('Ma carte'), LucideIcons.idCard, widget.onMaCarte),
-    ];
-    return [
-      for (final e in tous)
-        if (!deja.contains(e.libelle) &&
-            e.libelle != tr('Chaîne prière') &&
-            e.onTap != null)
-          e,
-    ].take(4).toList();
+    final pool = _pool;
+    return pool
+        .skip(_maintenant.length)
+        .where((e) => e.onTap != null)
+        .take(4)
+        .toList();
   }
 
   @override
@@ -299,32 +338,33 @@ class _PageAccueilState extends State<PageAccueil> {
     final futures = aVenir.where((a) => !a.enCours).toList();
     var rang = 0;
     return ListView(
+      // Marge basse large, la dernière carte reste entière
+      // au-dessus de la pilule de navigation.
       padding: EdgeInsets.only(
-        bottom: 16 + MediaQuery.paddingOf(context).bottom,
+        bottom: 96 + MediaQuery.paddingOf(context).bottom,
       ),
       children: [
         Cascade(
             rang: rang++,
             child: Padding(
                 padding:
-                    EdgeInsets.only(bottom: widget.onSearch == null ? 0 : 24),
+                    EdgeInsets.only(bottom: widget.onSearch == null ? 0 : 20),
                 child: _heros(context))),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
         Cascade(
           rang: rang++,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TitreSmart(tr('Stories')),
-                const SizedBox(height: 8),
-                widget.bandeStories ?? const StoriesStrip(),
-              ],
+            // Stories compactes, sans titre orphelin. Bande
+            // vide, elle se replie seule, sauf le cercle
+            // Publier admin qui reste visible.
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 132),
+              child: widget.bandeStories ?? const StoriesStrip(),
             ),
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 14),
         Cascade(
           rang: rang++,
           child: Padding(
@@ -378,7 +418,21 @@ class _PageAccueilState extends State<PageAccueil> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TitreSmart(tr('Aujourd’hui')),
+                  // Titre entier, hauteur de ligne large, le
+                  // jambage du j n'est jamais rogné en haut.
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      tr('Aujourd’hui'),
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 17,
+                        height: 1.35,
+                        fontWeight: FontWeight.w800,
+                        color: CouleursTheme.encre(context),
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: 10),
                   _CartePriereImmersive(
                     verset: verset,
@@ -493,8 +547,14 @@ class _PageAccueilState extends State<PageAccueil> {
   }
 
   Widget _heros(BuildContext context) {
+    // Publier une seule fois. Admin, le cercle Publier des
+    // stories ouvre Story ou Témoignage, la pilule du héros
+    // se retire. Membre, pas de cercle story, la pilule
+    // reste son entrée Publier.
     final actions = <(IconData, String, VoidCallback?)>[
-      if (!widget.visiteur && widget.onComposer != null)
+      if (!widget.visiteur &&
+          !widget.campsEstAdmin &&
+          widget.onComposer != null)
         (LucideIcons.penLine, tr('Publier'), widget.onComposer),
       if (!widget.visiteur && widget.onPhoto != null)
         (LucideIcons.image, tr('Photo'), widget.onPhoto),
@@ -508,7 +568,7 @@ class _PageAccueilState extends State<PageAccueil> {
       children: [
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(20, 22, 20, 44),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 36),
           decoration: const BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
@@ -533,7 +593,8 @@ class _PageAccueilState extends State<PageAccueil> {
                         : '${tr('Shalom')}, $_prenom',
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 27,
+                  fontSize: 24,
+                  height: 1.15,
                   fontWeight: FontWeight.w900,
                 ),
               ),
@@ -542,43 +603,64 @@ class _PageAccueilState extends State<PageAccueil> {
                 tr('Former pour mieux servir'),
                 style: TextStyle(
                   color: Colors.white.withValues(alpha: 0.9),
-                  fontSize: 14.5,
+                  fontSize: 13.5,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               if (actions.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final action in actions)
-                      Material(
-                        color: Colors.white.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(999),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(999),
-                          onTap: action.$3,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 13, vertical: 9),
-                            child:
-                                Row(mainAxisSize: MainAxisSize.min, children: [
-                              Icon(action.$1, size: 17, color: Colors.white),
-                              const SizedBox(width: 7),
-                              Text(
-                                action.$2,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 13,
+                const SizedBox(height: 12),
+                // Pilules en grille deux colonnes égales,
+                // Actualité alignée, jamais décentrée seule
+                // sur une ligne. Contenu centré dans la pilule.
+                LayoutBuilder(
+                  builder: (context, contraintes) {
+                    final largeur = actions.length == 1
+                        ? contraintes.maxWidth
+                        : (contraintes.maxWidth - 8) / 2;
+                    return Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final action in actions)
+                          SizedBox(
+                            width: largeur,
+                            height: 40,
+                            child: Material(
+                              color: Colors.white.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(999),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(999),
+                                onTap: action.$3,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 6),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(action.$1,
+                                          size: 17, color: Colors.white),
+                                      const SizedBox(width: 7),
+                                      Flexible(
+                                        child: Text(
+                                          action.$2,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ]),
+                            ),
                           ),
-                        ),
-                      ),
-                  ],
+                      ],
+                    );
+                  },
                 ),
               ],
             ],
@@ -588,7 +670,7 @@ class _PageAccueilState extends State<PageAccueil> {
           Positioned(
             left: 16,
             right: 16,
-            bottom: -24,
+            bottom: -20,
             child: Material(
               color: CouleursTheme.carte(context),
               elevation: 6,
@@ -597,25 +679,28 @@ class _PageAccueilState extends State<PageAccueil> {
               child: InkWell(
                 borderRadius: BorderRadius.circular(999),
                 onTap: widget.onSearch,
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  child: Row(children: [
-                    Icon(LucideIcons.search,
-                        size: 20, color: CouleursTheme.accentIcone(context)),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        tr('Rechercher un verset, un membre, un événement'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: CouleursTheme.doux(context),
-                          fontSize: 13.5,
+                // Recherche hauteur normale, 48 px fixes.
+                child: SizedBox(
+                  height: 48,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(children: [
+                      Icon(LucideIcons.search,
+                          size: 18, color: CouleursTheme.accentIcone(context)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          tr('Rechercher un verset, un membre, un événement'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: CouleursTheme.doux(context),
+                            fontSize: 13.5,
+                          ),
                         ),
                       ),
-                    ),
-                  ]),
+                    ]),
+                  ),
                 ),
               ),
             ),
@@ -624,6 +709,8 @@ class _PageAccueilState extends State<PageAccueil> {
     );
   }
 
+  /// Rangée de tuiles égales, même largeur, même hauteur,
+  /// libellé réservé sur deux lignes, grille nette.
   Widget _rangeeEntrees(BuildContext context, List<_EntreeAccueil> entrees) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -631,24 +718,32 @@ class _PageAccueilState extends State<PageAccueil> {
         for (var i = 0; i < entrees.length; i++) ...[
           if (i > 0) const SizedBox(width: 8),
           Expanded(
-            child: CarteSmart(
-              onTap: entrees[i].onTap,
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
-              child: Column(children: [
-                IconeDouce(entrees[i].icone, taille: 44),
-                const SizedBox(height: 8),
-                Text(
-                  entrees[i].libelle,
-                  maxLines: 2,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: CouleursTheme.encre(context),
+            child: SizedBox(
+              height: 104,
+              child: CarteSmart(
+                onTap: entrees[i].onTap,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                child: Column(children: [
+                  IconeDouce(entrees[i].icone, taille: 42),
+                  const SizedBox(height: 7),
+                  SizedBox(
+                    height: 30,
+                    child: Text(
+                      entrees[i].libelle,
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.2,
+                        fontWeight: FontWeight.w800,
+                        color: CouleursTheme.encre(context),
+                      ),
+                    ),
                   ),
-                ),
-              ]),
+                ]),
+              ),
             ),
           ),
         ],
@@ -713,9 +808,9 @@ class _PageAccueilState extends State<PageAccueil> {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       IconButton(
         onPressed: ajouter,
-        icon: const Icon(Icons.add),
+        icon: const Icon(LucideIcons.plus),
         tooltip: tr('Ajouter un camp'),
-        color: CouleursTheme.encre(context),
+        color: CouleursTheme.accentIcone(context),
       ),
       if (voirTout != null) voirTout,
     ]);
@@ -868,7 +963,8 @@ class _CartePriereImmersive extends StatelessWidget {
             const SizedBox(width: 8),
             action(LucideIcons.share2, tr('Partager'), onPartager),
             const SizedBox(width: 8),
-            action(LucideIcons.bookOpen, tr('Bible'), onOuvrirBible),
+            // Lire le verset du jour, distinct de Reprendre la Bible.
+            action(LucideIcons.bookOpen, tr('Lire'), onOuvrirBible),
           ]),
         ],
       ),

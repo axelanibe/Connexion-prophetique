@@ -182,6 +182,14 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   String get _libelleVersion =>
       _lang == 'en' ? 'King James Version' : 'Version Louis Segond 1910';
 
+  /// Livre affiché par les sélecteurs. Sans choix en
+  /// cours, la reprise fait foi, jamais Genèse par défaut
+  /// quand Reprendre montre un autre livre.
+  int get _livreAffiche => _livre ?? _reprise?.book ?? 0;
+
+  /// Chapitre affiché par les sélecteurs, même règle.
+  int get _chapitreAffiche => _chapitre ?? _reprise?.chapter ?? 1;
+
   @override
   void initState() {
     super.initState();
@@ -494,7 +502,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
       if (livre < 0 || livre >= livresEnoch.length) return 0;
       return livresEnoch[livre].chapitres.length;
     }
-    final livre = _livre ?? 0;
+    final livre = _livreAffiche;
     return livre < _livres.length ? _livres[livre].chapters.length : 0;
   }
 
@@ -526,7 +534,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
         _ouvrirLectureEnoch(_livreEnoch ?? 0, chapitre);
       }
     } else {
-      _ouvrirLecture(_livre ?? 0, chapitre);
+      _ouvrirLecture(_livreAffiche, chapitre);
     }
   }
 
@@ -1479,11 +1487,13 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   Widget _accueil() {
     final ancien = _ongletAncien;
     return ListView(
+      // Marge basse large, dernière tuile entière
+      // au-dessus de la pilule de navigation.
       padding: EdgeInsets.fromLTRB(
-          16, 16, 16, 24 + MediaQuery.paddingOf(context).bottom),
+          16, 16, 16, 96 + MediaQuery.paddingOf(context).bottom),
       children: [
         Container(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
@@ -1495,10 +1505,10 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                 PaletteNouvelle.bleuDoux,
               ],
             ),
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(22),
           ),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(children: [
                 Expanded(
@@ -1506,7 +1516,8 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                     tr('Bible'),
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 28,
+                      fontSize: 24,
+                      height: 1.15,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
@@ -1530,16 +1541,20 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                   child: Padding(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    child: Row(children: [
                       const Icon(LucideIcons.bookOpen,
                           size: 16, color: Colors.white),
                       const SizedBox(width: 7),
-                      Text(
+                      Flexible(
+                        child: Text(
                         _libelleVersion,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w800,
                           fontSize: 13,
+                        ),
                         ),
                       ),
                       const SizedBox(width: 4),
@@ -1681,7 +1696,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                 if (_reprise != null) _livre = _reprise!.book;
               }),
             8 => _tuileGrille(
-                Icons.note_alt_outlined, tr('Mes notes'), _Vue.notes,
+                LucideIcons.stickyNote, tr('Mes notes'), _Vue.notes,
                 pastille: _notes.length, onOuvrir: () => _chargerNotes()),
             // Cours bibliques, lot 5, 11 déc. 2026 nuit :
             // page poussée depuis la grille Bible, sans
@@ -1864,6 +1879,8 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
             children: [
               Text(
                 '${tr('Reprendre')} ${_nomLivre(livre)} ${reprise.chapter}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 16,
@@ -1889,6 +1906,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
           style: FilledButton.styleFrom(
             backgroundColor: Colors.white,
             foregroundColor: PaletteNouvelle.bleuFonce,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(999),
             ),
@@ -1923,22 +1941,32 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(titre,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w700)),
               ),
-              if (pastille != null && pastille > 0)
+              if (pastille != null && pastille > 0) ...[
+                const SizedBox(width: 6),
                 Container(
+                  constraints: const BoxConstraints(minWidth: 30),
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: const BoxDecoration(
-                    color: PaletteNouvelle.or,
-                    shape: BoxShape.circle,
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: PaletteNouvelle.bleu,
+                    borderRadius: BorderRadius.circular(999),
                   ),
-                  child: Text('$pastille',
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800)),
+                  child: Text(
+                    '$pastille',
+                    maxLines: 1,
+                    softWrap: false,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800),
+                  ),
                 ),
+              ],
             ],
           ),
         ),
@@ -2017,8 +2045,8 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   /// d'un livre reste sur place, seul le choix d'un chapitre
   /// ouvre la lecture.
   Widget _selecteursLecture({bool surAccueil = false}) {
-    final livre = _livre ?? 0;
-    final chapitre = _chapitre ?? 1;
+    final livre = _livreAffiche;
+    final chapitre = _chapitreAffiche;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: Row(
@@ -2247,7 +2275,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   /// Feuille des 66 livres, dans l'ordre canonique, coche sur
   /// le livre en cours. Choisir un livre repart au chapitre 1.
   Future<void> _choisirLivre() async {
-    final livre = _livre ?? 0;
+    final livre = _livreAffiche;
     final choix = await _feuilleLivre(livre);
     if (choix == null || choix == livre) return;
     _ouvrirLecture(choix, 1);
@@ -2258,7 +2286,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   /// choisi, sous sa catégorie. Seul le choix d'un chapitre
   /// ouvre la lecture.
   Future<void> _choisirLivreAccueil() async {
-    final livre = _livre ?? 0;
+    final livre = _livreAffiche;
     final choix = await _feuilleLivre(livre);
     if (choix == null || choix == livre) return;
     setState(() {
@@ -2320,7 +2348,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   /// Feuille des chapitres du livre en cours, coche sur le
   /// chapitre en cours.
   Future<void> _choisirChapitre() async {
-    final chapitre = _chapitre ?? 1;
+    final chapitre = _chapitreAffiche;
     final total = _totalChapitresLecture;
     final choix = await _feuilleChapitre(chapitre, total);
     if (choix == null || choix == chapitre) return;
@@ -2331,7 +2359,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   /// le livre et le chapitre choisis, même si c'est le
   /// chapitre déjà affiché.
   Future<void> _choisirChapitreAccueil() async {
-    final chapitre = _chapitre ?? 1;
+    final chapitre = _chapitreAffiche;
     final total = _totalChapitresLecture;
     final choix = await _feuilleChapitre(chapitre, total);
     if (choix == null) return;
@@ -2554,7 +2582,8 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
         Expanded(
           child: ListView.builder(
             controller: _lectureScrollCtrl,
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            padding: EdgeInsets.fromLTRB(
+                16, 0, 16, 96 + MediaQuery.paddingOf(context).bottom),
             itemCount: versets.length,
             itemBuilder: (context, i) {
               final numero = i + 1;
@@ -2985,9 +3014,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
       ),
       child: Text(tr('Nouveau'),
           style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              color: PaletteNouvelle.bleuNuit)),
+              fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white)),
     );
   }
 

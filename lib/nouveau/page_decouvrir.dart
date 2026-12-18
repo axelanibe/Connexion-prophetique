@@ -22,6 +22,7 @@ class PageDecouvrir extends StatefulWidget {
 }
 
 class _PageDecouvrirState extends State<PageDecouvrir> {
+  final _recherche = TextEditingController();
   List<MembreConnexion> _membres = [];
   var _chargement = true;
   var _enEchec = false;
@@ -37,11 +38,16 @@ class _PageDecouvrirState extends State<PageDecouvrir> {
   @override
   void dispose() {
     _delai?.cancel();
+    _recherche.dispose();
     super.dispose();
   }
 
   Future<void> _charger({String? q}) async {
-    setState(() => _enEchec = false);
+    setState(() {
+      _enEchec = false;
+      // Réessai ou première recherche, retour visible.
+      if (_membres.isEmpty) _chargement = true;
+    });
     try {
       final membres = await widget.service.chargerDecouvrir(q: q);
       if (!mounted) return;
@@ -69,6 +75,14 @@ class _PageDecouvrirState extends State<PageDecouvrir> {
       const Duration(milliseconds: 400),
       () => _charger(q: q.trim()),
     );
+  }
+
+  /// Sortie d'une recherche sans résultat, retour à la liste.
+  void _effacerRecherche() {
+    _delai?.cancel();
+    _recherche.clear();
+    setState(() => _saisie = '');
+    _charger();
   }
 
   Future<void> _basculerSuivi(MembreConnexion m) async {
@@ -102,6 +116,14 @@ class _PageDecouvrirState extends State<PageDecouvrir> {
 
   @override
   Widget build(BuildContext context) {
+    final bordure = CouleursTheme.estSombre(context)
+        ? PaletteNouvelle.ligneSombre
+        : PaletteNouvelle.bordureForte;
+    OutlineInputBorder contour(Color couleur, [double largeur = 1]) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: couleur, width: largeur),
+        );
     return Scaffold(
       backgroundColor: CouleursTheme.fond(context),
       appBar: AppBar(
@@ -116,7 +138,9 @@ class _PageDecouvrirState extends State<PageDecouvrir> {
                 fontWeight: FontWeight.w800)),
         backgroundColor: CouleursTheme.carte(context),
         foregroundColor: CouleursTheme.encre(context),
-        elevation: 1,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        shape: Border(bottom: BorderSide(color: bordure)),
       ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(
@@ -130,55 +154,142 @@ class _PageDecouvrirState extends State<PageDecouvrir> {
             24),
         children: [
           TextField(
+            controller: _recherche,
             textInputAction: TextInputAction.search,
             onChanged: _rechercherEnDirect,
+            style: TextStyle(color: CouleursTheme.encre(context)),
             decoration: InputDecoration(
               hintText: tr('Rechercher un membre…'),
+              hintStyle: TextStyle(color: CouleursTheme.doux(context)),
               helperText:
                   tr('Dès 1 lettre, un prénom ou un mot du nom suffit.'),
-              prefixIcon: Icon(LucideIcons.search),
-              border: OutlineInputBorder(
-                  borderSide: BorderSide(color: CouleursTheme.ligne(context))),
-              enabledBorder: OutlineInputBorder(
-                  borderSide: BorderSide(color: CouleursTheme.ligne(context))),
-              focusedBorder: const OutlineInputBorder(
-                  borderSide:
-                      BorderSide(color: PaletteNouvelle.bleu, width: 1.5)),
+              helperStyle: TextStyle(color: CouleursTheme.doux(context)),
+              prefixIcon: Icon(LucideIcons.search,
+                  color: CouleursTheme.accentIcone(context)),
+              suffixIcon: _saisie.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: tr('Effacer la recherche'),
+                      icon: Icon(LucideIcons.x,
+                          color: CouleursTheme.encre(context)),
+                      onPressed: _effacerRecherche,
+                    ),
+              border: contour(bordure),
+              enabledBorder: contour(bordure),
+              focusedBorder: contour(CouleursTheme.accentTexte(context), 1.5),
               filled: true,
               fillColor: CouleursTheme.carte(context),
             ),
           ),
           const SizedBox(height: 12),
           if (_chargement)
-            const Center(child: CircularProgressIndicator())
-          else if (_enEchec)
-            Center(
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
               child: Column(
-                mainAxisSize: MainAxisSize.min,
                 children: [
+                  CircularProgressIndicator(
+                      color: CouleursTheme.accentIcone(context)),
+                  const SizedBox(height: 12),
+                  Text(
+                    tr('Chargement des membres…'),
+                    style: TextStyle(color: CouleursTheme.doux(context)),
+                  ),
+                ],
+              ),
+            )
+          else if (_enEchec)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Column(
+                children: [
+                  Icon(LucideIcons.cloudOff,
+                      size: 40, color: CouleursTheme.accentIcone(context)),
+                  const SizedBox(height: 12),
                   Text(
                     tr('Les membres ne peuvent pas être chargés pour le moment.'),
                     textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: CouleursTheme.encre(context),
+                      fontSize: 15,
+                      height: 1.4,
+                    ),
                   ),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: () => _charger(
-                        q: _saisie.trim().isEmpty ? null : _saisie.trim()),
-                    child: Text(tr('Réessayer')),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton(
+                        onPressed: () => _charger(
+                            q: _saisie.trim().isEmpty ? null : _saisie.trim()),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: PaletteNouvelle.bleuFonce,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(48, 48),
+                        ),
+                        child: Text(tr('Réessayer')),
+                      ),
+                      if (ModalRoute.of(context)?.canPop == true)
+                        OutlinedButton(
+                          onPressed: () => Navigator.of(context).maybePop(),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: CouleursTheme.accentTexte(context),
+                            side: BorderSide(
+                                color: CouleursTheme.accentTexte(context)),
+                            minimumSize: const Size(48, 48),
+                          ),
+                          child: Text(tr('Retour')),
+                        ),
+                    ],
                   ),
                 ],
               ),
             )
           else if (_membres.isEmpty)
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 24),
-                child: Text(
-                  _saisie.trim().isEmpty
-                      ? tr('Aucun membre pour le moment.')
-                      : 'Aucun membre trouvé pour « ${_saisie.trim()} ».',
-                  textAlign: TextAlign.center,
-                ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Column(
+                children: [
+                  Container(
+                    width: 60,
+                    height: 60,
+                    decoration: BoxDecoration(
+                      color: CouleursTheme.pastille(context),
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(LucideIcons.users,
+                        size: 28, color: CouleursTheme.accentIcone(context)),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    _saisie.trim().isEmpty
+                        ? tr('Aucun membre pour le moment.')
+                        : 'Aucun membre trouvé pour « ${_saisie.trim()} ».',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: CouleursTheme.encre(context),
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      height: 1.4,
+                    ),
+                  ),
+                  if (_saisie.trim().isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    OutlinedButton(
+                      key: const ValueKey('decouvrirEffacerRecherche'),
+                      onPressed: _effacerRecherche,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: CouleursTheme.accentTexte(context),
+                        side: BorderSide(
+                            color: CouleursTheme.accentTexte(context)),
+                        minimumSize: const Size(48, 48),
+                      ),
+                      child: Text(tr('Effacer la recherche')),
+                    ),
+                  ],
+                ],
               ),
             )
           else ...[
@@ -197,6 +308,11 @@ class _PageDecouvrirState extends State<PageDecouvrir> {
             for (final m in _membres)
               Card(
                 color: CouleursTheme.carte(context),
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(color: bordure),
+                ),
                 margin: const EdgeInsets.only(bottom: 8),
                 child: ListTile(
                   leading: CircleAvatar(
@@ -211,7 +327,10 @@ class _PageDecouvrirState extends State<PageDecouvrir> {
                   ),
                   title: Text(
                     m.nomComplet,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                    style: TextStyle(
+                      color: CouleursTheme.encre(context),
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   subtitle: Text(
                     [
@@ -219,6 +338,7 @@ class _PageDecouvrirState extends State<PageDecouvrir> {
                       '${m.nbPublications} ${tr('publications')}',
                       '${m.nbAbonnes} ${tr('abonnés')}',
                     ].join(' · '),
+                    style: TextStyle(color: CouleursTheme.doux(context)),
                   ),
                   trailing: FilledButton(
                     onPressed: () => _basculerSuivi(m),
@@ -229,9 +349,9 @@ class _PageDecouvrirState extends State<PageDecouvrir> {
                       foregroundColor: m.suiviParMoi
                           ? CouleursTheme.encre(context)
                           : Colors.white,
-                      side: m.suiviParMoi
-                          ? BorderSide(color: CouleursTheme.ligne(context))
-                          : null,
+                      side: m.suiviParMoi ? BorderSide(color: bordure) : null,
+                      minimumSize: const Size(48, 48),
+                      textStyle: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     child: Text(m.suiviParMoi ? tr('Suivi') : tr('Suivre')),
                   ),

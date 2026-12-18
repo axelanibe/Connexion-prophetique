@@ -1,7 +1,7 @@
 // Nouvelle Connexion, tranche T3, 26 nov. 2026.
-// Plein écran : ni en-tête de l'application ni barre du bas,
-// la coquille les masque quand cet onglet est actif. Bande
-// propre (retour, titre, marque-page, cloche), recherche,
+// La coquille masque son en-tête global sur cet onglet :
+// la page affiche donc le même en-tête, marque et nom,
+// pour ne jamais perdre le repère. Recherche,
 // compositeur blanc, filtres Tous, Témoignages, Prières,
 // Versets, fil avec les actualités de la structure épinglées
 // en tête, pagination par « Afficher plus ». Texte obligatoire,
@@ -17,7 +17,6 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'carte_publication.dart';
-import 'etat_vide.dart';
 import 'etats_ux.dart';
 import 'modeles_connexion.dart';
 import 'page_decouvrir.dart';
@@ -28,9 +27,6 @@ import 'page_profil_connexion.dart';
 import 'palette.dart';
 import 'veille_reseau.dart';
 import '../i18n.dart';
-
-/// Bleu e-System, refonte smart, accent seulement.
-const _bleuSmart = Color(0xFF0B5ED7);
 
 class PageConnexion extends StatefulWidget {
   const PageConnexion({
@@ -65,6 +61,8 @@ class PageConnexion extends StatefulWidget {
 class _PageConnexionState extends State<PageConnexion> {
   final _recherche = TextEditingController();
   final _texte = TextEditingController();
+  final _defilementFil = ScrollController();
+  final _focusCompositeur = FocusNode();
   late FiltreConnexion _filtre;
   CategorieConnexion _categorie = CategorieConnexion.temoignage;
 
@@ -126,6 +124,8 @@ class _PageConnexionState extends State<PageConnexion> {
     _texte.removeListener(_sauverBrouillon);
     _recherche.dispose();
     _texte.dispose();
+    _defilementFil.dispose();
+    _focusCompositeur.dispose();
     super.dispose();
   }
 
@@ -629,6 +629,29 @@ class _PageConnexionState extends State<PageConnexion> {
     );
   }
 
+  /// Sortie du fil vide, publier : retour en haut du fil,
+  /// curseur dans le compositeur, clavier ouvert.
+  Future<void> _allerPublier() async {
+    if (_defilementFil.hasClients) {
+      await _defilementFil.animateTo(
+        0,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    }
+    if (mounted) _focusCompositeur.requestFocus();
+  }
+
+  /// Sortie du fil vide filtré ou cherché : tout réafficher.
+  void _toutReafficher() {
+    _recherche.clear();
+    setState(() {
+      _rechercheActuelle = '';
+      _filtre = FiltreConnexion.tous;
+    });
+    _charger();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -638,12 +661,12 @@ class _PageConnexionState extends State<PageConnexion> {
         child: Column(
           children: [
             Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
                 child: Align(
                     alignment: Alignment.centerLeft,
                     child: Text(tr('Connexion'),
                         style: TextStyle(
-                            fontSize: 24,
+                            fontSize: 22,
                             fontWeight: FontWeight.w800,
                             color: CouleursTheme.encre(context))))),
             _Recherche(
@@ -662,18 +685,40 @@ class _PageConnexionState extends State<PageConnexion> {
                     )
                   : _erreur != null
                       ? Center(
-                          child: EtatErreur(
-                            message: _erreur!,
-                            onReessayer: _charger,
+                          child: SingleChildScrollView(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                EtatErreur(
+                                  message: _erreur!,
+                                  onReessayer: _charger,
+                                ),
+                                OutlinedButton.icon(
+                                  onPressed: _ouvrirDecouvrir,
+                                  icon: const Icon(LucideIcons.users),
+                                  label: Text(tr('Découvrir des membres')),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor:
+                                        CouleursTheme.accentTexte(context),
+                                    side: BorderSide(
+                                        color:
+                                            CouleursTheme.accentTexte(context)),
+                                    minimumSize: const Size(48, 48),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         )
                       : ListView(
+                          controller: _defilementFil,
                           padding: EdgeInsets.fromLTRB(0, 8, 0,
                               24 + MediaQuery.paddingOf(context).bottom),
                           children: [
                             const _TitreGroupe(titre: 'Partager'),
                             _Compositeur(
                               controleur: _texte,
+                              focusNode: _focusCompositeur,
                               categorie: _categorie,
                               onCategorie: (c) =>
                                   setState(() => _categorie = c),
@@ -706,22 +751,13 @@ class _PageConnexionState extends State<PageConnexion> {
                                 filtre: _filtre, onChoisir: _changerFiltre),
                             const SizedBox(height: 12),
                             if (_publications.isEmpty && _epinglees.isEmpty)
-                              EtatVide(
-                                icone: Icon(
-                                  LucideIcons.messageCircle,
-                                  color: _bleuSmart,
-                                ),
-                                texte: tr('Aucune publication pour le moment.'),
-                                actionLabel: tr('Actualiser'),
-                                onAction: _charger,
+                              _FilVide(
+                                recherche: _rechercheActuelle,
+                                filtreActif: _filtre != FiltreConnexion.tous,
+                                onPublier: _allerPublier,
+                                onToutReafficher: _toutReafficher,
+                                onActualiser: _charger,
                               ),
-                            if (_publications.isEmpty && _epinglees.isEmpty)
-                              Center(
-                                  child: TextButton.icon(
-                                      onPressed: _ouvrirDecouvrir,
-                                      icon: const Icon(LucideIcons.users),
-                                      label:
-                                          Text(tr('Découvrir des membres')))),
                             for (final p in _epinglees) ...[
                               CartePublicationConnexion(publication: p),
                               const SizedBox(height: 12),
@@ -747,10 +783,19 @@ class _PageConnexionState extends State<PageConnexion> {
                             if (_suivante != null)
                               Center(
                                 child: _chargementPlus
-                                    ? const CircularProgressIndicator(
-                                        color: _bleuSmart)
+                                    ? CircularProgressIndicator(
+                                        color:
+                                            CouleursTheme.accentIcone(context))
                                     : TextButton(
                                         onPressed: _chargerPlus,
+                                        style: TextButton.styleFrom(
+                                          foregroundColor:
+                                              CouleursTheme.accentTexte(
+                                                  context),
+                                          minimumSize: const Size(48, 48),
+                                          textStyle: const TextStyle(
+                                              fontWeight: FontWeight.w700),
+                                        ),
                                         child: Text(tr('Afficher plus')),
                                       ),
                               ),
@@ -764,7 +809,134 @@ class _PageConnexionState extends State<PageConnexion> {
   }
 }
 
-/// Titre court d'un groupe, bleu e-System.
+/// Fil vide, état clair et sorties utiles. Publier mène au
+/// compositeur, Tout afficher sort d'un filtre ou d'une
+/// recherche sans résultat, Actualiser reste secondaire.
+/// Découvrir garde sa tuile unique du groupe Explorer,
+/// aucun lien doublon ici.
+class _FilVide extends StatelessWidget {
+  const _FilVide({
+    required this.recherche,
+    required this.filtreActif,
+    required this.onPublier,
+    required this.onToutReafficher,
+    required this.onActualiser,
+  });
+  final String recherche;
+  final bool filtreActif;
+  final VoidCallback onPublier;
+  final VoidCallback onToutReafficher;
+  final VoidCallback onActualiser;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = CouleursTheme.accentTexte(context);
+    final titre = recherche.isNotEmpty
+        ? tr('Aucune publication trouvée.')
+        : filtreActif
+            ? tr('Aucune publication dans ce filtre.')
+            : tr('Aucune publication pour le moment.');
+    final detail = recherche.isNotEmpty
+        ? '« $recherche »'
+        : tr(
+            'Publiez un témoignage, une prière ou un verset, ou découvrez des membres ci-dessus.');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+        decoration: BoxDecoration(
+          color: CouleursTheme.carte(context),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: CouleursTheme.ligne(context)),
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(
+                color: CouleursTheme.pastille(context),
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                LucideIcons.messageCircle,
+                color: CouleursTheme.accentIcone(context),
+                size: 28,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              titre,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: CouleursTheme.encre(context),
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                height: 1.35,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              detail,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: CouleursTheme.doux(context),
+                fontSize: 14,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  key: const ValueKey('filVidePublier'),
+                  onPressed: onPublier,
+                  icon: const Icon(LucideIcons.penLine, size: 18),
+                  label: Text(tr('Publier une publication')),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: PaletteNouvelle.bleuFonce,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(48, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                  ),
+                ),
+                if (recherche.isNotEmpty || filtreActif)
+                  OutlinedButton(
+                    key: const ValueKey('filVideToutAfficher'),
+                    onPressed: onToutReafficher,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: accent,
+                      side: BorderSide(color: accent),
+                      minimumSize: const Size(48, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                    ),
+                    child: Text(tr('Tout afficher')),
+                  ),
+                TextButton.icon(
+                  key: const ValueKey('filVideActualiser'),
+                  onPressed: onActualiser,
+                  icon: const Icon(LucideIcons.refreshCw, size: 18),
+                  label: Text(tr('Actualiser')),
+                  style: TextButton.styleFrom(
+                    foregroundColor: accent,
+                    minimumSize: const Size(48, 48),
+                    textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Titre court d'un groupe, bleu lisible clair et sombre.
 class _TitreGroupe extends StatelessWidget {
   const _TitreGroupe({required this.titre});
   final String titre;
@@ -772,14 +944,14 @@ class _TitreGroupe extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: Text(
         tr(titre).toUpperCase(),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 11,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w800,
           letterSpacing: 1.0,
-          color: _bleuSmart,
+          color: CouleursTheme.accentTexte(context),
         ),
       ),
     );
@@ -831,7 +1003,9 @@ class _EntreesExplorer extends StatelessWidget {
                         const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
                     child: Column(
                       children: [
-                        Icon(entrees[i].$1, color: _bleuSmart, size: 20),
+                        Icon(entrees[i].$1,
+                            color: CouleursTheme.accentIcone(context),
+                            size: 20),
                         const SizedBox(height: 6),
                         Text(
                           tr(entrees[i].$2),
@@ -886,25 +1060,41 @@ class _RechercheState extends State<_Recherche> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: CouleursTheme.carte(context),
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+    // Aucun fond de bande derrière le champ : le rectangle
+    // sombre parasite venait de ce conteneur. Le champ seul,
+    // bordé, sur le fond de la page.
+    final bordure = CouleursTheme.estSombre(context)
+        ? PaletteNouvelle.ligneSombre
+        : PaletteNouvelle.bordureForte;
+    OutlineInputBorder contour(Color couleur, [double largeur = 1]) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(24),
+          borderSide: BorderSide(color: couleur, width: largeur),
+        );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
       child: TextField(
         controller: widget.controleur,
         textInputAction: TextInputAction.search,
         onSubmitted: widget.onSoumettre,
+        style: TextStyle(color: CouleursTheme.encre(context)),
         decoration: InputDecoration(
           hintText: tr('Rechercher une publication, un membre…'),
-          prefixIcon: const Icon(LucideIcons.search, color: _bleuSmart),
+          hintStyle: TextStyle(color: CouleursTheme.doux(context)),
+          prefixIcon: Icon(LucideIcons.search,
+              color: CouleursTheme.accentIcone(context)),
           suffixIcon: widget.controleur.text.isEmpty
               ? null
               : IconButton(
-                  icon: const Icon(LucideIcons.x), onPressed: widget.onEffacer),
+                  tooltip: tr('Effacer la recherche'),
+                  icon:
+                      Icon(LucideIcons.x, color: CouleursTheme.encre(context)),
+                  onPressed: widget.onEffacer),
           filled: true,
-          fillColor: CouleursTheme.fond(context),
-          border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(24),
-              borderSide: BorderSide.none),
+          fillColor: CouleursTheme.carte(context),
+          border: contour(bordure),
+          enabledBorder: contour(bordure),
+          focusedBorder: contour(CouleursTheme.accentTexte(context), 1.5),
           contentPadding: const EdgeInsets.symmetric(vertical: 10),
         ),
       ),
@@ -917,6 +1107,7 @@ class _RechercheState extends State<_Recherche> {
 class _Compositeur extends StatelessWidget {
   const _Compositeur({
     required this.controleur,
+    required this.focusNode,
     required this.categorie,
     required this.onCategorie,
     required this.onTexteChange,
@@ -932,6 +1123,7 @@ class _Compositeur extends StatelessWidget {
     required this.onPublier,
   });
   final TextEditingController controleur;
+  final FocusNode focusNode;
   final CategorieConnexion categorie;
   final ValueChanged<CategorieConnexion> onCategorie;
   final VoidCallback onTexteChange;
@@ -993,13 +1185,16 @@ class _Compositeur extends StatelessWidget {
           ),
           TextField(
             controller: controleur,
+            focusNode: focusNode,
             maxLines: null,
             minLines: 1,
             // Le bouton Publier se réveille quand le texte
             // n'est plus vide.
             onChanged: (_) => onTexteChange(),
+            style: TextStyle(color: CouleursTheme.encre(context)),
             decoration: InputDecoration(
               hintText: tr('Qu’avez-vous à partager aujourd’hui ?'),
+              hintStyle: TextStyle(color: CouleursTheme.doux(context)),
               border: InputBorder.none,
             ),
           ),
@@ -1049,13 +1244,32 @@ class _Compositeur extends StatelessWidget {
               ),
               FilledButton(
                 key: const ValueKey('boutonPublier'),
+                // Désactivé lisible : fond pâle et texte plein,
+                // jamais le gris pâle du thème par défaut.
                 style: FilledButton.styleFrom(
-                    backgroundColor: _bleuSmart, foregroundColor: Colors.white),
+                  backgroundColor: PaletteNouvelle.bleuFonce,
+                  foregroundColor: Colors.white,
+                  disabledBackgroundColor: CouleursTheme.pastille(context),
+                  disabledForegroundColor: CouleursTheme.estSombre(context)
+                      ? PaletteNouvelle.encreSombre
+                      : PaletteNouvelle.bleuFonce,
+                  minimumSize: const Size(48, 48),
+                  textStyle: const TextStyle(fontWeight: FontWeight.w800),
+                ),
                 onPressed: texteVide || enCours ? null : onPublier,
                 child: Text(enCours ? tr('Envoi…') : tr('Publier')),
               ),
             ],
           ),
+          if (texteVide && !enCours)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                tr('Écrivez un texte pour activer Publier.'),
+                style: TextStyle(
+                    color: CouleursTheme.doux(context), fontSize: 12.5),
+              ),
+            ),
         ],
       ),
     );
@@ -1107,9 +1321,10 @@ class _BoutonMedia extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextButton.icon(
       style: TextButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 6)),
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          minimumSize: const Size(48, 48)),
       onPressed: onTap,
-      icon: Icon(icone, size: 18, color: _bleuSmart),
+      icon: Icon(icone, size: 18, color: CouleursTheme.accentIcone(context)),
       label: Text(libelle,
           style: TextStyle(color: CouleursTheme.encre(context), fontSize: 13)),
     );
@@ -1123,22 +1338,35 @@ class _Filtres extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        for (final f in FiltreConnexion.values)
-          ChoiceChip(
-            label: Text(tr(f.libelle)),
-            selected: filtre == f,
-            selectedColor: _bleuSmart,
-            labelStyle: TextStyle(
-              color: filtre == f ? Colors.white : CouleursTheme.encre(context),
-              fontWeight: FontWeight.w700,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final f in FiltreConnexion.values)
+            ChoiceChip(
+              label: Text(tr(f.libelle)),
+              selected: filtre == f,
+              selectedColor: PaletteNouvelle.bleuFonce,
+              backgroundColor: CouleursTheme.carte(context),
+              side: BorderSide(
+                color: filtre == f
+                    ? PaletteNouvelle.bleuFonce
+                    : CouleursTheme.estSombre(context)
+                        ? PaletteNouvelle.ligneSombre
+                        : PaletteNouvelle.bordureForte,
+              ),
+              checkmarkColor: Colors.white,
+              labelStyle: TextStyle(
+                color:
+                    filtre == f ? Colors.white : CouleursTheme.encre(context),
+                fontWeight: FontWeight.w700,
+              ),
+              onSelected: (_) => onChoisir(f),
             ),
-            onSelected: (_) => onChoisir(f),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -1196,15 +1424,35 @@ class _FeuilleVersetsState extends State<_FeuilleVersets> {
             autofocus: true,
             textInputAction: TextInputAction.search,
             onSubmitted: _rechercher,
+            style: TextStyle(color: CouleursTheme.encre(context)),
             decoration: InputDecoration(
               hintText: tr('Rechercher un verset…'),
-              prefixIcon: Icon(LucideIcons.search),
-              border: OutlineInputBorder(),
+              hintStyle: TextStyle(color: CouleursTheme.doux(context)),
+              prefixIcon: Icon(LucideIcons.search,
+                  color: CouleursTheme.accentIcone(context)),
+              filled: true,
+              fillColor: CouleursTheme.carte(context),
+              border: OutlineInputBorder(
+                borderSide: BorderSide(
+                    color: CouleursTheme.estSombre(context)
+                        ? PaletteNouvelle.ligneSombre
+                        : PaletteNouvelle.bordureForte),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderSide: BorderSide(
+                    color: CouleursTheme.estSombre(context)
+                        ? PaletteNouvelle.ligneSombre
+                        : PaletteNouvelle.bordureForte),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderSide: BorderSide(
+                    color: CouleursTheme.accentTexte(context), width: 1.5),
+              ),
             ),
           ),
           const SizedBox(height: 8),
           if (_rechercheEnCours)
-            const LinearProgressIndicator(color: _bleuSmart),
+            LinearProgressIndicator(color: CouleursTheme.accentIcone(context)),
           ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 320),
             child: ListView(
@@ -1214,8 +1462,11 @@ class _FeuilleVersetsState extends State<_FeuilleVersets> {
                 for (final v in _resultats)
                   ListTile(
                     title: Text(v.texte,
-                        maxLines: 2, overflow: TextOverflow.ellipsis),
-                    subtitle: Text(v.reference),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: CouleursTheme.encre(context))),
+                    subtitle: Text(v.reference,
+                        style: TextStyle(color: CouleursTheme.doux(context))),
                     onTap: () => Navigator.of(context).pop(v),
                   ),
               ],
@@ -1251,7 +1502,8 @@ class _FeuilleMotifs extends StatelessWidget {
           ),
           for (final (code, libelle) in motifsSignalement)
             ListTile(
-              title: Text(libelle),
+              title: Text(libelle,
+                  style: TextStyle(color: CouleursTheme.encre(context))),
               onTap: () => Navigator.of(context).pop(code),
             ),
           const SizedBox(height: 8),

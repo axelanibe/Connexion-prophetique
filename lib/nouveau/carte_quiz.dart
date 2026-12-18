@@ -106,12 +106,12 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
   ButtonStyle _styleBoutonQuiz() {
     final sombre = CouleursTheme.estSombre(context);
     return FilledButton.styleFrom(
-      backgroundColor: sombre ? PaletteNouvelle.or : PaletteNouvelle.bleuNuit,
-      foregroundColor: sombre ? PaletteNouvelle.bleuNuit : Colors.white,
+      backgroundColor: PaletteNouvelle.bleu,
+      foregroundColor: Colors.white,
       disabledBackgroundColor: sombre
           ? PaletteNouvelle.or.withValues(alpha: 0.45)
           : PaletteNouvelle.bleuNuit.withValues(alpha: 0.35),
-      disabledForegroundColor: sombre ? PaletteNouvelle.bleuNuit : Colors.white,
+      disabledForegroundColor: Colors.white,
       textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
     );
