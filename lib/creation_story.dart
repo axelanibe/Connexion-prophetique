@@ -1153,6 +1153,7 @@ class _CreationStoryPageState extends State<CreationStoryPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         backgroundColor: _nuit,
         foregroundColor: Colors.white,
         // Lot 7, diagnostic 10 déc. 2026 : à 320 px, il ne reste

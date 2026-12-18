@@ -26,8 +26,8 @@ import 'nouveau/palette.dart';
 import 'temoignages.dart';
 
 // Palette de l'application, mêmes valeurs que HomeWeb.
-const _nuit = Color(0xFF1463CC);
-const _or = Color(0xFF1877F2);
+const _nuit = Color(0xFF14233C);
+const _or = Color(0xFF0B5ED7);
 const _grisTexte = Color(0xFF5E687C);
 
 /// Durée d'affichage d'une photo dans le lecteur : 5 secondes,
@@ -308,10 +308,10 @@ class _StoriesStripState extends State<StoriesStrip> {
     // dans toutes les stories.
     final groupes = grouperStoriesParAuteur(_stories);
     return SizedBox(
-      height: 188,
+      height: 140,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        padding: const EdgeInsets.fromLTRB(0, 4, 0, 4),
         itemCount: groupes.length + (_peutPublier ? 1 : 0),
         separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
@@ -337,11 +337,11 @@ class _CerclePublier extends StatelessWidget {
       child: GestureDetector(
           onTap: onTap,
           child: Container(
-              width: 104,
-              height: 172,
+              width: 82,
+              height: 124,
               decoration: BoxDecoration(
                   color: CouleursTheme.carte(context),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: CouleursTheme.ligne(context)),
                   boxShadow: [
                     BoxShadow(
@@ -355,22 +355,22 @@ class _CerclePublier extends StatelessWidget {
                     left: 0,
                     right: 0,
                     top: 0,
-                    bottom: 46,
+                    bottom: 38,
                     child: Container(
-                        color: const Color(0xFFE7F3FF),
+                        color: const Color(0xFFE2EBF8),
                         alignment: Alignment.center,
                         child: const Icon(LucideIcons.camera,
-                            size: 34, color: Color(0xFF1463CC)))),
+                            size: 34, color: Color(0xFF084FAE)))),
                 Positioned(
                     left: 0,
                     right: 0,
-                    bottom: 34,
+                    bottom: 27,
                     child: Center(
                         child: Container(
-                            width: 38,
-                            height: 38,
+                            width: 34,
+                            height: 34,
                             decoration: BoxDecoration(
-                                color: const Color(0xFF1877F2),
+                                color: const Color(0xFF0B5ED7),
                                 shape: BoxShape.circle,
                                 border:
                                     Border.all(color: Colors.white, width: 4)),
@@ -380,8 +380,8 @@ class _CerclePublier extends StatelessWidget {
                     left: 8,
                     right: 8,
                     bottom: 8,
-                    child: Text(tr('Créer une story'),
-                        maxLines: 1,
+                    child: Text(tr('Publier'),
+                        maxLines: 2,
                         textAlign: TextAlign.center,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -408,10 +408,10 @@ class _CercleStory extends StatelessWidget {
     return GestureDetector(
         onTap: onTap,
         child: Container(
-            width: 104,
-            height: 172,
+            width: 82,
+            height: 124,
             decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(18),
                 boxShadow: [
                   BoxShadow(
                       color: Colors.black.withValues(alpha: 0.08),
@@ -426,7 +426,7 @@ class _CercleStory extends StatelessWidget {
                         gradient: LinearGradient(
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
-                            colors: [Color(0xFF0B3D91), Color(0xFF1877F2)])),
+                            colors: [Color(0xFF0B3D91), Color(0xFF0B5ED7)])),
                     child: const Icon(Icons.play_arrow,
                         color: Colors.white, size: 46))
               else if (story.estAudio)
@@ -435,7 +435,7 @@ class _CercleStory extends StatelessWidget {
                         gradient: LinearGradient(
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
-                            colors: [Color(0xFF1877F2), Color(0xFF5AA2F5)])),
+                            colors: [Color(0xFF0B5ED7), Color(0xFF5AA2F5)])),
                     child: const Icon(Icons.mic_outlined,
                         color: Colors.white, size: 42))
               else
@@ -445,16 +445,16 @@ class _CercleStory extends StatelessWidget {
                     memCacheHeight: 516,
                     fit: BoxFit.cover,
                     placeholder: (_, __) =>
-                        Container(color: const Color(0xFF1877F2)),
+                        Container(color: const Color(0xFF0B5ED7)),
                     errorWidget: (_, __, ___) => Container(
-                        color: const Color(0xFF1877F2),
+                        color: const Color(0xFF0B5ED7),
                         child: const Icon(Icons.photo_outlined,
                             color: Colors.white, size: 36))),
               Positioned(
                   left: 0,
                   right: 0,
                   bottom: 0,
-                  height: 64,
+                  height: 48,
                   child: Container(
                       decoration: BoxDecoration(
                           gradient: LinearGradient(
@@ -468,19 +468,19 @@ class _CercleStory extends StatelessWidget {
                   left: 10,
                   top: 10,
                   child: Container(
-                      width: 38,
-                      height: 38,
+                      width: 32,
+                      height: 32,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                          color: const Color(0xFFE7F3FF),
+                          color: const Color(0xFFE2EBF8),
                           shape: BoxShape.circle,
                           border: Border.all(
-                              color: const Color(0xFF1877F2), width: 3)),
+                              color: const Color(0xFF0B5ED7), width: 3)),
                       child: Text(initiales,
                           style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
-                              color: Color(0xFF1463CC))))),
+                              color: Color(0xFF084FAE))))),
               Positioned(
                   left: 10,
                   right: 8,

@@ -12,10 +12,11 @@ import 'package:flutter/material.dart';
 
 import 'bible.dart';
 import 'i18n.dart';
+import 'nouveau/smart.dart' show RetourEcrit;
 
 // Palette de l'application, mêmes valeurs que HomeWeb.
-const _nuit = Color(0xFF1463CC);
-const _or = Color(0xFF1877F2);
+const _nuit = Color(0xFF14233C);
+const _or = Color(0xFF0B5ED7);
 const _grisTexte = Color(0xFF5E687C);
 
 /// Nombre de jours du parcours.
@@ -265,7 +266,12 @@ class _ParcoursBiblePageState extends State<ParcoursBiblePage> {
     final jours = _jours;
     final gagnes = badgesLectureGagnes(_lus.length);
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Parcours Bible 1 an'))),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: ModalRoute.of(context)?.canPop == true
+            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+            : null,title: Text(tr('Parcours Bible 1 an'))),
       body: jours == null
           ? const Center(child: CircularProgressIndicator())
           : Column(children: [

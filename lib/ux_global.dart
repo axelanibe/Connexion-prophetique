@@ -21,17 +21,17 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:shimmer/shimmer.dart';
 
 /// Couleurs globales, identiques à celles déjà en place dans
-/// lib/main.dart (classe Cp) : bleu nuit #1463CC, or #1877F2.
+/// lib/main.dart (classe Cp) : bleu nuit #084FAE, or #0B5ED7.
 /// La page Carte de membre a ses propres consignes modèle et
 /// n'est pas retouchée par cette tranche.
 class Ux {
   Ux._();
-  static const navy = Color(0xFF1463CC);
-  static const gold = Color(0xFF1877F2);
-  static const goldDeep = Color(0xFF1463CC);
+  static const navy = Color(0xFF14233C);
+  static const gold = Color(0xFF0B5ED7);
+  static const goldDeep = Color(0xFF084FAE);
   static const paper = Color(0xFFFFFFFF);
   static const card = Color(0xFFFFFFFF);
-  static const ink = Color(0xFF1463CC);
+  static const ink = Color(0xFF14233C);
   static const inkMuted = Color(0xFF5E687C);
   static const line = Color(0xFFE4E7EF);
 
@@ -353,9 +353,9 @@ class UxPieChart extends StatelessWidget {
   static const _colors = [
     Ux.navy,
     Ux.gold,
-    Color(0x8C1463CC),
+    Color(0x8C084FAE),
     Ux.inkMuted,
-    Color(0x8C1877F2),
+    Color(0x8C0B5ED7),
   ];
 
   @override

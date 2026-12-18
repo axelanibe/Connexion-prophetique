@@ -13,8 +13,9 @@ import 'package:flutter/services.dart';
 
 import 'api.dart';
 import 'i18n.dart';
+import 'nouveau/smart.dart' show RetourEcrit;
 
-const _bleuNuit = Color(0xFF1463CC);
+const _bleuNuit = Color(0xFF14233C);
 
 void _message(BuildContext context, String texte) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texte)));
@@ -108,6 +109,11 @@ class _VerificationEmailPageState extends State<VerificationEmailPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: ModalRoute.of(context)?.canPop == true
+            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+            : null,
         backgroundColor: _bleuNuit,
         foregroundColor: Colors.white,
         title: Text(tr('Vérifiez votre e-mail')),
@@ -193,6 +199,11 @@ class _Connexion2faPageState extends State<Connexion2faPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: ModalRoute.of(context)?.canPop == true
+            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+            : null,
         backgroundColor: _bleuNuit,
         foregroundColor: Colors.white,
         title: Text(tr('Double authentification')),

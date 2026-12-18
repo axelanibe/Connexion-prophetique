@@ -3,6 +3,7 @@ import 'dart:ui_web' as ui_web;
 import 'package:flutter/material.dart';
 import 'i18n.dart';
 import 'link_embed.dart';
+import 'nouveau/smart.dart' show RetourEcrit;
 // Bleu nuit de la charte, sans import de main.dart pour eviter un cycle.
 
 /// Lecture d'un lien dans l'application, sur le web : la video ou
@@ -58,7 +59,12 @@ class _LinkViewPageState extends State<LinkViewPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1463CC),
+        automaticallyImplyLeading: false,
+        leadingWidth: 84,
+        leading: ModalRoute.of(context)?.canPop == true
+            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+            : null,
+        backgroundColor: const Color(0xFF084FAE),
         foregroundColor: Colors.white,
         title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
