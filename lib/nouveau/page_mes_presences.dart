@@ -144,9 +144,9 @@ class _PageMesPresencesState extends State<PageMesPresences> {
               onPressed: widget.onScanner,
               style: FilledButton.styleFrom(
                 backgroundColor: PaletteNouvelle.or,
-                foregroundColor: PaletteNouvelle.bleuNuit,
+                foregroundColor: Colors.white,
               ),
-              icon: const IconeScanAccueil(taille: 24, couleur: PaletteNouvelle.bleuNuit),
+              icon: const IconeScanAccueil(taille: 24, couleur: Colors.white),
               label: Text(tr('Scanner une carte')),
             ),
           ),

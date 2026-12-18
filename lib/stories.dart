@@ -53,7 +53,9 @@ class Story {
         url: (j['url'] ?? '').toString(),
         auteurNom: (j['auteur_nom'] ?? '').toString(),
         etablissementNom: (j['etablissement_nom'] ?? '').toString(),
-        expireLe: j['expire_le'] == null ? null : DateTime.tryParse(j['expire_le'].toString()),
+        expireLe: j['expire_le'] == null
+            ? null
+            : DateTime.tryParse(j['expire_le'].toString()),
         versetTexte: (j['verset_texte'] ?? '').toString(),
         versetReference: (j['verset_reference'] ?? '').toString(),
         versetIntegre: j['verset_integre'] == true,
@@ -89,7 +91,8 @@ class Story {
   bool get expiree => expireLe != null && !expireLe!.isAfter(DateTime.now());
 
   /// Prénom de l'auteur, pour le libellé sous le cercle.
-  String get prenomAuteur => auteurNom.isEmpty ? '' : auteurNom.split(' ').first;
+  String get prenomAuteur =>
+      auteurNom.isEmpty ? '' : auteurNom.split(' ').first;
 }
 
 /// Compteur de prières lu dans la réponse du serveur, GET
@@ -122,7 +125,8 @@ bool reponseAudioStoryValide(SonEnregistre son) =>
 /// La bande ne s'affiche que s'il y a des stories à voir ou
 /// un bouton de publication pour la structure. Sans story et
 /// sans droit de publication, l'accueil ne change pas.
-bool storiesBandeVisible({required bool peutPublier, required List<Story> stories}) =>
+bool storiesBandeVisible(
+        {required bool peutPublier, required List<Story> stories}) =>
     peutPublier || stories.isNotEmpty;
 
 /// Regroupe les stories par auteur, réécriture 22 nov. 2026 :
@@ -135,7 +139,8 @@ List<List<Story>> grouperStoriesParAuteur(List<Story> stories) {
   final groupes = <String, List<Story>>{};
   final ordre = <String>[];
   for (final story in stories) {
-    final cle = story.auteurNom.isEmpty ? 'id:${story.id}' : 'nom:${story.auteurNom}';
+    final cle =
+        story.auteurNom.isEmpty ? 'id:${story.id}' : 'nom:${story.auteurNom}';
     final groupe = groupes.putIfAbsent(cle, () {
       ordre.add(cle);
       return <Story>[];
@@ -150,7 +155,8 @@ List<List<Story>> grouperStoriesParAuteur(List<Story> stories) {
 /// par l'état de l'accueil : une story publiée ailleurs
 /// apparaît au prochain retour sur l'accueil.
 class StoriesStrip extends StatefulWidget {
-  const StoriesStrip({super.key, this.client, this.peutPublier, this.apresPublication});
+  const StoriesStrip(
+      {super.key, this.client, this.peutPublier, this.apresPublication});
 
   /// Client injecté pour les tests, le client global sinon.
   final ApiClient? client;
@@ -182,7 +188,9 @@ class _StoriesStripState extends State<StoriesStrip> {
   ApiClient get _client => widget.client ?? api;
 
   bool get _peutPublier =>
-      widget.peutPublier ?? (_client.role == 'admin_general' || _client.role == 'admin_etablissement');
+      widget.peutPublier ??
+      (_client.role == 'admin_general' ||
+          _client.role == 'admin_etablissement');
 
   @override
   void initState() {
@@ -224,7 +232,8 @@ class _StoriesStripState extends State<StoriesStrip> {
       // Stories désactivées ou hors ligne : la bande reste
       // cachée, sans erreur visible, comme décidé. La liste
       // gardée est l'ancienne, jamais vidée par l'erreur.
-      if (mounted && generation == _generationChargement) setState(() => _charge = true);
+      if (mounted && generation == _generationChargement)
+        setState(() => _charge = true);
     }
   }
 
@@ -257,7 +266,8 @@ class _StoriesStripState extends State<StoriesStrip> {
     if (choix == null || !mounted) return;
     if (choix == 'temoignage') {
       final publie = await Navigator.of(context).push<bool>(
-        MaterialPageRoute(builder: (_) => CreationTemoignagePage(client: _client)),
+        MaterialPageRoute(
+            builder: (_) => CreationTemoignagePage(client: _client)),
       );
       if (publie == true && mounted) {
         await _charger();
@@ -269,7 +279,8 @@ class _StoriesStripState extends State<StoriesStrip> {
       MaterialPageRoute(builder: (_) => CreationStoryPage(client: _client)),
     );
     if (publie != true || !mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Story publiée.'))));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(tr('Story publiée.'))));
     await _charger();
     widget.apresPublication?.call();
   }
@@ -277,7 +288,8 @@ class _StoriesStripState extends State<StoriesStrip> {
   Future<void> _ouvrir(int index) async {
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => StoryViewerPage(stories: _stories, index: index, client: _client),
+        builder: (_) =>
+            StoryViewerPage(stories: _stories, index: index, client: _client),
       ),
     );
     if (mounted) await _charger();
@@ -285,7 +297,8 @@ class _StoriesStripState extends State<StoriesStrip> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_charge || !storiesBandeVisible(peutPublier: _peutPublier, stories: _stories)) {
+    if (!_charge ||
+        !storiesBandeVisible(peutPublier: _peutPublier, stories: _stories)) {
       return const SizedBox.shrink();
     }
     // Un seul cercle par auteur, réécriture 22 nov. 2026 : les
@@ -294,188 +307,195 @@ class _StoriesStripState extends State<StoriesStrip> {
     // plus récente, le lecteur s'ouvre dessus et défile ensuite
     // dans toutes les stories.
     final groupes = grouperStoriesParAuteur(_stories);
-    final grandEcran = MediaQuery.sizeOf(context).width >= 700;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Bande de 116, maquette du 8 déc. 2026 : le cercle
-        // Publier porte deux libellés, Publier et
-        // Story / Témoignage sur deux lignes, Story / puis
-        // Témoignage, il faut 16 px de plus que les 100
-        // d'avant, les cercles de story gardent 64 px.
-        SizedBox(
-          height: grandEcran ? 88 : 116,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: groupes.length + (_peutPublier ? 1 : 0),
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              if (_peutPublier && index == 0) {
-                return _CerclePublier(onTap: _publier);
-              }
-              final groupe = groupes[index - (_peutPublier ? 1 : 0)];
-              final story = groupe.first;
-              return _CercleStory(story: story, onTap: () => _ouvrir(_stories.indexOf(story)));
-            },
-          ),
-        ),
-        // Sans story, la bande ne garde que le cercle
-        // Publier : l'espace sous la bande est réduit,
-        // lot D, 4 déc. 2026.
-        SizedBox(height: groupes.isEmpty ? 12 : 24),
-      ],
+    return SizedBox(
+      height: 188,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        itemCount: groupes.length + (_peutPublier ? 1 : 0),
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          if (_peutPublier && index == 0)
+            return _CerclePublier(onTap: _publier);
+          final groupe = groupes[index - (_peutPublier ? 1 : 0)];
+          final story = groupe.first;
+          return _CercleStory(
+              story: story, onTap: () => _ouvrir(_stories.indexOf(story)));
+        },
+      ),
     );
   }
 }
 
-/// Publier des stories, maquette du 8 déc. 2026 : cercle
-/// bleu nuit à anneau or, caméra or et étincelle, libellés
-/// Publier et Story / Témoignage. Il ouvre la création de
-/// story ou de témoignage, réservé aux admins.
 class _CerclePublier extends StatelessWidget {
   const _CerclePublier({required this.onTap});
   final VoidCallback onTap;
-
   @override
-  Widget build(BuildContext context) {
-    final grandEcran = MediaQuery.sizeOf(context).width >= 700;
-    return Semantics(
+  Widget build(BuildContext context) => Semantics(
       button: true,
       label: tr('Publier une story ou un témoignage'),
       child: GestureDetector(
-        onTap: onTap,
-        child: SizedBox(
-          width: grandEcran ? 72 : 64,
-        child: Column(
-          children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: _or, width: 2),
-                    color: _nuit,
-                  ),
-                  child: const Icon(
-                    LucideIcons.camera,
-                    color: _or,
-                    size: 26,
-                  ),
-                ),
+          onTap: onTap,
+          child: Container(
+              width: 104,
+              height: 172,
+              decoration: BoxDecoration(
+                  color: CouleursTheme.carte(context),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: CouleursTheme.ligne(context)),
+                  boxShadow: [
+                    BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.08),
+                        blurRadius: 4,
+                        offset: const Offset(0, 1))
+                  ]),
+              clipBehavior: Clip.antiAlias,
+              child: Stack(children: [
                 Positioned(
-                  right: -2,
-                  bottom: -2,
-                  child: Container(
-                    width: 20,
-                    height: 20,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: _or,
-                      border: Border.all(color: _nuit, width: 1.5),
-                    ),
-                    child: const Icon(
-                      LucideIcons.sparkles,
-                      color: _nuit,
-                      size: 11,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            // Tablette, 13 déc. 2026 : icône caméra seule,
-            // aucun libellé visible. Téléphone inchangé.
-            if (!grandEcran) ...[
-              const SizedBox(height: 6),
-              Text(
-                tr('Publier'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: CouleursTheme.doux(context),
-              ),
-            ),
-            Text(
-              '${tr('Story')} /',
-              maxLines: 1,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 10, color: CouleursTheme.doux(context)),
-            ),
-              Text(
-                tr('Témoignage'),
-                maxLines: 1,
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 10, color: CouleursTheme.doux(context)),
-              ),
-            ],
-          ],
-        ),
-        ),
-      ),
-    );
-  }
+                    left: 0,
+                    right: 0,
+                    top: 0,
+                    bottom: 46,
+                    child: Container(
+                        color: const Color(0xFFE7F3FF),
+                        alignment: Alignment.center,
+                        child: const Icon(LucideIcons.camera,
+                            size: 34, color: Color(0xFF1463CC)))),
+                Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 34,
+                    child: Center(
+                        child: Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                                color: const Color(0xFF1877F2),
+                                shape: BoxShape.circle,
+                                border:
+                                    Border.all(color: Colors.white, width: 4)),
+                            child: const Icon(LucideIcons.plus,
+                                color: Colors.white, size: 22)))),
+                Positioned(
+                    left: 8,
+                    right: 8,
+                    bottom: 8,
+                    child: Text(tr('Créer une story'),
+                        maxLines: 1,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: CouleursTheme.encre(context)))),
+              ]))));
 }
 
 class _CercleStory extends StatelessWidget {
   const _CercleStory({required this.story, required this.onTap});
   final Story story;
   final VoidCallback onTap;
-
   @override
   Widget build(BuildContext context) {
-    final grandEcran = MediaQuery.sizeOf(context).width >= 600;
+    final nom = story.prenomAuteur.isEmpty ? tr('Story') : story.prenomAuteur;
+    final initiales = nom
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((m) => m.isNotEmpty)
+        .take(2)
+        .map((m) => m[0].toUpperCase())
+        .join();
     return GestureDetector(
-      onTap: onTap,
-      child: SizedBox(
-        width: grandEcran ? 88 : 64,
-        child: Column(
-          children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: _or, width: 2),
-              ),
-              child: ClipOval(
-                child: story.estVideo
-                    ? Container(
-                        color: _nuit,
-                        child: const Icon(Icons.play_arrow, color: _or, size: 30),
-                      )
-                    : story.estAudio
-                        ? Container(
-                            color: _nuit,
-                            child: const Icon(Icons.mic_outlined, color: _or, size: 28),
-                          )
-                        : CachedNetworkImage(
-                        imageUrl: story.url,
-                        memCacheWidth: 192,
-                        memCacheHeight: 192,
-                        fit: BoxFit.cover,
-                        placeholder: (_, __) => Container(color: _nuit),
-                        errorWidget: (_, __, ___) => Container(
-                          color: _nuit,
-                          child: const Icon(Icons.photo_outlined, color: _or, size: 26),
-                        ),
-                      ),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              story.prenomAuteur.isEmpty ? tr('Story') : story.prenomAuteur,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11, color: CouleursTheme.doux(context)),
-            ),
-          ],
-        ),
-      ),
-    );
+        onTap: onTap,
+        child: Container(
+            width: 104,
+            height: 172,
+            decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: [
+                  BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.08),
+                      blurRadius: 4,
+                      offset: const Offset(0, 1))
+                ]),
+            clipBehavior: Clip.antiAlias,
+            child: Stack(fit: StackFit.expand, children: [
+              if (story.estVideo)
+                Container(
+                    decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color(0xFF0B3D91), Color(0xFF1877F2)])),
+                    child: const Icon(Icons.play_arrow,
+                        color: Colors.white, size: 46))
+              else if (story.estAudio)
+                Container(
+                    decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color(0xFF1877F2), Color(0xFF5AA2F5)])),
+                    child: const Icon(Icons.mic_outlined,
+                        color: Colors.white, size: 42))
+              else
+                CachedNetworkImage(
+                    imageUrl: story.url,
+                    memCacheWidth: 312,
+                    memCacheHeight: 516,
+                    fit: BoxFit.cover,
+                    placeholder: (_, __) =>
+                        Container(color: const Color(0xFF1877F2)),
+                    errorWidget: (_, __, ___) => Container(
+                        color: const Color(0xFF1877F2),
+                        child: const Icon(Icons.photo_outlined,
+                            color: Colors.white, size: 36))),
+              Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: 64,
+                  child: Container(
+                      decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                        Colors.transparent,
+                        Colors.black.withValues(alpha: 0.55)
+                      ])))),
+              Positioned(
+                  left: 10,
+                  top: 10,
+                  child: Container(
+                      width: 38,
+                      height: 38,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                          color: const Color(0xFFE7F3FF),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                              color: const Color(0xFF1877F2), width: 3)),
+                      child: Text(initiales,
+                          style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF1463CC))))),
+              Positioned(
+                  left: 10,
+                  right: 8,
+                  bottom: 10,
+                  child: Text(nom,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          shadows: [
+                            Shadow(color: Colors.black54, blurRadius: 4)
+                          ]))),
+            ])));
   }
 }
 
@@ -530,7 +550,8 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
   int _generationPrieres = 0;
 
   bool get _peutSupprimer =>
-      widget.client.role == 'admin_general' || widget.client.role == 'admin_etablissement';
+      widget.client.role == 'admin_general' ||
+      widget.client.role == 'admin_etablissement';
 
   Story get _storyCourante => widget.stories[_courant];
 
@@ -554,7 +575,8 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
       Navigator.of(context).pop();
       return;
     }
-    _controleur.animateToPage(index, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+    _controleur.animateToPage(index,
+        duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
   }
 
   void _surChangementPage(int index) {
@@ -670,8 +692,12 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
         title: Text(tr('Supprimer cette story ?')),
         content: Text(tr('La story disparaîtra pour tous les membres.')),
         actions: [
-          TextButton(onPressed: () => Navigator.of(c).pop(false), child: Text(tr('Annuler'))),
-          TextButton(onPressed: () => Navigator.of(c).pop(true), child: Text(tr('Supprimer'))),
+          TextButton(
+              onPressed: () => Navigator.of(c).pop(false),
+              child: Text(tr('Annuler'))),
+          TextButton(
+              onPressed: () => Navigator.of(c).pop(true),
+              child: Text(tr('Supprimer'))),
         ],
       ),
     );
@@ -679,11 +705,13 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
     try {
       await widget.client.supprimerStory(story.id);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Story supprimée.'))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(tr('Story supprimée.'))));
       Navigator.of(context).pop();
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Impossible de supprimer la story.'))));
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('Impossible de supprimer la story.'))));
     }
   }
 
@@ -714,8 +742,14 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
             // Toucher à gauche pour revenir, à droite pour avancer.
             Row(
               children: [
-                Expanded(child: GestureDetector(onTap: () => _allerA(_courant - 1), child: Container(color: Colors.transparent))),
-                Expanded(child: GestureDetector(onTap: () => _allerA(_courant + 1), child: Container(color: Colors.transparent))),
+                Expanded(
+                    child: GestureDetector(
+                        onTap: () => _allerA(_courant - 1),
+                        child: Container(color: Colors.transparent))),
+                Expanded(
+                    child: GestureDetector(
+                        onTap: () => _allerA(_courant + 1),
+                        child: Container(color: Colors.transparent))),
               ],
             ),
             Positioned(
@@ -751,7 +785,8 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
                   if (_peutSupprimer)
                     IconButton(
                       onPressed: _supprimer,
-                      icon: const Icon(Icons.delete_outline, color: Colors.white),
+                      icon:
+                          const Icon(Icons.delete_outline, color: Colors.white),
                     ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
@@ -771,17 +806,24 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    story.prenomAuteur.isEmpty ? tr('Story') : story.prenomAuteur,
+                    story.prenomAuteur.isEmpty
+                        ? tr('Story')
+                        : story.prenomAuteur,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700),
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700),
                   ),
                   if (story.etablissementNom.isNotEmpty)
                     Text(
                       story.etablissementNom,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12),
+                      style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.75),
+                          fontSize: 12),
                     ),
                 ],
               ),
@@ -815,7 +857,9 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
                           color: Colors.white,
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
-                          shadows: [Shadow(blurRadius: 6, color: Colors.black54)],
+                          shadows: [
+                            Shadow(blurRadius: 6, color: Colors.black54)
+                          ],
                         ),
                       ),
                       if (story.versetReference.trim().isNotEmpty) ...[
@@ -859,11 +903,16 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
                             // Libellé court sous 360 px, compteur
                             // gardé. Libellé complet au-delà.
                             _aiJePrie
-                                ? tr('Tu as prié') + (_compteurPrieres == null ? '' : ' · $_compteurPrieres')
+                                ? tr('Tu as prié') +
+                                    (_compteurPrieres == null
+                                        ? ''
+                                        : ' · $_compteurPrieres')
                                 : (MediaQuery.sizeOf(context).width < 360
                                         ? tr('Prier')
                                         : tr('Prier avec l’auteur')) +
-                                    (_compteurPrieres == null ? '' : ' · $_compteurPrieres'),
+                                    (_compteurPrieres == null
+                                        ? ''
+                                        : ' · $_compteurPrieres'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -1005,19 +1054,20 @@ class _StoryVueState extends State<_StoryVue>
           _avancerApresErreur();
         }
       });
-      _controleurVideo = VideoPlayerController.networkUrl(Uri.parse(widget.story.url))
-        ..initialize().then((_) {
-          if (!mounted) return;
-          _minuteurInitVideo?.cancel();
-          setState(() {});
-          _controleurVideo!.play();
-          _controleurVideo!.addListener(_surveillerVideo);
-        }).catchError((_) {
-          if (!mounted) return;
-          _minuteurInitVideo?.cancel();
-          setState(() => _erreurVideo = true);
-          _avancerApresErreur();
-        });
+      _controleurVideo =
+          VideoPlayerController.networkUrl(Uri.parse(widget.story.url))
+            ..initialize().then((_) {
+              if (!mounted) return;
+              _minuteurInitVideo?.cancel();
+              setState(() {});
+              _controleurVideo!.play();
+              _controleurVideo!.addListener(_surveillerVideo);
+            }).catchError((_) {
+              if (!mounted) return;
+              _minuteurInitVideo?.cancel();
+              setState(() => _erreurVideo = true);
+              _avancerApresErreur();
+            });
     } else if (widget.story.estAudio) {
       // Sécurité : un audio ne dépasse jamais 60 s, le
       // lecteur avance seul à sa fin, ce minuteur ne sert
@@ -1107,11 +1157,13 @@ class _StoryVueState extends State<_StoryVue>
       final controleur = _controleurVideo;
       if (_erreurVideo) {
         return const Center(
-          child: Icon(Icons.videocam_off_outlined, color: Colors.white54, size: 48),
+          child: Icon(Icons.videocam_off_outlined,
+              color: Colors.white54, size: 48),
         );
       }
       if (controleur == null || !controleur.value.isInitialized) {
-        return const Center(child: CircularProgressIndicator(color: Colors.white));
+        return const Center(
+            child: CircularProgressIndicator(color: Colors.white));
       }
       return Center(
         child: AspectRatio(
@@ -1125,16 +1177,19 @@ class _StoryVueState extends State<_StoryVue>
     // vide qui ne répondrait jamais.
     if (widget.story.url.isEmpty) {
       return const Center(
-        child: Icon(Icons.broken_image_outlined, color: Colors.white54, size: 48),
+        child:
+            Icon(Icons.broken_image_outlined, color: Colors.white54, size: 48),
       );
     }
     return Image.network(
       widget.story.url,
       fit: BoxFit.contain,
-      loadingBuilder: (_, enfant, progression) =>
-          progression == null ? enfant : const Center(child: CircularProgressIndicator(color: Colors.white)),
+      loadingBuilder: (_, enfant, progression) => progression == null
+          ? enfant
+          : const Center(child: CircularProgressIndicator(color: Colors.white)),
       errorBuilder: (_, __, ___) => const Center(
-        child: Icon(Icons.broken_image_outlined, color: Colors.white54, size: 48),
+        child:
+            Icon(Icons.broken_image_outlined, color: Colors.white54, size: 48),
       ),
     );
   }
@@ -1184,8 +1239,7 @@ class _FeuilleReponseAudioState extends State<_FeuilleReponseAudio> {
       await _arreter();
       return;
     }
-    final enregistreur =
-        widget.enregistreur ?? EnregistreurAudioRecord();
+    final enregistreur = widget.enregistreur ?? EnregistreurAudioRecord();
     _enregistreur = enregistreur;
     bool demarre;
     try {
@@ -1250,7 +1304,8 @@ class _FeuilleReponseAudioState extends State<_FeuilleReponseAudio> {
     final son = _son;
     if (son == null || _envoiEnCours) return;
     if (!reponseAudioStoryValide(son)) {
-      setState(() => _message = tr('Ta réponse dépasse 30 s. Enregistre une réponse plus courte.'));
+      setState(() => _message =
+          tr('Ta réponse dépasse 30 s. Enregistre une réponse plus courte.'));
       return;
     }
     setState(() {
@@ -1358,9 +1413,8 @@ class _FeuilleReponseAudioState extends State<_FeuilleReponseAudio> {
                       icon: Icon(_enregistrement
                           ? Icons.stop_circle_outlined
                           : Icons.mic_outlined),
-                      label: Text(_enregistrement
-                          ? tr('Arrêter')
-                          : tr('Enregistrer')),
+                      label: Text(
+                          _enregistrement ? tr('Arrêter') : tr('Enregistrer')),
                     ),
                   ),
                 ),
@@ -1386,7 +1440,8 @@ class _FeuilleReponseAudioState extends State<_FeuilleReponseAudio> {
                             )
                           : Text(
                               tr('Envoyer'),
-                              style: const TextStyle(fontWeight: FontWeight.w800),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w800),
                             ),
                     ),
                   ),

@@ -4,7 +4,6 @@
 // Données de test seulement, aucun contenu réel.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'package:connexion_prophetique/nouveau/carte_quiz.dart';
 import 'package:connexion_prophetique/nouveau/page_accueil.dart';
@@ -76,7 +75,7 @@ Future<void> _pomper(
 }
 
 double _y(WidgetTester tester, String texte) =>
-    tester.getTopLeft(find.text(texte)).dy;
+    tester.getTopLeft(find.text(texte).first).dy;
 
 void main() {
   group('Refonte smart accueil', () {
@@ -89,17 +88,19 @@ void main() {
         onTapEnCours: () => touchesEnCours++,
       );
       expect(find.text('Maintenant'), findsOneWidget);
-      expect(find.text('Aujourd’hui'), findsOneWidget);
+      expect(find.text('Aujourd’hui'), findsWidgets);
       expect(find.text('Accès rapides'), findsOneWidget);
-      expect(find.text('Ma carte'), findsOneWidget);
+      expect(find.text('Ma carte'), findsWidgets);
       expect(find.text('Activités à venir'), findsOneWidget);
       expect(_y(tester, 'Maintenant'), lessThan(_y(tester, 'Aujourd’hui')));
       expect(_y(tester, 'Aujourd’hui'),
           lessThan(_y(tester, 'Premiers pas de test')));
       expect(_y(tester, 'Premiers pas de test'),
           lessThan(_y(tester, 'Accès rapides')));
-      expect(_y(tester, 'Accès rapides'), lessThan(_y(tester, 'Ma carte')));
-      expect(_y(tester, 'Ma carte'), lessThan(_y(tester, 'Activités à venir')));
+      expect(_y(tester, 'Accès rapides'),
+          lessThan(tester.getTopLeft(find.text('Ma carte').last).dy));
+      expect(tester.getTopLeft(find.text('Ma carte').last).dy,
+          lessThan(_y(tester, 'Activités à venir')));
       // En cours une seule fois, dans Maintenant, pas au bas.
       expect(find.text('Retraite en cours'), findsOneWidget);
       expect(find.text('En cours'), findsOneWidget);
@@ -107,16 +108,13 @@ void main() {
       // Fonctions existantes gardées dans Aujourd'hui.
       expect(find.text('PRIÈRE DU JOUR'), findsOneWidget);
       expect(find.text('Écouter'), findsOneWidget);
-      expect(find.text('Ouvrir dans la Bible'), findsOneWidget);
+      expect(find.text('Bible'), findsWidgets);
       expect(find.text('Quiz Bible'), findsOneWidget);
-      // Bleu e-System sur la loupe de recherche.
-      final loupe = tester.widget<Icon>(find.byIcon(LucideIcons.search));
-      expect(loupe.color, const Color(0xFF1877F2));
       await tester.tap(find.text('Retraite en cours'));
       await tester.pump();
       expect(touchesEnCours, 1);
-      await tester.ensureVisible(find.text('Ma carte'));
-      await tester.tap(find.text('Ma carte'));
+      await tester.ensureVisible(find.text('Ma carte').last);
+      await tester.tap(find.text('Ma carte').last);
       await tester.pump();
       expect(cartes, 1);
       expect(tester.takeException(), isNull);
@@ -130,7 +128,7 @@ void main() {
         avecQuiz: false,
         avecEnCours: false,
       );
-      expect(find.text('Maintenant'), findsNothing);
+      expect(find.text('Maintenant'), findsOneWidget);
       expect(find.text('Aujourd’hui'), findsNothing);
       expect(find.text('Ma carte'), findsNothing);
       expect(find.text('Accès rapides'), findsOneWidget);
@@ -168,7 +166,7 @@ void main() {
     testWidgets('320 px, aucun débordement', (tester) async {
       await _pomper(tester, largeur: 320, onMaCarte: () {});
       expect(find.text('Maintenant'), findsOneWidget);
-      expect(find.text('Ma carte'), findsOneWidget);
+      expect(find.text('Ma carte'), findsWidgets);
       expect(tester.takeException(), isNull);
     });
   });

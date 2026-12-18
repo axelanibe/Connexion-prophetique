@@ -18,6 +18,9 @@ abstract final class PaletteNouvelle {
   static const gris = Color(0xFF65676B);
   static const surface = Color(0xFFF0F2F5);
   static const bordure = Color(0xFFE4E6EB);
+  static const bordureForte = Color(0xFFCED0D4);
+  static const bleuPale = Color(0xFFE7F3FF);
+  static const bleuProfond = Color(0xFF0B3D91);
   static const blanc = Color(0xFFFFFFFF);
   static const papier = blanc;
 
@@ -34,7 +37,7 @@ abstract final class PaletteNouvelle {
   /// Anciens noms généraux, valeurs refonte smart.
   static const grisBleu = surface;
   static const encreSecondaire = gris;
-  static const rougeBadge = Color(0xFFD92D20);
+  static const rougeBadge = Color(0xFFE41E3F);
 
   /// Mode sombre conservé, accent bleu refonte smart.
   static const fondSombre = Color(0xFF0A141F);

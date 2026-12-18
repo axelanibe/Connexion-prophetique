@@ -114,7 +114,7 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
       disabledForegroundColor:
           sombre ? PaletteNouvelle.bleuNuit : Colors.white,
       textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
     );
   }
 
@@ -127,7 +127,7 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: CouleursTheme.carte(context),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.zero,
         border: Border.all(color: CouleursTheme.ligne(context)),
         boxShadow: [
           BoxShadow(
@@ -219,7 +219,7 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: CouleursTheme.carte(context),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.zero,
         border: Border.all(color: CouleursTheme.ligne(context)),
       ),
       child: Column(
@@ -345,7 +345,7 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: CouleursTheme.carte(context),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.zero,
         border: Border.all(color: CouleursTheme.ligne(context)),
       ),
       child: Column(

@@ -1126,7 +1126,7 @@ class _PageJournalState extends State<PageJournal> {
                   // or, 2,24 pour 1 en sombre et 3,63 pour 1 en
                   // clair. Bleu nuit sur or, 8,10 pour 1 en
                   // sombre et 5,00 pour 1 en clair.
-                  foregroundColor: PaletteNouvelle.bleuNuit,
+                  foregroundColor: Colors.white,
                 ),
                 child: Text(tr('+ Nouvelle note')),
               ),

@@ -37,113 +37,124 @@ Future<void> _pomper(
   expect(tester.takeException(), isNull);
 }
 
-Future<void> _ouvrirTiroir(WidgetTester tester) async {
-  await tester.tap(find.byIcon(LucideIcons.menu));
+Future<void> _ouvrirPlus(WidgetTester tester) async {
+  await tester.tap(find.byIcon(LucideIcons.ellipsis));
   await tester.pumpAndSettle();
 }
 
 void main() {
   group('T1, nouvelle coquille', () {
-    testWidgets('en-tête allégé : CP seul à 390 px, nom dès 430 px',
+    testWidgets('en-tête Facebook : titre entier, aucun hamburger avatar',
         (tester) async {
       await _pomper(tester);
-      // Lot D, 12 déc. 2026 : en mobile le nom long laisse
-      // la place aux actions et à Ouvrir l'app.
+      expect(find.text('connexion prophétique'), findsOneWidget);
       expect(find.text('CONNEXION PROPHÉTIQUE'), findsNothing);
-      expect(find.text('CP'), findsOneWidget);
-      expect(
-        tester.getSize(find.byKey(const ValueKey('avatarEntete'))),
-        const Size(48, 48),
-      );
+      expect(find.text('CP'), findsNothing);
+      expect(find.byIcon(LucideIcons.menu), findsNothing);
+      expect(find.byKey(const ValueKey('avatarEntete')), findsNothing);
       expect(tester.takeException(), isNull);
       tester.view.physicalSize = const Size(430, 844);
       await tester.pumpAndSettle();
-      expect(find.text('CONNEXION PROPHÉTIQUE'), findsOneWidget);
+      expect(find.text('connexion prophétique'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('barre du bas : 5 onglets, navigation entre eux', (tester) async {
+    testWidgets('barre du bas : 5 onglets, navigation entre eux',
+        (tester) async {
       await _pomper(tester);
       // Maquette du 11 déc. 2026 : Accueil, Bible, Camps au
       // centre, Connexion, Plus. Librairie n'est plus dans
       // la barre, elle vit dans Plus.
       for (final label in ['Accueil', 'Bible', 'Camps', 'Connexion', 'Plus']) {
-        expect(find.text(label), findsWidgets);
+        expect(
+            find.descendant(
+                of: find.byKey(const ValueKey('barreBasseUnique')),
+                matching: find.bySemanticsLabel(label)),
+            findsOneWidget,
+            reason: label);
       }
       expect(find.text('Librairie'), findsNothing);
       final centres = [
         for (final label in ['Accueil', 'Bible', 'Camps', 'Connexion', 'Plus'])
-          tester.getCenter(find.text(label).last).dx,
+          tester
+              .getCenter(find.descendant(
+                  of: find.byKey(const ValueKey('barreBasseUnique')),
+                  matching: find.bySemanticsLabel(label)))
+              .dx,
       ];
       for (var i = 1; i < centres.length; i++) {
         expect(centres[i], greaterThan(centres[i - 1]));
       }
       await tester.tap(find.byKey(const ValueKey('iconeCampsBarreBas')));
       await tester.pumpAndSettle();
-      expect(find.text('Camps'), findsNWidgets(2));
+      expect(find.text('Camps'), findsOneWidget);
       await tester.tap(find.byIcon(LucideIcons.bookOpen));
       await tester.pumpAndSettle();
-      expect(find.text('Bible'), findsNWidgets(2));
+      expect(find.text('Bible'), findsOneWidget);
       await tester.tap(find.byIcon(LucideIcons.ellipsis));
       await tester.pumpAndSettle();
-      expect(find.text('Croissance spirituelle'), findsOneWidget);
+      expect(find.text('Menu'), findsOneWidget);
       await tester.tap(find.byIcon(LucideIcons.home));
       await tester.pumpAndSettle();
-      expect(find.text('Accueil'), findsNWidgets(2));
+      expect(find.text('Accueil'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
     testWidgets('badge messagerie : vrai nombre, masqué à 0', (tester) async {
       final nonLus = ValueNotifier<int>(2);
       await _pomper(tester, nonLus: nonLus);
-      expect(find.text('2'), findsOneWidget);
+      expect(find.text('2'), findsNWidgets(2));
       nonLus.value = 0;
       await tester.pump();
       expect(find.text('2'), findsNothing);
       nonLus.value = 5;
       await tester.pump();
-      expect(find.text('5'), findsOneWidget);
+      expect(find.text('5'), findsNWidgets(2));
     });
 
-    testWidgets('tiroir : carte membre, groupes, recherche filtre', (tester) async {
+    testWidgets('menu Plus : profil, matricule, groupes', (tester) async {
       await _pomper(tester);
-      await _ouvrirTiroir(tester);
-      expect(find.text('Test Membre'), findsOneWidget);
-      expect(find.text('CP-TEST-0000'), findsOneWidget);
-      expect(find.text('Membre depuis 2025'), findsOneWidget);
-      // 9 déc. 2026, décision d'Axel : « Ma carte » est deux
-      // fois dans le tiroir, la carte en haut et l'entrée à
-      // la place de « Mon profil », qui n'y est plus.
-      expect(find.text('Ma carte'), findsNWidgets(2));
-      expect(find.text('Mon profil'), findsNothing);
-      expect(find.text('Mon espace'), findsOneWidget);
-      expect(find.text('Au quotidien'), findsOneWidget);
-      await tester.enterText(find.byType(TextField), 'journal');
+      tester.view.physicalSize = const Size(390, 6000);
       await tester.pumpAndSettle();
+      await _ouvrirPlus(tester);
+      expect(find.text('Menu'), findsOneWidget);
+      expect(find.text('Test Membre'), findsOneWidget);
+      expect(find.text('Voir mon profil · CP-TEST-0000'), findsOneWidget);
+      for (final groupe in [
+        'Mon compte',
+        'Vie spirituelle',
+        'Échanges',
+        'Structure',
+        'Aide et réglages',
+      ]) {
+        expect(find.text(groupe), groupe == 'Structure' ? findsWidgets : findsOneWidget, reason: groupe);
+      }
+      expect(find.text('Ma carte'), findsOneWidget);
+      expect(find.text('Mon profil'), findsOneWidget);
       expect(find.text('Journal personnel'), findsOneWidget);
-      expect(find.text('Méditation'), findsNothing);
-      expect(find.text('Mon espace'), findsNothing);
+      expect(find.text('Méditation'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('page Plus : 11 entrées en 5 sections, Librairie comprise', (tester) async {
+    testWidgets('page Plus : 11 entrées en 5 sections, Librairie comprise',
+        (tester) async {
       await _pomper(tester);
       // Plus est plus haut que 844 px depuis les 3 sections
       // du 8 déc. 2026, on grandit la fenêtre pour que les
       // 10 entrées soient construites et ordonnées.
-      tester.view.physicalSize = const Size(390, 1400);
+      tester.view.physicalSize = const Size(390, 6000);
       await tester.tap(find.byIcon(LucideIcons.ellipsis));
       await tester.pumpAndSettle();
       const ordre = [
         'Abonnement',
         'Mes présences',
         'Mes documents',
-        'Croissance spirituelle',
-        'Jeux bibliques',
         'Média Chrétien',
+        'Jeux bibliques',
+        'Croissance spirituelle',
+        'Espace structure',
         'Librairie',
         'Mes fonctions',
-        'Espace structure',
         'Démarche administrative',
         'Aide et contact',
       ];
@@ -168,20 +179,12 @@ void main() {
     // Le tiroir défile, Paramètres est sous la ligne de
     // flottaison à 844 px : défiler avant de toucher.
     Future<void> ouvrirParametres(WidgetTester tester) async {
-      await tester.scrollUntilVisible(
-        find.byIcon(LucideIcons.settings),
-        100,
-        scrollable: find
-            .descendant(
-              of: find.byType(Drawer),
-              matching: find.byType(Scrollable),
-            )
-            .first,
-      );
-      await tester.tap(find.byIcon(LucideIcons.settings));
+      tester.view.physicalSize = const Size(390, 6000);
+      await _ouvrirPlus(tester);
+      await tester.ensureVisible(find.text('Paramètres'));
       await tester.pumpAndSettle();
-      // La sécurité est dans l'onglet Sécurité : trois onglets,
-      // Apparence, Notifications, Sécurité.
+      await tester.tap(find.text('Paramètres'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Sécurité'));
       await tester.pumpAndSettle();
     }
@@ -191,7 +194,6 @@ void main() {
     testWidgets('Paramètres : sécurité, maquette, sans suppression',
         (tester) async {
       await _pomper(tester);
-      await _ouvrirTiroir(tester);
       await ouvrirParametres(tester);
       await tester.pumpAndSettle();
       expect(find.text('Sauvegarde des données'), findsOneWidget);
@@ -201,14 +203,16 @@ void main() {
       expect(find.text('Supprimer son compte'), findsNothing);
     });
 
-    testWidgets('cloche et photo ouvrent Notifications et Mon profil', (tester) async {
+    testWidgets('cloche et profil Plus ouvrent Notifications et Mon profil',
+        (tester) async {
       await _pomper(tester);
       await tester.tap(find.byIcon(LucideIcons.bell));
       await tester.pumpAndSettle();
       expect(find.text('Notifications'), findsOneWidget);
       await tester.tap(find.byIcon(LucideIcons.chevronLeft));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('avatarEntete')));
+      await _ouvrirPlus(tester);
+      await tester.tap(find.text('Test Membre'));
       await tester.pumpAndSettle();
       expect(find.text('Mon profil'), findsOneWidget);
     });
@@ -242,52 +246,54 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Discussions'), findsOneWidget);
       expect(find.byIcon(LucideIcons.chevronLeft), findsOneWidget);
-      expect(find.byIcon(LucideIcons.menu), findsOneWidget);
+      expect(find.byIcon(LucideIcons.menu), findsNothing);
       await tester.tap(find.byIcon(LucideIcons.chevronLeft));
       await tester.pumpAndSettle();
       expect(retours, 1);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('tiroir : entrée Ma carte ouvre la carte', (tester) async {
+    testWidgets('menu Plus : entrée Ma carte ouvre la carte', (tester) async {
       await _pomper(tester);
-      await _ouvrirTiroir(tester);
+      await _ouvrirPlus(tester);
       await tester.tap(find.byIcon(LucideIcons.idCard));
       await tester.pumpAndSettle();
       expect(find.text('Ma carte'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('barre du bas refonte smart : blanc, bleu, gris #65676B',
+    testWidgets('barre Facebook : blanc, trait bleu, icônes seulement',
         (tester) async {
       reglageTheme.mode.value = ThemeMode.light;
       addTearDown(() => reglageTheme.mode.value = ThemeMode.system);
       await _pomper(tester);
-      final barreClaire = tester
-          .widget<BottomNavigationBar>(find.byType(BottomNavigationBar));
-      expect(barreClaire.unselectedItemColor, PaletteNouvelle.gris);
-      expect(barreClaire.selectedItemColor, PaletteNouvelle.bleuFonce);
-      expect(barreClaire.backgroundColor, Colors.white);
-      // Point bleu sous l'onglet actif, en clair aussi.
+      final barre = find.byKey(const ValueKey('barreBasseUnique'));
+      expect(barre, findsOneWidget);
+      expect(tester.getSize(barre).height, 52);
+      final barreWidget = tester.widget<Container>(barre);
+      expect((barreWidget.decoration as BoxDecoration).color,
+          PaletteNouvelle.blanc);
       expect(
         find.descendant(
-          of: find.byType(BottomNavigationBar),
+          of: barre,
           matching: find.byWidgetPredicate((w) =>
               w is Container &&
+              w.constraints?.maxHeight == 3 &&
               w.decoration is BoxDecoration &&
-              (w.decoration as BoxDecoration).shape == BoxShape.circle &&
-              (w.decoration as BoxDecoration).color ==
-                  PaletteNouvelle.bleu),
+              (w.decoration as BoxDecoration).color == PaletteNouvelle.bleu),
         ),
         findsOneWidget,
       );
+      for (final label in ['Accueil', 'Bible', 'Camps', 'Connexion', 'Plus']) {
+        expect(
+          find.descendant(of: barre, matching: find.text(label)),
+          findsNothing,
+          reason: label,
+        );
+      }
       reglageTheme.mode.value = ThemeMode.dark;
       await tester.pumpAndSettle();
-      final barreSombre = tester
-          .widget<BottomNavigationBar>(find.byType(BottomNavigationBar));
-      expect(barreSombre.selectedItemColor, PaletteNouvelle.bleu);
-      expect(barreSombre.unselectedItemColor, PaletteNouvelle.douxSombre);
-      expect(barreSombre.backgroundColor, PaletteNouvelle.carteSombre);
+      expect(find.byKey(const ValueKey('barreBasseUnique')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

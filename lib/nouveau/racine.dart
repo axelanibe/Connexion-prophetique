@@ -1060,6 +1060,10 @@ class _RacineNouvelleState extends State<RacineNouvelle>
   /// pour le visiteur, invitation douce au-dessus.
   Widget _pageAccueil(BuildContext context) => PageAccueil(
         visiteur: _role.estVisiteur,
+        nomMembre: widget.membre?.name ?? '',
+        onComposer: _role.estVisiteur ? null : () => _allerOnglet(3),
+        onDirect: () => _ouvrirDestination(DestinationNouvelle.mediaChretien),
+        onPhoto: _role.estVisiteur ? null : () => _allerOnglet(3),
         onSearch: _ouvrirRecherche,
         onPublier: api.role == 'admin_general' ||
                 api.role == 'admin_etablissement'
@@ -1147,7 +1151,8 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       onDeconnexion: widget.onDeconnexion,
       onSupprimerCompte: widget.onSupprimerCompte,
       onCompteFusionne: widget.onCompteFusionne,
-      boutonFlottant: BoutonFlottantAssistant(onPressed: _ouvrirAssistant),
+      onRecherche: _ouvrirRecherche,
+      onAssistant: _ouvrirAssistant,
       etatCarte: _serviceProfil.etatCarte,
       accueil: _role.estVisiteur && _invitationVisible
           ? Column(
@@ -1224,8 +1229,8 @@ class _RacineNouvelleState extends State<RacineNouvelle>
       ),
       carte: PageCarteNouvelle(
         service: _serviceProfil,
-        onPayerCartePhysique: () => payerCartePhysique(context,
-            nomMembre: widget.membre?.name ?? ''),
+        onPayerCartePhysique: () =>
+            payerCartePhysique(context, nomMembre: widget.membre?.name ?? ''),
         onVoirPaiements: () =>
             _ouvrirDestination(DestinationNouvelle.cotisations),
         onOuvrirProfil: () => _ouvrirDestination(DestinationNouvelle.profil),

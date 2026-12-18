@@ -521,7 +521,7 @@ class _CarteActivite extends StatelessWidget {
                         onPressed: a.onTap,
                         style: FilledButton.styleFrom(
                           backgroundColor: PaletteNouvelle.or,
-                          foregroundColor: PaletteNouvelle.bleuNuit,
+                          foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),

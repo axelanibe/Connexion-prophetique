@@ -331,7 +331,7 @@ class _EnteteProfil extends StatelessWidget {
               style: FilledButton.styleFrom(
                 backgroundColor:
                     profil.suiviParMoi ? Colors.white : PaletteNouvelle.or,
-                foregroundColor: PaletteNouvelle.bleuNuit,
+                foregroundColor: profil.suiviParMoi ? PaletteNouvelle.bleuFonce : Colors.white,
               ),
               onPressed: suiviEnCours ? null : onSuivi,
               child: Text(profil.suiviParMoi ? tr('Suivi') : tr('Suivre')),

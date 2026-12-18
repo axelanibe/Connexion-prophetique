@@ -57,7 +57,7 @@ void main() {
   });
 
   testWidgets(
-    'une barre libellée, badges, assistant sans doublon ni recouvrement',
+    'barre Facebook icônes, badges, aucun assistant flottant',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -73,63 +73,43 @@ void main() {
             notificationsNonLues: notifications,
             accueil: const Center(child: Text('Accueil réel')),
             connexion: const Center(child: Text('Connexion réelle')),
-            boutonFlottant: FloatingActionButton(
-              key: const ValueKey('assistantTest'),
-              onPressed: () {},
-              child: const Icon(LucideIcons.sparkles),
-            ),
+            onAssistant: () {},
           ),
         ),
       );
       await tester.pumpAndSettle();
-
-      expect(find.byType(BottomNavigationBar), findsOneWidget);
+      expect(find.byType(BottomNavigationBar), findsNothing);
       expect(find.byKey(const ValueKey('barreBasseUnique')), findsOneWidget);
+      expect(find.text('connexion prophétique'), findsOneWidget);
       for (final label in ['Accueil', 'Bible', 'Camps', 'Connexion', 'Plus']) {
+        expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
         expect(
           find.descendant(
-            of: find.byType(BottomNavigationBar),
+            of: find.byKey(const ValueKey('barreBasseUnique')),
             matching: find.text(label),
           ),
-          findsOneWidget,
+          findsNothing,
+          reason: label,
         );
       }
       expect(find.byKey(const ValueKey('badgeMessagerie')), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('badgeNotifications')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('badgeNotifications')), findsOneWidget);
+      expect(find.byKey(const ValueKey('badgePlus')), findsOneWidget);
       expect(find.text('3'), findsOneWidget);
       expect(find.text('7'), findsOneWidget);
-
-      final barre = tester.getRect(find.byType(BottomNavigationBar));
-      final assistant = tester.getRect(
-        find.byKey(const ValueKey('assistantTest')),
-      );
-      expect(assistant.bottom, lessThanOrEqualTo(barre.top));
-      expect(
-        find.descendant(
-          of: find.byType(BottomNavigationBar),
-          matching: find.byIcon(LucideIcons.sparkles),
-        ),
-        findsNothing,
-      );
-
+      expect(find.text('10'), findsOneWidget);
+      expect(find.byType(FloatingActionButton), findsNothing);
       notifications.value = 0;
       await tester.pump();
       expect(find.byKey(const ValueKey('badgeNotifications')), findsNothing);
-
-      await tester.tap(
-        find.descendant(
-          of: find.byType(BottomNavigationBar),
-          matching: find.text('Connexion'),
-        ),
-      );
+      expect(find.text('10'), findsNothing);
+      await tester.tap(find.byIcon(LucideIcons.users).last);
       await tester.pumpAndSettle();
       expect(find.text('Connexion réelle'), findsOneWidget);
-      expect(find.byType(BottomNavigationBar), findsOneWidget);
-      expect(find.byKey(const ValueKey('assistantTest')), findsNothing);
+      expect(find.byKey(const ValueKey('barreBasseUnique')), findsOneWidget);
+      expect(find.byType(FloatingActionButton), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
+
 }

@@ -170,7 +170,7 @@ class _PageCarteVersetState extends State<PageCarteVerset> {
                     onPressed: _occupe ? null : _partager,
                     style: FilledButton.styleFrom(
                       backgroundColor: PaletteNouvelle.or,
-                      foregroundColor: PaletteNouvelle.bleuNuit,
+                      foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                     icon: const Icon(Icons.share_outlined, size: 18),

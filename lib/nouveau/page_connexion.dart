@@ -660,7 +660,7 @@ class _PageConnexionState extends State<PageConnexion> {
                           ),
                         )
                       : ListView(
-                          padding: EdgeInsets.fromLTRB(12, 12, 12,
+                          padding: EdgeInsets.fromLTRB(0, 8, 0,
                               24 + MediaQuery.paddingOf(context).bottom),
                           children: [
                             const _TitreGroupe(titre: 'Partager'),

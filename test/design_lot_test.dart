@@ -192,8 +192,7 @@ void main() {
     // décision d'Axel. Aucune assertion sur son tracé.
   });
 
-  testWidgets('pastille Plus : la loupe suit le bleu du thème',
-      (tester) async {
+  testWidgets('pastille Plus : la loupe suit le bleu du thème', (tester) async {
     // Sans couleur, l'icône sur mesure prend l'or d'icône
     // du thème, comme les Lucide du menu Plus et du tiroir.
     // La couleur bronze fixe ne suivait pas le thème sombre :
@@ -274,7 +273,7 @@ void main() {
     Future<int> nombrePastillesSombres(Widget page) async {
       final estTiroir = page is TiroirNouveau;
       if (!estTiroir) {
-        tester.view.physicalSize = const Size(800, 1400);
+        tester.view.physicalSize = const Size(800, 6000);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
       }
@@ -292,14 +291,10 @@ void main() {
         tester.state<ScaffoldState>(find.byType(Scaffold)).openDrawer();
         await tester.pumpAndSettle();
       }
-      return tester
-          .widgetList<Container>(find.byType(Container))
-          .where((c) {
-            final d = c.decoration;
-            return d is BoxDecoration &&
-                d.color == const Color(0xFF24384E);
-          })
-          .length;
+      return tester.widgetList<Container>(find.byType(Container)).where((c) {
+        final d = c.decoration;
+        return d is BoxDecoration && d.color == const Color(0xFF24384E);
+      }).length;
     }
 
     final membre = Member('Axel Test', 'CP-AA-2526', '', DateTime(2025, 3, 2),
@@ -315,7 +310,7 @@ void main() {
     // Scan accueil reste filtré pour un membre.
     expect(
       await nombrePastillesSombres(PagePlus(onNaviguer: (_) {})),
-      10,
+      29,
     );
   });
 

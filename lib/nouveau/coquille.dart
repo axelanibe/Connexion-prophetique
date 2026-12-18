@@ -16,7 +16,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../app_models.dart' show Member;
-import 'avatar_membre.dart';
 import 'destinations.dart';
 import 'etats_ux.dart';
 import 'modeles_t15.dart';
@@ -49,6 +48,8 @@ class NouvelleCoquille extends StatefulWidget {
     this.nonLus,
     this.notificationsNonLues,
     this.onMessagerie,
+    this.onRecherche,
+    this.onAssistant,
     this.onDeconnexion,
     this.onSupprimerCompte,
     this.onCompteFusionne,
@@ -103,8 +104,7 @@ class NouvelleCoquille extends StatefulWidget {
 
   /// Destination fermée à ce rôle, lot C : la racine montre
   /// l'invitation douce à devenir membre, sans blocage.
-  final void Function(DestinationNouvelle destination)?
-      onDestinationRefusee;
+  final void Function(DestinationNouvelle destination)? onDestinationRefusee;
   final Member? membre;
 
   /// État de la carte, T15, pour la carte du tiroir. Sans
@@ -121,6 +121,8 @@ class NouvelleCoquille extends StatefulWidget {
   /// cloche reste sans pastille, aucun nombre inventé.
   final ValueListenable<int>? notificationsNonLues;
   final VoidCallback? onMessagerie;
+  final VoidCallback? onRecherche;
+  final VoidCallback? onAssistant;
   final VoidCallback? onDeconnexion;
   final VoidCallback? onSupprimerCompte;
 
@@ -282,8 +284,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
   }
 
   static DateTime _prochaineBascule(DateTime maintenant) {
-    final sept =
-        DateTime(maintenant.year, maintenant.month, maintenant.day, 7);
+    final sept = DateTime(maintenant.year, maintenant.month, maintenant.day, 7);
     final dixHuit =
         DateTime(maintenant.year, maintenant.month, maintenant.day, 18);
     if (maintenant.isBefore(sept)) return sept;
@@ -442,13 +443,18 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
 
   Widget _pagePour(DestinationNouvelle destination) {
     return switch (destination) {
-      DestinationNouvelle.parametres =>
-        PageParametres(
+      DestinationNouvelle.parametres => PageParametres(
           onSupprimerCompte: widget.onSupprimerCompte,
           onCompteFusionne: widget.onCompteFusionne,
         ),
-      DestinationNouvelle.plus =>
-        PagePlus(onNaviguer: _ouvrir, role: _role),
+      DestinationNouvelle.plus => PagePlus(
+          onNaviguer: _ouvrir,
+          role: _role,
+          membre: widget.membre,
+          nonLus: widget.nonLus,
+          notificationsNonLues: widget.notificationsNonLues,
+          onRecherche: widget.onRecherche,
+          onAssistant: widget.onAssistant),
       DestinationNouvelle.messagerie when widget.messagerie != null =>
         widget.messagerie!,
       DestinationNouvelle.profil when widget.profil != null => widget.profil!,
@@ -514,7 +520,14 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
     if (destination != null) return _pagePour(destination);
     final onglet = _onglets[_onglet];
     if (onglet == DestinationNouvelle.plus)
-      return PagePlus(onNaviguer: _ouvrir, role: _role);
+      return PagePlus(
+          onNaviguer: _ouvrir,
+          role: _role,
+          membre: widget.membre,
+          nonLus: widget.nonLus,
+          notificationsNonLues: widget.notificationsNonLues,
+          onRecherche: widget.onRecherche,
+          onAssistant: widget.onAssistant);
     if (onglet == DestinationNouvelle.accueil && widget.accueil != null) {
       return widget.accueil!;
     }
@@ -667,296 +680,314 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
             drawer: sombre
                 ? Theme(data: buildThemeSombre(), child: tiroir)
                 : tiroir,
-        appBar: pleinEcran
-            ? null
-            : AppBar(
-                backgroundColor:
-                    sombre ? PaletteNouvelle.fondSombre : PaletteNouvelle.blanc,
-                foregroundColor: sombre
-                    ? PaletteNouvelle.encreSombre
-                    : PaletteNouvelle.encre,
-                elevation: 0,
-                scrolledUnderElevation: 0,
-                shape: Border(
-                  bottom: BorderSide(
-                    color: sombre
-                        ? PaletteNouvelle.ligneSombre
-                        : PaletteNouvelle.bordure,
-                  ),
-                ),
-                // En-tête allégé, lot D 12 déc. 2026 : pas
-                // d'écart ajouté entre le hamburger et le
-                // monogramme, le nom long ne vit que dès
-                // 430 px. En mobile, CP seul, les actions et
-                // le bouton Ouvrir l'app gardent leur place.
-                titleSpacing: 0,
-                // Discussions porte son propre retour dans sa
-                // bande : la coquille ne montre pas un second
-                // chevron, le hamburger reste à la place.
-                leading: surPage &&
-                        _destination != DestinationNouvelle.messagerie
-                    ? IconButton(
-                        icon: Icon(LucideIcons.chevronLeft,
-                            color: sombre
-                                ? PaletteNouvelle.encreSombre
-                                : PaletteNouvelle.encre),
-                        onPressed: () => setState(() => _destination = null),
-                      )
-                    : Builder(
-                        builder: (ctx) => IconButton(
-                          icon: Icon(LucideIcons.menu,
-                              color: sombre
-                                  ? PaletteNouvelle.encreSombre
-                                  : PaletteNouvelle.encre),
-                          onPressed: () => Scaffold.of(ctx).openDrawer(),
+            appBar: pleinEcran
+                ? null
+                : AppBar(
+                    backgroundColor: sombre
+                        ? PaletteNouvelle.fondSombre
+                        : PaletteNouvelle.blanc,
+                    foregroundColor: sombre
+                        ? PaletteNouvelle.encreSombre
+                        : PaletteNouvelle.encre,
+                    elevation: 0,
+                    scrolledUnderElevation: 0,
+                    shape: Border(
+                      bottom: BorderSide(
+                        color: sombre
+                            ? PaletteNouvelle.ligneSombre
+                            : PaletteNouvelle.bordure,
+                      ),
+                    ),
+                    // En-tête allégé, lot D 12 déc. 2026 : pas
+                    // d'écart ajouté entre le hamburger et le
+                    // monogramme, le nom long ne vit que dès
+                    // 430 px. En mobile, CP seul, les actions et
+                    // le bouton Ouvrir l'app gardent leur place.
+                    titleSpacing: 12,
+                    leadingWidth: surPage ? 48 : 12,
+                    // Discussions porte son propre retour dans sa
+                    // bande : la coquille ne montre pas un second
+                    // chevron, le hamburger reste à la place.
+                    leading: surPage &&
+                            _destination != DestinationNouvelle.messagerie
+                        ? IconButton(
+                            icon: Icon(LucideIcons.chevronLeft,
+                                color: sombre
+                                    ? PaletteNouvelle.encreSombre
+                                    : PaletteNouvelle.encre),
+                            onPressed: () =>
+                                setState(() => _destination = null),
+                          )
+                        : null,
+                    title: Semantics(
+                      button: true,
+                      label: 'CONNEXION PROPHÉTIQUE',
+                      child: GestureDetector(
+                        onTap: _allerAccueil,
+                        child: Text(
+                          'connexion prophétique',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: MediaQuery.sizeOf(context).width < 360
+                                ? 16
+                                : 19,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.7,
+                            color: PaletteNouvelle.bleu,
+                          ),
                         ),
                       ),
-                title: Semantics(
-                  button: true,
-                  label: 'CONNEXION PROPHÉTIQUE',
-                  child: GestureDetector(
-                    onTap: _allerAccueil,
-                    child: SizedBox(
-                      height: 48,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 30,
-                            height: 30,
-                            alignment: Alignment.center,
-                            decoration: const BoxDecoration(
-                              color: PaletteNouvelle.bleu,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Text(
-                              'CP',
-                              style: TextStyle(
-                                fontFamily: 'Cinzel',
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: PaletteNouvelle.blanc,
-                              ),
-                            ),
-                          ),
-                          // Nom long dès 430 px seulement.
-                          // En dessous, il écrasait les
-                          // actions et le bouton Ouvrir
-                          // l'app, lot D 12 déc. 2026.
-                          if (MediaQuery.sizeOf(context).width >=
-                              430) ...[
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Text(
-                                'CONNEXION PROPHÉTIQUE',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontFamily: 'Cinzel',
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  color: sombre
-                                      ? PaletteNouvelle.encreSombre
-                                      : PaletteNouvelle.encre,
+                    ),
+                    actions: [
+                      const SizedBox(width: 0),
+                      if (widget.onRecherche != null)
+                        _BoutonEnteteRond(
+                          tooltip: tr('Rechercher'),
+                          icone: LucideIcons.search,
+                          sombre: sombre,
+                          onTap: widget.onRecherche!,
+                        ),
+                      // Lot C : ni messagerie ni cloche pour le
+                      // visiteur, aucune notification de membre.
+                      if (!_role.estVisiteur) const SizedBox(width: 8),
+                      if (!_role.estVisiteur)
+                        _BoutonMessagerie(
+                          nonLus: widget.nonLus,
+                          couleur: sombre
+                              ? PaletteNouvelle.encreSombre
+                              : PaletteNouvelle.encre,
+                          onTap: () {
+                            if (widget.onMessagerie != null) {
+                              widget.onMessagerie!();
+                            } else {
+                              _ouvrir(DestinationNouvelle.messagerie);
+                            }
+                          },
+                        ),
+                      if (!_role.estVisiteur) const SizedBox(width: 8),
+                      if (!_role.estVisiteur)
+                        _BoutonNotifications(
+                          nonLues: widget.notificationsNonLues,
+                          couleur: sombre
+                              ? PaletteNouvelle.encreSombre
+                              : PaletteNouvelle.encre,
+                          onTap: () =>
+                              _ouvrir(DestinationNouvelle.notifications),
+                        ),
+                      const SizedBox(width: 12),
+                    ],
+                  ),
+            // Point 17, 28 nov. 2026 : la marge basse vit dans le
+            // contenu défilant, pas hors de lui. La marge MediaQuery
+            // du corps porte les 120 px : chaque liste les reprend
+            // en bas, le texte reste visible pendant tout le
+            // défilement et ne disparaît que derrière la barre du
+            // bas elle-même. Parole vivante est plein écran, sans
+            // barre ni bouton flottant, elle n'en a pas besoin.
+            // Le NotificationListener cache le bouton Assistant
+            // pendant le défilement, il le montre 300 ms après.
+            body: Stack(
+              fit: StackFit.expand,
+              children: [
+                NotificationListener<ScrollNotification>(
+                  onNotification: _surDefilement,
+                  child: _pleinEcranParole
+                      ? corps
+                      : MediaQuery(
+                          data: MediaQuery.of(context).copyWith(
+                            padding: MediaQuery.of(context).padding.copyWith(
+                                  bottom:
+                                      MediaQuery.of(context).padding.bottom +
+                                          margeBasseCoquille,
                                 ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                actions: [
-                  // Redirection, 12 déc. 2026 : bouton
-                  // web mobile, masqué à 320 px où la bannière
-                  // suffit, titre et icônes gardent leur place.
-                  if (_redirectionMobile &&
-                      MediaQuery.sizeOf(context).width >= 360)
-                    BoutonOuvrirAppEntete(
-                      onOuvrir: _ouvrirApplicationRedirection,
-                    ),
-                  // Lot C : ni messagerie ni cloche pour le
-                  // visiteur, aucune notification de membre.
-                  if (!_role.estVisiteur)
-                  _BoutonMessagerie(
-                    nonLus: widget.nonLus,
-                    couleur: sombre
-                        ? PaletteNouvelle.encreSombre
-                        : PaletteNouvelle.encre,
-                    onTap: () {
-                      if (widget.onMessagerie != null) {
-                        widget.onMessagerie!();
-                      } else {
-                        _ouvrir(DestinationNouvelle.messagerie);
-                      }
-                    },
-                  ),
-                  if (!_role.estVisiteur)
-                  _BoutonNotifications(
-                    nonLues: widget.notificationsNonLues,
-                    couleur: sombre
-                        ? PaletteNouvelle.encreSombre
-                        : PaletteNouvelle.encre,
-                    onTap: () => _ouvrir(DestinationNouvelle.notifications),
-                  ),
-                  // Photo, cible 48 px, l'avatar visible
-                  // reste 30 px, lot D 12 déc. 2026.
-                  InkWell(
-                    key: const ValueKey('avatarEntete'),
-                    customBorder: const CircleBorder(),
-                    onTap: () => _ouvrir(DestinationNouvelle.profil),
-                    child: SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: Center(child: AvatarMembre(widget.membre)),
-                    ),
-                  ),
-                ],
-              ),
-        // Point 17, 28 nov. 2026 : la marge basse vit dans le
-        // contenu défilant, pas hors de lui. La marge MediaQuery
-        // du corps porte les 120 px : chaque liste les reprend
-        // en bas, le texte reste visible pendant tout le
-        // défilement et ne disparaît que derrière la barre du
-        // bas elle-même. Parole vivante est plein écran, sans
-        // barre ni bouton flottant, elle n'en a pas besoin.
-        // Le NotificationListener cache le bouton Assistant
-        // pendant le défilement, il le montre 300 ms après.
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            NotificationListener<ScrollNotification>(
-              onNotification: _surDefilement,
-              child: _pleinEcranParole
-                  ? corps
-                  : MediaQuery(
-                      data: MediaQuery.of(context).copyWith(
-                        padding: MediaQuery.of(context).padding.copyWith(
-                              bottom: MediaQuery.of(context).padding.bottom +
-                                  margeBasseCoquille,
-                            ),
-                      ),
-                      child: corps,
-                    ),
-            ),
-            const FenetreAppelReduit(),
-          ],
-        ),
-        // Le bouton flottant Assistant ne vit que sur
-        // l'accueil, sans destination ouverte : ailleurs il
-        // recouvrait le contenu, lignes du Plus, bouton
-        // Commencer du quiz, compte à rebours du camp.
-        // Une destination ouverte le masque, Messagerie
-        // comprise, où il doublonnait le bouton Nouvelle
-        // discussion, lot A, 4 déc. 2026. Sur Parole vivante
-        // il est masqué : il recouvrirait le mini-lecteur,
-        // tranche T13. Sur l'accueil, il s'efface en fondu
-        // pendant le défilement et n'intercepte plus les
-        // touchers quand il est caché.
-        floatingActionButton: _pleinEcranParole ||
-                widget.boutonFlottant == null ||
-                _onglet != 0 ||
-                _destination != null
-            ? null
-            : IgnorePointer(
-                key: const ValueKey('toucherBoutonAssistant'),
-                ignoring: !_boutonVisible,
-                child: AnimatedOpacity(
-                  key: const ValueKey('opaciteBoutonAssistant'),
-                  opacity: _boutonVisible ? 1 : 0,
-                  duration: const Duration(milliseconds: 300),
-                  child: ListenableBuilder(
-                    listenable: etatAppelGlobal,
-                    builder: (context, _) => Padding(
-                      padding: EdgeInsets.only(
-                        right: etatAppelGlobal.reduit
-                            ? 140
-                            : MediaQuery.sizeOf(context).width >= 700
-                                ? 24
-                                : 0,
-                        bottom: 8,
-                      ),
-                      child: widget.boutonFlottant,
-                    ),
-                  ),
-                ),
-              ),
-        // Une seule barre basse. Connexion la garde. Seules
-        // Parole vivante et Média Chrétien, plein écran avec
-        // leur propre lecture, la masquent.
-        bottomNavigationBar: _pleinEcranParole
-            ? null
-            : Container(
-                key: const ValueKey('barreBasseUnique'),
-                decoration: BoxDecoration(
-                  color: sombre
-                      ? PaletteNouvelle.carteSombre
-                      : PaletteNouvelle.blanc,
-                  border: Border(
-                    top: BorderSide(
-                      color: sombre
-                          ? PaletteNouvelle.ligneSombre
-                          : PaletteNouvelle.bordure,
-                    ),
-                  ),
-                ),
-                child: BottomNavigationBar(
-                currentIndex: _onglet.clamp(0, _onglets.length - 1),
-                onTap: _choisirOnglet,
-                type: BottomNavigationBarType.fixed,
-                elevation: 0,
-                showSelectedLabels: true,
-                showUnselectedLabels: true,
-                // Refonte smart : fond blanc, actif bleu foncé
-                // lisible, inactives gris #65676B, point bleu
-                // #1877F2 sous l'onglet actif.
-                backgroundColor: sombre
-                    ? PaletteNouvelle.carteSombre
-                    : PaletteNouvelle.blanc,
-                selectedItemColor: sombre
-                    ? PaletteNouvelle.bleu
-                    : PaletteNouvelle.bleuFonce,
-                unselectedItemColor: sombre
-                    ? PaletteNouvelle.douxSombre
-                    : PaletteNouvelle.gris,
-                selectedFontSize: 11,
-                unselectedFontSize: 11,
-                items: [
-                  for (var i = 0; i < _onglets.length; i++)
-                    BottomNavigationBarItem(
-                      icon: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (_iconesOnglets[i] == null)
-                            const IconeCamps(
-                                key: ValueKey('iconeCampsBarreBas'))
-                          else
-                            Icon(_iconesOnglets[i]),
-                          const SizedBox(height: 2),
-                          // Point bleu sous l'onglet actif,
-                          // clair et sombre, refonte smart.
-                          Container(
-                            width: 4,
-                            height: 4,
-                            decoration: BoxDecoration(
-                              color: i == _onglet
-                                  ? PaletteNouvelle.bleu
-                                  : Colors.transparent,
-                              shape: BoxShape.circle,
-                            ),
                           ),
-                        ],
-                      ),
-                      label: tr(_onglets[i].titre),
-                    ),
-                ],
+                          child: corps,
+                        ),
                 ),
-              ),
+                const FenetreAppelReduit(),
+              ],
+            ),
+            // Le bouton flottant Assistant ne vit que sur
+            // l'accueil, sans destination ouverte : ailleurs il
+            // recouvrait le contenu, lignes du Plus, bouton
+            // Commencer du quiz, compte à rebours du camp.
+            // Une destination ouverte le masque, Messagerie
+            // comprise, où il doublonnait le bouton Nouvelle
+            // discussion, lot A, 4 déc. 2026. Sur Parole vivante
+            // il est masqué : il recouvrirait le mini-lecteur,
+            // tranche T13. Sur l'accueil, il s'efface en fondu
+            // pendant le défilement et n'intercepte plus les
+            // touchers quand il est caché.
+            floatingActionButton: null,
+            // Une seule barre basse. Connexion la garde. Seules
+            // Parole vivante et Média Chrétien, plein écran avec
+            // leur propre lecture, la masquent.
+            bottomNavigationBar: _pleinEcranParole
+                ? null
+                : _BarreBasseFacebook(
+                    onglets: _onglets,
+                    icones: _iconesOnglets,
+                    actif: _onglet.clamp(0, _onglets.length - 1),
+                    sombre: sombre,
+                    nonLus: widget.nonLus,
+                    notificationsNonLues: widget.notificationsNonLues,
+                    onTap: _choisirOnglet,
+                  ),
           );
         },
       ),
     );
+  }
+}
+
+class _BoutonEnteteRond extends StatelessWidget {
+  const _BoutonEnteteRond(
+      {required this.tooltip,
+      required this.icone,
+      required this.sombre,
+      required this.onTap});
+  final String tooltip;
+  final IconData icone;
+  final bool sombre;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(left: 8),
+        child: Material(
+          color: sombre ? PaletteNouvelle.carteSombre : PaletteNouvelle.bordure,
+          shape: const CircleBorder(),
+          child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: Icon(icone,
+                      size: 21,
+                      color: sombre
+                          ? PaletteNouvelle.encreSombre
+                          : PaletteNouvelle.encre))),
+        ),
+      );
+}
+
+class _BarreBasseFacebook extends StatelessWidget {
+  const _BarreBasseFacebook(
+      {required this.onglets,
+      required this.icones,
+      required this.actif,
+      required this.sombre,
+      required this.onTap,
+      this.nonLus,
+      this.notificationsNonLues});
+  final List<DestinationNouvelle> onglets;
+  final List<IconData?> icones;
+  final int actif;
+  final bool sombre;
+  final ValueChanged<int> onTap;
+  final ValueListenable<int>? nonLus;
+  final ValueListenable<int>? notificationsNonLues;
+  @override
+  Widget build(BuildContext context) {
+    Widget barre(int badgePlus) => Container(
+          key: const ValueKey('barreBasseUnique'),
+          decoration: BoxDecoration(
+              color:
+                  sombre ? PaletteNouvelle.carteSombre : PaletteNouvelle.blanc,
+              border: Border(
+                  top: BorderSide(
+                      color: sombre
+                          ? PaletteNouvelle.ligneSombre
+                          : PaletteNouvelle.bordureForte))),
+          child: SafeArea(
+              top: false,
+              child: SizedBox(
+                  height: 51,
+                  child: Row(children: [
+                    for (var i = 0; i < onglets.length; i++)
+                      Expanded(
+                          child: Semantics(
+                              button: true,
+                              selected: i == actif,
+                              label: tr(onglets[i].titre),
+                              child: InkWell(
+                                  onTap: () => onTap(i),
+                                  child: Stack(
+                                      alignment: Alignment.center,
+                                      children: [
+                                        if (i == actif)
+                                          Positioned(
+                                              top: 0,
+                                              left: 12,
+                                              right: 12,
+                                              child: Container(
+                                                  height: 3,
+                                                  decoration: const BoxDecoration(
+                                                      color:
+                                                          PaletteNouvelle.bleu,
+                                                      borderRadius:
+                                                          BorderRadius.vertical(
+                                                              bottom: Radius
+                                                                  .circular(
+                                                                      3))))),
+                                        IconTheme(
+                                            data: IconThemeData(
+                                                size: 27,
+                                                color: i == actif
+                                                    ? PaletteNouvelle.bleu
+                                                    : (sombre
+                                                        ? PaletteNouvelle
+                                                            .encreSombre
+                                                        : PaletteNouvelle
+                                                            .gris)),
+                                            child: icones[i] == null
+                                                ? const IconeCamps(
+                                                    key: ValueKey(
+                                                        'iconeCampsBarreBas'))
+                                                : Icon(icones[i])),
+                                        if (onglets[i] == DestinationNouvelle.plus && badgePlus > 0)
+                                          Positioned(
+                                              top: 5,
+                                              right: 18,
+                                              child: Container(
+                                                  key: const ValueKey(
+                                                      'badgePlus'),
+                                                  constraints: const BoxConstraints(
+                                                      minWidth: 18,
+                                                      minHeight: 18),
+                                                  padding: const EdgeInsets.symmetric(
+                                                      horizontal: 4),
+                                                  decoration: BoxDecoration(
+                                                      color: PaletteNouvelle
+                                                          .rougeBadge,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              9),
+                                                      border: Border.all(
+                                                          color: Colors.white,
+                                                          width: 2)),
+                                                  alignment: Alignment.center,
+                                                  child: ExcludeSemantics(
+                                                      child: Text(badgePlus > 99 ? '99+' : '$badgePlus',
+                                                          style: const TextStyle(
+                                                              color: Colors.white,
+                                                              fontSize: 11,
+                                                              fontWeight: FontWeight.w800))))),
+                                      ])))),
+                  ]))),
+        );
+    final a = nonLus;
+    final b = notificationsNonLues;
+    if (a == null && b == null) return barre(0);
+    if (a != null && b != null)
+      return ValueListenableBuilder<int>(
+          valueListenable: a,
+          builder: (_, x, __) => ValueListenableBuilder<int>(
+              valueListenable: b, builder: (_, y, __) => barre(x + y)));
+    final source = a ?? b!;
+    return ValueListenableBuilder<int>(
+        valueListenable: source, builder: (_, x, __) => barre(x));
   }
 }
 
@@ -1012,8 +1043,7 @@ class _PeintreIconeCamps extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PeintreIconeCamps ancien) =>
-      ancien.couleur != couleur;
+  bool shouldRepaint(_PeintreIconeCamps ancien) => ancien.couleur != couleur;
 }
 
 /// Bulle Messenger exacte de la maquette, correctif global
@@ -1044,9 +1074,10 @@ class _BoutonMessagerie extends StatelessWidget {
     final bouton = IconButton(
       tooltip: tr('Messagerie'),
       padding: const EdgeInsets.all(6),
-      constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-      style:
-          IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+      constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+      style: IconButton.styleFrom(
+          backgroundColor: PaletteNouvelle.bordure,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap),
       iconSize: 22,
       icon: SvgPicture.string(
         _svgMessagerie,
@@ -1079,7 +1110,6 @@ class _BoutonMessagerie extends StatelessWidget {
     );
   }
 }
-
 
 /// Pastille de compteur de l'en-tête. Elle reste dans la
 /// cible du bouton, ne capte aucun toucher et ne recouvre
@@ -1138,7 +1168,10 @@ class _BoutonNotifications extends StatelessWidget {
     final bouton = IconButton(
       tooltip: tr('Notifications'),
       padding: const EdgeInsets.all(6),
-      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+      constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+      style: IconButton.styleFrom(
+          backgroundColor: PaletteNouvelle.bordure,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap),
       icon: Icon(LucideIcons.bell, color: couleur, size: 22),
       onPressed: onTap,
     );

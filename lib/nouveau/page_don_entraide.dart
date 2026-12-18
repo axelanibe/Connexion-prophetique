@@ -460,7 +460,7 @@ class _PageDonEntraideState extends State<PageDonEntraide> {
                             // sur or, 2,24 pour 1. Bleu nuit sur or,
                             // 8,10 pour 1 en sombre, 5,00 pour 1
                             // en clair.
-                            foregroundColor: PaletteNouvelle.bleuNuit,
+                            foregroundColor: Colors.white,
                           ),
                           child: Text(tr('Continuer')),
                         ),

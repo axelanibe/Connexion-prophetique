@@ -8,7 +8,10 @@
 // dans l'en-tête, les remettre ici serait un doublon.
 // La carte de membre vit dans le tiroir, pas dans Plus.
 // Cartes blanches, bleu e-System #1877F2 en accent.
+import 'package:flutter/foundation.dart';
+import '../app_models.dart' show Member;
 import '../i18n.dart';
+import 'avatar_membre.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -46,6 +49,13 @@ class _SectionPlus {
 
 final _sectionsPlus = [
   _SectionPlus('Mon compte', [
+    _EntreePlus('Ma carte', LucideIcons.idCard, DestinationNouvelle.carte,
+        sousTitre: 'Carte numérique et QR'),
+    _EntreePlus('Mon profil', LucideIcons.user, DestinationNouvelle.profil,
+        sousTitre: 'Voir mon profil'),
+    _EntreePlus('Cotisations', LucideIcons.circleDollarSign,
+        DestinationNouvelle.cotisations,
+        sousTitre: '1 000 FCFA par mois'),
     _EntreePlus(
         'Abonnement', LucideIcons.creditCard, DestinationNouvelle.abonnement,
         sousTitre: 'Cotisation mensuelle et abonnement'),
@@ -55,41 +65,71 @@ final _sectionsPlus = [
     _EntreePlus(
         'Mes documents', LucideIcons.folderDown, DestinationNouvelle.documents,
         sousTitre: 'Attestations, reçus et fichiers officiels'),
+    _EntreePlus('Journal personnel', LucideIcons.notebookPen,
+        DestinationNouvelle.journal,
+        sousTitre: 'Notes personnelles'),
+    _EntreePlus('Mes résultats scolaires', LucideIcons.graduationCap,
+        DestinationNouvelle.resultatsScolaires,
+        sousTitre: 'Résultats scolaires'),
   ]),
   _SectionPlus('Vie spirituelle', [
-    _EntreePlus('Croissance spirituelle', LucideIcons.sprout,
-        DestinationNouvelle.croissance,
-        sousTitre: 'Méditations, enseignements et suivi'),
-    _EntreePlus(
-        'Jeux bibliques', LucideIcons.trophy, DestinationNouvelle.competitions,
-        sousTitre: 'Quiz, duels et défis de cellule'),
-  ]),
-  _SectionPlus('Média', [
-    // Librairie déplacée de la barre du bas vers Plus,
-    // maquette validée le 11 déc. 2026, Camps prend sa
-    // place au centre de la barre. Une seule entrée.
     _EntreePlus(
         'Média Chrétien', LucideIcons.radio, DestinationNouvelle.mediaChretien,
         sousTitre: 'Parole Vivante, enseignements et directs',
         iconeMedia: true),
     _EntreePlus(
-        'Librairie', LucideIcons.shoppingBag, DestinationNouvelle.librairie,
-        sousTitre: 'Livres de prière & ouvrages'),
+        'Jeux bibliques', LucideIcons.trophy, DestinationNouvelle.competitions,
+        sousTitre: 'Quiz, duels et défis de cellule'),
+    _EntreePlus(
+        'Chaîne de prière', LucideIcons.link, DestinationNouvelle.chainePriere,
+        sousTitre: 'Prier ensemble'),
+    _EntreePlus('Don et entraide', LucideIcons.handHeart,
+        DestinationNouvelle.donEntraide,
+        sousTitre: 'Donner et demander aide'),
+    _EntreePlus('Croissance spirituelle', LucideIcons.sprout,
+        DestinationNouvelle.croissance,
+        sousTitre: 'Méditations, enseignements et suivi'),
+    _EntreePlus('Encadrement', LucideIcons.users, DestinationNouvelle.suivi,
+        sousTitre: 'Encadrement spirituel'),
+    _EntreePlus(
+        'Méditation', LucideIcons.bookOpen, DestinationNouvelle.meditation,
+        sousTitre: 'Méditation du jour'),
+  ]),
+  _SectionPlus('Échanges', [
+    _EntreePlus(
+        'Messagerie', LucideIcons.messageCircle, DestinationNouvelle.messagerie,
+        sousTitre: 'Discussions et appels'),
+    _EntreePlus(
+        'Notifications', LucideIcons.bell, DestinationNouvelle.notifications,
+        sousTitre: 'Alertes et rappels'),
   ]),
   _SectionPlus('Structure', [
-    _EntreePlus(
-        'Mes fonctions', LucideIcons.briefcase, DestinationNouvelle.fonctions,
-        sousTitre: 'Responsabilités et affectations actives'),
     _EntreePlus('Espace structure', LucideIcons.shieldCheck,
         DestinationNouvelle.espaceStructure,
         sousTitre: 'Administration et gestion des membres'),
-    // Scan accueil, lot D : rôle accueil seulement,
-    // destinationAutorisee le masque aux autres rôles.
-    // Entrée rétablie, refonte smart 17 déc. 2026, elle
-    // manquait dans Plus alors que sa page existe.
+    _EntreePlus('Structure', LucideIcons.church, DestinationNouvelle.structure,
+        sousTitre: 'Former pour mieux servir'),
+    _EntreePlus('Le Bureau', LucideIcons.briefcase, DestinationNouvelle.bureau,
+        sousTitre: 'Bureau de la structure'),
+    _EntreePlus('Nos établissements', LucideIcons.building2,
+        DestinationNouvelle.etablissements,
+        sousTitre: 'Cellules et établissements'),
+    _EntreePlus('Élections', LucideIcons.vote, DestinationNouvelle.elections,
+        sousTitre: 'Élections de la structure'),
+    _EntreePlus('Camps', LucideIcons.tent, DestinationNouvelle.camps,
+        sousTitre: 'Camps et retraites'),
+    _EntreePlus(
+        'Librairie', LucideIcons.shoppingBag, DestinationNouvelle.librairie,
+        sousTitre: 'Livres de prière & ouvrages'),
+    _EntreePlus(
+        'Mes fonctions', LucideIcons.briefcase, DestinationNouvelle.fonctions,
+        sousTitre: 'Responsabilités et affectations actives'),
     _EntreePlus(
         'Scan accueil', LucideIcons.scanLine, DestinationNouvelle.scanAccueil,
         sousTitre: 'Présences, scan'),
+    _EntreePlus(
+        'Opportunité', LucideIcons.lightbulb, DestinationNouvelle.opportunite,
+        sousTitre: 'Opportunités'),
   ]),
   _SectionPlus('Aide et réglages', [
     _EntreePlus('Démarche administrative', LucideIcons.fileText,
@@ -98,17 +138,35 @@ final _sectionsPlus = [
     _EntreePlus(
         'Aide et contact', LucideIcons.helpCircle, DestinationNouvelle.aide,
         sousTitre: 'FAQ et support technique'),
+    _EntreePlus(
+        'Paramètres', LucideIcons.settings, DestinationNouvelle.parametres,
+        sousTitre: 'Réglages du compte'),
+    _EntreePlus('À propos', LucideIcons.info, DestinationNouvelle.aPropos,
+        sousTitre: 'CONNEXION PROPHÉTIQUE'),
   ]),
 ];
 
 class PagePlus extends StatelessWidget {
-  const PagePlus({super.key, required this.onNaviguer, this.role});
+  const PagePlus(
+      {super.key,
+      required this.onNaviguer,
+      this.role,
+      this.membre,
+      this.nonLus,
+      this.notificationsNonLues,
+      this.onRecherche,
+      this.onAssistant});
   final void Function(DestinationNouvelle destination) onNaviguer;
 
   /// Rôle du compte, lot C : les entrées fermées à ce rôle
   /// disparaissent, visiteur public seulement, scan réservé
   /// à l'accueil. Sans rôle, membre supposé, comme avant.
   final RoleCompte? role;
+  final Member? membre;
+  final ValueListenable<int>? nonLus;
+  final ValueListenable<int>? notificationsNonLues;
+  final VoidCallback? onRecherche;
+  final VoidCallback? onAssistant;
 
   List<_SectionPlus> get _sectionsVisibles {
     final r = role ?? RoleCompte.membre;
@@ -125,47 +183,97 @@ class PagePlus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: EdgeInsets.only(
-          top: 8, bottom: 8 + MediaQuery.paddingOf(context).bottom),
+      padding:
+          EdgeInsets.only(bottom: 8 + MediaQuery.paddingOf(context).bottom),
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-          child: Text(
-            tr('Plus'),
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              color: CouleursTheme.encre(context),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          child: Text(
-            tr('Services, vie communautaire et paramètres'),
-            style: TextStyle(fontSize: 12, color: CouleursTheme.doux(context)),
-          ),
+        Container(
+          color: CouleursTheme.carte(context),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+          child: Column(children: [
+            Row(children: [
+              Expanded(
+                  child: Text(tr('Menu'),
+                      style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          color: CouleursTheme.encre(context)))),
+              if (onRecherche != null)
+                Material(
+                    color: PaletteNouvelle.bordure,
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: onRecherche,
+                        child: const SizedBox(
+                            width: 40,
+                            height: 40,
+                            child: Icon(LucideIcons.search, size: 21)))),
+            ]),
+            if (membre != null) ...[
+              const SizedBox(height: 14),
+              Material(
+                  color: CouleursTheme.carte(context),
+                  borderRadius: BorderRadius.circular(20),
+                  elevation: 2,
+                  shadowColor: Colors.black26,
+                  child: InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () => onNaviguer(DestinationNouvelle.profil),
+                      child: Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: Row(children: [
+                            AvatarMembre(membre, radius: 26),
+                            const SizedBox(width: 12),
+                            Expanded(
+                                child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                  Text(membre!.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700)),
+                                  Text(
+                                      '${tr('Voir mon profil')} · ${membre!.matricule}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          fontSize: 12.5,
+                                          color: CouleursTheme.doux(context))),
+                                ])),
+                            Icon(LucideIcons.chevronRight,
+                                color: CouleursTheme.doux(context)),
+                          ])))),
+            ],
+            if (onAssistant != null) ...[
+              const SizedBox(height: 8),
+              Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                      onPressed: onAssistant,
+                      icon: const Icon(LucideIcons.sparkles, size: 20),
+                      label: Text(tr('Assistant CP')))),
+            ],
+          ]),
         ),
         for (final section in _sectionsVisibles) ...[
           Padding(
-            padding: const EdgeInsets.fromLTRB(17, 12, 16, 6),
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
             child: Text(
-              tr(section.titre).toUpperCase(),
+              tr(section.titre),
               style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.0,
-                color: _bleuSmart,
+                fontSize: 17, fontWeight: FontWeight.w800, color: CouleursTheme.encre(context),
               ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: EdgeInsets.zero,
             child: Container(
               decoration: BoxDecoration(
                 color: CouleursTheme.carte(context),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: CouleursTheme.ligne(context)),
+                borderRadius: BorderRadius.zero,
               ),
               child: Column(
                 children: [
@@ -179,6 +287,13 @@ class PagePlus extends StatelessWidget {
                     _LignePlus(
                       entree: section.entrees[i],
                       onTap: () => onNaviguer(section.entrees[i].destination),
+                      compteur: section.entrees[i].destination ==
+                              DestinationNouvelle.messagerie
+                          ? nonLus
+                          : section.entrees[i].destination ==
+                                  DestinationNouvelle.notifications
+                              ? notificationsNonLues
+                              : null,
                     ),
                   ],
                 ],
@@ -192,9 +307,10 @@ class PagePlus extends StatelessWidget {
 }
 
 class _LignePlus extends StatelessWidget {
-  const _LignePlus({required this.entree, required this.onTap});
+  const _LignePlus({required this.entree, required this.onTap, this.compteur});
   final _EntreePlus entree;
   final VoidCallback onTap;
+  final ValueListenable<int>? compteur;
 
   @override
   Widget build(BuildContext context) {
@@ -202,21 +318,21 @@ class _LignePlus extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
         child: Row(
           children: [
             if (entree.iconeMedia)
               const IconeMediaChretien(taille: 36)
             else
               Container(
-                width: 36,
-                height: 36,
+                width: 40,
+                height: 40,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: CouleursTheme.estSombre(context)
                       ? CouleursTheme.pastille(context)
                       : const Color(0xFFE7F0FE),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(20),
                 ),
                 child: Icon(entree.icone, color: _bleuSmart, size: 18),
               ),
@@ -228,7 +344,7 @@ class _LignePlus extends StatelessWidget {
                   Text(
                     tr(entree.titre),
                     style: TextStyle(
-                      fontSize: 13.5,
+                      fontSize: 15,
                       fontWeight: FontWeight.w600,
                       color: CouleursTheme.encre(context),
                     ),
@@ -237,11 +353,30 @@ class _LignePlus extends StatelessWidget {
                   Text(
                     tr(entree.sousTitre),
                     style: TextStyle(
-                        fontSize: 11, color: CouleursTheme.doux(context)),
+                        fontSize: 13, color: CouleursTheme.doux(context)),
                   ),
                 ],
               ),
             ),
+            if (compteur != null)
+              ValueListenableBuilder<int>(
+                  valueListenable: compteur!,
+                  builder: (_, n, __) => n <= 0
+                      ? const SizedBox.shrink()
+                      : Container(
+                          constraints:
+                              const BoxConstraints(minWidth: 22, minHeight: 22),
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          decoration: BoxDecoration(
+                              color: PaletteNouvelle.rougeBadge,
+                              borderRadius: BorderRadius.circular(11)),
+                          alignment: Alignment.center,
+                          child: Text(n > 99 ? '99+' : '$n',
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800)))),
+            const SizedBox(width: 6),
             Icon(LucideIcons.chevronRight, color: CouleursTheme.doux(context)),
           ],
         ),

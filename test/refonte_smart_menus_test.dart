@@ -45,7 +45,7 @@ class _FauxConnexion extends Fake implements ServiceConnexion {
 
 void main() {
   Future<void> grandEcran(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(390, 2400);
+    tester.view.physicalSize = const Size(390, 6000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -60,13 +60,14 @@ void main() {
     ));
     await tester.pumpAndSettle();
     for (final groupe in [
-      'MON COMPTE',
-      'VIE SPIRITUELLE',
-      'MÉDIA',
-      'STRUCTURE',
-      'AIDE ET RÉGLAGES',
+      'Mon compte',
+      'Vie spirituelle',
+      'Échanges',
+      'Structure',
+      'Aide et réglages',
     ]) {
-      expect(find.text(groupe), findsOneWidget, reason: groupe);
+      await tester.scrollUntilVisible(find.text(groupe).first, 300, scrollable: find.byType(Scrollable).first);
+      expect(find.text(groupe), findsWidgets, reason: groupe);
     }
     const entrees = [
       'Abonnement',
@@ -82,6 +83,7 @@ void main() {
       'Aide et contact',
     ];
     for (final entree in entrees) {
+      await tester.scrollUntilVisible(find.text(entree).first, -300, scrollable: find.byType(Scrollable).first);
       expect(find.text(entree), findsOneWidget, reason: entree);
       await tester.ensureVisible(find.text(entree));
       await tester.pumpAndSettle();
@@ -154,7 +156,8 @@ void main() {
     ));
     await tester.pumpAndSettle();
     for (final groupe in ['PILOTER', 'ACCUEIL ET VALIDATION', 'PUBLIER']) {
-      expect(find.text(groupe), findsOneWidget, reason: groupe);
+      await tester.scrollUntilVisible(find.text(groupe).first, 300, scrollable: find.byType(Scrollable).first);
+      expect(find.text(groupe), findsWidgets, reason: groupe);
     }
     for (final onglet in [
       'Tableau de Bord',
