@@ -3,7 +3,7 @@
 // tools/generer_donnees_versets_sujets.py, jamais recopié
 // à la main. Textes exacts Louis Segond 1910 (fr) et
 // King James (en), modèle Bible Promise, 9 sections,
-// 106 sujets, 322 versets, chaque sujet une seule fois.
+// 106 sujets, 324 versets, chaque sujet une seule fois.
 import 'modeles_bible.dart';
 
 /// Les 106 sujets, ordre du JSON : les 80 premiers par
@@ -1650,6 +1650,20 @@ const sujetsVersets = <SujetVersets>[
         referenceEn: r'''Philippians 4:6''',
         texteEn: r'''Be careful for nothing; but in every thing by prayer and supplication with thanksgiving let your requests be made known unto God.''',
       ),
+      VersetMemoriser(
+        r'''Luc 18:1''',
+        r'''Prière''',
+        r'''Jésus leur adressa une parabole, pour montrer qu’il faut toujours prier, et ne point se relâcher.''',
+        referenceEn: r'''Luke 18:1''',
+        texteEn: r'''And he spake a parable unto them to this end , that men ought always to pray, and not to faint;''',
+      ),
+      VersetMemoriser(
+        r'''Colossiens 4:2''',
+        r'''Prière''',
+        r'''Persévérez dans la prière, veillez-y avec actions de grâces.''',
+        referenceEn: r'''Colossians 4:2''',
+        texteEn: r'''Continue in prayer, and watch in the same with thanksgiving;''',
+      ),
     ],
   ),
   SujetVersets(
@@ -3087,7 +3101,7 @@ final sectionsVersets = <SectionVersets>[
   ),
 ];
 
-/// Les 322 versets à plat, dans l’ordre du JSON : index
+/// Les 324 versets à plat, dans l’ordre du JSON : index
 /// global unique de chaque verset, pour la progression
 /// en SharedPreferences et le verset du jour.
 final tousVersetsMemoriser = <VersetMemoriser>[

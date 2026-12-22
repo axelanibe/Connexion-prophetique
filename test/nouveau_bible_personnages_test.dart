@@ -233,7 +233,7 @@ void main() {
       await tester.tap(find.text('Personnages').first);
       await tester.pumpAndSettle();
       expect(find.text('Noé'), findsOneWidget);
-      expect(find.text('98'), findsOneWidget);
+      expect(find.text('105'), findsOneWidget);
       await _defilerJusqua(tester, find.text('Jean'));
       expect(find.text('Jean'), findsOneWidget);
     });

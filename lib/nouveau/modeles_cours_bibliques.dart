@@ -225,6 +225,38 @@ const themesCoursBibliques = <ThemeCours>[
           ),
         ],
       ),
+      LeconCours(
+        id: 'priere-3',
+        titre: 'Persévérer dans la prière',
+        reference: ReferenceBiblique(41, 18, 1),
+        questions: [
+          QuestionCours(
+            question:
+                'Selon Luc 18:1, que faut-il faire sans se relâcher ?',
+            choix: ['Toujours prier', 'Toujours dormir', 'Toujours partir'],
+            bonneReponse: 0,
+            reference: ReferenceBiblique(41, 18, 1),
+          ),
+          QuestionCours(
+            question:
+                'Selon Colossiens 4:2, comment veiller dans la prière ?',
+            choix: [
+              'Avec inquiétude',
+              'Avec actions de grâces',
+              'Avec précipitation',
+            ],
+            bonneReponse: 1,
+            reference: ReferenceBiblique(50, 4, 2),
+          ),
+          QuestionCours(
+            question:
+                'Selon Romains 12:12, dans quoi faut-il persévérer ?',
+            choix: ['Dans la prière', 'Dans la plainte', 'Dans le silence'],
+            bonneReponse: 0,
+            reference: ReferenceBiblique(44, 12, 12),
+          ),
+        ],
+      ),
     ],
   ),
   ThemeCours(

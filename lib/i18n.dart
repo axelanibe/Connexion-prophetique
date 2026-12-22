@@ -6728,6 +6728,7 @@ const Map<String, String> _en = {
   'La Parole au commencement': 'The Word in the beginning',
   'Présenter ses besoins à Dieu': 'Presenting your needs to God',
   'Chercher d’abord le royaume': 'Seek first the kingdom',
+  'Persévérer dans la prière': 'Persevering in prayer',
   'Foi et confiance': 'Faith and trust',
   'L’Éternel est mon berger': 'The Lord is my shepherd',
   'Se confier de tout son cœur': 'Trust with all your heart',

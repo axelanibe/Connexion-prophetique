@@ -1,7 +1,7 @@
 // Corrections inspection smart finale, 18 déc. 2026.
 // Accueil sans doublons, héros compact, tuiles égales.
 // Bible, sélecteur synchronisé avec la reprise, badge
-// 322 lisible, icône Mes notes présente.
+// 324 lisible, icône Mes notes présente.
 // Données de test seulement, aucun contenu réel.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -147,10 +147,10 @@ void main() {
     expect(find.text('24'), findsOneWidget);
     expect(find.text('Mes notes'), findsOneWidget);
     expect(find.byIcon(LucideIcons.stickyNote), findsOneWidget);
-    // Badge 322, pilule large, jamais serré.
-    expect(find.text('322'), findsOneWidget);
+    // Badge 324, pilule large, jamais serré.
+    expect(find.text('324'), findsOneWidget);
     final badge = tester.getSize(
-      find.ancestor(of: find.text('322'), matching: find.byType(Container)),
+      find.ancestor(of: find.text('324'), matching: find.byType(Container)),
     );
     expect(badge.width, greaterThanOrEqualTo(30));
     expect(tester.takeException(), isNull);
