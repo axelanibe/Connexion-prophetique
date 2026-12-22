@@ -19,7 +19,7 @@ import { z } from 'zod';
 /// catalogue client lib/nouveau/modeles_cours_bibliques.dart.
 export const THEMES_COURS_BIBLIQUES = [
   { id: 'decouvrir-bible', lecons: ['decouvrir-1', 'decouvrir-2'] },
-  { id: 'priere', lecons: ['priere-1', 'priere-2'] },
+  { id: 'priere', lecons: ['priere-1', 'priere-2', 'priere-3'] },
   { id: 'confiance', lecons: ['confiance-1', 'confiance-2'] },
 ];
 
