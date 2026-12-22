@@ -239,7 +239,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
     if (mounted) setState(() => _sus = suivants);
   }
 
-  /// Verset du jour : rotation sur les 322 versets, selon le
+  /// Verset du jour : rotation sur les 324 versets, selon le
   /// jour de l'année, même verset pour tous ce jour-là.
   VersetMemoriser get _versetDuJour {
     final maintenant = DateTime.now();
@@ -1028,7 +1028,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
           : fusionnerMotsDictionnaire(kBibleDictionary, kBibleBookWords);
 
   /// Personnages affichés : le serveur quand il a répondu,
-  /// sinon les 98 fiches locales converties, mêmes règles que
+  /// sinon les 105 fiches locales converties, mêmes règles que
   /// le seed serveur.
   List<PersonnageBiblique> get _personnagesDictionnaireAffiches =>
       _personnagesDictionnaire.isNotEmpty
@@ -3856,7 +3856,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   // La fiche s'ouvre en feuille plafonnée, le titre reste
   // visible, comme le journal.
 
-  // Les 98 fiches : les 20 du volume 1 et les 78 des
+  // Les 105 fiches : les 20 du volume 1 et les 85 des
   // volumes 2 à 5, dans l'ordre du fichier d'Axel.
   static const _toutesFichesPersonnages = <FichePersonnage>[
     ...fichesPersonnages,
@@ -3894,7 +3894,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  _statPerso('98', tr('personnages')),
+                  _statPerso('105', tr('personnages')),
                   const SizedBox(width: 10),
                   _statPerso('66', tr('livres couverts')),
                   const SizedBox(width: 10),
@@ -4445,7 +4445,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
   }
 
   // ---------- Versets à mémoriser, 5 déc. 2026 ----------
-  // Modèle Bible Promise : 106 sujets en 9 sections, 322
+  // Modèle Bible Promise : 106 sujets en 9 sections, 324
   // versets, textes Louis Segond 1910 et King James.
   // Progression en SharedPreferences, jamais une écriture
   // en base lors d'une lecture.
