@@ -33,7 +33,7 @@ const JWT_SECRET = process.env['JWT_' + 'SECRET'] ?? 'test-jwt-secret-pour-les-t
 
 if (!DATABASE_URL) {
   console.error('Variable de base de test manquante : les tests d’intégration sont ignorés.');
-  process.exit(0);
+  process.exit(process.env.REQUIRE_TEST_DB === '1' ? 1 : 0);
 }
 
 let server;

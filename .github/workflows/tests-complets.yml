@@ -1,0 +1,199 @@
+# Tests complets, point 8 de l'audit technique (CI et tests, P1).
+# Ce flux tourne sur chaque push vers main et chaque PR vers main :
+# aucun test ne doit plus passer silencieusement sans base, et aucun
+# test Flutter ne doit rester hors CI. Il ne remplace pas flutter.yml
+# (construction APK sur push) ni jeux-competitions-ci.yml (vérifications
+# ciblées Jeux & Compétitions) : il ajoute la couverture complète.
+name: Tests complets
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  flutter:
+    name: Flutter (analyse, tests, construction)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.27.x"
+          channel: stable
+      # Le logo officiel est dans le dépôt en texte (deux parties base64),
+      # car les fichiers binaires ne passent pas par l'outil Muse.
+      # On le restaure ici en PNG avant la construction, puis on ne génère
+      # un espace réservé que si aucun logo n'est disponible.
+      - name: Restaurer le logo et les binaires manquants
+        run: |
+          if [ -f assets/logo.png.b64.partaa ] && [ -f assets/logo.png.b64.partab ]; then
+            cat assets/logo.png.b64.partaa assets/logo.png.b64.partab | base64 -d > assets/logo.png
+          fi
+          python3 - << 'PY'
+          import os, struct, zlib
+          def png(path, w, h, rgba):
+              def chunk(t, data):
+                  c = struct.pack('>I', len(data)) + t + data
+                  return c + struct.pack('>I', zlib.crc32(t + data) & 0xffffffff)
+              ihdr = struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0)
+              raw = b''.join(b'\x00' + bytes(rgba) * w for _ in range(h))
+              data = b'\x89PNG\r\n\x1a\n'
+              data += chunk(b'IHDR', ihdr)
+              data += chunk(b'IDAT', zlib.compress(raw))
+              data += chunk(b'IEND', b'')
+              os.makedirs(os.path.dirname(path), exist_ok=True)
+              open(path, 'wb').write(data)
+          def missing(path):
+              return (not os.path.exists(path)) or os.path.getsize(path) < 1000
+          navy = (11, 31, 58, 255)
+          if missing('assets/logo.png'):
+              png('assets/logo.png', 512, 160, navy)
+          for size, dpi in [(48, 'mdpi'), (72, 'hdpi'), (96, 'xhdpi'), (144, 'xxhdpi'), (192, 'xxxhdpi')]:
+              p = f'android/app/src/main/res/mipmap-{dpi}/ic_launcher.png'
+              if missing(p):
+                  png(p, size, size, navy)
+          PY
+          mkdir -p android/gradle/wrapper
+          curl -fL -o android/gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.3.0/gradle/wrapper/gradle-wrapper.jar
+          # B-18, 22 nov. 2026 : vérifie le jar du wrapper contre l'empreinte
+          # officielle Gradle 8.3.0, https://gradle.org/release-checksums/.
+          # Le build s'arrête si le jar téléchargé ne correspond pas.
+          echo "0336f591bc0ec9aa0c9988929b93ecc916b3c1d52aed202c7381db144aa0ef15  android/gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
+          chmod +x android/gradlew
+          ls -lh assets/logo.png android/gradle/wrapper/gradle-wrapper.jar
+          # Monogramme CP, carte 104, 8 nov. 2026 : déclaré dans pubspec.yaml
+          # sous assets/, présent dans le dépôt en texte (deux parties base64),
+          # jamais déposé en PNG à la racine assets/. On le restaure ici.
+          if [ -f assets/cp_monogram.png.b64.partaa ] && [ -f assets/cp_monogram.png.b64.partbb ]; then
+            cat assets/cp_monogram.png.b64.partaa assets/cp_monogram.png.b64.partbb | base64 -d > assets/cp_monogram.png
+          fi
+          # Nouveau logo bleu et rouge de l'en-tête, 19 nov. 2026, envoyé
+          # par Axel : même modèle que le monogramme, deux parties base64
+          # texte sous assets/, jamais déposé en JPEG. On le restaure ici.
+          if [ -f assets/logo_entete.jpg.b64.partaa ] && [ -f assets/logo_entete.jpg.b64.partab ]; then
+            cat assets/logo_entete.jpg.b64.partaa assets/logo_entete.jpg.b64.partab | base64 -d > assets/logo_entete.jpg
+          fi
+          # Lexiques Strong et Littré, carte 104, 8 nov. 2026 : déclarés
+          # dans pubspec.yaml sous assets/, présents dans le dépôt sous
+          # website/assets/assets/, jamais déposés à la racine assets/.
+          # Sans eux la construction échoue, « No file or variants found
+          # for asset: assets/strong_hebrew.json », runs 814 à 818.
+          # On les copie ici avant la construction, sans doublon dans le dépôt.
+          mkdir -p assets/littre
+          cp website/assets/assets/strong_hebrew.json website/assets/assets/strong_greek.json assets/
+          cp website/assets/assets/littre/*.json assets/littre/
+          ls assets/strong_hebrew.json assets/strong_greek.json assets/littre | head -35
+      - name: Générer la Bible complète
+        run: python3 tools/build_bible.py
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter test
+      - run: flutter build apk --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+
+  api:
+    name: API (suite Node complète)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: connexion_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d connexion_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/connexion_test
+      # En CI, l'absence de base fait échouer les gardes des tests
+      # d'intégration au lieu de les passer silencieusement.
+      REQUIRE_TEST_DB: "1"
+    defaults:
+      run:
+        working-directory: server-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: server-production/package-lock.json
+      - run: npm ci
+      - name: "Garde en tête de job : base de test présente"
+        run: test -n "$TEST_DATABASE_URL" || exit 1
+      - name: "Garde négative : sans base, la suite doit échouer"
+        run: |
+          if env -u TEST_DATABASE_URL REQUIRE_TEST_DB=1 npm test; then
+            echo "La suite aurait dû échouer sans TEST_DATABASE_URL." >&2
+            exit 1
+          fi
+      - name: Suite complète et garde zéro test
+        run: |
+          npm test -- --test-reporter=tap > /tmp/resultats-tests.tap 2>&1 || { cat /tmp/resultats-tests.tap; exit 1; }
+          NOMBRE=$(grep -c '^ok ' /tmp/resultats-tests.tap || true)
+          echo "Tests réussis : $NOMBRE"
+          test "$NOMBRE" -gt 0
+
+  autorisations:
+    name: Autorisations et sécurité
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: connexion_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d connexion_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/connexion_test
+      REQUIRE_TEST_DB: "1"
+    defaults:
+      run:
+        working-directory: server-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: server-production/package-lock.json
+      - run: npm ci
+      - name: "Garde en tête de job : base de test présente"
+        run: test -n "$TEST_DATABASE_URL" || exit 1
+      - name: Tests d'autorisations et de sécurité
+        run: >-
+          node --test
+          tests/auth.test.js
+          tests/competitions_routes_security.test.js
+          tests/securite_22nov.test.js
+          tests/securite_22nov_cf.test.js
+          tests/securite_22nov_limites.test.js
+          tests/securite_exposition.test.js
+          tests/security_dependency_jwt.test.js
+          tests/security_dependency_zod.test.js
