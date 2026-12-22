@@ -293,10 +293,10 @@ export async function verifierPaiementPrestataire(id, cfg, entree, appel = fetch
   if (!r.ok) return 'en_attente';
   const d = r.data?.data ?? {};
   const transId = d.transaction_id ?? d.cpm_trans_id;
-  if (transId && transId !== reference) return 'en_attente';
+  if (transId !== reference) return 'en_attente';
   const montant = d.amount ?? d.cpm_amount;
-  if (montant !== undefined && Number(montant) !== montantFcfa) return 'en_attente';
+  if (Number(montant) !== montantFcfa) return 'en_attente';
   const devise = d.currency ?? d.cpm_currency;
-  if (devise && devise !== 'XOF') return 'en_attente';
+  if (devise !== 'XOF') return 'en_attente';
   return statutCinetpay(d.status ?? d.cpm_status);
 }

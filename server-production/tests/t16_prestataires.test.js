@@ -350,6 +350,36 @@ test('T16, vérification CinetPay : accepté confirme, refusé refuse', async ()
   );
 });
 
+test('T16, vérification CinetPay : champ manquant ou montant faux reste en attente', async () => {
+  const appel = (data) => fauxAppel({
+    'POST https://api-checkout.cinetpay.com/v2/payment/check': {
+      statut: 200,
+      corps: { code: '00', data },
+    },
+  });
+  const entree = { reference: 'CARTE-1', montantFcfa: 1000 };
+  // ACCEPTED sans amount : pas de confirmation.
+  assert.equal(
+    await verifierPaiementPrestataire('cinetpay', CFG_CINETPAY, entree, appel({ status: 'ACCEPTED', currency: 'XOF', transaction_id: 'CARTE-1' })),
+    'en_attente',
+  );
+  // ACCEPTED sans currency : pas de confirmation.
+  assert.equal(
+    await verifierPaiementPrestataire('cinetpay', CFG_CINETPAY, entree, appel({ status: 'ACCEPTED', amount: 1000, transaction_id: 'CARTE-1' })),
+    'en_attente',
+  );
+  // ACCEPTED sans transaction_id : pas de confirmation.
+  assert.equal(
+    await verifierPaiementPrestataire('cinetpay', CFG_CINETPAY, entree, appel({ status: 'ACCEPTED', amount: 1000, currency: 'XOF' })),
+    'en_attente',
+  );
+  // ACCEPTED avec un montant faux : pas de confirmation.
+  assert.equal(
+    await verifierPaiementPrestataire('cinetpay', CFG_CINETPAY, entree, appel({ status: 'ACCEPTED', amount: 2000, currency: 'XOF', transaction_id: 'CARTE-1' })),
+    'en_attente',
+  );
+});
+
 // ── Routes ───────────────────────────────────────────────────
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const PORT = 3462;
