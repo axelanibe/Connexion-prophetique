@@ -200,9 +200,9 @@ void main() {
   group('Lot 5 : cours bibliques structurés', () {
     test('catalogue intègre, exemple signalé, commentaire prêt', () {
       expect(themesCoursBibliques.length, 3);
-      expect(toutesLeconsCours.length, 6);
+      expect(toutesLeconsCours.length, 7);
       final ids = toutesLeconsCours.map((l) => l.id).toSet();
-      expect(ids.length, 6);
+      expect(ids.length, 7);
       for (final lecon in toutesLeconsCours) {
         expect(lecon.exempleAValider, isTrue, reason: lecon.id);
         expect(lecon.commentaireValide, isNull, reason: lecon.id);
@@ -224,9 +224,9 @@ void main() {
       expect(progressionThemeCours(theme, {'decouvrir-1'}),
           (terminees: 1, total: 2));
       expect(progressionTotaleCours({'decouvrir-1', 'priere-1'}),
-          (terminees: 2, total: 6));
+          (terminees: 2, total: 7));
       // Un identifiant inconnu ne compte pas.
-      expect(progressionTotaleCours({'inconnue'}), (terminees: 0, total: 6));
+      expect(progressionTotaleCours({'inconnue'}), (terminees: 0, total: 7));
     });
 
     test('quiz : deux bonnes réponses valident', () {
@@ -248,7 +248,7 @@ void main() {
       expect(find.text('Cours bibliques'), findsOneWidget);
       expect(
           find.textContaining('Contenu d’exemple à valider'), findsOneWidget);
-      expect(find.text('1 / 6'), findsOneWidget);
+      expect(find.text('1 / 7'), findsOneWidget);
       expect(find.text('Leçon terminée'), findsOneWidget);
       // La deuxième leçon du premier thème est débloquée, la
       // deuxième des autres thèmes reste verrouillée.

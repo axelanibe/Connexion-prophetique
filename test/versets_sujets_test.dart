@@ -1,5 +1,5 @@
 // Tests Versets à mémoriser par sujet, modèle Bible Promise, 5 déc. 2026.
-// Données : 106 sujets, 322 versets, 9 sections, textes exacts Louis
+// Données : 106 sujets, 324 versets, 9 sections, textes exacts Louis
 // Segond 1910 et King James, vérifiés contre assets/bible.json.
 // Premières lettres retiré partout, comme Trois temps pour apprendre.
 // Le faux service reprend le contrat de la tranche T6.
@@ -172,10 +172,10 @@ Future<void> _defilerJusqua(WidgetTester tester, Finder cible,
 
 void main() {
   group('Données versets par sujet', () {
-    test('106 sujets, 322 versets, 9 sections, chaque sujet une seule fois',
+    test('106 sujets, 324 versets, 9 sections, chaque sujet une seule fois',
         () {
       expect(sujetsVersets.length, 106);
-      expect(tousVersetsMemoriser.length, 322);
+      expect(tousVersetsMemoriser.length, 324);
       expect(sectionsVersets.length, 9);
       expect(
           sectionsVersets.map((s) => s.sujets.length).toList(),
@@ -186,16 +186,17 @@ void main() {
       expect(dansSections.length, 106);
       expect(dansSections.toSet().length, 106);
       expect(dansSections.toSet(), sujetsVersets.toSet());
-      expect(tousVersetsMemoriser.toSet().length, 322);
+      expect(tousVersetsMemoriser.toSet().length, 324);
       expect(
-          tousVersetsMemoriser.map((v) => v.reference).toSet().length, 322);
+          tousVersetsMemoriser.map((v) => v.reference).toSet().length, 324);
     });
 
     test('chaque sujet a 3 versets, sauf Foi, Paix, Prière, Repentance',
         () {
       for (final sujet in sujetsVersets) {
-        final attendu =
-            ['Foi', 'Paix', 'Prière', 'Repentance'].contains(sujet.nomFr)
+        final attendu = sujet.nomFr == 'Prière'
+            ? 6
+            : ['Foi', 'Paix', 'Repentance'].contains(sujet.nomFr)
                 ? 4
                 : 3;
         expect(sujet.versets.length, attendu, reason: sujet.nomFr);
@@ -254,7 +255,7 @@ void main() {
       }
     });
 
-    test('chaque verset a un index global unique sur 322', () {
+    test('chaque verset a un index global unique sur 324', () {
       for (final sujet in sujetsVersets) {
         for (final verset in sujet.versets) {
           expect(tousVersetsMemoriser.indexOf(verset), greaterThanOrEqualTo(0),
@@ -287,7 +288,7 @@ void main() {
   });
 
   group('Page Bible, Versets à mémoriser', () {
-    testWidgets('verset du jour, progression sur 322 et masquage',
+    testWidgets('verset du jour, progression sur 324 et masquage',
         (tester) async {
       await _monter(tester);
       await tester.ensureVisible(find.text('Versets à mémoriser').first);
@@ -295,9 +296,9 @@ void main() {
       await tester.tap(find.text('Versets à mémoriser').first);
       await tester.pumpAndSettle();
       expect(find.textContaining('Verset du jour'), findsOneWidget);
-      expect(find.text('0 sur 322 versets sus'), findsOneWidget);
+      expect(find.text('0 sur 324 versets sus'), findsOneWidget);
       expect(
-          find.text('106 sujets · 322 versets, de Genèse à Apocalypse'),
+          find.text('106 sujets · 324 versets, de Genèse à Apocalypse'),
           findsOneWidget);
       expect(find.text('Masquer et réciter'), findsWidgets);
       await tester.tap(find.text('Masquer et réciter').first);
@@ -349,7 +350,7 @@ void main() {
       expect(find.text('Je le connais'), findsWidgets);
     });
 
-    testWidgets('Je le connais persiste en local sur 322',
+    testWidgets('Je le connais persiste en local sur 324',
         (tester) async {
       await _monter(tester);
       await tester.ensureVisible(find.text('Versets à mémoriser').first);
@@ -364,7 +365,7 @@ void main() {
       expect(find.text('Marquer à revoir'), findsWidgets);
       await tester.tap(find.byType(IconButton).first);
       await tester.pumpAndSettle();
-      expect(find.text('1 sur 322 versets sus'), findsOneWidget);
+      expect(find.text('1 sur 324 versets sus'), findsOneWidget);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getStringList('nouveau_bible_versets_sus'), isNotEmpty);
     });
@@ -399,7 +400,7 @@ void main() {
       await tester.tap(find.text('Verses to memorize').first);
       await tester.pumpAndSettle();
       expect(find.textContaining('Verse of the day'), findsOneWidget);
-      expect(find.text('0 of 322 verses known'), findsOneWidget);
+      expect(find.text('0 of 324 verses known'), findsOneWidget);
       await _defilerJusqua(tester, find.text('God, creation and the fall'));
       final ordre = ['Angels', 'Creation', 'Nature of God', 'The Fall'];
       var precedent = -1.0;
