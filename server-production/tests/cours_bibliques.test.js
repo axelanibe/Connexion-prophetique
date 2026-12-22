@@ -109,12 +109,13 @@ const reponse = () => ({
   },
 });
 
-test('catalogue : six leçons, ordre par thème', () => {
+test('catalogue : sept leçons, ordre par thème', () => {
   assert.deepEqual(LECONS_COURS_BIBLIQUES, [
     'decouvrir-1',
     'decouvrir-2',
     'priere-1',
     'priere-2',
+    'priere-3',
     'confiance-1',
     'confiance-2',
   ]);
