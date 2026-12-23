@@ -1189,20 +1189,17 @@ Widget live(Widget Function(BuildContext) build) =>
 Widget basic(String title, List<Widget> children) {
   return Builder(builder: (context) {
     final sombre = CouleursTheme.estSombre(context);
+    // Héros connexion inscription clair, 23 déc. 2026 :
+    // blanc doux vers bleu très pâle, logo complet
+    // transparent lisible sans plaque, même en sombre.
     return Scaffold(
-      backgroundColor:
-          sombre ? PaletteNouvelle.fondSombre : PaletteNouvelle.surface,
+      backgroundColor: PaletteNouvelle.surface,
       body: DecoratedBox(
-        decoration: BoxDecoration(
+        decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: sombre
-                ? const [
-                    PaletteNouvelle.bleuProfond,
-                    PaletteNouvelle.fondSombre
-                  ]
-                : const [PaletteNouvelle.bleuPale, PaletteNouvelle.surface],
+            colors: [PaletteNouvelle.surface, PaletteNouvelle.bleuPale],
           ),
         ),
         child: SafeArea(
@@ -1217,39 +1214,31 @@ Widget basic(String title, List<Widget> children) {
                     if (ModalRoute.of(context)?.canPop == true)
                       Align(
                         alignment: Alignment.centerLeft,
-                        child: RetourEcrit(
-                            onRetour: () => Navigator.of(context).maybePop()),
-                      ),
-                    Row(children: [
-                      Image.asset(
-                        'assets/cp_monogram.png',
-                        width: 54,
-                        height: 54,
-                        fit: BoxFit.contain,
-                        filterQuality: FilterQuality.high,
-                        semanticLabel: 'CONNEXION PROPHÉTIQUE',
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('CONNEXION PROPHÉTIQUE',
-                                maxLines: 2,
-                                style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 0.2,
-                                    color: CouleursTheme.encre(context))),
-                            Text(tr('Former pour mieux servir'),
-                                style: TextStyle(
-                                    fontSize: 13,
-                                    color: CouleursTheme.encreSecondaire(
-                                        context))),
-                          ],
+                        child: Theme(
+                          data: Theme.of(context)
+                              .copyWith(brightness: Brightness.light),
+                          child: RetourEcrit(
+                              onRetour: () =>
+                                  Navigator.of(context).maybePop()),
                         ),
                       ),
-                    ]),
+                    Center(
+                      child: Column(children: [
+                        Image.asset(
+                          'assets/logo.png',
+                          width: 340,
+                          fit: BoxFit.contain,
+                          filterQuality: FilterQuality.high,
+                          semanticLabel: 'CONNEXION PROPHÉTIQUE',
+                        ),
+                        const SizedBox(height: 6),
+                        Text(tr('Former pour mieux servir'),
+                            style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: PaletteNouvelle.bleuFonce)),
+                      ]),
+                    ),
                     const SizedBox(height: 18),
                     Container(
                       padding: const EdgeInsets.all(20),
