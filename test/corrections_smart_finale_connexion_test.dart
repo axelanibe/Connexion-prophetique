@@ -28,7 +28,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('CONNEXION PROPHÉTIQUE'), findsOneWidget);
+    expect(
+        find.byWidgetPredicate((w) =>
+            w is Image &&
+            w.image is AssetImage &&
+            (w.image as AssetImage).assetName == 'assets/logo.png'),
+        findsOneWidget);
     expect(find.text('Bonjour'), findsOneWidget);
     expect(find.text('Bon retour'), findsNothing);
     expect(find.text('Former pour mieux servir'), findsOneWidget);
