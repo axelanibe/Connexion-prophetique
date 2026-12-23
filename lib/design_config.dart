@@ -36,14 +36,15 @@ const Map<String, int> designNavIndex = {
   'plus': 5,
 };
 
-// Refonte smart du 17 déc. 2026. Les clés serveur anciennes
-// gardent leurs noms pour compatibilité. Leurs valeurs
-// générales sont encre, bleu, bleu foncé et surface.
+// Refonte bleu doux blanc validée Axel, 22 déc. 2026. Les
+// clés serveur anciennes gardent leurs noms pour
+// compatibilité. Leurs valeurs générales sont encre, bleu,
+// bleu foncé et surface de la nouvelle palette.
 const Map<String, dynamic> designConfigDefaults = {
-  'bleuNuit': '#14233C',
-  'or': '#0B5ED7',
-  'orFonce': '#084FAE',
-  'fond': '#F2F7FF',
+  'bleuNuit': '#17324D',
+  'or': '#2673C4',
+  'orFonce': '#1E5FA6',
+  'fond': '#F7FAFF',
   'titreVieSpirituelle': 'Ma vie spirituelle',
   'titreExplorer': 'Explorer',
   'titreDecouvrir': 'Découvrir',
@@ -90,9 +91,12 @@ String _hex(Color c) {
   return '#${part(c.r)}${part(c.g)}${part(c.b)}'.toUpperCase();
 }
 
-/// Migration refonte smart. Une ancienne valeur générale
-/// encore servie ou gardée en local est lue dans la palette
-/// validée. Toute autre couleur serveur reste respectée.
+/// Migration refonte du 22 déc. 2026. Une ancienne valeur
+/// générale encore servie ou gardée en local est lue dans
+/// la palette bleu doux blanc. Les anciennes valeurs ne
+/// subsistent que comme clés source de migration, jamais
+/// comme couleur appliquée. Toute autre couleur serveur
+/// reste respectée.
 Color _couleurDepuisJson(Object? v, Color repli, Map<String, Color> migration) {
   if (v is String) {
     final migree = migration[v.toUpperCase()];
@@ -105,10 +109,11 @@ Color _fondDepuisJson(Object? v, Color repli) => _couleurDepuisJson(
       v,
       repli,
       const {
-        '#FFFFFF': Color(0xFFF2F7FF),
-        '#F5F6FA': Color(0xFFF2F7FF),
-        '#F4F6F9': Color(0xFFF2F7FF),
-        '#F0F2F5': Color(0xFFF2F7FF),
+        '#FFFFFF': Color(0xFFF7FAFF),
+        '#F5F6FA': Color(0xFFF7FAFF),
+        '#F4F6F9': Color(0xFFF7FAFF),
+        '#F0F2F5': Color(0xFFF7FAFF),
+        '#F2F7FF': Color(0xFFF7FAFF),
       },
     );
 
@@ -127,10 +132,10 @@ class DesignConfig {
   });
 
   factory DesignConfig.defaults() => DesignConfig(
-        bleuNuit: const Color(0xFF14233C),
-        or: const Color(0xFF0B5ED7),
-        orFonce: const Color(0xFF084FAE),
-        fond: const Color(0xFFF2F7FF),
+        bleuNuit: const Color(0xFF17324D),
+        or: const Color(0xFF2673C4),
+        orFonce: const Color(0xFF1E5FA6),
+        fond: const Color(0xFFF7FAFF),
         titreVieSpirituelle: 'Ma vie spirituelle',
         titreExplorer: 'Explorer',
         titreDecouvrir: 'Découvrir',
@@ -147,20 +152,29 @@ class DesignConfig {
         json['bleuNuit'],
         defauts.bleuNuit,
         const {
-          '#0B152B': Color(0xFF14233C),
-          '#0B1F3A': Color(0xFF14233C),
-          '#050505': Color(0xFF14233C),
+          '#0B152B': Color(0xFF17324D),
+          '#0B1F3A': Color(0xFF17324D),
+          '#050505': Color(0xFF17324D),
+          '#14233C': Color(0xFF17324D),
         },
       ),
       or: _couleurDepuisJson(
         json['or'],
         defauts.or,
-        const {'#D4A72C': Color(0xFF0B5ED7), '#1877F2': Color(0xFF0B5ED7)},
+        const {
+          '#D4A72C': Color(0xFF2673C4),
+          '#1877F2': Color(0xFF2673C4),
+          '#0B5ED7': Color(0xFF2673C4),
+        },
       ),
       orFonce: _couleurDepuisJson(
         json['orFonce'],
         defauts.orFonce,
-        const {'#8A6A12': Color(0xFF084FAE), '#1463CC': Color(0xFF084FAE)},
+        const {
+          '#8A6A12': Color(0xFF1E5FA6),
+          '#1463CC': Color(0xFF1E5FA6),
+          '#084FAE': Color(0xFF1E5FA6),
+        },
       ),
       fond: _fondDepuisJson(json['fond'], defauts.fond),
       titreVieSpirituelle: _titreValide(json['titreVieSpirituelle'])

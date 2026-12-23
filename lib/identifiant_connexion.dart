@@ -221,7 +221,8 @@ String _sansAccents(String v) {
   return out;
 }
 
-/// Feuille de choix d'un indicatif, 22 nov. 2026 : la liste des
+/// Feuille de choix d'un indicatif, 22 nov. 2026, couleurs
+/// palette bleu doux blanc du 22 déc. 2026 : la liste des
 /// 60 indicatifs ne se défile plus, elle se recherche, comme la
 /// fonction à l'inscription (_pickFonction) et comme la capture
 /// e-justice.ci, champ en haut et liste filtrée en dessous.
@@ -233,7 +234,7 @@ Future<int?> choisirIndicatif(
     context: context,
     isScrollControlled: true,
     backgroundColor: Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFF0D2A52)
+        ? const Color(0xFF173A5E)
         : Colors.white,
     shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
@@ -250,7 +251,7 @@ Future<int?> choisirIndicatif(
                     fontWeight: FontWeight.w800,
                     color: Theme.of(ctx).brightness == Brightness.dark
                         ? Colors.white
-                        : const Color(0xFF1463CC))),
+                        : const Color(0xFF1E5FA6))),
             const SizedBox(height: 8),
             TextField(
               decoration: InputDecoration(
@@ -258,7 +259,7 @@ Future<int?> choisirIndicatif(
                 hintText: tr('Rechercher un pays ou un indicatif'),
                 filled: true,
                 fillColor: Theme.of(ctx).brightness == Brightness.dark
-                    ? const Color(0xFF071633)
+                    ? const Color(0xFF102A44)
                     : Colors.white,
                 border:
                     OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
@@ -279,11 +280,11 @@ Future<int?> choisirIndicatif(
                                   color: Theme.of(ctx).brightness ==
                                           Brightness.dark
                                       ? Colors.white
-                                      : const Color(0xFF1463CC),
+                                      : const Color(0xFF1E5FA6),
                                   letterSpacing: 0.2)),
                           trailing: i == actuel
                               ? const Icon(Icons.check,
-                                  color: Color(0xFF1877F2))
+                                  color: Color(0xFF2673C4))
                               : null,
                           onTap: () => Navigator.pop(ctx, i),
                         ),
@@ -421,7 +422,7 @@ class _ChampIdentifiantConnexionState extends State<ChampIdentifiantConnexion> {
                           Container(
                               width: 1,
                               height: 24,
-                              color: const Color(0xFFCCD0D5)),
+                              color: const Color(0xFFB9CFEA)),
                         ]),
                       ),
                     ),

@@ -1388,6 +1388,11 @@ const Map<String, String> _en = {
   'E-mail ou téléphone, un seul suffit. Indicatif +225 par défaut, +1 en choix.':
       'E-mail or phone, one is enough. Dial code +225 by default, +1 available.',
   '8 caractères minimum.': '8 characters minimum.',
+  // Force du mot de passe, refonte connexion du 22 déc. 2026.
+  // Libellés complets : « Moyen » seul vaut déjà « Method ».
+  'Mot de passe faible': 'Weak password',
+  'Mot de passe moyen': 'Medium password',
+  'Mot de passe fort': 'Strong password',
   'Choisissez au moins 8 caractères.': 'Choose at least 8 characters.',
   'Entrez votre mot de passe.': 'Enter your password.',
   'Afficher le mot de passe': 'Show password',

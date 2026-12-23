@@ -117,10 +117,9 @@ class ConnexionGoogle {
 }
 
 /// Bouton « Continuer avec Google », premier bouton de
-/// l'écran Bienvenue, maquette du 12 déc. 2026. Clair :
-/// blanc pur, bordure et texte bleu nuit, G or foncé.
-/// Sombre : surface bleu nuit, texte blanc, G or. L'or
-/// reste sous les 10 pour cent, règle 60-30-10.
+/// l'écran Bienvenue. Palette bleu doux blanc du
+/// 22 déc. 2026 : blanc pur, encre, bordure forte, G bleu
+/// foncé sur pastille bleu pâle.
 class BoutonConnexionGoogle extends StatelessWidget {
   const BoutonConnexionGoogle(
       {super.key, required this.enCours, this.onPressed});
@@ -129,7 +128,7 @@ class BoutonConnexionGoogle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final encre = const Color(0xFF050505);
+    final encre = const Color(0xFF17324D);
     return SizedBox(
       height: 56,
       width: double.infinity,
@@ -138,7 +137,7 @@ class BoutonConnexionGoogle extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           backgroundColor: Colors.white,
           foregroundColor: encre,
-          side: const BorderSide(color: Color(0xFFCCD0D5), width: 1.2),
+          side: const BorderSide(color: Color(0xFFB9CFEA), width: 1.2),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         ),
@@ -151,13 +150,13 @@ class BoutonConnexionGoogle extends StatelessWidget {
               height: 28,
               decoration: const BoxDecoration(
                 shape: BoxShape.circle,
-                color: Color(0xFFE7F3FF),
+                color: Color(0xFFEAF3FE),
               ),
               alignment: Alignment.center,
               child: const Text(
                 'G',
                 style: TextStyle(
-                  color: Color(0xFF1463CC),
+                  color: Color(0xFF1E5FA6),
                   fontSize: 17,
                   fontWeight: FontWeight.w800,
                 ),
