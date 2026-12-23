@@ -170,10 +170,10 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
     DestinationNouvelle.bible: LucideIcons.bookOpen,
     DestinationNouvelle.camps: null,
     DestinationNouvelle.connexion: LucideIcons.users,
-    DestinationNouvelle.plus: Icons.grid_view_rounded,
-    DestinationNouvelle.espaceStructure: Icons.dashboard_rounded,
+    DestinationNouvelle.plus: LucideIcons.layoutGrid,
+    DestinationNouvelle.espaceStructure: LucideIcons.layoutDashboard,
     DestinationNouvelle.structure: LucideIcons.users,
-    DestinationNouvelle.scanAccueil: Icons.qr_code_scanner_rounded,
+    DestinationNouvelle.scanAccueil: LucideIcons.scanLine,
   };
 
   String _libelleOnglet(DestinationNouvelle destination) {
@@ -606,21 +606,13 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
               child: GestureDetector(
                 onTap: allerAccueil,
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    padding: const EdgeInsets.all(2),
-                    decoration: BoxDecoration(
-                      color: PaletteNouvelle.blanc,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: PaletteNouvelle.bordure),
-                    ),
-                    child: Image.asset(
-                      'assets/cp_monogram.png',
-                      fit: BoxFit.contain,
-                      filterQuality: FilterQuality.high,
-                      semanticLabel: 'CONNEXION PROPHÉTIQUE',
-                    ),
+                  Image.asset(
+                    'assets/cp_monogram.png',
+                    width: 40,
+                    height: 40,
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.high,
+                    semanticLabel: 'CONNEXION PROPHÉTIQUE',
                   ),
                   const SizedBox(width: 9),
                   Flexible(
@@ -651,16 +643,11 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
             padding: const EdgeInsets.all(6),
             constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
             style: IconButton.styleFrom(
-              backgroundColor: sombre
-                  ? PaletteNouvelle.carteSombre
-                  : PaletteNouvelle.bleuPale,
+              backgroundColor: PaletteNouvelle.rouge,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            icon: Icon(Icons.auto_awesome_rounded,
-                color: sombre
-                    ? PaletteNouvelle.bleuDouxSombre
-                    : PaletteNouvelle.bleuFonce,
-                size: 21),
+            icon: const Icon(LucideIcons.sparkles,
+                color: PaletteNouvelle.blanc, size: 21),
             onPressed: widget.onAssistant,
           ),
         if (widget.onAssistant != null) const SizedBox(width: 8),

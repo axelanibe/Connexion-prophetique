@@ -784,25 +784,12 @@ class _RectoCarte extends StatelessWidget {
                           children: [
                             Row(
                               children: [
-                                Container(
-                                  width: 34 * e,
-                                  height: 34 * e,
-                                  decoration: BoxDecoration(
-                                    color: PaletteNouvelle.blanc,
-                                    borderRadius: BorderRadius.circular(8 * e),
-                                    border: Border.all(
-                                      color: PaletteNouvelle.carteOr
-                                          .withValues(alpha: 0.55),
-                                    ),
-                                  ),
-                                  child: Padding(
-                                    padding: EdgeInsets.all(2 * e),
-                                    child: Image.asset(
-                                      'assets/cp_monogram.png',
-                                      fit: BoxFit.contain,
-                                      filterQuality: FilterQuality.high,
-                                    ),
-                                  ),
+                                Image.asset(
+                                  'assets/cp_monogram.png',
+                                  width: 38 * e,
+                                  height: 38 * e,
+                                  fit: BoxFit.contain,
+                                  filterQuality: FilterQuality.high,
                                 ),
                                 SizedBox(width: 10 * e),
                                 Expanded(
@@ -1210,25 +1197,12 @@ class _VersoCarte extends StatelessWidget {
                           children: [
                             Row(
                               children: [
-                                Container(
-                                  width: 28 * e,
-                                  height: 28 * e,
-                                  decoration: BoxDecoration(
-                                    color: PaletteNouvelle.blanc,
-                                    borderRadius: BorderRadius.circular(7 * e),
-                                    border: Border.all(
-                                      color: PaletteNouvelle.carteOr
-                                          .withValues(alpha: 0.55),
-                                    ),
-                                  ),
-                                  child: Padding(
-                                    padding: EdgeInsets.all(2 * e),
-                                    child: Image.asset(
-                                      'assets/cp_monogram.png',
-                                      fit: BoxFit.contain,
-                                      filterQuality: FilterQuality.high,
-                                    ),
-                                  ),
+                                Image.asset(
+                                  'assets/cp_monogram.png',
+                                  width: 32 * e,
+                                  height: 32 * e,
+                                  fit: BoxFit.contain,
+                                  filterQuality: FilterQuality.high,
                                 ),
                                 SizedBox(width: 8 * e),
                                 Expanded(

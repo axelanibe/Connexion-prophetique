@@ -653,15 +653,17 @@ class _PageAccueilState extends State<PageAccueil> {
       children: [
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 36),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
           decoration: const BoxDecoration(
-            // Léger filtre salutation, voile bleu Facebook
-            // pâle sur blanc, texte encre lisible.
+            // Léger filtre salutation adapté logo, voile or
+            // et rouge doux sur blanc, texte encre lisible.
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
                 PaletteNouvelle.blanc,
+                Color(0xFFFBF0DC),
+                Color(0xFFFCE9EC),
                 PaletteNouvelle.bleuPale,
               ],
             ),
@@ -735,7 +737,7 @@ class _PageAccueilState extends State<PageAccueil> {
                             width: largeur,
                             height: 40,
                             child: Material(
-                              color: PaletteNouvelle.blanc,
+                              color: PaletteNouvelle.rouge,
                               borderRadius: BorderRadius.circular(999),
                               child: InkWell(
                                 borderRadius: BorderRadius.circular(999),
@@ -748,7 +750,7 @@ class _PageAccueilState extends State<PageAccueil> {
                                     children: [
                                       Icon(action.$1,
                                           size: 17,
-                                          color: PaletteNouvelle.bleuFonce),
+                                          color: PaletteNouvelle.blanc),
                                       const SizedBox(width: 7),
                                       Flexible(
                                         child: Text(
@@ -756,7 +758,7 @@ class _PageAccueilState extends State<PageAccueil> {
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
-                                            color: PaletteNouvelle.bleuFonce,
+                                            color: PaletteNouvelle.blanc,
                                             fontWeight: FontWeight.w800,
                                             fontSize: 13,
                                           ),
@@ -780,18 +782,18 @@ class _PageAccueilState extends State<PageAccueil> {
           Positioned(
             left: 16,
             right: 16,
-            bottom: -20,
+            bottom: -18,
             child: Material(
               color: CouleursTheme.carte(context),
-              elevation: 6,
-              shadowColor: PaletteNouvelle.bleuProfond.withValues(alpha: 0.22),
+              elevation: 3,
+              shadowColor: PaletteNouvelle.bleuProfond.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(999),
               child: InkWell(
                 borderRadius: BorderRadius.circular(999),
                 onTap: widget.onSearch,
-                // Recherche hauteur normale, 48 px fixes.
+                // Recherche compacte, 44 px fixes.
                 child: SizedBox(
-                  height: 48,
+                  height: 44,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Row(children: [

@@ -177,22 +177,14 @@ Widget _fente() {
   );
 }
 
-/// Icône logo extrait, fond blanc, bordure fine.
+/// Colombe transparente, aucune plaque.
 Widget _monogrammeCp(double taille, double police) {
-  return Container(
+  return Image.asset(
+    'assets/cp_monogram.png',
     width: taille,
     height: taille,
-    padding: EdgeInsets.all(taille * 0.06),
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      color: PaletteNouvelle.blanc,
-      border: Border.all(color: PaletteNouvelle.bordure, width: 1),
-    ),
-    child: Image.asset(
-      'assets/cp_monogram.png',
-      fit: BoxFit.contain,
-      filterQuality: FilterQuality.high,
-    ),
+    fit: BoxFit.contain,
+    filterQuality: FilterQuality.high,
   );
 }
 

@@ -426,9 +426,9 @@ class PiluleVerre extends StatelessWidget {
                     boxShadow: [
                       BoxShadow(
                         color:
-                            PaletteNouvelle.bleuProfond.withValues(alpha: 0.16),
-                        blurRadius: 24,
-                        offset: const Offset(0, 10),
+                            PaletteNouvelle.bleuProfond.withValues(alpha: 0.08),
+                        blurRadius: 14,
+                        offset: const Offset(0, 4),
                       ),
                     ],
                   ),
