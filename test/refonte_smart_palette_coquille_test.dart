@@ -1,4 +1,5 @@
 // Refonte smart, tranche palette coquille, 17 déc. 2026.
+// Palette bleu doux blanc validée Axel, 22 déc. 2026.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -23,13 +24,25 @@ void main() {
   tearDown(() => reglageTheme.mode.value = ThemeMode.system);
 
   test('palette exacte, anciens fonds propres conservés', () {
-    expect(PaletteNouvelle.bleu, const Color(0xFF0B5ED7));
-    expect(PaletteNouvelle.bleuFonce, const Color(0xFF084FAE));
-    expect(PaletteNouvelle.encre, const Color(0xFF14233C));
-    expect(PaletteNouvelle.gris, const Color(0xFF52637C));
-    expect(PaletteNouvelle.surface, const Color(0xFFF2F7FF));
-    expect(PaletteNouvelle.bordure, const Color(0xFFDBE7F7));
+    expect(PaletteNouvelle.bleu, const Color(0xFF2673C4));
+    expect(PaletteNouvelle.bleuDoux, const Color(0xFF5B9BD5));
+    expect(PaletteNouvelle.bleuDouxSombre, const Color(0xFF9CC8F2));
+    expect(PaletteNouvelle.bleuFonce, const Color(0xFF1E5FA6));
+    expect(PaletteNouvelle.bleuProfond, const Color(0xFF2B6CB0));
+    expect(PaletteNouvelle.bleuNuitProfond, const Color(0xFF1B4F82));
+    expect(PaletteNouvelle.encre, const Color(0xFF17324D));
+    expect(PaletteNouvelle.gris, const Color(0xFF5C7186));
+    expect(PaletteNouvelle.surface, const Color(0xFFF7FAFF));
+    expect(PaletteNouvelle.bordure, const Color(0xFFD9E6F5));
+    expect(PaletteNouvelle.bordureForte, const Color(0xFFB9CFEA));
+    expect(PaletteNouvelle.bleuPale, const Color(0xFFEAF3FE));
     expect(PaletteNouvelle.blanc, Colors.white);
+    expect(PaletteNouvelle.fondSombre, const Color(0xFF102A44));
+    expect(PaletteNouvelle.carteSombre, const Color(0xFF173A5E));
+    expect(PaletteNouvelle.encreSombre, const Color(0xFFF2F7FD));
+    expect(PaletteNouvelle.douxSombre, const Color(0xFFC9DDF2));
+    expect(PaletteNouvelle.ligneSombre, const Color(0xFF2A537E));
+    expect(PaletteNouvelle.fondDouxSombre, const Color(0xFF1E4568));
     expect(PaletteNouvelle.carteBleuNuit, const Color(0xFF0B152B));
     expect(PaletteNouvelle.carteOr, const Color(0xFFD4A72C));
     expect(Cp.navy, PaletteNouvelle.encre);
@@ -82,7 +95,8 @@ void main() {
       expect(find.byKey(const ValueKey('piluleVerre')), findsOneWidget);
       expect(find.text('CONNEXION PROPHÉTIQUE'), findsOneWidget);
       expect(find.byIcon(LucideIcons.menu), findsNothing);
-      expect(find.text('Assistant'), findsOneWidget);
+      // Assistant discret en-tête, icône seule, infobulle gardée.
+      expect(find.byTooltip('Assistant'), findsOneWidget);
       for (final label in ['Accueil', 'Bible', 'Camps', 'Connexion', 'Plus']) {
         expect(
           find.descendant(

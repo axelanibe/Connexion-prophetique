@@ -100,10 +100,9 @@ void main() {
     await tester.pump();
     // Lettre tapée : mode e-mail, indicatif masqué.
     expect(find.widgetWithText(TextField, 'E-mail'), findsOneWidget);
-    expect(
-      tester.widgetList<Visibility>(find.byType(Visibility)).first.visible,
-      isFalse,
-    );
+    // Refonte 22 déc. 2026 : indicatif intégré au champ,
+    // retiré de l'arbre en mode e-mail, plus de Visibility.
+    expect(find.text('+225'), findsNothing);
     await tester.ensureVisible(
       find.widgetWithText(FilledButton, 'Créer mon compte'),
     );

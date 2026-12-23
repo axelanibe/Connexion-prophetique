@@ -1202,7 +1202,7 @@ Widget basic(String title, List<Widget> children) {
                     PaletteNouvelle.bleuProfond,
                     PaletteNouvelle.fondSombre
                   ]
-                : const [Color(0xFFDCEBFF), PaletteNouvelle.surface],
+                : const [PaletteNouvelle.bleuPale, PaletteNouvelle.surface],
           ),
         ),
         child: SafeArea(
@@ -3178,6 +3178,32 @@ String nomCompletMajuscules(String nom) {
   return nom.trim().replaceAll(RegExp(r'\s+'), ' ').toUpperCase();
 }
 
+/// Force du mot de passe à l'inscription, refonte du
+/// 22 déc. 2026 : repère visuel seulement, barre et libellé
+/// Faible, Moyen ou Fort. La règle qui bloque reste celle
+/// des 8 caractères minimum, inchangée. Fonction pure :
+/// moins de 8 caractères, ou une seule famille de
+/// caractères sous 12, faible ; 12 caractères et trois
+/// familles, ou quatre familles dès 8, fort ; sinon moyen.
+enum ForceMotDePasse { faible, moyen, fort }
+
+ForceMotDePasse forceMotDePasse(String motDePasse) {
+  if (motDePasse.length < 8) return ForceMotDePasse.faible;
+  var familles = 0;
+  if (RegExp(r'[a-zà-ÿ]').hasMatch(motDePasse)) familles++;
+  if (RegExp(r'[A-ZÀ-Ÿ]').hasMatch(motDePasse)) familles++;
+  if (RegExp(r'[0-9]').hasMatch(motDePasse)) familles++;
+  if (RegExp(r'[^A-Za-zÀ-ÿ0-9]').hasMatch(motDePasse)) familles++;
+  if (familles >= 4) return ForceMotDePasse.fort;
+  if (motDePasse.length >= 12 && familles >= 3) {
+    return ForceMotDePasse.fort;
+  }
+  if (motDePasse.length < 12 && familles <= 1) {
+    return ForceMotDePasse.faible;
+  }
+  return ForceMotDePasse.moyen;
+}
+
 // Profil : bleu foncé refonte smart sur surfaces générales.
 class _ProfilePageState extends State<ProfilePage> {
   @override
@@ -3194,6 +3220,11 @@ class _ProfilePageState extends State<ProfilePage> {
     // le mode (inscription ou connexion) ; les appels existants
     // sans paramètre ouvrent la connexion.
     _register = widget.initialRegister;
+    // Erreurs sous les champs et force du mot de passe,
+    // refonte du 22 déc. 2026 : la saisie efface l'erreur
+    // du champ touché et met la barre à jour en direct.
+    _identifiant.addListener(_surSaisieIdentifiant);
+    _password.addListener(_surSaisieMotDePasse);
     // Première phrase du jour, rotation ensuite.
     _indexPhrase = (_maintenant.day + _maintenant.month) %
         kPhrasesValorisantesConnexion.length;
@@ -3279,28 +3310,59 @@ class _ProfilePageState extends State<ProfilePage> {
   final _identifiant = TextEditingController();
   final _password = TextEditingController();
   String? _etab;
+  // Erreur globale, serveur ou Google, gardée en bas du
+  // formulaire. Les erreurs de saisie vivent sous leur
+  // champ, refonte du 22 déc. 2026, jamais en doublon.
   String? _error;
+  String? _erreurIdentifiant;
+  String? _erreurMotDePasse;
+
+  void _surSaisieIdentifiant() {
+    if (_erreurIdentifiant != null && mounted) {
+      setState(() => _erreurIdentifiant = null);
+    }
+  }
+
+  void _surSaisieMotDePasse() {
+    if (!mounted) return;
+    // Inscription : la barre de force suit chaque frappe.
+    // Connexion : seul l'effacement de l'erreur compte.
+    if (_register || _erreurMotDePasse != null) {
+      setState(() => _erreurMotDePasse = null);
+    }
+  }
 
   @override
   void dispose() {
     _minuteurPhrase?.cancel();
     _name.dispose();
     _focusIdentifiant.dispose();
+    _identifiant.removeListener(_surSaisieIdentifiant);
+    _password.removeListener(_surSaisieMotDePasse);
     _identifiant.dispose();
     _password.dispose();
     super.dispose();
   }
 
+  // Champ moderne bleu doux blanc, refonte du 22 déc. 2026 :
+  // fond doux sur la carte blanche, bordure fine, focus
+  // bleu, erreur rouge sous le champ concerné.
   InputDecoration _dec(String label) => InputDecoration(
         labelText: label,
         filled: true,
         fillColor: reglageTheme.sombreEffectif
-            ? PaletteNouvelle.carteSombre
-            : Colors.white,
+            ? PaletteNouvelle.fondDouxSombre
+            : PaletteNouvelle.surface,
         labelStyle: TextStyle(
             color: reglageTheme.sombreEffectif
                 ? PaletteNouvelle.encreSombre
                 : PaletteNouvelle.encre),
+        helperStyle: TextStyle(
+            color: reglageTheme.sombreEffectif
+                ? PaletteNouvelle.douxSombre
+                : PaletteNouvelle.gris),
+        errorStyle:
+            const TextStyle(color: Cp.danger, fontWeight: FontWeight.w600),
         border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(Cp.radiusTile),
             borderSide: BorderSide(
@@ -3317,6 +3379,12 @@ class _ProfilePageState extends State<ProfilePage> {
             borderRadius: BorderRadius.circular(Cp.radiusTile),
             borderSide:
                 const BorderSide(color: PaletteNouvelle.bleu, width: 1.5)),
+        errorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(Cp.radiusTile),
+            borderSide: const BorderSide(color: Cp.danger)),
+        focusedErrorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(Cp.radiusTile),
+            borderSide: const BorderSide(color: Cp.danger, width: 1.5)),
       );
 
   // Choix d'une fonction sans longue liste, 28 oct. 2026 : un
@@ -3404,14 +3472,20 @@ class _ProfilePageState extends State<ProfilePage> {
   Future<void> _seConnecterGoogle() async {
     final google = ConnexionGoogle();
     if (!google.configuree) {
-      setState(() => _error =
-          tr('À configurer : la connexion Google n’est pas encore activée.'));
+      setState(() {
+        _error =
+            tr('À configurer : la connexion Google n’est pas encore activée.');
+        _erreurIdentifiant = null;
+        _erreurMotDePasse = null;
+      });
       return;
     }
     setState(() {
       _googleEnCours = true;
       _error = null;
       _erreurGoogle = false;
+      _erreurIdentifiant = null;
+      _erreurMotDePasse = null;
     });
     CompteGoogle? compteChoisi;
     try {
@@ -3661,17 +3735,58 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  /// Erreur de saisie de l'identifiant, refonte du
+  /// 22 déc. 2026 : affichée sous le champ, jamais en
+  /// doublon avec l'erreur globale. Null quand la saisie
+  /// peut partir. Mêmes messages qu'avant, mêmes règles :
+  /// e-mail obligatoire à l'inscription, e-mail ou numéro
+  /// plausible en connexion.
+  String? _erreurIdentifiantSaisie() {
+    final saisie = _identifiant.text.trim();
+    if (_register) {
+      if (_modeIdentifiant == ModeIdentifiant.telephone) {
+        return tr(
+            'L’inscription demande un e-mail. Le code de vérification y est envoyé, un numéro seul ne suffit pas.');
+      }
+      if (saisie.isEmpty) return tr('Renseignez votre e-mail.');
+      if (!identifiantEmailValide(saisie)) {
+        return tr('Saisis un e-mail valide.');
+      }
+      return null;
+    }
+    switch (_modeIdentifiant) {
+      case ModeIdentifiant.email:
+        return identifiantEmailValide(saisie)
+            ? null
+            : tr('Vérifiez votre e-mail. Il semble incomplet.');
+      case ModeIdentifiant.telephone:
+        return identifiantTelephoneValide(saisie)
+            ? null
+            : tr('Vérifiez votre numéro. Il semble incomplet.');
+      case ModeIdentifiant.neutre:
+        return tr('Saisissez votre e-mail ou votre numéro.');
+    }
+  }
+
   Future<void> _submit() async {
     final password = _password.text;
-    // Maquette du 12 déc. 2026 : la règle des 8 caractères
-    // ne vaut qu'à la création. En connexion, on demande
-    // seulement le mot de passe du compte.
-    if (_register && password.length < 8) {
-      setState(() => _error = tr('Choisissez au moins 8 caractères.'));
-      return;
-    }
-    if (!_register && password.isEmpty) {
-      setState(() => _error = tr('Entrez votre mot de passe.'));
+    // Erreurs sous les champs, refonte du 22 déc. 2026 :
+    // identifiant invalide et mot de passe trop court se
+    // lisent sous le champ concerné, les deux ensemble si
+    // besoin, sans message global en doublon. La règle
+    // des 8 caractères ne vaut qu'à la création. En
+    // connexion, on demande seulement le mot de passe.
+    final erreurIdentifiant = _erreurIdentifiantSaisie();
+    final erreurMotDePasse = _register
+        ? (password.length < 8 ? tr('Choisissez au moins 8 caractères.') : null)
+        : (password.isEmpty ? tr('Entrez votre mot de passe.') : null);
+    if (erreurIdentifiant != null || erreurMotDePasse != null) {
+      setState(() {
+        _erreurIdentifiant = erreurIdentifiant;
+        _erreurMotDePasse = erreurMotDePasse;
+        _error = null;
+        _erreurGoogle = false;
+      });
       return;
     }
     _erreurGoogle = false;
@@ -3689,6 +3804,8 @@ class _ProfilePageState extends State<ProfilePage> {
     setState(() {
       _busy = true;
       _error = null;
+      _erreurIdentifiant = null;
+      _erreurMotDePasse = null;
     });
     try {
       Map<String, dynamic> moi;
@@ -3702,19 +3819,11 @@ class _ProfilePageState extends State<ProfilePage> {
         if (!nomCompletDeuxMots(name))
           throw ApiException(tr('Écris ton prénom et ton nom.'));
         // E-mail obligatoire, règle du 7 déc. 2026 gardée,
-        // lot C comptes : le champ unique en mode numéro
-        // explique la limite, rien n'est envoyé. Le code de
+        // lot C comptes : déjà vérifié sous le champ avant
+        // l'envoi, refonte du 22 déc. 2026. Le code de
         // vérification part à l'e-mail, un numéro seul ne
         // suffit pas, et un ancien compte avec ce numéro se
         // connecte puis ajoute son e-mail, sans doublon.
-        if (_modeIdentifiant == ModeIdentifiant.telephone) {
-          throw ApiException(tr(
-              'L’inscription demande un e-mail. Le code de vérification y est envoyé, un numéro seul ne suffit pas.'));
-        }
-        if (mail.isEmpty) throw ApiException(tr('Renseignez votre e-mail.'));
-        if (!identifiantEmailValide(mail)) {
-          throw ApiException(tr('Saisis un e-mail valide.'));
-        }
         // Lot C : Découvrir n'exige ni établissement ni
         // fonction. Devenir membre demande l'établissement,
         // Plateforme exceptée, carte 83. La fonction est
@@ -3763,22 +3872,16 @@ class _ProfilePageState extends State<ProfilePage> {
         // saisie dit ce qui part, e-mail tel quel, numéro
         // normalisé avec l'indicatif choisi, +225 d'abord.
         final saisie = _identifiant.text.trim();
+        // Saisie déjà vérifiée sous le champ avant l'envoi,
+        // refonte du 22 déc. 2026 : ici, seule la forme
+        // envoyée au serveur se décide.
         final String ident;
         switch (_modeIdentifiant) {
           case ModeIdentifiant.email:
-            if (!identifiantEmailValide(saisie)) {
-              throw ApiException(
-                  tr('Vérifiez votre e-mail. Il semble incomplet.'));
-            }
+          case ModeIdentifiant.neutre:
             ident = saisie;
           case ModeIdentifiant.telephone:
-            if (!identifiantTelephoneValide(saisie)) {
-              throw ApiException(
-                  tr('Vérifiez votre numéro. Il semble incomplet.'));
-            }
             ident = normalizePhone(saisie, _dialCode);
-          case ModeIdentifiant.neutre:
-            throw ApiException(tr('Saisissez votre e-mail ou votre numéro.'));
         }
         final logged =
             await api.login(ident, password, rememberMe: _rememberMe);
@@ -4019,7 +4122,11 @@ class _ProfilePageState extends State<ProfilePage> {
       codes: _codesIndicatif,
       indicatifIndex: _indicatifIndex,
       focusNode: _focusIdentifiant,
-      decoration: _dec,
+      // Erreur sous le champ, refonte du 22 déc. 2026 :
+      // la décoration du parent porte le message, le
+      // champ unique garde son indicatif intégré.
+      decoration: (label) =>
+          _dec(label).copyWith(errorText: _erreurIdentifiant),
       onIndicatifChanged: (index) => setState(() {
         _indicatifIndex = index;
         _dialCode = _codesIndicatif[index].$1;
@@ -4029,6 +4136,62 @@ class _ProfilePageState extends State<ProfilePage> {
           setState(() => _modeIdentifiant = mode);
         }
       },
+    );
+  }
+
+  /// Barre de force du mot de passe, inscription seulement,
+  /// refonte du 22 déc. 2026 : barre et libellé Faible,
+  /// Moyen ou Fort, mis à jour à chaque frappe, fondu doux
+  /// sauf mouvement réduit. Repère seulement, la règle
+  /// des 8 caractères minimum reste la seule qui bloque.
+  Widget _barreForceMotDePasse(BuildContext context) {
+    final force = forceMotDePasse(_password.text);
+    final (fraction, libelle, couleur) = switch (force) {
+      ForceMotDePasse.faible => (
+          1 / 3,
+          tr('Mot de passe faible'),
+          PaletteNouvelle.rougeBadge
+        ),
+      ForceMotDePasse.moyen => (
+          2 / 3,
+          tr('Mot de passe moyen'),
+          CouleursTheme.accentIcone(context)
+        ),
+      ForceMotDePasse.fort => (
+          1.0,
+          tr('Mot de passe fort'),
+          CouleursTheme.accentTexte(context)
+        ),
+    };
+    final reduit = MediaQuery.disableAnimationsOf(context);
+    return Semantics(
+      liveRegion: true,
+      label: libelle,
+      child: Row(
+        key: const ValueKey('forceMotDePasse'),
+        children: [
+          Expanded(
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: fraction),
+              duration:
+                  reduit ? Duration.zero : const Duration(milliseconds: 250),
+              builder: (context, valeur, _) => ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: LinearProgressIndicator(
+                  value: valeur,
+                  minHeight: 6,
+                  backgroundColor: CouleursTheme.pastille(context),
+                  color: couleur,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text(libelle,
+              style: TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w700, color: couleur)),
+        ],
+      ),
     );
   }
 
@@ -4091,7 +4254,9 @@ class _ProfilePageState extends State<ProfilePage> {
     // Maquette du 12 déc. 2026 : Bienvenue, pas Mon profil,
     // personne n'est connecté. Google premier bouton, puis
     // ou par e-mail, visiteur ou membre, confidentialité
-    // courte en bas. Bleu nuit, blanc pur et or, 60-30-10.
+    // courte en bas. Refonte du 22 déc. 2026 : bleu doux
+    // et blanc, carte blanche centrée, erreurs sous les
+    // champs, force du mot de passe à l'inscription.
     return basic(tr('Bienvenue'), [
       // Salutation selon l'heure locale, 18 déc. 2026,
       // jamais de Bon retour figé, aucun titre doublon
@@ -4136,9 +4301,19 @@ class _ProfilePageState extends State<ProfilePage> {
       ]),
       const SizedBox(height: Cp.s1),
       SegmentedButton<bool>(
+        // Segment moderne bleu doux blanc, refonte du
+        // 22 déc. 2026 : fond pastille, choix bleu plein,
+        // cible 48, libellés jamais coupés à 390 px.
         style: SegmentedButton.styleFrom(
           minimumSize: const Size(0, 48),
           tapTargetSize: MaterialTapTargetSize.padded,
+          backgroundColor: CouleursTheme.pastille(context),
+          foregroundColor: CouleursTheme.encreSecondaire(context),
+          selectedBackgroundColor: PaletteNouvelle.bleu,
+          selectedForegroundColor: PaletteNouvelle.blanc,
+          side: BorderSide(color: CouleursTheme.ligne(context)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         ),
         segments: [
           ButtonSegment(
@@ -4155,6 +4330,8 @@ class _ProfilePageState extends State<ProfilePage> {
           _register = sel.first;
           _error = null;
           _erreurGoogle = false;
+          _erreurIdentifiant = null;
+          _erreurMotDePasse = null;
         }),
       ),
       if (_register) ...[
@@ -4167,6 +4344,8 @@ class _ProfilePageState extends State<ProfilePage> {
           children: [
             ChoiceChip(
               materialTapTargetSize: MaterialTapTargetSize.padded,
+              selectedColor: CouleursTheme.pastille(context),
+              side: BorderSide(color: CouleursTheme.ligne(context)),
               label: Text(tr('Découvrir en visiteur')),
               selected: _parcours == 'decouvrir',
               onSelected: (_) => setState(() {
@@ -4176,6 +4355,8 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
             ChoiceChip(
               materialTapTargetSize: MaterialTapTargetSize.padded,
+              selectedColor: CouleursTheme.pastille(context),
+              side: BorderSide(color: CouleursTheme.ligne(context)),
               label: Text(tr('Devenir membre')),
               selected: _parcours == 'membre',
               onSelected: (_) => setState(() {
@@ -4204,7 +4385,10 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
         const SizedBox(height: Cp.s2),
         _champIdentifiant(),
-        if (_modeIdentifiant == ModeIdentifiant.telephone) ...[
+        // Aide masquée quand l'erreur sous le champ dit
+        // déjà la même chose, aucun doublon de message.
+        if (_modeIdentifiant == ModeIdentifiant.telephone &&
+            _erreurIdentifiant == null) ...[
           const SizedBox(height: Cp.s1),
           Text(
             tr('L’inscription demande un e-mail. Le code de vérification y est envoyé, un numéro seul ne suffit pas. Déjà un compte avec ce numéro ? Connectez-vous avec ce numéro, puis ajoutez votre e-mail dans les Paramètres.'),
@@ -4309,6 +4493,8 @@ class _ProfilePageState extends State<ProfilePage> {
         ],
         decoration: _dec(tr('Mot de passe')).copyWith(
           helperText: _register ? tr('8 caractères minimum.') : null,
+          // Erreur sous le champ, refonte du 22 déc. 2026.
+          errorText: _erreurMotDePasse,
           suffixIcon: IconButton(
             tooltip: _showPassword
                 ? tr('Masquer le mot de passe')
@@ -4320,6 +4506,12 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
         ),
       ),
+      // Force du mot de passe, inscription seulement, dès
+      // la première frappe, refonte du 22 déc. 2026.
+      if (_register && _password.text.isNotEmpty) ...[
+        const SizedBox(height: Cp.s1),
+        _barreForceMotDePasse(context),
+      ],
       // Case « Rester connecté », 29 oct. 2026, en connexion
       // seulement : cochée par défaut, comme aujourd'hui. Décochée,
       // la session n'est pas conservée sur l'appareil.
@@ -4644,11 +4836,15 @@ class _ProfilePageState extends State<ProfilePage> {
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
           ),
           onPressed: _busy ? null : _submit,
-          child: Text(
-            _busy
-                ? tr('En cours…')
-                : (_register ? tr('Créer mon compte') : tr('Continuer')),
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              _busy
+                  ? tr('En cours…')
+                  : (_register ? tr('Créer mon compte') : tr('Continuer')),
+              maxLines: 1,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
           ),
         ),
       ),

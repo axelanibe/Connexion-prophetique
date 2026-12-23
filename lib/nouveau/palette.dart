@@ -1,13 +1,12 @@
-// Refonte smart finale, 17 déc. 2026. Identité propre
+// Refonte validée Axel, 22 déc. 2026. Identité propre
 // CONNEXION PROPHÉTIQUE, maquette refonte-smart-maquette.
-// Bleu profond et bleu doux, blanc dominant, cartes
-// blanches, surface bleutée douce, bordures fines, encre
-// bleu nuit lisible. Aucun bleu de réseau social.
+// Bleu doux et blanc, nuit or rejetée. Cartes blanches,
+// surface bleutée douce, bordures fines, encre lisible.
 import 'package:flutter/material.dart';
 
 import 'smart.dart' show contrasteRenforce;
 
-/// Couleurs générales de la refonte smart finale.
+/// Couleurs générales, refonte bleu doux blanc du 22 déc. 2026.
 ///
 /// Les anciens noms bleuNuit, or et orFonce restent réservés
 /// aux fonds propres déjà codés ailleurs, carte membre et
@@ -17,26 +16,26 @@ import 'smart.dart' show contrasteRenforce;
 /// CouleursTheme.
 abstract final class PaletteNouvelle {
   /// Bleu principal, actions et repères actifs.
-  static const bleu = Color(0xFF1877F2);
+  static const bleu = Color(0xFF2673C4);
 
   /// Bleu doux, icônes et lumière des héros.
-  static const bleuDoux = Color(0xFF1877F2);
+  static const bleuDoux = Color(0xFF5B9BD5);
 
   /// Bleu doux clair, textes et icônes en sombre, contraste.
-  static const bleuDouxSombre = Color(0xFF7AB8FF);
+  static const bleuDouxSombre = Color(0xFF9CC8F2);
 
   /// Bleu foncé, textes bleus sur fond clair.
-  static const bleuFonce = Color(0xFF1463CC);
+  static const bleuFonce = Color(0xFF1E5FA6);
 
   /// Bleu profond, héros et cartes immersives.
-  static const bleuProfond = Color(0xFF0A2547);
-  static const bleuNuitProfond = Color(0xFF071633);
-  static const encre = Color(0xFF050505);
-  static const gris = Color(0xFF65676B);
-  static const surface = Color(0xFFF0F2F5);
-  static const bordure = Color(0xFFE4E6EB);
-  static const bordureForte = Color(0xFFCCD0D5);
-  static const bleuPale = Color(0xFFE7F3FF);
+  static const bleuProfond = Color(0xFF2B6CB0);
+  static const bleuNuitProfond = Color(0xFF1B4F82);
+  static const encre = Color(0xFF17324D);
+  static const gris = Color(0xFF5C7186);
+  static const surface = Color(0xFFF7FAFF);
+  static const bordure = Color(0xFFD9E6F5);
+  static const bordureForte = Color(0xFFB9CFEA);
+  static const bleuPale = Color(0xFFEAF3FE);
   static const blanc = Color(0xFFFFFFFF);
   static const papier = blanc;
 
@@ -56,22 +55,22 @@ abstract final class PaletteNouvelle {
   static const rougeBadge = Color(0xFFE41E3F);
 
   /// Mode sombre conservé, accent bleu doux lisible.
-  static const fondSombre = Color(0xFF071633);
-  static const carteSombre = Color(0xFF0D2A52);
-  static const encreSombre = Color(0xFFF0F2F5);
-  static const douxSombre = Color(0xFFCFE2FB);
-  static const ligneSombre = Color(0xFF1D4A7A);
-  static const fondDouxSombre = Color(0xFF123A6B);
+  static const fondSombre = Color(0xFF102A44);
+  static const carteSombre = Color(0xFF173A5E);
+  static const encreSombre = Color(0xFFF2F7FD);
+  static const douxSombre = Color(0xFFC9DDF2);
+  static const ligneSombre = Color(0xFF2A537E);
+  static const fondDouxSombre = Color(0xFF1E4568);
 
   /// Acier des heures couvertes de l'anneau de prière.
   static const acierCouvert = Color(0xFF7D93B5);
 
   /// Fond de l'anneau de prière en sombre.
-  static const anneauFondSombre = Color(0xFF0D2A52);
+  static const anneauFondSombre = Color(0xFF173A5E);
 }
 
 /// Couleurs générales qui suivent le thème ambiant.
-/// En clair, palette refonte smart finale exacte. En
+/// En clair, palette bleu doux blanc du 22 déc. 2026. En
 /// sombre, surfaces bleu profond et accent bleu doux.
 /// Contraste renforcé, accessibilité : textes secondaires
 /// et bordures passent en encre pleine, jamais de gris

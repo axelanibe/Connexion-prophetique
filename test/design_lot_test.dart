@@ -145,13 +145,14 @@ void main() {
 
   test('palette : défauts refonte smart, fonds propres gardés', () {
     final defauts = DesignConfig.defaults();
-    expect(defauts.encre, const Color(0xFF14233C));
-    expect(defauts.bleu, const Color(0xFF0B5ED7));
-    expect(defauts.bleuFonce, const Color(0xFF084FAE));
-    expect(defauts.surface, const Color(0xFFF2F7FF));
-    expect(PaletteNouvelle.bleu, const Color(0xFF0B5ED7));
-    expect(PaletteNouvelle.gris, const Color(0xFF52637C));
-    expect(PaletteNouvelle.bordure, const Color(0xFFDBE7F7));
+    // Palette bleu doux blanc du 22 déc. 2026.
+    expect(defauts.encre, const Color(0xFF17324D));
+    expect(defauts.bleu, const Color(0xFF2673C4));
+    expect(defauts.bleuFonce, const Color(0xFF1E5FA6));
+    expect(defauts.surface, const Color(0xFFF7FAFF));
+    expect(PaletteNouvelle.bleu, const Color(0xFF2673C4));
+    expect(PaletteNouvelle.gris, const Color(0xFF5C7186));
+    expect(PaletteNouvelle.bordure, const Color(0xFFD9E6F5));
     expect(PaletteNouvelle.papier, const Color(0xFFFFFFFF));
     // Carte membre et affiches, fonds propres inchangés.
     expect(PaletteNouvelle.carteBleuNuit, const Color(0xFF0B152B));
@@ -172,8 +173,18 @@ void main() {
     expect(migree.surface, PaletteNouvelle.surface);
     expect(DesignConfig.fromJson({'fond': '#F5F6FA'}).fond,
         PaletteNouvelle.surface);
-    expect(designConfigDefaults['fond'], '#F2F7FF');
-    expect(PaletteNouvelle.fondSombre, const Color(0xFF071633));
+    final intermediaire = DesignConfig.fromJson({
+      'bleuNuit': '#14233C',
+      'or': '#0B5ED7',
+      'orFonce': '#084FAE',
+      'fond': '#F2F7FF',
+    });
+    expect(intermediaire.encre, PaletteNouvelle.encre);
+    expect(intermediaire.bleu, PaletteNouvelle.bleu);
+    expect(intermediaire.bleuFonce, PaletteNouvelle.bleuFonce);
+    expect(intermediaire.surface, PaletteNouvelle.surface);
+    expect(designConfigDefaults['fond'], '#F7FAFF');
+    expect(PaletteNouvelle.fondSombre, const Color(0xFF102A44));
   });
 
   test('icônes exactes : les chemins de la maquette, au trait près', () {
@@ -227,8 +238,8 @@ void main() {
       return tester.widget<SvgPicture>(find.byType(SvgPicture)).colorFilter;
     }
 
-    const bleu = ColorFilter.mode(Color(0xFF0B5ED7), BlendMode.srcIn);
-    const bleuSombre = ColorFilter.mode(Color(0xFF7AB8FF), BlendMode.srcIn);
+    const bleu = ColorFilter.mode(Color(0xFF2673C4), BlendMode.srcIn);
+    const bleuSombre = ColorFilter.mode(Color(0xFF9CC8F2), BlendMode.srcIn);
     expect(
       await filtre(const IconeLoupeHorloge(taille: 18), Brightness.dark),
       bleuSombre,
@@ -294,7 +305,7 @@ void main() {
       }
       return tester.widgetList<Container>(find.byType(Container)).where((c) {
         final d = c.decoration;
-        return d is BoxDecoration && d.color == const Color(0xFF123A6B);
+        return d is BoxDecoration && d.color == const Color(0xFF1E4568);
       }).length;
     }
 
@@ -306,12 +317,11 @@ void main() {
       ),
       12,
     );
-    // 11 entrées, Librairie et Média Chrétien dans Plus.
+    // Plus désengorgé 18 déc. 2026, huit entrées.
     // Média porte son icône MC, sans pastille sombre.
-    // Scan accueil reste filtré pour un membre.
     expect(
       await nombrePastillesSombres(PagePlus(onNaviguer: (_) {})),
-      27,
+      7,
     );
   });
 
@@ -411,15 +421,17 @@ void main() {
   test('mode sombre : thème sombre complet, valeurs de la maquette', () {
     final sombre = buildThemeSombre();
     expect(sombre.brightness, Brightness.dark);
-    expect(sombre.scaffoldBackgroundColor, const Color(0xFF071633));
-    expect(sombre.cardTheme.color, const Color(0xFF0D2A52));
-    expect(sombre.colorScheme.onSurface, const Color(0xFFF2F7FF));
-    expect(sombre.colorScheme.secondary, const Color(0xFF2E8CFF));
+    // Palette bleu doux blanc du 22 déc. 2026, sombre aligné.
+    expect(sombre.scaffoldBackgroundColor, const Color(0xFF102A44));
+    expect(sombre.cardTheme.color, const Color(0xFF173A5E));
+    expect(sombre.colorScheme.onSurface, const Color(0xFFF2F7FD));
+    expect(sombre.colorScheme.secondary, const Color(0xFF5B9BD5));
   });
 
-  test('mode sombre : réglage persisté, système par défaut', () {
-    expect(ReglageTheme.depuisTexte(null), ThemeMode.system);
-    expect(ReglageTheme.depuisTexte('inconnu'), ThemeMode.system);
+  test('mode sombre : réglage persisté, clair par défaut', () {
+    // Premier lancement clair, décision 18 déc. 2026.
+    expect(ReglageTheme.depuisTexte(null), ThemeMode.light);
+    expect(ReglageTheme.depuisTexte('inconnu'), ThemeMode.light);
     expect(ReglageTheme.depuisTexte('sombre'), ThemeMode.dark);
     expect(ReglageTheme.depuisTexte('clair'), ThemeMode.light);
     expect(ReglageTheme.versTexte(ThemeMode.dark), 'sombre');
