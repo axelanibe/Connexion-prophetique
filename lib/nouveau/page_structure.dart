@@ -110,6 +110,7 @@ class _PageStructureState extends State<PageStructure> {
   // visibles, 0 Le Bureau, 1 Établissements, 2 Liaison.
   var _onglet = 0;
   final _recherche = TextEditingController();
+  final _defilement = ScrollController();
   var _resultats = <EnfantLie>[];
   var _rechercheEnCours = false;
 
@@ -122,6 +123,7 @@ class _PageStructureState extends State<PageStructure> {
   @override
   void dispose() {
     _recherche.dispose();
+    _defilement.dispose();
     super.dispose();
   }
 
@@ -136,6 +138,31 @@ class _PageStructureState extends State<PageStructure> {
       }
     }
     if (mounted) setState(() => _charge = true);
+  }
+
+  /// Onglet actif retouché, zone rafraîchie au départ,
+  /// défilement revenu en haut, effet visible.
+  Future<void> _retoucherOnglet(int i) async {
+    if (i != _onglet) {
+      setState(() => _onglet = i);
+      return;
+    }
+    if (_defilement.hasClients) {
+      await _defilement.animateTo(
+        0,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    }
+    await _charger();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(tr('Zone rafraîchie')),
+        duration: const Duration(milliseconds: 900),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   Future<void> _chercher() async {
@@ -354,7 +381,7 @@ class _PageStructureState extends State<PageStructure> {
                         'Liaison',
                       ][i],
                       actif: _onglet == i,
-                      onTap: () => setState(() => _onglet = i),
+                      onTap: () => _retoucherOnglet(i),
                     ),
                   ),
                 ),
@@ -362,74 +389,37 @@ class _PageStructureState extends State<PageStructure> {
           ),
         ),
         Expanded(
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(
-                16, 4, 16, 24 + MediaQuery.paddingOf(context).bottom),
-            children: [
-              if (_onglet == 0) ...[
-                _TitreSection(tr('Le Bureau')),
-                if (s.bureau.isEmpty)
-                  _Vide(tr('À confirmer.'))
-                else
-                  for (final m in s.bureau.take(3)) _TuileBureau(m),
-                TextButton.icon(
-                  onPressed: () => _ouvrirBureau(),
-                  style: TextButton.styleFrom(
-                    foregroundColor: CouleursTheme.orTexte(context),
-                  ),
-                  icon: const Icon(Icons.groups_outlined),
-                  label: Text(tr('Voir tout le Bureau')),
-                ),
-                const SizedBox(height: 8),
-                // Salve 28 nov. 2026 : les établissements
-                // s'affichent dans Le Bureau comme dans Nos
-                // établissements, un toucher ouvre le bureau de
-                // cet établissement.
-                if (serviceT18 != null &&
-                    serviceT18.etablissements.isNotEmpty) ...[
-                  _TitreSection(tr('Établissements')),
-                  for (final e in serviceT18.etablissements)
-                    Card(
-                      color: CouleursTheme.carte(context),
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        leading: Icon(
-                          Icons.school_outlined,
-                          color: CouleursTheme.encre(context),
-                        ),
-                        title: Text(e.nom),
-                        subtitle: Text(
-                          '${s.bureau.where((m) => m.etablissement == e.nom).length} ${tr(s.bureau.where((m) => m.etablissement == e.nom).length > 1 ? 'responsables' : 'responsable')}',
-                        ),
-                        trailing: Icon(
-                          Icons.chevron_right,
-                          color: CouleursTheme.doux(context),
-                        ),
-                        onTap: () => _ouvrirBureau(filtreInitial: e.id),
-                      ),
-                    ),
-                  const SizedBox(height: 8),
-                ],
-                // Correctif global, 27 nov. 2026 : la carte Espace
-                // structure est retirée de la page Structure, elle
-                // reste dans Plus. La carte Transparence financière
-                // de la maquette prend sa place, pour les admins.
-                if (s.accesAdmin &&
-                    serviceT18 != null &&
-                    serviceT18.comptabilite != null)
-                  _carteTransparence(serviceT18),
-              ],
-              if (_onglet == 1) ...[
-                if (serviceT18 != null) ...[
-                  _TitreSection(tr('Établissements')),
-                  if (serviceT18.etablissements.isEmpty)
-                    _Vide(tr('Aucun établissement pour le moment.'))
+          child: RefreshIndicator(
+            onRefresh: _charger,
+            child: ListView(
+              controller: _defilement,
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(
+                  16, 4, 16, 24 + MediaQuery.paddingOf(context).bottom),
+              children: [
+                if (_onglet == 0) ...[
+                  _TitreSection(tr('Le Bureau')),
+                  if (s.bureau.isEmpty)
+                    _Vide(tr('À confirmer.'))
                   else
-                    // Salve 28 nov. 2026 : les cartes sont
-                    // cliquables, plus de « Voir les
-                    // établissements », un toucher ouvre les
-                    // raccourcis de l'établissement.
-                    for (final e in serviceT18.etablissements.take(3))
+                    for (final m in s.bureau.take(3)) _TuileBureau(m),
+                  TextButton.icon(
+                    onPressed: () => _ouvrirBureau(),
+                    style: TextButton.styleFrom(
+                      foregroundColor: CouleursTheme.orTexte(context),
+                    ),
+                    icon: const Icon(Icons.groups_outlined),
+                    label: Text(tr('Voir tout le Bureau')),
+                  ),
+                  const SizedBox(height: 8),
+                  // Salve 28 nov. 2026 : les établissements
+                  // s'affichent dans Le Bureau comme dans Nos
+                  // établissements, un toucher ouvre le bureau de
+                  // cet établissement.
+                  if (serviceT18 != null &&
+                      serviceT18.etablissements.isNotEmpty) ...[
+                    _TitreSection(tr('Établissements')),
+                    for (final e in serviceT18.etablissements)
                       Card(
                         color: CouleursTheme.carte(context),
                         margin: const EdgeInsets.only(bottom: 8),
@@ -439,104 +429,146 @@ class _PageStructureState extends State<PageStructure> {
                             color: CouleursTheme.encre(context),
                           ),
                           title: Text(e.nom),
-                          subtitle: Text(e.compteurs),
+                          subtitle: Text(
+                            '${s.bureau.where((m) => m.etablissement == e.nom).length} ${tr(s.bureau.where((m) => m.etablissement == e.nom).length > 1 ? 'responsables' : 'responsable')}',
+                          ),
                           trailing: Icon(
                             Icons.chevron_right,
                             color: CouleursTheme.doux(context),
                           ),
-                          onTap: () => _ouvrirRaccourcisEtablissement(e),
+                          onTap: () => _ouvrirBureau(filtreInitial: e.id),
                         ),
                       ),
+                    const SizedBox(height: 8),
+                  ],
+                  // Correctif global, 27 nov. 2026 : la carte Espace
+                  // structure est retirée de la page Structure, elle
+                  // reste dans Plus. La carte Transparence financière
+                  // de la maquette prend sa place, pour les admins.
+                  if (s.accesAdmin &&
+                      serviceT18 != null &&
+                      serviceT18.comptabilite != null)
+                    _carteTransparence(serviceT18),
                 ],
-              ],
-              if (_onglet == 2) ...[
-                const _TitreSection('Liaison'),
-                Text(
-                  tr('Le parent lié au compte de son enfant suit ses résultats et ses autres informations.'),
-                  style: TextStyle(
-                    color: CouleursTheme.doux(context),
-                    fontSize: 14,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                // Salve 28 nov. 2026 : la barre de recherche est
-                // en haut de l'onglet, avant les listes.
-                TextField(
-                  controller: _recherche,
-                  decoration: InputDecoration(
-                    hintText: tr('Nom ou matricule de l’enfant…'),
-                    filled: true,
-                    fillColor: CouleursTheme.carte(context),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
-                    ),
-                    suffixIcon: IconButton(
-                      icon: const Icon(Icons.search),
-                      onPressed: _rechercheEnCours ? null : _chercher,
-                    ),
-                  ),
-                  onSubmitted: (_) => _chercher(),
-                ),
-                const SizedBox(height: 8),
-                if (_resultats.isEmpty && _recherche.text.trim().isNotEmpty)
-                  _Vide(tr('Aucun membre trouvé.'))
-                else
-                  for (final e in _resultats)
-                    Card(
-                      color: CouleursTheme.carte(context),
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        title: Text(e.nom),
-                        subtitle: Text(e.matricule),
-                        trailing: TextButton(
-                          onPressed: () => _demanderLien(e),
-                          style: TextButton.styleFrom(
-                            foregroundColor: CouleursTheme.orTexte(context),
+                if (_onglet == 1) ...[
+                  if (serviceT18 != null) ...[
+                    _TitreSection(tr('Établissements')),
+                    if (serviceT18.etablissements.isEmpty)
+                      _Vide(tr('Aucun établissement pour le moment.'))
+                    else
+                      // Salve 28 nov. 2026 : les cartes sont
+                      // cliquables, plus de « Voir les
+                      // établissements », un toucher ouvre les
+                      // raccourcis de l'établissement.
+                      for (final e in serviceT18.etablissements.take(3))
+                        Card(
+                          color: CouleursTheme.carte(context),
+                          margin: const EdgeInsets.only(bottom: 8),
+                          child: ListTile(
+                            leading: Icon(
+                              Icons.school_outlined,
+                              color: CouleursTheme.encre(context),
+                            ),
+                            title: Text(e.nom),
+                            subtitle: Text(e.compteurs),
+                            trailing: Icon(
+                              Icons.chevron_right,
+                              color: CouleursTheme.doux(context),
+                            ),
+                            onTap: () => _ouvrirRaccourcisEtablissement(e),
                           ),
-                          child: Text(tr('Demander le lien')),
                         ),
+                  ],
+                ],
+                if (_onglet == 2) ...[
+                  const _TitreSection('Liaison'),
+                  Text(
+                    tr('Le parent lié au compte de son enfant suit ses résultats et ses autres informations.'),
+                    style: TextStyle(
+                      color: CouleursTheme.doux(context),
+                      fontSize: 14,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  // Salve 28 nov. 2026 : la barre de recherche est
+                  // en haut de l'onglet, avant les listes.
+                  TextField(
+                    controller: _recherche,
+                    decoration: InputDecoration(
+                      hintText: tr('Nom ou matricule de l’enfant…'),
+                      filled: true,
+                      fillColor: CouleursTheme.carte(context),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                      suffixIcon: IconButton(
+                        icon: const Icon(Icons.search),
+                        onPressed: _rechercheEnCours ? null : _chercher,
                       ),
                     ),
-                const SizedBox(height: 12),
-                if (s.enfants.isEmpty && s.liens.isEmpty)
-                  _Vide(tr('Aucun enfant lié pour le moment.'))
-                else ...[
-                  for (final e in s.enfants)
-                    Card(
-                      color: CouleursTheme.carte(context),
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        leading: Icon(
-                          Icons.child_care_outlined,
-                          color: CouleursTheme.encre(context),
-                        ),
-                        title: Text(e.nom),
-                        subtitle: Text(e.matricule),
-                      ),
-                    ),
-                  for (final l in s.liens.where((e) => e.statut != 'valide'))
-                    Card(
-                      color: CouleursTheme.carte(context),
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        leading: Icon(
-                          Icons.hourglass_empty_outlined,
-                          color: CouleursTheme.encre(context),
-                        ),
-                        title: Text(l.nom),
-                        subtitle: Text(tr('En attente de validation')),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.close_outlined),
-                          onPressed: () => s.retirerLien(l.id).then((_) {
-                            if (mounted) setState(() {});
-                          }),
+                    onSubmitted: (_) => _chercher(),
+                  ),
+                  const SizedBox(height: 8),
+                  if (_resultats.isEmpty && _recherche.text.trim().isNotEmpty)
+                    _Vide(tr('Aucun membre trouvé.'))
+                  else
+                    for (final e in _resultats)
+                      Card(
+                        color: CouleursTheme.carte(context),
+                        margin: const EdgeInsets.only(bottom: 8),
+                        child: ListTile(
+                          title: Text(e.nom),
+                          subtitle: Text(e.matricule),
+                          trailing: TextButton(
+                            onPressed: () => _demanderLien(e),
+                            style: TextButton.styleFrom(
+                              foregroundColor: CouleursTheme.orTexte(context),
+                            ),
+                            child: Text(tr('Demander le lien')),
+                          ),
                         ),
                       ),
-                    ),
+                  const SizedBox(height: 12),
+                  if (s.enfants.isEmpty && s.liens.isEmpty)
+                    _Vide(tr('Aucun enfant lié pour le moment.'))
+                  else ...[
+                    for (final e in s.enfants)
+                      Card(
+                        color: CouleursTheme.carte(context),
+                        margin: const EdgeInsets.only(bottom: 8),
+                        child: ListTile(
+                          leading: Icon(
+                            Icons.child_care_outlined,
+                            color: CouleursTheme.encre(context),
+                          ),
+                          title: Text(e.nom),
+                          subtitle: Text(e.matricule),
+                        ),
+                      ),
+                    for (final l in s.liens.where((e) => e.statut != 'valide'))
+                      Card(
+                        color: CouleursTheme.carte(context),
+                        margin: const EdgeInsets.only(bottom: 8),
+                        child: ListTile(
+                          leading: Icon(
+                            Icons.hourglass_empty_outlined,
+                            color: CouleursTheme.encre(context),
+                          ),
+                          title: Text(l.nom),
+                          subtitle: Text(tr('En attente de validation')),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.close_outlined),
+                            onPressed: () => s.retirerLien(l.id).then((_) {
+                              if (mounted) setState(() {});
+                            }),
+                          ),
+                        ),
+                      ),
+                  ],
                 ],
               ],
-            ],
+            ),
           ),
         ),
       ],
@@ -1675,6 +1707,7 @@ class _PageGererMembresState extends State<PageGererMembres> {
   var _occupe = false;
   var _charge = false;
   final _recherche = TextEditingController();
+  final _defilement = ScrollController();
   var _filtre = '';
   String? _etablissementId;
   String? _fonction;
@@ -1791,6 +1824,7 @@ class _PageGererMembresState extends State<PageGererMembres> {
   @override
   void dispose() {
     _recherche.dispose();
+    _defilement.dispose();
     super.dispose();
   }
 

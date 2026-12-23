@@ -26,6 +26,8 @@ String tr(String frText) {
 }
 
 const Map<String, String> _en = {
+  'Zone rafraîchie': 'Area refreshed',
+  'Retour accueil membre': 'Back to member home',
   // Accueil désengorgé, 18 déc. 2026.
   'Bonjour': 'Good morning',
   'Bon après-midi': 'Good afternoon',

@@ -157,6 +157,9 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
   Timer? _minuteurBouton;
   Timer? _minuteurTheme;
   int _cleBible = 0;
+  // Navigation corrigée 23 déc. 2026, maquette validée Axel.
+  // Retouche icône active, zone rafraîchie au départ.
+  int _cleRafraichissement = 0;
 
   RoleCompte get _role => RoleCompte.depuis(widget.roleCompte);
   bool get _estAdmin => _role == RoleCompte.structure;
@@ -190,13 +193,34 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
     return tr(destination.titre);
   }
 
+  /// Logo touché, retour au départ de l'espace courant,
+  /// zone rafraîchie, effet visible.
   void allerAccueil() {
     setState(() {
       _onglet = 0;
       _destination = null;
+      _cleRafraichissement++;
       _montrerBouton();
     });
+    _signalerRafraichissement();
   }
+
+  void _signalerRafraichissement() {
+    if (!mounted) return;
+    final messager = ScaffoldMessenger.maybeOf(context);
+    messager?.hideCurrentSnackBar();
+    messager?.showSnackBar(
+      SnackBar(
+        content: Text(tr('Zone rafraîchie')),
+        duration: const Duration(milliseconds: 900),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  /// Sortie admin directe vers accueil membre, maquette
+  /// navigation validée Axel 23 déc. 2026.
+  void sortirAdmin() => basculerEspace(false);
 
   void allerOnglet(int index) {
     setState(() {
@@ -320,12 +344,17 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
   }
 
   void _choisirOnglet(int index) {
+    // Icône zone active retouchée, zone rafraîchie au
+    // départ, jamais bouton mort.
+    final retouche = index == _onglet && _destination == null;
     setState(() {
       _onglet = index;
       _destination = null;
       _montrerBouton();
       if (_onglets[index] == DestinationNouvelle.bible) _cleBible++;
+      if (retouche) _cleRafraichissement++;
     });
+    if (retouche) _signalerRafraichissement();
   }
 
   Widget _pagePlus() {
@@ -432,14 +461,22 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
     final destination = _destination;
     if (destination != null) return _pagePour(destination);
     final onglet = _onglets[_onglet.clamp(0, _onglets.length - 1)];
-    if (onglet == DestinationNouvelle.plus) return _pagePlus();
+    if (onglet == DestinationNouvelle.plus) {
+      return KeyedSubtree(
+        key: ValueKey('plus-$_cleRafraichissement'),
+        child: _pagePlus(),
+      );
+    }
     if (onglet == DestinationNouvelle.bible && widget.bible != null) {
       return KeyedSubtree(
-        key: ValueKey('bible$_cleBible'),
+        key: ValueKey('bible$_cleBible-$_cleRafraichissement'),
         child: widget.bible!,
       );
     }
-    return _pagePour(onglet);
+    return KeyedSubtree(
+      key: ValueKey('${onglet.name}-$_cleRafraichissement'),
+      child: _pagePour(onglet),
+    );
   }
 
   // Connexion garde l'en-tête global, comme les autres
@@ -459,11 +496,13 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
     final surPage = _destination != null;
     final pleinEcran = _pleinEcranConnexion || _pleinEcranParole;
     return PopScope(
-      canPop: _destination == null && _onglet == 0,
+      canPop: _destination == null && _onglet == 0 && !espaceAdmin,
       onPopInvokedWithResult: (aPop, _) {
         if (aPop) return;
         if (_destination != null) {
           setState(() => _destination = null);
+        } else if (espaceAdmin) {
+          sortirAdmin();
         } else if (_onglet != 0) {
           allerAccueil();
         }
@@ -580,26 +619,53 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
           color: sombre ? PaletteNouvelle.ligneSombre : PaletteNouvelle.bordure,
         ),
       ),
-      titleSpacing: (surPage || (espaceAdmin && _onglet != 0)) ? 0 : 12,
-      leadingWidth: (surPage || (espaceAdmin && _onglet != 0)) ? 84 : 0,
+      titleSpacing: (surPage || espaceAdmin) ? 0 : 12,
+      leadingWidth: (surPage || espaceAdmin) ? 84 : 0,
+      // Retour écrit visible toutes surfaces admin, sortie
+      // directe accueil membre. Détail admin, Retour vers
+      // zone plus Retour accueil membre côte à côte titre.
       leading: surPage
           ? RetourEcrit(
               onRetour: () => setState(() => _destination = null),
             )
-          : (espaceAdmin && _onglet != 0)
-              ? RetourEcrit(onRetour: allerAccueil)
+          : espaceAdmin
+              ? RetourEcrit(onRetour: sortirAdmin)
               : null,
       automaticallyImplyLeading: false,
       title: surPage
-          ? Text(
-              tr(_destination!.titre),
-              maxLines: 1,
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w900,
-                color: encre,
+          ? Row(children: [
+              Expanded(
+                child: Text(
+                  tr(_destination!.titre),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                    color: encre,
+                  ),
+                ),
               ),
-            )
+              if (espaceAdmin)
+                Flexible(
+                  flex: 2,
+                  child: TextButton(
+                    onPressed: sortirAdmin,
+                    style: TextButton.styleFrom(
+                      foregroundColor: PaletteNouvelle.rouge,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      minimumSize: const Size(0, 40),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      textStyle: const TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.w800),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(tr('Retour accueil membre'), maxLines: 1),
+                    ),
+                  ),
+                ),
+            ])
           : Semantics(
               button: true,
               label: 'CONNEXION PROPHÉTIQUE',
