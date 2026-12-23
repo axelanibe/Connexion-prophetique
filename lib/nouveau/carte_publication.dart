@@ -88,7 +88,7 @@ class _Initiales extends StatelessWidget {
       child: Text(
         initiales.isEmpty ? '?' : initiales,
         style: TextStyle(
-            color: PaletteNouvelle.or,
+            color: PaletteNouvelle.orLogo,
             fontSize: taille * 0.38,
             fontWeight: FontWeight.w800),
       ),
@@ -543,7 +543,7 @@ class _TuileVideo extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(LucideIcons.circlePlay, color: PaletteNouvelle.or, size: 48),
+            Icon(LucideIcons.circlePlay, color: PaletteNouvelle.orLogo, size: 48),
             SizedBox(height: 8),
             Text(tr('Vidéo'),
                 style: TextStyle(

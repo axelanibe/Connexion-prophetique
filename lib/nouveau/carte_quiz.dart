@@ -149,7 +149,7 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Icon(LucideIcons.circleHelp,
-                    color: PaletteNouvelle.or, size: 24),
+                    color: PaletteNouvelle.orLogo, size: 24),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -243,7 +243,7 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
                 Text(
                   tr('QUIZ DU MOMENT'),
                   style: TextStyle(
-                      color: PaletteNouvelle.or,
+                      color: PaletteNouvelle.orLogo,
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 3),
@@ -267,7 +267,7 @@ class _CarteQuizAccueilState extends State<CarteQuizAccueil> {
                       ? quiz.indexQuestion / quiz.nombreQuestions
                       : 0,
                   backgroundColor: Colors.white24,
-                  valueColor: AlwaysStoppedAnimation<Color>(PaletteNouvelle.or),
+                  valueColor: AlwaysStoppedAnimation<Color>(PaletteNouvelle.orLogo),
                   minHeight: 6,
                   borderRadius: BorderRadius.circular(3),
                 ),

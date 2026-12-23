@@ -160,9 +160,8 @@ class EtatErreur extends StatelessWidget {
           FilledButton.icon(
             onPressed: onReessayer,
             style: FilledButton.styleFrom(
-              backgroundColor:
-                  sombre ? PaletteNouvelle.or : PaletteNouvelle.bleuNuit,
-              foregroundColor: sombre ? PaletteNouvelle.bleuNuit : Colors.white,
+              backgroundColor: PaletteNouvelle.bleuFonce,
+              foregroundColor: Colors.white,
               minimumSize: const Size(48, 48),
               padding: const EdgeInsets.symmetric(horizontal: 20),
             ),
@@ -202,7 +201,7 @@ class BandeauHorsLigne extends StatelessWidget {
                 const Icon(
                   Icons.wifi_off_outlined,
                   size: 18,
-                  color: PaletteNouvelle.or,
+                  color: PaletteNouvelle.orLogo,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
