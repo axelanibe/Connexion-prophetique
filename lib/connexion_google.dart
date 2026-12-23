@@ -150,13 +150,13 @@ class BoutonConnexionGoogle extends StatelessWidget {
               height: 28,
               decoration: const BoxDecoration(
                 shape: BoxShape.circle,
-                color: Color(0xFFE7F3FF),
+                color: Color(0xFFEAF0FA),
               ),
               alignment: Alignment.center,
               child: const Text(
                 'G',
                 style: TextStyle(
-                  color: Color(0xFF1463CC),
+                  color: Color(0xFF081E42),
                   fontSize: 17,
                   fontWeight: FontWeight.w800,
                 ),

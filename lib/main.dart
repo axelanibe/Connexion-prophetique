@@ -1221,21 +1221,13 @@ Widget basic(String title, List<Widget> children) {
                             onRetour: () => Navigator.of(context).maybePop()),
                       ),
                     Row(children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(
-                          color: PaletteNouvelle.blanc,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: PaletteNouvelle.bordure),
-                        ),
-                        child: Image.asset(
-                          'assets/cp_monogram.png',
-                          fit: BoxFit.contain,
-                          filterQuality: FilterQuality.high,
-                          semanticLabel: 'CONNEXION PROPHÉTIQUE',
-                        ),
+                      Image.asset(
+                        'assets/cp_monogram.png',
+                        width: 54,
+                        height: 54,
+                        fit: BoxFit.contain,
+                        filterQuality: FilterQuality.high,
+                        semanticLabel: 'CONNEXION PROPHÉTIQUE',
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -1595,7 +1587,7 @@ class _SplashScreenState extends State<SplashScreen>
                   builder: (_, child) =>
                       Opacity(opacity: _lineOpacity.value, child: child),
                   child: Container(
-                      width: 64, height: 3, color: PaletteNouvelle.bleu),
+                      width: 64, height: 3, color: PaletteNouvelle.orLogo),
                 ),
                 const SizedBox(height: Cp.s2),
                 AnimatedBuilder(
@@ -2274,32 +2266,20 @@ class OuverturePage extends StatelessWidget {
             Positioned(
               top: -vagueHauteur * 0.54 - pastille / 2,
               right: 24,
-              child: Container(
+              child: WebAssetImage(
+                asset: 'assets/cp_monogram.png',
+                partUrls: kMonogramParts,
                 width: pastille,
                 height: pastille,
-                decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border:
-                        Border.all(color: PaletteNouvelle.bordure, width: 1),
-                    color: PaletteNouvelle.blanc),
-                padding: const EdgeInsets.all(4),
-                child: ClipOval(
-                  child: WebAssetImage(
-                    asset: 'assets/cp_monogram.png',
-                    partUrls: kMonogramParts,
-                    width: pastille - 8,
-                    height: pastille - 8,
-                    fit: BoxFit.contain,
-                    fallback: const Center(
-                        child: Text('CP',
-                            style: TextStyle(
-                                color: PaletteNouvelle.bleuFonce,
-                                fontSize: 26,
-                                fontWeight: FontWeight.w700,
-                                fontStyle: FontStyle.italic,
-                                fontFamily: 'serif'))),
-                  ),
-                ),
+                fit: BoxFit.contain,
+                fallback: const Center(
+                    child: Text('CP',
+                        style: TextStyle(
+                            color: PaletteNouvelle.bleuFonce,
+                            fontSize: 26,
+                            fontWeight: FontWeight.w700,
+                            fontStyle: FontStyle.italic,
+                            fontFamily: 'serif'))),
               ),
             ),
           ]),

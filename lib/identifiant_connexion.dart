@@ -251,7 +251,7 @@ Future<int?> choisirIndicatif(
                     fontWeight: FontWeight.w800,
                     color: Theme.of(ctx).brightness == Brightness.dark
                         ? Colors.white
-                        : const Color(0xFF1463CC))),
+                        : const Color(0xFF081E42))),
             const SizedBox(height: 8),
             TextField(
               decoration: InputDecoration(
@@ -280,11 +280,11 @@ Future<int?> choisirIndicatif(
                                   color: Theme.of(ctx).brightness ==
                                           Brightness.dark
                                       ? Colors.white
-                                      : const Color(0xFF1463CC),
+                                      : const Color(0xFF081E42),
                                   letterSpacing: 0.2)),
                           trailing: i == actuel
                               ? const Icon(Icons.check,
-                                  color: Color(0xFF1877F2))
+                                  color: Color(0xFF0B2A5E))
                               : null,
                           onTap: () => Navigator.pop(ctx, i),
                         ),
