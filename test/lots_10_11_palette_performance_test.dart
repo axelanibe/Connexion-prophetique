@@ -52,20 +52,21 @@ void main() {
   group('lot 10 palette 60-30-10', () {
     test('valeurs proposées gardées', () {
       expect(PaletteNouvelle.papier, const Color(0xFFFFFFFF));
-      expect(PaletteNouvelle.bleuNuit, const Color(0xFF14233C));
-      expect(PaletteNouvelle.or, const Color(0xFF0B5ED7));
-      expect(PaletteNouvelle.grisBleu, const Color(0xFFF2F7FF));
-      expect(PaletteNouvelle.encreSecondaire, const Color(0xFF52637C));
+      // Palette bleu doux blanc du 22 déc. 2026.
+      expect(PaletteNouvelle.bleuNuit, const Color(0xFF17324D));
+      expect(PaletteNouvelle.or, const Color(0xFF2673C4));
+      expect(PaletteNouvelle.grisBleu, const Color(0xFFF7FAFF));
+      expect(PaletteNouvelle.encreSecondaire, const Color(0xFF5C7186));
     });
 
     test('contrastes clair et sombre au-dessus de 4,5', () {
       expect(
         _contraste(PaletteNouvelle.encreSecondaire, PaletteNouvelle.papier),
-        greaterThan(6),
+        greaterThan(5),
       );
       expect(
         _contraste(PaletteNouvelle.encreSecondaire, PaletteNouvelle.grisBleu),
-        greaterThan(5),
+        greaterThan(4.5),
       );
       expect(
         _contraste(PaletteNouvelle.orFonce, PaletteNouvelle.grisBleu),
@@ -73,11 +74,11 @@ void main() {
       );
       expect(
         _contraste(Colors.white, PaletteNouvelle.bleu),
-        greaterThan(5),
+        greaterThan(4.5),
       );
       expect(
         _contraste(PaletteNouvelle.encreSombre, PaletteNouvelle.fondSombre),
-        greaterThan(16),
+        greaterThan(13),
       );
       expect(
         _contraste(PaletteNouvelle.bleuDouxSombre, PaletteNouvelle.fondSombre),
