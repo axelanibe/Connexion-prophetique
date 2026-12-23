@@ -655,14 +655,14 @@ class _PageAccueilState extends State<PageAccueil> {
           width: double.infinity,
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 36),
           decoration: const BoxDecoration(
+            // Léger filtre salutation, voile bleu Facebook
+            // pâle sur blanc, texte encre lisible.
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                PaletteNouvelle.bleuNuitProfond,
-                PaletteNouvelle.bleuProfond,
-                PaletteNouvelle.bleu,
-                PaletteNouvelle.bleuDoux,
+                PaletteNouvelle.blanc,
+                PaletteNouvelle.bleuPale,
               ],
             ),
             borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
@@ -678,7 +678,7 @@ class _PageAccueilState extends State<PageAccueil> {
                             widget.heure ?? DateTime.now().hour))
                         : '${tr(salutationAccueil(widget.heure ?? DateTime.now().hour))}, $_prenom',
                 style: const TextStyle(
-                  color: Colors.white,
+                  color: PaletteNouvelle.encre,
                   fontSize: 24,
                   height: 1.15,
                   fontWeight: FontWeight.w900,
@@ -707,7 +707,7 @@ class _PageAccueilState extends State<PageAccueil> {
                         tr(motsValorisantsAccueil[_motIndex]),
                         key: const ValueKey('motValorisant'),
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.92),
+                          color: PaletteNouvelle.bleuFonce,
                           fontSize: 14.5,
                           fontWeight: FontWeight.w700,
                         ),
@@ -735,7 +735,7 @@ class _PageAccueilState extends State<PageAccueil> {
                             width: largeur,
                             height: 40,
                             child: Material(
-                              color: Colors.white.withValues(alpha: 0.16),
+                              color: PaletteNouvelle.blanc,
                               borderRadius: BorderRadius.circular(999),
                               child: InkWell(
                                 borderRadius: BorderRadius.circular(999),
@@ -747,7 +747,8 @@ class _PageAccueilState extends State<PageAccueil> {
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
                                       Icon(action.$1,
-                                          size: 17, color: Colors.white),
+                                          size: 17,
+                                          color: PaletteNouvelle.bleuFonce),
                                       const SizedBox(width: 7),
                                       Flexible(
                                         child: Text(
@@ -755,7 +756,7 @@ class _PageAccueilState extends State<PageAccueil> {
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
-                                            color: Colors.white,
+                                            color: PaletteNouvelle.bleuFonce,
                                             fontWeight: FontWeight.w800,
                                             fontSize: 13,
                                           ),

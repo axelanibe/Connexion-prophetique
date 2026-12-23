@@ -177,25 +177,21 @@ Widget _fente() {
   );
 }
 
-/// Monogramme CP, rond bleu nuit à bordure or.
+/// Icône logo extrait, fond blanc, bordure fine.
 Widget _monogrammeCp(double taille, double police) {
   return Container(
     width: taille,
     height: taille,
+    padding: EdgeInsets.all(taille * 0.06),
     decoration: BoxDecoration(
       shape: BoxShape.circle,
-      color: PaletteNouvelle.carteBleuNuit,
-      border: Border.all(color: PaletteNouvelle.carteOr, width: 1.5),
+      color: PaletteNouvelle.blanc,
+      border: Border.all(color: PaletteNouvelle.bordure, width: 1),
     ),
-    alignment: Alignment.center,
-    child: Text(
-      'CP',
-      style: TextStyle(
-        color: PaletteNouvelle.carteOr,
-        fontSize: police,
-        fontWeight: FontWeight.w900,
-        letterSpacing: 0.5,
-      ),
+    child: Image.asset(
+      'assets/cp_monogram.png',
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.high,
     ),
   );
 }

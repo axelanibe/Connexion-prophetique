@@ -1224,20 +1224,18 @@ Widget basic(String title, List<Widget> children) {
                       Container(
                         width: 48,
                         height: 48,
-                        alignment: Alignment.center,
+                        padding: const EdgeInsets.all(3),
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(colors: [
-                            PaletteNouvelle.bleuProfond,
-                            PaletteNouvelle.bleu,
-                            PaletteNouvelle.bleuDoux,
-                          ]),
+                          color: PaletteNouvelle.blanc,
                           borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: PaletteNouvelle.bordure),
                         ),
-                        child: const Text('CP',
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w900)),
+                        child: Image.asset(
+                          'assets/cp_monogram.png',
+                          fit: BoxFit.contain,
+                          filterQuality: FilterQuality.high,
+                          semanticLabel: 'CONNEXION PROPHÉTIQUE',
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -1567,7 +1565,7 @@ class _SplashScreenState extends State<SplashScreen>
       onTap: _goHome,
       child: Scaffold(
         // Fond propre du logo de démarrage conservé.
-        backgroundColor: PaletteNouvelle.bleuNuit,
+        backgroundColor: PaletteNouvelle.surface,
         body: SafeArea(
           child: Center(
             child: Column(
@@ -1587,7 +1585,7 @@ class _SplashScreenState extends State<SplashScreen>
                       fallback: Text('Connexion\nProphétique',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                              color: Colors.white,
+                              color: PaletteNouvelle.encre,
                               fontSize: 30,
                               fontWeight: FontWeight.w700))),
                 ),
@@ -1597,7 +1595,7 @@ class _SplashScreenState extends State<SplashScreen>
                   builder: (_, child) =>
                       Opacity(opacity: _lineOpacity.value, child: child),
                   child: Container(
-                      width: 64, height: 3, color: PaletteNouvelle.or),
+                      width: 64, height: 3, color: PaletteNouvelle.bleu),
                 ),
                 const SizedBox(height: Cp.s2),
                 AnimatedBuilder(
@@ -1606,7 +1604,7 @@ class _SplashScreenState extends State<SplashScreen>
                       Opacity(opacity: _textOpacity.value, child: child),
                   child: Text(tr('Former pour mieux servir'),
                       style: TextStyle(
-                          color: PaletteNouvelle.or,
+                          color: PaletteNouvelle.bleuFonce,
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.5)),
@@ -2281,8 +2279,9 @@ class OuverturePage extends StatelessWidget {
                 height: pastille,
                 decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: PaletteNouvelle.or, width: 3),
-                    color: const Color(0xFF0B0B0B)),
+                    border:
+                        Border.all(color: PaletteNouvelle.bordure, width: 1),
+                    color: PaletteNouvelle.blanc),
                 padding: const EdgeInsets.all(4),
                 child: ClipOval(
                   child: WebAssetImage(
@@ -2290,11 +2289,11 @@ class OuverturePage extends StatelessWidget {
                     partUrls: kMonogramParts,
                     width: pastille - 8,
                     height: pastille - 8,
-                    fit: BoxFit.cover,
+                    fit: BoxFit.contain,
                     fallback: const Center(
                         child: Text('CP',
                             style: TextStyle(
-                                color: PaletteNouvelle.or,
+                                color: PaletteNouvelle.bleuFonce,
                                 fontSize: 26,
                                 fontWeight: FontWeight.w700,
                                 fontStyle: FontStyle.italic,

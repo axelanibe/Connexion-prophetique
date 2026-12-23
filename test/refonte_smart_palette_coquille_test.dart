@@ -24,18 +24,18 @@ void main() {
   tearDown(() => reglageTheme.mode.value = ThemeMode.system);
 
   test('palette exacte, anciens fonds propres conservés', () {
-    expect(PaletteNouvelle.bleu, const Color(0xFF2673C4));
-    expect(PaletteNouvelle.bleuDoux, const Color(0xFF5B9BD5));
+    expect(PaletteNouvelle.bleu, const Color(0xFF1877F2));
+    expect(PaletteNouvelle.bleuDoux, const Color(0xFF42A5F5));
     expect(PaletteNouvelle.bleuDouxSombre, const Color(0xFF9CC8F2));
-    expect(PaletteNouvelle.bleuFonce, const Color(0xFF1E5FA6));
-    expect(PaletteNouvelle.bleuProfond, const Color(0xFF2B6CB0));
-    expect(PaletteNouvelle.bleuNuitProfond, const Color(0xFF1B4F82));
-    expect(PaletteNouvelle.encre, const Color(0xFF17324D));
-    expect(PaletteNouvelle.gris, const Color(0xFF5C7186));
-    expect(PaletteNouvelle.surface, const Color(0xFFF7FAFF));
-    expect(PaletteNouvelle.bordure, const Color(0xFFD9E6F5));
-    expect(PaletteNouvelle.bordureForte, const Color(0xFFB9CFEA));
-    expect(PaletteNouvelle.bleuPale, const Color(0xFFEAF3FE));
+    expect(PaletteNouvelle.bleuFonce, const Color(0xFF1463CC));
+    expect(PaletteNouvelle.bleuProfond, const Color(0xFF1463CC));
+    expect(PaletteNouvelle.bleuNuitProfond, const Color(0xFF1463CC));
+    expect(PaletteNouvelle.encre, const Color(0xFF050505));
+    expect(PaletteNouvelle.gris, const Color(0xFF65676B));
+    expect(PaletteNouvelle.surface, const Color(0xFFF0F2F5));
+    expect(PaletteNouvelle.bordure, const Color(0xFFE4E6EB));
+    expect(PaletteNouvelle.bordureForte, const Color(0xFFCCD0D5));
+    expect(PaletteNouvelle.bleuPale, const Color(0xFFE7F3FF));
     expect(PaletteNouvelle.blanc, Colors.white);
     expect(PaletteNouvelle.fondSombre, const Color(0xFF102A44));
     expect(PaletteNouvelle.carteSombre, const Color(0xFF173A5E));

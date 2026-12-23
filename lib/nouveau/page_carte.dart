@@ -788,23 +788,19 @@ class _RectoCarte extends StatelessWidget {
                                   width: 34 * e,
                                   height: 34 * e,
                                   decoration: BoxDecoration(
-                                    color: PaletteNouvelle.carteOr
-                                        .withValues(alpha: 0.15),
+                                    color: PaletteNouvelle.blanc,
                                     borderRadius: BorderRadius.circular(8 * e),
                                     border: Border.all(
                                       color: PaletteNouvelle.carteOr
                                           .withValues(alpha: 0.55),
                                     ),
                                   ),
-                                  child: Center(
-                                    child: Text(
-                                      'CP',
-                                      style: TextStyle(
-                                        fontFamily: 'Plus Jakarta Sans',
-                                        color: const Color(0xFFF7D47A),
-                                        fontSize: 13 * e,
-                                        fontWeight: FontWeight.w800,
-                                      ),
+                                  child: Padding(
+                                    padding: EdgeInsets.all(2 * e),
+                                    child: Image.asset(
+                                      'assets/cp_monogram.png',
+                                      fit: BoxFit.contain,
+                                      filterQuality: FilterQuality.high,
                                     ),
                                   ),
                                 ),
@@ -1218,23 +1214,19 @@ class _VersoCarte extends StatelessWidget {
                                   width: 28 * e,
                                   height: 28 * e,
                                   decoration: BoxDecoration(
-                                    color: PaletteNouvelle.carteOr
-                                        .withValues(alpha: 0.15),
+                                    color: PaletteNouvelle.blanc,
                                     borderRadius: BorderRadius.circular(7 * e),
                                     border: Border.all(
                                       color: PaletteNouvelle.carteOr
                                           .withValues(alpha: 0.55),
                                     ),
                                   ),
-                                  child: Center(
-                                    child: Text(
-                                      'CP',
-                                      style: TextStyle(
-                                        fontFamily: 'Plus Jakarta Sans',
-                                        color: const Color(0xFFF7D47A),
-                                        fontSize: 11 * e,
-                                        fontWeight: FontWeight.w800,
-                                      ),
+                                  child: Padding(
+                                    padding: EdgeInsets.all(2 * e),
+                                    child: Image.asset(
+                                      'assets/cp_monogram.png',
+                                      fit: BoxFit.contain,
+                                      filterQuality: FilterQuality.high,
                                     ),
                                   ),
                                 ),
@@ -1262,8 +1254,7 @@ class _VersoCarte extends StatelessWidget {
                                     vertical: 4 * e,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: PaletteNouvelle.carteOr
-                                        .withValues(alpha: 0.15),
+                                    color: PaletteNouvelle.blanc,
                                     borderRadius: BorderRadius.circular(20 * e),
                                     border: Border.all(
                                       color: PaletteNouvelle.carteOr

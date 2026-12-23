@@ -609,24 +609,17 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
                   Container(
                     width: 36,
                     height: 36,
-                    alignment: Alignment.center,
+                    padding: const EdgeInsets.all(2),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [
-                          PaletteNouvelle.bleuProfond,
-                          PaletteNouvelle.bleu,
-                          PaletteNouvelle.bleuDoux,
-                        ],
-                      ),
+                      color: PaletteNouvelle.blanc,
                       borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: PaletteNouvelle.bordure),
                     ),
-                    child: const Text(
-                      'CP',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w900,
-                      ),
+                    child: Image.asset(
+                      'assets/cp_monogram.png',
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.high,
+                      semanticLabel: 'CONNEXION PROPHÉTIQUE',
                     ),
                   ),
                   const SizedBox(width: 9),
