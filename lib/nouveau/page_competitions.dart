@@ -1586,7 +1586,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
         colors: [Color(0xFF12315E), PaletteNouvelle.bleuNuit],
       ),
       icone: Icons.schedule_outlined,
-      couleurIcone: PaletteNouvelle.or,
+      couleurIcone: PaletteNouvelle.orLogo,
       titre: tr('Quiz du jour'),
       titreCouleur: Colors.white,
       texte: tr('10 questions, une fois par jour.'),

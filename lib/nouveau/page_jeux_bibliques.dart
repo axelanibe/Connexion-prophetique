@@ -188,7 +188,7 @@ class _PageJeuxBibliquesState extends State<PageJeuxBibliques> {
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(children: [
-        const Icon(LucideIcons.trophy, color: PaletteNouvelle.or, size: 32),
+        const Icon(LucideIcons.trophy, color: PaletteNouvelle.orLogo, size: 32),
         const SizedBox(width: 12),
         Expanded(
           child:

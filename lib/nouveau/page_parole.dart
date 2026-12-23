@@ -77,7 +77,7 @@ Future<void> feuilleAjoutPlaylistParole(
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(Icons.library_music,
-                    color: PaletteNouvelle.or, size: 20),
+                    color: PaletteNouvelle.orLogo, size: 20),
               ),
               title: Text(playlist.titre,
                   style: TextStyle(
