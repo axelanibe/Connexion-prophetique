@@ -222,7 +222,7 @@ String _sansAccents(String v) {
 }
 
 /// Feuille de choix d'un indicatif, 22 nov. 2026, couleurs
-/// palette bleu doux blanc du 22 déc. 2026 : la liste des
+/// palette Facebook du 23 déc. 2026 : la liste des
 /// 60 indicatifs ne se défile plus, elle se recherche, comme la
 /// fonction à l'inscription (_pickFonction) et comme la capture
 /// e-justice.ci, champ en haut et liste filtrée en dessous.
@@ -251,7 +251,7 @@ Future<int?> choisirIndicatif(
                     fontWeight: FontWeight.w800,
                     color: Theme.of(ctx).brightness == Brightness.dark
                         ? Colors.white
-                        : const Color(0xFF1E5FA6))),
+                        : const Color(0xFF1463CC))),
             const SizedBox(height: 8),
             TextField(
               decoration: InputDecoration(
@@ -280,11 +280,11 @@ Future<int?> choisirIndicatif(
                                   color: Theme.of(ctx).brightness ==
                                           Brightness.dark
                                       ? Colors.white
-                                      : const Color(0xFF1E5FA6),
+                                      : const Color(0xFF1463CC),
                                   letterSpacing: 0.2)),
                           trailing: i == actuel
                               ? const Icon(Icons.check,
-                                  color: Color(0xFF2673C4))
+                                  color: Color(0xFF1877F2))
                               : null,
                           onTap: () => Navigator.pop(ctx, i),
                         ),
@@ -422,7 +422,7 @@ class _ChampIdentifiantConnexionState extends State<ChampIdentifiantConnexion> {
                           Container(
                               width: 1,
                               height: 24,
-                              color: const Color(0xFFB9CFEA)),
+                              color: const Color(0xFFCCD0D5)),
                         ]),
                       ),
                     ),
