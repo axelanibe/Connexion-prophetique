@@ -84,7 +84,7 @@ void main() {
       );
     }
     expect(find.byTooltip('Assistant'), findsOneWidget);
-    expect(find.byIcon(Icons.grid_view_rounded), findsOneWidget);
+    expect(find.byIcon(LucideIcons.layoutGrid), findsOneWidget);
     expect(find.byKey(const ValueKey('badgeMessagerie')), findsOneWidget);
     expect(find.byKey(const ValueKey('badgeNotifications')), findsOneWidget);
     expect(find.byType(FloatingActionButton), findsNothing);

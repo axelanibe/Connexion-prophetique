@@ -145,19 +145,19 @@ void main() {
 
   test('palette : défauts refonte smart, fonds propres gardés', () {
     final defauts = DesignConfig.defaults();
-    // Palette Facebook du 23 déc. 2026.
-    expect(defauts.encre, const Color(0xFF050505));
-    expect(defauts.bleu, const Color(0xFF1877F2));
-    expect(defauts.bleuFonce, const Color(0xFF1463CC));
-    expect(defauts.surface, const Color(0xFFF0F2F5));
-    expect(PaletteNouvelle.bleu, const Color(0xFF1877F2));
-    expect(PaletteNouvelle.gris, const Color(0xFF65676B));
-    expect(PaletteNouvelle.bordure, const Color(0xFFE4E6EB));
+    // Palette logo du 23 déc. 2026.
+    expect(defauts.encre, const Color(0xFF0A1B33));
+    expect(defauts.bleu, const Color(0xFF0B2A5E));
+    expect(defauts.bleuFonce, const Color(0xFF081E42));
+    expect(defauts.surface, const Color(0xFFF7F9FC));
+    expect(PaletteNouvelle.bleu, const Color(0xFF0B2A5E));
+    expect(PaletteNouvelle.gris, const Color(0xFF5A6B84));
+    expect(PaletteNouvelle.bordure, const Color(0xFFE2E8F2));
     expect(PaletteNouvelle.papier, const Color(0xFFFFFFFF));
     // Carte membre et affiches, fonds propres inchangés.
-    expect(PaletteNouvelle.carteBleuNuit, const Color(0xFF0B152B));
-    expect(PaletteNouvelle.carteOr, const Color(0xFFD4A72C));
-    expect(PaletteNouvelle.carteOrFonce, const Color(0xFF8A6A12));
+    expect(PaletteNouvelle.carteBleuNuit, const Color(0xFF0B2A5E));
+    expect(PaletteNouvelle.carteOr, const Color(0xFFE8A317));
+    expect(PaletteNouvelle.carteOrFonce, const Color(0xFFB97A08));
   });
 
   test('ancienne config générale migrée refonte smart', () {
@@ -183,8 +183,8 @@ void main() {
     expect(intermediaire.bleu, PaletteNouvelle.bleu);
     expect(intermediaire.bleuFonce, PaletteNouvelle.bleuFonce);
     expect(intermediaire.surface, PaletteNouvelle.surface);
-    expect(designConfigDefaults['fond'], '#F0F2F5');
-    expect(PaletteNouvelle.fondSombre, const Color(0xFF102A44));
+    expect(designConfigDefaults['fond'], '#F7F9FC');
+    expect(PaletteNouvelle.fondSombre, const Color(0xFF071A38));
   });
 
   test('icônes exactes : les chemins de la maquette, au trait près', () {
@@ -238,8 +238,8 @@ void main() {
       return tester.widget<SvgPicture>(find.byType(SvgPicture)).colorFilter;
     }
 
-    const bleu = ColorFilter.mode(Color(0xFF1877F2), BlendMode.srcIn);
-    const bleuSombre = ColorFilter.mode(Color(0xFF9CC8F2), BlendMode.srcIn);
+    const bleu = ColorFilter.mode(Color(0xFF0B2A5E), BlendMode.srcIn);
+    const bleuSombre = ColorFilter.mode(Color(0xFFA9C2EA), BlendMode.srcIn);
     expect(
       await filtre(const IconeLoupeHorloge(taille: 18), Brightness.dark),
       bleuSombre,
@@ -305,7 +305,7 @@ void main() {
       }
       return tester.widgetList<Container>(find.byType(Container)).where((c) {
         final d = c.decoration;
-        return d is BoxDecoration && d.color == const Color(0xFF1E4568);
+        return d is BoxDecoration && d.color == const Color(0xFF16355F);
       }).length;
     }
 
@@ -421,11 +421,11 @@ void main() {
   test('mode sombre : thème sombre complet, valeurs de la maquette', () {
     final sombre = buildThemeSombre();
     expect(sombre.brightness, Brightness.dark);
-    // Palette Facebook du 23 déc. 2026, sombre aligné.
-    expect(sombre.scaffoldBackgroundColor, const Color(0xFF102A44));
-    expect(sombre.cardTheme.color, const Color(0xFF173A5E));
-    expect(sombre.colorScheme.onSurface, const Color(0xFFF2F7FD));
-    expect(sombre.colorScheme.secondary, const Color(0xFF42A5F5));
+    // Palette logo du 23 déc. 2026, sombre aligné.
+    expect(sombre.scaffoldBackgroundColor, const Color(0xFF071A38));
+    expect(sombre.cardTheme.color, const Color(0xFF0E2A52));
+    expect(sombre.colorScheme.onSurface, const Color(0xFFF4F7FC));
+    expect(sombre.colorScheme.secondary, const Color(0xFF1D4E9E));
   });
 
   test('mode sombre : réglage persisté, clair par défaut', () {

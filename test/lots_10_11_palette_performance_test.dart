@@ -52,11 +52,11 @@ void main() {
   group('lot 10 palette 60-30-10', () {
     test('valeurs proposées gardées', () {
       expect(PaletteNouvelle.papier, const Color(0xFFFFFFFF));
-      // Palette Facebook du 23 déc. 2026.
-      expect(PaletteNouvelle.bleuNuit, const Color(0xFF050505));
-      expect(PaletteNouvelle.or, const Color(0xFF1877F2));
-      expect(PaletteNouvelle.grisBleu, const Color(0xFFF0F2F5));
-      expect(PaletteNouvelle.encreSecondaire, const Color(0xFF65676B));
+      // Palette logo du 23 déc. 2026.
+      expect(PaletteNouvelle.bleuNuit, const Color(0xFF0A1B33));
+      expect(PaletteNouvelle.or, const Color(0xFF0B2A5E));
+      expect(PaletteNouvelle.grisBleu, const Color(0xFFF7F9FC));
+      expect(PaletteNouvelle.encreSecondaire, const Color(0xFF5A6B84));
     });
 
     test('contrastes clair et sombre au-dessus de 4,5', () {
@@ -72,7 +72,7 @@ void main() {
         _contraste(PaletteNouvelle.orFonce, PaletteNouvelle.grisBleu),
         greaterThan(4.5),
       );
-      // Blanc sur bleu Facebook, boutons gras.
+      // Blanc sur bleu nuit logo, boutons gras.
       expect(
         _contraste(Colors.white, PaletteNouvelle.bleu),
         greaterThan(4.2),

@@ -1,11 +1,11 @@
-// Bleu Facebook validé Axel, 23 déc. 2026.
-// Fond F0F2F5, cartes blanches, bordures fines,
-// encre lisible, aucun bleu sur bleu.
+// Palette logo colombe validée Axel, 23 déc. 2026.
+// Bleu nuit 0B2A5E dominant, rouge D81E36 actions
+// clés, or E8A317 accents larges, fond blanc doux.
 import 'package:flutter/material.dart';
 
 import 'smart.dart' show contrasteRenforce;
 
-/// Couleurs générales, bleu Facebook du 23 déc. 2026.
+/// Couleurs générales alignées logo, 23 déc. 2026.
 ///
 /// Les anciens noms bleuNuit, or et orFonce restent réservés
 /// aux fonds propres déjà codés ailleurs, carte membre et
@@ -15,33 +15,33 @@ import 'smart.dart' show contrasteRenforce;
 /// CouleursTheme.
 abstract final class PaletteNouvelle {
   /// Bleu principal, actions et repères actifs.
-  static const bleu = Color(0xFF1877F2);
+  static const bleu = Color(0xFF0B2A5E);
 
   /// Bleu doux, icônes et lumière des héros.
-  static const bleuDoux = Color(0xFF42A5F5);
+  static const bleuDoux = Color(0xFF1D4E9E);
 
   /// Bleu doux clair, textes et icônes en sombre, contraste.
-  static const bleuDouxSombre = Color(0xFF9CC8F2);
+  static const bleuDouxSombre = Color(0xFFA9C2EA);
 
   /// Bleu foncé, textes bleus sur fond clair.
-  static const bleuFonce = Color(0xFF1463CC);
+  static const bleuFonce = Color(0xFF081E42);
 
   /// Bleu profond, héros et cartes immersives.
-  static const bleuProfond = Color(0xFF1463CC);
-  static const bleuNuitProfond = Color(0xFF1463CC);
-  static const encre = Color(0xFF050505);
-  static const gris = Color(0xFF65676B);
-  static const surface = Color(0xFFF0F2F5);
-  static const bordure = Color(0xFFE4E6EB);
-  static const bordureForte = Color(0xFFCCD0D5);
-  static const bleuPale = Color(0xFFE7F3FF);
+  static const bleuProfond = Color(0xFF0B2A5E);
+  static const bleuNuitProfond = Color(0xFF0B2A5E);
+  static const encre = Color(0xFF0A1B33);
+  static const gris = Color(0xFF5A6B84);
+  static const surface = Color(0xFFF7F9FC);
+  static const bordure = Color(0xFFE2E8F2);
+  static const bordureForte = Color(0xFFC3CFE2);
+  static const bleuPale = Color(0xFFEAF0FA);
   static const blanc = Color(0xFFFFFFFF);
   static const papier = blanc;
 
   /// Fonds propres conservés, carte membre et affiches.
-  static const carteBleuNuit = Color(0xFF0B152B);
-  static const carteOr = Color(0xFFD4A72C);
-  static const carteOrFonce = Color(0xFF8A6A12);
+  static const carteBleuNuit = Color(0xFF0B2A5E);
+  static const carteOr = Color(0xFFE8A317);
+  static const carteOrFonce = Color(0xFFB97A08);
 
   /// Anciens noms généraux migrés refonte smart.
   static const bleuNuit = encre;
@@ -51,25 +51,31 @@ abstract final class PaletteNouvelle {
   /// Anciens noms généraux, valeurs refonte smart.
   static const grisBleu = surface;
   static const encreSecondaire = gris;
-  static const rougeBadge = Color(0xFFE41E3F);
+  static const rougeBadge = Color(0xFFD81E36);
+
+  /// Rouge logo, badges et actions clés seulement.
+  static const rouge = rougeBadge;
+
+  /// Or logo, accents larges seulement, jamais petit texte.
+  static const orLogo = Color(0xFFE8A317);
 
   /// Mode sombre conservé, accent bleu doux lisible.
-  static const fondSombre = Color(0xFF102A44);
-  static const carteSombre = Color(0xFF173A5E);
-  static const encreSombre = Color(0xFFF2F7FD);
-  static const douxSombre = Color(0xFFC9DDF2);
-  static const ligneSombre = Color(0xFF2A537E);
-  static const fondDouxSombre = Color(0xFF1E4568);
+  static const fondSombre = Color(0xFF071A38);
+  static const carteSombre = Color(0xFF0E2A52);
+  static const encreSombre = Color(0xFFF4F7FC);
+  static const douxSombre = Color(0xFFC7D5EA);
+  static const ligneSombre = Color(0xFF1E4476);
+  static const fondDouxSombre = Color(0xFF16355F);
 
   /// Acier des heures couvertes de l'anneau de prière.
-  static const acierCouvert = Color(0xFF7D93B5);
+  static const acierCouvert = Color(0xFF8299BC);
 
   /// Fond de l'anneau de prière en sombre.
-  static const anneauFondSombre = Color(0xFF173A5E);
+  static const anneauFondSombre = Color(0xFF0E2A52);
 }
 
 /// Couleurs générales qui suivent le thème ambiant.
-/// En clair, palette Facebook du 23 déc. 2026. En
+/// En clair, palette logo du 23 déc. 2026. En
 /// sombre, surfaces bleu profond et accent bleu doux.
 /// Contraste renforcé, accessibilité : textes secondaires
 /// et bordures passent en encre pleine, jamais de gris
