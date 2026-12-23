@@ -1,12 +1,11 @@
-// Refonte validée Axel, 22 déc. 2026. Identité propre
-// CONNEXION PROPHÉTIQUE, maquette refonte-smart-maquette.
-// Bleu doux et blanc, nuit or rejetée. Cartes blanches,
-// surface bleutée douce, bordures fines, encre lisible.
+// Bleu Facebook validé Axel, 23 déc. 2026.
+// Fond F0F2F5, cartes blanches, bordures fines,
+// encre lisible, aucun bleu sur bleu.
 import 'package:flutter/material.dart';
 
 import 'smart.dart' show contrasteRenforce;
 
-/// Couleurs générales, refonte bleu doux blanc du 22 déc. 2026.
+/// Couleurs générales, bleu Facebook du 23 déc. 2026.
 ///
 /// Les anciens noms bleuNuit, or et orFonce restent réservés
 /// aux fonds propres déjà codés ailleurs, carte membre et
@@ -16,26 +15,26 @@ import 'smart.dart' show contrasteRenforce;
 /// CouleursTheme.
 abstract final class PaletteNouvelle {
   /// Bleu principal, actions et repères actifs.
-  static const bleu = Color(0xFF2673C4);
+  static const bleu = Color(0xFF1877F2);
 
   /// Bleu doux, icônes et lumière des héros.
-  static const bleuDoux = Color(0xFF5B9BD5);
+  static const bleuDoux = Color(0xFF42A5F5);
 
   /// Bleu doux clair, textes et icônes en sombre, contraste.
   static const bleuDouxSombre = Color(0xFF9CC8F2);
 
   /// Bleu foncé, textes bleus sur fond clair.
-  static const bleuFonce = Color(0xFF1E5FA6);
+  static const bleuFonce = Color(0xFF1463CC);
 
   /// Bleu profond, héros et cartes immersives.
-  static const bleuProfond = Color(0xFF2B6CB0);
-  static const bleuNuitProfond = Color(0xFF1B4F82);
-  static const encre = Color(0xFF17324D);
-  static const gris = Color(0xFF5C7186);
-  static const surface = Color(0xFFF7FAFF);
-  static const bordure = Color(0xFFD9E6F5);
-  static const bordureForte = Color(0xFFB9CFEA);
-  static const bleuPale = Color(0xFFEAF3FE);
+  static const bleuProfond = Color(0xFF1463CC);
+  static const bleuNuitProfond = Color(0xFF1463CC);
+  static const encre = Color(0xFF050505);
+  static const gris = Color(0xFF65676B);
+  static const surface = Color(0xFFF0F2F5);
+  static const bordure = Color(0xFFE4E6EB);
+  static const bordureForte = Color(0xFFCCD0D5);
+  static const bleuPale = Color(0xFFE7F3FF);
   static const blanc = Color(0xFFFFFFFF);
   static const papier = blanc;
 
@@ -70,7 +69,7 @@ abstract final class PaletteNouvelle {
 }
 
 /// Couleurs générales qui suivent le thème ambiant.
-/// En clair, palette bleu doux blanc du 22 déc. 2026. En
+/// En clair, palette Facebook du 23 déc. 2026. En
 /// sombre, surfaces bleu profond et accent bleu doux.
 /// Contraste renforcé, accessibilité : textes secondaires
 /// et bordures passent en encre pleine, jamais de gris
@@ -108,12 +107,14 @@ abstract final class CouleursTheme {
 
   /// Bleu des textes et des chiffres. Bleu foncé en clair
   /// pour le contraste, bleu doux en sombre.
-  static Color accentTexte(BuildContext context) =>
-      estSombre(context) ? PaletteNouvelle.bleuDouxSombre : PaletteNouvelle.bleuFonce;
+  static Color accentTexte(BuildContext context) => estSombre(context)
+      ? PaletteNouvelle.bleuDouxSombre
+      : PaletteNouvelle.bleuFonce;
 
   /// Bleu unique des icônes, doux sur fond pâle.
-  static Color accentIcone(BuildContext context) =>
-      estSombre(context) ? PaletteNouvelle.bleuDouxSombre : PaletteNouvelle.bleu;
+  static Color accentIcone(BuildContext context) => estSombre(context)
+      ? PaletteNouvelle.bleuDouxSombre
+      : PaletteNouvelle.bleu;
 
   /// Ancien nom gardé pour les écrans non migrés.
   static Color orTexte(BuildContext context) => accentTexte(context);
