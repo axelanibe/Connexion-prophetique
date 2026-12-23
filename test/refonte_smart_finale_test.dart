@@ -69,7 +69,7 @@ void main() {
         .pumpWidget(MaterialApp(theme: buildTheme(), home: _coquille()));
     await tester.pumpAndSettle();
     expect(find.text('CONNEXION PROPHÉTIQUE'), findsOneWidget);
-    expect(find.text('CP'), findsOneWidget);
+    expect(find.bySemanticsLabel('CONNEXION PROPHÉTIQUE'), findsWidgets);
     expect(find.byIcon(LucideIcons.menu), findsNothing);
     expect(find.textContaining('Ouvrir l’application'), findsNothing);
     expect(find.byKey(const ValueKey('piluleVerre')), findsOneWidget);
