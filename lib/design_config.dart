@@ -41,7 +41,7 @@ const Map<String, int> designNavIndex = {
 // compatibilité. Leurs valeurs générales sont encre, bleu,
 // bleu foncé et surface de la nouvelle palette.
 const Map<String, dynamic> designConfigDefaults = {
-  'bleuNuit': '#0A1B33',
+  'bleuNuit': '#131C30',
   'or': '#0B2A5E',
   'orFonce': '#081E42',
   'fond': '#F7F9FC',
@@ -133,7 +133,7 @@ class DesignConfig {
   });
 
   factory DesignConfig.defaults() => DesignConfig(
-        bleuNuit: const Color(0xFF0A1B33),
+        bleuNuit: const Color(0xFF131C30),
         or: const Color(0xFF0B2A5E),
         orFonce: const Color(0xFF081E42),
         fond: const Color(0xFFF7F9FC),
@@ -153,10 +153,10 @@ class DesignConfig {
         json['bleuNuit'],
         defauts.bleuNuit,
         const {
-          '#0B152B': Color(0xFF0A1B33),
-          '#0B1F3A': Color(0xFF0A1B33),
-          '#17324D': Color(0xFF0A1B33),
-          '#14233C': Color(0xFF0A1B33),
+          '#0B152B': Color(0xFF131C30),
+          '#0B1F3A': Color(0xFF131C30),
+          '#17324D': Color(0xFF131C30),
+          '#14233C': Color(0xFF131C30),
         },
       ),
       or: _couleurDepuisJson(

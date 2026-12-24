@@ -231,7 +231,7 @@ class _PageStructureState extends State<PageStructure> {
             const SizedBox(height: 8),
             ListTile(
               leading: Icon(
-                Icons.school_outlined,
+                LucideIcons.graduationCap,
                 color: CouleursTheme.encre(context),
               ),
               title: Text(tr('Voir les activités')),
@@ -240,7 +240,7 @@ class _PageStructureState extends State<PageStructure> {
             if (serviceT18.accesAdmin) ...[
               ListTile(
                 leading: Icon(
-                  Icons.add_outlined,
+                  LucideIcons.plus,
                   color: CouleursTheme.encre(context),
                 ),
                 title: Text(tr('Publier une activité')),
@@ -248,7 +248,7 @@ class _PageStructureState extends State<PageStructure> {
               ),
               ListTile(
                 leading: Icon(
-                  Icons.calendar_month_outlined,
+                  LucideIcons.calendarDays,
                   color: CouleursTheme.encre(context),
                 ),
                 title: Text(tr('Planification')),
@@ -408,7 +408,7 @@ class _PageStructureState extends State<PageStructure> {
                     style: TextButton.styleFrom(
                       foregroundColor: CouleursTheme.orTexte(context),
                     ),
-                    icon: const Icon(Icons.groups_outlined),
+                    icon: const Icon(LucideIcons.users),
                     label: Text(tr('Voir tout le Bureau')),
                   ),
                   const SizedBox(height: 8),
@@ -425,7 +425,7 @@ class _PageStructureState extends State<PageStructure> {
                         margin: const EdgeInsets.only(bottom: 8),
                         child: ListTile(
                           leading: Icon(
-                            Icons.school_outlined,
+                            LucideIcons.graduationCap,
                             color: CouleursTheme.encre(context),
                           ),
                           title: Text(e.nom),
@@ -433,7 +433,7 @@ class _PageStructureState extends State<PageStructure> {
                             '${s.bureau.where((m) => m.etablissement == e.nom).length} ${tr(s.bureau.where((m) => m.etablissement == e.nom).length > 1 ? 'responsables' : 'responsable')}',
                           ),
                           trailing: Icon(
-                            Icons.chevron_right,
+                            LucideIcons.chevronRight,
                             color: CouleursTheme.doux(context),
                           ),
                           onTap: () => _ouvrirBureau(filtreInitial: e.id),
@@ -466,13 +466,13 @@ class _PageStructureState extends State<PageStructure> {
                           margin: const EdgeInsets.only(bottom: 8),
                           child: ListTile(
                             leading: Icon(
-                              Icons.school_outlined,
+                              LucideIcons.graduationCap,
                               color: CouleursTheme.encre(context),
                             ),
                             title: Text(e.nom),
                             subtitle: Text(e.compteurs),
                             trailing: Icon(
-                              Icons.chevron_right,
+                              LucideIcons.chevronRight,
                               color: CouleursTheme.doux(context),
                             ),
                             onTap: () => _ouvrirRaccourcisEtablissement(e),
@@ -503,7 +503,7 @@ class _PageStructureState extends State<PageStructure> {
                         borderSide: BorderSide.none,
                       ),
                       suffixIcon: IconButton(
-                        icon: const Icon(Icons.search),
+                        icon: const Icon(LucideIcons.search),
                         onPressed: _rechercheEnCours ? null : _chercher,
                       ),
                     ),
@@ -539,7 +539,7 @@ class _PageStructureState extends State<PageStructure> {
                         margin: const EdgeInsets.only(bottom: 8),
                         child: ListTile(
                           leading: Icon(
-                            Icons.child_care_outlined,
+                            LucideIcons.baby,
                             color: CouleursTheme.encre(context),
                           ),
                           title: Text(e.nom),
@@ -552,13 +552,13 @@ class _PageStructureState extends State<PageStructure> {
                         margin: const EdgeInsets.only(bottom: 8),
                         child: ListTile(
                           leading: Icon(
-                            Icons.hourglass_empty_outlined,
+                            LucideIcons.hourglass,
                             color: CouleursTheme.encre(context),
                           ),
                           title: Text(l.nom),
                           subtitle: Text(tr('En attente de validation')),
                           trailing: IconButton(
-                            icon: const Icon(Icons.close_outlined),
+                            icon: const Icon(LucideIcons.x),
                             onPressed: () => s.retirerLien(l.id).then((_) {
                               if (mounted) setState(() {});
                             }),
@@ -1021,12 +1021,12 @@ class _PageBureauState extends State<PageBureau> {
                     children: [
                       FilledButton.icon(
                         onPressed: _ajouter,
-                        icon: const Icon(Icons.person_add_outlined),
+                        icon: const Icon(LucideIcons.userPlus),
                         label: Text(tr('Ajouter')),
                       ),
                       OutlinedButton.icon(
                         onPressed: _importer,
-                        icon: const Icon(Icons.upload_file_outlined),
+                        icon: const Icon(LucideIcons.upload),
                         label: Text(tr('Importer un fichier')),
                       ),
                       OutlinedButton.icon(
@@ -1039,12 +1039,12 @@ class _PageBureauState extends State<PageBureau> {
                             ),
                           );
                         },
-                        icon: const Icon(Icons.badge_outlined),
+                        icon: const Icon(LucideIcons.idCard),
                         label: Text(tr('Nominations')),
                       ),
                       OutlinedButton.icon(
                         onPressed: _deplacer,
-                        icon: const Icon(Icons.move_up_outlined),
+                        icon: const Icon(LucideIcons.arrowUp),
                         label: Text(tr('Déplacer ce bureau')),
                       ),
                     ],
@@ -1340,21 +1340,21 @@ class _PageEspaceStructureState extends State<PageEspaceStructure> {
         (
           'Comptabilité',
           'Encaissements, validations QR, trésorerie & journal',
-          Icons.account_balance_outlined,
+          LucideIcons.landmark,
           PageComptabiliteAdmin(service: service),
           null,
         ),
         (
           'Actualités',
           'Modifier ou supprimer une publication',
-          Icons.newspaper_outlined,
+          LucideIcons.newspaper,
           PageActualitesAdmin(service: service),
           null,
         ),
         (
           'Camp',
           'Inscriptions et badges du camp',
-          Icons.event_outlined,
+          LucideIcons.calendarDays,
           PageCampAdmin(
             service: service,
             onOuvrirCamps: widget.onOuvrirCamps,
@@ -1364,28 +1364,28 @@ class _PageEspaceStructureState extends State<PageEspaceStructure> {
         (
           'Présences et attestations',
           'Membres, présences et inscriptions',
-          Icons.check_circle_outlined,
+          LucideIcons.circleCheck,
           PagePresencesAttestationsAdmin(service: service),
           null,
         ),
         (
           'Documents',
           'Documents de la structure',
-          Icons.folder_outlined,
+          LucideIcons.folder,
           PageDocumentsAdmin(service: service),
           null,
         ),
         (
           'Dictionnaire et personnages',
           'Mots et fiches bibliques du serveur',
-          Icons.book_outlined,
+          LucideIcons.bookOpen,
           PageDictionnaireAdmin(service: service),
           null,
         ),
         (
           'Journal d’audit',
           'Traçabilité des actions, à confirmer',
-          Icons.history_outlined,
+          LucideIcons.history,
           PageAuditAdmin(service: service),
           null,
         ),
@@ -1406,56 +1406,56 @@ class _PageEspaceStructureState extends State<PageEspaceStructure> {
         (
           'Administrateurs',
           'Administrateurs de la structure',
-          Icons.admin_panel_settings_outlined,
+          LucideIcons.shieldCheck,
           PageAdministrateurs(service: service),
           null,
         ),
         (
           'Nominations',
           'Nominations des responsables',
-          Icons.badge_outlined,
+          LucideIcons.idCard,
           PageNominationsAdmin(service: service),
           null,
         ),
         (
           'Élections',
           'Scrutins et résultats',
-          Icons.how_to_vote_outlined,
+          LucideIcons.vote,
           PageElectionsAdmin(service: service),
           null,
         ),
         (
           'Liens parent-enfant',
           'Liens entre parents et enfants',
-          Icons.family_restroom_outlined,
+          LucideIcons.users,
           PageLiensAdmin(service: service),
           null,
         ),
         (
           'Département scolaire',
           'Département scolaire de la structure',
-          Icons.school_outlined,
+          LucideIcons.graduationCap,
           PageDepartementScolaire(service: service),
           null,
         ),
         (
           'Tremplin professionnel',
           'Accompagnement professionnel',
-          Icons.work_outline,
+          LucideIcons.briefcase,
           PageTremplinBureau(service: service),
           null,
         ),
         (
           'Planning des responsables',
           'Planning des responsables',
-          Icons.calendar_month_outlined,
+          LucideIcons.calendarDays,
           PagePlanningResponsables(service: service),
           null,
         ),
         (
           'Jeux et Compétitions',
           'Organiser les jeux et les compétitions',
-          Icons.emoji_events_outlined,
+          LucideIcons.trophy,
           PageCompetitions(
             organiserSeul: true,
             onAjouterQuestionQuiz: widget.onAjouterQuestionQuiz,
@@ -1479,7 +1479,7 @@ class _PageEspaceStructureState extends State<PageEspaceStructure> {
       (
         'Gérer les membres',
         '',
-        Icons.group_outlined,
+        LucideIcons.users,
         serviceT14 == null
             ? null
             : PageGererMembres(
@@ -1665,7 +1665,7 @@ class _LigneStructure extends StatelessWidget {
             ),
           ),
           Icon(
-            Icons.chevron_right,
+            LucideIcons.chevronRight,
             size: 20,
             color: CouleursTheme.doux(context),
           ),
@@ -1743,8 +1743,8 @@ class _PageGererMembresState extends State<PageGererMembres> {
   /// les fiches, Imprimer la liste. Fiches imprimables est
   /// retirée de la roue, sa fonction reste dans le code.
   static const _actionsRoue = <(_ApercuMembres, IconData)>[
-    (_ApercuMembres.cartes, Icons.badge_outlined),
-    (_ApercuMembres.csv, Icons.file_download_outlined),
+    (_ApercuMembres.cartes, LucideIcons.idCard),
+    (_ApercuMembres.csv, LucideIcons.download),
     (_ApercuMembres.liste, LucideIcons.table),
   ];
 
@@ -2498,20 +2498,20 @@ class _PageGererMembresState extends State<PageGererMembres> {
     switch (apercu) {
       case _ApercuMembres.cartes:
         sousTitre = '${visibles.length} ${tr('carte(s) officielle(s)')}';
-        actionIcone = Icons.badge_outlined;
+        actionIcone = LucideIcons.idCard;
         action = _allerCartes;
       case _ApercuMembres.csv:
         sousTitre = '${visibles.length} ${tr('ligne(s) exportée(s)')}';
-        actionIcone = Icons.file_download_outlined;
+        actionIcone = LucideIcons.download;
         action = _exporterFiches;
       case _ApercuMembres.fiches:
         sousTitre = '${visibles.length} ${tr('fiche(s) détaillée(s)')}';
-        actionIcone = Icons.print_outlined;
+        actionIcone = LucideIcons.printer;
         action = _allerFiches;
       case _ApercuMembres.liste:
         sousTitre =
             '${tr('Tableau PDF')} • ${visibles.length} ${tr('ligne(s)')}';
-        actionIcone = Icons.print_outlined;
+        actionIcone = LucideIcons.printer;
         action = _occupe ? null : _imprimer;
     }
     return ListView(
@@ -2773,7 +2773,7 @@ class SectionMembresAdmin extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               borderSide: BorderSide.none,
             ),
-            suffixIcon: const Icon(Icons.search),
+            suffixIcon: const Icon(LucideIcons.search),
           ),
           onChanged: onFiltreChange,
         ),
@@ -2884,14 +2884,14 @@ class SectionMembresAdmin extends StatelessWidget {
               color: CouleursTheme.carte(context),
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
-                leading: Icon(Icons.person_outline,
+                leading: Icon(LucideIcons.user,
                     color: CouleursTheme.encre(context)),
                 title: Text(m.nomComplet),
                 subtitle: Text([
                   m.matricule,
                   if (m.etablissement.isNotEmpty) m.etablissement,
                 ].join(' · ')),
-                trailing: Icon(Icons.chevron_right,
+                trailing: Icon(LucideIcons.chevronRight,
                     color: CouleursTheme.doux(context)),
                 onTap: () {
                   Navigator.of(context).push(
@@ -3068,7 +3068,7 @@ class _PageFichesImprimablesState extends State<PageFichesImprimables> {
                     alignment: Alignment.centerRight,
                     child: FilledButton.icon(
                       onPressed: membres.isEmpty ? null : _imprimer,
-                      icon: const Icon(Icons.print_outlined),
+                      icon: const Icon(LucideIcons.printer),
                       label: Text(tr('Imprimer les fiches')),
                     ),
                   ),
@@ -3089,7 +3089,7 @@ class _PageFichesImprimablesState extends State<PageFichesImprimables> {
                             m.libelleCotisation,
                           ].join(' · ')),
                           trailing: Icon(
-                            Icons.chevron_right,
+                            LucideIcons.chevronRight,
                             color: CouleursTheme.doux(context),
                           ),
                           onTap: () => Navigator.of(context).push(
@@ -3155,7 +3155,7 @@ class _TuileBureau extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         leading: Icon(
-          Icons.person_outline,
+          LucideIcons.user,
           color: CouleursTheme.encre(context),
         ),
         title: Text(m.nom),

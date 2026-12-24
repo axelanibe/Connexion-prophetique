@@ -48,7 +48,8 @@ enum DestinationNouvelle {
   nouveautes('Nouveautés'),
   accessibilite('Accessibilité'),
   horsLigne('Hors ligne'),
-  statistiques('Statistiques');
+  statistiques('Statistiques'),
+  finances('Finances');
 
   const DestinationNouvelle(this.titre);
   final String titre;

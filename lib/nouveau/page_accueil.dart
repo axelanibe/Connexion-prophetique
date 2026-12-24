@@ -13,7 +13,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../i18n.dart';
 import '../stories.dart' show StoriesStrip;
-import 'activites_venir.dart';
 import 'carte_quiz.dart';
 import 'palette.dart';
 import 'partage_verset.dart' show partagerVersetWhatsApp;
@@ -411,82 +410,68 @@ class _PageAccueilState extends State<PageAccueil> {
     ];
   }
 
-  /// Maintenant, tête du pool selon le moment.
-  List<_EntreeAccueil> get _maintenant {
-    final pool = _pool;
-    return pool.take(pool.length > 4 ? 3 : 2).toList();
-  }
-
-  /// Accès rapides, suite du pool, jamais un doublon de
-  /// Maintenant, jamais Jeux ni Camps en section.
-  List<_EntreeAccueil> get _raccourcis {
-    final pool = _pool;
-    return pool
-        .skip(_maintenant.length)
-        .where((e) => e.onTap != null)
-        .take(4)
-        .toList();
-  }
-
   @override
   Widget build(BuildContext context) {
     final verset = widget.versetPriere;
     final aVenir = widget.activites.where((a) => !a.terminee).toList();
-    final enCours = aVenir.where((a) => a.enCours).toList();
-    final futures = aVenir.where((a) => !a.enCours).toList();
+    final camp = aVenir.isEmpty ? null : aVenir.first;
     var rang = 0;
+    // Ordre maquette 23 déc. 2026, salutation, recherche,
+    // stories, Prière du jour, quatre tuiles, Reprendre,
+    // camp résumé. Titres de sections masqués.
     return ListView(
-      // Marge basse large, la dernière carte reste entière
-      // au-dessus de la pilule de navigation.
       padding: EdgeInsets.only(
         bottom: 96 + MediaQuery.paddingOf(context).bottom,
       ),
       children: [
         Cascade(
-            rang: rang++,
-            child: Padding(
-                padding:
-                    EdgeInsets.only(bottom: widget.onSearch == null ? 0 : 20),
-                child: _heros(context))),
-        const SizedBox(height: 10),
+          rang: rang++,
+          child: Padding(
+            padding: EdgeInsets.only(bottom: widget.onSearch == null ? 0 : 20),
+            child: _heros(context),
+          ),
+        ),
+        const SizedBox(height: 12),
         Cascade(
           rang: rang++,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            // Stories compactes, sans titre orphelin. Bande
-            // vide, elle se replie seule, sauf le cercle
-            // Publier admin qui reste visible.
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 108),
+              constraints: const BoxConstraints(maxHeight: 84),
               child: widget.bandeStories ?? const StoriesStrip(),
             ),
           ),
         ),
+        if (verset != null && !_priereMasquee) ...[
+          const SizedBox(height: 12),
+          Cascade(
+            rang: rang++,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: _CartePriereImmersive(
+                verset: verset,
+                enEcoute: widget.enEcoute,
+                onEcouter: widget.onEcouter,
+                onPartager: () => _choisirPartageVerset(context, verset),
+                onVoirCarte: widget.onVoirCarte,
+                onOuvrirBible: widget.onOuvrirBible,
+                amen: _amen,
+                onAmen: () => setState(() => _amen = !_amen),
+                onMasquer: () => setState(() => _priereMasquee = true),
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 14),
         Cascade(
           rang: rang++,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TitreSmart(tr('Maintenant')),
-                const SizedBox(height: 10),
-                _rangeeEntrees(context, _maintenant),
-                for (final activite in enCours) ...[
-                  const SizedBox(height: 10),
-                  _CarteMaintenant(
-                    activite: activite,
-                    estAdmin: widget.campsEstAdmin,
-                    onModifierCamp: widget.onModifierCamp,
-                  ),
-                ],
-              ],
-            ),
+            child: _carteTuiles(context),
           ),
         ),
         if (widget.repriseBible != null || verset != null) ...[
-          const SizedBox(height: 18),
+          const SizedBox(height: 12),
           Cascade(
             rang: rang++,
             child: Padding(
@@ -495,139 +480,13 @@ class _PageAccueilState extends State<PageAccueil> {
             ),
           ),
         ],
-        // Premiers pas retirés de l'accueil. Première
-        // connexion seulement, hors accueil. Aucun
-        // bandeau de rappel ici, accueil désengorgé.
-        if (verset != null && !_priereMasquee) ...[
-          const SizedBox(height: 18),
+        if (camp != null) ...[
+          const SizedBox(height: 14),
           Cascade(
             rang: rang++,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Titre entier, hauteur de ligne large, le
-                  // jambage du j n'est jamais rogné en haut.
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      tr('Aujourd’hui'),
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 17,
-                        height: 1.35,
-                        fontWeight: FontWeight.w800,
-                        color: CouleursTheme.encre(context),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  _CartePriereImmersive(
-                    verset: verset,
-                    enEcoute: widget.enEcoute,
-                    onEcouter: widget.onEcouter,
-                    onPartager: () => _choisirPartageVerset(context, verset),
-                    onVoirCarte: widget.onVoirCarte,
-                    onOuvrirBible: widget.onOuvrirBible,
-                    amen: _amen,
-                    onAmen: () => setState(() => _amen = !_amen),
-                    onMasquer: () => setState(() => _priereMasquee = true),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-        const SizedBox(height: 18),
-        Cascade(
-          rang: rang++,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TitreSmart(
-                  tr('Jeux bibliques'),
-                  action: widget.onJeux == null
-                      ? null
-                      : TextButton(
-                          onPressed: widget.onJeux,
-                          child: Text(tr('Jouer')),
-                        ),
-                ),
-                const SizedBox(height: 10),
-                if (widget.quiz != null)
-                  CarteQuizAccueil(
-                    quiz: widget.quiz!,
-                    onRepondre: widget.onRepondre,
-                    onQuestionSuivante: widget.onQuestionSuivante,
-                    dejaJoue: widget.quizJourFait,
-                    estAdmin: widget.quizEstAdmin,
-                    onAjouterQuestion: widget.onAjouterQuestionQuiz,
-                    onGererQuestions: widget.onGererQuestionsQuiz,
-                  )
-                else
-                  CarteSmart(
-                    onTap: widget.onJeux,
-                    child: Row(children: [
-                      const IconeDouce(LucideIcons.trophy),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          tr('Quiz, duels et défis de cellule'),
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: CouleursTheme.encre(context),
-                          ),
-                        ),
-                      ),
-                      Icon(LucideIcons.chevronRight,
-                          color: CouleursTheme.doux(context)),
-                    ]),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        if (_raccourcis.isNotEmpty) ...[
-          const SizedBox(height: 18),
-          Cascade(
-            rang: rang++,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TitreSmart(tr('Accès rapides')),
-                  const SizedBox(height: 10),
-                  _rangeeEntrees(context, _raccourcis),
-                ],
-              ),
-            ),
-          ),
-        ],
-        if (futures.isNotEmpty) ...[
-          const SizedBox(height: 18),
-          Cascade(
-            rang: rang++,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TitreSmart(
-                    tr('Activités à venir'),
-                    action: _actionActivites(context),
-                  ),
-                  const SizedBox(height: 10),
-                  ActivitesAVenir(
-                    activites: futures,
-                    estAdmin: widget.campsEstAdmin,
-                    onModifierCamp: widget.onModifierCamp,
-                  ),
-                ],
-              ),
+              child: _carteCampResume(context, camp),
             ),
           ),
         ],
@@ -635,43 +494,177 @@ class _PageAccueilState extends State<PageAccueil> {
     );
   }
 
-  Widget _heros(BuildContext context) {
-    // Publier une seule fois. Admin, le cercle Publier des
-    // stories ouvre Story ou Témoignage, la pilule du héros
-    // se retire. Membre, pas de cercle story, la pilule
-    // reste son entrée Publier.
-    // Photo, Actualité, En direct retirés de l'accueil.
-    // Publier seul reste, une pilule, essentiel gardé.
-    final actions = <(IconData, String, VoidCallback?)>[
-      if (!widget.visiteur &&
-          !widget.campsEstAdmin &&
-          widget.onComposer != null)
-        (LucideIcons.penLine, tr('Publier'), widget.onComposer),
+  /// Quatre tuiles maquette, une carte blanche. Membre,
+  /// Prière, Ma carte, Don, Jeux. Visiteur, accès réels.
+  Widget _carteTuiles(BuildContext context) {
+    final entrees = widget.visiteur
+        ? _pool.take(4).toList()
+        : <_EntreeAccueil>[
+            _EntreeAccueil(
+                tr('Prière'), LucideIcons.heartPulse, widget.onChainePriere),
+            _EntreeAccueil(
+                tr('Ma carte'), LucideIcons.idCard, widget.onMaCarte),
+            _EntreeAccueil(tr('Don'), LucideIcons.handHeart, widget.onDon),
+            _EntreeAccueil(tr('Jeux'), LucideIcons.gamepad2, widget.onJeux),
+          ];
+    return CarteSmart(
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < entrees.length; i++) ...[
+            if (i > 0) const SizedBox(width: 2),
+            Expanded(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: entrees[i].onTap,
+                child: SizedBox(
+                  height: 74,
+                  child: Column(children: [
+                    IconeDouce(entrees[i].icone, taille: 46),
+                    const SizedBox(height: 6),
+                    Text(
+                      entrees[i].libelle,
+                      maxLines: 1,
+                      textAlign: TextAlign.center,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: CouleursTheme.encre(context),
+                      ),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Camp résumé maquette, données réelles seulement.
+  Widget _carteCampResume(BuildContext context, ActiviteAVenir camp) {
+    final dates = camp.datesTexte.isNotEmpty
+        ? camp.datesTexte
+        : camp.dateDebut == null
+            ? tr('À confirmer')
+            : '${camp.dateDebut!.day}/${camp.dateDebut!.month}/${camp.dateDebut!.year}';
+    return CarteSmart(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            camp.titre,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w900,
+              color: CouleursTheme.encre(context),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            [dates, if (camp.lieu.isNotEmpty) camp.lieu].join(', '),
+            style:
+                TextStyle(fontSize: 12.5, color: CouleursTheme.doux(context)),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            height: 46,
+            child: FilledButton(
+              onPressed: camp.onTap ?? widget.onVoirCamps,
+              style: FilledButton.styleFrom(
+                backgroundColor: PaletteNouvelle.bleu,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                ),
+              ),
+              child: Text(tr('Voir le camp')),
+            ),
+          ),
+          if (widget.campsEstAdmin && widget.onModifierCamp != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: IconButton(
+                onPressed: () => widget.onModifierCamp!(camp),
+                icon: const Icon(LucideIcons.pencil, size: 17),
+                tooltip: tr('Modifier le camp'),
+                color: CouleursTheme.accentIcone(context),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  String get _dateMoment {
+    final maintenant = DateTime.now();
+    final heure = widget.heure ?? maintenant.hour;
+    final joursFr = [
+      'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'
     ];
+    final joursEn = [
+      'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
+      'Sunday'
+    ];
+    final moisFr = [
+      'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet',
+      'août', 'septembre', 'octobre', 'novembre', 'décembre'
+    ];
+    final moisEn = [
+      'January', 'February', 'March', 'April', 'May', 'June', 'July',
+      'August', 'September', 'October', 'November', 'December'
+    ];
+    final moment = heure >= 5 && heure < 12
+        ? tr('Matin')
+        : heure >= 12 && heure < 18
+            ? tr('Après-midi')
+            : heure >= 18 && heure < 23
+                ? tr('Soir')
+                : tr('Nuit');
+    if (isEn) {
+      return '${joursEn[maintenant.weekday - 1]} ${maintenant.day} '
+          '${moisEn[maintenant.month - 1]} · $moment';
+    }
+    return '${joursFr[maintenant.weekday - 1]} ${maintenant.day} '
+        '${moisFr[maintenant.month - 1]} · $moment';
+  }
+
+  Widget _heros(BuildContext context) {
     return Stack(
       clipBehavior: Clip.none,
       children: [
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 26),
           decoration: const BoxDecoration(
-            // Léger filtre salutation adapté logo, voile or
-            // et rouge doux sur blanc, texte encre lisible.
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
                 PaletteNouvelle.blanc,
-                Color(0xFFFBF0DC),
-                Color(0xFFFCE9EC),
-                PaletteNouvelle.bleuPale,
+                PaletteNouvelle.fondDouxMaquette,
+                Color(0xFFEAF0FA),
               ],
             ),
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+            borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Text(
+                _dateMoment,
+                style: const TextStyle(
+                  color: PaletteNouvelle.bleu,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
               Text(
                 widget.visiteur
                     ? tr('Bienvenue')
@@ -680,16 +673,14 @@ class _PageAccueilState extends State<PageAccueil> {
                             widget.heure ?? DateTime.now().hour))
                         : '${tr(salutationAccueil(widget.heure ?? DateTime.now().hour))}, $_prenom',
                 style: const TextStyle(
-                  color: PaletteNouvelle.encre,
-                  fontSize: 24,
-                  height: 1.15,
-                  fontWeight: FontWeight.w900,
+                  color: PaletteNouvelle.titreProfond,
+                  fontFamily: 'Lora',
+                  fontSize: 32,
+                  height: 1.1,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 4),
-              // Mot valorisant à la place de Shalom et de la
-              // devise. Devise gardée ailleurs. Rotation
-              // douce, toucher avance, mouvement réduit net.
               Semantics(
                 button: true,
                 label: tr('Mot du moment, toucher pour le suivant'),
@@ -708,73 +699,16 @@ class _PageAccueilState extends State<PageAccueil> {
                       child: Text(
                         tr(motsValorisantsAccueil[_motIndex]),
                         key: const ValueKey('motValorisant'),
-                        style: TextStyle(
-                          color: PaletteNouvelle.bleuFonce,
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w700,
+                        style: const TextStyle(
+                          color: Color(0xFF4A5266),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
-              if (actions.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                // Pilules en grille deux colonnes égales,
-                // Actualité alignée, jamais décentrée seule
-                // sur une ligne. Contenu centré dans la pilule.
-                LayoutBuilder(
-                  builder: (context, contraintes) {
-                    final largeur = actions.length == 1
-                        ? contraintes.maxWidth
-                        : (contraintes.maxWidth - 8) / 2;
-                    return Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final action in actions)
-                          SizedBox(
-                            width: largeur,
-                            height: 40,
-                            child: Material(
-                              color: PaletteNouvelle.rouge,
-                              borderRadius: BorderRadius.circular(999),
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(999),
-                                onTap: action.$3,
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 12, vertical: 6),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(action.$1,
-                                          size: 17,
-                                          color: PaletteNouvelle.blanc),
-                                      const SizedBox(width: 7),
-                                      Flexible(
-                                        child: Text(
-                                          action.$2,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            color: PaletteNouvelle.blanc,
-                                            fontWeight: FontWeight.w800,
-                                            fontSize: 13,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    );
-                  },
-                ),
-              ],
             ],
           ),
         ),
@@ -782,37 +716,38 @@ class _PageAccueilState extends State<PageAccueil> {
           Positioned(
             left: 16,
             right: 16,
-            bottom: -18,
+            bottom: -21,
             child: Material(
               color: CouleursTheme.carte(context),
-              elevation: 3,
-              shadowColor: PaletteNouvelle.bleuProfond.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(999),
+              elevation: 2,
+              shadowColor: PaletteNouvelle.bleuProfond.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(18),
               child: InkWell(
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: BorderRadius.circular(18),
                 onTap: widget.onSearch,
-                // Recherche compacte, 44 px fixes.
-                child: SizedBox(
+                child: Container(
                   height: 44,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(children: [
-                      Icon(LucideIcons.search,
-                          size: 18, color: CouleursTheme.accentIcone(context)),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          tr('Rechercher un verset, un membre, un événement'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: CouleursTheme.doux(context),
-                            fontSize: 13.5,
-                          ),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: CouleursTheme.ligne(context)),
+                  ),
+                  child: Row(children: [
+                    Icon(LucideIcons.search,
+                        size: 22, color: PaletteNouvelle.bleu),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        tr('Rechercher un verset, un membre, un événement'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: CouleursTheme.doux(context),
+                          fontSize: 13,
                         ),
                       ),
-                    ]),
-                  ),
+                    ),
+                  ]),
                 ),
               ),
             ),
@@ -871,54 +806,12 @@ class _PageAccueilState extends State<PageAccueil> {
     widget.onPartager?.call();
   }
 
-  /// Rangée de tuiles égales, même largeur, même hauteur,
-  /// libellé réservé sur deux lignes, grille nette.
-  Widget _rangeeEntrees(BuildContext context, List<_EntreeAccueil> entrees) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (var i = 0; i < entrees.length; i++) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(
-            child: SizedBox(
-              height: 104,
-              child: CarteSmart(
-                onTap: entrees[i].onTap,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-                child: Column(children: [
-                  IconeDouce(entrees[i].icone, taille: 42),
-                  const SizedBox(height: 7),
-                  SizedBox(
-                    height: 30,
-                    child: Text(
-                      entrees[i].libelle,
-                      maxLines: 2,
-                      textAlign: TextAlign.center,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.2,
-                        fontWeight: FontWeight.w800,
-                        color: CouleursTheme.encre(context),
-                      ),
-                    ),
-                  ),
-                ]),
-              ),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
   Widget _carteReprendreBible(BuildContext context) {
     final reprise = widget.repriseBible;
     return CarteSmart(
       onTap: widget.onReprendreBible ?? widget.onOuvrirBible,
       child: Row(children: [
-        const IconeDouce(LucideIcons.bookOpen, taille: 48),
+        const IconeDouce(LucideIcons.bookOpen, taille: 44),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -927,8 +820,8 @@ class _PageAccueilState extends State<PageAccueil> {
               Text(
                 tr('Reprendre la Bible'),
                 style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w900,
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w800,
                   color: CouleursTheme.encre(context),
                 ),
               ),
@@ -938,7 +831,7 @@ class _PageAccueilState extends State<PageAccueil> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style:
-                    TextStyle(fontSize: 13, color: CouleursTheme.doux(context)),
+                    TextStyle(fontSize: 12.5, color: CouleursTheme.doux(context)),
               ),
             ],
           ),
@@ -958,25 +851,6 @@ class _PageAccueilState extends State<PageAccueil> {
     );
   }
 
-  Widget? _actionActivites(BuildContext context) {
-    final voirTout = widget.onVoirCamps == null
-        ? null
-        : TextButton(
-            onPressed: widget.onVoirCamps,
-            child: Text(tr('Voir tout')),
-          );
-    final ajouter = widget.onAjouterCamp;
-    if (!widget.campsEstAdmin || ajouter == null) return voirTout;
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      IconButton(
-        onPressed: ajouter,
-        icon: const Icon(LucideIcons.plus),
-        tooltip: tr('Ajouter un camp'),
-        color: CouleursTheme.accentIcone(context),
-      ),
-      if (voirTout != null) voirTout,
-    ]);
-  }
 }
 
 /// Prière du jour immersive, héros bleu profond, texte
@@ -1038,15 +912,15 @@ class _CartePriereImmersive extends StatelessWidget {
     }
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            PaletteNouvelle.bleuNuitProfond,
-            PaletteNouvelle.bleuProfond,
+            Color(0xFF123064),
             PaletteNouvelle.bleu,
+            PaletteNouvelle.titreProfond,
           ],
         ),
         borderRadius: BorderRadius.circular(24),
@@ -1065,12 +939,21 @@ class _CartePriereImmersive extends StatelessWidget {
             Expanded(
               child: Text(
                 tr('PRIÈRE DU JOUR'),
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.86),
+                style: const TextStyle(
+                  color: Colors.white,
                   fontSize: 12,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.4,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.96,
                 ),
+              ),
+            ),
+            Container(
+              width: 28,
+              height: 2,
+              margin: const EdgeInsets.only(right: 4),
+              decoration: BoxDecoration(
+                color: PaletteNouvelle.orLogo,
+                borderRadius: BorderRadius.circular(999),
               ),
             ),
             IconButton(
@@ -1083,36 +966,28 @@ class _CartePriereImmersive extends StatelessWidget {
             verset.texte,
             style: const TextStyle(
               color: Colors.white,
+              fontFamily: 'Lora',
               fontSize: 18,
-              height: 1.45,
-              fontStyle: FontStyle.italic,
-              fontWeight: FontWeight.w600,
+              height: 1.5,
+              fontWeight: FontWeight.w500,
             ),
           ),
           const SizedBox(height: 12),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.18),
+              color: Colors.white,
               borderRadius: BorderRadius.circular(999),
             ),
             child: Text(
               verset.reference,
               style: const TextStyle(
-                color: Colors.white,
-                fontSize: 13,
-                fontWeight: FontWeight.w900,
+                color: PaletteNouvelle.bleu,
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
               ),
             ),
           ),
-          if (onVoirCarte != null) ...[
-            const SizedBox(height: 8),
-            TextButton(
-              onPressed: onVoirCarte,
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
-              child: Text(tr('Voir la carte du verset')),
-            ),
-          ],
           const SizedBox(height: 12),
           Row(children: [
             action(
@@ -1121,92 +996,12 @@ class _CartePriereImmersive extends StatelessWidget {
               onEcouter,
             ),
             const SizedBox(width: 8),
-            action(LucideIcons.handHeart, tr('Amen'), onAmen, actif: amen),
+            action(LucideIcons.thumbsUp, tr('Amen'), onAmen, actif: amen),
             const SizedBox(width: 8),
             action(LucideIcons.share2, tr('Partager'), onPartager),
-            const SizedBox(width: 8),
-            // Lire le verset du jour, distinct de Reprendre la Bible.
-            action(LucideIcons.bookOpen, tr('Lire'), onOuvrirBible),
           ]),
         ],
       ),
-    );
-  }
-}
-
-/// Activité en cours dans Maintenant, lieu une seule fois.
-class _CarteMaintenant extends StatelessWidget {
-  const _CarteMaintenant({
-    required this.activite,
-    this.estAdmin = false,
-    this.onModifierCamp,
-  });
-  final ActiviteAVenir activite;
-  final bool estAdmin;
-  final ValueChanged<ActiviteAVenir>? onModifierCamp;
-
-  @override
-  Widget build(BuildContext context) {
-    final a = activite;
-    return CarteSmart(
-      onTap: a.onTap,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Row(children: [
-        const IconeDouce(LucideIcons.calendarDays, taille: 38),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                a.titre,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: CouleursTheme.encre(context),
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              if (a.lieu.isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Text(
-                  a.lieu,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: CouleursTheme.doux(context),
-                    fontSize: 12.5,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-          decoration: BoxDecoration(
-            color: CouleursTheme.pastille(context),
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Text(
-            tr('En cours'),
-            style: TextStyle(
-              color: CouleursTheme.accentTexte(context),
-              fontSize: 11.5,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-        if (estAdmin && onModifierCamp != null)
-          IconButton(
-            onPressed: () => onModifierCamp!(a),
-            icon: const Icon(LucideIcons.pencil, size: 17),
-            tooltip: tr('Modifier le camp'),
-            color: CouleursTheme.accentIcone(context),
-          ),
-      ]),
     );
   }
 }

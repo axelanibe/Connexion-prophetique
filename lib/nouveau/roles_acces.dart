@@ -73,7 +73,8 @@ bool destinationAutorisee(RoleCompte role, DestinationNouvelle destination) {
   // rôle structure. Un membre ne voit aucune porte admin,
   // le serveur reste la seule autorité.
   if (destination == DestinationNouvelle.espaceStructure ||
-      destination == DestinationNouvelle.statistiques) {
+      destination == DestinationNouvelle.statistiques ||
+      destination == DestinationNouvelle.finances) {
     return role == RoleCompte.structure;
   }
   if (role.estVisiteur) return destinationsVisiteur.contains(destination);
@@ -98,12 +99,12 @@ List<DestinationNouvelle> ongletsPourRole(RoleCompte role) => role.estVisiteur
       ];
 
 /// Onglets de l'espace admin, séparé de l'espace membre.
-/// Tableau, Membres, Camps, Scan, Plus. Chaque entrée
+/// Tableau, Membres, Finances, Scan, Plus. Chaque entrée
 /// ouvre une page réelle existante, aucune porte morte.
 const ongletsAdmin = <DestinationNouvelle>[
   DestinationNouvelle.espaceStructure,
   DestinationNouvelle.structure,
-  DestinationNouvelle.camps,
+  DestinationNouvelle.finances,
   DestinationNouvelle.scanAccueil,
   DestinationNouvelle.plus,
 ];

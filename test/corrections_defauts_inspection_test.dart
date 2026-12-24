@@ -49,7 +49,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
       expect(find.byIcon(LucideIcons.menu), findsNothing);
-      expect(find.text('CONNEXION PROPHÉTIQUE'), findsOneWidget);
+      expect(find.bySemanticsLabel('CONNEXION PROPHÉTIQUE'), findsWidgets);
       for (final label in ['Accueil', 'Bible', 'Camps', 'Connexion', 'Plus']) {
         expect(
             find.descendant(
