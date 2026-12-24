@@ -852,8 +852,8 @@ class _PageJeuxBibliquesState extends State<PageJeuxBibliques> {
             child: FilledButton(
               onPressed: _action ? null : onAction,
               style: FilledButton.styleFrom(
-                  backgroundColor: PaletteNouvelle.or,
-                  foregroundColor: Colors.white,
+                  backgroundColor: Colors.white,
+                  foregroundColor: const Color(0xFF0B2A5E),
                   textStyle: const TextStyle(fontWeight: FontWeight.w800)),
               child: Text(action),
             ),
@@ -892,6 +892,8 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
   Map<String, dynamic>? _prochainePalier;
   var _index = 0;
   int? _choisie;
+  int? _selection;
+  var _suspense = false;
   RevelationJeux? _revelation;
   var _termine = false;
   var _score = 0;
@@ -907,8 +909,7 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
   QuestionJeux get _question =>
       _questions[widget.mode == 'paliers' ? 0 : _index];
   int get _totalAffiche => widget.mode == 'paliers' ? 15 : _questions.length;
-  int get _limite =>
-      widget.mode == 'paliers' ? tempsLimitePalier(_index + 1) : 20;
+  int get _limite => 30;
 
   @override
   void initState() {
@@ -945,6 +946,14 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
     });
   }
 
+  Future<void> _validerServeur() async {
+    if (_selection == null || _choisie != null || _suspense) return;
+    setState(() => _suspense = true);
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    if (!mounted) return;
+    setState(() => _suspense = false);
+    await _repondre(_selection!);
+  }
   Future<void> _repondre(int choix) async {
     if (_choisie != null || _termine || _envoi) return;
     _minuteur?.cancel();
@@ -1040,7 +1049,7 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
         _index++;
         _questions = [QuestionJeux.depuisJson(_prochainePalier!)];
         _index = _score;
-        _choisie = null;
+        _choisie = null; _selection = null;
         _revelation = null;
         _masquees = <int>{};
         _indice = null;
@@ -1153,32 +1162,21 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
     return PopScope(
       canPop: _termine || _questions.isEmpty,
       child: Scaffold(
-        backgroundColor: widget.mode == 'paliers'
-            ? PaletteNouvelle.bleuNuit
-            : CouleursTheme.fond(context),
+        backgroundColor: const Color(0xFF0B2A5E),
         appBar: AppBar(
           automaticallyImplyLeading: false,
           leadingWidth: 84,
-          leading: _termine && ModalRoute.of(context)?.canPop == true
-              ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
-              : null,
+          leading: RetourEcrit(couleur: Colors.white, onRetour: _termine ? () => Navigator.of(context).maybePop() : _abandonner),
           title: Text(widget.titre),
-          backgroundColor: widget.mode == 'paliers'
-              ? PaletteNouvelle.bleuNuit
-              : CouleursTheme.fond(context),
-          foregroundColor: widget.mode == 'paliers'
-              ? Colors.white
-              : CouleursTheme.encre(context),
+          backgroundColor: const Color(0xFF0B2A5E),
+          foregroundColor: Colors.white,
           elevation: 0,
           actions: [
             if (!_termine && _questions.isNotEmpty)
               TextButton(
                 onPressed: _abandonner,
                 child: Text(tr('Abandonner'),
-                    style: TextStyle(
-                        color: widget.mode == 'paliers'
-                            ? PaletteNouvelle.or
-                            : CouleursTheme.orTexte(context))),
+                    style: const TextStyle(color: Colors.white)),
               ),
           ],
         ),
@@ -1192,10 +1190,10 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
   }
 
   Widget _vueQuestion() {
-    final sombre = widget.mode == 'paliers';
-    final encre = sombre ? Colors.white : CouleursTheme.encre(context);
+    const sombre = true;
+    const encre = Colors.white;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 128),
       children: [
         Row(children: [
           Expanded(
@@ -1205,21 +1203,18 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
           ),
           Semantics(
             label: '${tr('Temps restant')} $_secondesRestantes',
-            child: Text('$_secondesRestantes s',
+            child: Text(_choisie != null ? tr('Pause') : '$_secondesRestantes s',
                 style: TextStyle(
                     fontWeight: FontWeight.w800,
-                    color: _secondesRestantes <= 5
-                        ? Colors.red.shade300
-                        : PaletteNouvelle.or)),
+                    color: Colors.white)),
           ),
         ]),
         const SizedBox(height: 8),
         LinearProgressIndicator(
-          value: (_index + 1) / _totalAffiche,
+          value: _secondesRestantes / 30,
           minHeight: 6,
-          backgroundColor:
-              sombre ? Colors.white24 : CouleursTheme.ligne(context),
-          valueColor: const AlwaysStoppedAnimation(PaletteNouvelle.or),
+          backgroundColor: Colors.white24,
+          valueColor: const AlwaysStoppedAnimation(Colors.white),
         ),
         if (widget.mode == 'paliers') ...[
           const SizedBox(height: 12),
@@ -1237,15 +1232,21 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
           const SizedBox(height: 10),
           Text(_indice!,
               style: TextStyle(
-                  fontWeight: FontWeight.w700, color: PaletteNouvelle.or)),
+                  fontWeight: FontWeight.w700, color: Colors.white)),
         ],
         const SizedBox(height: 20),
-        Text(_question.enonce,
-            style: TextStyle(
-                fontSize: 19, fontWeight: FontWeight.w800, color: encre)),
+        Container(width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18),
+),
+          child: Text(_question.enonce, textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Color(0xFF0B2A5E)))),
         const SizedBox(height: 16),
         for (var i = 0; i < _question.choix.length; i++)
           if (!_masquees.contains(i)) _boutonReponse(i, sombre),
+        if (_selection != null && _choisie == null) SizedBox(height: 54, child: FilledButton(
+          onPressed: _suspense ? null : _validerServeur,
+          style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF0B2A5E), textStyle: const TextStyle(fontWeight: FontWeight.w900)),
+          child: Text(_suspense ? tr('Suspense…') : tr('Valider')))),
         if (_envoi) const Center(child: CircularProgressIndicator()),
         if (_revelation != null) ...[
           const SizedBox(height: 8),
@@ -1273,8 +1274,8 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
             child: FilledButton(
               onPressed: _suivant,
               style: FilledButton.styleFrom(
-                  backgroundColor: PaletteNouvelle.or,
-                  foregroundColor: Colors.white,
+                  backgroundColor: Colors.white,
+                  foregroundColor: const Color(0xFF0B2A5E),
                   textStyle: const TextStyle(fontWeight: FontWeight.w800)),
               child: Text(tr('Suivant')),
             ),
@@ -1293,7 +1294,7 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(3),
                 color: niveau <= _score
-                    ? PaletteNouvelle.or
+                    ? Colors.white
                     : (niveau == 5 || niveau == 10)
                         ? Colors.white54
                         : Colors.white24,
@@ -1311,7 +1312,7 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
           onPressed: utilise || _choisie != null ? null : () => _joker(type),
           style: OutlinedButton.styleFrom(
             foregroundColor: Colors.white,
-            side: const BorderSide(color: PaletteNouvelle.or),
+            side: const BorderSide(color: Colors.white),
             padding: const EdgeInsets.symmetric(horizontal: 4),
           ),
           child: Text(libelle,
@@ -1327,16 +1328,12 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
     Color? fond;
     Color? bord;
     var texte = sombre ? Colors.white : CouleursTheme.encre(context);
-    if (_revelation != null) {
-      if (index == _revelation!.bonneReponse) {
-        fond = Colors.green.shade100;
-        bord = Colors.green.shade700;
-        texte = Colors.green.shade900;
-      } else if (index == _choisie) {
-        fond = Colors.red.shade100;
-        bord = Colors.red.shade700;
-        texte = Colors.red.shade900;
-      }
+    if (_revelation != null && index == _revelation!.bonneReponse) {
+      fond = Colors.green.shade700; bord = Colors.green.shade700; texte = Colors.white;
+    } else if (_revelation != null && index == _choisie) {
+      fond = Colors.red.shade700; bord = Colors.red.shade700; texte = Colors.white;
+    } else if (_selection == index) {
+      fond = Colors.white; bord = Colors.white; texte = const Color(0xFF0B2A5E);
     }
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -1344,13 +1341,12 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
         width: double.infinity,
         height: 56,
         child: OutlinedButton(
-          onPressed: _choisie != null ? null : () => _repondre(index),
+          onPressed: _choisie != null || _suspense ? null : () => setState(() => _selection = index),
           style: OutlinedButton.styleFrom(
             alignment: Alignment.centerLeft,
-            backgroundColor: fond,
+            backgroundColor: fond ?? const Color(0xFF0B2A5E),
             side: BorderSide(
-                color: bord ??
-                    (sombre ? Colors.white38 : CouleursTheme.ligne(context))),
+                color: bord ?? Colors.white),
             foregroundColor: texte,
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -1367,7 +1363,7 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
     final niveau =
         widget.mode == 'paliers' ? niveauGardePalier(_score) : _score;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 32, 20, 24),
+      padding: const EdgeInsets.fromLTRB(20, 32, 20, 128),
       children: [
         Center(
           child: Text('$_score / $_totalAffiche',
@@ -1397,8 +1393,8 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
           child: FilledButton(
             onPressed: () => Navigator.of(context).pop(),
             style: FilledButton.styleFrom(
-                backgroundColor: PaletteNouvelle.or,
-                foregroundColor: Colors.white,
+                backgroundColor: Colors.white,
+                foregroundColor: const Color(0xFF0B2A5E),
                 textStyle: const TextStyle(fontWeight: FontWeight.w800)),
             child: Text(tr('Terminer')),
           ),
