@@ -13,7 +13,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../app_models.dart' show Member;
@@ -174,9 +173,10 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
     DestinationNouvelle.camps: null,
     DestinationNouvelle.connexion: LucideIcons.users,
     DestinationNouvelle.plus: LucideIcons.layoutGrid,
-    DestinationNouvelle.espaceStructure: LucideIcons.layoutDashboard,
+    DestinationNouvelle.espaceStructure: LucideIcons.chartColumn,
     DestinationNouvelle.structure: LucideIcons.users,
     DestinationNouvelle.scanAccueil: LucideIcons.scanLine,
+    DestinationNouvelle.finances: LucideIcons.wallet,
   };
 
   String _libelleOnglet(DestinationNouvelle destination) {
@@ -184,7 +184,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
       return switch (destination) {
         DestinationNouvelle.espaceStructure => tr('Tableau'),
         DestinationNouvelle.structure => tr('Membres'),
-        DestinationNouvelle.camps => tr('Camps'),
+        DestinationNouvelle.finances => tr('Finances'),
         DestinationNouvelle.scanAccueil => tr('Scan'),
         DestinationNouvelle.plus => tr('Plus'),
         _ => tr(destination.titre),
@@ -408,6 +408,8 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
       DestinationNouvelle.abonnement when widget.abonnement != null =>
         widget.abonnement!,
       DestinationNouvelle.espaceStructure when widget.espaceStructure != null =>
+        widget.espaceStructure!,
+      DestinationNouvelle.finances when widget.espaceStructure != null =>
         widget.espaceStructure!,
       DestinationNouvelle.structure when widget.structure != null =>
         widget.structure!,
@@ -671,52 +673,18 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
               label: 'CONNEXION PROPHÉTIQUE',
               child: GestureDetector(
                 onTap: allerAccueil,
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Image.asset(
-                    'assets/cp_monogram.png',
-                    width: 40,
-                    height: 40,
-                    fit: BoxFit.contain,
-                    filterQuality: FilterQuality.high,
-                    semanticLabel: 'CONNEXION PROPHÉTIQUE',
-                  ),
-                  const SizedBox(width: 9),
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        espaceAdmin
-                            ? tr('Espace admin')
-                            : 'CONNEXION PROPHÉTIQUE',
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 0.2,
-                          color: encre,
-                        ),
-                      ),
-                    ),
-                  ),
-                ]),
+                child: Image.asset(
+                  'assets/logo.png',
+                  width: 146,
+                  height: 40,
+                  fit: BoxFit.contain,
+                  alignment: Alignment.centerLeft,
+                  filterQuality: FilterQuality.high,
+                  semanticLabel: 'CONNEXION PROPHÉTIQUE',
+                ),
               ),
             ),
       actions: [
-        if (widget.onAssistant != null)
-          IconButton(
-            tooltip: tr('Assistant'),
-            padding: const EdgeInsets.all(6),
-            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-            style: IconButton.styleFrom(
-              backgroundColor: PaletteNouvelle.rouge,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            icon: const Icon(LucideIcons.sparkles,
-                color: PaletteNouvelle.blanc, size: 21),
-            onPressed: widget.onAssistant,
-          ),
-        if (widget.onAssistant != null) const SizedBox(width: 8),
         if (!_role.estVisiteur)
           _BoutonMessagerie(
             sombre: sombre,
@@ -744,10 +712,10 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: () => _ouvrir(DestinationNouvelle.profil),
-              child: AvatarMembre(widget.membre, radius: 20),
+              child: AvatarMembre(widget.membre, radius: 18),
             ),
           ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 10),
       ],
     );
   }
@@ -755,6 +723,7 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
   Widget _pilule({required bool sombre}) {
     Widget construire(int badgePlus) {
       return PiluleVerre(
+        actifFonce: espaceAdmin,
         entrees: [
           for (final onglet in _onglets)
             EntreePilule(
@@ -762,13 +731,23 @@ class NouvelleCoquilleState extends State<NouvelleCoquille>
               _iconesParOnglet[onglet],
               badge: onglet == DestinationNouvelle.plus ? badgePlus : 0,
             ),
+          if (widget.onAssistant != null)
+            EntreePilule(tr('Assistant'), LucideIcons.sparkles,
+                assistant: true),
         ],
         actif: _destination == null
             ? _onglet.clamp(0, _onglets.length - 1)
             : _onglets.length - 1,
-        onChoisir: _choisirOnglet,
+        onChoisir: (index) {
+          if (widget.onAssistant != null && index == _onglets.length) {
+            widget.onAssistant!();
+            return;
+          }
+          _choisirOnglet(index);
+        },
         iconePersonnalisee: (rang, couleur) =>
-            _onglets[rang] == DestinationNouvelle.camps
+            rang < _onglets.length &&
+                    _onglets[rang] == DestinationNouvelle.camps
                 ? IconeCamps(
                     key: const ValueKey('iconeCampsBarreBas'),
                     couleur: couleur,
@@ -848,10 +827,6 @@ class _PeintreIconeCamps extends CustomPainter {
   bool shouldRepaint(_PeintreIconeCamps ancien) => ancien.couleur != couleur;
 }
 
-/// Bulle messagerie, dessin gardé, couleur encre thème.
-const _svgMessagerie =
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.36 2 2 6.13 2 11.7c0 2.91 1.19 5.44 3.14 7.17.16.14.25.35.25.57l.05 1.78c.02.57.61.94 1.13.71l1.98-.87c.17-.08.36-.09.54-.03.88.25 1.8.38 2.91.38 5.64 0 10-4.13 10-9.7S17.64 2 12 2Zm6.02 7.46-3.17 5.03c-.47.74-1.48.92-2.25.42l-2.36-1.9a.6.6 0 0 0-.75 0l-3.3 2.64c-.42.34-.97-.18-.71-.66l3.17-5.03c.47-.74 1.48-.92 2.25-.42l2.36 1.9c.22.18.53.18.75 0l3.3-2.64c.42-.34.97.18.71.66Z"/></svg>';
-
 class _BoutonMessagerie extends StatelessWidget {
   const _BoutonMessagerie({
     required this.onTap,
@@ -866,22 +841,22 @@ class _BoutonMessagerie extends StatelessWidget {
   Widget build(BuildContext context) {
     final bouton = IconButton(
       tooltip: tr('Messagerie'),
-      padding: const EdgeInsets.all(6),
-      constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
       style: IconButton.styleFrom(
-        backgroundColor:
-            sombre ? PaletteNouvelle.carteSombre : PaletteNouvelle.bleuPale,
+        backgroundColor: sombre
+            ? PaletteNouvelle.carteSombre
+            : PaletteNouvelle.fondDouxMaquette,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+        ),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
       iconSize: 22,
-      icon: SvgPicture.string(
-        _svgMessagerie,
-        width: 22,
-        height: 22,
-        colorFilter: ColorFilter.mode(
-          sombre ? PaletteNouvelle.encreSombre : PaletteNouvelle.encre,
-          BlendMode.srcIn,
-        ),
+      icon: Icon(
+        LucideIcons.messageCircleMore,
+        color: sombre ? PaletteNouvelle.encreSombre : PaletteNouvelle.bleu,
+        size: 22,
       ),
       onPressed: onTap,
     );
@@ -914,17 +889,17 @@ class _PastilleBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Positioned(
-      right: 0,
-      top: 2,
+      right: -3,
+      top: -3,
       child: IgnorePointer(
         child: Container(
           key: cle,
-          constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+          constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
           padding: const EdgeInsets.symmetric(horizontal: 4),
           decoration: BoxDecoration(
             color: PaletteNouvelle.rougeBadge,
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: PaletteNouvelle.blanc, width: 1.5),
+            border: Border.all(color: PaletteNouvelle.blanc, width: 2),
           ),
           alignment: Alignment.center,
           child: Text(
@@ -955,16 +930,20 @@ class _BoutonNotifications extends StatelessWidget {
   Widget build(BuildContext context) {
     final bouton = IconButton(
       tooltip: tr('Notifications'),
-      padding: const EdgeInsets.all(6),
-      constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
       style: IconButton.styleFrom(
-        backgroundColor:
-            sombre ? PaletteNouvelle.carteSombre : PaletteNouvelle.bleuPale,
+        backgroundColor: sombre
+            ? PaletteNouvelle.carteSombre
+            : PaletteNouvelle.fondDouxMaquette,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+        ),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
       icon: Icon(
         LucideIcons.bell,
-        color: sombre ? PaletteNouvelle.encreSombre : PaletteNouvelle.encre,
+        color: sombre ? PaletteNouvelle.encreSombre : PaletteNouvelle.bleu,
         size: 22,
       ),
       onPressed: onTap,

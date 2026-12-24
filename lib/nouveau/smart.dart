@@ -107,7 +107,12 @@ class IconeDouce extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: CouleursTheme.pastille(context),
-        borderRadius: BorderRadius.circular(taille * 0.34),
+        borderRadius: BorderRadius.circular(taille * 0.32),
+        border: Border.all(
+          color: CouleursTheme.estSombre(context)
+              ? PaletteNouvelle.ligneSombre
+              : PaletteNouvelle.contourIcone,
+        ),
       ),
       child: Icon(icone,
           size: taille * 0.52, color: CouleursTheme.accentIcone(context)),
@@ -127,12 +132,12 @@ class CarteSmart extends StatelessWidget {
   Widget build(BuildContext context) {
     final contenu = Material(
       color: CouleursTheme.carte(context),
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
       child: Container(
         padding: padding ?? const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(22),
           border: Border.all(color: CouleursTheme.ligne(context)),
         ),
         child: child,
@@ -141,9 +146,9 @@ class CarteSmart extends StatelessWidget {
     if (onTap == null) return contenu;
     return Material(
       color: Colors.transparent,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(22),
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         onTap: onTap,
         child: contenu,
       ),
@@ -374,10 +379,12 @@ Future<T?> montrerFeuilleDouce<T>(
 
 /// Une entrée de la pilule de navigation.
 class EntreePilule {
-  const EntreePilule(this.libelle, this.icone, {this.badge = 0});
+  const EntreePilule(this.libelle, this.icone,
+      {this.badge = 0, this.assistant = false});
   final String libelle;
   final IconData? icone;
   final int badge;
+  final bool assistant;
 }
 
 /// Pilule unique en verre, navigation basse membre et
@@ -391,6 +398,7 @@ class PiluleVerre extends StatelessWidget {
     required this.actif,
     required this.onChoisir,
     this.iconePersonnalisee,
+    this.actifFonce = false,
   });
   final List<EntreePilule> entrees;
   final int actif;
@@ -399,21 +407,24 @@ class PiluleVerre extends StatelessWidget {
   /// Icône dessinée, Camps tente et croix, par rang.
   final Widget? Function(int rang, Color couleur)? iconePersonnalisee;
 
+  /// Actif admin bleu nuit, maquette. Membre actif pâle.
+  final bool actifFonce;
+
   @override
   Widget build(BuildContext context) {
     final sombre = CouleursTheme.estSombre(context);
     final fond = (sombre ? PaletteNouvelle.carteSombre : PaletteNouvelle.blanc)
-        .withValues(alpha: 0.88);
+        .withValues(alpha: 0.94);
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+        padding: const EdgeInsets.fromLTRB(10, 6, 10, 12),
         child: Center(
           heightFactor: 1,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(30),
+              borderRadius: BorderRadius.circular(32),
               child: BackdropFilter(
                 filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
                 child: Container(
@@ -421,14 +432,14 @@ class PiluleVerre extends StatelessWidget {
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
                     color: fond,
-                    borderRadius: BorderRadius.circular(30),
+                    borderRadius: BorderRadius.circular(32),
                     border: Border.all(color: CouleursTheme.ligne(context)),
                     boxShadow: [
                       BoxShadow(
                         color:
-                            PaletteNouvelle.bleuProfond.withValues(alpha: 0.08),
-                        blurRadius: 14,
-                        offset: const Offset(0, 4),
+                            PaletteNouvelle.bleuProfond.withValues(alpha: 0.10),
+                        blurRadius: 18,
+                        offset: const Offset(0, 6),
                       ),
                     ],
                   ),
@@ -450,51 +461,91 @@ class PiluleVerre extends StatelessWidget {
   Widget _entree(BuildContext context, int i) {
     final sombre = CouleursTheme.estSombre(context);
     final entree = entrees[i];
-    final choisi = i == actif;
+    final choisi = i == actif && !entree.assistant;
     final couleur = choisi
-        ? (sombre ? PaletteNouvelle.bleuDouxSombre : PaletteNouvelle.bleu)
-        : CouleursTheme.encre(context).withValues(alpha: 0.72);
+        ? (actifFonce || sombre
+            ? Colors.white
+            : PaletteNouvelle.bleu)
+        : (sombre
+            ? PaletteNouvelle.douxSombre
+            : PaletteNouvelle.inactifPilule);
+    final couleurLibelle = entree.assistant
+        ? PaletteNouvelle.bleu
+        : choisi
+            ? couleur
+            : couleur;
     final personnalisee = iconePersonnalisee?.call(i, couleur);
     return Semantics(
       button: true,
       selected: choisi,
       label: entree.libelle,
       child: InkWell(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(26),
         onTap: () => onChoisir(i),
         child: AnimatedContainer(
           duration: dureeDouce(context),
           curve: Curves.easeOutCubic,
-          constraints: BoxConstraints(minHeight: hauteurTouche + 8),
-          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
+          height: 58,
+          padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 1),
           decoration: BoxDecoration(
-            color:
-                choisi ? CouleursTheme.pastille(context) : Colors.transparent,
-            borderRadius: BorderRadius.circular(24),
+            color: choisi
+                ? (actifFonce
+                    ? PaletteNouvelle.bleu
+                    : CouleursTheme.pastille(context))
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(26),
           ),
           child: Stack(
             alignment: Alignment.center,
             children: [
               Column(mainAxisSize: MainAxisSize.min, children: [
-                IconTheme(
-                  data: IconThemeData(size: 23, color: couleur),
-                  child:
-                      personnalisee ?? Icon(entree.icone ?? LucideIcons.circle),
-                ),
-                const SizedBox(height: 3),
+                if (entree.assistant)
+                  Container(
+                    width: 32,
+                    height: 32,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFFE5324A), Color(0xFFB8122A)],
+                      ),
+                    ),
+                    child: Icon(entree.icone ?? LucideIcons.sparkles,
+                        size: 18, color: Colors.white),
+                  )
+                else
+                  IconTheme(
+                    data: IconThemeData(size: 24, color: couleur),
+                    child: personnalisee ??
+                        Icon(entree.icone ?? LucideIcons.circle),
+                  ),
+                const SizedBox(height: 2),
                 ExcludeSemantics(
                   child: Text(
                     entree.libelle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: choisi ? FontWeight.w800 : FontWeight.w600,
-                      color: choisi
-                          ? CouleursTheme.accentTexte(context)
-                          : CouleursTheme.encre(context)
-                              .withValues(alpha: 0.78),
+                      fontSize: 9.5,
+                      height: 1,
+                      fontWeight: choisi || entree.assistant
+                          ? FontWeight.w800
+                          : FontWeight.w600,
+                      color: couleurLibelle,
                     ),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Container(
+                  width: 5,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: choisi
+                        ? (actifFonce ? Colors.white : PaletteNouvelle.bleu)
+                        : Colors.transparent,
                   ),
                 ),
               ]),

@@ -29,13 +29,19 @@ abstract final class PaletteNouvelle {
   /// Bleu profond, héros et cartes immersives.
   static const bleuProfond = Color(0xFF0B2A5E);
   static const bleuNuitProfond = Color(0xFF0B2A5E);
-  static const encre = Color(0xFF0A1B33);
-  static const gris = Color(0xFF5A6B84);
+  static const encre = Color(0xFF131C30);
+  static const gris = Color(0xFF5A6579);
   static const surface = Color(0xFFF7F9FC);
-  static const bordure = Color(0xFFE2E8F2);
+  static const bordure = Color(0xFFE2EAF4);
   static const bordureForte = Color(0xFFC3CFE2);
-  static const bleuPale = Color(0xFFEAF0FA);
+  static const bleuPale = Color(0xFFEBEFF7);
   static const blanc = Color(0xFFFFFFFF);
+  static const titreProfond = Color(0xFF06173A);
+  static const fondIcone = Color(0xFFEBEFF7);
+  static const contourIcone = Color(0xFFDCE3F2);
+  static const fondDouxMaquette = Color(0xFFEDF2F9);
+  static const inactifPilule = Color(0xFF7C8496);
+  static const chevron = Color(0xFF8A93A6);
   static const papier = blanc;
 
   /// Fonds propres conservés, carte membre et affiches.

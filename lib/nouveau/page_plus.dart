@@ -18,19 +18,17 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../app_models.dart' show Member;
 import '../i18n.dart';
 import 'destinations.dart';
-import 'icone_media.dart';
 import 'palette.dart';
 import 'roles_acces.dart';
 import 'smart.dart';
 
 class _EntreePlus {
   const _EntreePlus(this.titre, this.icone, this.destination,
-      {required this.sousTitre, this.iconeMedia = false});
+      {required this.sousTitre});
   final String titre;
   final IconData icone;
   final DestinationNouvelle destination;
-  final bool iconeMedia;
-  final String sousTitre;
+    final String sousTitre;
 }
 
 class _SectionPlus {
@@ -42,56 +40,57 @@ class _SectionPlus {
 final _sectionsMembre = [
   _SectionPlus('Mon compte', [
     _EntreePlus('Ma carte', LucideIcons.idCard, DestinationNouvelle.carte,
-        sousTitre: 'Carte numérique et QR'),
-    _EntreePlus('Mon profil', LucideIcons.users, DestinationNouvelle.profil,
-        sousTitre: 'Informations et photo'),
-    _EntreePlus('Cotisations', LucideIcons.circleDollarSign,
+        sousTitre: 'Carte numérique et QR gratuits'),
+    _EntreePlus('Mon profil', LucideIcons.user, DestinationNouvelle.profil,
+        sousTitre: 'Informations et profil public'),
+    _EntreePlus('Cotisations', LucideIcons.wallet,
         DestinationNouvelle.cotisations,
         sousTitre: '1 000 FCFA par mois'),
   ]),
-  _SectionPlus('Contenus', [
-    _EntreePlus('Média Chrétien', Icons.podcasts_rounded,
+  _SectionPlus('Vie spirituelle', [
+    _EntreePlus('Média Chrétien', LucideIcons.camera,
         DestinationNouvelle.mediaChretien,
-        sousTitre: 'Parole Vivante, enseignements et directs',
-        iconeMedia: true),
+        sousTitre: 'Parole Vivante, enseignements et directs'),
     _EntreePlus(
-        'Librairie', LucideIcons.shoppingBag, DestinationNouvelle.librairie,
-        sousTitre: 'Livres de prière & ouvrages'),
+        'Librairie', LucideIcons.bookMarked, DestinationNouvelle.librairie,
+        sousTitre: 'Livres et enseignements'),
   ]),
   _SectionPlus('Aide et réglages', [
-    _EntreePlus('Démarche', LucideIcons.fileText, DestinationNouvelle.demarche,
+    _EntreePlus('Démarche administrative', LucideIcons.fileText, DestinationNouvelle.demarche,
         sousTitre: 'Absences, autorisations et requêtes'),
-    _EntreePlus('Aide', LucideIcons.helpCircle, DestinationNouvelle.aide,
-        sousTitre: 'FAQ et support technique'),
+    _EntreePlus('Aide intégrée', LucideIcons.circleHelp, DestinationNouvelle.aide,
+        sousTitre: 'Réponses et gestes guidés'),
     _EntreePlus(
-        'Paramètres', LucideIcons.settings, DestinationNouvelle.parametres,
-        sousTitre: 'Accessibilité et réglages du compte'),
+        'Paramètres', LucideIcons.slidersHorizontal, DestinationNouvelle.parametres,
+        sousTitre: 'Langue, sécurité, accessibilité, hors ligne, à propos'),
   ]),
 ];
 
 final _sectionsAdmin = [
   _SectionPlus('Administration', [
     _EntreePlus(
-        'Statistiques', LucideIcons.barChart3, DestinationNouvelle.statistiques,
+        'Statistiques', LucideIcons.chartColumn, DestinationNouvelle.statistiques,
         sousTitre: 'Membres, présences, cotisations par période'),
     _EntreePlus(
         'Membres et Bureau', LucideIcons.users, DestinationNouvelle.structure,
         sousTitre: 'Bureau, membres, établissements, liaison'),
-    _EntreePlus('Nos établissements', Icons.apartment_outlined,
+    _EntreePlus('Nos établissements', LucideIcons.building2,
         DestinationNouvelle.etablissements,
         sousTitre: 'Cellules et établissements'),
     _EntreePlus('Élections', LucideIcons.vote, DestinationNouvelle.elections,
         sousTitre: 'Élections de la structure'),
-    _EntreePlus('Mes fonctions', Icons.work_outline_rounded,
+    _EntreePlus('Mes fonctions', LucideIcons.briefcase,
         DestinationNouvelle.fonctions,
         sousTitre: 'Responsabilités et affectations actives'),
+    _EntreePlus('Camps', LucideIcons.tent, DestinationNouvelle.camps,
+        sousTitre: 'Camps, inscriptions et badges'),
   ]),
   _SectionPlus('Aide et réglages', [
-    _EntreePlus('Aide', LucideIcons.helpCircle, DestinationNouvelle.aide,
-        sousTitre: 'FAQ et support technique'),
+    _EntreePlus('Aide intégrée', LucideIcons.circleHelp, DestinationNouvelle.aide,
+        sousTitre: 'Réponses et gestes guidés'),
     _EntreePlus(
-        'Paramètres', LucideIcons.settings, DestinationNouvelle.parametres,
-        sousTitre: 'Accessibilité et réglages du compte'),
+        'Paramètres', LucideIcons.slidersHorizontal, DestinationNouvelle.parametres,
+        sousTitre: 'Langue, sécurité, accessibilité, hors ligne, à propos'),
   ]),
 ];
 
@@ -146,7 +145,7 @@ class PagePlus extends StatelessWidget {
     return ListView(
       padding: EdgeInsets.fromLTRB(
         16,
-        16,
+        18,
         16,
         16 + MediaQuery.paddingOf(context).bottom,
       ),
@@ -155,13 +154,29 @@ class PagePlus extends StatelessWidget {
           rang: rang++,
           child: Row(children: [
             Expanded(
-              child: Text(
-                modeAdmin ? tr('Plus, admin') : tr('Menu'),
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w900,
-                  color: CouleursTheme.encre(context),
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr('Plus'),
+                    style: TextStyle(
+                      fontFamily: 'Lora',
+                      fontSize: 31,
+                      fontWeight: FontWeight.w700,
+                      color: CouleursTheme.encre(context),
+                    ),
+                  ),
+                  if (membre != null)
+                    Text(
+                      modeAdmin
+                          ? tr('Administration, Bureau')
+                          : '${membre!.name}, ${membre!.matricule}',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: CouleursTheme.doux(context),
+                      ),
+                    ),
+                ],
               ),
             ),
             if (onRecherche != null)
@@ -312,7 +327,7 @@ class _PorteEspace extends StatelessWidget {
                   Text(
                     modeAdmin
                         ? tr('Accueil, Bible, camps, ma carte')
-                        : tr('Tableau, membres, finances, scan'),
+                        : tr('Tableau, membres, finances, scan. Séparé de l’espace membre.'),
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.88),
                       fontSize: 13,
@@ -340,13 +355,10 @@ class _LignePlus extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(20),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
         child: Row(
           children: [
-            if (entree.iconeMedia)
-              const IconeMediaChretien(taille: 42)
-            else
-              IconeDouce(entree.icone),
+            IconeDouce(entree.icone, taille: 44),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -370,7 +382,7 @@ class _LignePlus extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 6),
-            Icon(LucideIcons.chevronRight, color: CouleursTheme.doux(context)),
+            const Icon(LucideIcons.chevronRight, size: 19, color: PaletteNouvelle.chevron),
           ],
         ),
       ),
