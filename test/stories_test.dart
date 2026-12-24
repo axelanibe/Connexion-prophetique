@@ -355,7 +355,7 @@ void main() {
       expect(find.text('ANIBE'), findsOneWidget);
       expect(find.text('MEL'), findsOneWidget);
       expect(find.text('Publier'), findsNothing);
-      expect(find.byIcon(Icons.play_arrow), findsNWidgets(2));
+      expect(find.byIcon(LucideIcons.circlePlay), findsNWidgets(2));
     });
 
     testWidgets('structure sans story, bouton publier visible', (tester) async {
@@ -391,7 +391,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
       expect(find.text('Publier'), findsNothing);
-      expect(find.byIcon(Icons.play_arrow), findsNothing);
+      expect(find.byIcon(LucideIcons.circlePlay), findsNothing);
     });
 
     testWidgets('serveur en erreur, bande cachée sans planter', (tester) async {
@@ -426,7 +426,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
       expect(find.text('ANIBE'), findsOneWidget);
-      expect(find.byIcon(Icons.play_arrow), findsOneWidget);
+      expect(find.byIcon(LucideIcons.circlePlay), findsOneWidget);
     });
 
     testWidgets('deux stories du même auteur, un seul cercle ANIBE',

@@ -84,7 +84,7 @@ void main() {
     expect(find.text('Accueil membre 2'), findsOneWidget);
     expect(find.text('Zone rafraîchie'), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('CONNEXION PROPHÉTIQUE'));
+    await tester.tap(find.bySemanticsLabel('CONNEXION PROPHÉTIQUE').first);
     await tester.pumpAndSettle();
     expect(find.text('Accueil membre 3'), findsOneWidget);
   });
@@ -108,7 +108,7 @@ void main() {
     expect(find.text('Tableau admin'), findsOneWidget);
     expect(find.text('Retour'), findsOneWidget);
     // Chaque onglet admin garde Retour visible.
-    for (final libelle in ['Membres', 'Camps', 'Scan', 'Plus', 'Tableau']) {
+    for (final libelle in ['Membres', 'Finances', 'Scan', 'Plus', 'Tableau']) {
       await tester.tap(pilule(libelle));
       await tester.pumpAndSettle();
       expect(find.text('Retour'), findsOneWidget, reason: libelle);

@@ -99,35 +99,32 @@ void main() {
         onMaCarte: () => cartes++,
         onTapEnCours: () => touchesEnCours++,
       );
-      expect(find.text('Maintenant'), findsOneWidget);
-      expect(find.text('Aujourd’hui'), findsWidgets);
-      expect(find.text('Accès rapides'), findsOneWidget);
+      expect(find.text('Maintenant'), findsNothing);
+      expect(find.text('Aujourd’hui'), findsNothing);
+      expect(find.text('Accès rapides'), findsNothing);
       expect(find.text('Ma carte'), findsWidgets);
-      expect(find.text('Activités à venir'), findsOneWidget);
-      expect(
-          _y(tester, 'Maintenant'), lessThan(_y(tester, 'Reprendre la Bible')));
-      expect(_y(tester, 'Reprendre la Bible'),
-          lessThan(_y(tester, 'Aujourd’hui')));
+      expect(find.text('Activités à venir'), findsNothing);
+      expect(_y(tester, 'PRIÈRE DU JOUR'), lessThan(_y(tester, 'Ma carte')));
+      expect(_y(tester, 'Ma carte'),
+          lessThan(_y(tester, 'Reprendre la Bible')));
       // Premiers pas retirés de l'accueil désengorgé.
       expect(find.text('Premiers pas de test'), findsNothing);
       expect(find.text('Photo'), findsNothing);
       expect(find.text('En direct'), findsNothing);
       expect(find.text('Actualité'), findsNothing);
-      expect(_y(tester, 'Aujourd’hui'), lessThan(_y(tester, 'Accès rapides')));
-      expect(_y(tester, 'Accès rapides'),
-          lessThan(_y(tester, 'Activités à venir')));
+      expect(_y(tester, 'Reprendre la Bible'),
+          lessThan(_y(tester, 'Retraite en cours')));
       expect(find.text('Cotisations'), findsNothing);
       expect(find.text('Bonjour, Axel'), findsOneWidget);
       // En cours une seule fois, dans Maintenant, pas au bas.
       expect(find.text('Retraite en cours'), findsOneWidget);
-      expect(find.text('En cours'), findsOneWidget);
-      expect(find.text('Camp à venir'), findsWidgets);
+      expect(find.text('Voir le camp'), findsOneWidget);
       // Fonctions existantes gardées dans Aujourd'hui.
       expect(find.text('PRIÈRE DU JOUR'), findsOneWidget);
       expect(find.text('Écouter'), findsOneWidget);
-      expect(find.text('Lire'), findsOneWidget);
-      expect(find.text('Jeux bibliques'), findsWidgets);
-      await tester.tap(find.text('Retraite en cours'));
+      expect(find.text('Lire'), findsNothing);
+      expect(find.text('Jeux'), findsOneWidget);
+      await tester.tap(find.text('Voir le camp'));
       await tester.pump();
       expect(touchesEnCours, 1);
       await tester.ensureVisible(find.text('Ma carte').first);
@@ -144,10 +141,10 @@ void main() {
         avecQuiz: false,
         avecEnCours: false,
       );
-      expect(find.text('Maintenant'), findsOneWidget);
+      expect(find.text('Maintenant'), findsNothing);
       expect(find.text('Aujourd’hui'), findsNothing);
-      expect(find.text('Accès rapides'), findsOneWidget);
-      expect(find.text('Activités à venir'), findsOneWidget);
+      expect(find.text('Accès rapides'), findsNothing);
+      expect(find.text('Activités à venir'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -168,7 +165,7 @@ void main() {
         avecFuture: false,
         onVoirCamps: () => voirTout++,
       );
-      expect(find.text('Maintenant'), findsOneWidget);
+      expect(find.text('Maintenant'), findsNothing);
       expect(find.text('Activités à venir'), findsNothing);
       expect(find.text('Voir tout'), findsNothing);
       expect(voirTout, 0);
@@ -177,7 +174,7 @@ void main() {
 
     testWidgets('320 px, aucun débordement', (tester) async {
       await _pomper(tester, largeur: 320, onMaCarte: () {});
-      expect(find.text('Maintenant'), findsOneWidget);
+      expect(find.text('Maintenant'), findsNothing);
       expect(find.text('Ma carte'), findsWidgets);
       expect(tester.takeException(), isNull);
     });

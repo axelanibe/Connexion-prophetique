@@ -97,23 +97,24 @@ void main() {
       expect(find.text('En direct'), findsNothing);
       expect(find.text('Premiers pas de test'), findsNothing);
       // Essentiel gardé.
-      expect(find.text('Publier'), findsOneWidget);
+      expect(find.text('Publier'), findsNothing);
       expect(find.text('Rechercher un verset, un membre, un événement'),
           findsOneWidget);
       expect(find.text('Prière'), findsWidgets);
       expect(find.text('Ma carte'), findsOneWidget);
-      expect(find.text('Jeux bibliques'), findsWidgets);
+      expect(find.text('Jeux'), findsOneWidget);
       expect(find.text('Reprendre la Bible'), findsOneWidget);
       expect(find.text('PRIÈRE DU JOUR'), findsOneWidget);
-      // Stories en haut, sous la recherche, avant Maintenant.
+      // Stories sous recherche, avant Prière du jour.
       final yRecherche = tester
           .getTopLeft(
               find.text('Rechercher un verset, un membre, un événement'))
           .dy;
       final yStories = tester.getTopLeft(find.text('Stories test')).dy;
-      final yMaintenant = tester.getTopLeft(find.text('Maintenant')).dy;
+      final yPriere = tester.getTopLeft(find.text('PRIÈRE DU JOUR')).dy;
       expect(yStories, greaterThan(yRecherche));
-      expect(yStories, lessThan(yMaintenant));
+      expect(yStories, lessThan(yPriere));
+      expect(find.text('Maintenant'), findsNothing);
       // Raccourci Don réel.
       await tester.tap(find.text('Don'));
       await tester.pump();

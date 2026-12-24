@@ -68,12 +68,12 @@ void main() {
     await tester
         .pumpWidget(MaterialApp(theme: buildTheme(), home: _coquille()));
     await tester.pumpAndSettle();
-    expect(find.text('CONNEXION PROPHÉTIQUE'), findsOneWidget);
+    expect(find.text('CONNEXION PROPHÉTIQUE'), findsNothing);
     expect(find.bySemanticsLabel('CONNEXION PROPHÉTIQUE'), findsWidgets);
     expect(find.byIcon(LucideIcons.menu), findsNothing);
     expect(find.textContaining('Ouvrir l’application'), findsNothing);
     expect(find.byKey(const ValueKey('piluleVerre')), findsOneWidget);
-    for (final label in ['Accueil', 'Bible', 'Camps', 'Connexion', 'Plus']) {
+    for (final label in ['Accueil', 'Bible', 'Camps', 'Connexion', 'Plus', 'Assistant']) {
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('piluleVerre')),
@@ -83,7 +83,7 @@ void main() {
         reason: label,
       );
     }
-    expect(find.byTooltip('Assistant'), findsOneWidget);
+    expect(find.byTooltip('Assistant'), findsNothing);
     expect(find.byIcon(LucideIcons.layoutGrid), findsOneWidget);
     expect(find.byKey(const ValueKey('badgeMessagerie')), findsOneWidget);
     expect(find.byKey(const ValueKey('badgeNotifications')), findsOneWidget);
@@ -112,9 +112,8 @@ void main() {
     expect(find.text('Espace admin'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('porteEspace')));
     await tester.pumpAndSettle();
-    expect(find.text('Espace admin'), findsOneWidget);
     expect(find.text('Tableau admin réel'), findsOneWidget);
-    for (final label in ['Tableau', 'Membres', 'Camps', 'Scan', 'Plus']) {
+    for (final label in ['Tableau', 'Membres', 'Finances', 'Scan', 'Plus', 'Assistant']) {
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('piluleVerre')),
@@ -228,14 +227,15 @@ void main() {
     expect(find.text('Quoi de neuf, Axel ?'), findsNothing);
     expect(find.text('Rechercher un verset, un membre, un événement'),
         findsOneWidget);
-    expect(find.text('Maintenant'), findsOneWidget);
+    expect(find.text('Maintenant'), findsNothing);
+    expect(find.text('Prière'), findsOneWidget);
+    expect(find.text('Jeux'), findsOneWidget);
     expect(find.text('Reprendre la Bible'), findsOneWidget);
     expect(find.text('Exode 1, verset 8'), findsOneWidget);
     expect(find.text('Cotisations'), findsNothing);
     expect(find.text('Amen'), findsOneWidget);
-    await tester.tap(find.text('Publier'));
-    await tester.pump();
-    expect(composer, 1);
+    expect(find.text('Publier'), findsNothing);
+    expect(composer, 0);
     await tester.scrollUntilVisible(find.text('Partager'), 300,
         scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('Partager'));
@@ -272,7 +272,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Menu'), findsOneWidget);
+    expect(find.text('Plus'), findsOneWidget);
     expect(find.text('Mon profil'), findsOneWidget);
     await expectLater(
       find.byType(PagePlus),

@@ -30,12 +30,12 @@ void main() {
     expect(PaletteNouvelle.bleuFonce, const Color(0xFF081E42));
     expect(PaletteNouvelle.bleuProfond, const Color(0xFF0B2A5E));
     expect(PaletteNouvelle.bleuNuitProfond, const Color(0xFF0B2A5E));
-    expect(PaletteNouvelle.encre, const Color(0xFF0A1B33));
-    expect(PaletteNouvelle.gris, const Color(0xFF5A6B84));
+    expect(PaletteNouvelle.encre, const Color(0xFF131C30));
+    expect(PaletteNouvelle.gris, const Color(0xFF5A6579));
     expect(PaletteNouvelle.surface, const Color(0xFFF7F9FC));
-    expect(PaletteNouvelle.bordure, const Color(0xFFE2E8F2));
+    expect(PaletteNouvelle.bordure, const Color(0xFFE2EAF4));
     expect(PaletteNouvelle.bordureForte, const Color(0xFFC3CFE2));
-    expect(PaletteNouvelle.bleuPale, const Color(0xFFEAF0FA));
+    expect(PaletteNouvelle.bleuPale, const Color(0xFFEBEFF7));
     expect(PaletteNouvelle.rouge, const Color(0xFFD81E36));
     expect(PaletteNouvelle.orLogo, const Color(0xFFE8A317));
     expect(PaletteNouvelle.blanc, Colors.white);
@@ -95,11 +95,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(BottomNavigationBar), findsNothing);
       expect(find.byKey(const ValueKey('piluleVerre')), findsOneWidget);
-      expect(find.text('CONNEXION PROPHÉTIQUE'), findsOneWidget);
+      expect(find.text('CONNEXION PROPHÉTIQUE'), findsNothing);
       expect(find.byIcon(LucideIcons.menu), findsNothing);
-      // Assistant discret en-tête, icône seule, infobulle gardée.
-      expect(find.byTooltip('Assistant'), findsOneWidget);
-      for (final label in ['Accueil', 'Bible', 'Camps', 'Connexion', 'Plus']) {
+      // Assistant pilule maquette, aucun en-tête.
+      expect(find.byTooltip('Assistant'), findsNothing);
+      for (final label in ['Accueil', 'Bible', 'Camps', 'Connexion', 'Plus', 'Assistant']) {
         expect(
           find.descendant(
             of: find.byKey(const ValueKey('piluleVerre')),
