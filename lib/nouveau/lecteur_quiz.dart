@@ -6,6 +6,7 @@
 // Maquette Jeux et Compétitions, 6 déc. 2026. En match, échelle
 // de 10 niveaux avec paliers sûrs 3 et 7, et trois aides, chacune
 // une fois : 50:50, Passer, Référence.
+import 'dart:async';
 import 'dart:math' show Random;
 
 import 'package:flutter/material.dart';
@@ -57,6 +58,11 @@ class _LecteurQuizState extends State<LecteurQuiz> {
   var _index = 0;
   var _score = 0;
   int? _choisie;
+  int? _selection;
+  var _suspense = false;
+  var _tempsEcoule = false;
+  var _secondes = 30;
+  Timer? _minuteur;
   var _termine = false;
   var _echoue = false;
 
@@ -75,11 +81,32 @@ class _LecteurQuizState extends State<LecteurQuiz> {
     return niveauFinalMatch(bonnesReponses: _score, echoue: _echoue);
   }
 
+  @override
+  void initState() { super.initState(); _demarrerChrono(); }
+  @override
+  void dispose() { _minuteur?.cancel(); super.dispose(); }
+  void _demarrerChrono() {
+    _minuteur?.cancel(); _secondes = 30;
+    _minuteur = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || _choisie != null || _suspense || _termine) return;
+      setState(() => _secondes--);
+      if (_secondes <= 0) { _minuteur?.cancel(); setState(() { _tempsEcoule = true; _choisie = -1; if (widget.estMatch) _echoue = true; }); }
+    });
+  }
+  Future<void> _valider() async {
+    if (_selection == null || _choisie != null || _suspense) return;
+    setState(() => _suspense = true);
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    if (!mounted) return;
+    setState(() => _suspense = false);
+    _repondre(_selection!);
+  }
   /// Réponse définitive : verrouillée dès le choix, aucune
   /// avance automatique. Le verset exact se révèle, puis le
   /// bouton Suivant fait avancer.
   void _repondre(int index) {
     if (_choisie != null || _termine) return;
+    _minuteur?.cancel();
     final bonne = index == _question.correctIndex;
     setState(() {
       _choisie = index;
@@ -96,10 +123,11 @@ class _LecteurQuizState extends State<LecteurQuiz> {
     } else {
       setState(() {
         _index++;
-        _choisie = null;
+        _choisie = null; _selection = null; _tempsEcoule = false;
         _masquees = <int>{};
         _referenceVisible = false;
       });
+      _demarrerChrono();
     }
   }
 
@@ -145,10 +173,11 @@ class _LecteurQuizState extends State<LecteurQuiz> {
       widget.onTermine?.call(_score, _total, _niveau);
     } else {
       setState(() {
-        _index++;
+        _index++; _selection = null; _tempsEcoule = false;
         _masquees = <int>{};
         _referenceVisible = false;
       });
+      _demarrerChrono();
     }
   }
 
@@ -167,27 +196,25 @@ class _LecteurQuizState extends State<LecteurQuiz> {
       // seul laisse repartir normalement.
       canPop: _termine,
       child: Scaffold(
-        backgroundColor: CouleursTheme.fond(context),
+        backgroundColor: const Color(0xFF0B2A5E),
         appBar: AppBar(
           automaticallyImplyLeading: false,
           leadingWidth: 84,
-          leading: ModalRoute.of(context)?.canPop == true
-              ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
-              : null,
+          leading: RetourEcrit(couleur: Colors.white, onRetour: _termine ? () => Navigator.of(context).maybePop() : _confirmerAbandon),
           title: Text(widget.titre),
           // Titre blanc du thème global sur fond blanc : illisible.
           // Style explicite, encre du thème, bleu nuit en clair.
           titleTextStyle:
-              Ux.title(size: 18, color: CouleursTheme.encre(context)),
-          backgroundColor: CouleursTheme.fond(context),
-          foregroundColor: CouleursTheme.encre(context),
+              Ux.title(size: 18, color: Colors.white),
+          backgroundColor: const Color(0xFF0B2A5E),
+          foregroundColor: Colors.white,
           elevation: 0,
           actions: [
             if (!_termine)
               TextButton(
                 onPressed: _confirmerAbandon,
                 style: TextButton.styleFrom(
-                  foregroundColor: CouleursTheme.doux(context),
+                  foregroundColor: Colors.white,
                   minimumSize: const Size(48, 48),
                 ),
                 child: Text(tr('Abandonner'),
@@ -202,213 +229,124 @@ class _LecteurQuizState extends State<LecteurQuiz> {
 
   Widget _questionVue() {
     final question = _question;
+    const bleu = Color(0xFF0B2A5E);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 128),
       children: [
         Row(children: [
-          Expanded(
-            child: Text(
-              '${tr('Question')} ${_index + 1} ${tr('sur')} $_total',
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                color: CouleursTheme.encre(context),
-              ),
-            ),
-          ),
-          if (widget.estMatch)
-            Text(
-              '${tr('Niveau')} $_score ${tr('sur')} $niveauxMatch',
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                color: CouleursTheme.orTexte(context),
-              ),
-            ),
+          Expanded(child: Text('${tr('Question')} ${_index + 1} ${tr('sur')} $_total',
+              style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.white))),
+          Semantics(label: '${tr('Temps restant')} $_secondes',
+            child: Text(_choisie != null ? tr('Pause') : '$_secondes s',
+                style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white, fontSize: 18))),
         ]),
         const SizedBox(height: 8),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(
-            value: (_index + 1) / _total,
-            minHeight: 6,
-            backgroundColor: CouleursTheme.ligne(context),
-            valueColor: const AlwaysStoppedAnimation(PaletteNouvelle.or),
-          ),
-        ),
-        if (widget.estMatch) ...[
-          const SizedBox(height: 12),
-          _echelle(),
-        ],
-        const SizedBox(height: 20),
-        Text(
-          question.question,
-          style: TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.w700,
-            color: CouleursTheme.encre(context),
-          ),
-        ),
+        ClipRRect(borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(value: _secondes / 30, minHeight: 6,
+              backgroundColor: Colors.white24, valueColor: const AlwaysStoppedAnimation(Colors.white))),
+        const SizedBox(height: 12),
+        _echelle(),
+        const SizedBox(height: 12),
+        _aides(),
         if (_referenceVisible && question.verseReference.isNotEmpty) ...[
+          Text(question.verseReference, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
           const SizedBox(height: 10),
-          Text(
-            question.verseReference,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: CouleursTheme.orTexte(context),
-            ),
-          ),
         ],
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18),
+),
+          child: Text(question.question, textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: bleu)),
+        ),
         const SizedBox(height: 16),
-        if (widget.estMatch) _aides(),
         for (var i = 0; i < question.choices.length; i++)
           if (!_masquees.contains(i)) _boutonReponse(question, i),
+        if (_selection != null && _choisie == null) ...[
+          const SizedBox(height: 8),
+          SizedBox(height: 54, child: FilledButton(
+            key: const ValueKey('validerQuiz'),
+            onPressed: _suspense ? null : _valider,
+            style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: bleu,
+                textStyle: const TextStyle(fontWeight: FontWeight.w900)),
+            child: Text(_suspense ? tr('Suspense…') : tr('Valider')),
+          )),
+        ],
         if (_choisie != null) ...[
           const SizedBox(height: 12),
-          Text(
-            _choisie == question.correctIndex
-                ? tr('Bonne réponse.')
-                : tr('La bonne réponse est en vert.'),
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              color: _choisie == question.correctIndex
-                  ? (CouleursTheme.estSombre(context)
-                      ? const Color(0xFF81C784)
-                      : const Color(0xFF1B5E20))
-                  : (CouleursTheme.estSombre(context)
-                      ? const Color(0xFFE57373)
-                      : const Color(0xFFB3261E)),
-            ),
-          ),
+          Text(_tempsEcoule ? tr('Temps écoulé.') : _choisie == question.correctIndex ? tr('Bonne réponse.') : tr('La bonne réponse est en vert.'),
+              style: TextStyle(fontWeight: FontWeight.w800,
+                  color: !_tempsEcoule && _choisie == question.correctIndex ? Colors.green.shade300 : Colors.red.shade300)),
           const SizedBox(height: 12),
-          VersetExactQuiz(
-            reference: question.verseReference,
-            explication: question.explanation,
-            fournisseur: widget.fournisseurVerset,
-          ),
+          VersetExactQuiz(reference: question.verseReference, explication: question.explanation, fournisseur: widget.fournisseurVerset),
           const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: FilledButton(
-              key: const ValueKey('suivantQuiz'),
-              onPressed: _suivant,
-              style: FilledButton.styleFrom(
-                backgroundColor: CouleursTheme.estSombre(context)
-                    ? PaletteNouvelle.or
-                    : PaletteNouvelle.bleuNuit,
-                foregroundColor: CouleursTheme.estSombre(context)
-                    ? PaletteNouvelle.bleuNuit
-                    : Colors.white,
-                textStyle:
-                    const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-              ),
-              child: Text(_echoue || _index + 1 >= _total
-                  ? tr('Voir le résultat')
-                  : tr('Suivant')),
-            ),
-          ),
+          SizedBox(height: 54, child: FilledButton(
+            key: const ValueKey('suivantQuiz'), onPressed: _suivant,
+            style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: bleu,
+                textStyle: const TextStyle(fontWeight: FontWeight.w900)),
+            child: Text(_echoue || _index + 1 >= _total ? tr('Voir le résultat') : tr('Suivant')),
+          )),
         ],
       ],
     );
   }
 
   Widget _echelle() {
-    return Row(
-      children: [
-        for (var niveau = 1; niveau <= niveauxMatch; niveau++)
-          Expanded(
-            child: Container(
-              height: 6,
-              margin: const EdgeInsets.symmetric(horizontal: 1.5),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(3),
-                color: niveau <= _score
-                    ? PaletteNouvelle.or
-                    : paliersMatch.contains(niveau)
-                        ? PaletteNouvelle.bleuNuit.withValues(alpha: 0.35)
-                        : CouleursTheme.ligne(context),
-              ),
-            ),
-          ),
-      ],
-    );
+    final total = widget.estMatch ? niveauxMatch : _total;
+    return Row(children: [
+      for (var niveau = 1; niveau <= total; niveau++)
+        Expanded(child: Container(height: 6, margin: const EdgeInsets.symmetric(horizontal: 1.5),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(3),
+            color: niveau <= _score ? Colors.white : (niveau == 5 || niveau == 10) ? Colors.white70 : Colors.white24))),
+    ]);
   }
 
   Widget _aides() {
-    Widget aide(String libelle, bool utilisee, VoidCallback action) {
-      return Expanded(
-        child: OutlinedButton(
-          onPressed: utilisee ? null : action,
-          style: OutlinedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            side: BorderSide(color: CouleursTheme.ligne(context)),
-            foregroundColor: CouleursTheme.encre(context),
-          ),
-          child: Text(libelle, style: const TextStyle(fontSize: 13)),
-        ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(children: [
-        aide('50:50', _cinquanteUtilisee, _utiliserCinquante),
-        const SizedBox(width: 8),
-        aide(tr('Passer'), _passerUtilisee, _utiliserPasser),
-        const SizedBox(width: 8),
-        aide(tr('Référence'), _referenceUtilisee, _utiliserReference),
-      ]),
-    );
+    Widget aide(String libelle, bool utilisee, VoidCallback action) => Expanded(
+      child: OutlinedButton(onPressed: utilisee || _choisie != null ? null : action,
+        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 12),
+          side: const BorderSide(color: Colors.white), foregroundColor: Colors.white,
+          disabledForegroundColor: Colors.white38),
+        child: Text(libelle, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800))));
+    return Padding(padding: const EdgeInsets.only(bottom: 12), child: Row(children: [
+      aide('50:50', _cinquanteUtilisee, _utiliserCinquante), const SizedBox(width: 8),
+      aide(tr('Public'), _passerUtilisee, _utiliserPasser), const SizedBox(width: 8),
+      aide(tr('Indice'), _referenceUtilisee, _utiliserReference),
+    ]));
   }
 
   Widget _boutonReponse(QuizQuestion question, int index) {
     final lettres = ['A', 'B', 'C', 'D'];
-    final lettre = index < lettres.length ? lettres[index] : '';
-    Color? fond;
-    Color? bord;
-    Color texte = CouleursTheme.encre(context);
-    if (_choisie != null) {
-      if (index == question.correctIndex) {
-        fond = Colors.green.shade100;
-        bord = Colors.green.shade700;
-        texte = Colors.green.shade900;
-      } else if (index == _choisie) {
-        fond = Colors.red.shade100;
-        bord = Colors.red.shade700;
-        texte = Colors.red.shade900;
-      }
+    const bleu = Color(0xFF0B2A5E);
+    var fond = bleu; var bord = Colors.white; var texte = Colors.white;
+    if (_choisie != null && index == question.correctIndex) {
+      fond = Colors.green.shade700; bord = Colors.green.shade700;
+    } else if (_choisie != null && index == _choisie) {
+      fond = Colors.red.shade700; bord = Colors.red.shade700;
+    } else if (_selection == index) {
+      fond = Colors.white; texte = bleu;
     }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Semantics(
-        button: true,
-        selected: _choisie == index,
-        label: question.choices[index],
-        child: SizedBox(
-          width: double.infinity,
-          child: OutlinedButton(
-            onPressed: _choisie != null ? null : () => _repondre(index),
-            style: OutlinedButton.styleFrom(
-              alignment: Alignment.centerLeft,
-              minimumSize: const Size(double.infinity, 48),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              backgroundColor: fond,
-              side: BorderSide(color: bord ?? CouleursTheme.ligne(context)),
-              foregroundColor: texte,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            child: Text(
-              lettre.isEmpty
-                  ? question.choices[index]
-                  : '$lettre. ${question.choices[index]}',
-              style: const TextStyle(fontSize: 15),
-            ),
-          ),
-        ),
-      ),
-    );
+    return Padding(padding: const EdgeInsets.only(bottom: 10),
+      child: Semantics(button: true, selected: _selection == index, label: question.choices[index],
+        child: SizedBox(width: double.infinity, child: OutlinedButton(
+          onPressed: _choisie != null || _suspense ? null : () => setState(() => _selection = index),
+          style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft,
+            minimumSize: const Size(double.infinity, 56),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            backgroundColor: fond, side: BorderSide(color: bord), foregroundColor: texte,
+            disabledForegroundColor: texte,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+          child: Row(children: [
+            CircleAvatar(radius: 16, backgroundColor: Colors.transparent,
+              child: Text(index < lettres.length ? lettres[index] : '',
+                  style: TextStyle(color: texte, fontWeight: FontWeight.w900))),
+            const SizedBox(width: 8),
+            Expanded(child: Text(question.choices[index], style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
+            if (_choisie != null && index == question.correctIndex) const Icon(Icons.check, color: Colors.white),
+            if (_choisie != null && index == _choisie && index != question.correctIndex) const Icon(Icons.close, color: Colors.white),
+          ]),
+        ))));
   }
 
   Widget _resultat() {
@@ -422,7 +360,7 @@ class _LecteurQuizState extends State<LecteurQuiz> {
             ? tr('Bien joué !')
             : tr('Bon début !');
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 32, 20, 24),
+      padding: const EdgeInsets.fromLTRB(20, 32, 20, 128),
       children: [
         Center(
           child: SizedBox(
@@ -435,8 +373,8 @@ class _LecteurQuizState extends State<LecteurQuiz> {
                 child: CircularProgressIndicator(
                   value: _total == 0 ? 0 : _score / _total,
                   strokeWidth: 10,
-                  backgroundColor: CouleursTheme.ligne(context),
-                  valueColor: const AlwaysStoppedAnimation(PaletteNouvelle.or),
+                  backgroundColor: Colors.white24,
+                  valueColor: const AlwaysStoppedAnimation(Colors.white),
                 ),
               ),
               Text(
@@ -444,7 +382,7 @@ class _LecteurQuizState extends State<LecteurQuiz> {
                 style: TextStyle(
                   fontSize: 26,
                   fontWeight: FontWeight.w800,
-                  color: CouleursTheme.encre(context),
+                  color: Colors.white,
                 ),
               ),
             ]),
@@ -457,7 +395,7 @@ class _LecteurQuizState extends State<LecteurQuiz> {
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w800,
-              color: CouleursTheme.encre(context),
+              color: Colors.white,
             ),
           ),
         ),
@@ -468,7 +406,7 @@ class _LecteurQuizState extends State<LecteurQuiz> {
               '${tr('Niveau atteint')} : $_niveau ${tr('sur')} $niveauxMatch',
               style: TextStyle(
                 fontWeight: FontWeight.w700,
-                color: CouleursTheme.orTexte(context),
+                color: Colors.white,
               ),
             ),
           ),
@@ -481,8 +419,8 @@ class _LecteurQuizState extends State<LecteurQuiz> {
             child: FilledButton(
               onPressed: widget.onFin,
               style: FilledButton.styleFrom(
-                backgroundColor: PaletteNouvelle.bleuNuit,
-                foregroundColor: Colors.white,
+                backgroundColor: Colors.white,
+                foregroundColor: const Color(0xFF0B2A5E),
               ),
               child: Text(widget.boutonFin!),
             ),

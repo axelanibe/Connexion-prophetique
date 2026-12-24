@@ -68,9 +68,10 @@ Duration dureeDouce(BuildContext context,
 /// Retour écrit, sans flèche, partout dans les
 /// destinations. Cible pleine, libellé toujours visible.
 class RetourEcrit extends StatelessWidget {
-  const RetourEcrit({super.key, required this.onRetour, this.libelle});
+  const RetourEcrit({super.key, required this.onRetour, this.libelle, this.couleur});
   final VoidCallback onRetour;
   final String? libelle;
+  final Color? couleur;
 
   @override
   Widget build(BuildContext context) {
@@ -80,7 +81,7 @@ class RetourEcrit extends StatelessWidget {
       child: TextButton(
         onPressed: onRetour,
         style: TextButton.styleFrom(
-          foregroundColor: CouleursTheme.accentTexte(context),
+          foregroundColor: couleur ?? CouleursTheme.accentTexte(context),
           minimumSize: Size(0, hauteurTouche),
           padding: const EdgeInsets.symmetric(horizontal: 10),
           textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
@@ -463,12 +464,8 @@ class PiluleVerre extends StatelessWidget {
     final entree = entrees[i];
     final choisi = i == actif && !entree.assistant;
     final couleur = choisi
-        ? (actifFonce || sombre
-            ? Colors.white
-            : PaletteNouvelle.bleu)
-        : (sombre
-            ? PaletteNouvelle.douxSombre
-            : PaletteNouvelle.inactifPilule);
+        ? (actifFonce || sombre ? Colors.white : PaletteNouvelle.bleu)
+        : (sombre ? PaletteNouvelle.douxSombre : PaletteNouvelle.inactifPilule);
     final couleurLibelle = entree.assistant
         ? PaletteNouvelle.bleu
         : choisi

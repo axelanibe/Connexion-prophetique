@@ -605,19 +605,50 @@ class _PageAccueilState extends State<PageAccueil> {
     final maintenant = DateTime.now();
     final heure = widget.heure ?? maintenant.hour;
     final joursFr = [
-      'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'
+      'Lundi',
+      'Mardi',
+      'Mercredi',
+      'Jeudi',
+      'Vendredi',
+      'Samedi',
+      'Dimanche'
     ];
     final joursEn = [
-      'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
       'Sunday'
     ];
     final moisFr = [
-      'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet',
-      'août', 'septembre', 'octobre', 'novembre', 'décembre'
+      'janvier',
+      'février',
+      'mars',
+      'avril',
+      'mai',
+      'juin',
+      'juillet',
+      'août',
+      'septembre',
+      'octobre',
+      'novembre',
+      'décembre'
     ];
     final moisEn = [
-      'January', 'February', 'March', 'April', 'May', 'June', 'July',
-      'August', 'September', 'October', 'November', 'December'
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December'
     ];
     final moment = heure >= 5 && heure < 12
         ? tr('Matin')
@@ -640,7 +671,7 @@ class _PageAccueilState extends State<PageAccueil> {
       children: [
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(18, 12, 18, 26),
+          clipBehavior: Clip.antiAlias,
           decoration: const BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
@@ -653,60 +684,67 @@ class _PageAccueilState extends State<PageAccueil> {
             ),
             borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Stack(
             children: [
-              Text(
-                _dateMoment,
-                style: const TextStyle(
-                  color: PaletteNouvelle.bleu,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                widget.visiteur
-                    ? tr('Bienvenue')
-                    : _prenom.isEmpty
-                        ? tr(salutationAccueil(
-                            widget.heure ?? DateTime.now().hour))
-                        : '${tr(salutationAccueil(widget.heure ?? DateTime.now().hour))}, $_prenom',
-                style: const TextStyle(
-                  color: PaletteNouvelle.titreProfond,
-                  fontFamily: 'Lora',
-                  fontSize: 32,
-                  height: 1.1,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Semantics(
-                button: true,
-                label: tr('Mot du moment, toucher pour le suivant'),
-                child: InkWell(
-                  onTap: () => _motSuivant(),
-                  borderRadius: BorderRadius.circular(8),
-                  child: AnimatedSwitcher(
-                    duration: _mouvementReduit
-                        ? Duration.zero
-                        : const Duration(milliseconds: 450),
-                    transitionBuilder: (child, animation) =>
-                        FadeTransition(opacity: animation, child: child),
-                    child: Align(
-                      key: ValueKey(_motIndex),
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        tr(motsValorisantsAccueil[_motIndex]),
-                        key: const ValueKey('motValorisant'),
-                        style: const TextStyle(
-                          color: Color(0xFF4A5266),
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 26),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _dateMoment,
+                      style: const TextStyle(
+                        color: PaletteNouvelle.bleu,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      widget.visiteur
+                          ? tr('Bienvenue')
+                          : _prenom.isEmpty
+                              ? tr(salutationAccueil(
+                                  widget.heure ?? DateTime.now().hour))
+                              : '${tr(salutationAccueil(widget.heure ?? DateTime.now().hour))}, $_prenom',
+                      style: const TextStyle(
+                        color: PaletteNouvelle.titreProfond,
+                        fontFamily: 'Lora',
+                        fontSize: 32,
+                        height: 1.1,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Semantics(
+                      button: true,
+                      label: tr('Mot du moment, toucher pour le suivant'),
+                      child: InkWell(
+                        onTap: () => _motSuivant(),
+                        borderRadius: BorderRadius.circular(8),
+                        child: AnimatedSwitcher(
+                          duration: _mouvementReduit
+                              ? Duration.zero
+                              : const Duration(milliseconds: 450),
+                          transitionBuilder: (child, animation) =>
+                              FadeTransition(opacity: animation, child: child),
+                          child: Align(
+                            key: ValueKey(_motIndex),
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              tr(motsValorisantsAccueil[_motIndex]),
+                              key: const ValueKey('motValorisant'),
+                              style: const TextStyle(
+                                color: Color(0xFF4A5266),
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ],
@@ -830,8 +868,8 @@ class _PageAccueilState extends State<PageAccueil> {
                 reprise ?? widget.versetPriere?.reference ?? '',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style:
-                    TextStyle(fontSize: 12.5, color: CouleursTheme.doux(context)),
+                style: TextStyle(
+                    fontSize: 12.5, color: CouleursTheme.doux(context)),
               ),
             ],
           ),
@@ -850,7 +888,6 @@ class _PageAccueilState extends State<PageAccueil> {
       ]),
     );
   }
-
 }
 
 /// Prière du jour immersive, héros bleu profond, texte
@@ -912,7 +949,7 @@ class _CartePriereImmersive extends StatelessWidget {
     }
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
@@ -932,74 +969,83 @@ class _CartePriereImmersive extends StatelessWidget {
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Stack(
         children: [
-          Row(children: [
-            Expanded(
-              child: Text(
-                tr('PRIÈRE DU JOUR'),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.96,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Expanded(
+                    child: Text(
+                      tr('PRIÈRE DU JOUR'),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.96,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    width: 28,
+                    height: 2,
+                    margin: const EdgeInsets.only(right: 4),
+                    decoration: BoxDecoration(
+                      color: PaletteNouvelle.orLogo,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: onMasquer,
+                    icon: const Icon(LucideIcons.x,
+                        size: 20, color: Colors.white),
+                    tooltip: tr('Masquer'),
+                  ),
+                ]),
+                Text(
+                  verset.texte,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontFamily: 'Lora',
+                    fontSize: 18,
+                    height: 1.5,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
-              ),
-            ),
-            Container(
-              width: 28,
-              height: 2,
-              margin: const EdgeInsets.only(right: 4),
-              decoration: BoxDecoration(
-                color: PaletteNouvelle.orLogo,
-                borderRadius: BorderRadius.circular(999),
-              ),
-            ),
-            IconButton(
-              onPressed: onMasquer,
-              icon: const Icon(LucideIcons.x, size: 20, color: Colors.white),
-              tooltip: tr('Masquer'),
-            ),
-          ]),
-          Text(
-            verset.texte,
-            style: const TextStyle(
-              color: Colors.white,
-              fontFamily: 'Lora',
-              fontSize: 18,
-              height: 1.5,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              verset.reference,
-              style: const TextStyle(
-                color: PaletteNouvelle.bleu,
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-              ),
+                const SizedBox(height: 12),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    verset.reference,
+                    style: const TextStyle(
+                      color: PaletteNouvelle.bleu,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(children: [
+                  action(
+                    enEcoute ? LucideIcons.square : LucideIcons.headphones,
+                    enEcoute ? tr('Arrêter') : tr('Écouter'),
+                    onEcouter,
+                  ),
+                  const SizedBox(width: 8),
+                  action(LucideIcons.thumbsUp, tr('Amen'), onAmen, actif: amen),
+                  const SizedBox(width: 8),
+                  action(LucideIcons.share2, tr('Partager'), onPartager),
+                ]),
+              ],
             ),
           ),
-          const SizedBox(height: 12),
-          Row(children: [
-            action(
-              enEcoute ? LucideIcons.square : LucideIcons.headphones,
-              enEcoute ? tr('Arrêter') : tr('Écouter'),
-              onEcouter,
-            ),
-            const SizedBox(width: 8),
-            action(LucideIcons.thumbsUp, tr('Amen'), onAmen, actif: amen),
-            const SizedBox(width: 8),
-            action(LucideIcons.share2, tr('Partager'), onPartager),
-          ]),
         ],
       ),
     );
