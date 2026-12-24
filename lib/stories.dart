@@ -10,7 +10,6 @@
 
 import 'dart:async';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -26,9 +25,9 @@ import 'nouveau/palette.dart';
 import 'temoignages.dart';
 
 // Palette de l'application, mêmes valeurs que HomeWeb.
-const _nuit = Color(0xFF14233C);
-const _or = Color(0xFF0B5ED7);
-const _grisTexte = Color(0xFF5E687C);
+const _nuit = Color(0xFF0B2A5E);
+const _or = Color(0xFFE8A317);
+const _grisTexte = Color(0xFF5A6579);
 
 /// Durée d'affichage d'une photo dans le lecteur : 5 secondes,
 /// puis passage à la suivante. Une vidéo joue jusqu'à sa fin.
@@ -250,12 +249,12 @@ class _StoriesStripState extends State<StoriesStrip> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.auto_stories_outlined, color: _nuit),
+              leading: const Icon(LucideIcons.bookOpen, color: _nuit),
               title: Text(tr('Story')),
               onTap: () => Navigator.of(c).pop('story'),
             ),
             ListTile(
-              leading: const Icon(Icons.ondemand_video_outlined, color: _nuit),
+              leading: const Icon(LucideIcons.circlePlay, color: _nuit),
               title: Text(tr('Témoignage')),
               onTap: () => Navigator.of(c).pop('temoignage'),
             ),
@@ -307,15 +306,15 @@ class _StoriesStripState extends State<StoriesStrip> {
     // plus récente, le lecteur s'ouvre dessus et défile ensuite
     // dans toutes les stories.
     final groupes = grouperStoriesParAuteur(_stories);
-    // Bande compacte en haut de l'accueil, sous la
-    // recherche. Cartes 68 sur 96, Publier gardé.
+    // Maquette 23 déc. 2026, cercles 48, anneau bleu nuit
+    // rouge or, libellé dessous, Publier plus rouge.
     return SizedBox(
-      height: 104,
+      height: 80,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(0, 4, 0, 4),
         itemCount: groupes.length + (_peutPublier ? 1 : 0),
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        separatorBuilder: (_, __) => const SizedBox(width: 14),
         itemBuilder: (context, index) {
           if (_peutPublier && index == 0)
             return _CerclePublier(onTap: _publier);
@@ -329,68 +328,79 @@ class _StoriesStripState extends State<StoriesStrip> {
   }
 }
 
+Widget _anneauStory({required Widget enfant}) {
+  return Container(
+    width: 48,
+    height: 48,
+    padding: const EdgeInsets.all(2),
+    decoration: const BoxDecoration(
+      shape: BoxShape.circle,
+      gradient: SweepGradient(colors: [
+        PaletteNouvelle.bleu,
+        PaletteNouvelle.rouge,
+        PaletteNouvelle.orLogo,
+        PaletteNouvelle.bleu,
+      ]),
+    ),
+    child: Container(
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.white,
+      ),
+      alignment: Alignment.center,
+      child: enfant,
+    ),
+  );
+}
+
 class _CerclePublier extends StatelessWidget {
   const _CerclePublier({required this.onTap});
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Semantics(
-      button: true,
-      label: tr('Publier une story ou un témoignage'),
-      child: GestureDetector(
+        button: true,
+        label: tr('Publier une story ou un témoignage'),
+        child: GestureDetector(
           onTap: onTap,
-          child: Container(
-              width: 68,
-              height: 96,
-              decoration: BoxDecoration(
-                  color: CouleursTheme.carte(context),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: CouleursTheme.ligne(context)),
-                  boxShadow: [
-                    BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.08),
-                        blurRadius: 4,
-                        offset: const Offset(0, 1))
-                  ]),
-              clipBehavior: Clip.antiAlias,
-              child: Stack(children: [
+          child: SizedBox(
+            width: 56,
+            child: Column(children: [
+              Stack(clipBehavior: Clip.none, children: [
+                _anneauStory(
+                  enfant: const Icon(LucideIcons.camera,
+                      size: 28, color: PaletteNouvelle.bleu),
+                ),
                 Positioned(
-                    left: 0,
-                    right: 0,
-                    top: 0,
-                    bottom: 30,
-                    child: Container(
-                        color: const Color(0xFFE2EBF8),
-                        alignment: Alignment.center,
-                        child: const Icon(LucideIcons.camera,
-                            size: 26, color: Color(0xFF084FAE)))),
-                Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 20,
-                    child: Center(
-                        child: Container(
-                            width: 28,
-                            height: 28,
-                            decoration: BoxDecoration(
-                                color: const Color(0xFF0B5ED7),
-                                shape: BoxShape.circle,
-                                border:
-                                    Border.all(color: Colors.white, width: 4)),
-                            child: const Icon(LucideIcons.plus,
-                                color: Colors.white, size: 18)))),
-                Positioned(
-                    left: 8,
-                    right: 8,
-                    bottom: 5,
-                    child: Text(tr('Publier'),
-                        maxLines: 2,
-                        textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: CouleursTheme.encre(context)))),
-              ]))));
+                  right: -2,
+                  bottom: -2,
+                  child: Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: PaletteNouvelle.rouge,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 2),
+                    ),
+                    child: const Icon(LucideIcons.plus,
+                        color: Colors.white, size: 15),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 5),
+              Text(
+                tr('Publier'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: CouleursTheme.encre(context),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      );
 }
 
 class _CercleStory extends StatelessWidget {
@@ -400,104 +410,53 @@ class _CercleStory extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final nom = story.prenomAuteur.isEmpty ? tr('Story') : story.prenomAuteur;
-    final initiales = nom
+    final initiales = story.auteurNom
         .trim()
         .split(RegExp(r'\s+'))
         .where((m) => m.isNotEmpty)
         .take(2)
         .map((m) => m[0].toUpperCase())
         .join();
-    return GestureDetector(
+    return Semantics(
+      button: true,
+      label: nom,
+      child: GestureDetector(
         onTap: onTap,
-        child: Container(
-            width: 68,
-            height: 96,
-            decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
-                boxShadow: [
-                  BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.08),
-                      blurRadius: 4,
-                      offset: const Offset(0, 1))
-                ]),
-            clipBehavior: Clip.antiAlias,
-            child: Stack(fit: StackFit.expand, children: [
-              if (story.estVideo)
-                Container(
-                    decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [Color(0xFF0B3D91), Color(0xFF0B5ED7)])),
-                    child: const Icon(Icons.play_arrow,
-                        color: Colors.white, size: 46))
-              else if (story.estAudio)
-                Container(
-                    decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [Color(0xFF0B5ED7), Color(0xFF5AA2F5)])),
-                    child: const Icon(Icons.mic_outlined,
-                        color: Colors.white, size: 42))
-              else
-                CachedNetworkImage(
-                    imageUrl: story.url,
-                    memCacheWidth: 312,
-                    memCacheHeight: 516,
-                    fit: BoxFit.cover,
-                    placeholder: (_, __) =>
-                        Container(color: const Color(0xFF0B5ED7)),
-                    errorWidget: (_, __, ___) => Container(
-                        color: const Color(0xFF0B5ED7),
-                        child: const Icon(Icons.photo_outlined,
-                            color: Colors.white, size: 36))),
-              Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  height: 48,
-                  child: Container(
-                      decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                        Colors.transparent,
-                        Colors.black.withValues(alpha: 0.55)
-                      ])))),
-              Positioned(
-                  left: 10,
-                  top: 10,
-                  child: Container(
-                      width: 32,
-                      height: 32,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                          color: const Color(0xFFE2EBF8),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                              color: const Color(0xFF0B5ED7), width: 3)),
-                      child: Text(initiales,
+        child: SizedBox(
+          width: 56,
+          child: Column(children: [
+            _anneauStory(
+              enfant: story.estVideo
+                  ? const Icon(LucideIcons.circlePlay,
+                      size: 26, color: PaletteNouvelle.bleu)
+                  : story.estAudio
+                      ? const Icon(LucideIcons.mic,
+                          size: 24, color: PaletteNouvelle.bleu)
+                      : Text(
+                          initiales.isEmpty ? 'S' : initiales,
                           style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF084FAE))))),
-              Positioned(
-                  left: 8,
-                  right: 6,
-                  bottom: 7,
-                  child: Text(nom,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          shadows: [
-                            Shadow(color: Colors.black54, blurRadius: 4)
-                          ]))),
-            ])));
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: PaletteNouvelle.bleu,
+                          ),
+                        ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              nom,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: CouleursTheme.encre(context),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
   }
 }
 
