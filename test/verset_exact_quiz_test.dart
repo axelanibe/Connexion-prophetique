@@ -57,6 +57,7 @@ void main() {
     final texteExact = BibleService.instance.verseText('fr', 0, 2, 8)!;
     expect(texteExact, contains('planta un jardin en Éden'));
 
+    tester.view.physicalSize = const Size(800, 1600); tester.view.devicePixelRatio = 1; addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(
       home: LecteurQuiz(quiz: _quiz(), titre: 'Quiz'),
     ));
@@ -69,6 +70,8 @@ void main() {
 
     await tester.tap(find.textContaining('Le jardin d’Éden'));
     await tester.pump();
+    await tester.tap(find.text('Valider'));
+    await tester.pump(const Duration(milliseconds: 800));
     await tester.pump();
 
     expect(find.text('Genèse 2:8'), findsOneWidget);

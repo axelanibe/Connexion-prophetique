@@ -269,6 +269,7 @@ void main() {
   group('Lecteur de quiz', () {
     testWidgets('deux bonnes réponses donnent 2 sur 2, Excellent',
         (tester) async {
+      tester.view.physicalSize = const Size(800, 1600); tester.view.devicePixelRatio = 1; addTearDown(tester.view.reset);
       var termine = (0, 0, 0);
       await tester.pumpWidget(MaterialApp(
         home: LecteurQuiz(
@@ -282,18 +283,26 @@ void main() {
         ),
       ));
       expect(find.text('Question 1 sur 2'), findsOneWidget);
-      await tester.tap(find.text('A. Moïse'));
+      await tester.tap(find.text('Moïse'));
       await tester.pump();
+      await tester.tap(find.text('Valider'));
+      await tester.pump(const Duration(milliseconds: 800));
       expect(find.text('Bonne réponse.'), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 1300));
       expect(find.text('Question 1 sur 2'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('Suivant'), 120);
+      await tester.ensureVisible(find.text('Suivant'));
+      await tester.pump();
       await tester.tap(find.text('Suivant'));
       await tester.pump();
       expect(find.text('Question 2 sur 2'), findsOneWidget);
-      await tester.tap(find.text('B. David'));
+      await tester.tap(find.text('David'));
       await tester.pump();
-      await tester.scrollUntilVisible(find.text('Voir le résultat'), 120);
+      await tester.ensureVisible(find.text('Valider'));
+      await tester.pump();
+      await tester.tap(find.text('Valider'));
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.ensureVisible(find.text('Voir le résultat'));
+      await tester.pump();
       await tester.tap(find.text('Voir le résultat'));
       await tester.pump();
       expect(find.text('2 / 2'), findsOneWidget);
@@ -313,21 +322,22 @@ void main() {
       ));
       await tester.tap(find.text('50:50'));
       await tester.pump();
-      final visibles = ['A. Moïse', 'B. Aaron', 'C. Josué', 'D. David']
+      final visibles = ['Moïse', 'Aaron', 'Josué', 'David']
           .where((c) => find.text(c).evaluate().isNotEmpty)
           .length;
       expect(visibles, 2);
-      expect(find.text('A. Moïse'), findsOneWidget);
-      await tester.tap(find.text('Passer'));
+      expect(find.text('Moïse'), findsOneWidget);
+      await tester.tap(find.text('Public'));
       await tester.pump();
       expect(find.text('Question 2 sur 2'), findsOneWidget);
-      await tester.tap(find.text('Référence'));
+      await tester.tap(find.text('Indice'));
       await tester.pump();
       expect(find.text('1 Samuel 17:50'), findsOneWidget);
     });
 
     testWidgets('une mauvaise réponse en match termine au palier',
         (tester) async {
+      tester.view.physicalSize = const Size(800, 1600); tester.view.devicePixelRatio = 1; addTearDown(tester.view.reset);
       var niveauFinal = -1;
       await tester.pumpWidget(MaterialApp(
         home: LecteurQuiz(
@@ -337,10 +347,13 @@ void main() {
           onTermine: (score, total, niveau) => niveauFinal = niveau,
         ),
       ));
-      await tester.tap(find.text('B. Aaron'));
+      await tester.tap(find.text('Aaron'));
       await tester.pump();
+      await tester.tap(find.text('Valider'));
+      await tester.pump(const Duration(milliseconds: 800));
       expect(find.text('La bonne réponse est en vert.'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('Voir le résultat'), 120);
+      await tester.ensureVisible(find.text('Voir le résultat'));
+      await tester.pump();
       await tester.tap(find.text('Voir le résultat'));
       await tester.pump();
       expect(find.text('0 / 2'), findsOneWidget);
