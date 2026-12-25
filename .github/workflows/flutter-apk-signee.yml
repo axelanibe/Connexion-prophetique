@@ -3,8 +3,8 @@
 # APK plus légère, 22 nov. 2026 : obfuscation du code Dart et minification
 # R8 avec réduction des ressources (minifyEnabled et shrinkResources dans
 # android/app/build.gradle). Aucune fonctionnalité retirée. Les drapeaux
-# --build-name 1.0.5 --build-number 4013 gardent la version 1.0.5 et le
-# numéro 4013, alignés pubspec 1.0.5+4013. Les infos de débogage sont déposées en artifact
+# --build-name 1.0.6 --build-number 4014 gardent la version 1.0.6 et le
+# numéro 4014, alignés pubspec 1.0.6+4014. Les infos de débogage sont déposées en artifact
 # (app-release-debug-info) pour dé-obfusquer les traces de plantage.
 # Signature de publication uniquement depuis les secrets Actions, jamais en clair,
 # jamais dans le dépôt, jamais dans les journaux : le workflow décode la clé,
@@ -139,7 +139,7 @@ jobs:
           fi
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
-      - run: flutter build apk --release --split-per-abi --build-name 1.0.5 --build-number 4013 --obfuscate --split-debug-info=build/app/outputs/flutter-apk/debug-info
+      - run: flutter build apk --release --split-per-abi --build-name 1.0.6 --build-number 4014 --obfuscate --split-debug-info=build/app/outputs/flutter-apk/debug-info
       - name: Vérifier la signature, sans afficher de secret
         run: |
           ls -lh build/app/outputs/flutter-apk/
