@@ -14,7 +14,6 @@ import 'package:flutter/material.dart';
 import '../i18n.dart';
 import '../models.dart';
 import '../ux_global.dart';
-import 'palette.dart';
 import 'regles_match.dart';
 import 'verset_exact_quiz.dart';
 import 'smart.dart' show RetourEcrit;
@@ -65,6 +64,7 @@ class _LecteurQuizState extends State<LecteurQuiz> {
   Timer? _minuteur;
   var _termine = false;
   var _echoue = false;
+  var _pauseChrono = false;
 
   /// Aides du match, une fois chacune.
   var _cinquanteUtilisee = false;
@@ -88,7 +88,7 @@ class _LecteurQuizState extends State<LecteurQuiz> {
   void _demarrerChrono() {
     _minuteur?.cancel(); _secondes = 30;
     _minuteur = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted || _choisie != null || _suspense || _termine) return;
+      if (!mounted || _choisie != null || _suspense || _termine || _pauseChrono) return;
       setState(() => _secondes--);
       if (_secondes <= 0) { _minuteur?.cancel(); setState(() { _tempsEcoule = true; _choisie = -1; if (widget.estMatch) _echoue = true; }); }
     });
@@ -132,7 +132,8 @@ class _LecteurQuizState extends State<LecteurQuiz> {
   }
 
   /// Abandon seulement par ce bouton, avec confirmation.
-  Future<void> _confirmerAbandon() async {
+  Future<void> _confirmerAbandon({bool accueil = false}) async {
+    if (mounted) setState(() => _pauseChrono = true);
     final abandonner = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -150,7 +151,16 @@ class _LecteurQuizState extends State<LecteurQuiz> {
         ],
       ),
     );
-    if (abandonner == true && mounted) Navigator.of(context).pop();
+    if (!mounted) return;
+    if (abandonner == true) {
+      if (accueil) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      } else {
+        Navigator.of(context).pop();
+      }
+    } else {
+      setState(() => _pauseChrono = false);
+    }
   }
 
   void _utiliserCinquante() {
@@ -210,6 +220,18 @@ class _LecteurQuizState extends State<LecteurQuiz> {
           foregroundColor: Colors.white,
           elevation: 0,
           actions: [
+            TextButton(
+              onPressed: _termine
+                  ? () => Navigator.of(context)
+                      .popUntil((route) => route.isFirst)
+                  : () => _confirmerAbandon(accueil: true),
+              style: TextButton.styleFrom(
+                foregroundColor: Colors.white,
+                minimumSize: const Size(48, 48),
+              ),
+              child: Text(tr('Accueil'),
+                  style: const TextStyle(fontSize: 13)),
+            ),
             if (!_termine)
               TextButton(
                 onPressed: _confirmerAbandon,
@@ -237,7 +259,7 @@ class _LecteurQuizState extends State<LecteurQuiz> {
           Expanded(child: Text('${tr('Question')} ${_index + 1} ${tr('sur')} $_total',
               style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.white))),
           Semantics(label: '${tr('Temps restant')} $_secondes',
-            child: Text(_choisie != null ? tr('Pause') : '$_secondes s',
+            child: Text(_choisie != null || _pauseChrono ? tr('Pause') : '$_secondes s',
                 style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white, fontSize: 18))),
         ]),
         const SizedBox(height: 8),
@@ -412,6 +434,33 @@ class _LecteurQuizState extends State<LecteurQuiz> {
           ),
         ],
         const SizedBox(height: 24),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton(
+              onPressed: () => Navigator.of(context).pop(),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                side: const BorderSide(color: Colors.white),
+                minimumSize: const Size(0, 52),
+              ),
+              child: Text(tr('Retour aux Jeux')),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: OutlinedButton(
+              onPressed: () => Navigator.of(context)
+                  .popUntil((route) => route.isFirst),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                side: const BorderSide(color: Colors.white),
+                minimumSize: const Size(0, 52),
+              ),
+              child: Text(tr('Accueil')),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 12),
         if (widget.boutonFin != null)
           SizedBox(
             width: double.infinity,

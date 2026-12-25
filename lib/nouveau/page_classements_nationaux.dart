@@ -154,9 +154,14 @@ class _PageClassementsNationauxState extends State<PageClassementsNationaux> {
       appBar: AppBar(
         automaticallyImplyLeading: false,
         leadingWidth: 84,
-        leading: ModalRoute.of(context)?.canPop == true
-            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
-            : null,
+        leading: RetourEcrit(onRetour: () => Navigator.of(context).pop()),
+        actions: [
+          TextButton(
+            onPressed: () =>
+                Navigator.of(context).popUntil((route) => route.isFirst),
+            child: Text(tr('Accueil')),
+          ),
+        ],
         title: Text(tr('Palmarès')),
         // Titre blanc du thème global sur fond blanc : illisible.
         // Style explicite, bleu nuit, lisible sur fond blanc.

@@ -442,9 +442,14 @@ class _PageLeconCoursBibliqueState extends State<PageLeconCoursBiblique> {
       appBar: AppBar(
           automaticallyImplyLeading: false,
           leadingWidth: 84,
-          leading: ModalRoute.of(context)?.canPop == true
-              ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
-              : null,
+          leading: RetourEcrit(onRetour: () => Navigator.of(context).pop()),
+          actions: [
+            TextButton(
+              onPressed: () =>
+                  Navigator.of(context).popUntil((route) => route.isFirst),
+              child: Text(tr('Accueil')),
+            ),
+          ],
           title: Text(lecon.titre)),
       body: ListView(
         padding: EdgeInsets.fromLTRB(

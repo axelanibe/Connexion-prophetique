@@ -2064,9 +2064,7 @@ class _PageListeCompetitionsState extends State<PageListeCompetitions> {
       appBar: AppBar(
         automaticallyImplyLeading: false,
         leadingWidth: 84,
-        leading: ModalRoute.of(context)?.canPop == true
-            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
-            : null,
+        leading: RetourEcrit(onRetour: () => Navigator.of(context).pop()),
         title: Text(tr('Compétitions')),
         // Titre blanc du thème global sur fond blanc : illisible.
         // Style explicite, encre du thème, bleu nuit en clair.
@@ -2075,6 +2073,11 @@ class _PageListeCompetitionsState extends State<PageListeCompetitions> {
         foregroundColor: CouleursTheme.encre(context),
         elevation: 0,
         actions: [
+          TextButton(
+            onPressed: () =>
+                Navigator.of(context).popUntil((route) => route.isFirst),
+            child: Text(tr('Accueil')),
+          ),
           TextButton.icon(
             onPressed: () {
               Navigator.of(context).push(MaterialPageRoute(
