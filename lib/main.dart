@@ -33,6 +33,7 @@ import 'messagerie.dart';
 import 'notif_settings.dart';
 import 'notifications.dart';
 import 'nouveau/cache_contenus.dart';
+import 'nouveau/chargement_unique.dart';
 import 'nouveau/garde_ios_paiements.dart';
 import 'nouveau/page_abonnement.dart';
 import 'nouveau/palette.dart';
@@ -1399,63 +1400,25 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen>
-    with SingleTickerProviderStateMixin {
+class _SplashScreenState extends State<SplashScreen> {
   bool _navigated = false;
-  late final AnimationController _controller;
-  late final Animation<double> _logoOpacity;
-  late final Animation<double> _lineOpacity;
-  late final Animation<double> _textOpacity;
+  // Chargement unique, 24 déc. 2026 : même écran que le web
+  // avant premier rendu, colombe animée sur blanc pur,
+  // progression sur étapes réelles, sortie dès prêt.
+  int _etape = 1;
+  static const _total = 3;
 
   @override
   void initState() {
     super.initState();
-    // Écran de démarrage fixe, 28 oct. 2026 : le fondu par étapes
-    // (logo, puis trait or, puis texte) scintillait sur l'écran de
-    // démarrage. Le logo, le trait et le texte s'affichent donc
-    // d'emblée à pleine opacité, sans fondu, puis passage à l'accueil
-    // comme avant (1,8 s au total).
-    _controller = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 1400));
-    _logoOpacity = Tween<double>(begin: 0, end: 1).animate(CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0, 0.5, curve: Curves.easeOut)));
-    // Pas d'agrandissement pendant l'animation, 27 oct. 2026 : le
-    // scale 0,92 vers 1,0 forçait l'image à être redessinée à une
-    // taille intermédiaire, ce qui floutait les traits fins du C
-    // et faisait disparaître la flamme. Fondu seul, taille finale
-    // dès le premier affichage, donc net dès le départ.
-    _lineOpacity = Tween<double>(begin: 0, end: 1).animate(CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0.45, 0.75, curve: Curves.easeOut)));
-    _textOpacity = Tween<double>(begin: 0, end: 1).animate(CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0.6, 1, curve: Curves.easeOut)));
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final reduceMotion = MediaQuery.of(context).disableAnimations;
-      // Affichage d'emblée, sans fondu : voir le commentaire ci-dessus.
-      _controller.value = 1;
-      // Tenue de l'écran de démarrage, 2 nov. 2026, levier 1
-      // d'optimisation du chargement web : sur le web seulement,
-      // 300 ms au lieu de 1800 ms, le moteur a déjà démarré quand
-      // cet écran s'affiche. Sur téléphone, 1800 ms inchangés.
-      // En mode mouvement réduit, 300 ms partout, comme avant.
-      Future.delayed(
-        Duration(milliseconds: reduceMotion ? 300 : (kIsWeb ? 300 : 1800)),
-        _goHome,
-      );
-    });
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _goHome());
   }
 
   void _goHome() async {
     if (_navigated || !mounted) return;
     _navigated = true;
+    final debut = DateTime.now();
+    if (mounted) setState(() => _etape = 2);
     // Adresse inconnue, web seulement, 22 nov. 2026 : la page
     // « non trouvée » remplace l'accueil, avec un retour vers
     // l'accueil, au lieu d'ouvrir l'accueil comme si de rien n'était.
@@ -1523,6 +1486,13 @@ class _SplashScreenState extends State<SplashScreen>
       next = VisiteGuideePage(suite: next);
     }
     if (!mounted) return;
+    setState(() => _etape = _total);
+    // Sortie dès prêt, tenue minimale 600 ms seulement pour
+    // laisser la colombe se voir, jamais les anciennes 1,8 s.
+    final ecoule = DateTime.now().difference(debut);
+    const tenue = Duration(milliseconds: 600);
+    if (ecoule < tenue) await Future.delayed(tenue - ecoule);
+    if (!mounted) return;
     Navigator.of(context).pushReplacement(PageRouteBuilder(
       transitionDuration: Duration.zero,
       pageBuilder: (_, __, ___) => next,
@@ -1532,68 +1502,12 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
-    // Logo de démarrage, 27 oct. 2026 : avant, largeur fixe de 200,
-    // minuscule sur tablette, comme sur la capture d'Axel. Le logo
-    // fait maintenant 70 % de la largeur de l'écran, entre 240 et
-    // 420, pour être bien visible sur téléphone comme sur tablette.
-    // Plafond à 420 : le fichier officiel ne fait que 703 x 221,
-    // l'afficher plus grand sur un écran dense le rendrait flou.
-    // Un fichier logo plus grand, fourni par la structure,
-    // permettrait de relever ce plafond sans perte de netteté.
-    final logoWidth =
-        (MediaQuery.of(context).size.width * 0.7).clamp(240.0, 420.0);
     return GestureDetector(
       onTap: _goHome,
-      child: Scaffold(
-        // Fond propre du logo de démarrage conservé.
-        backgroundColor: PaletteNouvelle.surface,
-        body: SafeArea(
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedBuilder(
-                  animation: _controller,
-                  builder: (_, child) => Opacity(
-                    opacity: _logoOpacity.value,
-                    child: child,
-                  ),
-                  child: WebAssetImage(
-                      asset: 'assets/logo.png',
-                      partUrls: kLogoParts,
-                      width: logoWidth,
-                      filterQuality: FilterQuality.high,
-                      fallback: Text('Connexion\nProphétique',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                              color: PaletteNouvelle.encre,
-                              fontSize: 30,
-                              fontWeight: FontWeight.w700))),
-                ),
-                const SizedBox(height: Cp.s3),
-                AnimatedBuilder(
-                  animation: _controller,
-                  builder: (_, child) =>
-                      Opacity(opacity: _lineOpacity.value, child: child),
-                  child: Container(
-                      width: 64, height: 3, color: PaletteNouvelle.orLogo),
-                ),
-                const SizedBox(height: Cp.s2),
-                AnimatedBuilder(
-                  animation: _controller,
-                  builder: (_, child) =>
-                      Opacity(opacity: _textOpacity.value, child: child),
-                  child: Text(tr('Former pour mieux servir'),
-                      style: TextStyle(
-                          color: PaletteNouvelle.bleuFonce,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.5)),
-                ),
-              ],
-            ),
-          ),
-        ),
+      child: EcranChargementUnique(
+        message: tr('Chargement…'),
+        etape: _etape,
+        total: _total,
       ),
     );
   }
@@ -3244,6 +3158,20 @@ class _ProfilePageState extends State<ProfilePage> {
   // Connexion Google, 5 déc. 2026 : vrai pendant le choix du
   // compte Google et l'appel au serveur, le bouton est grisé.
   bool _googleEnCours = false;
+  // Chargement unique, 24 déc. 2026 : connexion, inscription
+  // et envoi montrent le même écran que le démarrage,
+  // progression sur étapes réelles seulement.
+  int _etapeChargement = 1;
+  int _totalChargement = 4;
+  String _messageChargement = 'Chargement…';
+
+  void _avancerChargement(int etape, String message) {
+    if (!mounted) return;
+    setState(() {
+      _etapeChargement = etape;
+      _messageChargement = message;
+    });
+  }
   // Case « Rester connecté », 29 oct. 2026, cochée par défaut :
   // décochée, les jetons ne sont pas enregistrés sur l'appareil
   // et la prochaine ouverture complète exige une reconnexion.
@@ -3450,6 +3378,9 @@ class _ProfilePageState extends State<ProfilePage> {
     }
     setState(() {
       _googleEnCours = true;
+      _etapeChargement = 1;
+      _totalChargement = 4;
+      _messageChargement = 'Chargement…';
       _error = null;
       _erreurGoogle = false;
       _erreurIdentifiant = null;
@@ -3463,6 +3394,7 @@ class _ProfilePageState extends State<ProfilePage> {
         return;
       }
       compteChoisi = compte;
+      _avancerChargement(2, 'Envoi…');
       final data = await api.connexionGoogle(
         idToken: compte.idToken,
         nomComplet: compte.nom,
@@ -3500,6 +3432,7 @@ class _ProfilePageState extends State<ProfilePage> {
   /// après login(). Renvoie faux quand le membre s'arrête.
   Future<bool> _terminerConnexionGoogle(
       Map<String, dynamic> data, CompteGoogle compte) async {
+    _avancerChargement(3, 'Préparation…');
     final issue = interpreterReponseGoogle(data);
     if (issue == IssueConnexionGoogle.doubleAuthentification) {
       final confirme = await Navigator.of(context).push<bool>(
@@ -3544,6 +3477,7 @@ class _ProfilePageState extends State<ProfilePage> {
       }
     }
     await app.setServerMember(moi, fonction: '', photoPath: '');
+    _avancerChargement(4, 'Ouverture en cours…');
     unawaited(app.syncFromServer());
     if (mounted) {
       Navigator.of(context).pushAndRemoveUntil(
@@ -3628,6 +3562,7 @@ class _ProfilePageState extends State<ProfilePage> {
       );
       if (confirmer != true || !mounted) return;
       try {
+        _avancerChargement(2, 'Envoi…');
         final data = await api.connexionGoogle(
           idToken: compte.idToken,
           choix: 'lier',
@@ -3683,6 +3618,7 @@ class _ProfilePageState extends State<ProfilePage> {
       );
       if (confirmer != true || !mounted) return;
       try {
+        _avancerChargement(2, 'Envoi…');
         final data = await api.connexionGoogle(
           idToken: compte.idToken,
           nomComplet: nom.text,
@@ -3771,6 +3707,9 @@ class _ProfilePageState extends State<ProfilePage> {
     }
     setState(() {
       _busy = true;
+      _etapeChargement = 1;
+      _totalChargement = 4;
+      _messageChargement = 'Envoi…';
       _error = null;
       _erreurIdentifiant = null;
       _erreurMotDePasse = null;
@@ -3816,6 +3755,7 @@ class _ProfilePageState extends State<ProfilePage> {
           paysResidence: _paysResidence,
           parcours: _parcours,
         );
+        _avancerChargement(2, 'Vérification…');
         // MO-25, 22 nov. 2026 : vérification d'e-mail, le serveur
         // renvoie 202 avec verification_requise et l'e-mail, sans
         // jetons. L'écran de saisie du code s'ouvre, et sans code
@@ -3853,6 +3793,7 @@ class _ProfilePageState extends State<ProfilePage> {
         }
         final logged =
             await api.login(ident, password, rememberMe: _rememberMe);
+        _avancerChargement(2, 'Vérification…');
         // MO-25, 22 nov. 2026 : double authentification, le serveur
         // renvoie double_authentification_requise avec un identifiant,
         // sans jetons. L'écran de saisie du code s'ouvre, et sans code
@@ -3899,6 +3840,7 @@ class _ProfilePageState extends State<ProfilePage> {
           moi = await api.fetchMoi();
         }
       }
+      _avancerChargement(3, 'Préparation…');
       // Lot C : compte visiteur, Découvrir ou demande en
       // attente du Bureau. Aucune fiche membre locale, aucun
       // matricule inventé, la racine publique s'ouvre, avec
@@ -3906,6 +3848,7 @@ class _ProfilePageState extends State<ProfilePage> {
       // l'appareil restent intacts sur le même compte.
       if (api.estVisiteur && (moi['matricule'] ?? '').toString().isEmpty) {
         unawaited(app.syncFromServer());
+        _avancerChargement(4, 'Ouverture en cours…');
         if (mounted) {
           toast(
               context,
@@ -3960,6 +3903,7 @@ class _ProfilePageState extends State<ProfilePage> {
           go(context, PageAbonnement(service: ServiceT9Reel()));
         }
       }
+      _avancerChargement(4, 'Ouverture en cours…');
       if (mounted) {
         Navigator.of(context).pushAndRemoveUntil(
           MaterialPageRoute(builder: (_) => _racineNouvelle()),
@@ -4225,6 +4169,17 @@ class _ProfilePageState extends State<ProfilePage> {
     // courte en bas. Refonte du 22 déc. 2026 : bleu doux
     // et blanc, carte blanche centrée, erreurs sous les
     // champs, force du mot de passe à l'inscription.
+    // Chargement unique, 24 déc. 2026 : pendant connexion,
+    // inscription ou envoi, le formulaire laisse la place au
+    // même écran que le démarrage. Les écrans poussés ensuite,
+    // code de vérification, 2FA, choix Google, restent au-dessus.
+    if (_busy || _googleEnCours) {
+      return EcranChargementUnique(
+        message: tr(_messageChargement),
+        etape: _etapeChargement,
+        total: _totalChargement,
+      );
+    }
     return basic(tr('Bienvenue'), [
       // Salutation selon l'heure locale, 18 déc. 2026,
       // jamais de Bon retour figé, aucun titre doublon
