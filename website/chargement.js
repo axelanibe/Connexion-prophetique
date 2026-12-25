@@ -14,6 +14,18 @@
   var erreurTexte = document.getElementById('chargement-erreur-texte');
   var recharger = document.getElementById('chargement-recharger');
   var anglais = (navigator.language || '').toLowerCase().indexOf('en') === 0;
+  // Chargement unique, 24 déc. 2026 : colombe seule animée,
+  // même visuel que l'écran Flutter qui prend le relais au
+  // premier rendu, aucun second design. L'image servie est
+  // celle du build, assets/assets/cp_monogram.png.
+  if (conteneur && !document.getElementById('chargement-colombe')) {
+    var colombe = document.createElement('img');
+    colombe.id = 'chargement-colombe';
+    colombe.className = 'colombe';
+    colombe.src = 'assets/assets/cp_monogram.png';
+    colombe.alt = 'CONNEXION PROPHÉTIQUE';
+    conteneur.insertBefore(colombe, conteneur.firstChild);
+  }
   var messages = anglais
     ? ['Loading…', 'Starting the engine…', 'Opening the app…']
     : ['Chargement…', 'Démarrage du moteur…', 'Ouverture de l’application…'];
@@ -90,7 +102,7 @@
     p.style.cssText = 'font-size:16px;margin:0;max-width:420px';
     var b = document.createElement('button');
     b.textContent = boutonTexte;
-    b.style.cssText = 'background:#D4A72C;color:#0B1F3A;border:0;border-radius:8px;padding:12px 28px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit';
+    b.style.cssText = 'background:#0B2A5E;color:#FFFFFF;border:0;border-radius:8px;padding:12px 28px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit';
     b.onclick = function(){ window.location.reload(); };
     el.appendChild(p);
     el.appendChild(b);
