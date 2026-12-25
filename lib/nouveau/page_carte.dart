@@ -2040,7 +2040,10 @@ class _PageCarteNouvelleState extends State<PageCarteNouvelle> {
                 onPressed: action.$3,
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
-                  textStyle: const TextStyle(fontSize: 13),
+                  textStyle: const TextStyle(
+                    fontFamily: 'Public Sans',
+                    fontSize: 13,
+                  ),
                 ),
                 icon: Icon(action.$1, size: 16),
                 label: Text(

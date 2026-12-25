@@ -84,7 +84,11 @@ class RetourEcrit extends StatelessWidget {
           foregroundColor: couleur ?? CouleursTheme.accentTexte(context),
           minimumSize: Size(0, hauteurTouche),
           padding: const EdgeInsets.symmetric(horizontal: 10),
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+          textStyle: const TextStyle(
+            fontFamily: 'Public Sans',
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+          ),
         ),
         child: Text(libelle ?? tr('Retour'), maxLines: 1),
       ),
