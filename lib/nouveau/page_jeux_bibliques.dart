@@ -320,9 +320,14 @@ class _PageJeuxBibliquesState extends State<PageJeuxBibliques> {
         appBar: AppBar(
             automaticallyImplyLeading: false,
             leadingWidth: 84,
-            leading: ModalRoute.of(context)?.canPop == true
-                ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
-                : null,
+            leading: RetourEcrit(onRetour: () => Navigator.of(ctx).pop()),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx)
+                    .popUntil((route) => route.isFirst),
+                child: Text(tr('Accueil')),
+              ),
+            ],
             title: Text(tr('Personnages'))),
         body: ListView.builder(
           itemCount: banque.length,
@@ -352,9 +357,14 @@ class _PageJeuxBibliquesState extends State<PageJeuxBibliques> {
         appBar: AppBar(
             automaticallyImplyLeading: false,
             leadingWidth: 84,
-            leading: ModalRoute.of(context)?.canPop == true
-                ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
-                : null,
+            leading: RetourEcrit(onRetour: () => Navigator.of(ctx).pop()),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx)
+                    .popUntil((route) => route.isFirst),
+                child: Text(tr('Accueil')),
+              ),
+            ],
             title: Text(tr('Versets à mémoriser'))),
         body: ListView.builder(
           itemCount: sujetsVersets.length,
@@ -904,6 +914,7 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
   var _jokersUtilises = <String>{};
   String? _indice;
   var _envoi = false;
+  var _pauseChrono = false;
 
   String get _id => '${widget.session['id'] ?? ''}';
   QuestionJeux get _question =>
@@ -940,7 +951,7 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
     _debutQuestion = DateTime.now();
     _secondesRestantes = _limite;
     _minuteur = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted || _choisie != null || _termine) return;
+      if (!mounted || _choisie != null || _termine || _pauseChrono || _suspense) return;
       setState(() => _secondesRestantes--);
       if (_secondesRestantes <= 0) _repondre(-1);
     });
@@ -1127,7 +1138,8 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
     }
   }
 
-  Future<void> _abandonner() async {
+  Future<void> _abandonner({bool accueil = false}) async {
+    if (mounted) setState(() => _pauseChrono = true);
     final confirme = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1145,7 +1157,11 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
         ],
       ),
     );
-    if (confirme != true || !mounted) return;
+    if (!mounted) return;
+    if (confirme != true) {
+      setState(() => _pauseChrono = false);
+      return;
+    }
     try {
       if (widget.mode == 'paliers') {
         await api.jeuxPaliersAbandonner(_id);
@@ -1154,7 +1170,12 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
       }
     } catch (_) {}
     await widget.onTermine?.call();
-    if (mounted) Navigator.of(context).pop();
+    if (!mounted) return;
+    if (accueil) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    } else {
+      Navigator.of(context).pop();
+    }
   }
 
   @override
@@ -1172,6 +1193,14 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
           foregroundColor: Colors.white,
           elevation: 0,
           actions: [
+            TextButton(
+              onPressed: _termine || _questions.isEmpty
+                  ? () => Navigator.of(context)
+                      .popUntil((route) => route.isFirst)
+                  : () => _abandonner(accueil: true),
+              child: Text(tr('Accueil'),
+                  style: const TextStyle(color: Colors.white)),
+            ),
             if (!_termine && _questions.isNotEmpty)
               TextButton(
                 onPressed: _abandonner,
@@ -1203,7 +1232,7 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
           ),
           Semantics(
             label: '${tr('Temps restant')} $_secondesRestantes',
-            child: Text(_choisie != null ? tr('Pause') : '$_secondesRestantes s',
+            child: Text(_choisie != null || _pauseChrono ? tr('Pause') : '$_secondesRestantes s',
                 style: TextStyle(
                     fontWeight: FontWeight.w800,
                     color: Colors.white)),
@@ -1388,6 +1417,33 @@ class _JoueurQuestionsServeurState extends State<_JoueurQuestionsServeur> {
           ),
         ),
         const SizedBox(height: 24),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton(
+              onPressed: () => Navigator.of(context).pop(),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                side: const BorderSide(color: Colors.white),
+                minimumSize: const Size(0, 52),
+              ),
+              child: Text(tr('Retour aux Jeux')),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: OutlinedButton(
+              onPressed: () => Navigator.of(context)
+                  .popUntil((route) => route.isFirst),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                side: const BorderSide(color: Colors.white),
+                minimumSize: const Size(0, 52),
+              ),
+              child: Text(tr('Accueil')),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 12),
         SizedBox(
           height: 52,
           child: FilledButton(

@@ -97,9 +97,14 @@ class _PageMatchsState extends State<PageMatchs> {
       appBar: AppBar(
         automaticallyImplyLeading: false,
         leadingWidth: 84,
-        leading: ModalRoute.of(context)?.canPop == true
-            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
-            : null,
+        leading: RetourEcrit(onRetour: () => Navigator.of(context).pop()),
+        actions: [
+          TextButton(
+            onPressed: () =>
+                Navigator.of(context).popUntil((route) => route.isFirst),
+            child: Text(tr('Accueil')),
+          ),
+        ],
         title: Text(tr('Matchs')),
         // Titre blanc du thème global sur fond blanc : illisible.
         // Style explicite, encre du thème, bleu nuit en clair.
@@ -324,9 +329,14 @@ class _PageNouveauMatchState extends State<PageNouveauMatch> {
       appBar: AppBar(
         automaticallyImplyLeading: false,
         leadingWidth: 84,
-        leading: ModalRoute.of(context)?.canPop == true
-            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
-            : null,
+        leading: RetourEcrit(onRetour: () => Navigator.of(context).pop()),
+        actions: [
+          TextButton(
+            onPressed: () =>
+                Navigator.of(context).popUntil((route) => route.isFirst),
+            child: Text(tr('Accueil')),
+          ),
+        ],
         title: Text(tr('Nouveau match')),
         // Titre blanc du thème global sur fond blanc : illisible.
         // Style explicite, encre du thème, bleu nuit en clair.
@@ -562,9 +572,14 @@ class _PageDetailMatchState extends State<PageDetailMatch> {
       appBar: AppBar(
         automaticallyImplyLeading: false,
         leadingWidth: 84,
-        leading: ModalRoute.of(context)?.canPop == true
-            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
-            : null,
+        leading: RetourEcrit(onRetour: () => Navigator.of(context).pop()),
+        actions: [
+          TextButton(
+            onPressed: () =>
+                Navigator.of(context).popUntil((route) => route.isFirst),
+            child: Text(tr('Accueil')),
+          ),
+        ],
         title: Text(tr('Match')),
         // Titre blanc du thème global sur fond blanc : illisible.
         // Style explicite, encre du thème, bleu nuit en clair.

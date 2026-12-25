@@ -374,9 +374,14 @@ class _PageDetailCompetitionState extends State<PageDetailCompetition> {
       appBar: AppBar(
         automaticallyImplyLeading: false,
         leadingWidth: 84,
-        leading: ModalRoute.of(context)?.canPop == true
-            ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
-            : null,
+        leading: RetourEcrit(onRetour: () => Navigator.of(context).pop()),
+        actions: [
+          TextButton(
+            onPressed: () =>
+                Navigator.of(context).popUntil((route) => route.isFirst),
+            child: Text(tr('Accueil')),
+          ),
+        ],
         title: Text(titre, maxLines: 1, overflow: TextOverflow.ellipsis),
         // Titre blanc du thème global sur fond blanc : illisible.
         // Style explicite, bleu nuit, lisible sur fond blanc.
