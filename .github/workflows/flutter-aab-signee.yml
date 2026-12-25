@@ -19,8 +19,8 @@
 # Le fichier key.properties n'est jamais commité : il est créé ici, dans
 # le coureur seulement, puis supprimé. Le fichier de clé n'est jamais
 # commité non plus : il est décodé ici, dans le coureur seulement.
-# Version : --build-name 1.0.5 --build-number 4013, alignée pubspec
-# 1.0.5+4013, code 4013 libre vérifié Play Console 12 décembre 2026.
+# Version : --build-name 1.0.6 --build-number 4014, alignée pubspec
+# 1.0.6+4014, code 4014 suivant 4013 publié, à vérifier Play Console avant envoi.
 # Le contrôle de version se fait par aapt2 quand il est présent dans
 # l'image, sinon à la réception avec bundletool ou aapt2, voir l'étape
 # de vérification : le manifeste binaire seul ne suffit pas à lire
@@ -145,7 +145,7 @@ jobs:
           fi
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
-      - run: flutter build appbundle --release --build-name 1.0.5 --build-number 4013
+      - run: flutter build appbundle --release --build-name 1.0.6 --build-number 4014
       - name: Vérifier l'AAB signé, sans afficher de secret
         run: |
           set -e
@@ -187,15 +187,15 @@ jobs:
       - name: Publier l'AAB direct en release GitHub
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: aab-1.0.5-4013-${{ github.run_id }}-${{ github.run_attempt }}
+          TAG: aab-1.0.6-4014-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           set -e
           AAB=build/app/outputs/bundle/release/app-release.aab
           test -s "$AAB"
           gh release create "$TAG" "$AAB" \
             --target "$GITHUB_SHA" \
-            --title "CONNEXION PROPHÉTIQUE 1.0.5+4013 AAB" \
-            --notes "AAB signé direct pour Google Play. Version 1.0.5, code 4013. Aucun keystore, aucun secret dans cet asset."
+            --title "CONNEXION PROPHÉTIQUE 1.0.6+4014 AAB" \
+            --notes "AAB signé direct pour Google Play. Version 1.0.6, code 4014. Aucun keystore, aucun secret dans cet asset."
           gh release view "$TAG" --json url,assets --jq '{url: .url, assets: [.assets[].name]}'
       - name: Supprimer les fichiers de signature temporaires
         if: always()
