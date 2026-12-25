@@ -2608,6 +2608,8 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                   child: RichText(
                     text: TextSpan(
                       style: TextStyle(
+                        fontFamily: 'Lora',
+                        fontFamilyFallback: const ['Georgia', 'serif'],
                         fontSize: _tailleTexte,
                         color: CouleursTheme.encre(context),
                         height: 1.5,
