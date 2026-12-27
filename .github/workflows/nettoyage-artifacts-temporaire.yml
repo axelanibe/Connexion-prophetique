@@ -1,0 +1,46 @@
+name: Nettoyage artifacts temporaire
+on:
+  workflow_dispatch:
+permissions:
+  actions: write
+  contents: read
+jobs:
+  nettoyage:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Supprimer anciens artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json, os, time, urllib.request
+          from datetime import datetime, timedelta, timezone
+          repo=os.environ['REPO']; token=os.environ['GH_TOKEN']
+          def req(method,path):
+              r=urllib.request.Request('https://api.github.com'+path,method=method,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'nettoyage-artifacts'})
+              with urllib.request.urlopen(r,timeout=60) as x:
+                  body=x.read(); return json.loads(body) if body else {}
+          artifacts=[]; page=1
+          while True:
+              data=req('GET',f'/repos/{repo}/actions/artifacts?per_page=100&page={page}')
+              batch=data.get('artifacts',[]); artifacts.extend(batch)
+              if len(batch)<100: break
+              page+=1
+          artifacts=[a for a in artifacts if not a.get('expired')]
+          parse=lambda v: datetime.fromisoformat(v.replace('Z','+00:00'))
+          newest={}
+          for a in artifacts:
+              if a['name'] not in newest or parse(a['created_at'])>parse(newest[a['name']]['created_at']): newest[a['name']]=a
+          keep={a['id'] for a in newest.values()}; cutoff=datetime.now(timezone.utc)-timedelta(days=7)
+          targets=[a for a in artifacts if a['id'] not in keep and parse(a['created_at'])<cutoff]
+          print(f"Artifacts actifs: {len(artifacts)}")
+          print(f"Conservés: {len(artifacts)-len(targets)}")
+          print(f"À supprimer: {len(targets)}")
+          print(f"Taille à supprimer: {sum(a.get('size_in_bytes',0) for a in targets)/1_000_000_000:.2f} Go")
+          for i,a in enumerate(targets,1):
+              req('DELETE',f"/repos/{repo}/actions/artifacts/{a['id']}")
+              if i%100==0: print(f"Supprimés: {i}/{len(targets)}",flush=True)
+              time.sleep(0.15)
+          print(f"Suppression terminée: {len(targets)}")
+          PY
