@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Fabrique les icônes de lancement Android depuis assets/logo.png.
+"""Fabrique les icônes de lancement Android depuis assets/cp_monogram.png.
 
 Bibliothèque standard uniquement : décode le PNG du logo, le réduit
-par moyennage de zone, haute qualité, le pose centré sur un fond bleu
-nuit, et écrit les icônes mipmap. Le plus proche voisin d'avant
+par moyennage de zone, haute qualité, le pose grand et centré sur fond blanc, et écrit les icônes mipmap. Le plus proche voisin d'avant
 perdait les traits fins du logo et donnait un logo flou au lancement.
 Appelé par le flux GitHub Actions, après la restauration de
-assets/logo.png. Si le logo manque, ne fait rien : le flux génère
+assets/cp_monogram.png. Si le logo manque, ne fait rien : le flux génère
 alors son espace réservé comme avant.
 """
 import os
@@ -14,7 +13,8 @@ import struct
 import sys
 import zlib
 
-NAVY = (11, 31, 58, 255)
+WHITE = (255, 255, 255, 255)
+TRANSPARENT = (0, 0, 0, 0)
 
 
 def chunk(kind, data):
@@ -104,13 +104,50 @@ def write_png(path, size, pixels):
     open(path, "wb").write(data)
 
 
+def compose(path, size, pixels, bounds, occupancy, background, monochrome=False):
+    minx, miny, maxx, maxy = bounds
+    cw, ch = maxx - minx + 1, maxy - miny + 1
+    scale = min(size * occupancy / cw, size * occupancy / ch)
+    lw, lh = max(1, round(cw * scale)), max(1, round(ch * scale))
+    ox, oy = (size - lw) // 2, (size - lh) // 2
+    out = [[background for _ in range(size)] for _ in range(size)]
+    for y in range(lh):
+        y0 = miny + int(y * ch / lh)
+        y1 = max(y0 + 1, miny + int((y + 1) * ch / lh))
+        for x in range(lw):
+            x0 = minx + int(x * cw / lw)
+            x1 = max(x0 + 1, minx + int((x + 1) * cw / lw))
+            sr = sg = sb = sa = n = 0
+            for sy in range(y0, min(y1, miny + ch)):
+                for sx in range(x0, min(x1, minx + cw)):
+                    r, g, b, a = pixels[sy][sx]
+                    sr += r * a; sg += g * a; sb += b * a; sa += a; n += 255
+            if sa == 0:
+                continue
+            r, g, b = sr // sa, sg // sa, sb // sa
+            if monochrome:
+                r = g = b = 0
+            a = sa // (n // 255) if n else 0
+            br, bg, bb, ba = out[oy + y][ox + x]
+            if ba == 0:
+                out[oy + y][ox + x] = (r, g, b, a)
+            else:
+                out[oy + y][ox + x] = (
+                    (r * a + br * (255 - a)) // 255,
+                    (g * a + bg * (255 - a)) // 255,
+                    (b * a + bb * (255 - a)) // 255,
+                    255,
+                )
+    write_png(path, size, out)
+    print(f"icône {path} {size}x{size} écrite")
+
+
 def main():
-    logo_path = "assets/logo.png"
+    logo_path = "assets/cp_monogram.png"
     if not os.path.exists(logo_path) or os.path.getsize(logo_path) < 1000:
         print("logo manquant, icônes non générées")
         return 0
     w, h, pixels = read_png(logo_path)
-    # Recadre les bords transparents.
     minx, miny, maxx, maxy = w, h, -1, -1
     for y in range(h):
         for x in range(w):
@@ -120,56 +157,28 @@ def main():
     if maxx < 0:
         print("logo entièrement transparent")
         return 0
-    cw, ch = maxx - minx + 1, maxy - miny + 1
+    bounds = (minx, miny, maxx, maxy)
+    # Anciennes icônes, colombe seule occupant presque tout le carré.
     for size, dpi in [(48, "mdpi"), (72, "hdpi"), (96, "xhdpi"), (144, "xxhdpi"), (192, "xxxhdpi")]:
-        # Logo à 86 % de la largeur, hauteur limitée à 50 % du carré.
-        lw = int(size * 0.86)
-        lh = int(ch * lw / cw)
-        if lh > size // 2:
-            lh = size // 2
-            lw = int(cw * lh / ch)
-        ox, oy = (size - lw) // 2, (size - lh) // 2
-        out = [[NAVY for _ in range(size)] for _ in range(size)]
-        # Moyennage de zone, haute qualité : chaque pixel de sortie
-        # moyenne tous les pixels source de son rectangle, au lieu
-        # de n'en prendre qu'un seul comme le plus proche voisin.
-        for y in range(lh):
-            y0 = miny + int(y * ch / lh)
-            y1 = miny + int((y + 1) * ch / lh)
-            if y1 <= y0:
-                y1 = y0 + 1
-            for x in range(lw):
-                x0 = minx + int(x * cw / lw)
-                x1 = minx + int((x + 1) * cw / lw)
-                if x1 <= x0:
-                    x1 = x0 + 1
-                sr = sg = sb = sa = n = 0
-                for sy in range(y0, min(y1, miny + ch)):
-                    for sx in range(x0, min(x1, minx + cw)):
-                        r, g, b, a = pixels[sy][sx]
-                        sr += r * a
-                        sg += g * a
-                        sb += b * a
-                        sa += a
-                        n += 255
-                if sa == 0:
-                    continue
-                r = sr // sa
-                g = sg // sa
-                b = sb // sa
-                a = sa // (n // 255) if n else 0
-                br, bg, bb, _ = out[oy + y][ox + x]
-                if a >= 255:
-                    out[oy + y][ox + x] = (r, g, b, 255)
-                else:
-                    out[oy + y][ox + x] = (
-                        (r * a + br * (255 - a)) // 255,
-                        (g * a + bg * (255 - a)) // 255,
-                        (b * a + bb * (255 - a)) // 255,
-                        255,
-                    )
-        write_png(f"android/app/src/main/res/mipmap-{dpi}/ic_launcher.png", size, out)
-        print(f"icône {dpi} {size}x{size} écrite")
+        compose(f"android/app/src/main/res/mipmap-{dpi}/ic_launcher.png", size, pixels, bounds, 0.92, WHITE)
+    # Adaptive Android, canevas 108 dp, colombe dans la zone sûre 66 dp.
+    for size, dpi in [(108, "mdpi"), (162, "hdpi"), (216, "xhdpi"), (324, "xxhdpi"), (432, "xxxhdpi")]:
+        compose(f"android/app/src/main/res/mipmap-{dpi}/ic_launcher_foreground.png", size, pixels, bounds, 0.66, TRANSPARENT)
+        compose(f"android/app/src/main/res/mipmap-{dpi}/ic_launcher_monochrome.png", size, pixels, bounds, 0.66, TRANSPARENT, True)
+    # Web et Play, même colombe réelle, fond blanc lisible.
+    for path, size, occupancy in [
+        ("web/favicon.png", 32, 0.96),
+        ("web/icons/Icon-192.png", 192, 0.92),
+        ("web/icons/Icon-512.png", 512, 0.92),
+        ("web/icons/Icon-maskable-192.png", 192, 0.72),
+        ("web/icons/Icon-maskable-512.png", 512, 0.72),
+        ("website/favicon.png", 32, 0.96),
+        ("website/icons/Icon-192.png", 192, 0.92),
+        ("website/icons/Icon-512.png", 512, 0.92),
+        ("website/icons/Icon-maskable-192.png", 192, 0.72),
+        ("website/icons/Icon-maskable-512.png", 512, 0.72),
+    ]:
+        compose(path, size, pixels, bounds, occupancy, WHITE)
     return 0
 
 
