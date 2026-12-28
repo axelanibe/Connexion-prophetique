@@ -250,7 +250,9 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                                   title: Text(livre.title,
                                       style: const TextStyle(
                                           fontWeight: FontWeight.w600)),
-                                  subtitle: gardeIosPaiementsActive ? null : Text(fcfaLivre(livre.price)),
+                                  subtitle: gardeIosPaiementsActive
+                                      ? null
+                                      : Text(fcfaLivre(livre.price)),
                                   trailing: IconButton(
                                     tooltip: tr('Retirer'),
                                     icon: const Icon(Icons.delete_outlined),
@@ -264,7 +266,8 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                             ],
                           ),
                   ),
-                  if (_service.panier.isNotEmpty && !gardeIosPaiementsActive) ...[
+                  if (_service.panier.isNotEmpty &&
+                      !gardeIosPaiementsActive) ...[
                     const Divider(),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -349,7 +352,10 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(livre == null ? tr('Nouveau livre') : tr('Modifier le livre'),
+                Text(
+                    livre == null
+                        ? tr('Nouveau livre')
+                        : tr('Modifier le livre'),
                     style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
@@ -395,8 +401,8 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                       if (f == null) return;
                       final octets = f.bytes;
                       if (octets == null || octets.isEmpty) {
-                        setS(() => erreur =
-                            tr('Fichier illisible. Choisis un PDF ou un EPUB.'));
+                        setS(() => erreur = tr(
+                            'Fichier illisible. Choisis un PDF ou un EPUB.'));
                         return;
                       }
                       setS(() {
@@ -445,8 +451,8 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                           auteur.trim().isEmpty ||
                           p == null ||
                           p < 1) {
-                        setS(() => erreur =
-                            tr('Titre, auteur et prix (1 FCFA minimum) sont obligatoires.'));
+                        setS(() => erreur = tr(
+                            'Titre, auteur et prix (1 FCFA minimum) sont obligatoires.'));
                         return;
                       }
                       try {
@@ -479,7 +485,8 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                         setS(() => erreur = 'Publication refusée ($e).');
                       }
                     },
-                    child: Text(livre == null ? tr('Publier') : tr('Enregistrer')),
+                    child:
+                        Text(livre == null ? tr('Publier') : tr('Enregistrer')),
                   ),
                 ),
               ],
@@ -499,7 +506,8 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(tr('Retirer ce livre ?')),
-        content: Text(tr('Le livre disparaîtra du catalogue. Les achats déjà payés ne changent pas.')),
+        content: Text(tr(
+            'Le livre disparaîtra du catalogue. Les achats déjà payés ne changent pas.')),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
@@ -554,7 +562,10 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
             borderRadius: BorderRadius.circular(20),
           ),
           alignment: Alignment.center,
-          child: Text(tr(gardeIosPaiementsActive && valeur == FiltreLibrairie.achats ? 'Mes livres' : valeur.libelle),
+          child: Text(
+              tr(gardeIosPaiementsActive && valeur == FiltreLibrairie.achats
+                  ? 'Mes livres'
+                  : valeur.libelle),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -692,27 +703,27 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (achete || !gardeIosPaiementsActive)
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: couleurBouton,
-                    minimumSize: const Size(0, 38),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: couleurBouton,
+                      minimumSize: const Size(0, 38),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(9),
+                      ),
                     ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(9),
+                    onPressed: () => _acheter(livre),
+                    child: Text(
+                      libelleBouton,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                  onPressed: () => _acheter(livre),
-                  child: Text(
-                    libelleBouton,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
                 PopupMenuButton<String>(
                   tooltip: tr('Actions'),
                   icon: const Icon(LucideIcons.ellipsisVertical),
@@ -735,7 +746,8 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                       PopupMenuItem(
                           value: 'retirer',
                           child: Text(tr('Retirer'),
-                              style: const TextStyle(color: Color(0xFFB3261E)))),
+                              style:
+                                  const TextStyle(color: Color(0xFFB3261E)))),
                   ],
                 ),
               ],
@@ -754,7 +766,8 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
     final sections = grouperLivresParCategorie(visibles);
     final nbPanier = _service.panier.length;
     return ListView(
-      padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(
+          16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
       children: [
         Container(
           padding: const EdgeInsets.all(16),
@@ -776,26 +789,26 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
               ),
               const SizedBox(width: 8),
               if (!gardeIosPaiementsActive)
-              Container(
-                decoration: BoxDecoration(
-                    color: _grisFond(context),
-                    borderRadius: BorderRadius.circular(12)),
-                child: IconButton(
-                  key: const ValueKey('boutonPanier'),
-                  tooltip: tr('Panier'),
-                  icon: Badge(
-                      backgroundColor: PaletteNouvelle.or,
-                      isLabelVisible: nbPanier > 0,
-                      label: Text('$nbPanier',
-                          style: const TextStyle(
-                              color: PaletteNouvelle.bleuNuit,
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold)),
-                      child: Icon(LucideIcons.shoppingBag,
-                          color: _grisTexte(context))),
-                  onPressed: _ouvrirPanier,
+                Container(
+                  decoration: BoxDecoration(
+                      color: _grisFond(context),
+                      borderRadius: BorderRadius.circular(12)),
+                  child: IconButton(
+                    key: const ValueKey('boutonPanier'),
+                    tooltip: tr('Panier'),
+                    icon: Badge(
+                        backgroundColor: PaletteNouvelle.or,
+                        isLabelVisible: nbPanier > 0,
+                        label: Text('$nbPanier',
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold)),
+                        child: Icon(LucideIcons.shoppingBag,
+                            color: _grisTexte(context))),
+                    onPressed: _ouvrirPanier,
+                  ),
                 ),
-              ),
               if (_service.estAdminGeneral && !gardeIosPaiementsActive) ...[
                 const SizedBox(width: 4),
                 // Lot 7, diagnostic 10 déc. 2026 : avec le bouton
@@ -936,8 +949,8 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                         _requete = '';
                         _filtre = FiltreLibrairie.tous;
                       }),
-                  style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(48, 48)),
+                  style:
+                      OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
                   child: Text(tr('Afficher tout le catalogue'))),
             ]),
           )
@@ -959,7 +972,8 @@ class _PageLibrairieNouvelleState extends State<PageLibrairieNouvelle> {
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Row(children: [
                       Expanded(
-                        child: Text('${tr(entree.key)} (${entree.value.length})',
+                        child: Text(
+                            '${tr(entree.key)} (${entree.value.length})',
                             style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w800,

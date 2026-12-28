@@ -290,7 +290,7 @@ class _LigneCandidat extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
-                        color: PaletteNouvelle.bleuNuit,
+                        color: Colors.white,
                       ),
                     ),
                   ),

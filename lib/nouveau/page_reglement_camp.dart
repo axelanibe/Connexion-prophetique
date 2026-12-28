@@ -399,7 +399,7 @@ class _PageReglementCampState extends State<PageReglementCamp> {
                   const Text(
                     'CAMP KAÏROS',
                     style: TextStyle(
-                      color: PaletteNouvelle.or,
+                      color: PaletteNouvelle.surSombre,
                       fontSize: 20,
                       fontWeight: FontWeight.w800,
                     ),

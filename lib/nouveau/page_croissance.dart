@@ -103,7 +103,7 @@ class _PageCroissanceState extends State<PageCroissance> {
                 LinearProgressIndicator(
                   value: lus / nbJoursPlanAnnuel,
                   backgroundColor: Colors.white24,
-                  color: PaletteNouvelle.or,
+                  color: PaletteNouvelle.surSombre,
                 ),
                 const SizedBox(height: 10),
                 Text(

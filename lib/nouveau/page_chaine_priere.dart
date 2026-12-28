@@ -697,7 +697,7 @@ class _PageChainePriereState extends State<PageChainePriere> {
               child: const Icon(
                 LucideIcons.bell,
                 size: 22,
-                color: PaletteNouvelle.or,
+                color: PaletteNouvelle.surSombre,
               ),
             ),
             const SizedBox(width: 12),
@@ -889,7 +889,7 @@ class _PageChainePriereState extends State<PageChainePriere> {
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
-                        color: PaletteNouvelle.or,
+                        color: PaletteNouvelle.surSombre,
                       ),
                     ),
                   ),
@@ -1228,7 +1228,7 @@ class _PageChainePriereState extends State<PageChainePriere> {
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
-                    color: PaletteNouvelle.or,
+                    color: PaletteNouvelle.surSombre,
                   ),
                 ),
               ),
@@ -1306,7 +1306,7 @@ class _PageChainePriereState extends State<PageChainePriere> {
                 ],
               ),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: PaletteNouvelle.or.withValues(alpha: 0.55)),
+              border: Border.all(color: PaletteNouvelle.surSombre.withValues(alpha: 0.55)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1318,7 +1318,7 @@ class _PageChainePriereState extends State<PageChainePriere> {
                       height: 42,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        border: Border.all(color: PaletteNouvelle.or, width: 2),
+                        border: Border.all(color: PaletteNouvelle.surSombre, width: 2),
                       ),
                       alignment: Alignment.center,
                       child: const Text(
@@ -1327,7 +1327,7 @@ class _PageChainePriereState extends State<PageChainePriere> {
                           fontFamily: 'Cinzel',
                           fontWeight: FontWeight.w700,
                           fontSize: 16,
-                          color: PaletteNouvelle.or,
+                          color: PaletteNouvelle.surSombre,
                         ),
                       ),
                     ),
@@ -1359,7 +1359,7 @@ class _PageChainePriereState extends State<PageChainePriere> {
                   membre.matricule,
                   style: const TextStyle(
                     fontSize: 13.5,
-                    color: PaletteNouvelle.or,
+                    color: PaletteNouvelle.surSombre,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 1,
                   ),
@@ -1433,7 +1433,7 @@ class _PageChainePriereState extends State<PageChainePriere> {
                               style: const TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w800,
-                                color: PaletteNouvelle.or,
+                                color: PaletteNouvelle.surSombre,
                               ),
                             ),
                           ),

@@ -94,7 +94,7 @@ Future<void> feuilleAjoutPlaylistParole(
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(Icons.check,
-                          color: PaletteNouvelle.bleuNuit, size: 14),
+                          color: Colors.white, size: 14),
                     )
                   : Container(
                       width: 24,
@@ -120,7 +120,7 @@ Future<void> feuilleAjoutPlaylistParole(
                 borderRadius: BorderRadius.circular(10),
               ),
               child: const Icon(Icons.add,
-                  color: PaletteNouvelle.bleuNuit, size: 20),
+                  color: Colors.white, size: 20),
             ),
             title: Text(tr('Nouvelle playlist'),
                 style: TextStyle(
@@ -632,7 +632,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                 style: const TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
-                    color: PaletteNouvelle.bleuNuit),
+                    color: Colors.white),
               ),
             ),
             const SizedBox(height: 12),
@@ -665,7 +665,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                       style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: PaletteNouvelle.or)),
+                          color: PaletteNouvelle.surSombre)),
                 ),
                 const SizedBox(width: 8),
                 Container(
@@ -676,7 +676,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(Icons.play_arrow,
-                      color: PaletteNouvelle.bleuNuit, size: 18),
+                      color: Colors.white, size: 18),
                 ),
               ],
             ),
@@ -707,7 +707,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                 color: Colors.white.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(icone, color: PaletteNouvelle.or, size: 20),
+              child: Icon(icone, color: PaletteNouvelle.surSombre, size: 20),
             ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -910,7 +910,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
               decoration: BoxDecoration(
                 color: PaletteNouvelle.bleuNuit,
                 shape: BoxShape.circle,
-                border: Border.all(color: PaletteNouvelle.or, width: 2),
+                border: Border.all(color: PaletteNouvelle.surSombre, width: 2),
               ),
               alignment: Alignment.center,
               child: Text(initiales,
@@ -990,7 +990,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                         style: const TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w800,
-                            color: PaletteNouvelle.bleuNuit)),
+                            color: Colors.white)),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
@@ -1001,7 +1001,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                             style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w800,
-                                color: PaletteNouvelle.or)),
+                                color: PaletteNouvelle.surSombre)),
                         Text(nom,
                             style: const TextStyle(
                                 fontSize: 20,
@@ -1026,11 +1026,11 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                     style: FilledButton.styleFrom(
                         backgroundColor: PaletteNouvelle.or),
                     icon: const Icon(Icons.play_arrow,
-                        color: PaletteNouvelle.bleuNuit),
+                        color: Colors.white),
                     label: Text(tr('Tout écouter'),
                         style: TextStyle(
                             fontWeight: FontWeight.w800,
-                            color: PaletteNouvelle.bleuNuit)),
+                            color: Colors.white)),
                     onPressed: () => _jouer(audios.first, audios),
                   ),
                 ),
@@ -1108,7 +1108,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: const Icon(Icons.favorite,
-                      color: PaletteNouvelle.or, size: 28),
+                      color: PaletteNouvelle.surSombre, size: 28),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -1217,7 +1217,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(Icons.download,
-                    color: PaletteNouvelle.or, size: 18),
+                    color: PaletteNouvelle.surSombre, size: 18),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1315,7 +1315,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                             style: TextStyle(
                                 fontSize: 9,
                                 fontWeight: FontWeight.w800,
-                                color: PaletteNouvelle.or)),
+                                color: PaletteNouvelle.surSombre)),
                       ),
                       const SizedBox(width: 6),
                       Text(
@@ -1402,12 +1402,12 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
               style:
                   FilledButton.styleFrom(backgroundColor: PaletteNouvelle.or),
               icon: const Icon(Icons.download,
-                  color: PaletteNouvelle.bleuNuit, size: 14),
+                  color: Colors.white, size: 14),
               label: Text(tr('Télécharger'),
                   style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
-                      color: PaletteNouvelle.bleuNuit)),
+                      color: Colors.white)),
               onPressed: () async {
                 try {
                   await _service.telecharger(audio);
@@ -1444,7 +1444,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(Icons.smartphone,
-                    color: PaletteNouvelle.or, size: 18),
+                    color: PaletteNouvelle.surSombre, size: 18),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1466,12 +1466,12 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                 style:
                     FilledButton.styleFrom(backgroundColor: PaletteNouvelle.or),
                 icon: const Icon(Icons.folder_open,
-                    color: PaletteNouvelle.bleuNuit, size: 14),
+                    color: Colors.white, size: 14),
                 label: Text(tr('Importer un audio'),
                     style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
-                        color: PaletteNouvelle.bleuNuit)),
+                        color: Colors.white)),
                 onPressed: _importer,
               ),
             ],
@@ -1527,7 +1527,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                             style: TextStyle(
                                 fontSize: 9,
                                 fontWeight: FontWeight.w800,
-                                color: PaletteNouvelle.or)),
+                                color: PaletteNouvelle.surSombre)),
                       ),
                       const SizedBox(width: 6),
                       Text(
@@ -1591,7 +1591,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const Icon(Icons.library_music,
-                  color: PaletteNouvelle.or, size: 20),
+                  color: PaletteNouvelle.surSombre, size: 20),
             ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1635,7 +1635,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                 borderRadius: BorderRadius.circular(12),
               ),
               child:
-                  const Icon(Icons.album, color: PaletteNouvelle.or, size: 24),
+                  const Icon(Icons.album, color: PaletteNouvelle.surSombre, size: 24),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -1725,7 +1725,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                   style: const TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
-                      color: PaletteNouvelle.bleuNuit),
+                      color: Colors.white),
                 ),
               ),
               const SizedBox(height: 8),
@@ -1748,11 +1748,11 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                     style: FilledButton.styleFrom(
                         backgroundColor: PaletteNouvelle.or),
                     icon: const Icon(Icons.play_arrow,
-                        color: PaletteNouvelle.bleuNuit),
+                        color: Colors.white),
                     label: Text(tr('Lire la playlist'),
                         style: TextStyle(
                             fontWeight: FontWeight.w800,
-                            color: PaletteNouvelle.bleuNuit)),
+                            color: Colors.white)),
                     onPressed: () => _jouer(audios.first, audios),
                   ),
                 ),
@@ -1896,7 +1896,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                   fontFamily: 'Cinzel',
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: PaletteNouvelle.or,
+                  color: PaletteNouvelle.surSombre,
                 ),
               ),
             ),
@@ -2075,7 +2075,7 @@ class _PageParoleVivanteState extends State<PageParoleVivante> {
                         fontFamily: 'Cinzel',
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
-                        color: PaletteNouvelle.or,
+                        color: PaletteNouvelle.surSombre,
                       ),
                     ),
                   ),

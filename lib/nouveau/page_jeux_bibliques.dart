@@ -208,7 +208,7 @@ class _PageJeuxBibliquesState extends State<PageJeuxBibliques> {
               width: 20,
               height: 20,
               child: CircularProgressIndicator(
-                  strokeWidth: 2, color: PaletteNouvelle.or)),
+                  strokeWidth: 2, color: PaletteNouvelle.surSombre)),
       ]),
     );
   }

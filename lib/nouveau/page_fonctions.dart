@@ -46,7 +46,7 @@ class _PageFonctionsState extends State<PageFonctions> {
           color: PaletteNouvelle.bleuNuit,
           child: ListTile(
             leading:
-                const Icon(Icons.badge_outlined, color: PaletteNouvelle.or),
+                const Icon(Icons.badge_outlined, color: PaletteNouvelle.surSombre),
             title: Text(
               tr('Ma fonction'),
               style: TextStyle(color: Colors.white70, fontSize: 13),
