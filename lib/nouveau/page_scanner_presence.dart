@@ -22,6 +22,7 @@ import 'garde_ios_paiements.dart';
 import 'modeles_t18.dart';
 import 'palette.dart';
 import 'service_t18.dart';
+import 'smart.dart' show RetourEcrit;
 
 /// Boutons du lot Espace structure : action principale bleu nuit
 /// à texte blanc, action secondaire or foncé à texte blanc.
@@ -203,14 +204,14 @@ class _PageScannerPresenceState extends State<PageScannerPresence> {
   static String _messageErreurCamera(MobileScannerException erreur) {
     return switch (erreur.errorCode) {
       MobileScannerErrorCode.permissionDenied => tr(
-        tr('L’accès à la caméra est refusé. Autorise la caméra dans les réglages, ou saisis le matricule.'),
-      ),
+          tr('L’accès à la caméra est refusé. Autorise la caméra dans les réglages, ou saisis le matricule.'),
+        ),
       MobileScannerErrorCode.unsupported => tr(
-        tr('Le scan n’est pas possible sur cet appareil. Saisis le matricule.'),
-      ),
+          tr('Le scan n’est pas possible sur cet appareil. Saisis le matricule.'),
+        ),
       _ => tr(
-        tr('La caméra ne démarre pas. Vérifie qu’aucune autre application ne l’utilise, puis réessaie.'),
-      ),
+          tr('La caméra ne démarre pas. Vérifie qu’aucune autre application ne l’utilise, puis réessaie.'),
+        ),
     };
   }
 
@@ -326,7 +327,8 @@ class _PageScannerPresenceState extends State<PageScannerPresence> {
       // Libellé exact de la maquette, sans nom : le serveur
       // ne renvoie pas toujours le nom, et la maquette ne
       // l'affiche pas.
-      _confirmation = tr('Carte physique enregistrée, 1 000 FCFA, en attente de validation.');
+      _confirmation = tr(
+          'Carte physique enregistrée, 1 000 FCFA, en attente de validation.');
       _recuReference = reference.isEmpty ? null : reference;
     });
   }
@@ -375,6 +377,11 @@ class _PageScannerPresenceState extends State<PageScannerPresence> {
       Scaffold(
         backgroundColor: PaletteNouvelle.papier,
         appBar: AppBar(
+          automaticallyImplyLeading: false,
+          leadingWidth: 84,
+          leading: ModalRoute.of(context)?.canPop == true
+              ? RetourEcrit(onRetour: () => Navigator.of(context).maybePop())
+              : null,
           // Lot 7, diagnostic 10 déc. 2026 : nom d'activité long
           // sans ellipsis dans le titre.
           title: Text(
@@ -423,8 +430,7 @@ class _PageScannerPresenceState extends State<PageScannerPresence> {
                         child: Align(
                           alignment: Alignment.bottomCenter,
                           child: Padding(
-                            padding:
-                                const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
                             child: Text(
                               tr('Scanne un QR ou saisis un matricule.'),
                               textAlign: TextAlign.center,
@@ -660,7 +666,8 @@ class _OngletsPiluleScanner extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
             decoration: BoxDecoration(
-              color: actif ? CouleursTheme.orIcone(context) : Colors.transparent,
+              color:
+                  actif ? CouleursTheme.orIcone(context) : Colors.transparent,
               borderRadius: BorderRadius.circular(999),
             ),
             alignment: Alignment.center,
@@ -670,8 +677,8 @@ class _OngletsPiluleScanner extends StatelessWidget {
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
                 color: actif
-                ? PaletteNouvelle.bleuNuit
-                : CouleursTheme.doux(context),
+                    ? PaletteNouvelle.bleuNuit
+                    : CouleursTheme.doux(context),
               ),
             ),
           ),
@@ -868,7 +875,7 @@ class _ChargementCamera extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const CircularProgressIndicator(color: PaletteNouvelle.or),
+          const CircularProgressIndicator(color: PaletteNouvelle.surSombre),
           const SizedBox(height: 12),
           Text(
             tr('Ouverture de la caméra…'),
@@ -903,7 +910,7 @@ class _ErreurCamera extends StatelessWidget {
         children: [
           const Icon(
             Icons.videocam_off_outlined,
-            color: PaletteNouvelle.or,
+            color: PaletteNouvelle.surSombre,
             size: 40,
           ),
           const SizedBox(height: 12),

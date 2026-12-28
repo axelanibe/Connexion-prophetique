@@ -407,7 +407,7 @@ class _PageBulletinState extends State<_PageBulletin> {
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
-                              color: PaletteNouvelle.bleuNuit,
+                              color: Colors.white,
                             ),
                           ),
                         ),

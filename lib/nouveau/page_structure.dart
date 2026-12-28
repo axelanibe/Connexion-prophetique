@@ -2154,7 +2154,7 @@ class _PageGererMembresState extends State<PageGererMembres> {
                 color: PaletteNouvelle.bleuNuit,
                 borderRadius: BorderRadius.circular(999),
                 border: Border.all(
-                  color: PaletteNouvelle.or,
+                  color: PaletteNouvelle.surSombre,
                   width: 1.5,
                 ),
               ),
@@ -2183,7 +2183,7 @@ class _PageGererMembresState extends State<PageGererMembres> {
                 color: PaletteNouvelle.bleuNuit.withValues(alpha: 0.95),
                 shape: const CircleBorder(
                   side: BorderSide(
-                    color: PaletteNouvelle.or,
+                    color: PaletteNouvelle.surSombre,
                     width: 1.5,
                   ),
                 ),
@@ -2203,7 +2203,7 @@ class _PageGererMembresState extends State<PageGererMembres> {
                         // refresh Material ne s'affichait pas.
                         LucideIcons.rotateCw,
                         size: 16,
-                        color: PaletteNouvelle.or,
+                        color: PaletteNouvelle.surSombre,
                       ),
                     ),
                   ),
@@ -2270,7 +2270,7 @@ class _PageGererMembresState extends State<PageGererMembres> {
                       color: PaletteNouvelle.bleuNuit,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: PaletteNouvelle.or,
+                        color: PaletteNouvelle.surSombre,
                         width: 1.5,
                       ),
                     ),
@@ -2305,7 +2305,7 @@ class _PageGererMembresState extends State<PageGererMembres> {
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.right,
                           style: const TextStyle(
-                            color: PaletteNouvelle.or,
+                            color: PaletteNouvelle.surSombre,
                             fontSize: 9.5,
                             fontWeight: FontWeight.w500,
                             decoration: TextDecoration.none,
@@ -2322,7 +2322,7 @@ class _PageGererMembresState extends State<PageGererMembres> {
                       color: PaletteNouvelle.bleuNuit,
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: PaletteNouvelle.or,
+                        color: PaletteNouvelle.surSombre,
                         width: 2,
                       ),
                       boxShadow: const [
@@ -2336,7 +2336,7 @@ class _PageGererMembresState extends State<PageGererMembres> {
                     child: Icon(
                       icone,
                       size: 18,
-                      color: PaletteNouvelle.or,
+                      color: PaletteNouvelle.surSombre,
                     ),
                   ),
                 ],
@@ -2377,7 +2377,7 @@ class _PageGererMembresState extends State<PageGererMembres> {
                 color: PaletteNouvelle.bleuNuit,
                 shape: CircleBorder(
                   side: const BorderSide(
-                    color: PaletteNouvelle.or,
+                    color: PaletteNouvelle.surSombre,
                     width: 2.5,
                   ),
                 ),
@@ -2415,7 +2415,7 @@ class _PageGererMembresState extends State<PageGererMembres> {
                       style: const TextStyle(
                         fontSize: 9,
                         fontWeight: FontWeight.w800,
-                        color: PaletteNouvelle.bleuNuit,
+                        color: Colors.white,
                         decoration: TextDecoration.none,
                       ),
                     ),
@@ -2430,7 +2430,7 @@ class _PageGererMembresState extends State<PageGererMembres> {
 
   /// Icône de la roue, 3 points autour d'un anneau central.
   Widget _iconeRoue() {
-    const point = PaletteNouvelle.or;
+    const point = PaletteNouvelle.surSombre;
     return SizedBox(
       width: 22,
       height: 22,
