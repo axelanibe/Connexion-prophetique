@@ -125,7 +125,7 @@ class _PageCarteVersetState extends State<PageCarteVerset> {
                           Text(
                             tr('PRIÈRE DU JOUR'),
                             style: TextStyle(
-                              color: PaletteNouvelle.or,
+                              color: PaletteNouvelle.surSombre,
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
                               letterSpacing: 2,
@@ -155,7 +155,7 @@ class _PageCarteVersetState extends State<PageCarteVerset> {
                           Text(
                             verset.reference.toUpperCase(),
                             style: const TextStyle(
-                              color: PaletteNouvelle.or,
+                              color: PaletteNouvelle.surSombre,
                               fontSize: 14,
                               fontWeight: FontWeight.w800,
                               letterSpacing: 1,

@@ -31,6 +31,7 @@ import 'page_conversation_messagerie.dart';
 import 'palette.dart';
 import 'relais_appels.dart';
 import 'veille_reseau.dart';
+import 'smart.dart' show RetourEcrit;
 
 class PageMessagerie extends StatefulWidget {
   const PageMessagerie(
@@ -485,12 +486,7 @@ class _Bande extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       child: Row(
         children: [
-          IconButton(
-            tooltip: tr('Retour'),
-            icon: Icon(LucideIcons.chevronLeft,
-                color: CouleursTheme.encre(context)),
-            onPressed: onRetour,
-          ),
+          if (onRetour != null) RetourEcrit(onRetour: onRetour!),
           Expanded(
             child: Text(
               volet.libelle,
@@ -785,7 +781,7 @@ class _LigneConversation extends StatelessWidget {
                     backgroundColor: PaletteNouvelle.or,
                     child: Text(initiales,
                         style: const TextStyle(
-                            color: PaletteNouvelle.bleuNuit,
+                            color: Colors.white,
                             fontWeight: FontWeight.w800)),
                   )
                 : AvatarPhoto(nom,
@@ -868,7 +864,7 @@ class _LigneConversation extends StatelessWidget {
                 child: Text(
                   '${conversation.nonLus}',
                   style: const TextStyle(
-                      color: PaletteNouvelle.bleuNuit,
+                      color: Colors.white,
                       fontSize: 12,
                       fontWeight: FontWeight.w800),
                 ),

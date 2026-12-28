@@ -58,6 +58,7 @@ import 'service_t14.dart';
 import 'service_t9.dart';
 import 'service_messagerie.dart';
 import 'veille_reseau.dart';
+import 'smart.dart' show RetourEcrit;
 
 /// Gris perle des bulles de l'assistant, maquette.
 const _grisPerle = Color(0xFFF1F2F6);
@@ -65,8 +66,18 @@ const _grisPerle = Color(0xFFF1F2F6);
 /// Mois en français, même liste que la carte cotisation de
 /// l'accueil, pour la bulle de rappel.
 const _mois = [
-  'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
-  'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
+  'janvier',
+  'février',
+  'mars',
+  'avril',
+  'mai',
+  'juin',
+  'juillet',
+  'août',
+  'septembre',
+  'octobre',
+  'novembre',
+  'décembre',
 ];
 
 /// Dates d'une activité pour le rappel : « 22 au 28 août
@@ -147,7 +158,8 @@ const _svgAssistant =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>';
 
 class BoutonFlottantAssistant extends StatelessWidget {
-  const BoutonFlottantAssistant({super.key, required this.onPressed, this.enLigne});
+  const BoutonFlottantAssistant(
+      {super.key, required this.onPressed, this.enLigne});
   final VoidCallback onPressed;
 
   /// État de connexion lu par la pastille. Sans lui, la
@@ -209,9 +221,7 @@ class BoutonFlottantAssistant extends StatelessWidget {
                   width: 8,
                   height: 8,
                   decoration: BoxDecoration(
-                    color: enLigne
-                        ? Colors.green
-                        : PaletteNouvelle.rougeBadge,
+                    color: enLigne ? Colors.green : PaletteNouvelle.rougeBadge,
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -726,8 +736,7 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
         creeLe: message.creeLe,
         persistant: message.persistant,
         action: message.action?.type == action.type ? null : message.action,
-        actions:
-            message.actions.where((a) => a.type != action.type).toList(),
+        actions: message.actions.where((a) => a.type != action.type).toList(),
       );
     });
     switch (action.type) {
@@ -776,7 +785,14 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
-          appBar: AppBar(title: Text(titre)),
+          appBar: AppBar(
+              automaticallyImplyLeading: false,
+              leadingWidth: 84,
+              leading: ModalRoute.of(context)?.canPop == true
+                  ? RetourEcrit(
+                      onRetour: () => Navigator.of(context).maybePop())
+                  : null,
+              title: Text(titre)),
           body: corps,
         ),
       ),
@@ -874,125 +890,127 @@ class _FeuilleAssistantState extends State<FeuilleAssistant> {
       padding:
           EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Column(
-      children: [
-        GestureDetector(
-          key: const ValueKey('poigneeAssistant'),
-          onTap: _fermer,
-          behavior: HitTestBehavior.opaque,
-          child: Padding(
-            padding: const EdgeInsets.only(top: 10, bottom: 4),
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: const Color(0xFFE3E7EE),
-                borderRadius: BorderRadius.circular(2),
+        children: [
+          GestureDetector(
+            key: const ValueKey('poigneeAssistant'),
+            onTap: _fermer,
+            behavior: HitTestBehavior.opaque,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 10, bottom: 4),
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE3E7EE),
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
             ),
           ),
-        ),
-        _EnTete(
-          onReinitialiser: _reinitialiser,
-          onNouvelleDiscussion: _nouvelleDiscussion,
-          onFermer: _fermer,
-        ),
-        Expanded(
-          child: ListView(
-            controller: _defilement,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-            children: [
-              Center(
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF1F2F6),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    _horodatage,
-                    style: const TextStyle(color: Color(0xFF54626F), fontSize: 11),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              _BulleAssistant(texte: _accueil),
-              const SizedBox(height: 12),
-              if (rappel != null) ...[
-                _BulleRappel(
-                  key: const ValueKey('bulleRappel'),
-                  cotisation: rappel.cotisation,
-                  avecBouton: rappel.avecBouton,
-                  onPayer: widget.onPayerCotisation,
-                  activites: rappel.activites,
-                  onVoirActivite: widget.onVoirActivite,
-                ),
-                const SizedBox(height: 12),
-              ],
-              if (!_sujetsRetires)
-                AnimatedOpacity(
-                  opacity: _sujetsVisibles ? 1 : 0,
-                  duration: const Duration(milliseconds: 300),
-                  onEnd: () {
-                    if (!_sujetsVisibles && mounted) {
-                      setState(() => _sujetsRetires = true);
-                    }
-                  },
-                  child: _GrilleSujets(onChoisir: _choisirSujet),
-                ),
-              for (var i = 0; i < _messages.length; i++) ...[
-                const SizedBox(height: 10),
-                if (_messages[i].estUtilisateur)
-                  _BulleUtilisateur(texte: _messages[i].texte)
-                else
-                  _BulleAssistant(texte: _messages[i].texte),
-                if (_messages[i]
-                    .toutesActions
-                    .where(_actionDisponible)
-                    .isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Padding(
-                    padding: const EdgeInsets.only(left: 38),
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final action in _messages[i]
-                            .toutesActions
-                            .where(_actionDisponible))
-                          _LigneAction(
-                            action: action,
-                            onExecuter: () => _executerAction(i, action),
-                          ),
-                      ],
+          _EnTete(
+            onReinitialiser: _reinitialiser,
+            onNouvelleDiscussion: _nouvelleDiscussion,
+            onFermer: _fermer,
+          ),
+          Expanded(
+            child: ListView(
+              controller: _defilement,
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              children: [
+                Center(
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F2F6),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      _horodatage,
+                      style: const TextStyle(
+                          color: Color(0xFF54626F), fontSize: 11),
                     ),
                   ),
+                ),
+                const SizedBox(height: 12),
+                _BulleAssistant(texte: _accueil),
+                const SizedBox(height: 12),
+                if (rappel != null) ...[
+                  _BulleRappel(
+                    key: const ValueKey('bulleRappel'),
+                    cotisation: rappel.cotisation,
+                    avecBouton: rappel.avecBouton,
+                    onPayer: widget.onPayerCotisation,
+                    activites: rappel.activites,
+                    onVoirActivite: widget.onVoirActivite,
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                if (!_sujetsRetires)
+                  AnimatedOpacity(
+                    opacity: _sujetsVisibles ? 1 : 0,
+                    duration: const Duration(milliseconds: 300),
+                    onEnd: () {
+                      if (!_sujetsVisibles && mounted) {
+                        setState(() => _sujetsRetires = true);
+                      }
+                    },
+                    child: _GrilleSujets(onChoisir: _choisirSujet),
+                  ),
+                for (var i = 0; i < _messages.length; i++) ...[
+                  const SizedBox(height: 10),
+                  if (_messages[i].estUtilisateur)
+                    _BulleUtilisateur(texte: _messages[i].texte)
+                  else
+                    _BulleAssistant(texte: _messages[i].texte),
+                  if (_messages[i]
+                      .toutesActions
+                      .where(_actionDisponible)
+                      .isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 38),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final action in _messages[i]
+                              .toutesActions
+                              .where(_actionDisponible))
+                            _LigneAction(
+                              action: action,
+                              onExecuter: () => _executerAction(i, action),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+                if (_enTrainDEcrire) ...[
+                  const SizedBox(height: 10),
+                  const _IndicateurFrappe(),
                 ],
               ],
-              if (_enTrainDEcrire) ...[
-                const SizedBox(height: 10),
-                const _IndicateurFrappe(),
-              ],
-            ],
+            ),
           ),
-        ),
-        if (_clarificationEnCours.isNotEmpty)
-          _ChoixClarification(
-            sujets: _clarificationEnCours,
-            onChoisir: _choisirClarification,
+          if (_clarificationEnCours.isNotEmpty)
+            _ChoixClarification(
+              sujets: _clarificationEnCours,
+              onChoisir: _choisirClarification,
+            ),
+          _BarreSaisie(
+            controleur: _saisie,
+            onEnvoyer: _envoyer,
+            onMicro: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content:
+                      Text(tr('La saisie vocale n’est pas encore disponible.')),
+                ),
+              );
+            },
           ),
-        _BarreSaisie(
-          controleur: _saisie,
-          onEnvoyer: _envoyer,
-          onMicro: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(tr('La saisie vocale n’est pas encore disponible.')),
-              ),
-            );
-          },
-        ),
-      ],
+        ],
       ),
     );
   }
@@ -1024,7 +1042,7 @@ class _EnTete extends StatelessWidget {
             backgroundColor: PaletteNouvelle.bleuNuit,
             child: Icon(
               LucideIcons.house,
-              color: PaletteNouvelle.or,
+              color: PaletteNouvelle.surSombre,
               size: 20,
             ),
           ),
@@ -1079,8 +1097,8 @@ class _EnTete extends StatelessWidget {
           IconButton(
             key: const ValueKey('reinitialiserAssistant'),
             tooltip: tr('Réinitialiser'),
-            icon: Icon(LucideIcons.rotateCcw,
-                color: CouleursTheme.doux(context)),
+            icon:
+                Icon(LucideIcons.rotateCcw, color: CouleursTheme.doux(context)),
             onPressed: onReinitialiser,
           ),
           IconButton(
@@ -1277,7 +1295,7 @@ class _BulleAssistant extends StatelessWidget {
           backgroundColor: PaletteNouvelle.bleuNuit,
           child: Icon(
             LucideIcons.house,
-            color: PaletteNouvelle.or,
+            color: PaletteNouvelle.surSombre,
             size: 14,
           ),
         ),
@@ -1338,7 +1356,7 @@ class _BulleRappel extends StatelessWidget {
           backgroundColor: PaletteNouvelle.bleuNuit,
           child: Icon(
             LucideIcons.house,
-            color: PaletteNouvelle.or,
+            color: PaletteNouvelle.surSombre,
             size: 14,
           ),
         ),
@@ -1412,14 +1430,11 @@ class _BulleRappel extends StatelessWidget {
                         const SizedBox(width: 8),
                         TextButton(
                           key: ValueKey('voirActiviteRappel-$i'),
-                          onPressed: () =>
-                              onVoirActivite!(activites[i]),
+                          onPressed: () => onVoirActivite!(activites[i]),
                           style: TextButton.styleFrom(
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 8),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
                             minimumSize: const Size(0, 32),
-                            tapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),
                           child: Text(
                             tr('Voir'),
@@ -1567,7 +1582,7 @@ class _IndicateurFrappe extends StatelessWidget {
           backgroundColor: PaletteNouvelle.bleuNuit,
           child: Icon(
             LucideIcons.house,
-            color: PaletteNouvelle.or,
+            color: PaletteNouvelle.surSombre,
             size: 14,
           ),
         ),
@@ -1680,7 +1695,8 @@ class _BarreSaisie extends StatelessWidget {
               borderRadius: BorderRadius.circular(28),
               border: Border.all(color: const Color(0xFFE3E7EE)),
             ),
-            padding: const EdgeInsets.only(left: 16, right: 6, top: 6, bottom: 6),
+            padding:
+                const EdgeInsets.only(left: 16, right: 6, top: 6, bottom: 6),
             child: Row(
               children: [
                 Expanded(
@@ -1691,8 +1707,7 @@ class _BarreSaisie extends StatelessWidget {
                     style: const TextStyle(color: PaletteNouvelle.bleuNuit),
                     decoration: InputDecoration(
                       hintText: tr('Écris ta question…'),
-                      hintStyle:
-                          const TextStyle(color: Color(0xFF54626F)),
+                      hintStyle: const TextStyle(color: Color(0xFF54626F)),
                       border: InputBorder.none,
                     ),
                   ),
@@ -1708,7 +1723,8 @@ class _BarreSaisie extends StatelessWidget {
                   child: IconButton(
                     key: const ValueKey('boutonEnvoyerAssistant'),
                     tooltip: tr('Envoyer'),
-                    icon: const Icon(LucideIcons.send, color: Colors.white, size: 18),
+                    icon: const Icon(LucideIcons.send,
+                        color: Colors.white, size: 18),
                     onPressed: onEnvoyer,
                   ),
                 ),

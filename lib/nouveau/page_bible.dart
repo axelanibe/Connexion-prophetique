@@ -2911,7 +2911,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                     Text(tr('1. La structure ajoute'),
                         style: const TextStyle(
                             fontWeight: FontWeight.w700,
-                            color: PaletteNouvelle.or)),
+                            color: PaletteNouvelle.surSombre)),
                     Text(
                         tr('Elle remplit le formulaire dans l’espace structure.'),
                         style: const TextStyle(color: Colors.white)),
@@ -2919,14 +2919,14 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                     Text(tr('2. Le serveur publie'),
                         style: const TextStyle(
                             fontWeight: FontWeight.w700,
-                            color: PaletteNouvelle.or)),
+                            color: PaletteNouvelle.surSombre)),
                     Text(tr('L’entrée est publiée aussitôt.'),
                         style: const TextStyle(color: Colors.white)),
                     const SizedBox(height: 8),
                     Text(tr('3. Le membre synchronise'),
                         style: const TextStyle(
                             fontWeight: FontWeight.w700,
-                            color: PaletteNouvelle.or)),
+                            color: PaletteNouvelle.surSombre)),
                     Text(
                         tr('L’application récupère l’entrée et la garde en copie locale.'),
                         style: const TextStyle(color: Colors.white)),
@@ -3460,7 +3460,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                               style: const TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w800,
-                                  color: PaletteNouvelle.or)),
+                                  color: PaletteNouvelle.surSombre)),
                           const SizedBox(height: 8),
                           Text('« ${personnage.verset} »',
                               style: const TextStyle(
@@ -3473,7 +3473,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                               style: const TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
-                                  color: PaletteNouvelle.or)),
+                                  color: PaletteNouvelle.surSombre)),
                         ],
                       ),
                     ),
@@ -4351,7 +4351,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                             style: const TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w800,
-                                color: PaletteNouvelle.or)),
+                                color: PaletteNouvelle.surSombre)),
                         const SizedBox(height: 8),
                         if (fiche.verset.isNotEmpty) ...[
                           Text('« ${fiche.verset} »',
@@ -4370,7 +4370,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                             style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
-                                color: PaletteNouvelle.or)),
+                                color: PaletteNouvelle.surSombre)),
                       ],
                     ),
                   ),
@@ -4499,7 +4499,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.12,
-                            color: PaletteNouvelle.or)),
+                            color: PaletteNouvelle.surSombre)),
                     const SizedBox(height: 10),
                     Opacity(
                       opacity: _vedetteMasquee ? 0.14 : 1,
@@ -4514,7 +4514,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                     Text(vedette.referenceLangue(en),
                         style: const TextStyle(
                             fontWeight: FontWeight.w700,
-                            color: PaletteNouvelle.or)),
+                            color: PaletteNouvelle.surSombre)),
                     const SizedBox(height: 14),
                     Wrap(
                       spacing: 8,
@@ -4524,7 +4524,7 @@ class _PageBibleNouvelleState extends State<PageBibleNouvelle> {
                               () => _vedetteMasquee = !_vedetteMasquee),
                           style: FilledButton.styleFrom(
                             backgroundColor: PaletteNouvelle.or,
-                            foregroundColor: const Color(0xFF221A05),
+                            foregroundColor: Colors.white,
                           ),
                           child: Text(_vedetteMasquee
                               ? tr('Révéler le texte')

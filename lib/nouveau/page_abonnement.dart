@@ -43,7 +43,8 @@ class _PageAbonnementState extends State<PageAbonnement> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(ok
-            ? tr('Demande envoyée. La structure la valide après contrôle de son compte Wave.')
+            ? tr(
+                'Demande envoyée. La structure la valide après contrôle de son compte Wave.')
             : tr('Impossible pour le moment.')),
       ),
     );
@@ -57,7 +58,8 @@ class _PageAbonnementState extends State<PageAbonnement> {
     final a = widget.service.abonnement;
     final dateFin = a.dateFin;
     return ListView(
-      padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(
+          16, 12, 16, 24 + MediaQuery.paddingOf(context).bottom),
       children: [
         Card(
           color: PaletteNouvelle.bleuNuit,
@@ -87,7 +89,7 @@ class _PageAbonnementState extends State<PageAbonnement> {
                       ? 'Actif, ${a.joursRestants} jours restants'
                       : a.statut,
                   style: const TextStyle(
-                    color: PaletteNouvelle.or,
+                    color: PaletteNouvelle.surSombre,
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
                   ),

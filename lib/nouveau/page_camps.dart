@@ -1141,7 +1141,7 @@ class _CarteRetraite extends StatelessWidget {
             const Text(
               'RETRAITE',
               style: TextStyle(
-                color: PaletteNouvelle.or,
+                color: PaletteNouvelle.surSombre,
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 1,

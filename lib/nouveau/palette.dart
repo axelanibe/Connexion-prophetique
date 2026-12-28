@@ -23,6 +23,10 @@ abstract final class PaletteNouvelle {
   /// Bleu doux clair, textes et icônes en sombre, contraste.
   static const bleuDouxSombre = Color(0xFFA9C2EA);
 
+  /// Texte, icône et bordure sur carte sombre, 27 déc. 2026.
+  /// Jamais or, alias bleu illisible sur bleu nuit.
+  static const surSombre = bleuDouxSombre;
+
   /// Bleu foncé, textes bleus sur fond clair.
   static const bleuFonce = Color(0xFF081E42);
 

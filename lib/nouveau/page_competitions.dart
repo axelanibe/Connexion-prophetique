@@ -1622,7 +1622,7 @@ class _PageCompetitionsState extends State<PageCompetitions> {
       gradient: const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Color(0xFFE3B93E), PaletteNouvelle.or],
+        colors: [Color(0xFFE3B93E), PaletteNouvelle.orLogo],
       ),
       icone: Icons.emoji_events_outlined,
       couleurIcone: PaletteNouvelle.bleuNuit,

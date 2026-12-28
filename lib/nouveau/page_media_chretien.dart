@@ -376,7 +376,7 @@ class _PageMediaChretienState extends State<PageMediaChretien> {
       decoration: BoxDecoration(
         color: PaletteNouvelle.bleuNuit,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: PaletteNouvelle.or),
+        border: Border.all(color: PaletteNouvelle.surSombre),
       ),
       child: Row(
         children: [

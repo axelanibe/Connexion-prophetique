@@ -10299,7 +10299,7 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire>
         style: const TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w800,
-          color: PaletteNouvelle.bleuNuit,
+          color: Colors.white,
         ),
       ),
     );
@@ -10877,7 +10877,7 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire>
               const SizedBox(height: 4),
               Text(
                 '${tr('Total')} : ${_formatPoints(resume.points)} · ${resume.mention}',
-                style: const TextStyle(color: PaletteNouvelle.or),
+                style: const TextStyle(color: PaletteNouvelle.surSombre),
               ),
             ],
           ),
@@ -11042,7 +11042,7 @@ class _PageDepartementScolaireState extends State<PageDepartementScolaire>
                     style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: PaletteNouvelle.bleuNuit,
+                      color: Colors.white,
                     ),
                   ),
                 ),

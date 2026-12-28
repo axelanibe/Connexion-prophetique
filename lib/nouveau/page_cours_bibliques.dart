@@ -476,7 +476,7 @@ class _PageLeconCoursBibliqueState extends State<PageLeconCoursBiblique> {
                   Text(
                     _bibleChargee ? _etiquette(lecon.reference) : '',
                     style: const TextStyle(
-                      color: PaletteNouvelle.or,
+                      color: PaletteNouvelle.surSombre,
                       fontWeight: FontWeight.w800,
                     ),
                   ),

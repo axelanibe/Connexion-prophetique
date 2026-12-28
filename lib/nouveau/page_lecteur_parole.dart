@@ -297,7 +297,7 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
           color: PaletteNouvelle.bleuNuit,
           shape: BoxShape.circle,
           border: Border.all(
-            color: PaletteNouvelle.or.withValues(alpha: 0.55),
+            color: PaletteNouvelle.surSombre.withValues(alpha: 0.55),
             width: 1.5,
           ),
           boxShadow: [
@@ -318,7 +318,7 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
                 fontFamily: 'Cinzel',
                 fontSize: 64,
                 fontWeight: FontWeight.w700,
-                color: PaletteNouvelle.or,
+                color: PaletteNouvelle.surSombre,
               ),
             ),
             const SizedBox(height: 4),
@@ -433,7 +433,7 @@ class _PageLecteurParoleState extends State<PageLecteurParole> {
               ),
               child: IconButton(
                 icon: Icon(enLecture ? Icons.pause : Icons.play_arrow,
-                    color: PaletteNouvelle.bleuNuit, size: etroit ? 30 : 36),
+                    color: Colors.white, size: etroit ? 30 : 36),
                 onPressed: () => _service.basculerLecture(),
               ),
             ),

@@ -613,7 +613,7 @@ class _LecteurVideoState extends State<_LecteurVideo> {
                     style: const TextStyle(color: Colors.white)),
               )
             else if (controleur == null || !controleur.value.isInitialized)
-              const CircularProgressIndicator(color: PaletteNouvelle.or)
+              const CircularProgressIndicator(color: PaletteNouvelle.surSombre)
             else
               GestureDetector(
                 onTap: () => setState(() {

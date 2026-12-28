@@ -140,7 +140,7 @@ class _DialoguePartageVersetState extends State<_DialoguePartageVerset> {
               decoration: BoxDecoration(
                 color: PaletteNouvelle.bleuNuit,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: PaletteNouvelle.or, width: 1.5),
+                border: Border.all(color: PaletteNouvelle.surSombre, width: 1.5),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -148,7 +148,7 @@ class _DialoguePartageVersetState extends State<_DialoguePartageVerset> {
                   Text(
                     tr('PRIÈRE DU JOUR'),
                     style: TextStyle(
-                      color: PaletteNouvelle.or,
+                      color: PaletteNouvelle.surSombre,
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1.5,
@@ -170,7 +170,7 @@ class _DialoguePartageVersetState extends State<_DialoguePartageVerset> {
                   Text(
                     verset.reference,
                     style: const TextStyle(
-                      color: PaletteNouvelle.or,
+                      color: PaletteNouvelle.surSombre,
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
                     ),
@@ -180,7 +180,7 @@ class _DialoguePartageVersetState extends State<_DialoguePartageVerset> {
                     'CONNEXION PROPHÉTIQUE',
                     style: TextStyle(
                       fontFamily: 'Cinzel',
-                      color: PaletteNouvelle.or,
+                      color: PaletteNouvelle.surSombre,
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 1,
